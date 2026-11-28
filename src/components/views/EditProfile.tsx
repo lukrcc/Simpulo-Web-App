@@ -74,6 +74,8 @@ interface FormState {
   country: string;
   languages: string[];
   bio: string;
+  /** "Looking for" (CLAUDE.md "Profil – final"): short phrases; the profile shows three */
+  lookingFor: string[];
   /** Public links as typed, in the order they were added (at most MAX_SOCIAL_LINKS) */
   socials: SocialLink[];
   /** How they live in a House (config/houseVibe.ts); unset until chosen */
@@ -91,6 +93,7 @@ function formOf(me: User): FormState {
     country: me.country,
     languages: me.languages,
     bio: me.bio,
+    lookingFor: me.lookingFor ?? [],
     socials: me.socials ?? [],
     houseVibe: me.houseVibe,
     communityNeed: me.communityNeed,
@@ -112,6 +115,7 @@ function draftOf(me: User, form: FormState, today: string | null): User {
     houseVibe: form.houseVibe,
     communityNeed: form.communityNeed,
     languages: form.languages,
+    lookingFor: form.lookingFor.map((w) => w.trim()).filter(Boolean).slice(0, LOOKING_FOR_MAX),
     // An older, longer bio stays as it is until it's edited (the profile shows its first 160 characters).
     bio: form.bio === me.bio ? me.bio : form.bio.trim().slice(0, BIO_MAX),
     // Empty rows are dropped; a handle is stored bare, a website as its full URL.
@@ -157,6 +161,7 @@ const patchOf = (user: User): ProfilePatch => ({
   country: user.country,
   languages: user.languages,
   bio: user.bio,
+  lookingFor: user.lookingFor ?? [],
   socials: user.socials ?? [],
   houseVibe: user.houseVibe,
   communityNeed: user.communityNeed,
@@ -320,6 +325,9 @@ function EditProfileForm({ me }: { me: User }) {
         return (
           <>
             <BioField value={form.bio} onChange={(bio) => update("bio", bio)} />
+            <FormField label={t("lookingFor")} optional group>
+              <LookingForInput value={form.lookingFor} onChange={(lookingFor) => update("lookingFor", lookingFor)} />
+            </FormField>
             <FormField label={t("languages")} optional group>
               <LanguageInput languages={form.languages} onChange={(languages) => update("languages", languages)} />
             </FormField>
@@ -846,6 +854,45 @@ function ShowAgeRow() {
         <span className="block text-small text-muted">{t("showAgeText")}</span>
       </span>
       <Switch on={on} label={t("showAge")} onChange={(next) => store.updateCurrentUser({ privacy: { ...me.privacy, showAge: next } })} />
+    </div>
+  );
+}
+
+/** At most this many "Looking for" phrases (the profile shows three), each at most 40 characters. */
+const LOOKING_FOR_MAX = 5;
+
+/** "Looking for": short phrases as capsules with ×, a field to add one (Enter or "Add"). */
+function LookingForInput({ value, onChange }: { value: string[]; onChange: (value: string[]) => void }) {
+  const t = useTranslations("profile.edit");
+  const [draft, setDraft] = useState("");
+  const add = () => {
+    const word = draft.trim().slice(0, 40);
+    if (!word || value.includes(word) || value.length >= LOOKING_FOR_MAX) return;
+    onChange([...value, word]);
+    setDraft("");
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      {value.length > 0 && (
+        <ul className="flex flex-wrap gap-2">
+          {value.map((w) => (
+            <li key={w} className="inline-flex items-center gap-1 rounded-full bg-(--fill) py-1 pl-3 pr-1 text-small text-ink">
+              {w}
+              <button type="button" onClick={() => onChange(value.filter((x) => x !== w))} aria-label={t("lookingForRemove", { word: w })} className="inline-flex size-6 items-center justify-center rounded-full text-muted hover:bg-ink/5 hover:text-ink">
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {value.length < LOOKING_FOR_MAX && (
+        <div className="flex gap-2">
+          <Input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), add())} placeholder={t("lookingForPlaceholder")} maxLength={40} />
+          <Button variant="secondary" onClick={add} disabled={!draft.trim()}>
+            {t("lookingForAdd")}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

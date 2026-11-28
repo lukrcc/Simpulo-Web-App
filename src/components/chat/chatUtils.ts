@@ -2,7 +2,8 @@ import { messageType } from "@/lib/store";
 import type { Message } from "@/lib/types";
 
 /** Messages from the same sender within this window collapse into one group. */
-const GROUP_WINDOW_MS = 5 * 60 * 1000;
+/** A group: the same person's messages one after another, at most 3 min apart (CLAUDE.md "Messages – Abstände im Verlauf"). */
+const GROUP_WINDOW_MS = 3 * 60 * 1000;
 
 /** A gap longer than this between two messages gets a centred time line (CLAUDE.md "Messages: ruhiger Verlauf"). */
 const TIME_GAP_MS = 30 * 60 * 1000;

@@ -16,6 +16,7 @@ export type {
   JoinRequest,
   LockDetails,
   Message,
+  ChatCard,
   MessageEvent,
   MessageType,
   Attachment,

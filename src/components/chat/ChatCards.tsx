@@ -30,7 +30,7 @@ export function DayDivider({ day }: { day: string }) {
         ? t("yesterday")
         : new Intl.DateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
   return (
-    <div className="my-5 flex justify-center">
+    <div className="my-(--msg-gap-divider) flex justify-center">
       <span className="rounded-full bg-ink/6 px-3 py-1 text-small text-muted">{label}</span>
     </div>
   );

@@ -158,7 +158,8 @@ export function withMockHistory(threads: Thread[], seed: Seed): { threads: Threa
   const result = threads.map((thread) => {
     const stay = seed.stays.find((s) => s.id === thread.houseId);
     const people = [...new Set(thread.participantIds)];
-    if (!stay || people.length < 2) return thread;
+    // A message request (t-d2, lib/messageRequest.ts) keeps its one message – no made-up history before it.
+    if (!stay || people.length < 2 || thread.id === "t-d2") return thread;
     const random = rng(thread.id);
     const generated: Message[] = [];
     const city = stay.city || stay.region.split(",")[0];

@@ -281,7 +281,7 @@ export function Practical({ stay, isHost, onHostAdd }: { stay: Stay; isHost: boo
       <Field label={t("address")}>
         {showAddress ? (
           <a href={googleMapsUrl(stay)} target="_blank" rel="noopener noreferrer" className="text-body-lg font-semibold text-ink underline-offset-4 hover:underline">
-            {[stay.location.area, stay.location.city ?? stay.city, stay.location.country].filter(Boolean).join(", ")} ↗
+            {p?.address ?? [stay.location.area, stay.location.city ?? stay.city, stay.location.country].filter(Boolean).join(", ")} ↗
           </a>
         ) : (
           <p className="text-body text-muted">{paid ? t("addressLater", { days: ADDRESS_DAYS_BEFORE }) : t("addressAfterPay", { days: ADDRESS_DAYS_BEFORE })}</p>

@@ -5,15 +5,13 @@ import { ChevronRight, LifeBuoy, MessageCircle, Search } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { MasterDetail } from "@/components/layout/MasterDetail";
 import { Button } from "@/components/ui/ActionButton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Sheet } from "@/components/ui/Sheet";
-import { ScrollRow } from "@/components/ui/ScrollRow";
-import { HeaderViews } from "@/components/layout/header/HeaderViews";
-import { usePageView } from "@/lib/pageViews";
+import { nameColorOf, OwnChatColorContext, useChatColor } from "@/lib/chatColors";
 import { Img } from "@/components/ui/Img";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { ThreadPanel } from "@/components/views/ThreadView";
@@ -28,6 +26,7 @@ import { useMediaQuery } from "@/lib/useMediaQuery";
 import { MEDIA } from "@/config/breakpoints";
 import { DIRECT_MESSAGE_POLICY } from "@/config/policies";
 import { shortNameOf } from "@/lib/shortName";
+import { messageRequestOf } from "@/lib/messageRequest";
 import { cn, housePhotos } from "@/lib/utils";
 
 interface ThreadRow {
@@ -71,8 +70,6 @@ function InboxContent() {
   const me = store.currentUserId;
   // List and chat side by side from 744px (Tablet and Desktop); phones: the list, a chat opens as its own page.
   const isDesktop = useMediaQuery(MEDIA.tabletUp);
-  // The bar's views (CLAUDE.md "Kopfleiste als Seitenwerkzeug"): All · Unread · Houses · People – kept for the session.
-  const [view, setView] = usePageView("messages", ["all", "unread", "houses", "people"] as const, "all");
   const [searchOpen, setSearchOpen] = useState(false);
   const params = useSearchParams();
   const selectedId = params.get("id");
@@ -96,6 +93,9 @@ function InboxContent() {
     const other = findUser(store, thread.participantIds.find((id) => id !== me) ?? "");
     // Blocked: the chat is gone (crew chats stay – their messages collapse instead).
     if (other && isBlocked(store, other.id)) return [];
+    // A message request I declined is gone from my list (lib/messageRequest.ts).
+    const request = messageRequestOf(store, thread);
+    if (request?.state === "declined" && request.toId === me) return [];
     const last = thread.messages.at(-1)?.createdAt;
     const quiet = last !== undefined && now - Date.parse(last) > DIRECT_MESSAGE_POLICY.archiveAfterDays * DAY_MS;
     return [{ thread, title: other?.name.split(" ")[0] ?? t("unknown"), subtitle: t("about", { name: shortNameOf(stay) }), avatar: other, cover, past: over || quiet }];
@@ -159,15 +159,26 @@ function InboxContent() {
       </>
     );
 
-  // From 744px (CLAUDE.md "Messages: Chat-Leiste oben, Chat immer offen"): no list on the left – the bar's views All · Unread · Houses · People,
-  // a sideways chat strip on top (filtered by the view, the newest activity first, its last entry the magnifier that opens the full list in a
-  // window), under it ONE middle axis: the chat's head, the messages and the composer, at most 760px. A chat is always open – the newest one
-  // unless one is chosen (?id=).
-  const strip = rows
-    .filter((r) => !r.past && (view === "all" || (view === "unread" ? isThreadUnread(store, r.thread) : view === "houses" ? r.thread.type === "house" : r.thread.type !== "house")))
-    .toSorted(newestFirst);
+  // From 744px (CLAUDE.md "Messages – schwebende Glas-Elemente"): the bar's middle stays empty; on top a sideways strip of every chat by
+  // its newest activity (pictures only; the open one a capsule with its full title), under it the chat over the full height – its messages
+  // scroll under the floating composer and the tab bar. A chat is always open – the newest one unless one is chosen (?id=). The search: in
+  // "···" ("Search chats") and with ⌘K – the window with the full list and Past.
+  const strip = rows.toSorted(newestFirst);
   const newest = rows.filter((r) => !r.past).toSorted(newestFirst)[0] ?? ordered[0];
   const deskActive = rows.some((r) => r.thread.id === selectedId) ? selectedId : (newest?.thread.id ?? null);
+  // The open chat's colour tints the whole area (behind the strip too).
+  const [chatColor] = useChatColor(me, deskActive);
+  useEffect(() => {
+    if (!isDesktop) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isDesktop]);
 
   return (
     <>
@@ -175,23 +186,12 @@ function InboxContent() {
       <div className="md:hidden">
         <MasterDetail title={t("title")} fullHeight list={<div className="[--bleed-l:var(--page-margin)] [--bleed-r:var(--page-margin)]">{chats}</div>} detail={null} />
       </div>
-      <div data-messenger data-app-pane="desktop" className="hidden h-[calc(100dvh-var(--header-h)-var(--band-h)-var(--tabbar-safe))] min-h-0 flex-col md:flex">
-        <HeaderViews
-          label={t("viewsLabel")}
-          value={view}
-          onChange={setView}
-          views={[
-            { value: "all", label: t("viewAll") },
-            { value: "unread", label: t("viewUnread") },
-            { value: "houses", label: t("viewHouses") },
-            { value: "people", label: t("viewPeople") },
-          ]}
-        />
+      <div data-messenger data-app-pane="desktop" data-chat-color={chatColor} className="hidden h-[calc(100dvh-var(--header-h)-var(--band-h))] min-h-0 flex-col md:flex">
         {rows.length === 0 ? (
           <div className="mx-auto mt-16 max-w-[760px] px-6">{chats}</div>
         ) : (
           <>
-            <ChatStrip rows={strip} activeId={deskActive} label={t("title")} onSearch={() => setSearchOpen(true)} searchLabel={t("viewSearch")} />
+            <ChatStrip rows={strip} activeId={deskActive} label={t("title")} onSearch={() => setSearchOpen(true)} />
             {/* Mounted from 744px only: on phones it would mark the chat as read without anyone seeing it. */}
             <div className="min-h-0 flex-1">{isDesktop && deskActive && <ThreadPanel threadId={deskActive} />}</div>
           </>
@@ -212,53 +212,133 @@ function InboxContent() {
 }
 
 /**
- * The chat strip on top (from 744px, CLAUDE.md "Messages breiter und ruhiger"): one slim row from the page's left edge – sideways, no
- * scrollbar, a soft fade and arrow circles (ScrollRow); each entry the picture 40px (people round, Houses radius 12), the name 12px in one
- * line, a dot in the accent colour when unread; the chosen one a white surface behind the picture and its name in the primary colour – a
- * click on it opens the House's overview or the person's profile. Its last entry the magnifier (the full list in a window). At its right
- * end, on the same line, the open chat's colour dots and "···" (ChatTools).
+ * The chat strip on top (from 744px, CLAUDE.md "Messages – final"): it doesn't scroll – as many chats as fit the width (by their newest
+ * activity; the open one always among them), then a circle "+{n}" that opens the search window (the full list, search, Past). People a round
+ * face 40px with a fine 2px ring in their name colour; Houses a small upright House card (36 × 46, radius 10) with the Explore card's notch and
+ * the host's face 14px in it; the open chat a grey capsule with its picture and full title. At its right end "···" (theme, search, …).
  */
-function ChatStrip({ rows, activeId, label, onSearch, searchLabel }: { rows: ThreadRow[]; activeId: string | null; label: string; onSearch: () => void; searchLabel: string }) {
+function ChatStrip({ rows, activeId, label, onSearch }: { rows: ThreadRow[]; activeId: string | null; label: string; onSearch: () => void }) {
+  const t = useTranslations("messages.inbox");
+  const rowRef = useRef<HTMLDivElement>(null);
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(rows.length);
+  // Measure every entry once (an invisible copy) and fit as many as the row holds, keeping room for "+{n}".
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const measure = measureRef.current;
+    if (!row || !measure) return;
+    const update = () => {
+      const widths = [...measure.children].map((c) => (c as HTMLElement).offsetWidth);
+      const gap = 8;
+      const plus = 40 + gap;
+      const room = row.clientWidth;
+      let used = 0;
+      let k = 0;
+      for (const w of widths) {
+        const next = used + (k > 0 ? gap : 0) + w;
+        if (next + (k + 1 < widths.length ? plus : 0) > room) break;
+        used = next;
+        k++;
+      }
+      setFit((now) => (now === k ? now : k));
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(row);
+    return () => ro.disconnect();
+  }, [rows, activeId]);
+  // The open chat always shows: when it would fall behind "+{n}", it takes the last visible place.
+  const activeIndex = rows.findIndex((r) => r.thread.id === activeId);
+  const shown = activeIndex >= fit && fit > 0 ? [...rows.slice(0, fit - 1), rows[activeIndex]] : rows.slice(0, fit);
+  const hidden = rows.length - shown.length;
   return (
-    <div data-chat-strip className="flex shrink-0 items-center gap-4 py-3 pl-(--page-margin) pr-(--page-margin)">
-      <ScrollRow label={label} active={activeId} className="min-w-0 flex-1 gap-1">
-        {rows.map((row) => (
+    <div data-chat-strip className="flex shrink-0 items-center gap-4 py-2 pl-(--page-margin) pr-(--page-margin)">
+      <div ref={rowRef} role="list" aria-label={label} className="relative flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+        {shown.map((row) => (
           <StripLink key={row.thread.id} row={row} active={row.thread.id === activeId} />
         ))}
-        {/* The last entry: a circle with the magnifier – the full list in a window (search on top, Past below). */}
-        <button type="button" onClick={onSearch} className="group flex w-16 shrink-0 flex-col items-center gap-1 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)">
-          <span className="flex size-12 items-center justify-center rounded-full">
-            <span className="flex size-10 items-center justify-center rounded-full bg-(--chat-row-on) text-ink transition-opacity group-hover:opacity-80">
-              <Search aria-hidden className="size-[18px]" />
-            </span>
-          </span>
-          <span className="w-full truncate px-1 text-center text-caption text-muted group-hover:text-ink">{searchLabel}</span>
-        </button>
-      </ScrollRow>
-      {activeId && <ChatTools threadId={activeId} />}
+        {hidden > 0 && (
+          <button type="button" onClick={onSearch} aria-label={t("moreChats", { count: hidden })} data-tooltip={t("moreChats", { count: hidden })} className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-(--strip-active) text-small font-semibold text-ink transition-opacity hover:opacity-80">
+            +{hidden}
+          </button>
+        )}
+        {/* The measuring copy: every entry at its real width, invisible. */}
+        <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex gap-2">
+          {rows.map((row) => (
+            <StripLink key={row.thread.id} row={row} active={row.thread.id === activeId} measuring />
+          ))}
+        </div>
+      </div>
+      {activeId && <ChatTools threadId={activeId} onSearch={onSearch} />}
     </div>
   );
 }
 
-function StripLink({ row, active }: { row: ThreadRow; active: boolean }) {
+function StripLink({ row, active, measuring = false }: { row: ThreadRow; active: boolean; measuring?: boolean }) {
   const t = useTranslations("messages.inbox");
   const { unread } = useRowInfo(row.thread);
   // The chosen entry again: the House's overview (a House chat) or the person's profile (a question); Simpulo Support stays.
   const href = active && !row.support ? (row.thread.type === "house" ? `/houses/${row.thread.houseId}` : row.avatar ? profileHref(row.avatar.id) : `/messages?id=${row.thread.id}`) : `/messages?id=${row.thread.id}`;
-  return (
-    <Link
-      href={href}
-      scroll={false}
-      aria-current={active ? "page" : undefined}
-      data-active={active || undefined}
-      className="group flex w-16 shrink-0 flex-col items-center gap-1 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)"
-    >
-      <span className={cn("rail-item relative flex size-12 items-center justify-center rounded-full", active && "is-active")}>
-        <RowPicture row={row} size={40} />
-        {unread && <span role="img" aria-label={t("unread")} className="absolute right-0.5 top-0.5 size-2.5 rounded-full bg-(--brand-action) ring-2 ring-(--surface-page)" />}
+  const dot = unread && <span role="img" aria-label={t("unread")} className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-(--brand-action) ring-2 ring-(--chat-tint-bg,var(--bg))" />;
+  const picture = <StripPicture row={row} />;
+  const activeClass = "flex h-12 items-center gap-2.5 rounded-full bg-(--strip-active) pl-1.5 pr-5 outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-(--focus-ring)";
+  const plainClass = "relative flex h-12 items-center justify-center outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-(--focus-ring)";
+  const content = active ? (
+    <>
+      <span className="relative flex shrink-0">
+        {picture}
+        {dot}
       </span>
-      <span className={cn("w-full truncate px-1 text-center text-caption", active ? "font-medium text-ink" : "text-muted group-hover:text-ink")}>{row.title}</span>
-    </Link>
+      <span className="whitespace-nowrap text-body font-medium text-ink">{row.title}</span>
+    </>
+  ) : (
+    <>
+      {picture}
+      {dot}
+    </>
+  );
+  if (measuring) return <span className={cn("shrink-0", active ? activeClass : plainClass)}>{content}</span>;
+  return (
+    <span role="listitem" className="shrink-0">
+      {active ? (
+        <Link href={href} scroll={false} draggable={false} aria-current="page" data-active className={activeClass}>
+          {content}
+        </Link>
+      ) : (
+        <Link href={href} scroll={false} draggable={false} aria-label={row.title} data-tooltip={row.title} className={plainClass}>
+          {content}
+        </Link>
+      )}
+    </span>
+  );
+}
+
+/**
+ * The strip's pictures (CLAUDE.md "Messages – final"): a person round 40px with a fine 2px ring in their name colour (no House badge); a House
+ * as a small upright card (36 × 46, radius 10) with the Explore card's notch top left and the host's face 14px in it; Simpulo Support its mark.
+ */
+function StripPicture({ row }: { row: ThreadRow }) {
+  const store = useStore();
+  const own = useContext(OwnChatColorContext);
+  if (row.support || (!row.avatar && !row.cover)) return <RowPicture row={row} size={40} />;
+  if (row.avatar)
+    return (
+      <span className="block rounded-full" style={{ boxShadow: `0 0 0 2px ${nameColorOf(row.avatar.id, own)}` }}>
+        <PersonPhoto src={row.avatar.photos[0]} alt={row.avatar.name} size={40} className="size-10" />
+      </span>
+    );
+  const stay = store.stays.find((s) => s.id === row.thread.houseId);
+  const host = stay ? findUser(store, stay.hostId) : undefined;
+  return (
+    <span data-mini-house className="relative block h-[46px] w-9 shrink-0">
+      <span className="absolute inset-0 overflow-hidden rounded-[10px] bg-line">{row.cover && <Img src={row.cover} alt="" fill sizes="36px" className="object-cover" />}</span>
+      {/* The notch: a small corner in the strip's own ground with the host's face – the Explore card's tab, in miniature. */}
+      {host && (
+        <span className="absolute left-0 top-0 flex rounded-br-[8px] bg-(--chat-tint-bg,var(--bg)) pb-[3px] pr-[3px]">
+          <PersonPhoto src={host.photos[0]} alt="" size={14} className="size-3.5" />
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -293,9 +373,9 @@ function useRowInfo(thread: Thread) {
 }
 
 /** The row's picture: Simpulo Support's mark, a person in a circle (with the House's badge), or the House in a rounded square – 48px. */
-function RowPicture({ row, size = 48 }: { row: ThreadRow; /** 48px in the lists, 40px in the chat strip */ size?: 40 | 48 }) {
+function RowPicture({ row, size = 48 }: { row: ThreadRow; /** 48px in the lists, 40px in the chat strip, 32px in its open capsule */ size?: 32 | 40 | 48 }) {
   const { avatar, cover } = row;
-  const box = size === 40 ? "size-10" : "size-12";
+  const box = size === 32 ? "size-8" : size === 40 ? "size-10" : "size-12";
   if (row.support)
     return (
       <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-ink text-inverse", box)}>
@@ -308,8 +388,9 @@ function RowPicture({ row, size = 48 }: { row: ThreadRow; /** 48px in the lists,
       <span className={cn("relative shrink-0", box)}>
         <PersonPhoto src={avatar.photos[0]} alt={avatar.name} size={size} className={cn("bg-line", box)} />
         {cover && (
-          <span className="absolute -bottom-0.5 -right-0.5 block size-5 overflow-hidden rounded-md ring-2 ring-(--chat-bg)">
-            <Img src={cover} alt="" fill sizes="20px" className="object-cover" />
+          // The House's badge: 16px, radius 4, no ring (CLAUDE.md "Messages – Person und House").
+          <span className="absolute -bottom-0.5 -right-0.5 block size-4 overflow-hidden rounded-[4px]">
+            <Img src={cover} alt="" fill sizes="16px" className="object-cover" />
           </span>
         )}
       </span>

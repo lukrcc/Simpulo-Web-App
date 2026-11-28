@@ -31,6 +31,7 @@ export function Shelf({
   step = "page",
   onRest,
   frameProps,
+  hoverArrows = false,
 }: {
   children: ReactNode;
   className?: string;
@@ -49,6 +50,8 @@ export function Shelf({
   step?: "page" | "card";
   /** Called whenever the row has come to rest (and once at the start) */
   onRest?: (viewport: HTMLDivElement) => void;
+  /** The arrows only while the pointer is over the row (Your houses' rows, CLAUDE.md "Your houses – Reihen vereinheitlicht") */
+  hoverArrows?: boolean;
   frameProps?: Record<`data-${string}`, string | boolean | undefined>;
 }) {
   const t = useTranslations("explore.collections");
@@ -172,7 +175,7 @@ export function Shelf({
   }
 
   return (
-    <div {...frameProps} className={cn("shelf-frame", variant === "flat" && "shelf-flat", top, className)}>
+    <div {...frameProps} data-hover-arrows={hoverArrows || undefined} className={cn("shelf-frame", variant === "flat" && "shelf-flat", top, className)}>
       <div ref={viewportRef} data-shelf data-snap={snap ? undefined : "off"} className="shelf">
         <div className="shelf-track">{children}</div>
       </div>

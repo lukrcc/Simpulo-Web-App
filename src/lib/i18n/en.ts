@@ -186,7 +186,8 @@ const en = {
       "socialRow": {
         "onNetwork": "{name} on {network}",
         "handleOn": "{handle} on {network}",
-        "website": "Website"
+        "website": "Website",
+        "more": "More links"
       },
       "save": {
         "save": "Save {title}",
@@ -2998,7 +2999,8 @@ const en = {
           "livedIn": "Lived in",
           "nextTrip": "For your next trip",
           "back": "Your houses",
-          "saved": "Saved"
+          "saved": "Saved",
+          "places": "Your places"
         },
         "filterAll": "All",
         "allSet": "You're all set",
@@ -3035,6 +3037,8 @@ const en = {
           "arrival": "Arrival"
         },
         "sheetTitle": "{group} · {count}",
+        "scrollPrev": "Back",
+        "scrollNext": "More",
         "nothingPlanned": "Nothing planned yet",
         "livedInLast": "Lived in · {month}",
         "findFirst": "Find your first House →",
@@ -3945,6 +3949,8 @@ const en = {
       "viewUnread": "Unread",
       "viewPeople": "People",
       "viewSearch": "Search",
+      "searchChats": "Search chats",
+      "moreChats": "{count, plural, one {# more chat} other {# more chats}}",
       "searchTitle": "All chats",
       "collapseList": "Hide chats",
       "expandList": "Show chats"
@@ -3968,6 +3974,63 @@ const en = {
       "sayHiCrew": "Say hi – the House is here.",
       "sayHiDirect": "Say hi – {name}'s here.",
       "sayHiDirectUnknown": "Say hi – they're here.",
+      "cards": {
+        "kind": { "place": "Place", "poll": "Poll", "payment": "Payment request", "checkin": "Check-in info" },
+        "menu": { "place": "Place", "poll": "Poll", "payment": "Payment request", "checkin": "Check-in info" },
+        "new": { "place": "Suggest a place", "poll": "New poll", "payment": "Payment request", "checkin": "Check-in info" },
+        "by": "by {name}",
+        "bySimpulo": "by Simpulo",
+        "send": "Send to the chat",
+        "place": {
+          "link": "Link to the place",
+          "price": "Price per person ({currency}, optional)",
+          "note": "Note (optional)",
+          "perPerson": "{price} per person",
+          "agree": "Agree",
+          "suggest": "Suggest another",
+          "pick": "Pick",
+          "picked": "Picked",
+          "notPicked": "Not picked",
+          "agreed": "{count, plural, =0 {Nobody agreed yet} one {# agreed} other {# agreed}}"
+        },
+        "poll": {
+          "question": "Question",
+          "options": "Options",
+          "option": "Option {n}",
+          "addOption": "Add option",
+          "removeOption": "Remove option",
+          "multiLabel": "Allow several answers",
+          "deadline": "Closes on (optional)",
+          "votes": "{count, plural, =0 {No votes yet} one {# vote} other {# votes}}",
+          "multi": "several answers",
+          "closes": "closes {date}",
+          "closed": "closed"
+        },
+        "payment": {
+          "amount": "Amount per person ({currency})",
+          "deadline": "Pay by",
+          "perPerson": "{amount} per person",
+          "due": "due {date}",
+          "pay": "Pay {amount}",
+          "paid": "{paid} of {total} paid",
+          "open": "{count} still to pay"
+        },
+        "checkin": {
+          "address": "Address",
+          "time": "Check-in time",
+          "timePlaceholder": "From 15:00",
+          "access": "Access",
+          "bring": "What to bring",
+          "gotIt": "Got it ✓",
+          "gotCount": "{count, plural, =0 {Nobody confirmed yet} one {# got it} other {# got it}}"
+        }
+      },
+      "requestFrom": "{name} wants to message you",
+      "requestAccept": "Accept",
+      "requestDecline": "Decline",
+      "requestWaiting": "Waiting for {name} to accept your message",
+      "requestDeclinedSender": "{name} didn't accept your message",
+      "requestDeclinedMe": "You declined this message",
       "composerCrew": "Message the House",
       "composerDirect": "Message {name}",
       "attach": "Photo or file",
@@ -3982,7 +4045,8 @@ const en = {
       "whosIn": "Who's in",
       "chatColors": {
         "label": "Chat colour",
-        "graphite": "Graphite",
+        "theme": "Chat theme",
+        "graphite": "Default",
         "ocean": "Ocean",
         "sage": "Sage",
         "sunset": "Sunset"
@@ -4077,6 +4141,10 @@ const en = {
       "country": "Country",
       "basedIn": "Based in",
       "languages": "Languages",
+      "lookingFor": "Looking for",
+      "lookingForPlaceholder": "Surf buddies, creators to film with …",
+      "lookingForAdd": "Add",
+      "lookingForRemove": "Remove {word}",
       "bio": "Bio",
       "bioCounter": "{count} / {max}",
       "publicLinks": "Public links",
@@ -4429,6 +4497,28 @@ const en = {
       "statToConfirm": "{count} to confirm",
       "statMore": "+{count}",
       "statInvite": "Invite friends →",
+      "movementNowIn": "now in {place}",
+      "movementInFor": "in for {line}",
+      "aboutLabel": "About",
+      "lookingFor": "Looking for",
+      "speaksLabel": "Speaks",
+      "next": "Next",
+      "hostsLabel": "Hosts",
+      "housesCount": "{count, plural, one {# House} other {# Houses}}",
+      "aboutTitle": "About {name}",
+      "peopleOnly": "{count, plural, one {# person} other {# people}}",
+      "friendsOnly": "{count, plural, one {# friend} other {# friends}}",
+      "peopleAndFriends": "{people, plural, one {# person} other {# people}} · {friends, plural, one {# friend} other {# friends}}",
+      "livingStyle": "Living style",
+      "nearbyCount": "{count} nearby",
+      "inForEdit": "Edit what you're in for",
+      "seeAllLink": "See all",
+      "peopleNone": "After your first House, your people show up here",
+      "inForTitle": "You're in for",
+      "inForAdd": "Add where you'd go next",
+      "inForMore": "+{count} more",
+      "nearby": "Nearby",
+      "nearbyText": "When your people are in the same city",
       "completeMore": "Add {count} more to complete your profile",
       "inviteFriendsShort": "Invite friends",
       "peopleCount": "{count, plural, one {# person} other {# people}}",
@@ -5690,11 +5780,25 @@ const en = {
       "title": "Your people",
       "tabsLabel": "People",
       "tabs": {
-        "people": "Your people",
         "lived": "Lived with",
+        "friends": "Friends",
         "saved": "Saved",
         "crews": "Crews"
       },
+      "tabsCount": {
+        "lived": "Lived with {count}",
+        "friends": "Friends {count}"
+      },
+      "livedViewLabel": "Show",
+      "livedView": {
+        "people": "People",
+        "houses": "Houses"
+      },
+      "backProfile": "Profile",
+      "inviteFriends": "Invite friends",
+      "byCountry": "By country",
+      "allCountries": "All",
+      "options": "More for {name}",
       "search": "Search by name or House",
       "together": "{count, plural, one {# House together} other {# Houses together}} · {name}",
       "message": "Message",
@@ -5715,7 +5819,7 @@ const en = {
       "crewAlbum": "Album",
       "crewAgain": "Do it again",
       "empty": {
-        "people": { "title": "Your people show up here after your first House", "text": "Live together, then choose who you'd live with again – when it's mutual, they're your people." },
+        "friends": { "title": "No friends here yet", "text": "Friends who join through your invite link show up here." },
         "lived": { "title": "Everyone you lived with shows up here", "text": "After your first House, your whole crew is here." },
         "saved": { "title": "No saved profiles yet", "text": "Save a profile with the bookmark on it – only you see this list." },
         "crews": { "title": "Your crews stay here", "text": "After your first House, its crew stays as a group – with the chat, the album and “Do it again”." }
@@ -5732,6 +5836,20 @@ const en = {
       "explore": "Find a House",
       "loginTitle": "Your people",
       "loginDescription": "Log in to see the people you lived with."
+    },
+    "confirm": {
+      "label": "Did you live together?",
+      "question": "{name} lived with you in {house}?",
+      "count": "{count} to confirm",
+      "compact": "{count} to confirm · {name}",
+      "confirm": "Confirm",
+      "notMe": "Not me",
+      "confirmed": "{name} is confirmed"
+    },
+    "countries": {
+      "title": "Countries",
+      "back": "All countries",
+      "houses": "{count, plural, one {# House} other {# Houses}}"
     },
     "going": {
       "eyebrow": "Your people",

@@ -1,4 +1,5 @@
 "use client";
+import { cn } from "@/lib/utils";
 import { HeaderBack } from "@/components/layout/HeaderBack";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
 import { CompactSearch } from "./CompactSearch";
@@ -86,7 +87,9 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
       {/* Logo · 32px · the groups, 20px apart, left-aligned from the logo · what's left over · 20px at least · the right group, flush right. */}
       {/* From 1100px a three-part grid (CLAUDE.md "Kopfleiste zentriert"): 1fr auto 1fr – the logo flush left, the right group flush right,
           the middle exactly in the window's middle (it moves together before it would move off the middle, HeaderCenter). */}
-      <div data-header-row className="bar-width flex h-full items-center split:grid split:grid-cols-[1fr_auto_1fr]">
+      {/* The logo and "Open a House" on the page's edge like the content (CLAUDE.md "Seitenraster": .page-grid, --page-gutter); the admin keeps its
+          own narrower edge. */}
+      <div data-header-row className={cn(adminPage ? "bar-width" : "page-grid", "flex h-full items-center split:grid split:grid-cols-[1fr_auto_1fr]")}>
         <div data-header-left className="flex shrink-0 items-center split:justify-self-start">
           {/* The installed app (tablets, desktop): the way back on sub-pages, left of the wordmark (HeaderBack). */}
           <HeaderBack className="mr-2" />

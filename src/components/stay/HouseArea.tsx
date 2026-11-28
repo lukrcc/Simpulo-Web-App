@@ -51,6 +51,7 @@ import { hostOverlapOf } from "@/lib/overlap";
 import { profileHref } from "@/lib/privacy";
 import { crewInOf, crewThreadId, findUser, getCrew, getCrewThread, getMyPayment, getPayments, paymentProgress, paymentStatus, useStore } from "@/lib/store";
 import type { Stay, User } from "@/lib/types";
+import { CardArrow, CardIcon, type CardTone } from "@/components/ui/CardIcon";
 import { cn, housePhotos, openSpots, typicalDayOf } from "@/lib/utils";
 import { yourPeople } from "@/lib/yourPeople";
 import { afterAt, arcDateLabel, arrivalOf, chosenAt, intentionOf, thirtyAt, useArc, useArcNow } from "@/lib/arc";
@@ -62,7 +63,6 @@ import { GuestProgress, HostProgress } from "./HouseProgress";
 import { ArcBar, ArcMute, ArcStepPanel, useArcEmails } from "./ArcParts";
 import { GettingThere, HostTasks, IntentionForm, IntentionView, Practical, sayHiDraft, useHostTaskList } from "./ArcBefore";
 import { Sheet } from "@/components/ui/Sheet";
-import { IconTile } from "@/components/settings/SettingsList";
 import { paymentSplit } from "@/lib/fees";
 import { albumOf } from "@/lib/memories";
 import { openVote } from "@/lib/crewVotes";
@@ -968,14 +968,14 @@ function HostMomentsParts({ stay }: { stay: Stay }) {
  * neutral icon square and the title, top right a small accent dot only when something changed or waits; a large statement, under it at most
  * two rows label / value. The whole card opens its page; hover a touch darker.
  */
-function AreaCard({ icon: Icon, title, dot = false, statement, sub, rows = [], onOpen, className }: { icon: LucideIcon; title: string; dot?: boolean; statement: ReactNode; sub?: ReactNode; rows?: Array<{ label: string; value: ReactNode } | null | false>; onOpen: () => void; className?: string }) {
+function AreaCard({ icon: Icon, tone, title, dot = false, statement, sub, rows = [], onOpen, className }: { icon: LucideIcon; /** The symbol square's colour (CLAUDE.md "Karten-Baustein") */ tone: CardTone; title: string; dot?: boolean; statement: ReactNode; sub?: ReactNode; rows?: Array<{ label: string; value: ReactNode } | null | false>; onOpen: () => void; className?: string }) {
   const shown = rows.filter((r): r is { label: string; value: ReactNode } => Boolean(r)).slice(0, 2);
   return (
-    <button type="button" onClick={onOpen} data-area-card className={cn("area-card press flex min-h-56 flex-col rounded-3xl p-7 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)", className)}>
-      <span className="flex items-center gap-3">
-        <IconTile>
-          <Icon aria-hidden strokeWidth={1.75} />
-        </IconTile>
+    // "Clickable" (CLAUDE.md "Karten-Baustein"): it opens the area's own page – the arrow ↗, the press, a fine graphite ring on focus.
+    <button type="button" onClick={onOpen} data-area-card className={cn("area-card card-link flex min-h-56 flex-col rounded-3xl p-7 text-left", className)}>
+      <CardArrow />
+      <span className="flex items-center gap-2.5 pr-5">
+        <CardIcon icon={Icon} tone={tone} />
         <span className="flex-1 text-body font-semibold text-ink">{title}</span>
         {dot && <span aria-hidden className="size-2.5 rounded-full bg-(--brand-action)" />}
       </span>
@@ -1034,11 +1034,10 @@ function AreaOverview({ stay, crew, isHost, over, nowMs, onOpen }: { stay: Stay;
   return (
     <div className="flex flex-col gap-4">
       {isHost && tasks.active && (
-        <button type="button" onClick={() => onOpen("todo")} data-area-card className="area-card press flex flex-wrap items-center justify-between gap-4 rounded-3xl p-7 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)">
+        <button type="button" onClick={() => onOpen("todo")} data-area-card className="area-card card-link flex flex-wrap items-center justify-between gap-4 rounded-3xl p-7 pr-10 text-left">
+          <CardArrow />
           <span className="flex min-w-0 items-center gap-3">
-            <IconTile>
-              <ListChecks aria-hidden strokeWidth={1.75} />
-            </IconTile>
+            <CardIcon icon={ListChecks} tone="gray" />
             <span className="min-w-0">
               <span className="block text-body font-semibold text-ink">{tTabs("todo")}</span>
               <span className="block truncate text-body text-ink">
@@ -1056,6 +1055,7 @@ function AreaOverview({ stay, crew, isHost, over, nowMs, onOpen }: { stay: Stay;
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 split:grid-cols-3">
         <AreaCard
           icon={MessageCircle}
+          tone="blue"
           title={tTabs("chat")}
           dot={unread > 0}
           statement={noGuest || !thread ? t("chatEmpty") : unread > 0 ? t("unread", { count: unread }) : t("allRead")}
@@ -1064,6 +1064,7 @@ function AreaOverview({ stay, crew, isHost, over, nowMs, onOpen }: { stay: Stay;
         />
         <AreaCard
           icon={CalendarDays}
+          tone="indigo"
           title={tTabs("plan")}
           statement={arc ? tArc(`phases.${arc.phase}`) : over ? t("over") : "–"}
           sub={arc?.next ? tArc("next", { title: tArc(`steps.${arc.next.step.id}.title` as "steps.welcome.title", { title: stay.title }), date: arcDateLabel(stay, arc.next.at) }) : undefined}
@@ -1075,6 +1076,7 @@ function AreaOverview({ stay, crew, isHost, over, nowMs, onOpen }: { stay: Stay;
         />
         <AreaCard
           icon={Users}
+          tone="pink"
           title={tTabs("crew")}
           dot={isHost && pending > 0}
           statement={t("crewLine", { in: crewInOf(store, stay), total: stay.spotsTotal, left: openSpots(stay) })}
@@ -1090,6 +1092,7 @@ function AreaOverview({ stay, crew, isHost, over, nowMs, onOpen }: { stay: Stay;
         />
         <AreaCard
           icon={Wallet}
+          tone="green"
           title={tTabs("money")}
           dot={owes}
           statement={
@@ -1111,6 +1114,7 @@ function AreaOverview({ stay, crew, isHost, over, nowMs, onOpen }: { stay: Stay;
         />
         <AreaCard
           icon={Images}
+          tone="orange"
           title={tTabs("moments")}
           statement={photos > 0 ? t("photos", { count: photos }) : t("noPhotos")}
           rows={[{ label: t("words"), value: String(words) }]}

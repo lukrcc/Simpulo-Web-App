@@ -86,7 +86,7 @@ export function CrewHeader({ stay, embedded, threadId }: { stay: Stay; embedded:
  * The House chat's "…" by role (CLAUDE.md "Messenger ruhig"): the host Manage House · Edit House · Stop taking requests | Mute · Get help ·
  * Report | Cancel this House (red); a guest Mute · Get help · Report | Leave this House (red). The phone's head and the info bar share it.
  */
-export function CrewChatMenu({ stay, threadId, extraItems = [] }: { stay: Stay; threadId: string; /** On top of the House's group (the chat card's head: Who's in, Your stay) */ extraItems?: MoreMenuItem[] }) {
+export function CrewChatMenu({ stay, threadId, extraItems = [], top }: { stay: Stay; threadId: string; /** On top of the House's group (the chat card's head: Who's in, Your stay) */ extraItems?: MoreMenuItem[]; /** Above the entries, keeps the menu open (the chat theme) */ top?: React.ReactNode }) {
   const { dark } = useChatMenu();
   const t = useTranslations("messages.thread");
   const tHelp = useTranslations("help");
@@ -100,6 +100,7 @@ export function CrewChatMenu({ stay, threadId, extraItems = [] }: { stay: Stay; 
       hideView
       dark={dark}
       extraItems={extraItems}
+      top={top}
       helpItems={[
         {
           label: muted ? t("unmute") : t("mute"),
@@ -126,10 +127,22 @@ export function DirectHeader({ stay, other, embedded }: { stay: Stay; other?: Us
   const store = useStore();
   const hosting = stay.hostId === store.currentUserId;
   const request = hosting && other ? store.joinRequests.find((r) => r.stayId === stay.id && r.userId === other.id) : undefined;
+  const cover = housePhotos(stay, findUser(store, stay.hostId))[0];
   return (
     <header className={headerClass(embedded)}>
       <BackToInbox embedded={embedded} />
-      {other && <Avatar user={other} size="md" linked />}
+      {/* A person: always round; the House it's about as a small badge (16px, radius 4) at the bottom right – no rings (CLAUDE.md
+          "Messages – Person und House"). */}
+      {other && (
+        <span className="relative shrink-0">
+          <Avatar user={other} size="md" linked />
+          {cover && (
+            <span className="pointer-events-none absolute -bottom-0.5 -right-0.5 block size-4 overflow-hidden rounded-[4px]">
+              <Img src={cover} alt="" fill sizes="16px" className="object-cover" />
+            </span>
+          )}
+        </span>
+      )}
       <div className="min-w-0 flex-1">
         {other ? (
           <Link href={profileHref(other.id)} className="block truncate text-body font-semibold leading-5 hover:underline">

@@ -1,5 +1,6 @@
 "use client";
 
+import { ChatActionCard } from "./ChatActionCard";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useFormat } from "@/i18n/format";
@@ -203,7 +204,7 @@ export function MessageList({ thread, emptyText, onReply, footer }: MessageListP
     <div className="relative min-h-0 flex-1">
       <div ref={paneRef} onScroll={onScroll} data-scroll-from-end className="scroll-pane h-full overflow-y-auto overscroll-contain">
         {/* Under the glass head and over the floating composer: the messages keep clear of them when at either end. */}
-        <div ref={innerRef} data-message-list-inner className="mx-auto max-w-[760px] px-4 pb-[calc(var(--chat-bottom,0px)+32px)] pt-[calc(var(--chat-top,0px)+16px)]">
+        <div ref={innerRef} data-message-list-inner className="mx-auto max-w-[760px] px-4 pb-[calc(var(--chat-bottom,0px)+16px)] [&>:first-child]:mt-0 [&>:last-child]:mb-0 pt-[calc(var(--chat-top,0px)+16px)]">
         {count === 0 && !footer && <p className="py-16 text-center text-small text-muted">{emptyText}</p>}
         {newestFirst && footer}
         {newestFirst && typingLine}
@@ -211,19 +212,22 @@ export function MessageList({ thread, emptyText, onReply, footer }: MessageListP
           if (row.kind === "day") return <DayDivider key={row.key} day={row.day} />;
           if (row.kind === "unread")
             return (
-              // A thin cream line, the words in orange.
-              <div key={row.key} ref={unreadRef} className="my-4 flex items-center gap-3 text-small font-semibold text-accent">
-                <span aria-hidden className="h-px flex-1 bg-ink/15" />
-                {t("newMessages")}
-                <span aria-hidden className="h-px flex-1 bg-ink/15" />
+              // A small capsule in the middle, the words in the accent colour on a light surface – no lines.
+              <div key={row.key} ref={unreadRef} data-new-messages className="my-(--msg-gap-divider) flex justify-center">
+                <span className="rounded-full bg-(--chat-row-on) px-3 py-1 text-small font-semibold text-accent">{t("newMessages")}</span>
               </div>
             );
-          if (row.kind === "time") return <p key={row.key} className="mb-1 mt-4 text-center text-small tabular-nums text-muted">{f.time(row.at)}</p>;
+          if (row.kind === "time") return <p key={row.key} className="my-(--msg-gap-divider) text-center text-small tabular-nums text-muted">{f.time(row.at)}</p>;
           if (row.kind === "line") return <SystemLine key={row.key} message={row.message} />;
           if (row.kind === "arc") return house && arc ? <ArcChatCard key={row.key} stay={house} stepId={row.message.arcStep!} at={Date.parse(row.message.createdAt)} now={arc.now} /> : null;
 
           const { message } = row;
           const original = message.replyToId ? byId.get(message.replyToId) : undefined;
+          // An action card (CLAUDE.md "Chat-Karten"): its own white card; a counter-proposal sits under its original, not in the flow.
+          if (message.card) {
+            if (message.card.kind === "place" && message.card.parentId) return null;
+            return <ChatActionCard key={row.key} thread={thread} message={message} mine={message.senderId === me} />;
+          }
           const fromOther = message.senderId !== me && message.senderId !== "system";
           if (fromOther && isBlocked(store, message.senderId) && !shownIds.has(message.id))
             return <BlockedMessageRow key={row.key} first={row.first} onShow={() => setShownIds((ids) => new Set(ids).add(message.id))} />;

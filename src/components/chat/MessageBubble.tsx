@@ -143,7 +143,7 @@ export function MessageBubble(props: MessageBubbleProps) {
     <div
       id={`msg-${message.id}`}
       // One run of the same sender: 2px apart; a new run 12px down. The avatar only at a run's last message, the name only at its first.
-      className={cn("flex items-end gap-2", mine && "flex-row-reverse", first ? "mt-3" : "mt-0.5", reactions.length > 0 && "mb-2")}
+      className={cn("flex items-end gap-2", mine && "flex-row-reverse", first ? "mt-(--msg-gap-group)" : "mt-(--msg-gap-same)", reactions.length > 0 && "mb-2")}
     >
       {/* The avatar beside the run's last bubble – above its time line (13px + 4px); a placeholder of the same width keeps bubbles flush. */}
       {!mine && <div className="w-8 shrink-0 self-end">{props.last && author && (
@@ -164,14 +164,14 @@ export function MessageBubble(props: MessageBubbleProps) {
       >
         {/* The name over a group in the person's own tone (stable, never like your chat colour); the bubbles stay white. */}
         {first && showName && author && (
-          <p className="mb-1 px-1 text-small font-semibold" style={{ color: nameColorOf(author.id, ownColor) }}>
+          <p className="mb-1.5 px-1 text-small font-semibold" style={{ color: nameColorOf(author.id, ownColor) }}>
             {author.name.split(" ")[0]}
           </p>
         )}
 
         <div
           className={cn(
-            "flex max-w-full flex-col gap-1.5 rounded-[20px] transition-shadow duration-300",
+            "flex max-w-full flex-col gap-1 rounded-[20px] transition-shadow duration-300",
             hasCard && "w-full",
             mine ? "items-end" : "items-start",
             props.highlighted && "ring-2 ring-ink/60",
@@ -186,7 +186,7 @@ export function MessageBubble(props: MessageBubbleProps) {
           {hasBubble && (
             <div
               className={cn(
-                "relative max-w-full rounded-[18px] px-3.5 py-2 text-left text-body leading-5 wrap-break-word",
+                "relative max-w-full rounded-[18px] px-3.5 py-2.5 text-left text-body [line-height:1.35] wrap-break-word",
                 hasCard && "w-full",
                 // Your own: graphite --bubble-own (#48423E), white words (.bubble-own); the others': white, opaque, a fine line black 4 %
                 // (--bubble-other, --bubble-other-line), ink. The last of a run: a small corner (the tail) on the sender's side, at the bottom.
@@ -333,7 +333,7 @@ export function MessageBubble(props: MessageBubbleProps) {
 export function BlockedMessageRow({ first, onShow }: { first: boolean; onShow: () => void }) {
   const t = useTranslations("safety");
   return (
-    <div className={cn("flex items-end gap-2", first ? "mt-3" : "mt-0.5")}>
+    <div className={cn("flex items-end gap-2", first ? "mt-(--msg-gap-group)" : "mt-(--msg-gap-same)")}>
       <div className="w-8 shrink-0" />
       <button
         type="button"

@@ -4,7 +4,6 @@
 // text, its action (opens the tab that keeps the result, ?tab=…&arc=…) and "Skip". Done: "Done · 4 of 5". Never stored as a message: the
 // list adds it when it's due. Signals only (seen, done, skipped) – never what anyone wrote.
 import { againHref } from "@/components/create/model";
-import { Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
@@ -78,10 +77,12 @@ export function ArcChatCard({ stay, stepId, at, now }: { stay: Stay; stepId: str
     ) : null;
   const href = `/h/${stay.id}?tab=${step.tab}&arc=${stepId}`;
   return (
-    <div data-arc-card={stepId} className="mx-auto my-3 w-full max-w-[420px] rounded-[20px] border border-ink/8 bg-(--surface) p-4 shadow-(--shadow-sm)">
-      <p className="flex items-center gap-1.5 text-eyebrow uppercase text-(--text-faint)">
-        <Sparkles aria-hidden className="size-3.5" />
-        {t("sender")}
+    // A Simpulo card (CLAUDE.md "Messages – final"): centred, the whole card a faint Simpulo orange (~8 %), on top a small orange dot and
+    // "simpulo" in lower case (the wordmark's spelling); the primary button stays graphite.
+    <div data-arc-card={stepId} className="mx-auto my-3 w-full max-w-[420px] rounded-[20px] p-4 text-center" style={{ backgroundColor: "color-mix(in oklab, var(--brand-action) 8%, var(--glass-float-solid))" }}>
+      <p className="flex items-center justify-center gap-1.5 text-small font-semibold text-ink">
+        <span aria-hidden className="size-1.5 rounded-full bg-(--brand-action)" />
+        simpulo
       </p>
       <p className="mt-1.5 text-body font-semibold text-ink">{stepId === "chosen" && chosenTitle ? chosenTitle : t(`steps.${stepId}.title` as "steps.welcome.title", { title: stay.title })}</p>
       <p className="mt-0.5 text-small text-muted">{t(`steps.${stepId}.text` as "steps.welcome.text")}</p>
@@ -102,7 +103,7 @@ export function ArcChatCard({ stay, stepId, at, now }: { stay: Stay; stepId: str
           )}
         </div>
       )}
-      <div className={cn("mt-3 flex flex-wrap items-center gap-2", inline && "hidden")}>
+      <div className={cn("mt-3 flex flex-wrap items-center justify-center gap-2", inline && "hidden")}>
         {state === "open" ? (
           <>
             <Link href={href} className={buttonStyles("primary", "sm")}>

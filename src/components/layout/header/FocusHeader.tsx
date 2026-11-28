@@ -23,7 +23,8 @@ export function FocusHeader({ exit = true }: { exit?: boolean }) {
   const showToast = useToast();
   return (
     <header data-site-header data-focus-header className="milk-glass fixed inset-x-0 top-(--band-h) z-40 h-(--header-h) shadow-(--shadow-bar-foot) max-md:sticky max-md:top-(--header-total) max-md:h-14">
-      <Container className="flex h-full items-center justify-between">
+      {/* The logo and the way out on the page's edge (CLAUDE.md "Seitenraster": .page-grid, --page-gutter) – the same as every other bar. */}
+      <div className="page-grid flex h-full items-center justify-between">
         <Logo />
         {exit && <Link
           href={me ? "/your-houses" : "/"}
@@ -37,7 +38,7 @@ export function FocusHeader({ exit = true }: { exit?: boolean }) {
           <span className="max-md:hidden">{t("saveExit")}</span>
           <X aria-hidden className="size-5 md:hidden" />
         </Link>}
-      </Container>
+      </div>
     </header>
   );
 }

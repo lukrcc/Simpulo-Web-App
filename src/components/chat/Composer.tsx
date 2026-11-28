@@ -1,7 +1,10 @@
 "use client";
 
 import { useFormatLocale } from "@/i18n/formatLocale";
-import { ArrowUp, FileText, Paperclip, Plus, Reply, Smile, X } from "lucide-react";
+import { ArrowUp, ClipboardList, CreditCard, FileText, Home, Paperclip, Plus, Reply, Smile, Vote, X, type LucideIcon } from "lucide-react";
+import { ChatCardSheet, type ChatCardKind } from "./ChatCardSheet";
+
+const CARD_ICONS: Record<ChatCardKind, LucideIcon> = { place: Home, poll: Vote, payment: CreditCard, checkin: ClipboardList };
 import { useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type KeyboardEvent } from "react";
 import { LinkPreviewCard } from "@/components/stay/LinkPreviewCard";
@@ -45,7 +48,14 @@ interface ComposerProps {
 export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend }: ComposerProps) {
   const t = useTranslations("messages.thread");
   const locale = useFormatLocale();
-  const { sendMessage } = useStore();
+  const store = useStore();
+  const { sendMessage } = store;
+  // "+" (CLAUDE.md "Chat-Karten"): Photo · Place · Poll; the host also Payment request · Check-in info. Direct chats: Photo · Poll.
+  const thread = store.threads.find((x) => x.id === threadId);
+  const stay = thread && store.stays.find((s) => s.id === thread.houseId);
+  const isHost = Boolean(stay && stay.hostId === store.currentUserId);
+  const cardKinds: ChatCardKind[] = thread?.type === "house" ? ["place", "poll", ...(isHost ? (["payment", "checkin"] as const) : [])] : thread?.type === "direct" ? ["poll"] : [];
+  const [cardForm, setCardForm] = useState<ChatCardKind | null>(null);
   const [text, setText] = useState("");
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [pastedUrl, setPastedUrl] = useState<string | null>(null);
@@ -204,15 +214,16 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
 
       {/* CLAUDE.md "Messages: Chat-Leiste oben": a round "+" left outside the field (a small menu: photo or file · emoji), the field a white
           capsule (no edge, a fine graphite ring on focus), send a round button right outside it – both circles as high as the field. */}
-      <div className="flex items-end gap-2">
+      <div className="flex items-end gap-(--card-gap)">
         <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple hidden onChange={onFiles} />
-        <PlusMenu onFiles={() => fileRef.current?.click()} onEmoji={insertEmoji} />
+        <PlusMenu onFiles={() => fileRef.current?.click()} onEmoji={insertEmoji} cards={cardKinds} onCard={setCardForm} />
+        {cardForm && <ChatCardSheet kind={cardForm} threadId={threadId} open onClose={() => setCardForm(null)} />}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             send();
           }}
-          className="composer-field flex min-h-12 min-w-0 flex-1 items-end rounded-[24px] bg-(--composer-fill) py-1 pl-4 pr-3 transition-shadow focus-within:shadow-[0_0_0_1.5px_var(--text)]"
+          className="composer-field glass-float flex min-h-12 min-w-0 flex-1 items-end rounded-[24px] py-1 pl-4 pr-3 transition-shadow focus-within:shadow-[0_0_0_1.5px_var(--text)]"
         >
           <textarea
             ref={textareaRef}
@@ -233,7 +244,7 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
           onClick={send}
           disabled={!canSend}
           aria-label={t("send")}
-          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-(--send-bg) text-on-signal transition-[background-color,color,transform] duration-200 hover:opacity-90 active:scale-95 disabled:pointer-events-none disabled:bg-(--composer-fill) disabled:text-ink/35"
+          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-(--send-bg) text-on-signal transition-[background-color,color,transform] duration-200 hover:opacity-90 active:scale-95 disabled:pointer-events-none disabled:bg-(--fill) disabled:text-muted"
         >
           <ArrowUp className="size-5" strokeWidth={2.25} />
         </button>
@@ -243,7 +254,8 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
 }
 
 /** The round "+" left of the field: a small menu above it – Photo or file (the file picker) · Emoji (the emoji grid in the same menu). */
-function PlusMenu({ onFiles, onEmoji }: { onFiles: () => void; onEmoji: (emoji: string) => void }) {
+function PlusMenu({ onFiles, onEmoji, cards = [], onCard }: { onFiles: () => void; onEmoji: (emoji: string) => void; /** The action cards this chat offers */ cards?: ChatCardKind[]; onCard?: (kind: ChatCardKind) => void }) {
+  const tCards = useTranslations("messages.thread.cards");
   const t = useTranslations("messages.thread");
   const [open, setOpen] = useState<null | "menu" | "emoji">(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -270,7 +282,7 @@ function PlusMenu({ onFiles, onEmoji }: { onFiles: () => void; onEmoji: (emoji: 
         onClick={() => setOpen((o) => (o ? null : "menu"))}
         aria-label={t("addMore")}
         aria-expanded={open !== null}
-        className={cn("flex size-12 items-center justify-center rounded-full bg-(--composer-fill) text-ink transition-transform hover:opacity-80 active:scale-95", open && "opacity-80")}
+        className={cn("glass-float flex size-12 items-center justify-center rounded-full text-ink transition-transform hover:opacity-80 active:scale-95", open && "opacity-80")}
       >
         <Plus className={cn("size-5 transition-transform duration-150", open && "rotate-45")} aria-hidden />
       </button>
@@ -280,6 +292,15 @@ function PlusMenu({ onFiles, onEmoji }: { onFiles: () => void; onEmoji: (emoji: 
             <Paperclip className="size-[18px] text-muted" aria-hidden />
             {t("attach")}
           </button>
+          {cards.map((kind) => {
+            const Icon = CARD_ICONS[kind];
+            return (
+              <button key={kind} type="button" role="menuitem" onClick={() => (setOpen(null), onCard?.(kind))} className={row}>
+                <Icon className="size-[18px] text-muted" aria-hidden />
+                {tCards(`menu.${kind}`)}
+              </button>
+            );
+          })}
           <button type="button" role="menuitem" onClick={() => setOpen("emoji")} className={row}>
             <Smile className="size-[18px] text-muted" aria-hidden />
             {t("emoji")}

@@ -65,6 +65,7 @@ import type {
   JoinRequest,
   LivedWith,
   LockDetails,
+  ChatCard,
   Message,
   MessageType,
   NewStayInput,
@@ -252,6 +253,10 @@ type StoreAction =
   | { type: "setArcStep"; houseId: string; stepId: string; state: "done" | "skipped" | "open"; note?: string }
   | { type: "setArcMuted"; muted: boolean }
   | { type: "toggleMuteThread"; threadId: string }
+  | { type: "answerMessageRequest"; threadId: string; accept: boolean; at: string }
+  | { type: "sendChatCard"; threadId: string; id: string; card: ChatCard; at: string }
+  | { type: "updateChatCard"; threadId: string; messageId: string; card: ChatCard }
+  | { type: "pickPlace"; threadId: string; messageId: string }
   | { type: "setIntention"; houseId: string; intention: ArcIntention }
   | { type: "setArrival"; houseId: string; arrival: ArcArrival | null }
   | { type: "setPractical"; stayId: string; patch: StayPractical }
@@ -318,6 +323,7 @@ export type ProfilePatch = Partial<
     | "birthDate"
     | "country"
     | "bio"
+    | "lookingFor"
     | "languages"
     | "photos"
     | "photoCaptions"
@@ -452,6 +458,14 @@ interface StoreActions {
   setArcMuted: (muted: boolean) => void;
   /** Mute a chat or unmute it ("…" › Mute): a muted chat doesn't count as unread in the badge */
   toggleMuteThread: (threadId: string) => void;
+  /** A message request (lib/messageRequest.ts): the person it's to accepts or declines it */
+  answerMessageRequest: (threadId: string, accept: boolean) => void;
+  /** An action card in the chat (CLAUDE.md "Chat-Karten") – a place, a poll, a payment request, the check-in info */
+  sendChatCard: (threadId: string, card: ChatCard) => void;
+  /** A card changed in place (a vote, "Agree", "Got it") – no new message */
+  updateChatCard: (threadId: string, messageId: string, card: ChatCard) => void;
+  /** The host picks a place proposal: it becomes the House's place (accommodationLink), the other proposals "Not picked" */
+  pickPlace: (threadId: string, messageId: string) => void;
   /** The arc's intention for a House (the crew sees it) */
   setIntention: (houseId: string, intention: ArcIntention) => void;
   /** How you get to a House (the crew sees it; null removes it) */
@@ -849,7 +863,7 @@ const GROWTH_KEY = "simpulo:growth";
  * The whole mock state, per data state, so a reload keeps requests, payments, messages (the login has its own key). Versioned: a new
  * MOCK_VERSION drops what an older build saved. Dev menu › "Reset mock data" clears it (resetMockData).
  */
-const MOCK_VERSION = 23;
+const MOCK_VERSION = 27;
 const MOCK_PREFIX = "simpulo:mock:";
 const mockKey = (phase: PlatformPhase) => `${MOCK_PREFIX}v${MOCK_VERSION}:${phase}`;
 /** Saved before the phases, under the data state's old name (launch → beta, full → live): moved over once. */
@@ -2235,6 +2249,36 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       return livedWith === state.livedWith ? state : { ...state, livedWith };
     }
 
+    case "sendChatCard": {
+      if (!me) return state;
+      const message: Message = { id: action.id, threadId: action.threadId, senderId: me, text: "", createdAt: action.at, card: action.card };
+      return { ...state, threads: updateThread(state.threads, action.threadId, (t) => ({ ...t, messages: [...t.messages, message] })), lastReadAt: { ...state.lastReadAt, [action.threadId]: action.at } };
+    }
+
+    case "updateChatCard":
+      return { ...state, threads: updateThread(state.threads, action.threadId, (t) => ({ ...t, messages: t.messages.map((m) => (m.id === action.messageId ? { ...m, card: action.card } : m)) })) };
+
+    case "pickPlace": {
+      const thread = state.threads.find((t) => t.id === action.threadId);
+      const stay = thread && state.stays.find((s) => s.id === thread.houseId);
+      const chosen = thread?.messages.find((m) => m.id === action.messageId)?.card;
+      if (!thread || !stay || stay.hostId !== me || chosen?.kind !== "place") return state;
+      return {
+        ...state,
+        stays: state.stays.map((s) => (s.id === stay.id ? { ...s, accommodationLink: chosen.url } : s)),
+        threads: updateThread(state.threads, action.threadId, (t) => ({
+          ...t,
+          messages: t.messages.map((m) => (m.card?.kind === "place" ? { ...m, card: { ...m.card, picked: m.id === action.messageId, notPicked: m.id !== action.messageId } } : m)),
+        })),
+      };
+    }
+
+    case "answerMessageRequest":
+      return {
+        ...state,
+        threads: updateThread(state.threads, action.threadId, (t) => (action.accept ? { ...t, requestAcceptedAt: action.at, requestDeclinedAt: undefined } : { ...t, requestDeclinedAt: action.at })),
+      };
+
     case "toggleMuteThread": {
       const me = state.currentUserId;
       if (!me) return state;
@@ -3301,6 +3345,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const setArcStep = useCallback((houseId: string, stepId: string, state: "done" | "skipped" | "open", note?: string) => dispatch({ type: "setArcStep", houseId, stepId, state, note }), []);
   const setArcMuted = useCallback((muted: boolean) => dispatch({ type: "setArcMuted", muted }), []);
   const toggleMuteThread = useCallback((threadId: string) => dispatch({ type: "toggleMuteThread", threadId }), []);
+  const sendChatCard = useCallback((threadId: string, card: ChatCard) => dispatch({ type: "sendChatCard", threadId, card, id: `card-${Date.now().toString(36)}`, at: new Date().toISOString() }), []);
+  const updateChatCard = useCallback((threadId: string, messageId: string, card: ChatCard) => dispatch({ type: "updateChatCard", threadId, messageId, card }), []);
+  const pickPlace = useCallback((threadId: string, messageId: string) => dispatch({ type: "pickPlace", threadId, messageId }), []);
+  const answerMessageRequest = useCallback((threadId: string, accept: boolean) => dispatch({ type: "answerMessageRequest", threadId, accept, at: new Date().toISOString() }), []);
   const setIntention = useCallback((houseId: string, intention: ArcIntention) => dispatch({ type: "setIntention", houseId, intention }), []);
   const setArrival = useCallback((houseId: string, arrival: ArcArrival | null) => dispatch({ type: "setArrival", houseId, arrival }), []);
   const setPractical = useCallback((stayId: string, patch: StayPractical) => dispatch({ type: "setPractical", stayId, patch }), []);
@@ -3532,6 +3580,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setArcStep,
       setArcMuted,
       toggleMuteThread,
+      answerMessageRequest,
+      sendChatCard,
+      updateChatCard,
+      pickPlace,
       setIntention,
       setArrival,
       setPractical,

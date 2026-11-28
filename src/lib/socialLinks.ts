@@ -80,3 +80,13 @@ export function isValidWebsite(url: string): boolean {
 export function isValidHandle(handle: string): boolean {
   return /^[a-z0-9._-]{1,40}$/i.test(handle);
 }
+
+/**
+ * The platform a link really is (CLAUDE.md "Profil – Social-Links auf der Foto-Karte"): a "website" whose URL is a known profile (instagram.com,
+ * tiktok.com, …) counts as that platform – for its mark; anything else stays a website (the globe).
+ */
+export function platformOfLink(link: SocialLink): SocialPlatform {
+  if (link.platform !== "website") return link.platform;
+  for (const [platform, pattern] of Object.entries(URL_HANDLE) as Array<[Exclude<SocialPlatform, "website">, RegExp]>) if (pattern.test(link.value)) return platform;
+  return "website";
+}

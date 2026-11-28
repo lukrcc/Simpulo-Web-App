@@ -4,7 +4,8 @@ import { useTranslations } from "next-intl";
 import { ArrowUpRight } from "lucide-react";
 import type { MouseEvent } from "react";
 import { BrandApp, BrandMark, SOCIAL_ICONS } from "@/components/ui/socialIcons";
-import { MAX_SOCIAL_LINKS, socialHandle, socialUrl } from "@/lib/socialLinks";
+import { MAX_SOCIAL_LINKS, platformOfLink, socialHandle, socialUrl } from "@/lib/socialLinks";
+import { MoreMenu } from "@/components/ui/MoreMenu";
 import type { SocialLink, User } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -141,5 +142,81 @@ export function SocialLinks({
         );
       })}
     </div>
+  );
+}
+
+/** On the photo card: at most this many circles, the rest behind "···". */
+const PHOTO_SOCIALS = 4;
+/** A circle on a photo: the photo buttons' dark glass (white marks stay readable on any photo), a fine ring on keyboard focus. */
+const PHOTO_CIRCLE = "inline-flex size-8 items-center justify-center rounded-full bg-shade/30 text-on-image backdrop-blur-md transition-colors duration-150 hover:bg-shade/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-image/70";
+
+/**
+ * The profile's links on its photo card (CLAUDE.md "Profil – Social-Links auf der Foto-Karte"): bottom right, on the line "{country} · Hosts
+ * {n} Houses" – a 32px glass circle per link, the white monochrome mark 16px (the platform, also recognised from a pasted URL; else the globe),
+ * 8px apart, at most 4 (more: "···"). Hover a little lighter and the handle or domain as the tooltip; a click opens it in a new tab; the label
+ * "{Platform} · {handle}". No links: nothing.
+ */
+export function PhotoSocials({ user, className }: { user: Pick<User, "socials">; className?: string }) {
+  const t = useTranslations("common.ui.socialRow");
+  const links = user.socials ?? [];
+  if (links.length === 0) return null;
+  const overflow = links.length > PHOTO_SOCIALS;
+  const shown = overflow ? links.slice(0, PHOTO_SOCIALS - 1) : links;
+  const nameOf = (link: SocialLink) => SOCIAL_ICONS[platformOfLink(link)].brand ?? t("website");
+  return (
+    <ul data-preview-part="links" data-photo-socials className={cn("pointer-events-auto flex shrink-0 items-center gap-2", className)}>
+      {shown.map((link) => {
+        const platform = platformOfLink(link);
+        const Icon = SOCIAL_ICONS[platform].icon;
+        return (
+          <li key={`${link.platform}-${link.value}`}>
+            <a href={socialUrl(link)} target="_blank" rel="noopener noreferrer" aria-label={`${nameOf(link)} · ${socialHandle(link)}`} data-tooltip={socialHandle(link)} className={PHOTO_CIRCLE}>
+              <Icon className="size-4" color="currentColor" />
+            </a>
+          </li>
+        );
+      })}
+      {overflow && (
+        <li>
+          <MoreMenu
+            label={t("more")}
+            buttonClassName={PHOTO_CIRCLE}
+            items={links.slice(PHOTO_SOCIALS - 1).map((link) => ({ label: `${nameOf(link)} · ${socialHandle(link)}`, onSelect: () => window.open(socialUrl(link), "_blank", "noopener,noreferrer") }))}
+          />
+        </li>
+      )}
+    </ul>
+  );
+}
+
+/**
+ * The profile's links as round buttons on a light card (CLAUDE.md "Profil – Center als Standard", the About card): 44px circles filled neutral,
+ * the mark 20px in the text colour, hover a little lighter and the handle or domain as the tooltip; a click opens it in a new tab; at most 4.
+ */
+export function SocialCircles({ user, className, brand = false }: { user: Pick<User, "socials">; className?: string; /** The marks in their brands' own colours (Instagram's gradient, YouTube red …; the website neutral) */ brand?: boolean }) {
+  const t = useTranslations("common.ui.socialRow");
+  const links = (user.socials ?? []).slice(0, MAX_SOCIAL_LINKS);
+  if (links.length === 0) return null;
+  return (
+    <ul data-preview-part="links" data-social-circles className={cn("flex flex-wrap items-center gap-2", className)}>
+      {links.map((link) => {
+        const platform = platformOfLink(link);
+        const Icon = SOCIAL_ICONS[platform].icon;
+        return (
+          <li key={`${link.platform}-${link.value}`}>
+            <a
+              href={socialUrl(link)}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`${SOCIAL_ICONS[platform].brand ?? t("website")} · ${socialHandle(link)}`}
+              data-tooltip={socialHandle(link)}
+              className="inline-flex size-11 items-center justify-center rounded-full bg-(--fill) text-ink transition-opacity duration-150 hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)"
+            >
+              {brand ? <BrandMark platform={platform} className="size-5" /> : <Icon className="size-5" color="currentColor" />}
+            </a>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

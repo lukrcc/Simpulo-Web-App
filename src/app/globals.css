@@ -547,10 +547,34 @@
     box-shadow: var(--glass-bar-shadow);
     text-shadow: var(--glass-bar-text-shadow);
   }
-  /* The header and the full-width panel: only the line at the foot. */
+  /* The tab bar: the floating glass (the same tokens as the Messages composer, CLAUDE.md "Messages – schwebende Glas-Elemente"). */
+  :root .tab-bar.glass-bar.glass-bar[data-tab-bar] {
+    background: var(--glass-float-bg);
+    -webkit-backdrop-filter: var(--glass-float-filter);
+    backdrop-filter: var(--glass-float-filter);
+    border-color: transparent;
+    box-shadow: var(--glass-float-shadow);
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    :root .tab-bar.glass-bar.glass-bar[data-tab-bar] {
+      background: var(--glass-float-solid);
+    }
+  }
+  /* The header and the full-width panel: only the line at the foot – at the very top too (html[data-at-top]: before, the more specific rule
+     above gave the header a 1px edge all round there, so its content moved by 1px when the page left the top – the jolt on scroll). */
   :root header.glass-bar.glass-bar,
+  html[data-at-top] header.glass-bar.glass-bar,
   :root .themes-menu.glass-bar.glass-bar {
     border-width: 0 0 1px;
+  }
+  /* Fixed height and place in every state (CLAUDE.md "Your houses – Reihen vereinheitlicht"): only the ground changes – the page's own tone at
+     the top, the glass once scrolled, blended in 200ms. */
+  html[data-at-top] header.glass-bar.glass-bar {
+    /* --page-ground: the root's page tone (inside the header --bg means its own dark ground). */
+    background: var(--page-ground);
+  }
+  header.glass-bar.glass-bar {
+    transition: background-color 200ms ease-out;
   }
   /* Light mode: the header in the page's own tone – no edge to the page (CLAUDE.md "Ein einheitlicher Seitenhintergrund"). */
   :root:not([data-theme="dark"]) header.glass-bar.glass-bar {
@@ -661,6 +685,13 @@ html.sim-standalone {
  */
 :root {
   --page-margin: clamp(20px, 3vw, 48px);
+  /* The page grid (CLAUDE.md "Seitenraster"): the page's edge left and right on every page from it – 20px on phones, 40px on tablets, 64px on
+     the desktop –, the gap between blocks, between cards, and the cards' radius. Content uses the full width between the edges (a maximum
+     only from about 1600px, .page-grid). */
+  --page-gutter: 20px;
+  --section-gap: 32px;
+  --card-gap: 16px;
+  --card-radius: 24px;
   --space-section: clamp(56px, 6vw, 96px);
   --space-inner: clamp(20px, 2vw, 32px);
   /* The header's one bar (64px; from 1100px 48px – above). */
@@ -1330,6 +1361,13 @@ main:has([data-app-pane="always"]) {
     padding-bottom: 0;
   }
 }
+/* Messages from 744px reaches the window's foot – its messages scroll on under the floating composer and the tab bar (CLAUDE.md
+   "Messages – schwebende Glas-Elemente"); main keeps no room of its own under it. */
+@media (min-width: 46.5rem) {
+  main:has([data-messenger][data-app-pane="desktop"]) {
+    padding-bottom: 0;
+  }
+}
 
 /*
  * Touch screens: every control gets a hit area of at least 44×44 px without changing how it looks – an invisible
@@ -1555,6 +1593,37 @@ html[data-dialog-open] [data-tab-bar] {
 /* Room after the last card up to the window's edge (a margin inside a scroller can be dropped; padding on the track is kept). */
 .shelf-track {
   padding-right: var(--row-gutter);
+}
+/* Your houses' rows (CLAUDE.md "Your houses – Reihen vereinheitlicht"): the first card on the page grid's own edge (--page-gutter, at most 1600
+   wide), --card-gap between cards, each a quarter of the grid (tablet 2.4 visible, phone 85 %); no card motion; the arrows only on hover. */
+[data-yh-rows] .shelf-frame {
+  --row-gutter: max(var(--page-gutter), calc((100vw - var(--scrollbar-w, 0px) - 1600px) / 2));
+  --yh-w: min(100vw - var(--scrollbar-w, 0px) - 2 * var(--page-gutter), 1600px);
+}
+[data-yh-rows] .shelf-track {
+  gap: var(--card-gap);
+}
+.yh-slide {
+  width: calc(var(--yh-w) * 0.85);
+}
+@media (min-width: 46.5rem) {
+  .yh-slide {
+    width: calc((var(--yh-w) - 2 * var(--card-gap)) / 2.4);
+  }
+}
+@media (min-width: 68.75rem) {
+  .yh-slide {
+    width: calc((var(--yh-w) - 3 * var(--card-gap)) / 4);
+  }
+}
+[data-yh-rows] .card-hover.card-hover:is(:hover, :has(:focus-visible)) {
+  scale: 1;
+}
+.shelf-frame[data-hover-arrows] [data-shelf-arrow] {
+  visibility: hidden;
+}
+.shelf-frame[data-hover-arrows]:is(:hover, :focus-within) [data-shelf-arrow]:not([aria-hidden="true"]) {
+  visibility: visible;
 }
 .shelf-track a,
 .shelf-track img {
@@ -2268,6 +2337,16 @@ body:has([data-last-tone="dark"]) footer.footer-dark {
   color: var(--menu-pick-text, var(--text-inverse));
   font-weight: 600;
 }
+/* Capsules on the page itself (Messages' request, Your people's filters): chosen = graphite with white words, dark mode the other way round –
+   --menu-pick-* belong to the header's menus (white there). */
+/* Capsules inside the chat's action cards (white): unchosen a neutral fill, so they read as buttons on the card. */
+[data-action-card] .panel-cap:not([data-on]) {
+  background-color: var(--fill);
+}
+:is([data-messenger], [data-your-people], [data-message-request]) .panel-cap[data-on] {
+  background-color: var(--text);
+  color: var(--text-inverse);
+}
 .panel-cap:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -2642,8 +2721,54 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   font-size: var(--text-h3);
 }
 
+/* The card piece (CLAUDE.md "Karten-Baustein", product only): two variants. "clickable" (.card-link) – a card that leads to another page: the
+   arrow ↗ top right (CardArrow), hover scale .98 and the surface half a step darker (150ms ease-out), pressed .97, keyboard focus a fine
+   graphite ring; reduced motion: only the surface. "display" – no class: no arrow, no movement. The symbol square's colours (CardIcon) as
+   tokens, tuned per mode so the white symbol holds ≥ 3 : 1. */
+:root {
+  --card-icon-green: #248a3d;
+  --card-icon-blue: #0a6fd6;
+  --card-icon-gray: #7c7c80;
+  --card-icon-orange: #c25e00;
+  --card-icon-teal: #0e7d8c;
+  --card-icon-pink: #c7336a;
+  --card-icon-indigo: #5856d6;
+}
+:root[data-theme="dark"] {
+  --card-icon-green: #2e9e4c;
+  --card-icon-blue: #1677e0;
+  --card-icon-gray: #6e6e73;
+  --card-icon-orange: #c96a0c;
+  --card-icon-teal: #148a9b;
+  --card-icon-pink: #cf3d74;
+  --card-icon-indigo: #5e5ce6;
+}
+.card-link {
+  position: relative;
+  transition: transform 150ms ease-out, background-color 150ms ease-out;
+}
+/* Half a step darker: halfway from the card's surface to the page under it (light: white → the page's grey; dark: raised → the page). */
+.card-link.card-link:hover {
+  transform: scale(0.98);
+  background-color: color-mix(in srgb, var(--card-link-bg, var(--surface)) 50%, var(--bg));
+}
+.card-link.card-link:active {
+  transform: scale(0.97);
+}
+.card-link:focus-visible {
+  outline: 1.5px solid var(--text);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-link,
+  .card-link:hover,
+  .card-link:active {
+    transform: none;
+  }
+}
 /* The House area's overview cards (CLAUDE.md "House-Bereich mit Übersicht"): white (dark: raised), no edge, no shadow; hover a touch darker. */
 .area-card {
+  --card-link-bg: var(--raised-plain, var(--surface));
   background-color: var(--raised-plain, var(--surface));
   transition: background-color 150ms ease-out;
 }
@@ -2697,6 +2822,60 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   --chat-color-sage: #45765a;
   --chat-color-sunset: #b8481f;
 }
+/* Messages' calm edges (CLAUDE.md "Messages – ruhiger Rand"): two layers each – the colour (the tinted page, transparent → ~90 %) and a blur
+   that rises with a mask (0 → 12px); over the messages, under the composer and the tab bar; never takes the pointer. */
+.chat-fade::before,
+.chat-fade::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.chat-fade::before {
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.chat-fade-bottom::before {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000);
+  mask-image: linear-gradient(to bottom, transparent, #000);
+}
+.chat-fade-bottom::after {
+  background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--chat-tint-bg, var(--bg)) 90%, transparent));
+}
+/* The top edge only once the messages are scrolled (ThreadFrame sets data-scrolled on the stage). */
+.chat-fade-top {
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+[data-scrolled] > .chat-fade-top {
+  opacity: 1;
+}
+.chat-fade-top::before {
+  -webkit-mask-image: linear-gradient(to top, transparent, #000);
+  mask-image: linear-gradient(to top, transparent, #000);
+}
+.chat-fade-top::after {
+  background: linear-gradient(to top, transparent, color-mix(in oklab, var(--chat-tint-bg, var(--bg)) 90%, transparent));
+}
+/* The messages' rhythm (CLAUDE.md "Messages – Abstände im Verlauf"): within a group (same person, ≤ 3 min), between groups, around time and
+   date lines and "New messages". */
+:root {
+  --msg-gap-same: 4px;
+  --msg-gap-group: 20px;
+  --msg-gap-divider: 28px;
+}
+/* ONE floating glass (CLAUDE.md "Messages – schwebende Glas-Elemente"): the composer's "+", field and the pinned head; the tab bar shares the
+   tokens. Without backdrop-filter: the opaque raised surface. */
+.glass-float {
+  background-color: var(--glass-float-bg);
+  -webkit-backdrop-filter: var(--glass-float-filter);
+  backdrop-filter: var(--glass-float-filter);
+  box-shadow: var(--glass-float-shadow);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-float {
+    background-color: var(--glass-float-solid);
+  }
+}
 [data-chat-color="graphite"] { --chat-color: var(--chat-color-graphite); }
 [data-chat-color="ocean"] { --chat-color: var(--chat-color-ocean); }
 [data-chat-color="sage"] { --chat-color: var(--chat-color-sage); }
@@ -2708,10 +2887,48 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   background-color: var(--chat-tint-bg);
   transition: background-color 200ms ease-out;
 }
-/* The chat's head and its composer line lie on the same tinted ground (no seam to the messages); the chat strip above stays untinted. */
-[data-messenger] [data-chat-color] :is(.chat-glass, [data-composer-bar]) {
+/* From 744px the chat colour tints the WHOLE Messages area (CLAUDE.md "Messages – schwebende Glas-Elemente"): ~6 % over the page (dark 8 %),
+   behind the chat strip too – no band of its own; the chat inside lies transparent on it, the composer bar has no ground (its parts float). */
+:root [data-messenger][data-chat-color] {
+  --chat-tint-bg: color-mix(in oklab, var(--bg) 92%, var(--chat-color));
   background-color: var(--chat-tint-bg);
   transition: background-color 200ms ease-out;
+}
+/* Chat themes (CLAUDE.md "Messages – final"), one token set each, light and dark: the ground (the whole Messages area, ~8 %), your own bubble
+   (filled, white words – ≥ 5.2 : 1 on each), the others' bubble (white with a ~3 % hint), send, the links in your own bubbles. Default: the
+   page's own tone, graphite, white, graphite. Action cards stay white – no theme tints them. */
+:root [data-messenger][data-chat-color="graphite"] {
+  --chat-tint-bg: var(--bg);
+}
+:root [data-messenger] [data-chat-theme][data-chat-color] {
+  --bubble-other: color-mix(in oklab, var(--chat-row-on) 97%, var(--chat-color));
+  --bubble-own-link: color-mix(in oklab, #fff 72%, var(--chat-color));
+}
+:root [data-messenger] [data-chat-theme][data-chat-color="graphite"] {
+  --bubble-other: var(--chat-row-on);
+}
+[data-messenger] .bubble-own a {
+  color: var(--bubble-own-link, inherit);
+}
+/* The strip's open chat: a modern grey capsule (like Explore's capsules), the primary text colour – not white. */
+:root {
+  /* A touch deeper than Explore's #E5E5EA – it has to read on every theme's tinted ground too (Ocean ≈ #E5E9ED). */
+  --strip-active: #dcdce1;
+}
+:root[data-theme="dark"] {
+  --strip-active: #3a3a3c;
+}
+:root [data-messenger] [data-chat-color] [data-chat-color],
+:root [data-messenger][data-chat-color] [data-chat-color] {
+  background-color: transparent;
+}
+[data-messenger] [data-composer-bar] {
+  background-color: transparent;
+}
+[data-messenger] .chat-glass {
+  background-color: var(--glass-float-bg);
+  -webkit-backdrop-filter: var(--glass-float-filter);
+  backdrop-filter: var(--glass-float-filter);
 }
 [data-messenger] [data-chat-color] .bubble-own {
   transition: background-color 200ms ease-out;
@@ -2774,4 +2991,32 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 [data-messenger] [data-message-list-inner] {
   max-width: none;
   padding-inline: var(--page-margin);
+}
+
+/* The page grid's wrapper (CLAUDE.md "Seitenraster"): the content between the page's edges (--page-gutter), at most 1600px wide. */
+@media (min-width: 744px) {
+  :root {
+    --page-gutter: 40px;
+  }
+}
+@media (min-width: 1100px) {
+  :root {
+    --page-gutter: 64px;
+  }
+}
+.page-grid {
+  width: 100%;
+  max-width: calc(1600px + 2 * var(--page-gutter));
+  margin-inline: auto;
+  padding-inline: var(--page-gutter);
+}
+/* A sideways row of cards (Your houses' sections): no scrollbar, a soft fade at the right edge while more follows. */
+.card-row {
+  scrollbar-width: none;
+}
+.card-row::-webkit-scrollbar {
+  display: none;
+}
+.card-row[data-more-end] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
 }

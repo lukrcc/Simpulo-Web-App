@@ -57,6 +57,8 @@ export interface User extends Attribution {
   stripeAccountId?: string;
   id: string;
   name: string;
+  /** "Looking for" on the profile (CLAUDE.md "Profil – final"): short phrases, edited in Edit profile › About; the profile shows at most 3 */
+  lookingFor?: string[];
   age: number;
   /** YYYY-MM-DD, private – Edit profile asks for it and derives `age` (the only thing shown) */
   birthDate?: string;
@@ -377,6 +379,8 @@ export interface ProgramItem {
 
 /** What the host fills in before the House (Manage › Host tasks; Plan › Practical): check-in, what to bring, the Pro host's programme. */
 export interface StayPractical {
+  /** The exact address, when the host shared it (a check-in card in the chat) – else Plan › Practical shows the area */
+  address?: string;
   checkIn?: string;
   bring?: string;
   /** Pro hosts: the day's programme */
@@ -709,7 +713,24 @@ export interface Message {
   event?: MessageEvent;     // app-generated lines (joined, crew complete …) – rendered from translations; text stays ''
   /** A Simpulo card of the arc (config/arc.ts step id) – never stored: added to the House chat when it's due (lib/arc.ts), sender "simpulo" */
   arcStep?: string;
+  /** An action card in the chat (CLAUDE.md "Chat-Karten") – the message's text stays ''. Votes and answers live on the card (one document,
+   *  updated in place – no new message per vote); later threads/{id}/messages/{id}.card. */
+  card?: ChatCard;
 }
+
+/**
+ * The chat's action cards (components/chat/ChatActionCard.tsx), Firestore-shaped: plain fields, people as id arrays.
+ * place – a place proposal (a link's preview, an optional price per person and note); `parentId`: a counter-proposal under that card;
+ *         the host picks one (`picked`), the others become `notPicked`. Only in House chats.
+ * poll – a question with 2–6 options, single or multiple choice, an optional deadline (ISO). House chats and direct chats.
+ * payment – the host's (or the system's) request: an amount per person, a deadline; who paid comes from the House's payments.
+ * checkin – the host's check-in info (address, time, access, what to bring) – it fills Plan › Practical too; `gotIt`: who confirmed.
+ */
+export type ChatCard =
+  | { kind: 'place'; url: string; title: string; image?: string; domain: string; pricePerPerson?: number; currency?: string; note?: string; agreedBy: string[]; parentId?: string; picked?: boolean; notPicked?: boolean }
+  | { kind: 'poll'; question: string; options: { id: string; label: string; votes: string[] }[]; multi: boolean; deadline?: string }
+  | { kind: 'payment'; amountPerPerson: number; currency: string; deadline: string }
+  | { kind: 'checkin'; address?: string; time?: string; access?: string; bring?: string; gotIt: string[] };
 
 /**
  * App-generated line in a House thread: a translation key plus its values. Membership and the House's milestones only
@@ -747,6 +768,9 @@ export interface Thread {
    */
   lastMessageAt?: string;
   lastReadAt?: Record<string, string>;
+  /** A direct message without a tie is a request (lib/messageRequest.ts): when the person it's to accepted or declined it */
+  requestAcceptedAt?: string;
+  requestDeclinedAt?: string;
 }
 
 const map = (seed: string) => `https://picsum.photos/seed/map-${seed}/800/500?grayscale`;
@@ -756,7 +780,7 @@ export const CURRENT_USER_ID = 'u1';
 /** The original people; isPro / canChargeHostFee are filled in below (see `users`). */
 const coreUsers: Omit<User, 'isPro' | 'canChargeHostFee'>[] = [
   {
-    id: 'u1', role: 'admin', name: 'Lukas', age: 30, birthDate: '1996-05-14', country: 'Germany', 
+    id: 'u1', role: 'admin', name: 'Lukas', lookingFor: ['Creators to film with', 'Surf buddies'], age: 30, birthDate: '1996-05-14', country: 'Germany', 
     languages: ['German', 'English'],
     bio: 'Remote app-dev teacher. Train every morning, work German hours, free before 3 pm.',
     photos: [userFace('u1')],
@@ -1769,7 +1793,8 @@ function houseToStay(house: ExtraHouse): Stay {
 const mockPrivacy = (user: User): User => {
   const n = Number(user.id.replace(/\D/g, "")) || user.id.length;
   const friends = MOCK_FRIENDS.flatMap(([a, b]) => (a === user.id ? [b] : b === user.id ? [a] : []));
-  return { ...user, privacy: { showAge: n % 3 !== 0, ...(user.id === "u4" && { showOnHousePages: false }) }, ...(friends.length > 0 && { friendIds: friends }) };
+  // Lukas (u1, the dev user) keeps the default – off – so his own profile shows what "Show my age" off looks like.
+  return { ...user, privacy: { showAge: user.id !== "u1" && n % 3 !== 0, ...(user.id === "u4" && { showOnHousePages: false }) }, ...(friends.length > 0 && { friendIds: friends }) };
 };
 /** ⚠ MOCK friends (both ways): people Lukas (u1) connected with through his invite link. */
 const MOCK_FRIENDS: [string, string][] = [
@@ -2044,6 +2069,10 @@ export const threads: Thread[] = [
       { id: 'm3', threadId: 't-s1', senderId: 'u1', text: 'Body Factory, 5 min on the scooter. Villa is locked, link is pinned.', createdAt: '2026-10-18T12:45:00Z' },
       { id: 'm4', threadId: 't-s1', senderId: 'system', text: 'Lena joined the House', createdAt: '2026-10-18T14:30:00Z' },
       { id: 'm5', threadId: 't-s1', senderId: 'u8', text: 'Hello!! So happy. Who\'s arriving when?', createdAt: '2026-10-18T14:32:00Z' },
+      // ⚠ MOCK action cards (CLAUDE.md "Chat-Karten"): a poll, the host's payment request and check-in info.
+      { id: 'c1', threadId: 't-s1', senderId: 'u4', text: '', createdAt: '2026-10-22T17:40:00Z', card: { kind: 'poll', question: 'First group dinner?', multi: false, deadline: '2026-11-30T23:59:00Z', options: [{ id: 'o1', label: 'Local warung', votes: ['u4', 'u8'] }, { id: 'o2', label: 'Beach BBQ at the villa', votes: ['u13'] }, { id: 'o3', label: 'Night market', votes: [] }] } },
+      { id: 'c2', threadId: 't-s1', senderId: 'u1', text: '', createdAt: '2026-10-22T18:05:00Z', card: { kind: 'payment', amountPerPerson: 10200000, currency: 'IDR', deadline: '2026-11-30T23:59:00Z' } },
+      { id: 'c3', threadId: 't-s1', senderId: 'u1', text: '', createdAt: '2026-10-22T18:20:00Z', card: { kind: 'checkin', address: 'Jl. Pantai Batu Bolong 88, Canggu', time: 'From 15:00', access: 'Key box at the gate – code comes the day before.', bring: 'Gym clothes, reef shoes, a light jacket for the evenings.', gotIt: ['u4'] } },
     ],
   },
   {
@@ -2051,6 +2080,9 @@ export const threads: Thread[] = [
     messages: [
       { id: 'm6', threadId: 't-s3', senderId: 'system', text: 'Lukas joined the House', createdAt: '2026-10-16T09:30:00Z' },
       { id: 'm7', threadId: 't-s3', senderId: 'u3', text: 'Welcome. Three houses in the chat so far – vote by Sunday?', createdAt: '2026-10-16T10:00:00Z' },
+      // ⚠ MOCK place proposals (CLAUDE.md "Chat-Karten"): the host's and Lukas' counter-proposal under it.
+      { id: 'c4', threadId: 't-s3', senderId: 'u3', text: '', createdAt: '2026-10-22T16:10:00Z', card: { kind: 'place', url: 'https://www.airbnb.com/rooms/alfama-loft', title: 'Alfama loft with river view', image: '/mock/houses/s3/2.webp', domain: 'airbnb.com', pricePerPerson: 520, currency: 'EUR', note: 'Five rooms, big kitchen table, 10 min to the co-working.', agreedBy: ['u3'] } },
+      { id: 'c5', threadId: 't-s3', senderId: 'u1', text: '', createdAt: '2026-10-22T16:40:00Z', card: { kind: 'place', url: 'https://www.booking.com/hotel/principe-real-house', title: 'Príncipe Real townhouse', image: '/mock/houses/s3/3.webp', domain: 'booking.com', pricePerPerson: 480, currency: 'EUR', agreedBy: [], parentId: 'c4' } },
     ],
   },
   {
@@ -2058,6 +2090,13 @@ export const threads: Thread[] = [
     messages: [
       { id: 'm8', threadId: 't-d1', senderId: 'u1', text: 'Hey Jonas – what time zone do you work? We\'re all up at 6:30.', createdAt: '2026-10-19T21:00:00Z' },
       { id: 'm9', threadId: 't-d1', senderId: 'u5', text: 'European clients, so I\'m free mornings. 6:30 is fine if there\'s coffee.', createdAt: '2026-10-19T21:40:00Z' },
+    ],
+  },
+  // ⚠ MOCK message request (lib/messageRequest.ts): someone Lukas has no tie with asks about his House – "{Name} wants to message you".
+  {
+    id: 't-d2', type: 'direct', houseId: 's1', participantIds: ['u1', 'u30'],
+    messages: [
+      { id: 'm10', threadId: 't-d2', senderId: 'u30', text: 'Hi Lukas – is there still room for someone who trains early? I\'d love to join in February.', createdAt: '2026-11-20T08:15:00Z' },
     ],
   },
 ];

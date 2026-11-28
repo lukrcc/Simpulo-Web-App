@@ -1,4 +1,5 @@
 import { HelpFeedbackSheet } from "@/components/help/HelpFeedback";
+import { InviteFriendsSheet } from "@/components/people/InviteFriendsSheet";
 import { WaitlistSheet } from "@/components/platform/WaitlistSheet";
 import { OfflineBanner } from "@/components/states/OfflineBanner";
 import { GetAppDialog } from "@/components/GetAppDialog";
@@ -24,6 +25,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Tooltip />
       {/* "Help & feedback": one sheet for the whole app, opened from the footer and Settings (lib/support/feedback.ts). */}
       <HelpFeedbackSheet />
+      {/* "Invite friends": one sheet, opened from wherever it stands (lib/inviteFriends.ts). */}
+      <Suspense fallback={null}>
+        <InviteFriendsSheet />
+      </Suspense>
       <WaitlistSheet />
       <OfflineBanner />
       <GetAppDialog />

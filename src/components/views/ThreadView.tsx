@@ -1,5 +1,7 @@
 "use client";
 
+import { messageRequestOf } from "@/lib/messageRequest";
+import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { cn } from "@/lib/utils";
 import { SearchX } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -197,14 +199,27 @@ function ThreadFrame({ embedded, head, tabs, composer, children, color }: { embe
     if (!stage) return;
     const measure = () => {
       stage.style.setProperty("--chat-top", top ? "0px" : `${headRef.current?.offsetHeight ?? 0}px`);
-      stage.style.setProperty("--chat-bottom", top ? "0px" : `${composerRef.current?.offsetHeight ?? 0}px`);
+      // From 744px the composer floats over the tab bar's room: the messages keep clear of both (CLAUDE.md "Messages – schwebende Glas-Elemente").
+      const h = composerRef.current?.offsetHeight ?? 0;
+      stage.style.setProperty("--chat-bottom", top ? "0px" : embedded ? `calc(${h}px + var(--tabbar-safe))` : `${h}px`);
     };
     measure();
     const observer = new ResizeObserver(measure);
     if (headRef.current) observer.observe(headRef.current);
     if (composerRef.current) observer.observe(composerRef.current);
-    return () => observer.disconnect();
-  }, [top]);
+    // The top fade shows only once the messages aren't at their very top (scroll events don't bubble – listen in the capture phase).
+    const onScroll = (e: Event) => {
+      const pane = e.target as HTMLElement;
+      if (!pane.classList?.contains("scroll-pane")) return;
+      if (pane.scrollTop > 0) stage.dataset.scrolled = "";
+      else delete stage.dataset.scrolled;
+    };
+    stage.addEventListener("scroll", onScroll, true);
+    return () => {
+      observer.disconnect();
+      stage.removeEventListener("scroll", onScroll, true);
+    };
+  }, [top, embedded]);
   const stage = top ? (
     // 'top': the input line first (a fine line under it), then what's pinned (an open vote), then the messages – the newest first.
     <div ref={stageRef} className="relative flex h-full min-h-0 flex-col overflow-hidden">
@@ -231,11 +246,24 @@ function ThreadFrame({ embedded, head, tabs, composer, children, color }: { embe
         </div>
       )}
       {children}
+      {/* From 744px (CLAUDE.md "Messages – ruhiger Rand"): the messages fade out calmly – at the top under the chat strip (40px) and at the
+          foot from 140px above the composer to the window's edge (to the page's tinted colour, ~90 % at the bottom, a blur rising to 12px). */}
+      {embedded && (
+        <>
+          {/* The top edge only once the messages are scrolled (data-scrolled on the stage); the bottom one from the composer's top edge down. */}
+          <div aria-hidden data-chat-fade="top" className="chat-fade chat-fade-top pointer-events-none absolute inset-x-0 top-0 z-10 h-3" />
+          <div aria-hidden data-chat-fade="bottom" className="chat-fade chat-fade-bottom pointer-events-none absolute inset-x-0 bottom-0 z-10 h-(--chat-bottom)" />
+        </>
+      )}
       {composer && (
         // The input line at the bottom: the chat's ground, a fine line above it, 20px under it; centred in at most 920px like the messages.
-        <div ref={composerRef} data-composer-bar className={cn("absolute inset-x-0 bottom-0 z-20 bg-(--chat-bg) pb-[max(12px,var(--safe-bottom))] pt-1", embedded ? "px-(--page-margin)" : "px-4")}>
-          {/* From 744px over the full width between the page's edges ("+" left, the field, send right – CLAUDE.md "Messages breiter und ruhiger"). */}
-          <div className={embedded ? "w-full" : "mx-auto max-w-[760px]"}>{composer}</div>
+        <div
+          ref={composerRef}
+          data-composer-bar
+          className={cn("absolute inset-x-0 z-20", embedded ? "pointer-events-none bottom-(--tabbar-safe) px-(--page-margin)" : "bottom-0 bg-(--chat-bg) px-4 pb-[max(12px,var(--safe-bottom))] pt-1")}
+        >
+          {/* From 744px it floats (no ground): three glass parts over the messages, which scroll on under it and the tab bar. */}
+          <div className={embedded ? "pointer-events-auto w-full" : "mx-auto max-w-[760px]"}>{composer}</div>
         </div>
       )}
     </div>
@@ -296,6 +324,33 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; sta
 
   // The chat colour of this person for this chat (lib/chatColors.ts, CLAUDE.md "Chat-Farben pro Chat").
   const [color] = useChatColor(store.currentUserId, thread.id);
+  // A direct message without a tie is a request (lib/messageRequest.ts): the person it's to decides first; the sender waits.
+  const request = messageRequestOf(store, thread);
+  const me = store.currentUserId;
+  const fromName = request ? (findUser(store, request.fromId)?.name.split(" ")[0] ?? "") : "";
+  const toName = request ? (findUser(store, request.toId)?.name.split(" ")[0] ?? "") : "";
+  const requestBar =
+    request && request.toId === me && request.state === "pending" ? (
+      <div data-message-request className="flex flex-wrap items-center justify-center gap-3 px-4 py-3">
+        <p className="text-body text-ink">{t("requestFrom", { name: fromName })}</p>
+        <span className="flex gap-2">
+          <PanelCapsule on onClick={() => store.answerMessageRequest(thread.id, true)}>
+            {t("requestAccept")}
+          </PanelCapsule>
+          <PanelCapsule onClick={() => store.answerMessageRequest(thread.id, false)}>{t("requestDecline")}</PanelCapsule>
+        </span>
+      </div>
+    ) : null;
+  // No composer while a request is open for me, or once I (the sender) have written and wait – or it was declined.
+  const lockedLine = !request
+    ? null
+    : request.toId === me
+      ? request.state === "declined"
+        ? t("requestDeclinedMe")
+        : ""
+      : request.state === "declined"
+        ? t("requestDeclinedSender", { name: toName })
+        : t("requestWaiting", { name: toName });
   return (
     <OwnChatColorContext.Provider value={color}>
     <ThreadFrame
@@ -308,9 +363,10 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; sta
               sit at the strip's right end (ChatTools). Phones keep their own head. */}
           {embedded ? null : thread.type === "house" ? <CrewHeader stay={stay} embedded={embedded} threadId={thread.id} /> : <DirectHeader stay={stay} other={other} embedded={embedded} threadId={thread.id} />}
           {thread.type === "house" && <CrewVotes stay={stay} pinned />}
+          {requestBar}
         </>
       }
-      composer={<Composer threadId={thread.id} placeholder={thread.type === "house" ? t("composerCrew") : t("composerDirect", { name: otherName ?? "" })} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} />}
+      composer={lockedLine !== null ? (lockedLine ? <p data-request-locked className="glass-float mx-auto w-fit rounded-full px-5 py-3 text-center text-body text-muted">{lockedLine}</p> : undefined) : <Composer threadId={thread.id} placeholder={thread.type === "house" ? t("composerCrew") : t("composerDirect", { name: otherName ?? "" })} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} />}
     >
       <MessageList
         thread={thread}

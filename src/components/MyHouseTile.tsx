@@ -34,6 +34,7 @@ export function PhotoTile({
   menu,
   hoverAction,
   onClickCapture,
+  tall = false,
 }: {
   href: string;
   photo?: string;
@@ -45,12 +46,14 @@ export function PhotoTile({
   menu?: ReactNode;
   hoverAction?: ReactNode;
   onClickCapture?: MouseEventHandler;
+  /** Your houses' rows (CLAUDE.md "Your houses – Reihen vereinheitlicht"): the Explore card's size – 4:5, radius --card-radius, no hover motion */
+  tall?: boolean;
 }) {
   return (
     <div className="group relative min-w-0" onClickCapture={onClickCapture}>
-      <Link href={href} className="relative block aspect-4/3 overflow-hidden rounded-2xl bg-linear-to-br from-(--card-blank-from) to-(--card-blank-to) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)">
+      <Link href={href} className={cn("relative block overflow-hidden", tall ? "aspect-4/5 rounded-(--card-radius)" : "aspect-4/3 rounded-2xl", "bg-linear-to-br from-(--card-blank-from) to-(--card-blank-to) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)")}>
         {photo ? (
-          <Img src={photo} alt="" fill sizes={TILE_SIZES} className="object-cover transition-transform duration-350 group-hover:scale-[1.03] motion-reduce:transition-none" />
+          <Img src={photo} alt="" fill sizes={TILE_SIZES} className={cn("object-cover transition-transform duration-350 motion-reduce:transition-none", !tall && "group-hover:scale-[1.03]")} />
         ) : (
           <span className="absolute inset-0 flex items-center justify-center text-ink/30">
             <Camera aria-hidden className="size-8" />

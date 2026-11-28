@@ -28,6 +28,7 @@ function PlaceTile({ place, today }: { place: Place; today: string }) {
   const canOpen = place.rentTo > today;
   return (
     <PhotoTile
+      tall
       // → the place's own page (CLAUDE.md "Klare Ziele für alle House-Karten").
       href={`/places/${place.id}`}
       photo={place.photos[0]}
