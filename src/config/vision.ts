@@ -733,12 +733,14 @@ export const LOCATION = {
  */
 export const VISION_VIEWS = [
   { key: "layers", label: "Schichten" },
+  { key: "pyramid", label: "Pyramide" },
   { key: "continuum", label: "Kontinuum" },
   { key: "market", label: "Markt" },
   { key: "segments", label: "Zielgruppen" },
   { key: "fundament", label: "Fundament" },
   { key: "roadmap", label: "Roadmap" },
   { key: "location", label: "Standort" },
+  { key: "principles", label: "Grundsätze" },
 ] as const;
 /** Old view names → the capsules they became */
 export const VISION_VIEW_ALIASES: Readonly<Record<string, VisionView>> = { map: "layers", timeline: "roadmap" };

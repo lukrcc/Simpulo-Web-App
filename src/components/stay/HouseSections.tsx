@@ -477,7 +477,7 @@ export function WaitlistLine({ stay, waitlist, myWaitlist }: { stay: Stay; waitl
 }
 
 /** More Houses of the same category or in the same city: the same place first. */
-export function HouseMore({ stay }: { stay: Stay }) {
+export function HouseMore({ stay, plain = false }: { stay: Stay; /** Desktop card page: a row on the page's tone like Your houses' (no dark band) */ plain?: boolean }) {
   const t = useTranslations("house.page");
   const store = useStore();
   const score = (s: Stay) => Number(s.vibe === stay.vibe) + Number(s.city === stay.city);
@@ -486,6 +486,19 @@ export function HouseMore({ stay }: { stay: Stay }) {
     .toSorted((a, b) => score(b) - score(a) || a.startDate.localeCompare(b.startDate))
     .slice(0, MAX_MORE_HOUSES);
   if (more.length === 0) return null;
+  if (plain)
+    return (
+      <section aria-labelledby="house-more-desk" data-yh-rows className="page-grid mt-(--section-gap) pb-(--section-gap)">
+        <RowHead id="house-more-desk" title={t("more")} seeAll={`/explore?vibe=${stay.vibe}`} />
+        <Shelf variant="flat" hoverArrows top="mt-4">
+          {more.map((s) => (
+            <div key={s.id} className="yh-slide shrink-0">
+              <HouseCard variant="shelf" stay={s} host={findUser(store, s.hostId)} crew={getCrew(store, s)} />
+            </div>
+          ))}
+        </Shelf>
+      </section>
+    );
   return (
     // The last section: a dark band like Explore's and Your houses' (ui/DarkBand – hard edges, 64px inside, the words cream), the same shelf
     // (Shelf flat, a card exactly one grid column wide – .explore-slide), arrows as there.

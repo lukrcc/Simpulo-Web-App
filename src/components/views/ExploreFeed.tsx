@@ -32,6 +32,9 @@ import { registerFeed } from "@/lib/exploreBridge";
 import { FilterSheets } from "@/components/explore/FilterSheets";
 import { SpotlightHero } from "@/components/SpotlightHero";
 import { HouseCard } from "@/components/HouseCard";
+import { OpenEntryCard } from "@/components/OpenEntryCard";
+import { createHrefOf } from "@/components/create/model";
+import { EXPLORE_ENTRY_AFTER } from "@/config/open-house-entries";
 import { useFeatureFlag } from "@/lib/featureFlags";
 import { FullBleedSection } from "@/components/ui/FullBleedSection";
 import { RowTile } from "@/components/ui/RowTile";
@@ -98,6 +101,7 @@ interface ExploreFeedProps {
 export function ExploreFeed({ scope, headless = false }: ExploreFeedProps = {}) {
   const t = useTranslations("explore");
   const tf = useTranslations("explore.filtersUi");
+  const tModel = useTranslations("house.model");
   const tCollections = useTranslations("explore.collections");
   const tc = useTranslations("common");
   const format = useFormat();
@@ -323,6 +327,8 @@ export function ExploreFeed({ scope, headless = false }: ExploreFeedProps = {}) 
     ...(filters.hostExperience ? [{ key: "xp", label: `${tf("hostExperience")} · ${tf(`hostExperienceOptions.${filters.hostExperience}`)}`, patch: { hostExperience: null } }] : []),
     ...filters.languages.map((language) => ({ key: `lang-${language}`, label: format.language(language), patch: { languages: filters.languages.filter((l) => l !== language) } })),
     ...(filters.verifiedOnly ? [{ key: "verified", label: tf("verifiedChip"), patch: { verifiedOnly: false } }] : []),
+    ...filters.lifestyles.map((l) => ({ key: `life-${l}`, label: tModel(`lifestyles.${l}.name`), patch: { lifestyles: filters.lifestyles.filter((x) => x !== l) } })),
+    ...(filters.hostOffers ? [{ key: "offers", label: tf("hostOffersChip"), patch: { hostOffers: false } }] : []),
     ...(filters.depth ? [{ key: "depth", label: `${tf("depth")} · ${tf(`depthOptions.${filters.depth}`)}`, patch: { depth: null } }] : []),
   ];
   // The results head (CLAUDE.md "Ergebnis-Titel ohne Doppelung"): the title names the choice – one filter: its name ("Short Trips", a theme,
@@ -360,6 +366,18 @@ export function ExploreFeed({ scope, headless = false }: ExploreFeedProps = {}) 
         })
       : [cards.map((stay) => ({ stay, wide: false }))];
   const shownCount = chunks.reduce((n, part) => n + part.length, 0);
+  // "Not your dates? Open your own House." after the 12th card, once per list (CLAUDE.md "Einstiege in Open a House") – with the search's
+  // place, month and theme; not before the launch (the waitlist leads there).
+  const entryChunk = (() => {
+    if (showsExamples(phase) || shownCount <= EXPLORE_ENTRY_AFTER) return null;
+    let before = 0;
+    for (const [i, part] of chunks.entries()) {
+      if (before + part.length > EXPLORE_ENTRY_AFTER) return { chunk: i, at: EXPLORE_ENTRY_AFTER - before };
+      before += part.length;
+    }
+    return null;
+  })();
+  const entryIn = (chunk: number) => (entryChunk?.chunk === chunk ? { at: entryChunk.at, node: <OpenEntryCard key="open-entry" entry="explore" variant="tile" href={createHrefOf(draft)} /> } : undefined);
   // The list's end (the header's tab closes here) and, 48px under it, how far you are and "Show 24 more".
   const gridEnd = () => (
     <>
@@ -552,7 +570,7 @@ export function ExploreFeed({ scope, headless = false }: ExploreFeedProps = {}) 
                 showsExamples(phase) ? <BeFirstHere draft={draft} onClear={filtered ? clearFilters : undefined} /> : <NoHouseYet draft={draft} stays={base} title={searched ? undefined : t("noResults.title")} onClear={filtered ? clearFilters : undefined} />
               ) : (
                 <>
-                  <FeedGrid items={chunks[0] ?? []} fresh={paging.fresh} after={
+                  <FeedGrid items={chunks[0] ?? []} fresh={paging.fresh} entry={entryIn(0)} after={
                       few && (
                         <>
                           <OpenHereTile draft={draft} />
@@ -573,7 +591,7 @@ export function ExploreFeed({ scope, headless = false }: ExploreFeedProps = {}) 
               <Fragment key={part[0]?.stay.id ?? i}>
                 {bands[i] && <BandRow band={bands[i]} />}
                 <FullBleedSection inner="explore-width" padding={cn(bands[i] ? "pt-0" : "pt-6", i === chunks.length - 2 && EXPLORE_SPACING.feedEnd)}>
-                  <FeedGrid items={part} fresh={paging.fresh} />
+                  <FeedGrid items={part} fresh={paging.fresh} entry={entryIn(i + 1)} />
                   {i === chunks.length - 2 && gridEnd()}
                 </FullBleedSection>
               </Fragment>
@@ -645,13 +663,16 @@ function glideToHead(headRef: RefObject<HTMLElement | null>, delay: number): () 
   };
 }
 
-function FeedGrid({ items, fresh, after }: { items: readonly FeedItem[]; /** The page that just came: it fades in */ fresh?: ReadonlySet<string>; /** One more tile after the cards */ after?: ReactNode }) {
+function FeedGrid({ items, fresh, after, entry }: { items: readonly FeedItem[]; /** The page that just came: it fades in */ fresh?: ReadonlySet<string>; /** One more tile after the cards */ after?: ReactNode; /** A tile after this many of the cards (the entry into Open a House) */ entry?: { at: number; node: ReactNode } }) {
   const store = useStore();
   // Laid out in advance (lib/highlight.ts feedLayout): a wide card spans two columns where it stands – never in the last one, no gaps.
   return (
     <div className={EXPLORE_GRID}>
-      {items.map(({ stay, wide }) => (
-        <HouseCard key={stay.id} stay={stay} host={findUser(store, stay.hostId)} crew={getCrew(store, stay)} wide={wide} className={cn(wide && "col-span-2", fresh?.has(stay.id) && "animate-page-in")} />
+      {items.map(({ stay, wide }, i) => (
+        <Fragment key={stay.id}>
+          {entry?.at === i && entry.node}
+          <HouseCard stay={stay} host={findUser(store, stay.hostId)} crew={getCrew(store, stay)} wide={wide} className={cn(wide && "col-span-2", fresh?.has(stay.id) && "animate-page-in")} />
+        </Fragment>
       ))}
       {after}
     </div>

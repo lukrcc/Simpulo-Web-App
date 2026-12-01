@@ -8,7 +8,7 @@ export { crewThreadId } from "./links";
 const mockLinkPreviewTitles: Record<string, string> = {
   "https://www.airbnb.com/rooms/example-canggu-villa": "Villa Sawah · 5BR pool villa near Batu Bolong",
   "https://www.booking.com/example-rawai-house": "Rawai Fight House · 4 rooms, 5 min to Tiger",
-  "https://www.airbnb.com/rooms/example-danang-house": "Beach house with pool on An Thuong",
+  "https://www.airbnb.com/rooms/example-danang-house": "Beach house with pool on Tran Phu",
   "https://www.airbnb.com/rooms/example-ericeira": "Surf flat above Ribeira d'Ilhas",
   "https://www.airbnb.com/rooms/example-roma-norte": "Roma Norte loft with a chef's kitchen",
   "https://www.airbnb.com/rooms/example-floripa": "Campeche beach house · 5 rooms, 10 min to the mats",

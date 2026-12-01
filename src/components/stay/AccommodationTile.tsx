@@ -3,43 +3,19 @@
 import { ArrowUpRight, Home, Vote } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
-import type { OgPreview } from "@/app/api/link-preview/route";
+import { useLinkPreview } from "@/lib/useLinkPreview";
 import { Img } from "@/components/ui/Img";
 import { useViewerAmount } from "@/components/ui/PriceLine";
-import { APP_MODE } from "@/lib/appMode";
 import { openVote } from "@/lib/crewVotes";
-import { previewForUrl } from "@/lib/data";
 import { crewThreadId } from "@/lib/links";
 import { platformOf, type Platform } from "@/lib/platforms";
 import type { Stay } from "@/lib/types";
 import { cn, stayNights } from "@/lib/utils";
 import { MEDIA } from "@/config/breakpoints";
 
-/**
- * The listing's preview. Real links: the server's Open Graph read (/api/link-preview, cached). Mock data: the mock preview, which
- * stands in for it (its example links lead nowhere).
- */
+/** The listing's preview – the one hook (lib/useLinkPreview.ts). */
 function useListingPreview(url: string, fallbackTitle: string): { title: string; imageUrl: string } | null {
-  const mock = APP_MODE !== "production";
-  const [fetched, setFetched] = useState<{ url: string; preview: OgPreview | null } | null>(null);
-  useEffect(() => {
-    if (mock) return;
-    let live = true;
-    fetch(`/api/link-preview?url=${encodeURIComponent(url)}`)
-      .then((r) => (r.ok ? r.json() : { preview: null }))
-      .then((data: { preview: OgPreview | null }) => live && setFetched({ url, preview: data.preview }))
-      .catch(() => live && setFetched({ url, preview: null }));
-    return () => {
-      live = false;
-    };
-  }, [url, mock]);
-  if (mock) {
-    const preview = previewForUrl(url, fallbackTitle);
-    return { title: preview.title, imageUrl: preview.imageUrl };
-  }
-  if (fetched?.url !== url) return null;
-  return { title: fetched.preview?.title || fallbackTitle, imageUrl: fetched.preview?.imageUrl ?? "" };
+  return useLinkPreview(url, fallbackTitle);
 }
 
 /** The platform as a small mark: its initial on its colour, then its name. */

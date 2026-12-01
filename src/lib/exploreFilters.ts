@@ -5,11 +5,13 @@ import { SUB_THEMES } from "@/config/themes";
 import { subThemeOf } from "@/lib/themes";
 import { withGuestFee } from "@/lib/fees";
 import { DEFAULT_DEPTH, DEPTHS, type Depth } from "@/config/depth";
-import { placeById } from "./data/places";
+import { placeById, placeByName } from "./data/places";
 import { runsIn, stayInPlace } from "./savedSearches";
 import { convertApprox } from "./rates";
 import type { Stay, Vibe } from "./types";
 import { openSpots } from "./utils";
+import { LIFESTYLES, type Lifestyle } from "@/config/house-model";
+import { houseTypeOf, lifestyleOf } from "./houseModel";
 
 /** soonest: start date · price: lowest per person first (≈ EUR; no price yet: last) · newest: just opened */
 // "For you" first and the default (lib/ranking.ts rankForYou – never Simpulo's fee or revenue).
@@ -63,6 +65,10 @@ export interface ExploreFilters {
   hostExperience: HostExperienceKey | null;
   /** Only Houses whose host is verified */
   verifiedOnly: boolean;
+  /** The House model's lifestyles – one or more ([] = any) */
+  lifestyles: Lifestyle[];
+  /** Only Hosted Houses: the host offers something */
+  hostOffers: boolean;
   /** Easy · Balanced · Deep (a House without one is Balanced) */
   depth: Depth | null;
   /** A sub theme (config/themes.ts SUB_THEMES id) – the header's Themes menu; Houses sorted under it by lib/themes.ts subThemeOf */
@@ -70,7 +76,7 @@ export interface ExploreFilters {
   sort: SortKey;
 }
 
-export const EMPTY_FILTERS: ExploreFilters = { vibes: [], place: null, month: null, languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, depth: null, sub: null, sort: "forYou" };
+export const EMPTY_FILTERS: ExploreFilters = { vibes: [], place: null, month: null, languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, lifestyles: [], hostOffers: false, depth: null, sub: null, sort: "forYou" };
 
 /** "Bali, Indonesia" → "Indonesia" */
 export const countryOf = (stay: Pick<Stay, "region">) => stay.region.split(",").at(-1)?.trim() ?? stay.region;
@@ -82,7 +88,8 @@ export function parseFilters(params: URLSearchParams, knownVibes: readonly strin
   const [min, max] = (params.get("budget") ?? "").split("-").map(Number);
   return {
     vibes: list(params.get("vibe") ?? params.get("category")).filter((v): v is Vibe => knownVibes.includes(v)),
-    place: placeById(params.get("place"))?.id ?? null,
+    // ?q= – a place typed somewhere else (the WebSite SearchAction of Google and AI search): its place.
+    place: placeById(params.get("place"))?.id ?? placeByName(params.get("q"))?.id ?? null,
     // An older link can hold several: the first counts.
     month: list(params.get("month")).find((m) => MONTH.test(m)) ?? null,
     languages: list(params.get("lang")).map((l) => l.toLowerCase()),
@@ -95,6 +102,8 @@ export function parseFilters(params: URLSearchParams, knownVibes: readonly strin
     accommodation: ACCOMMODATION_KEYS.find((key) => key === params.get("stay")) ?? null,
     hostExperience: HOST_EXPERIENCE_KEYS.find((key) => key === params.get("xp")) ?? null,
     verifiedOnly: params.get("verified") === "1",
+    lifestyles: LIFESTYLES.filter((key) => list(params.get("life")).includes(key)),
+    hostOffers: params.get("offers") === "1",
     depth: DEPTH_KEYS.find((key) => key === params.get("depth")) ?? null,
     sub: SUB_THEMES.find((x) => x.id === params.get("sub") && x.status === "active")?.id ?? null,
     sort: SORT_KEYS.find((key) => key === params.get("sort")) ?? "forYou",
@@ -118,6 +127,8 @@ export function withFilters(params: URLSearchParams, filters: ExploreFilters): s
   set("stay", filters.accommodation ? [filters.accommodation] : []);
   set("xp", filters.hostExperience ? [filters.hostExperience] : []);
   set("verified", filters.verifiedOnly ? ["1"] : []);
+  set("life", filters.lifestyles);
+  set("offers", filters.hostOffers ? ["1"] : []);
   set("depth", filters.depth ? [filters.depth] : []);
   // A sub theme only beside its own top theme (another theme picked elsewhere drops it).
   const subParent = SUB_THEMES.find((x) => x.id === filters.sub)?.parent;
@@ -143,6 +154,8 @@ export function activeCount(filters: ExploreFilters): number {
     (filters.accommodation ? 1 : 0) +
     (filters.hostExperience ? 1 : 0) +
     (filters.verifiedOnly ? 1 : 0) +
+    filters.lifestyles.length +
+    (filters.hostOffers ? 1 : 0) +
     (filters.depth ? 1 : 0) +
     (filters.sub ? 1 : 0)
   );
@@ -150,7 +163,7 @@ export function activeCount(filters: ExploreFilters): number {
 
 /** The filter panel's filters that are on – one each, however many values (not the category chips, not sort). */
 export function panelFilterCount(filters: ExploreFilters): number {
-  return [filters.place !== null, filters.month !== null, filters.lengths.length > 0, filters.budget !== null, filters.spots !== null, filters.languages.length > 0, filters.crewSizes.length > 0, filters.who !== null, filters.age !== null, filters.accommodation !== null, filters.hostExperience !== null, filters.verifiedOnly, filters.depth !== null].filter(Boolean).length;
+  return [filters.place !== null, filters.month !== null, filters.lengths.length > 0, filters.budget !== null, filters.spots !== null, filters.languages.length > 0, filters.crewSizes.length > 0, filters.who !== null, filters.age !== null, filters.accommodation !== null, filters.hostExperience !== null, filters.verifiedOnly, filters.lifestyles.length > 0, filters.hostOffers, filters.depth !== null].filter(Boolean).length;
 }
 
 const DAY_MS = 86_400_000;
@@ -220,6 +233,8 @@ export function matchesFilters(stay: Stay, filters: ExploreFilters, except?: Fil
   if (except !== "accommodation" && filters.accommodation && (stay.accommodationStatus === "locked") !== (filters.accommodation === "booked")) return false;
   if (except !== "hostExperience" && filters.hostExperience && Boolean(stay.hostFeePerPerson) !== (filters.hostExperience === "included")) return false;
   if (except !== "verifiedOnly" && filters.verifiedOnly && verifiedHosts && !verifiedHosts.has(stay.hostId)) return false;
+  if (except !== "lifestyles" && filters.lifestyles.length > 0 && !filters.lifestyles.includes(lifestyleOf(stay))) return false;
+  if (except !== "hostOffers" && filters.hostOffers && houseTypeOf(stay) !== "hosted") return false;
   if (except !== "depth" && filters.depth && (stay.depth ?? DEFAULT_DEPTH) !== filters.depth) return false;
   if (except !== "sub" && filters.sub && filters.vibes.includes(SUB_THEMES.find((x) => x.id === filters.sub)?.parent as never) && subThemeOf(stay)?.id !== filters.sub) return false;
   return true;

@@ -7,11 +7,11 @@
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { MACHINE_SLOTS, SIMPULO_MACHINE_GOAL, type AccountStatus, type AccountType, type ChannelAccount, type GoalKind } from "@/config/channels";
+import { MACHINE_SLOTS, SIMPULO_FORMATS, SIMPULO_MACHINE_GOAL, type AccountStatus, type AccountType, type ChannelAccount, type GoalKind } from "@/config/channels";
 import { PROFILE_CHECKS } from "@/config/launch-cockpit";
 import { currentPhase, launchPhasesOf, profileProgress } from "@/lib/launchCockpit";
 import { CONTENT_PLATFORMS } from "@/config/content-plan";
-import { accountOf, accountPosts, channelAccountsOf, countByKind, inWeek } from "@/lib/channels";
+import { accountOf, accountPosts, channelAccountsOf, countByKind, inWeek, simpuloFormatOf } from "@/lib/channels";
 import { isoAdd, mondayOf } from "@/lib/contentPlan";
 import { useAdminActions } from "@/lib/admin/actions";
 import { useAdminData } from "@/lib/admin/store";
@@ -61,12 +61,33 @@ export function Channels() {
     });
     setOpenId(added.id);
   };
+  const simpuloWeek = thisWeek.filter((p) => accountOf(p) !== "founder");
   return (
     <div data-channels className="flex flex-col gap-(--adm-section)">
+      {/* The principle, fixed on top (CLAUDE.md "Marketing › Kanäle – Social-Plan"). */}
+      <p data-private-by-default className="text-body font-semibold text-ink">{t("privateByDefault")}</p>
       {/* The Simpulo account's phase (from Dev › Phase): posts a week and what they are. */}
       <section>
         <p className="text-h3 text-ink">{t("phaseTitle", { phase: tl(`phases.${phase.id}.name`) })}</p>
         <p className="text-body text-muted">{machine ? t("goalMachine", { min: SIMPULO_MACHINE_GOAL.min, max: SIMPULO_MACHINE_GOAL.max }) : t("goalNone")}</p>
+      </section>
+      {/* Simpulo's formats with their weekly goal (2–3 in all) – this week's posts by format; the crews' only as shared freely, no goal. */}
+      <section data-simpulo-formats className="flex flex-col gap-2">
+        <h3 className="text-h3 text-ink">{t("formats.title")}</h3>
+        <ul className="flex flex-col">
+          {SIMPULO_FORMATS.map((f) => {
+            const n = simpuloWeek.filter((p) => simpuloFormatOf(p) === f.id).length;
+            return (
+              <li key={f.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 border-t border-ink/8 py-2 text-body">
+                <span className="text-ink">{t(`formats.${f.id}`)}</span>
+                <span className="tabular-nums text-ink">
+                  {num(n)} <span className="text-muted">/ {f.goal ? (f.goal.min === f.goal.max ? num(f.goal.min) : `${num(f.goal.min)}–${num(f.goal.max)}`) : t(`formats.goal.${f.id}`)}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="text-small text-muted">{t("formats.total", { min: SIMPULO_MACHINE_GOAL.min, max: SIMPULO_MACHINE_GOAL.max })}</p>
       </section>
       <ul className="grid gap-(--adm-grid-gap) md:grid-cols-2 split:grid-cols-3">
         {accounts.map((a) => (

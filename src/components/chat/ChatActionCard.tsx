@@ -1,11 +1,13 @@
 "use client";
 
-import { Check, ClipboardList, CreditCard, Home, Vote, type LucideIcon } from "lucide-react";
+import { PlacePreview } from "@/components/ui/PlacePreview";
+import { lifestyleOf } from "@/lib/houseModel";
+import { Check, ClipboardList, CreditCard, Home, Receipt, ShieldCheck, Vote, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { useToast } from "@/components/ui/Toast";
 import { CardIcon, type CardTone } from "@/components/ui/CardIcon";
-import { Img } from "@/components/ui/Img";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { useFormat } from "@/i18n/format";
@@ -13,12 +15,15 @@ import { findUser, useStore } from "@/lib/store";
 import type { ChatCard, Message, Thread } from "@/lib/types";
 import { cn, firstName } from "@/lib/utils";
 import { ChatCardSheet } from "./ChatCardSheet";
+import { checkoutHref } from "@/lib/checkout";
 
 const KIND: Record<ChatCard["kind"], { icon: LucideIcon; tone: CardTone }> = {
   place: { icon: Home, tone: "orange" },
   poll: { icon: Vote, tone: "blue" },
   payment: { icon: CreditCard, tone: "green" },
+  cost: { icon: Receipt, tone: "teal" },
   checkin: { icon: ClipboardList, tone: "gray" },
+  deposit: { icon: ShieldCheck, tone: "green" },
 };
 
 /** A few faces in a row – who agreed, voted, paid. */
@@ -54,14 +59,17 @@ export function ChatActionCard({ thread, message, mine, nested = false }: { thre
       <section className={cn("action-card overflow-hidden rounded-2xl text-ink", card.kind === "place" && card.notPicked && "opacity-60")}>
         <header className="flex items-center gap-2.5 px-4 pb-1 pt-3">
           <CardIcon icon={icon} tone={tone} />
-          <span className="text-body font-semibold">{t(`kind.${card.kind}`)}</span>
+          {/* Rent says which month: "Rent · December". */}
+          <span className="text-body font-semibold">{card.kind === "payment" ? t("payment.title", { month: monthName(card.month ?? card.deadline.slice(0, 7)) }) : t(`kind.${card.kind}`)}</span>
           <span className="truncate text-small text-ink">{sender ? t("by", { name: firstName(sender) }) : t("bySimpulo")}</span>
         </header>
         <div className="flex flex-col gap-3 p-4">
         {card.kind === "place" && <PlaceBody thread={thread} message={message} card={card} />}
         {card.kind === "poll" && <PollBody thread={thread} message={message} card={card} />}
-        {card.kind === "payment" && <PaymentBody thread={thread} card={card} />}
+        {card.kind === "payment" && <RentBody thread={thread} message={message} card={card} />}
+        {card.kind === "cost" && <CostBody thread={thread} message={message} card={card} />}
         {card.kind === "checkin" && <CheckinBody thread={thread} message={message} card={card} />}
+        {card.kind === "deposit" && <DepositBody card={card} />}
         </div>
       </section>
       {counters.map((m) => (
@@ -88,18 +96,14 @@ function PlaceBody({ thread, message, card }: { thread: Thread; message: Message
   const decided = card.picked || card.notPicked;
   return (
     <>
-      <a href={card.url} target="_blank" rel="noopener noreferrer" className="flex gap-3 rounded-xl bg-(--action-card-inner) p-2 hover:opacity-85">
-        {card.image && (
-          <span className="relative block size-16 shrink-0 overflow-hidden rounded-xl bg-surface-2">
-            <Img src={card.image} alt="" fill sizes="64px" className="object-cover" />
-          </span>
-        )}
-        <span className="min-w-0">
-          <span className="block truncate text-body font-semibold">{card.title}</span>
-          <span className="block truncate text-small text-ink">{card.domain} ↗</span>
-          {card.pricePerPerson != null && <span className="block text-small text-ink">{t("place.perPerson", { price: f.price(card.pricePerPerson, card.currency ?? stay?.currency ?? "EUR") })}</span>}
-        </span>
-      </a>
+      {/* The one Place preview (CLAUDE.md "Link-Vorschau für Unterkunfts-Links"), from what the proposal stored. */}
+      <PlacePreview
+        url={card.url}
+        preview={{ title: card.title, imageUrl: card.image ?? "", domain: card.domain }}
+        where={stay ? { city: stay.city, region: stay.region } : undefined}
+        lifestyle={stay ? lifestyleOf(stay) : ""}
+        footer={card.pricePerPerson != null ? <span className="text-small text-ink">{t("place.perPerson", { price: f.price(card.pricePerPerson, card.currency ?? stay?.currency ?? "EUR") })}</span> : undefined}
+      />
       {card.note && <p className="text-body text-ink">{card.note}</p>}
       {card.picked && <p className="text-small font-semibold text-ink">✓ {t("place.picked")}</p>}
       {card.notPicked && <p className="text-small text-ink">{t("place.notPicked")}</p>}
@@ -171,43 +175,175 @@ function PollBody({ thread, message, card }: { thread: Thread; message: Message;
   );
 }
 
-function PaymentBody({ thread, card }: { thread: Thread; card: Extract<ChatCard, { kind: "payment" }> }) {
+/** One person of a payment card: the face, the name ("You" for the reader), ✓ Paid or Open (with what they owe). */
+function PayRow({ userId, paid, owes }: { userId: string; paid: boolean; owes?: string }) {
+  const t = useTranslations("messages.thread.cards");
+  const store = useStore();
+  const user = findUser(store, userId);
+  const me = store.currentUserId;
+  return (
+    <li className="flex min-w-0 items-center gap-2.5 text-small">
+      <PersonPhoto src={user?.photos[0]} alt="" size={24} className="size-6 shrink-0" />
+      <span className="min-w-0 flex-1 truncate text-ink">{userId === me ? t("payment.you") : user ? firstName(user) : userId}</span>
+      {paid ? (
+        <span className="inline-flex shrink-0 items-center gap-1 font-medium text-ink">
+          <Check aria-hidden className="size-3.5" strokeWidth={2.5} />
+          {t("payment.paidMark")}
+        </span>
+      ) : (
+        <span className="shrink-0 text-muted">{owes ? t("cost.owes", { amount: owes }) : t("payment.openMark")}</span>
+      )}
+    </li>
+  );
+}
+
+/** The list of a payment card – folded to one line "Everyone paid ✓" once nobody's open; a click opens it again. */
+function PayList({ rows, done, doneLabel }: { rows: ReactNode; done: boolean; doneLabel: string }) {
+  const t = useTranslations("messages.thread.cards");
+  const [open, setOpen] = useState(false);
+  if (done && !open)
+    return (
+      <button type="button" onClick={() => setOpen(true)} aria-expanded={false} className="flex w-full items-center justify-between rounded-xl bg-(--action-card-inner) px-3 py-2 text-left text-small font-semibold text-ink">
+        {doneLabel}
+        <span className="font-normal text-muted">{t("payment.showList")}</span>
+      </button>
+    );
+  return (
+    <div className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-2 rounded-xl bg-(--action-card-inner) p-3">{rows}</ul>
+      {done && (
+        <button type="button" onClick={() => setOpen(false)} className="self-start text-small text-muted hover:text-ink">
+          {t("payment.hideList")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+const DAY_MS = 86_400_000;
+/** "December" – the UI's words (English), the month of "YYYY-MM". */
+const monthName = (ym: string) => new Intl.DateTimeFormat("en", { month: "long", timeZone: "UTC" }).format(new Date(`${ym.slice(0, 7)}-15T00:00:00Z`));
+const nudgedRecently = (at?: string) => Boolean(at && Date.now() - Date.parse(at) < DAY_MS);
+
+/**
+ * Rent (CLAUDE.md "Payment-Karte als Status-Karte"), from Simpulo: "{x} of {y} paid · due …", a progress bar, everyone (the reader "You")
+ * with ✓ Paid / Open. The reader open: "Pay €…" (the payment flow); paid: "All set for you ✓"; the host: "Nudge {n} people" (once in 24 h,
+ * then grey "Nudged …"). It follows the House's payments live; all paid, it folds to "Everyone paid ✓".
+ */
+/**
+ * Simpulo's card after a deposit (CLAUDE.md "Bezahlen im Stripe-Testmodus"): the payer sees the amount and the rest's day, the crew only that
+ * the spot is secured – what someone paid stays theirs.
+ */
+function DepositBody({ card }: { card: Extract<ChatCard, { kind: "deposit" }> }) {
+  const t = useTranslations("messages.thread.cards.deposit");
+  const f = useFormat();
+  const store = useStore();
+  const mine = card.userId === store.currentUserId;
+  const user = findUser(store, card.userId);
+  const name = user ? firstName(user) : "";
+  return <p className="text-body text-ink">{mine ? t("you", { amount: f.price(card.amount, card.currency), date: f.day(card.restOn) }) : t("other", { name })}</p>;
+}
+
+function RentBody({ thread, message, card }: { thread: Thread; message: Message; card: Extract<ChatCard, { kind: "payment" }> }) {
   const t = useTranslations("messages.thread.cards");
   const f = useFormat();
   const store = useStore();
+  const showToast = useToast();
   const stay = useStayOf(thread);
   const me = store.currentUserId ?? "";
-  // The House's payments – the same as the overview's Money card.
-  const payments = store.payments.filter((p) => p.stayId === thread.houseId);
-  const paid = payments.filter((p) => p.status === "paid").map((p) => p.userId);
-  const open = payments.filter((p) => p.status !== "paid").map((p) => p.userId);
-  const mineOpen = open.includes(me);
+  const isHost = stay?.hostId === me;
+  // Who pays rent: everyone in the House but the host (who passes it on).
+  const people = thread.participantIds.filter((id) => id !== stay?.hostId);
+  const isPaid = (id: string) => (card.paidIds ?? []).includes(id) || store.payments.some((p) => p.stayId === thread.houseId && p.userId === id && p.status === "paid");
+  const paid = people.filter(isPaid);
+  const open = people.filter((id) => !isPaid(id));
   const amount = f.price(card.amountPerPerson, card.currency);
+  const nudged = nudgedRecently(card.nudgedAt);
   return (
     <>
-      <p className="text-body">
-        <span className="font-semibold">{t("payment.perPerson", { amount })}</span>
-        <span className="text-ink"> · {t("payment.due", { date: f.day(card.deadline) })}</span>
-      </p>
-      {mineOpen && stay && (
-        <div className="flex">
-          <Link href={`/houses/${stay.id}?focus=pay`} className="panel-cap" data-on="">
+      <p className="text-body text-ink">{t("payment.status", { paid: paid.length, total: people.length, deadline: t("payment.dueOn", { date: f.day(card.deadline) }) })}</p>
+      <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-ink/8">
+        <span className="block h-full rounded-full transition-[width] duration-300" style={{ width: `${people.length ? (paid.length / people.length) * 100 : 0}%`, backgroundColor: "var(--card-icon-green)" }} />
+      </span>
+      <PayList done={open.length === 0} doneLabel={t("payment.everyonePaid")} rows={people.map((id) => <PayRow key={id} userId={id} paid={isPaid(id)} />)} />
+      <div className="flex">
+        {isHost ? (
+          open.length > 0 &&
+          (nudged ? (
+            <span className="panel-cap pointer-events-none opacity-60">{t("payment.nudged", { time: f.time(card.nudgedAt!) })}</span>
+          ) : (
+            <button
+              type="button"
+              className="panel-cap"
+              onClick={() => {
+                store.nudgeCard(thread.id, message.id, Object.fromEntries(open.map((id) => [id, amount])));
+                showToast(t("payment.nudgedToast", { count: open.length }));
+              }}
+            >
+              {t("payment.nudge", { count: open.length })}
+            </button>
+          ))
+        ) : people.includes(me) && !isPaid(me) && stay ? (
+          <Link href={checkoutHref(stay)} className="panel-cap" data-on="">
             {t("payment.pay", { amount })}
           </Link>
-        </div>
-      )}
-      <div className="flex flex-col gap-1 text-small text-ink">
-        <p className="flex items-center gap-2">
-          <Faces ids={paid} />
-          {t("payment.paid", { paid: paid.length, total: payments.length })}
-        </p>
-        {open.length > 0 && (
-          <p className="flex items-center gap-2">
-            <Faces ids={open} />
-            {t("payment.open", { count: open.length })}
-          </p>
-        )}
+        ) : people.includes(me) ? (
+          <span className="text-small font-semibold text-ink">{t("payment.allSet")}</span>
+        ) : null}
       </div>
+    </>
+  );
+}
+
+/**
+ * A shared cost (CLAUDE.md "Payment-Karte als Status-Karte"): "{Name} paid €x · you owe €y", the same list, "Mark as paid" for the reader who
+ * owes (the money moves outside Simpulo – the card only keeps track), "Nudge" for its maker. All settled: folded to one line.
+ */
+function CostBody({ thread, message, card }: { thread: Thread; message: Message; card: Extract<ChatCard, { kind: "cost" }> }) {
+  const t = useTranslations("messages.thread.cards");
+  const f = useFormat();
+  const store = useStore();
+  const showToast = useToast();
+  const me = store.currentUserId ?? "";
+  const payer = findUser(store, card.paidBy);
+  const isSettled = (id: string) => id === card.paidBy || card.settled.includes(id);
+  const open = card.split.filter((x) => !isSettled(x.userId));
+  const mine = card.split.find((x) => x.userId === me);
+  const money = (n: number) => f.price(n, card.currency);
+  const nudged = nudgedRecently(card.nudgedAt);
+  const maker = message.senderId === me;
+  return (
+    <>
+      <p className="text-body font-semibold text-ink">{card.title}</p>
+      <p className="text-body text-ink">
+        {card.paidBy === me ? t("cost.youPaid", { amount: money(card.amount) }) : t("cost.line", { name: payer ? firstName(payer) : "", amount: money(card.amount) })}
+        {mine && !isSettled(me) && <span className="font-semibold"> · {t("cost.youOwe", { amount: money(mine.amount) })}</span>}
+      </p>
+      <PayList done={open.length === 0} doneLabel={t("cost.everyoneSettled")} rows={card.split.map((x) => <PayRow key={x.userId} userId={x.userId} paid={isSettled(x.userId)} owes={money(x.amount)} />)} />
+      <div className="flex flex-wrap gap-2">
+        {mine && !isSettled(me) && (
+          <button type="button" className="panel-cap" data-on="" onClick={() => store.updateChatCard(thread.id, message.id, { ...card, settled: [...card.settled, me] })}>
+            {t("cost.markPaid")}
+          </button>
+        )}
+        {maker &&
+          open.length > 0 &&
+          (nudged ? (
+            <span className="panel-cap pointer-events-none opacity-60">{t("payment.nudged", { time: f.time(card.nudgedAt!) })}</span>
+          ) : (
+            <button
+              type="button"
+              className="panel-cap"
+              onClick={() => {
+                store.nudgeCard(thread.id, message.id, Object.fromEntries(open.map((x) => [x.userId, money(x.amount)])));
+                showToast(t("payment.nudgedToast", { count: open.length }));
+              }}
+            >
+              {t("payment.nudge", { count: open.length })}
+            </button>
+          ))}
+      </div>
+      <p className="text-small text-muted">{t("cost.outside")}</p>
     </>
   );
 }

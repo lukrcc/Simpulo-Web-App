@@ -6,7 +6,7 @@ import { useRef } from "react";
 import { downloadQrPng, SimpuloQR } from "@/components/SimpuloQR";
 import { Button } from "@/components/ui/ActionButton";
 import { Sheet } from "@/components/ui/Sheet";
-import { houseLink } from "@/lib/links";
+import { publicHouseLink } from "@/lib/links";
 import type { Stay } from "@/lib/types";
 
 const QR_SIZE = 240;
@@ -18,7 +18,7 @@ export function HouseQrSheet({ stay, open, onClose }: { stay: Stay; open: boolea
   return (
     <Sheet open={open} onClose={onClose} title={stay.title}>
       <div className="flex flex-col items-center gap-3">
-        <SimpuloQR url={houseLink(stay.slug)} refParam="house-qr" size={QR_SIZE} svgRef={svg} />
+        <SimpuloQR url={publicHouseLink(stay.slug)} refParam="house-qr" size={QR_SIZE} svgRef={svg} />
         <p className="text-small text-muted">{t("qrHint")}</p>
       </div>
       <div className="mt-8 flex justify-end">

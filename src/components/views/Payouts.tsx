@@ -1,29 +1,23 @@
 "use client";
 
+import { offerOf } from "@/lib/houseModel";
 import { HostChecklist } from "@/components/onboarding/HostOnboarding";
-import { HostKit } from "@/components/share/HostKit";
 import { HostsYouBrought } from "@/components/share/HostsYouBrought";
 import { HostRatingsSection } from "@/components/stay/ArcAfterwards";
 import { BackLink } from "@/components/ui/BackButton";
-import { ArrowLeft, ArrowRight, CalendarClock, Check, Download, Info, MapPin, Trophy, Users } from "lucide-react";
+import { ArrowLeft, CalendarClock, Check, Download, MapPin } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 const noSubscribe = () => () => {};
 import { RequireLogin } from "@/components/auth/RequireLogin";
-import { againHref } from "@/components/create/model";
-import { Container } from "@/components/layout/Container";
 import { PayoutSetupSheet, useStartOnboarding } from "@/components/payouts/PayoutSetup";
 import { Button, buttonStyles } from "@/components/ui/ActionButton";
-import { IconButton } from "@/components/ui/IconButton";
 import { Img } from "@/components/ui/Img";
 import { CapsuleGroup } from "@/components/ui/CapsuleGroup";
-import { FullBleedSection } from "@/components/ui/FullBleedSection";
 import { placeImageOf } from "@/config/place-images";
 import { cityPlaceIdOf } from "@/lib/data/places";
-import { HOST_POLICY } from "@/config/policies";
 import { useFormat } from "@/i18n/format";
 import { earningsCsv, earningsFor, type EarningRow, type Earnings } from "@/lib/earnings";
 import { useFeatureFlag } from "@/lib/featureFlags";
@@ -31,7 +25,6 @@ import { hostStatsFor, monthlySeries, trendPercent, type HostStats, type Series 
 import { hostManageHref } from "@/lib/houseTasks";
 import { usePayoutAccount } from "@/lib/payments/hooks";
 import { convertApprox } from "@/lib/rates";
-import { shortNameOf } from "@/lib/shortName";
 import { useStore } from "@/lib/store";
 import type { Currency } from "@/lib/types";
 import { usePreferredCurrency } from "@/lib/usePreferredCurrency";
@@ -101,9 +94,7 @@ function PayoutsContent() {
   const earnings = useMemo(() => earningsFor(store, me, today, { withoutHostFees: shareScenario }), [store, me, today, shareScenario]);
   const stats = useMemo(() => hostStatsFor(store, earnings, me, today, shareScenario), [store, earnings, me, today, shareScenario]);
   const pro = stats.type === "pro";
-  const tKit = useTranslations("hostKit");
   // Open Houses you host – the ones worth posting about.
-  const kitStays = useMemo(() => store.stays.filter((s) => s.hostId === me && !s.isExample && (s.status === "published" || s.status === "booked") && s.endDate >= today), [store.stays, me, today]);
   const { status } = usePayoutAccount();
   const [setup, setSetup] = useState(false);
   // ?setup=payouts (the Your houses strip's payouts status): the set-up window opens once, the parameter leaves the URL.
@@ -117,51 +108,69 @@ function PayoutsContent() {
     setSetup(false);
     if (window.location.search.includes("setup=")) window.history.replaceState(window.history.state, "", window.location.pathname);
   };
+  const missing = status === "none";
   return (
     <>
-      {/* The way back left, the ONE payout state right (C1). */}
-      <Container className="pt-6 md:pt-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <BackLink href="/your-houses" className={buttonStyles("tertiary", "sm", "-ml-4")}>
-            <ArrowLeft aria-hidden />
-            {tHouses("title")}
-          </BackLink>
-          <AccountState onSetUp={() => setSetup(true)} />
-        </div>
+      {/* The Earnings page as a card grid (CLAUDE.md "Earnings-Seite als Karten-Raster"): 4 columns, no lines, no dark strip. */}
+      <div className="page-grid pb-(--section-gap) pt-6 md:pt-8">
+        <BackLink href="/your-houses" className={buttonStyles("tertiary", "sm", "-ml-4")}>
+          <ArrowLeft aria-hidden />
+          {tHouses("title")}
+        </BackLink>
         <h1 className="sr-only">{t("title")}</h1>
-      </Container>
-      <EarningsStrip stats={stats} earnings={earnings} pro={pro} missing={status === "none"} />
-      <Container className="pb-(--space-section)">
-        {/* A share host: the nudge as one line, no card. */}
-        {!pro && (
-          <p className="mt-6 text-body text-muted">
-            {t("strip.leadQuestion")}{" "}
-            <Link href="/create?step=price" className="font-semibold text-ink underline-offset-4 hover:underline">
-              {t("strip.leadLink")} →
-            </Link>
-          </p>
-        )}
-        {/* Under the strip, right on the page: sections apart by 1px lines ink 8 %, no boxes. */}
-        <div className="mt-10 flex flex-col [&>*+*]:border-t [&>*+*]:border-ink/8 [&>*]:py-10 [&>*:first-child]:pt-0">
-          {/* Host onboarding's checklist until it's done (payouts are one of its steps). */}
-          <HostChecklist />
-          <Progress stats={stats} />
-          {/* The host kit: story, bio link, community post for your open Houses (?src=hostkit). */}
-          {kitStays.length > 0 && <HostKit stays={kitStays} title={tKit("title")} />}
-          {/* Host brings host – only while its switch is on (config/policies.ts HOST_REFERRAL). */}
-          <HostsYouBrought />
-          {/* Your ratings across your Houses – averages and the sentences for you, without names. */}
-          <HostRatingsSection />
-          {earnings.rows.length > 0 && <MonthChart earnings={earnings} today={today} pro={pro} />}
-          {earnings.rows.length > 0 && (
-            <div>
-              <PayoutsTable earnings={earnings} pro={pro} />
-              {/* C4: a small footnote under the table. */}
-              <p className="mt-4 text-small text-muted">{t("taxNote")}</p>
-            </div>
-          )}
+        <div data-earnings-grid className="mt-4 grid gap-(--card-gap) md:grid-cols-2 split:grid-cols-4">
+          {/* Row 1: Earnings this year (2 columns: the amount, the trend, the chart) · Next payout · Fill rate (+ Repeat guests). */}
+          <section aria-labelledby="earnings-year" className={cn(CARD, "md:col-span-2")}>
+            <YearHead stats={stats} pro={pro} />
+            {earnings.rows.length > 0 && (
+              <div className="mt-5">
+                <MonthChart earnings={earnings} today={today} pro={pro} />
+              </div>
+            )}
+          </section>
+          <NextPayoutCard earnings={earnings} missing={missing} onSetUp={() => setSetup(true)} />
+          <FillCard stats={stats} />
+          {/* Row 2: Payouts (3 columns) · right Bank and Notes for you, stacked. */}
+          <section aria-labelledby="earnings-payouts" className={cn(CARD, "md:col-span-2 split:col-span-3")}>
+            {earnings.rows.length > 0 ? <PayoutsTable earnings={earnings} pro={pro} /> : <p className="text-body text-muted">{t("strip.firstPayout")}</p>}
+          </section>
+          <div className="flex min-w-0 flex-col gap-(--card-gap)">
+            <section aria-labelledby="earnings-bank" className={CARD}>
+              <h2 id="earnings-bank" className="text-small text-muted">
+                {t("cards.bank")}
+              </h2>
+              <div className="mt-2">
+                <AccountState onSetUp={() => setSetup(true)} />
+              </div>
+            </section>
+            <section aria-labelledby="earnings-notes" className={CARD}>
+              <h2 id="earnings-notes" className="text-small text-muted">
+                {t("cards.notes")}
+              </h2>
+              <ul className="mt-2 flex flex-col gap-2 text-small text-ink">
+                {!pro && (
+                  <li>
+                    {t("strip.leadQuestion")}{" "}
+                    <Link href="/create?step=price" className="font-semibold underline-offset-4 hover:underline">
+                      {t("strip.leadLink")} →
+                    </Link>
+                  </li>
+                )}
+                {missing && <li>{t("cards.notesPayouts")}</li>}
+                <li className="text-muted">{t("cards.notesRent")}</li>
+              </ul>
+            </section>
+          </div>
         </div>
-      </Container>
+        {/* The footnote, grey. */}
+        <p className="mt-4 text-small text-muted">{t("taxNote")}</p>
+        {/* The checklist, host brings host, ratings – the host kit lives in each House's Manage (CLAUDE.md "House-Bereich mit Reitern"). */}
+        <div className="mt-(--section-gap) flex flex-col gap-(--section-gap) empty:hidden">
+          <HostChecklist />
+          <HostsYouBrought />
+          <HostRatingsSection />
+        </div>
+      </div>
       <PayoutSetupSheet open={setup} onClose={closeSetup} />
     </>
   );
@@ -199,133 +208,80 @@ function AccountState({ onSetUp }: { onSetUp: () => void }) {
   );
 }
 
-/**
- * The dark strip (`.ember.ember-strip`, the window's full width, hard edges, the content on the grid, as high as its content): left (~45 %)
- * "EARNINGS THIS YEAR" + the trend capsule, the number 72px (text-figure), "€83 per guest · 15 guests" and small "Rent passed on this year:
- * €6,480 ⓘ"; right three figures side by side, 1px cream 12 % between them, no tiles – Next payout (the amount and its date; payouts not set
- * up: "Set up to get €…"), Fill rate, Repeat guests: 40px cream, labels cream 65 %. No sparkline (the chart below says it). A share host or no
- * earnings: "€0 earned · €… rent passed on", without Houses "Your first payout comes the day after check-in" – never "0 people · 0 % full".
- * Phones: one column, the figures 2 × 2.
- */
-function EarningsStrip({ stats, earnings, pro, missing }: { stats: HostStats; earnings: Earnings; pro: boolean; missing: boolean }) {
+/** The card building block: the raised surface, the card radius, no line, no shadow. */
+const CARD = "min-w-0 rounded-(--card-radius) bg-surface p-6";
+
+/** Earnings this year: the amount large, the trend capsule; a share host: "€0 earned · €… rent passed on" (or the first payout's line). */
+function YearHead({ stats, pro }: { stats: HostStats; pro: boolean }) {
   const t = useTranslations("houses.earnings");
   const tPro = useTranslations("houses.earnings.pro");
-  const f = useFormat();
   const money = useMoney();
   const value = useCountUp(pro ? stats.earningsThisYear : 0);
   const trend = pro ? trendPercent(stats.earningsThisYear, stats.earningsLastYear) : null;
-  const next = earnings.next;
-  const figures: { key: string; value: string; label: string }[] = [
-    ...(next
-      ? [missing ? { key: "next", value: t("strip.setUpToGet", { amount: money.eur(next.amount) }), label: t("strip.nextPayout") } : { key: "next", value: money.eur(next.amount), label: `${t("strip.nextPayout")} · ${f.day(next.date)}` }]
-      : []),
-    ...(stats.houses > 0 ? [{ key: "fill", value: `${Math.round(stats.fillRate * 100)} %`, label: tPro("fillRate") }] : []),
-    ...(stats.repeatGuests > 0 ? [{ key: "repeat", value: String(stats.repeatGuests), label: tPro("repeatGuests") }] : []),
-  ];
   return (
-    <FullBleedSection inner="" padding="py-10" className="ember ember-strip mt-6">
-      <div className="grid gap-8 split:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] split:items-center">
-        <section aria-labelledby="earnings-year" className="min-w-0">
-          {pro ? (
-            <>
-              <div className="flex flex-wrap items-center gap-3">
-                <h2 id="earnings-year" className="text-eyebrow uppercase text-muted">
-                  {tPro("earningsThisYear")}
-                </h2>
-                {trend !== null && (
-                  <span className="rounded-full bg-ink/12 px-2.5 py-0.5 text-small font-semibold tabular-nums text-ink">
-                    {trend >= 0 ? "▲" : "▼"} {Math.abs(trend)} %
-                  </span>
-                )}
-              </div>
-              <p className="mt-2 text-figure tabular-nums text-ink">{money.eur(Math.round(value))}</p>
-              {stats.feeGuestsThisYear > 0 && <p className="mt-2 text-body text-ink">{tPro("perGuest", { amount: money.eur(stats.perGuest), guests: stats.feeGuestsThisYear })}</p>}
-              <p className="mt-1 flex items-center gap-1 text-small text-muted">
-                {tPro("rentPassed", { amount: money.eur(stats.rentThisYear) })}
-                <IconButton size="sm" aria-label={tPro("rentPassedInfo")} className="-my-2">
-                  <Info aria-hidden className="size-4" />
-                </IconButton>
-              </p>
-            </>
-          ) : (
-            <>
-              <h2 id="earnings-year" className="text-eyebrow uppercase text-muted">
-                {tPro("earningsThisYear")}
-              </h2>
-              <p className="mt-2 text-h1 text-ink">
-                {stats.houses > 0 || stats.rentThisYear > 0 ? t("strip.shareLine", { earned: money.eur(0), rent: money.eur(stats.rentThisYear) }) : t("strip.firstPayout")}
-              </p>
-            </>
-          )}
-        </section>
-        {figures.length > 0 && (
-          <dl className="grid grid-cols-2 gap-6 split:flex split:gap-0 split:divide-x split:divide-ink/12">
-            {figures.map((fig) => (
-              <div key={fig.key} className="min-w-0 split:flex-1 split:px-8 split:first:pl-0 split:last:pr-0">
-                <dd className={cn("tabular-nums text-ink", fig.value.length > 12 ? "text-h3" : "text-h1")}>{fig.value}</dd>
-                <dt className="mt-1 text-small text-muted">{fig.label}</dt>
-              </div>
-            ))}
-          </dl>
+    <div>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 id="earnings-year" className="text-small text-muted">
+          {tPro("earningsThisYear")}
+        </h2>
+        {trend !== null && (
+          <span className="rounded-full bg-(--fill) px-2.5 py-0.5 text-small font-semibold tabular-nums text-ink">
+            {trend >= 0 ? "▲" : "▼"} {Math.abs(trend)} %
+          </span>
         )}
       </div>
-    </FullBleedSection>
+      {pro ? (
+        <>
+          <p className="mt-1 text-display tabular-nums text-ink">{money.eur(Math.round(value))}</p>
+          {stats.feeGuestsThisYear > 0 && <p className="mt-1 text-small text-muted">{tPro("perGuest", { amount: money.eur(stats.perGuest), guests: stats.feeGuestsThisYear })}</p>}
+          <p className="mt-0.5 text-small text-muted">{tPro("rentPassed", { amount: money.eur(stats.rentThisYear) })}</p>
+        </>
+      ) : (
+        <p className="mt-1 text-h2 text-ink">{stats.houses > 0 || stats.rentThisYear > 0 ? t("strip.shareLine", { earned: money.eur(0), rent: money.eur(stats.rentThisYear) }) : t("strip.firstPayout")}</p>
+      )}
+    </div>
   );
 }
 
-/**
- * B1: the progress, two columns with a line between them, no cards – left "Top Host" (the dots, "1 more full House to Top Host", "Best House"
- * as a text line, how fast the Houses fill); right "Do it again" (photo 56px, text, arrow) and who joined twice.
- */
-function Progress({ stats }: { stats: HostStats }) {
+/** Next payout: the amount and its date; payouts not set up: "Set up to get €…" with the button. */
+function NextPayoutCard({ earnings, missing, onSetUp }: { earnings: Earnings; missing: boolean; onSetUp: () => void }) {
   const t = useTranslations("houses.earnings");
-  const tTop = useTranslations("houses.earnings.topHost");
-  const tIn = useTranslations("houses.earnings.insights");
+  const f = useFormat();
   const money = useMoney();
-  const goal = HOST_POLICY.topHostFullHouses;
-  const done = Math.min(goal, stats.fullThisYear);
-  const best = stats.best;
-  const again = stats.againStay;
-  const photo = again ? housePhotos(again)[0] : undefined;
+  const next = earnings.next;
   return (
-    <section aria-labelledby="top-host" className="grid gap-8 md:grid-cols-2 md:gap-0 md:divide-x md:divide-ink/8">
-      <div className="flex min-w-0 flex-col gap-2 md:pr-10">
-        <h2 id="top-host" className="flex items-center gap-2 text-subhead text-ink">
-          <Trophy aria-hidden className="size-5 text-ink/60" />
-          {tTop("title")}
-        </h2>
-        <div className="mt-1 flex gap-1.5" role="img" aria-label={tTop("dots", { done, goal })}>
-          {Array.from({ length: goal }, (_, i) => (
-            <span key={i} className={cn("size-3 rounded-full", i < done ? "bg-accent" : "bg-ink/12")} />
-          ))}
-        </div>
-        <p className="text-body text-ink">{stats.topHost ? tTop("reached") : done >= goal ? tTop("answerRate", { percent: Math.round(HOST_POLICY.topHostResponseRate * 100) }) : tTop("missing", { count: goal - done })}</p>
-        {best && <p className="text-small text-muted">{t("strip.best", { name: best.row.stay ? shortNameOf(best.row.stay) : best.row.title, amount: money.eur(best.amount) })}</p>}
-        {stats.daysToFill !== null && (
-          <p className="flex items-center gap-2 text-small text-muted">
-            <CalendarClock aria-hidden className="size-4" />
-            {tIn("daysToFill", { days: stats.daysToFill })}
-          </p>
-        )}
-      </div>
-      <div className="flex min-w-0 flex-col gap-3 md:pl-10">
-        {again && (
-          <Link href={againHref(again.id)} className="group flex items-center gap-4 rounded-2xl">
-            <span className="relative block size-14 shrink-0 overflow-hidden rounded-2xl bg-ink/6">{photo && <Img src={photo} alt="" fill sizes="56px" className="object-cover" />}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-subhead text-ink">{t("again")}</span>
-              <span className="block truncate text-small text-muted">{t("againText", { name: shortNameOf(again) })}</span>
-            </span>
-            <ArrowRight aria-hidden className="size-4 text-ink/50 transition-transform duration-150 group-hover:translate-x-0.5" />
-          </Link>
-        )}
-        {stats.repeatGuests > 0 && (
-          <p className="flex items-center gap-2 text-small text-muted">
-            <Users aria-hidden className="size-4" />
-            {tIn("twice", { count: stats.repeatGuests })}
-          </p>
-        )}
-      </div>
+    <section aria-labelledby="earnings-next" className={CARD}>
+      <h2 id="earnings-next" className="text-small text-muted">
+        {t("strip.nextPayout")}
+      </h2>
+      {next ? (
+        <>
+          <p className="mt-1 text-h1 tabular-nums text-ink">{money.eur(next.amount)}</p>
+          <p className="text-small text-muted">{missing ? t("strip.setUpToGet", { amount: money.eur(next.amount) }) : f.day(next.date)}</p>
+          {missing && (
+            <Button size="sm" className="mt-4" onClick={onSetUp}>
+              {t("accountSetUp")}
+            </Button>
+          )}
+        </>
+      ) : (
+        <p className="mt-1 text-body text-muted">{t("cards.noPayout")}</p>
+      )}
+    </section>
+  );
+}
+
+/** Fill rate, and under it the repeat guests. */
+function FillCard({ stats }: { stats: HostStats }) {
+  const tPro = useTranslations("houses.earnings.pro");
+  return (
+    <section aria-labelledby="earnings-fill" className={CARD}>
+      <h2 id="earnings-fill" className="text-small text-muted">
+        {tPro("fillRate")}
+      </h2>
+      <p className="mt-1 text-h1 tabular-nums text-ink">{stats.houses > 0 ? `${Math.round(stats.fillRate * 100)} %` : "–"}</p>
+      <p className="mt-4 text-small text-muted">{tPro("repeatGuests")}</p>
+      <p className="text-h3 tabular-nums text-ink">{stats.repeatGuests}</p>
     </section>
   );
 }
@@ -457,7 +413,6 @@ function PayoutsTable({ earnings, pro }: { earnings: Earnings; pro: boolean }) {
   const t = useTranslations("houses.earnings");
   const f = useFormat();
   const money = useMoney();
-  const router = useRouter();
 
   function exportCsv() {
     const blob = new Blob([earningsCsv(earnings)], { type: "text/csv;charset=utf-8" });
@@ -469,8 +424,11 @@ function PayoutsTable({ earnings, pro }: { earnings: Earnings; pro: boolean }) {
     URL.revokeObjectURL(url);
   }
 
-  const columns = pro ? (["house", "dates", "guests", "hostFee", "simpuloFee", "yourEarnings", "rentPassed", "paidOn", "status"] as const) : (["house", "dates", "guests", "rentPassed", "paidOn", "status"] as const);
-  const right = new Set<string>(["guests", "hostFee", "simpuloFee", "yourEarnings", "rentPassed"]);
+  // The card's table (CLAUDE.md "Earnings-Seite als Karten-Raster"): House · Dates · Guests · Your earnings · Status; a row opens Host fee ·
+  // Simpulo fee · Rent passed on · Paid on in place. A share host's "earnings" are the rent passed on.
+  const columns = ["house", "dates", "guests", "yourEarnings", "status"] as const;
+  const right = new Set<string>(["guests", "yourEarnings"]);
+  const [open, setOpen] = useState<string | null>(null);
   /** An amount of the row in the viewer's currency – the House's own small under it when that's another one. */
   const amount = (value: number, row: EarningRow, strong = false, sign = "") => {
     const original = money.original(value, row.currency);
@@ -482,9 +440,9 @@ function PayoutsTable({ earnings, pro }: { earnings: Earnings; pro: boolean }) {
     );
   };
   return (
-    <section aria-labelledby="earnings-payouts">
+    <>
       <div className="flex items-center justify-between gap-4">
-        <h2 id="earnings-payouts" className="text-subhead text-ink">
+        <h2 id="earnings-payouts" className="text-small text-muted">
           {t("payouts")}
         </h2>
         <Button variant="secondary" size="sm" onClick={exportCsv}>
@@ -493,11 +451,11 @@ function PayoutsTable({ earnings, pro }: { earnings: Earnings; pro: boolean }) {
         </Button>
       </div>
       {/* Phones: a list – photo, title, dates, the amount, the status. */}
-      <ul className="mt-4 divide-y divide-ink/8 border-t border-ink/8 md:hidden">
+      <ul className="mt-3 flex flex-col gap-1 md:hidden">
         {earnings.rows.map((row) => {
           const href = row.stay ? hostManageHref(row.stay) : null;
           const body = (
-            <span className="flex items-center gap-3 py-3">
+            <span className="flex items-center gap-3 py-2">
               <RowPhoto row={row} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-body font-semibold text-ink">{row.title}</span>
@@ -512,8 +470,8 @@ function PayoutsTable({ earnings, pro }: { earnings: Earnings; pro: boolean }) {
           return <li key={row.id}>{href ? <Link href={href}>{body}</Link> : body}</li>;
         })}
       </ul>
-      <div className="mt-4 hidden overflow-x-auto md:block">
-        <table className={cn("w-full text-left", pro ? "min-w-[1040px]" : "min-w-[720px]")}>
+      <div className="mt-3 hidden overflow-x-auto md:block">
+        <table className="w-full text-left">
           <thead>
             <tr className="text-small text-muted">
               {columns.map((key) => (
@@ -523,39 +481,74 @@ function PayoutsTable({ earnings, pro }: { earnings: Earnings; pro: boolean }) {
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-ink/8 border-t border-ink/8 text-body text-ink">
+          <tbody className="text-body text-ink">
             {earnings.rows.map((row) => {
               const href = row.stay ? hostManageHref(row.stay) : null;
+              const expanded = open === row.id;
               return (
-                <tr key={row.id} onClick={href ? () => router.push(href) : undefined} className={cn("align-middle [&>td]:py-3 [&>td]:pr-4 [&>td:last-child]:pr-0", href && "cursor-pointer transition-colors duration-150 hover:bg-ink/3")}>
-                  <td className="max-w-72">
-                    <span className="flex min-w-0 items-center gap-3">
-                      <RowPhoto row={row} />
-                      {href ? (
-                        <Link href={href} onClick={(e) => e.stopPropagation()} className="truncate font-semibold hover:underline">
-                          {row.title}
-                        </Link>
-                      ) : (
-                        <span className="truncate font-semibold">{row.title}</span>
-                      )}
-                    </span>
-                  </td>
-                  <td className="whitespace-nowrap text-muted">{f.stayDatesLong({ startDate: row.startDate, endDate: row.endDate })}</td>
-                  <td className="text-right tabular-nums">{row.guests}</td>
-                  {pro && <td className="text-right tabular-nums">{amount(row.hostFee, row)}</td>}
-                  {pro && <td className="text-right tabular-nums text-muted">{amount(row.fee, row, false, "−")}</td>}
-                  {pro && <td className="text-right tabular-nums">{amount(row.hostEarnings, row, true)}</td>}
-                  <td className="text-right tabular-nums">{amount(row.rentPassed, row, !pro)}</td>
-                  <td className="whitespace-nowrap text-muted">{row.status === "pending" ? "—" : f.day(row.payoutDate)}</td>
-                  <td>
-                    <StatusText status={row.status} />
-                  </td>
-                </tr>
+                <Fragment key={row.id}>
+                  <tr
+                    onClick={() => setOpen(expanded ? null : row.id)}
+                    onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setOpen(expanded ? null : row.id))}
+                    tabIndex={0}
+                    aria-expanded={expanded}
+                    aria-label={t("cards.details", { house: row.title })}
+                    className={cn("cursor-pointer align-middle transition-colors duration-150 hover:bg-ink/3 [&>td]:py-2.5 [&>td]:pr-4 [&>td:last-child]:pr-0", expanded && "bg-ink/3")}
+                  >
+                    <td className="max-w-72">
+                      <span className="flex min-w-0 items-center gap-3">
+                        <RowPhoto row={row} />
+                        {href ? (
+                          <Link href={href} onClick={(e) => e.stopPropagation()} className="truncate font-semibold hover:underline">
+                            {row.title}
+                          </Link>
+                        ) : (
+                          <span className="truncate font-semibold">{row.title}</span>
+                        )}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap text-muted">{f.stayDatesLong({ startDate: row.startDate, endDate: row.endDate })}</td>
+                    <td className="text-right tabular-nums">{row.guests}</td>
+                    <td className="text-right tabular-nums">{amount(pro ? row.hostEarnings : row.rentPassed, row, true)}</td>
+                    <td>
+                      <StatusText status={row.status} />
+                    </td>
+                  </tr>
+                  {expanded && (
+                    <tr className="bg-ink/3">
+                      <td colSpan={columns.length} className="px-3 pb-3">
+                        <dl className="grid grid-cols-4 gap-4 pl-13 text-small">
+                          {pro && (
+                            <div>
+                              {/* The offer as the host named it (CLAUDE.md "Move-in-Blatt": emoji + name), else "Host fee". */}
+                              <dt className="text-muted">{row.stay && offerOf(row.stay) ? `${offerOf(row.stay)!.emoji ?? "✨"} ${offerOf(row.stay)!.text}` : t("columns.hostFee")}</dt>
+                              <dd className="tabular-nums text-ink">{amount(row.hostFee, row)}</dd>
+                            </div>
+                          )}
+                          {pro && (
+                            <div>
+                              <dt className="text-muted">{t("columns.simpuloFee")}</dt>
+                              <dd className="tabular-nums text-ink">{amount(row.fee, row, false, "−")}</dd>
+                            </div>
+                          )}
+                          <div>
+                            <dt className="text-muted">{t("columns.rentPassed")}</dt>
+                            <dd className="tabular-nums text-ink">{amount(row.rentPassed, row)}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-muted">{t("columns.paidOn")}</dt>
+                            <dd className="text-ink">{row.status === "pending" ? "—" : f.day(row.payoutDate)}</dd>
+                          </div>
+                        </dl>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               );
             })}
           </tbody>
         </table>
       </div>
-    </section>
+    </>
   );
 }

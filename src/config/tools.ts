@@ -15,13 +15,13 @@ export const FIRESTORE_COLLECTIONS = { users: "users", houses: "houses" } as con
 /** Which Stripe dashboard the direct links open – "test" until Stripe is live (Admin › System › Launch-Vorbereitung › „Stripe live“). */
 export const STRIPE_DASHBOARD_MODE: "test" | "live" = "test";
 
-export type ToolGroup = "firebase" | "money" | "code" | "delivery" | "later";
-export const TOOL_GROUPS: readonly ToolGroup[] = ["firebase", "money", "code", "delivery", "later"];
+export type ToolGroup = "firebase" | "money" | "code" | "delivery" | "search" | "later";
+export const TOOL_GROUPS: readonly ToolGroup[] = ["firebase", "money", "code", "delivery", "search", "later"];
 
 export type ToolIcon = "flame" | "database" | "users" | "storage" | "logs" | "server" | "card" | "bank" | "code" | "eye" | "mail" | "globe" | "chart";
 
 export interface Tool {
-  id: "console" | "firestore" | "auth" | "storage" | "functionLogs" | "appHosting" | "stripeTest" | "stripeLive" | "qonto" | "github" | "preview" | "mail" | "domain" | "analytics";
+  id: "console" | "firestore" | "auth" | "storage" | "functionLogs" | "appHosting" | "stripeTest" | "stripeLive" | "qonto" | "github" | "preview" | "mail" | "domain" | "searchConsole" | "bingWebmaster" | "analytics";
   group: ToolGroup;
   icon: ToolIcon;
   /** null: not known yet – hidden */
@@ -47,6 +47,9 @@ export const TOOLS: readonly Tool[] = [
   { id: "mail", group: "delivery", icon: "mail", url: "https://resend.com/emails" },
   // TODO: the domain registrar – not decided yet, hidden until its address is set.
   { id: "domain", group: "delivery", icon: "globe", url: null },
+  // Search (CLAUDE.md "Gefunden werden"): where Google and Bing say what they index – links only, the verification lives in those tools.
+  { id: "searchConsole", group: "search", icon: "globe", url: "https://search.google.com/search-console" },
+  { id: "bingWebmaster", group: "search", icon: "globe", url: "https://www.bing.com/webmasters" },
   // Statistics without cookies (config/analytics.ts, PostHog EU) – off until the founders switch it on.
   { id: "analytics", group: "later", icon: "chart", url: "https://eu.posthog.com/" },
 ];

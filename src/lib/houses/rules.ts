@@ -1,7 +1,7 @@
 // The flowing House (CLAUDE.md "Fließendes House"): a House is rooms; each room has its own stays (from–to, requested or confirmed). Houses
 // without rooms of their own (every House so far) are read as before: the host and everyone accepted in a room each for the whole time, so
 // nothing changes for them. Pure, no clock. The rules: config/houses.ts HOUSE_RULES.
-import { HOUSE_RULES } from "@/config/houses";
+import { HOUSE_RULES, ROOM_FACTORS, SHARED_ROOM_BEDS, type RoomFeature, type RoomTier } from "@/config/houses";
 import type { JoinRequest, Stay } from "@/lib/mock";
 
 export interface RoomStay {
@@ -17,6 +17,33 @@ export interface Room {
   label: string;
   type: "private" | "shared";
   stays: RoomStay[];
+  /** Price per room by tier (CLAUDE.md "Preis pro Zimmer über Stufen"); unset = Standard */
+  tier?: RoomTier;
+  features?: RoomFeature[];
+  photo?: string;
+}
+
+/** One room of a House's plan (Stay.roomPlan): its name (else "Room n"), tier, features, photo. */
+export interface RoomPlanEntry {
+  name?: string;
+  tier: RoomTier;
+  features?: RoomFeature[];
+  photo?: string;
+}
+
+/** How many sleep in a room: a shared room SHARED_ROOM_BEDS, any other one. */
+export const bedsOf = (room: Pick<Room, "type" | "tier">) => (room.tier === "shared" || room.type === "shared" ? SHARED_ROOM_BEDS : 1);
+/** A room's factor per person (the Admin's factors over the defaults). */
+export const factorOf = (room: Pick<Room, "tier"> | undefined, factors: Record<RoomTier, number> = ROOM_FACTORS) => factors[room?.tier ?? "standard"];
+/** How many places a plan has (a shared room counts its beds). */
+export const placesOf = (plan: readonly Pick<RoomPlanEntry, "tier">[]) => plan.reduce((n, r) => n + (r.tier === "shared" ? SHARED_ROOM_BEDS : 1), 0);
+
+/** A plan fitted to a crew size: rooms dropped from the end, or Standard rooms added, until its places match. */
+export function fitPlan(plan: readonly RoomPlanEntry[], spots: number): RoomPlanEntry[] {
+  const out = [...plan];
+  while (out.length > 0 && placesOf(out) > spots) out.pop();
+  while (placesOf(out) < spots) out.push({ tier: "standard" });
+  return out;
 }
 export interface FreeWindow {
   roomId: string;
@@ -34,14 +61,18 @@ export const holds = (s: Pick<RoomStay, "status">) => s.status !== "requested";
 
 /** The House's rooms: its own (Stay.rooms) – or, for a House without them, one room per spot: the host and every accepted guest (a request with
  *  its own room and dates keeps them), the rest of the counted crew without a name, pending requests as "requested". */
-export function roomsOf(stay: Pick<Stay, "id" | "hostId" | "startDate" | "endDate" | "spotsTotal" | "spotsFilled" | "rooms">, requests: readonly JoinRequest[] = []): Room[] {
+export function roomsOf(stay: Pick<Stay, "id" | "hostId" | "startDate" | "endDate" | "spotsTotal" | "spotsFilled" | "rooms"> & Partial<Pick<Stay, "roomPlan">>, requests: readonly JoinRequest[] = []): Room[] {
   // Its own rooms – with the requests for a room of its own laid in (confirmed once accepted, "requested" while pending).
   if (stay.rooms && stay.rooms.length > 0) {
     const asked = requests.filter((r) => r.stayId === stay.id && r.roomId && r.from && r.to && (r.status === "accepted" || r.status === "pending"));
     if (asked.length === 0) return stay.rooms;
     return stay.rooms.map((room) => ({ ...room, stays: [...room.stays, ...asked.filter((r) => r.roomId === room.id && !room.stays.some((s) => s.personId === r.userId)).map((r): RoomStay => ({ personId: r.userId, from: r.from!, to: r.to!, status: r.status === "accepted" ? "confirmed" : "requested" }))] }));
   }
-  const rooms: Room[] = Array.from({ length: Math.max(1, stay.spotsTotal) }, (_, i) => ({ id: `${stay.id}-r${i + 1}`, label: `Room ${i + 1}`, type: "private", stays: [] }));
+  // With a plan (price per room by tier): its rooms, a shared one with two beds; else one room per spot.
+  const rooms: Room[] = stay.roomPlan?.length
+    ? stay.roomPlan.map((p, i) => ({ id: `${stay.id}-r${i + 1}`, label: p.name?.trim() || `Room ${i + 1}`, type: p.tier === "shared" ? "shared" : "private", tier: p.tier, ...(p.features?.length && { features: p.features }), ...(p.photo && { photo: p.photo }), stays: [] }))
+    : Array.from({ length: Math.max(1, stay.spotsTotal) }, (_, i) => ({ id: `${stay.id}-r${i + 1}`, label: `Room ${i + 1}`, type: "private", stays: [] }));
+  const hasBed = (room: Room) => room.stays.length < bedsOf(room);
   const whole = (personId: string, status: RoomStay["status"]): RoomStay => ({ personId, from: stay.startDate, to: stay.endDate, status });
   rooms[0].stays.push(whole(stay.hostId, "confirmed"));
   const mine = requests.filter((r) => r.stayId === stay.id);
@@ -49,13 +80,14 @@ export function roomsOf(stay: Pick<Stay, "id" | "hostId" | "startDate" | "endDat
   // A request for a room of its own (the flowing House) goes there; everyone else fills the next empty room.
   const place = (r: JoinRequest, status: RoomStay["status"]) => {
     const entry: RoomStay = { personId: r.userId, from: r.from ?? stay.startDate, to: r.to ?? stay.endDate, status };
-    const target = rooms.find((room) => room.id === r.roomId) ?? rooms.find((room) => room.stays.length === 0);
+    // The room asked for (the wish room), if it still has a bed – else the next with one. Host first, then in the order of acceptance.
+    const target = rooms.find((room) => room.id === r.roomId && hasBed(room)) ?? rooms.find(hasBed);
     target?.stays.push(entry);
   };
   for (const r of inCrew) place(r, "confirmed");
   // The counted crew beyond the known requests (mock histories): unnamed, the whole time.
   const known = 1 + inCrew.length;
-  for (let k = known; k < Math.min(stay.spotsFilled, rooms.length); k++) rooms.find((room) => room.stays.length === 0)?.stays.push(whole("", "confirmed"));
+  for (let k = known; k < stay.spotsFilled; k++) rooms.find(hasBed)?.stays.push(whole("", "confirmed"));
   for (const r of mine.filter((x) => x.status === "pending")) if (r.roomId) place(r, "requested");
   return rooms;
 }

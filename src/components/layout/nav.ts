@@ -62,6 +62,8 @@ export function hidesMobileHeader(pathname: string): boolean {
  * public House page (its action strip is the screen's bottom bar) and /get. Requests, payments and login are sheets over their page – they
  * cover the bar.
  */
-export function hidesTabBar(pathname: string): boolean {
-  return hasOwnHead(pathname) || pathname.startsWith("/house/") || pathname === "/get" || pathname === "/welcome" || pathname === "/preview";
+export function hidesTabBar(pathname: string, loggedIn = false): boolean {
+  // The public House page: signed in the tab bar stays (CLAUDE.md "Öffentliche House-Seite im Karten-Stil"; below 1100px its booking bar
+  // still takes the bar's place – html[data-house-bar]); logged out none.
+  return hasOwnHead(pathname) || (pathname.startsWith("/house/") && !loggedIn) || pathname === "/get" || pathname === "/welcome" || pathname === "/preview";
 }

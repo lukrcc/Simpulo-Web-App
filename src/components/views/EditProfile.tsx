@@ -187,7 +187,7 @@ function useSectionParam(): ProfileSectionKey | null {
  * it starts at the first section to do, "Next" instead of "Done", at the end "See your profile". Phones: the list alone, "Preview" at the
  * bottom opens the preview in a sheet.
  */
-function EditProfileForm({ me }: { me: User }) {
+function EditProfileForm({ me, only, onDone }: { me: User; /** One section alone, in a window (the profile's pencils) */ only?: ProfileSectionKey; onDone?: () => void }) {
   const t = useTranslations("profile.edit");
   const tVibe = useTranslations("profile.vibe");
   const tSettings = useTranslations("settings.ui");
@@ -342,6 +342,19 @@ function EditProfileForm({ me }: { me: User }) {
     }
   };
 
+  // One section in a window (CLAUDE.md "Profil im Raster von Your houses": the pencil on a card) – its editor, the save state, "Done".
+  if (only)
+    return (
+      <div className="flex flex-col gap-5 pb-2">
+        {bodyOf(only)}
+        <div className="flex items-center justify-between gap-3">
+          {statusLine}
+          <Button size="md" onClick={onDone}>
+            {t("done")}
+          </Button>
+        </div>
+      </div>
+    );
   const step = open ? order.indexOf(open) + 1 : 0;
   const list = (
     <div className="flex flex-col gap-4">
@@ -894,5 +907,15 @@ function LookingForInput({ value, onChange }: { value: string[]; onChange: (valu
         </div>
       )}
     </div>
+  );
+}
+
+/** The profile's pencil (CLAUDE.md "Profil im Raster von Your houses"): one part of the profile edited in a window – the same editor as Edit profile. */
+export function EditSectionSheet({ me, section, onClose }: { me: User; section: ProfileSectionKey | null; onClose: () => void }) {
+  const t = useTranslations("profile.edit");
+  return (
+    <Sheet open={section !== null} onClose={onClose} title={section ? t(`sections.${section}.title`) : ""}>
+      {section && <EditProfileForm key={section} me={me} only={section} onDone={onClose} />}
+    </Sheet>
   );
 }

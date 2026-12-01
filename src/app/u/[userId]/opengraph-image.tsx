@@ -46,7 +46,7 @@ export default async function Image({ params }: { params: Promise<{ userId: stri
   // Only a host's page shares anything (lib/privacy.ts): a guest's profile shows no name and no photo – just the wordmark.
   const open = found ? publicProfileMeta(found, getHouses()).host : false;
   const user = open ? found : undefined;
-  const hosted = user && open ? getHouses().filter((s) => s.hostId === user.id && s.status !== "draft").length : 0;
+  const hosted = user && open ? getHouses().filter((s) => s.hostId === user.id && s.status !== "draft" && s.status !== "draft_unclaimed").length : 0;
   const [photo, fonts] = await Promise.all([loadPhoto(open ? user?.photos[0] : undefined), loadOgFonts()]);
 
   return new ImageResponse(

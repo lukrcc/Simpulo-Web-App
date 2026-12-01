@@ -10,7 +10,8 @@ import { useStore } from "@/lib/store";
 import { nameColorOf, useOwnChatColor } from "@/lib/chatColors";
 import type { Message, User } from "@/lib/types";
 import { cn, findUrls } from "@/lib/utils";
-import { ChatLinkCard, FileRow, ImageGrid, MessageText } from "./ChatCards";
+import { FileRow, ImageGrid, MessageText } from "./ChatCards";
+import { LinkPreview } from "@/components/ui/PlacePreview";
 import { QUICK_REACTIONS } from "./chatUtils";
 
 interface MessageBubbleProps {
@@ -71,8 +72,9 @@ export function MessageBubble(props: MessageBubbleProps) {
   const text = messageText(message);
   const images = message.attachments?.filter((a) => a.kind === "image") ?? [];
   const files = message.attachments?.filter((a) => a.kind === "file") ?? [];
-  const links = [...new Set(findUrls(text))];
-  const hasCard = links.length > 0;
+  // The preview of the FIRST link only (CLAUDE.md "Link-Vorschauen in beide Richtungen"), unless the sender removed it before sending.
+  const firstLink = message.noPreview ? undefined : findUrls(text)[0];
+  const hasCard = Boolean(firstLink);
   const time = f.time(message.createdAt);
   const bigEmoji = !replyTo && isEmojiOnly(text);
 
@@ -160,7 +162,7 @@ export function MessageBubble(props: MessageBubbleProps) {
         onPointerCancel={cancelPress}
         // No native "copy / look up" menu on long-press – ours opens instead.
         onContextMenu={(e) => e.nativeEvent instanceof PointerEvent && e.nativeEvent.pointerType === "touch" && e.preventDefault()}
-        className={cn("group relative flex min-w-0 flex-col", mine ? "items-end" : "items-start", hasCard ? "w-[min(420px,75%)] max-md:w-[80%]" : "max-w-[60%] max-md:max-w-[80%]")}
+        className={cn("group relative flex min-w-0 flex-col", mine ? "items-end" : "items-start", hasCard ? "w-[min(420px,60%)] max-md:w-[80%]" : "max-w-[60%] max-md:max-w-[80%]")}
       >
         {/* The name over a group in the person's own tone (stable, never like your chat colour); the bubbles stay white. */}
         {first && showName && author && (
@@ -200,12 +202,10 @@ export function MessageBubble(props: MessageBubbleProps) {
                   <MessageText text={text} />
                 </span>
               )}
-              {links.map((url) => (
-                <ChatLinkCard key={url} url={url} mine={mine} />
-              ))}
-
             </div>
           )}
+          {/* Under the text, as wide as the bubble may be – the same card in your bubbles and the others'. */}
+          {firstLink && <LinkPreview url={firstLink} className="w-full" />}
           {message.contactsHidden && <p className="px-1 text-right text-small text-muted">{t("contactsHidden")}</p>}
           {images.length > 0 && (
             <ImageGrid

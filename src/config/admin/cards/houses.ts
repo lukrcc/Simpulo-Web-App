@@ -9,5 +9,7 @@ export const HOUSES_CARDS: readonly CardDef[] = [
   { topic: "reserved", icon: "Bookmark", tab: "all", focus: "reserved", main: "reserved", subs: ["withTwo", "hostOnly", "fill"] },
   { topic: "themes", icon: "Shapes", tab: "themes", main: "themes", subs: ["themeTop", "themeLow", "themeGap"] },
   { topic: "unanswered", icon: "MessageSquare", tab: "atRisk", focus: "unanswered", main: "unanswered", subs: ["quiet", "longestHours"] },
+  // Bildbibliothek (CLAUDE.md "Bildquellen für Houses"): only in the topic row (eight cards).
+  { topic: "library", icon: "FolderOpen", tab: "library", main: "all", target: false, hideCard: true },
   { topic: "cancelled", icon: "CircleX", tab: "all", focus: "cancelled", main: "cancelled", subs: ["byHost", "notFull", "takenDown"] },
 ];

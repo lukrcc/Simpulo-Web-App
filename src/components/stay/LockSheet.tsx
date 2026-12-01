@@ -10,12 +10,11 @@ import { Select } from "@/components/ui/Select";
 import { ModalFooter, Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { useFormat } from "@/i18n/format";
-import { previewForUrl } from "@/lib/data";
 import { paymentSplit } from "@/lib/fees";
 import { defaultPayBy, getCrew, getCrewLinks, useStore } from "@/lib/store";
 import type { Currency, Stay } from "@/lib/types";
 import { CURRENCIES, cn } from "@/lib/utils";
-import { LinkPreviewCard } from "./LinkPreviewCard";
+import { LinkPreview } from "@/components/ui/PlacePreview";
 
 function isUrl(value: string): boolean {
   try {
@@ -82,7 +81,7 @@ export function LockSheet({ stay, link, onClose }: { stay: Stay; link?: string; 
             className={formInput}
           />
         </FormField>
-        {urlValid && <LinkPreviewCard href={cleanUrl} preview={previewForUrl(cleanUrl)} layout="row" />}
+        {urlValid && <LinkPreview url={cleanUrl} where={{ city: stay.city, region: stay.region }} />}
 
         <div className="grid grid-cols-[1fr_auto] gap-3">
           <FormField label={t("totalLabel")}>

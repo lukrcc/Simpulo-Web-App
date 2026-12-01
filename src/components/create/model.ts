@@ -1,5 +1,11 @@
 import { suggestedDepth, type Depth } from "@/config/depth";
+import { LIFESTYLES, type HouseType, type Lifestyle } from "@/config/house-model";
+import { houseTypeOf, lifestyleOf, tagsOf } from "@/lib/houseModel";
+import type { PhotoInfo } from "@/lib/housePhotos";
 import { cleanSpace, spaceAnswered, type HouseSpace } from "@/config/space";
+import type { RoomTier } from "@/config/houses";
+import { fitPlan, type RoomPlanEntry } from "@/lib/houses/rules";
+import { normalizeListing } from "@/lib/listings";
 import { WAITLIST_MAX_DEFAULT, waitlistMaxOf } from "@/lib/waitlist";
 import { INVITE_POLICY, STAY_POLICY } from "@/config/policies";
 import { ACCOMMODATION_CATEGORIES, PRICE_BUDGET_EUR, accommodationOf } from "@/config/accommodation";
@@ -61,9 +67,9 @@ export const INVITE_STEP = "invite" as const;
 export const EXTRAS = ["description", "placePhoto", "languages", "who", "age", "rules"] as const;
 export type ExtraKey = (typeof EXTRAS)[number];
 /** Editing lists these on top: a House's cover and title are details there, and older Houses may have neither. */
-export const EDIT_REQUIRED_STEPS = ["vibe", "where", "crew", "depth"] as const;
+export const EDIT_REQUIRED_STEPS = ["vibe", "houseType", "where", "crew", "depth"] as const;
 /** Up to this many photos on "Pick a cover"; the first is the cover. */
-export const MAX_COVER_PHOTOS = 6;
+export const MAX_COVER_PHOTOS = 8;
 /** Optional, one screen each, reached from the "details" list – before or after opening. */
 /** "space": "About the space" (config/space.ts) – in a new House also its own optional step right after "Where and when?". */
 export const DETAIL_STEPS = ["title", "photos", "why", "dates", "accommodation", "space", "host", "lookingFor", "rules", "languages", "crewGroup"] as const;
@@ -74,7 +80,7 @@ export const DETAIL_STEPS = ["title", "photos", "why", "dates", "accommodation",
  */
 export const SOURCE_STEP = "source" as const;
 /** The new flow's own steps (config/open-house-steps.ts): the place's details after "I have a place", "When?" and "Price" on their own. */
-export const NEW_FLOW_ONLY = ["placeSave", "when", "price"] as const;
+export const NEW_FLOW_ONLY = ["placeSave", "houseType", "when", "price"] as const;
 export const STEPS = [SOURCE_STEP, ...REQUIRED_STEPS, ...NEW_FLOW_ONLY, EXTRAS_STEP, INVITE_STEP, "ready", "details", ...DETAIL_STEPS] as const;
 export type StepKey = (typeof STEPS)[number];
 export type DetailKey = (typeof DETAIL_STEPS)[number];
@@ -201,6 +207,8 @@ export interface FormState {
   allowedToHost: boolean;
   /** "About the space" (config/space.ts): every answer optional */
   space: HouseSpace;
+  /** Price per room by tier (CLAUDE.md "Preis pro Zimmer über Stufen"): the rooms in order, each with its tier; empty = every room Standard */
+  roomTiers: RoomTier[];
   /** The host's rental period (YYYY-MM-DD) of a place to save */
   rentFrom: string;
   rentTo: string;
@@ -208,6 +216,27 @@ export interface FormState {
   monthlyRent: string;
   /** The window's rent as last filled in from the place's rent ("" = none): while the price still equals it, it follows the dates */
   autoTotal: string;
+  /** The House model (CLAUDE.md "House-Modell für Nutzer"): "Just live together" (crew, the default) or "I offer something" (hosted) */
+  houseType: HouseType;
+  /** Hosted: what the host offers ("daily surf lessons") and whether it's in the price */
+  offerText: string;
+  offerIncluded: boolean;
+  /** The offer's emoji and one line "What's included" (the move-in sheet, the House page, Payouts – CLAUDE.md "Move-in-Blatt") */
+  offerEmoji: string;
+  offerDetails: string;
+  /** One of five, required ("" = not picked yet) */
+  lifestyle: Lifestyle | "";
+  /** Up to three free tags */
+  tags: string[];
+  /** Cover & title (CLAUDE.md "Bildquellen für Houses"): "own" your photos · "link" a link to the place · "area" area photos; "" = by default */
+  coverMode: "" | "own" | "link" | "area";
+  /** "Link to the place": the listing – a link only, never its pictures */
+  listingUrl: string;
+  listingTitle: string;
+  /** Where each photo came from (by src): own uploads or the area library */
+  photoSources: Record<string, PhotoInfo>;
+  /** The link's preview as read (title, image URL, domain, when) – saved with the House */
+  linkPreview: { title: string; imageUrl: string; domain: string; fetchedAt: string } | null;
 }
 
 export const initialForm: FormState = {
@@ -261,10 +290,23 @@ export const initialForm: FormState = {
   savePlace: false,
   allowedToHost: false,
   space: {},
+  roomTiers: [],
   rentFrom: "",
   rentTo: "",
   monthlyRent: "",
   autoTotal: "",
+  houseType: "crew",
+  offerText: "",
+  offerIncluded: true,
+  offerEmoji: "✨",
+  offerDetails: "",
+  lifestyle: "",
+  tags: [],
+  coverMode: "",
+  listingUrl: "",
+  listingTitle: "",
+  photoSources: {},
+  linkPreview: null,
 };
 
 /** The edit page (and "Open again") start from the House as it is. */
@@ -294,10 +336,22 @@ export function formFromStay(stay: Stay): FormState {
     accommodationDeadline: placeVote?.deadline ?? "",
     rulesText: stay.houseRules.join("\n"),
     space: stay.space ?? {},
+    roomTiers: stay.roomPlan?.map((r) => r.tier) ?? [],
     photos: stay.photos ?? [],
     languages: [stay.language, ...(stay.languages ?? [])].flatMap((code) => nameOf(code) ?? []),
     vibe: stay.vibe,
     customVibe: stay.customVibe ?? null,
+    houseType: houseTypeOf(stay),
+    offerText: stay.offer?.text ?? "",
+    offerIncluded: stay.offer?.included ?? true,
+    offerEmoji: stay.offer?.emoji ?? "✨",
+    offerDetails: stay.offer?.details ?? "",
+    lifestyle: lifestyleOf(stay),
+    tags: tagsOf(stay),
+    listingUrl: stay.listing?.url ?? "",
+    listingTitle: stay.listing?.title ?? "",
+    photoSources: stay.photoInfo ?? {},
+    linkPreview: stay.linkPreview ?? null,
     region: stay.region,
     city: stay.city,
     startDate: stay.startDate,
@@ -578,6 +632,18 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
     accommodationPhoto: form.accommodationPhoto || undefined,
     vibe: form.customVibe !== null || !form.vibe ? "social" : form.vibe,
     customVibe: form.customVibe?.trim() || undefined,
+    // The House model (CLAUDE.md "House-Modell für Nutzer"): crew or hosted (with what's offered), the lifestyle, the tags.
+    houseType: form.houseType,
+    offer:
+      form.houseType === "hosted" && form.offerText.trim()
+        ? { text: form.offerText.trim(), included: form.offerIncluded, ...(form.offerEmoji && { emoji: form.offerEmoji }), ...(form.offerDetails.trim() && { details: form.offerDetails.trim() }) }
+        : undefined,
+    lifestyle: form.lifestyle || undefined,
+    tags: form.tags.length > 0 ? form.tags : undefined,
+    // Where the photos came from: own (no label) or area library ("Area photo"); a link to the place is only a link.
+    photoInfo: photoInfoOf(form),
+    listing: isLink(form.listingUrl.trim()) ? { url: form.listingUrl.trim(), ...(form.listingTitle.trim() && { title: form.listingTitle.trim() }) } : undefined,
+    linkPreview: isLink(form.listingUrl.trim()) && form.linkPreview ? form.linkPreview : undefined,
     language: languageOf(form, me),
     languages: languages.length > 1 ? languages.slice(1) : undefined,
     photos: form.photos.length > 0 ? form.photos : editing?.photos,
@@ -586,6 +652,10 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
     totalPrice: set ? set.total : editing?.totalPrice,
     budgetPerPerson: locked || set ? editing?.budgetPerPerson : budgetOf(form),
     accommodationLink: set ? form.placeLink.trim() || undefined : editing?.accommodationLink,
+    // The rooms and their tiers, fitted to the crew size (a shared room sleeps two); all Standard saves none – an even split.
+    roomPlan: roomPlanOf(form, editing),
+    // The link to the place, normalised (domain, listing id, clean URL) – for Admin › Analyse › Orte › Unterkünfte.
+    listingRef: normalizeListing(isLink(form.listingUrl.trim()) ? form.listingUrl.trim() : set ? form.placeLink.trim() : "") ?? editing?.listingRef,
     // The kind of place (data point create.accommodationType); "Not sure yet" saves none.
     accommodationType: accommodationOf(form.accommodationType)?.type.id ?? editing?.accommodationType,
     // "About the space" (data points create.space.*): only what was answered.
@@ -632,7 +702,7 @@ export function isValidGroupUrl(raw: string): boolean {
 }
 
 /** Fields that can be invalid – also their DOM ids (`create-<key>`) for jumping to them. */
-export type FieldKey = "source" | "rentPeriod" | "monthlyRent" | "allowedToHost" | "placeMode" | "accommodationType" | "totalPrice" | "photos" | "vibe" | "region" | "month" | "startDate" | "endDate" | "spotsTotal" | "budget" | "title" | "lookingForText" | "hostFee" | "crewGroupUrl" | "dateProposals" | "placeProposals";
+export type FieldKey = "source" | "rentPeriod" | "monthlyRent" | "allowedToHost" | "placeMode" | "accommodationType" | "totalPrice" | "photos" | "vibe" | "region" | "month" | "startDate" | "endDate" | "spotsTotal" | "budget" | "title" | "lookingForText" | "hostFee" | "crewGroupUrl" | "dateProposals" | "placeProposals" | "lifestyle" | "offerText";
 
 /** A field's problem: the key of its `create.errors` message. */
 export type FieldError =
@@ -643,6 +713,7 @@ export type FieldError =
   | { key: "source" | "rentPeriod" | "monthlyRent" | "allowedToHost" | "outsideRental" }
   | { key: "spotsRooms"; max: number }
   | { key: "placeMode" | "totalPrice" | "accommodationType" }
+  | { key: "lifestyle" | "offerText" }
   | { key: "hostFeeTooHigh"; max: number };
 
 export type FieldErrors = Partial<Record<FieldKey, FieldError>>;
@@ -712,6 +783,10 @@ export function stepErrors(step: StepKey, context: ValidationContext): FieldErro
       break;
     case "vibe":
       if (form.customVibe !== null ? !form.customVibe.trim() : !form.vibe) errors.vibe = { key: "vibe" };
+      if (!form.lifestyle) errors.lifestyle = { key: "lifestyle" };
+      break;
+    case "houseType":
+      if (form.houseType === "hosted" && !form.offerText.trim()) errors.offerText = { key: "offerText" };
       break;
     case "where":
     case "when": {
@@ -757,6 +832,8 @@ export function stepErrors(step: StepKey, context: ValidationContext): FieldErro
       const hostFee = Math.round(Number(form.hostFee));
       const feeBase = hostFeeBase(form, editing);
       if (form.hostExperience === "program" && hostFee > 0 && feeBase !== undefined && hostFee > maxHostFee(feeBase)) errors.hostFee = { key: "hostFeeTooHigh", max: maxHostFee(feeBase) };
+      // "I offer something" on (CLAUDE.md "Move-in-Blatt"): the offer needs its name.
+      if (form.houseType === "hosted" && !form.offerText.trim()) errors.offerText = { key: "offerText" };
       if (editing?.accommodationStatus === "locked") break;
       if (form.placeMode === "set") {
         if (!(Number(form.totalPrice) > 0)) errors.totalPrice = { key: "totalPrice" };
@@ -1002,14 +1079,48 @@ export function prefillOf(search: string, today: string): Partial<FormState> | n
   const linkedMonth = params.get("month") ?? "";
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(linkedMonth) && linkedMonth >= today.slice(0, 7) ? linkedMonth : start.slice(0, 7);
   const vibe = VIBES.find((v) => v.key === (params.get("category") ?? params.get("vibe")))?.key;
-  if (!region && !city && !month && !vibe) return null;
+  // A copy of a House (CLAUDE.md "Einstiege in Open a House"): its lifestyle and price range per person (found together, in its currency).
+  const lifeParam = params.get("life");
+  const lifestyle = (LIFESTYLES as readonly string[]).includes(lifeParam ?? "") ? (lifeParam as Lifestyle) : undefined;
+  const min = Math.round(Number(params.get("min")));
+  const max = Math.round(Number(params.get("max")));
+  const budget = min > 0 && max >= min ? { min, max } : null;
+  const currencyParam = params.get("cur") ?? "";
+  if (!region && !city && !month && !vibe && !lifestyle && !budget) return null;
   return {
     ...(region && { region }),
     ...(city && { city }),
     ...(month && { month }),
     ...(start && end && { datesMode: "exact" as const, startDate: start, endDate: end }),
     ...(vibe && { vibe }),
+    ...(lifestyle && { lifestyle }),
+    ...(budget && { placeMode: "together" as const, budgetMin: String(budget.min), budgetMax: String(budget.max), budgetTbd: false, ...(/^[A-Z]{3}$/.test(currencyParam) && { currency: currencyParam as Currency }) }),
   };
+}
+
+/**
+ * "Love this vibe? Open the next one." (a full House page): Open a House with its place, lifestyle, theme and price range per person – not
+ * its dates, title or photos.
+ */
+export function copyHref(stay: Stay): string {
+  const params = new URLSearchParams();
+  if (stay.region) params.set("region", stay.region);
+  if (stay.city) params.set("city", stay.city);
+  params.set("vibe", stay.vibe);
+  params.set("life", lifestyleOf(stay));
+  const budget = stay.budgetPerPerson ?? (stay.pricePerPerson ? { min: stay.pricePerPerson, max: stay.pricePerPerson } : undefined);
+  if (budget && budget.min > 0) {
+    params.set("min", String(Math.round(budget.min)));
+    params.set("max", String(Math.round(Math.max(budget.min, budget.max))));
+    params.set("cur", stay.currency);
+  }
+  return `/create?${params.toString()}`;
+}
+
+/** The steps a start answered: done with these values and not done on an empty form – the flow skips them (and doesn't count them). */
+export function answeredSteps(context: ValidationContext, empty: ValidationContext, steps: readonly StepKey[]): StepKey[] {
+  const done = (c: ValidationContext, key: StepKey) => Object.keys(stepErrors(key, c)).length === 0;
+  return steps.filter((key) => done(context, key) && !done(empty, key));
 }
 
 /**
@@ -1048,4 +1159,20 @@ export function kindBudget(form: FormState, currency: Currency): Partial<FormSta
     return Math.max(step, Math.round(convert(eur, "EUR", currency) / step) * step);
   });
   return { budgetMin: String(min), budgetMax: String(max) };
+}
+
+/** The photos' sources as saved on the House: only for the photos kept, only area photos need saying (own is the default). */
+export function photoInfoOf(form: Pick<FormState, "photos" | "photoSources">): Record<string, PhotoInfo> | undefined {
+  const out = Object.fromEntries(form.photos.flatMap((src) => (form.photoSources[src] && form.photoSources[src].source !== "own" ? [[src, form.photoSources[src]]] : [])));
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Cover & title's default: "Your photos" when the host has the place (and lives there), else "Area photos". */
+export const defaultCoverMode = (form: Pick<FormState, "placeMode" | "savePlace" | "placeId">): "own" | "area" => (form.placeMode === "set" && (form.savePlace || Boolean(form.placeId)) ? "own" : "area");
+
+/** The House's room plan from the form: the tiers fitted to the crew size; none when every room is Standard (keeps a room's name and features). */
+export function roomPlanOf(form: Pick<FormState, "roomTiers" | "spotsTotal">, editing?: Pick<Stay, "roomPlan">): RoomPlanEntry[] | undefined {
+  if (form.roomTiers.length === 0) return undefined;
+  const plan = fitPlan(form.roomTiers.map((tier, i) => ({ ...editing?.roomPlan?.[i], tier })), form.spotsTotal);
+  return plan.every((r) => r.tier === "standard" && !r.name && !r.features?.length) ? undefined : plan;
 }

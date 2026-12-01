@@ -7,7 +7,8 @@
 //   · the cap (variable only): `priceCap` + fee – "You never pay more than €X"; without one in the data, no cap.
 import { guestFee } from "./fees";
 import { convertApprox } from "./rates";
-import { priceForStay, quoteStayOf, type PricedRound } from "./houses/pricing";
+import { priceForStay, quoteStayOf, roomPrices, type PricedRound, type RoomFactors } from "./houses/pricing";
+import type { Room } from "./houses/rules";
 import type { Currency, Stay } from "./types";
 
 export type PricedStay = Pick<Stay, "accommodationStatus" | "pricePerPerson" | "budgetPerPerson" | "currency"> &
@@ -66,4 +67,18 @@ export function stayPeriodPrice(stay: Stay, period: { from: string; to: string }
   const convert = (amount: number) => (code === stay.currency ? amount : convertApprox(amount, stay.currency, code as Currency));
   const quote = priceForStay(stay, period);
   return { amount: roundEstimate(convert(withFee(quote.amount, stay.currency))), cap: roundEstimate(convert(withFee(quote.cap, stay.currency))), currency: code };
+}
+
+/**
+ * Every room's price per person as a guest sees it (CLAUDE.md "Preis pro Zimmer über Stufen"): the room's rent share + the service fee, in
+ * the viewer's currency – exact when the place is booked, else an estimate rounded to tens (an even split until the place is picked).
+ */
+export function guestRoomPrices(stay: Stay, rooms: readonly Room[], factors: RoomFactors, to?: Currency | string | null) {
+  const code = to ?? stay.currency;
+  const convert = (amount: number) => (code === stay.currency ? amount : convertApprox(amount, stay.currency, code as Currency));
+  return roomPrices(stay, rooms, factors).map((p) => {
+    const amount = convert(withFee(p.share, stay.currency));
+    const cap = p.cap === null ? null : convert(withFee(p.cap, stay.currency));
+    return { ...p, amount: p.estimate ? roundEstimate(amount) : Math.round(amount), cap: cap === null ? null : p.estimate ? roundEstimate(cap) : Math.round(cap), currency: code };
+  });
 }

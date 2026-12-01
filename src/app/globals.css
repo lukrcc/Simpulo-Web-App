@@ -3075,3 +3075,22 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 .card-row[data-more-end] {
   mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
 }
+
+/* The move-in sheet's "You're in!" (CLAUDE.md "Move-in-Blatt"): a light confetti burst, once – only transform/opacity; none with reduced motion. */
+.confetti-bit {
+  position: absolute;
+  top: 0;
+  width: 7px;
+  height: 11px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: confetti-fall 1400ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+@keyframes confetti-fall {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--drift), 220px) rotate(var(--turn)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti { display: none; }
+}

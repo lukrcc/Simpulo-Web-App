@@ -2,7 +2,7 @@
 
 import { hidesPhotoUntilAccepted, hostPageInSearch, hostsPublicly } from "@/lib/privacy";
 import { useMyApplication } from "@/components/platform/HostApply";
-import { Bell, Check, HelpCircle, Languages, LayoutDashboard, ChevronLeft, CreditCard, Lock, Plus, Search, Settings2, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
+import { Bell, Check, HelpCircle, Info, Languages, LayoutDashboard, ChevronLeft, CreditCard, Lock, Plus, Search, Settings2, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -20,6 +20,7 @@ import { ConfirmSheet } from "@/components/ui/ConfirmSheet";
 import { Switch } from "@/components/ui/Switch";
 import { useToast } from "@/components/ui/Toast";
 import { DEFAULT_QUIET_HOURS, OPTIONAL_CATEGORIES, type OptionalCategory } from "@/config/notifications";
+import { DEFAULT_EMAIL_CONSENT } from "@/config/email";
 import { listItemStyles } from "@/components/ui/listSelection";
 import { PRIVACY_DEFAULTS, showsOnHousePages } from "@/config/privacy";
 import { CONSENT_DOCS, CONSENT_KINDS, type ConsentKind } from "@/config/consent";
@@ -49,6 +50,7 @@ const ENTRY_ICONS: Record<SettingsIcon, LucideIcon> = {
   settings: Settings2,
   help: HelpCircle,
   admin: LayoutDashboard,
+  info: Info,
 };
 
 /** ⚠ MOCK: saved cards and wallets (no payment provider yet). */
@@ -129,6 +131,7 @@ function SettingsContent({ me, path }: { me: User; path: string }) {
             {section === "notifications" && <NotificationsArea me={me} />}
             {section === "language" && <LanguageArea />}
             {section === "privacy" && <PrivacyArea me={me} />}
+            {section === "about" && <AboutArea />}
             {section === "general" && (subpage === "general/currency" ? <CurrencyPage me={me} /> : subpage === "general/language" && SHOW_LANGUAGE_SETTING ? <LanguagePage /> : <GeneralArea me={me} />)}
           </div>
         )}
@@ -427,6 +430,7 @@ function NotificationsArea({ me }: { me: User }) {
   const settings = settingsOf(me);
   const prefs = settings.notifications;
   const quiet = settings.quietHours ?? DEFAULT_QUIET_HOURS;
+  const email = { ...DEFAULT_EMAIL_CONSENT, ...settings.emailConsent };
   const valueOf = (group: OptionalCategory, channel: "email" | "push" | "inApp") => (group === "arc" && channel === "inApp" ? !settings.arcMuted : prefs[group][channel]);
   function toggle(group: OptionalCategory, channel: "email" | "push" | "inApp", on: boolean) {
     if (group === "arc" && channel === "inApp") store.setArcMuted(!on);
@@ -466,6 +470,25 @@ function NotificationsArea({ me }: { me: User }) {
             </div>
           </div>
         ))}
+      </SettingsGroup>
+      {/* Email as its own channel (CLAUDE.md "E-Mail als eigener Kanal"): transactional always, lifecycle on by default, news only after an opt-in. */}
+      <SettingsGroup title={t("emailTitle")} footer={t("emailFooter")}>
+        <SettingsRow title={t("emailAlways")} subtitle={t("emailAlwaysText")} control={<Lock aria-label={t("emailAlways")} className="size-4 shrink-0 text-muted" />} />
+        <SettingsRow
+          title={t("emailLifecycle")}
+          subtitle={t("emailLifecycleText")}
+          control={<Switch label={t("emailLifecycle")} on={email.lifecycle} onChange={(on) => { store.setEmailConsent({ lifecycle: on }); saved(); }} />}
+        />
+        <SettingsRow
+          title={t("emailNews")}
+          subtitle={t("emailNewsText")}
+          control={<Switch label={t("emailNews")} on={email.news} onChange={(on) => { store.setEmailConsent({ news: on }); saved(); }} />}
+        />
+        <SettingsRow
+          title={t("emailPeople")}
+          subtitle={t("emailPeopleText")}
+          control={<Switch label={t("emailPeople")} on={email.people !== false} onChange={(on) => { store.setEmailConsent({ people: on }); saved(); }} />}
+        />
       </SettingsGroup>
       <SettingsGroup title={t("quietTitle")} footer={t("quietText")}>
         <SettingsRow title={t("quiet")} control={<Switch on={quiet.on} label={t("quiet")} onChange={(on) => (store.setQuietHours({ ...quiet, on }), saved())} />} />
@@ -724,7 +747,6 @@ function useCurrencyState(me: User) {
 
 function GeneralArea({ me }: { me: User }) {
   const tu = useTranslations("settings.ui");
-  const tFooter = useTranslations("footer");
   const { automatic, current } = useCurrencyState(me);
   const standalone = useIsStandalone();
   const saved = useSaved();
@@ -759,10 +781,25 @@ function GeneralArea({ me }: { me: User }) {
           />
         )}
       </SettingsGroup>
+    </div>
+  );
+}
+
+/**
+ * About (Settings, CLAUDE.md "Öffentliche House-Seite im Karten-Stil" › Footer): signed in, no page has a footer – Get help, Share an idea,
+ * Report content and the legal pages (Impressum, Privacy, Terms, Cookies, Cancellation, Community guidelines) are here and in the profile's "···".
+ */
+function AboutArea() {
+  const tu = useTranslations("settings.ui");
+  const tFooter = useTranslations("footer");
+  return (
+    <div className="space-y-7">
+      <AreaTitle title={tu("nav.about")} />
       {/* Support in two ways – "Get help" (question, something's broken, safety) and "Share an idea" → Admin › Support. */}
       <SettingsGroup>
         <SettingsRow title={tu("general.help")} chevron onClick={openGetHelp} />
         <SettingsRow title={tu("general.idea")} chevron onClick={openShareIdea} />
+        <SettingsRow title={tFooter("links.reportContent")} chevron href="/report-content" />
       </SettingsGroup>
       {/* Legal: Impressum, Privacy, Terms, Cookies, Cancellation, Community guidelines – reachable from every page without a footer (Messages, Admin) via the avatar menu › Settings. */}
       <SettingsGroup title={tu("general.legal")}>

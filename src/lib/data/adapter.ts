@@ -41,6 +41,15 @@ export interface PastEarning {
 /** The admin collections (/admin): the waitlist and host application write to these; every admin action goes into the log. */
 export interface AdminData {
   waitlist: WaitlistEntry[];
+  /**
+   * Admin › Analyse › Orte (CLAUDE.md "Analyse › Orte"): hubs added to the region table, the label thresholds, the Fokus-Hubs (hub → phase
+   * 1–4; Marketing filters by them), the places kept as candidates from "Gesucht, nicht gefunden".
+   */
+  places?: { hubRegions?: Record<string, { country: string; region: import("@/config/admin/places").RegionId }>; rules?: Partial<import("@/config/admin/places").PlaceRules>; focus?: Record<string, number>; candidates?: string[]; /** "Places crews loved in {place}" in Open a House, switched on per place (off by default) */ lovedPlaces?: Record<string, boolean> };
+  /** Admin › Marketing › E-Mail: templates switched off (config/email.ts; unset = on) */
+  emailTemplates?: Record<string, boolean>;
+  /** The launch email "Houses are live": when it was sent (once) */
+  launchMailSentAt?: string;
   applications: HostApplication[];
   log: AdminLogEntry[];
   /** "Help & feedback" (Admin › Support) */
@@ -67,6 +76,17 @@ export interface AdminData {
   acquisitionDms?: Record<string, number>;
   /** Admin › Analyse › Zielgruppen: the assumptions edited in Admin, by group id (config/audiences.ts holds the start values) */
   audiences?: Record<string, Partial<Omit<import("@/config/audiences").Audience, "id">>>;
+  /** Admin › Vision › Grundsätze: the principles as edited (config/admin/principles.ts holds the start values); set = the whole list */
+  principles?: import("@/config/admin/principles").Principle[];
+  /** Price per room by tier: the factors set in Admin › System › Einstellungen (config/houses.ts ROOM_FACTORS holds the defaults) */
+  roomFactors?: Partial<Record<import("@/config/houses").RoomTier, number>>;
+  /** Admin › Analyse › Hosts: the edited profile texts, assumptions, pool ranks and the reasons from conversations (config/admin/hostTypes.ts holds the start values) */
+  hostTypes?: {
+    profiles?: Partial<Record<import("@/config/admin/hostTypes").HostKind, Partial<Record<import("@/config/admin/hostTypes").ProfileRow, string>>>>;
+    assumptions?: Record<string, number>;
+    ranks?: Partial<Record<import("@/config/admin/hostTypes").HostPool, Partial<Record<import("@/config/admin/hostTypes").HostKind, number>>>>;
+    reasons?: string[];
+  };
   /** Admin › Labore: a lab's status and test answers set by click (lib/admin/labs.ts ids), over the start values there */
   labStates?: Record<string, { status?: "idea" | "test" | "revenue"; test?: Partial<Record<"uniqueData" | "strengthensCore" | "littleCapital" | "littlePersonalData" | "payingBuyer", "yes" | "no" | "open">> }>;
   /** Aufgaben › Sicherheit: the kind of a safety case set by hand (task id → config/support-templates.ts SafetySubtype); else recognised */
@@ -126,7 +146,15 @@ export interface AdminData {
   /** Wachstum › Plattformen: the Android-app signal's thresholds (config/admin/platforms.ts) */
   platformSignal?: { minSharePercent: number; factor: number };
   /** Admin › Launch: the launch's targets (online, by place, by kind, occupancy %, waves, checkpoint thresholds) – over config/launch-cockpit.ts */
-  launchTargets?: { online?: number; places?: Record<string, number>; kinds?: Record<string, number>; occupied?: number; waves?: Record<string, number>; checkpoints?: Record<string, number> };
+  launchTargets?: { online?: number; places?: Record<string, number>; kinds?: Record<string, number>; occupied?: number; waves?: Record<string, number>; checkpoints?: Record<string, number>; lifestyles?: Record<string, number> };
+  /** Admin › Vision › Pyramide: edits per level over config/admin/pyramid.ts – Firestore visionPyramid/{id} */
+  pyramid?: Record<string, Partial<Pick<import("@/config/admin/pyramid").PyramidLevel, import("@/config/admin/pyramid").PyramidField | "status">>>;
+  /** Admin › Marketing › Motoren: edits per motor over config/admin/motors.ts – Firestore marketingMotors/{id} */
+  motors?: Record<string, Partial<Pick<import("@/config/admin/motors").MotorDef, "name" | "why" | "cost" | "from" | "metric" | "source" | "status">>>;
+  /** Admin › System › Freigaben (config/releases.ts): released product features */
+  releases?: Record<string, boolean>;
+  /** Admin › Houses › Bildbibliothek: area photos the admin added (the demo seed: lib/mock-imageLibrary.ts) – Firestore imageLibrary */
+  imageLibrary?: import("@/lib/imageLibrary").LibraryImage[];
   /** Admin › Marketing › Treppe: edits per step over config/admin/stairs.ts – Firestore marketingStairs/{no} */
   stairs?: Record<string, StairEdit>;
   /** Admin › Launch › Vor Ort: the founder's own House rhythm – Firestore ownStays */
@@ -368,6 +396,8 @@ export interface MarketingContact {
   /** Instagram, TikTok, YouTube … */
   channel: string;
   niche: string;
+  /** Where the contact is (a hub – Marketing › Pipeline filters by the Fokus-Hubs of Analyse › Orte) */
+  hub?: string;
   followers: number;
   contactWay: MarketingContactWay;
   /** The first message (YYYY-MM-DD); null = not written to yet */
@@ -580,6 +610,10 @@ export interface HouseOutcome {
   guestAudiences?: readonly (string | null)[];
   /** The host's target group */
   hostAudience?: string | null;
+  /** EUR: what one guest paid for the stay (share + host fee, without the service fee) – Admin › Analyse › Orte */
+  pricePerPerson?: number;
+  /** How many of the guests found it on Explore (no invite or referral link) */
+  viaExplore?: number;
   /** EUR: the guests' service fees */
   serviceFee: number;
   /** EUR: Simpulo's share of the host fees */
@@ -595,6 +629,28 @@ export interface HouseOutcome {
   /** "Mit dir wieder" (data point after.again – the rating isn't built: only the mock's example values): crew pairs who answered, mutual "again" */
   againPairs?: number;
   againMutual?: number;
+  /** The link to the place, normalised (lib/listings.ts) – with the link preview's title, nothing else of the other site */
+  listing?: import("@/lib/listings").ListingRef & { title?: string };
+  /** Admin › Analyse › Hosts: Crew House (the host earns nothing) or Hosted House (a host fee or an offer) */
+  houseType?: "crew" | "hosted";
+  /** EUR: the host fee per person (Hosted) */
+  hostFeePerPerson?: number;
+  /** Days from opening to the first request; null = none came */
+  daysToFirstRequest?: number | null;
+  /** How many of the guests came through the host's own link */
+  viaHostLink?: number;
+  /** Cancelled before anyone moved in */
+  abandoned?: boolean;
+  /** The host was a guest in a House before hosting this one */
+  hostWasGuest?: boolean;
+  /** Where Simpulo found this host (config/admin/hostTypes.ts POOLS); unset = unknown */
+  hostPool?: import("@/config/admin/hostTypes").HostPool;
+  /** The host's links: visitors, their requests, and how many of them opened another House page */
+  hostLinkVisitors?: number;
+  hostLinkRequests?: number;
+  hostLinkBrowsed?: number;
+  /** Requests from strangers by source */
+  strangerSources?: { explore: number; search: number; notify: number; seo: number };
 }
 
 /** A guest's payment that didn't go through (Admin › Heute, "Geld"). */

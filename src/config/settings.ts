@@ -1,7 +1,7 @@
 // Settings' list (CLAUDE.md "Settings wie iOS-Einstellungen"): groups and rows as data – a new entry is one line here, no UI change.
 // Group 1 (the account card) and the last group (Log out) are fixed in the view; these are the rows between. Words in en.ts `settings.ui.*`.
 
-export type SettingsIcon = "bell" | "shield" | "languages" | "card" | "settings" | "help" | "admin";
+export type SettingsIcon = "bell" | "shield" | "languages" | "card" | "settings" | "help" | "admin" | "info";
 
 export interface SettingsEntry {
   id: string;
@@ -23,11 +23,13 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: "payments", title: "nav.payments", icon: "card", href: "/settings/payments", group: 3 },
   { id: "general", title: "nav.general", icon: "settings", href: "/settings/general", group: 3 },
   { id: "help", title: "nav.help", icon: "help", href: "/help", group: 4 },
+  // About (CLAUDE.md "Öffentliche House-Seite im Karten-Stil" › Footer): signed in there's no footer – help and the legal pages live here.
+  { id: "about", title: "nav.about", icon: "info", href: "/settings/about", group: 4 },
   { id: "admin", title: "general.admin", icon: "admin", href: "/admin", group: 5, adminOnly: true },
 ];
 
 /** The areas behind /settings/<area> and the pages behind one (/settings/<area>/<page>). Appearance is gone – light and dark live in the tab bar. */
-export const SETTINGS_SECTIONS = ["account", "notifications", "privacy", "language", "payments", "general"] as const;
+export const SETTINGS_SECTIONS = ["account", "notifications", "privacy", "language", "payments", "general", "about"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 export const SETTINGS_SUBPAGES = ["payments/history", "general/currency", "general/language"] as const;
 export type SettingsSubpage = (typeof SETTINGS_SUBPAGES)[number];

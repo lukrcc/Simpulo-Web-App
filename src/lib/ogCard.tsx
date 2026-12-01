@@ -60,7 +60,10 @@ export function ogDates(start: string, end: string): string {
  */
 export async function ogPictures(stay: Stay, crew: User[]): Promise<{ cover: string | null; faces: string[] }> {
   const host = crew.find((u) => u.id === stay.hostId);
-  const [cover, ...faces] = await Promise.all([loadOgImage(housePhotos(stay)[0]), ...(host ? [loadOgImage(host.photos[0], 96)] : [])]);
+  const [found, ...faces] = await Promise.all([loadOgImage(housePhotos(stay)[0]), ...(host ? [loadOgImage(host.photos[0], 96)] : [])]);
+  // No cover (or it can't be read): the place's picture (public/destinations/<city>.jpg) – never an empty block if there is one.
+  const slug = stay.city?.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+  const cover = found ?? (slug ? await loadOgImage(`/destinations/${slug}.jpg`) : null);
   return { cover, faces: faces.filter((f): f is string => Boolean(f)) };
 }
 

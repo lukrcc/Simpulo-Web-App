@@ -1,7 +1,7 @@
 "use client";
 
 import { useFormatLocale } from "@/i18n/formatLocale";
-import { ArrowUpRight, FileText, ImageIcon, RotateCcw } from "lucide-react";
+import { FileText, ImageIcon, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { againHref } from "@/components/create/model";
@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/ActionButton";
 import { cardClass } from "@/components/ui/Card";
 import { Img } from "@/components/ui/Img";
 import { useMessageText } from "@/i18n/events";
-import { previewForUrl } from "@/lib/data";
 import type { Attachment, Message, Stay } from "@/lib/types";
 import { linkDomain } from "@/lib/links";
 import { cn, splitLinks } from "@/lib/utils";
@@ -134,32 +133,6 @@ export function FileRow({ file, mine }: { file: Attachment; mine: boolean }) {
         {file.size !== undefined && <span className={cn("block text-small", mine ? "text-ink/60" : "text-muted")}>{formatSize(file.size, locale)}</span>}
       </span>
     </a>
-  );
-}
-
-/**
- * A link's preview, part of its bubble and as wide: the picture 64px, the title on one line, the domain, "Open". No box of its own.
- * (Locking a place happens on the House page – the chat shows no booking status.)
- */
-export function ChatLinkCard({ url, mine }: { url: string; mine: boolean }) {
-  const t = useTranslations("house.linkPreview");
-  const preview = previewForUrl(url);
-  return (
-    <div className={cn("mt-2 flex items-center gap-3 rounded-2xl p-2", "bg-shade/15")}>
-      {preview.imageUrl && (
-        <span className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-(--bubble-other)">
-          <ChatImage src={preview.imageUrl} alt="" sizes="64px" />
-        </span>
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-body font-semibold">{preview.title}</p>
-        <p className={cn("truncate text-small", mine ? "text-ink/60" : "text-muted")}>{preview.domain}</p>
-        <a href={url} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-small font-semibold underline-offset-4 hover:underline">
-          {t("open")}
-          <ArrowUpRight className="size-3.5" aria-hidden />
-        </a>
-      </div>
-    </div>
   );
 }
 

@@ -8,8 +8,10 @@ import { HouseSkeleton } from "@/components/skeletons/HouseSkeleton";
 import { StayDetail } from "@/components/views/StayDetail";
 import { citySlugOf, countryOf, getPublicStays, getStayRecord, getUser, isPublicStay, PLACEHOLDER_PARAM } from "@/lib/data/stays";
 import { absoluteUrl, breadcrumbList, pageMetadata } from "@/lib/seo";
+import { houseShareDescription, houseShareTitle } from "@/lib/shareMeta";
 import type { Stay } from "@/lib/types";
-import { firstName, firstSentence } from "@/lib/utils";
+import { firstName, firstSentence, openSpots } from "@/lib/utils";
+import { guestPrice } from "@/lib/pricing";
 
 const isDraft = (stay: Stay) => stay.status === "draft" || stay.status === "draft_unclaimed";
 
@@ -36,6 +38,8 @@ export async function generateMetadata({ params }: PageProps<"/house/[slug]">): 
     description: firstSentence(stay.lookingForText) || firstSentence(stay.whyText),
     path: `/house/${stay.slug}`,
     image: { url: `/house/${stay.slug}/opengraph-image`, alt: t("imageAlt", { title: stay.title }) },
+    // Outside (WhatsApp, iMessage, Slack …): "{Title} · {Place}" and "{Lifestyle} · 1 month · own room · ≈ €X pp · x of y in" (lib/shareMeta.ts).
+    share: { title: houseShareTitle(stay), description: houseShareDescription(stay) },
   });
 }
 
@@ -65,33 +69,49 @@ async function House({ params }: { params: PageProps<"/house/[slug]">["params"] 
   );
 }
 
-/** schema.org Event (a stay with dates, a place and an organiser) + the breadcrumb Home › City › House. */
+/**
+ * schema.org (CLAUDE.md "Gefunden werden"): the House as an Accommodation (its place, the rooms, the host) and an Offer for it – the price
+ * from (per person, with the service fee, in the House's currency), the time (availability from–to) and whether a spot is free – plus the
+ * breadcrumb Home › City › House.
+ */
 async function HouseStructuredData({ stay }: { stay: Stay }) {
   const t = await getTranslations("seo");
   const host = await getUser(stay.hostId);
   const url = absoluteUrl(`/house/${stay.slug}`);
-  const event = {
+  const price = guestPrice(stay);
+  const free = openSpots(stay);
+  const accommodation = {
     "@context": "https://schema.org",
-    "@type": "Event",
+    "@type": "Accommodation",
+    "@id": `${url}#accommodation`,
     name: stay.title,
-    description: firstSentence(stay.lookingForText) || firstSentence(stay.whyText),
+    description: firstSentence(stay.whyText) || firstSentence(stay.lookingForText) || stay.hostNote || undefined,
     url,
     image: `${url}/opengraph-image`,
-    startDate: stay.startDate,
-    endDate: stay.endDate,
-    eventStatus: "https://schema.org/EventScheduled",
-    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-    location: {
-      "@type": "Place",
-      name: stay.city || stay.region,
-      address: { "@type": "PostalAddress", addressLocality: stay.city || undefined, addressRegion: stay.region, addressCountry: countryOf(stay) },
-    },
-    ...(host && { organizer: { "@type": "Person", name: firstName(host) } }),
+    occupancy: { "@type": "QuantitativeValue", maxValue: stay.spotsTotal },
+    ...(stay.space?.bedrooms !== undefined && { numberOfRooms: stay.space.bedrooms }),
+    address: { "@type": "PostalAddress", addressLocality: stay.city || undefined, addressRegion: stay.region, addressCountry: countryOf(stay) },
+    ...(host && { provider: { "@type": "Person", name: firstName(host) } }),
+  };
+  const offer = {
+    "@context": "https://schema.org",
+    "@type": "Offer",
+    url,
+    itemOffered: { "@id": `${url}#accommodation` },
+    ...(price && {
+      priceCurrency: stay.currency,
+      price: price.amount,
+      priceSpecification: { "@type": "UnitPriceSpecification", price: price.amount, priceCurrency: stay.currency, unitText: "per person", ...(price.cap && { maxPrice: price.cap }) },
+    }),
+    availability: free === 0 ? "https://schema.org/SoldOut" : free === 1 ? "https://schema.org/LimitedAvailability" : "https://schema.org/InStock",
+    availabilityStarts: stay.startDate,
+    availabilityEnds: stay.endDate,
+    validThrough: stay.startDate,
   };
   const crumbs = [
     { name: t("breadcrumbs.home"), path: "/" },
     ...(stay.city ? [{ name: t("city.h1", { city: stay.city }), path: `/co-living/${citySlugOf(stay)}` }] : []),
     { name: stay.title, path: `/house/${stay.slug}` },
   ];
-  return <JsonLd data={[event, breadcrumbList(crumbs)]} />;
+  return <JsonLd data={[accommodation, offer, breadcrumbList(crumbs)]} />;
 }

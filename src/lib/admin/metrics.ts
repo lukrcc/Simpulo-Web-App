@@ -5,7 +5,10 @@
 // statistics documents (stats/hourly/{hour}, stats/daily/{day}: counts per channel, referrer, House, funnel steps, money, the month rows);
 // these functions then read those documents – never the raw collections (events, requests, payments). Until then they compute the same
 // numbers from the mock records. TODO(firestore): an adapter `getStats(from, to)` in lib/data and these functions over its result.
+import { AREA_HUB_CITIES } from "@/config/admin/places";
 import { themeOf, topThemeOfStay } from "@/lib/themes";
+import { houseTypeOf } from "@/lib/houseModel";
+import { normalizeListing } from "@/lib/listings";
 import { HOST_REFERRAL } from "@/config/policies";
 import type { Audience } from "@/config/audiences";
 import { roomNightOccupancy, roomsOf } from "@/lib/houses/rules";
@@ -1437,25 +1440,45 @@ export function outcomesFromRecords({ stays, users, joinRequests, payments, toda
         nights: Math.max(1, Math.round((Date.parse(s.endDate) - Date.parse(s.startDate)) / DAY_MS)),
         crewSize: s.spotsTotal,
         category: accommodationOf(s.accommodationType)?.category.id ?? null,
-        hub: hubOf(s),
+        // A city that is really a region ("Bali"): its area is the hub (config/admin/places.ts AREA_HUB_CITIES).
+        hub: (AREA_HUB_CITIES as readonly string[]).includes(hubOf(s) ?? "") && s.location?.area ? s.location.area : hubOf(s),
         tier: tiers.get(s.hostId) ?? "share",
         startDate: s.startDate,
         guestIds: joinRequests.filter((r) => r.stayId === s.id && r.status === "accepted").map((r) => r.userId),
         guestCountries: joinRequests.filter((r) => r.stayId === s.id && r.status === "accepted").map((r) => users.find((u) => u.id === r.userId)?.country ?? null),
         guestAudiences: joinRequests.filter((r) => r.stayId === s.id && r.status === "accepted").map((r) => users.find((u) => u.id === r.userId)?.audience ?? null),
         hostAudience: users.find((u) => u.id === s.hostId)?.audience ?? null,
+        pricePerPerson: Math.round(toEur((s.pricePerPerson ?? (s.budgetPerPerson ? (s.budgetPerPerson.min + s.budgetPerPerson.max) / 2 : 0)) + (s.hostFeePerPerson ?? 0), stays, s.id)),
+        // Found on Explore: an accepted request without a referral or invite link.
+        viaExplore: joinRequests.filter((r) => r.stayId === s.id && r.status === "accepted" && !r.refUserId && r.utmSource !== "invite").length,
         serviceFee: Math.round(paid.reduce((n, p) => n + toEur(p.fee, stays, s.id), 0)),
         hostFeeShare: Math.round(paid.reduce((n, p) => n + toEur(((p.hostFee ?? 0) * FEE_MODEL.hostFeeCommissionPercent) / 100, stays, s.id), 0)),
         daysToFull: daysToFullOf(s, joinRequests),
         fillRate: fillRateOf(s),
         depth: s.depth ?? "balanced",
         placeId: s.placeId ?? null,
+        // Admin › Analyse › Hosts: the House model, the host fee, the first request, who came through the host's link, cancelled before
+        // anyone moved in, whether the host had been a guest before. Visitors and the stranger sources come with the backend's statistics.
+        houseType: houseTypeOf(s),
+        // The link to the place, normalised (CLAUDE.md "Unterkunfts-Links auswerten"), with the preview's title.
+        listing: (() => {
+          const ref = s.listingRef ?? normalizeListing(s.listing?.url ?? s.accommodationLink);
+          return ref ? { ...ref, ...((s.linkPreview?.title ?? s.listing?.title) && { title: s.linkPreview?.title ?? s.listing?.title }) } : undefined;
+        })(),
+        hostFeePerPerson: s.hostFeePerPerson ? Math.round(toEur(s.hostFeePerPerson, stays, s.id)) : undefined,
+        daysToFirstRequest: (() => {
+          const first = joinRequests.filter((r) => r.stayId === s.id && r.userId !== s.hostId).map((r) => r.createdAt).toSorted()[0];
+          return first && s.createdAt ? Math.max(0, Math.round(((Date.parse(first) - Date.parse(s.createdAt)) / DAY_MS) * 10) / 10) : null;
+        })(),
+        viaHostLink: joinRequests.filter((r) => r.stayId === s.id && r.status === "accepted" && r.refUserId === s.hostId).length,
+        abandoned: Boolean(s.cancelledAt) && paid.length === 0,
+        hostWasGuest: joinRequests.some((r) => r.userId === s.hostId && r.status === "accepted" && stays.some((o) => o.id === r.stayId && o.startDate < s.startDate)),
       };
     });
 }
 
 /** The Houses' outcomes; a merged theme counts towards its target (config/themes.ts, lib/themes.ts themeOf – CLAUDE.md "Themen erweiterbar"). */
-const outcomesOf = (inputs: AdminInputs) => (inputs.outcomes ?? outcomesFromRecords(inputs)).map((o) => (themeOf(o.topic) === o.topic ? o : { ...o, topic: themeOf(o.topic) }));
+export const outcomesOf = (inputs: AdminInputs) => (inputs.outcomes ?? outcomesFromRecords(inputs)).map((o) => (themeOf(o.topic) === o.topic ? o : { ...o, topic: themeOf(o.topic) }));
 
 /** The period's first day (inclusive) and its length in days – for "per year" figures. */
 function periodRange(period: AnalysisPeriod, today: string, outcomes: readonly HouseOutcome[]): { from: string; days: number } {
@@ -3095,4 +3118,25 @@ export function platformStats(events: readonly GrowthEvent[], period: GrowthPeri
 export function androidAppSignal(stats: ReturnType<typeof platformStats>, minShare: number, factor: number) {
   const ratio = stats.ios.conversion !== null && stats.android.conversion ? stats.ios.conversion / stats.android.conversion : null;
   return { check: stats.android.share >= minShare && ratio !== null && ratio >= factor, ratio };
+}
+
+// ── Vision › Pyramide: the share of Houses per level ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Of all real Houses, the share per level (they may overlap): 1 Fundament – Crew Houses (no host fee) of at least 21 nights · 2 Lebensstile –
+ * a theme that maps to a lifestyle (config/admin/pyramid.ts LIFESTYLE_OF_THEME) · 3 Hosted – with a host fee · 4 Zeitformate – under 21
+ * nights · 5 Neue Gruppen – the students' theme · 6 Places – none yet (Simpulo owns no House). null without Houses.
+ */
+export function pyramidShares(stays: readonly Stay[], lifestyleOf: Readonly<Record<string, string>>): Record<"foundation" | "lifestyles" | "hosted" | "formats" | "groups" | "places", number | null> {
+  const real = stays.filter(isReal);
+  const nights = (s: Stay) => Math.round((Date.parse(s.endDate) - Date.parse(s.startDate)) / 86_400_000);
+  const share = (f: (s: Stay) => boolean) => (real.length ? real.filter(f).length / real.length : null);
+  return {
+    foundation: share((s) => !(s.hostFeePerPerson ?? 0) && nights(s) >= 21),
+    lifestyles: share((s) => Boolean(lifestyleOf[s.vibe])),
+    hosted: share((s) => (s.hostFeePerPerson ?? 0) > 0),
+    formats: share((s) => nights(s) < 21),
+    groups: share((s) => s.vibe === "students"),
+    places: real.length ? 0 : null,
+  };
 }

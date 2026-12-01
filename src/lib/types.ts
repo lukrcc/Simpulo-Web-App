@@ -17,6 +17,7 @@ export type {
   LockDetails,
   Message,
   ChatCard,
+  CheckoutRecord,
   MessageEvent,
   MessageType,
   Attachment,
@@ -84,7 +85,7 @@ export type NewStayInput = Pick<
   | "interests"
   | "houseRules"
   | "hostNote"
-> & Partial<Pick<Stay, "waitlistMax" | "friendSpotsMax" | "verifiedGuestsOnly" | "accommodationPhoto" | "currency" | "customVibe" | "hostFeePerPerson" | "accommodationVote" | "datesVote" | "datesOpen" | "languages" | "photos" | "totalPrice" | "who" | "audience" | "ageRange" | "accommodationType" | "space" | "depth" | "placeId">>;
+> & Partial<Pick<Stay, "waitlistMax" | "friendSpotsMax" | "verifiedGuestsOnly" | "accommodationPhoto" | "currency" | "customVibe" | "hostFeePerPerson" | "accommodationVote" | "datesVote" | "datesOpen" | "languages" | "photos" | "totalPrice" | "who" | "audience" | "ageRange" | "accommodationType" | "space" | "depth" | "placeId" | "houseType" | "offer" | "lifestyle" | "tags" | "livingForm" | "photoInfo" | "listing" | "linkPreview" | "roomPlan" | "listingRef">>;
 
 /**
  * "Host from your place": a place the host lives in and saved (Your houses › Your places). Each House opened from it is a "window" in
@@ -133,6 +134,8 @@ export interface WaitlistEntry {
   interests: Vibe[];
   /** A city or region, free as they typed it ("Lisbon") – null = anywhere */
   where: string | null;
+  /** The lifestyle they picked on /waitlist (config/house-model.ts) – unset = any */
+  lifestyle?: import("@/config/house-model").Lifestyle;
   /** "YYYY-MM" – null = any time */
   when: string | null;
   /** ?src=… of the link they came through ("instagram", "tiktok") – null = direct */
@@ -210,6 +213,7 @@ export interface AdminLogEntry {
 
 export type AdminAction =
   | "phase_changed"
+  | "places"
   | "application_decided"
   | "application_question"
   | "deadline_step"
@@ -246,6 +250,9 @@ export type AdminAction =
   | "launch_check"
   | "lab_status"
   | "audience_edited"
+  | "host_types_edited"
+  | "room_factor"
+  | "principles"
   | "content_piece"
   | "lab_test"
   | "acq_contact"

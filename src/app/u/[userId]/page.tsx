@@ -6,6 +6,7 @@ import { PublicProfile } from "@/components/views/ProfileView";
 import { publicName } from "@/config/privacy";
 import { getHouses, getUsers } from "@/lib/data";
 import { publicProfileMeta, userByProfileId } from "@/lib/privacy";
+import { profileShareTitle } from "@/lib/shareMeta";
 
 /** Guests' profiles are never indexed and nothing on them is followed (people, not pages to find); a host decides for their host page. */
 const NOINDEX: Metadata["robots"] = { index: false, follow: false };
@@ -24,12 +25,15 @@ export async function generateMetadata({ params }: PageProps<"/u/[userId]">): Pr
   if (!host) return { title: t("profile"), robots: NOINDEX };
   const name = publicName(user, null);
   const description = user.bio || undefined;
+  // "Lukas · Germany · Hosts 1 House" (lib/shareMeta.ts) – the same count as the share image.
+  const hosted = getHouses().filter((s) => s.hostId === user.id && s.status !== "draft" && s.status !== "draft_unclaimed").length;
+  const shareTitle = profileShareTitle(name, user.country, hosted);
   return {
     title: name,
     description,
     robots: index ? { index: true, follow: true } : NOINDEX,
-    openGraph: { title: name, description },
-    twitter: { card: "summary_large_image", title: name, description },
+    openGraph: { title: shareTitle, description },
+    twitter: { card: "summary_large_image", title: shareTitle, description },
   };
 }
 

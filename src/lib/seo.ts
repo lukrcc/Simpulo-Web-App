@@ -40,6 +40,8 @@ interface PageMetadataInput {
   type?: "website" | "article";
   /** The page's own share image (path), e.g. a House's opengraph-image route – else the site-wide card */
   image?: { url: string; alt: string };
+  /** The share card's own title and words, when they differ from the page's (CLAUDE.md "Link-Vorschauen in beide Richtungen") */
+  share?: { title: string; description: string };
 }
 
 /** The site-wide share card (src/app/opengraph-image.tsx). */
@@ -49,15 +51,17 @@ const DEFAULT_IMAGE = { url: "/opengraph-image", width: 1200, height: 630, alt: 
  * Metadata for a public page: unique title, description, canonical, Open Graph and a large Twitter card. The image is
  * the page's own (`image`) or the site-wide card – set explicitly, since a page's openGraph replaces its parent's.
  */
-export function pageMetadata({ title, description, path, noindex = false, type = "website", image }: PageMetadataInput): Metadata {
+export function pageMetadata({ title, description, path, noindex = false, type = "website", image, share }: PageMetadataInput): Metadata {
   const url = absoluteUrl(path);
   const og = image ? { ...DEFAULT_IMAGE, ...image } : DEFAULT_IMAGE;
+  const shareTitle = share?.title ?? `${title} · ${SITE_NAME}`;
+  const shareText = share?.description ?? description;
   return {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { type, url, siteName: SITE_NAME, title: `${title} · ${SITE_NAME}`, description, locale: "en", images: [og] },
-    twitter: { card: "summary_large_image", title: `${title} · ${SITE_NAME}`, description, images: [og.url] },
+    openGraph: { type, url, siteName: SITE_NAME, title: shareTitle, description: shareText, locale: "en", images: [og] },
+    twitter: { card: "summary_large_image", title: shareTitle, description: shareText, images: [og.url] },
     ...(noindex && { robots: { index: false, follow: true } }),
   };
 }

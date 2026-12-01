@@ -1,5 +1,9 @@
 "use client";
 
+import type { OpenEntry } from "@/config/open-house-entries";
+import type { EmptyWay } from "@/config/search-empty";
+import { DEFAULT_EMAIL_CONSENT, type EmailConsent } from "@/config/email";
+import { withMoneyCards } from "./mock-moneyCards";
 import { deletionBlockers } from "./accountDeletion";
 import { canMessage } from "./messagePermission";
 import { depthLocked } from "./depth";
@@ -18,7 +22,7 @@ import { mockInFor } from "./mock-inFor";
 import { CLAIM_LINK_DAYS, DEADLINES, INVITE_POLICY, MANUAL_REMINDERS, STAY_POLICY, type DeadlineFlow } from "@/config/policies";
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import { MOCK_USER_KEY, OPEN_AS_PARAM, TAB_USER_KEY } from "./authHint";
-import { USES_MOCK_DATA } from "./appMode";
+import { APP_MODE, USES_MOCK_DATA } from "./appMode";
 import { DEFAULT_FLAGS, useFeatureFlag } from "./featureFlags";
 import { useHydrated } from "./useHydrated";
 import { guestFee, paymentSplit } from "./fees";
@@ -76,6 +80,7 @@ import type {
   Place,
   NotificationGroup,
   Payment,
+  CheckoutRecord,
   PaymentStatus,
   Report,
   ReportReason,
@@ -192,6 +197,8 @@ type StoreAction =
       attribution: Attribution;
       /** People from the host's past crews to invite (each holds a spot until they answer) */
       invite: string[];
+      /** The entry into Open a House it came from (CLAUDE.md "Einstiege in Open a House") */
+      entry?: OpenEntry;
     }
   | { type: "publishStay"; stayId: string; at: string; attribution: Attribution }
   | { type: "createClaimableStay"; stay: Stay }
@@ -251,9 +258,12 @@ type StoreAction =
   | { type: "decideHandover"; stayId: string; decision: "pass" | "end"; toId?: string; at: string }
   | { type: "declineHandover"; stayId: string; at: string }
   | { type: "startNextRound"; stayId: string; newId: string; endDate: string; rentPerMonth: number; keep: string[]; at: string }
+  | { type: "setCover"; stayId: string; src: string }
+  | { type: "setCrewCanSetCover"; stayId: string; on: boolean }
   | { type: "setHostHelp"; stayId: string; items: HostHelpItem[]; at: string }
   | { type: "toggleHostHelp"; stayId: string; item: HostHelpItem }
   | { type: "setQuietHours"; quiet: QuietHours }
+  | { type: "setEmailConsent"; patch: Partial<EmailConsent> }
   | { type: "setOnboarding"; patch: NonNullable<UserSettings["onboarding"]> }
   | { type: "announceTerms"; version: string }
   | { type: "appeal"; noticeId: string; text: string; at: string }
@@ -265,6 +275,11 @@ type StoreAction =
   | { type: "answerMessageRequest"; threadId: string; accept: boolean; at: string }
   | { type: "sendChatCard"; threadId: string; id: string; card: ChatCard; at: string }
   | { type: "updateChatCard"; threadId: string; messageId: string; card: ChatCard }
+  | { type: "nudgeCard"; threadId: string; messageId: string; at: string; amounts: Record<string, string> }
+  | { type: "confirmSavedSearch"; token: string; at: string }
+  | { type: "devAccept"; stayId: string; message: Pick<Message, "id" | "createdAt"> }
+  | { type: "payDeposit"; stayId: string; record: CheckoutRecord; message: Pick<Message, "id" | "createdAt"> }
+  | { type: "updateCheckout"; paymentId: string; patch: Partial<CheckoutRecord>; notice?: "restFailed" | "restPaid" | "refund"; amount?: string; at: string }
   | { type: "pickPlace"; threadId: string; messageId: string }
   | { type: "setIntention"; houseId: string; intention: ArcIntention }
   | { type: "setArrival"; houseId: string; arrival: ArcArrival | null }
@@ -358,7 +373,7 @@ interface StoreActions {
    */
   /** Returns the new House's id */
   /** `claimFor` (Admin › Launch, path B/C): the House is built for a future host – private, no host yet, claimed with its link. */
-  createStay: (input: NewStayInput, accommodationIdeas?: string[], crew?: { invite: string[]; againFrom?: string; link?: boolean; claimFor?: { name: string; photoUrl: string; contactId: string } }) => { id: string; linkToken?: string; claimToken?: string };
+  createStay: (input: NewStayInput, accommodationIdeas?: string[], crew?: { invite: string[]; againFrom?: string; link?: boolean; claimFor?: { name: string; photoUrl: string; contactId: string }; entry?: OpenEntry }) => { id: string; linkToken?: string; claimToken?: string };
   /** Host only: saves the edited House (slug and crew stay as they are). */
   updateStay: (stayId: string, patch: NewStayInput) => void;
   /** Host only: a draft goes live (listed, taking requests). */
@@ -391,11 +406,11 @@ interface StoreActions {
   /** `reserveOnly` (beta, nothing is paid): the spot is reserved like "Reserve a spot" – no payment, no chat yet */
   redeemHouseInvite: (token: string, options?: { reserveOnly?: boolean }) => Promise<"joined" | "invalid">;
   /** Analytics: records an event with the browser's first-touch attribution (and logs it to the console). */
-  track: (name: GrowthEventName, props?: { houseId?: string; channel?: ShareChannel; userId?: string }) => void;
+  track: (name: GrowthEventName, props?: { houseId?: string; channel?: ShareChannel; userId?: string; query?: string; country?: string; way?: EmptyWay; entry?: OpenEntry }) => void;
   /** "Notify me" on an empty Explore. */
   addAlert: (alert: Pick<DemandAlert, "email" | "region" | "from" | "to">) => void;
   /** "Notify me": saved for this account or email, once (the same search again changes nothing). */
-  saveSearch: (input: Pick<SavedSearch, "place" | "month" | "category" | "userId" | "email" | "consent">) => void;
+  saveSearch: (input: Pick<SavedSearch, "place" | "month" | "category" | "userId" | "email" | "consent" | "confirmedAt" | "confirmToken">) => void;
   /** Bell / notifications page: one of the current user's notifications is read */
   markNotificationRead: (id: string) => void;
   /** …or all of them */
@@ -444,7 +459,7 @@ interface StoreActions {
   acceptRequest: (requestId: string) => void;
   declineRequest: (requestId: string) => void;
   /** Sends as the current user. Images in `attachments` make it an image message; a URL makes it a link message. */
-  sendMessage: (threadId: string, text: string, extra?: { attachments?: Attachment[]; replyToId?: string }) => void;
+  sendMessage: (threadId: string, text: string, extra?: { attachments?: Attachment[]; replyToId?: string; noPreview?: boolean }) => void;
   /** Adds the current user's reaction, or removes it if it's already there. */
   toggleReaction: (threadId: string, messageId: string, emoji: string) => void;
   /**
@@ -475,6 +490,19 @@ interface StoreActions {
   sendChatCard: (threadId: string, card: ChatCard) => void;
   /** A card changed in place (a vote, "Agree", "Got it") – no new message */
   updateChatCard: (threadId: string, messageId: string, card: ChatCard) => void;
+  /**
+   * The payment cards' "Nudge" (CLAUDE.md "Payment-Karte als Status-Karte"): a personal reminder to those still open – the rent by its host,
+   * a shared cost by its maker; once in 24 hours (the card keeps `nudgedAt`). `amounts`: what each open person owes, formatted.
+   */
+  nudgeCard: (threadId: string, messageId: string, amounts: Record<string, string>) => void;
+  /** The checkout's deposit was paid (CLAUDE.md "Bezahlen im Stripe-Testmodus"): the spot is secured, a Simpulo card in the House chat. */
+  payDeposit: (stayId: string, record: CheckoutRecord) => void;
+  /** Dev only ("Checkout test"): the current user is accepted in a House, as if the host said yes. */
+  devAccept: (stayId: string) => void;
+  /** The double opt-in of a search saved with an email: the link in the mail (/search/confirm?token=). */
+  confirmSavedSearch: (token: string) => boolean;
+  /** The rest at the start check, a transfer to the host, a refund – merged into the payment's checkout record. */
+  updateCheckout: (paymentId: string, patch: Partial<CheckoutRecord>, notice?: "restFailed" | "restPaid" | "refund", amount?: string) => void;
   /** The host picks a place proposal: it becomes the House's place (accommodationLink), the other proposals "Not picked" */
   pickPlace: (threadId: string, messageId: string) => void;
   /** The arc's intention for a House (the crew sees it) */
@@ -578,6 +606,8 @@ interface StoreActions {
   announceTerms: (version: string) => void;
   /** Quiet hours (Settings › Notifications): push waits until they end */
   setQuietHours: (quiet: QuietHours) => void;
+  /** Settings › Notifications › Email and the unsubscribe link: lifecycle, news (with the time of the opt-in) */
+  setEmailConsent: (patch: Partial<EmailConsent>) => void;
   /** A Pro host's programme (Manage › Programme): the whole day plan at once – only the host, only a House with a host fee */
   setProgram: (stayId: string, items: ProgramItem[]) => void;
   /** Admin › Houses › Sichtbarkeit: higher in Explore until then (null ends it) – the admin's action decides (limits in lib/admin/actions.ts) */
@@ -592,6 +622,9 @@ interface StoreActions {
   declineHandover: (stayId: string) => void;
   /** The next round at the same place – by the host (extend) or the person the keys were passed to; the landlord agreed (the sheet asks) */
   startNextRound: (stayId: string, next: { endDate: string; rentPerMonth: number; keep: string[] }) => string;
+  /** "Set as cover" (CLAUDE.md "Bildquellen für Houses"): an own photo from the album becomes the cover – the host, or the crew when the host lets them; the "Area photo" label goes */
+  setCover: (stayId: string, src: string) => void;
+  setCrewCanSetCover: (stayId: string, on: boolean) => void;
   /** Admin › Houses › Host helfen: Simpulo's tips for this House – the host's checklist in Manage */
   setHostHelp: (stayId: string, items: HostHelpItem[]) => void;
   /** The host ticks a tip off (or back) */
@@ -831,7 +864,8 @@ function buildInitialState({ stays: unplaced, users, joinRequests: rawRequests, 
   const joinRequests = withAttribution(rawRequests, rawStays);
   const stays = seedLockedStays(rawStays);
   const payments = seedPayments(stays, joinRequests, users);
-  const chat = withChatHistory(withCrewThreads(stays, threads, joinRequests), { stays, users, joinRequests });
+  // The payment cards in every House chat (mock only – CLAUDE.md "Payment-Karte als Status-Karte").
+  const chat = withChatHistory(USES_MOCK_DATA ? withMoneyCards(withCrewThreads(stays, threads, joinRequests), stays) : withCrewThreads(stays, threads, joinRequests), { stays, users, joinRequests });
   const crews = stays.filter((s) => s.status === "completed").map((s) => crewRecord(s, joinRequests, s.endDate));
   return {
     users,
@@ -884,7 +918,7 @@ const GROWTH_KEY = "simpulo:growth";
  * The whole mock state, per data state, so a reload keeps requests, payments, messages (the login has its own key). Versioned: a new
  * MOCK_VERSION drops what an older build saved. Dev menu › "Reset mock data" clears it (resetMockData).
  */
-const MOCK_VERSION = 30;
+const MOCK_VERSION = 41;
 const MOCK_PREFIX = "simpulo:mock:";
 const mockKey = (phase: PlatformPhase) => `${MOCK_PREFIX}v${MOCK_VERSION}:${phase}`;
 /** Saved before the phases, under the data state's old name (launch → beta, full → live): moved over once. */
@@ -1313,7 +1347,7 @@ function applyDeadlineEvents(state: StoreState, events: readonly DeadlineEvent[]
     const stay = next.stays.find((s) => s.id === g.event.stayId);
     const step = DEADLINES[g.event.flow].find((s) => s.id === g.event.step);
     const values = { count: g.count, title: stay?.title ?? "", name: firstNameOf(next, g.event.guestId), hours: Math.max(0, PAYMENT_WINDOW_HOURS - (step?.afterHours ?? 0)) };
-    const href = g.event.flow === "invite" ? `/h/${g.event.stayId}` : g.key === "deadlineRequestExpired" ? "/your-houses?tab=past" : g.event.flow === "payment" ? `/h/${g.event.stayId}?focus=pay` : g.count > 1 ? "/your-houses" : `/h/${g.event.stayId}?tab=manage&focus=requests`;
+    const href = g.event.flow === "invite" ? `/h/${g.event.stayId}` : g.key === "deadlineRequestExpired" ? "/your-houses?tab=past" : g.event.flow === "payment" ? `/checkout/${g.event.stayId}` : g.count > 1 ? "/your-houses" : `/h/${g.event.stayId}?tab=manage&focus=requests`;
     const same = next.notifications.find((n) => n.userId === g.to && n.key === g.key && n.createdAt.slice(0, 10) === day && n.eventId.startsWith("deadline-"));
     if (same) {
       // The same kind already went out today: it now counts these too – no second message.
@@ -1454,7 +1488,7 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
         savedSearches: announced.savedSearches,
         events: [
           ...state.events,
-          event(created.id, "house_published", created.createdAt, { houseId: created.id, userId: me, ...attributionFor(state, me, action.attribution) }),
+          event(created.id, "house_published", created.createdAt, { houseId: created.id, userId: me, ...attributionFor(state, me, action.attribution), ...(action.entry && { entry: action.entry }) }),
         ],
       };
     }
@@ -1796,6 +1830,8 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       // Paid, and people are waiting: the spot goes to the waitlist (syncWaitlist offers it), the refund keeps Simpulo's fee.
       // Nobody waiting: no refund (below).
       // Paid and nobody waiting: no refund (config/policies.ts) – the record says "refunded 0" so the guest sees why.
+      // The checkout's refunds follow its own rules (lib/checkout.ts refundFor) – already recorded.
+      if (paid?.checkout) return left;
       if (paid && waitlistOf(state, stay.id).length === 0) {
         left = { ...left, payments: left.payments.map((p) => (p.id === paid.id ? { ...p, refundedAmount: 0 } : p)) };
       }
@@ -2057,6 +2093,9 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
           { title: stay.title },
           systemMessage.id,
           stay.id,
+          undefined,
+          // The host said yes: straight to the checkout (CLAUDE.md "Bezahlen im Stripe-Testmodus") when the House has a price.
+          stay.pricePerPerson || stay.budgetPerPerson || stay.rooms?.length ? { href: `/house/${stay.slug}?movein=${stay.id}` } : undefined,
         ),
         events: [
           ...state.events,
@@ -2280,6 +2319,88 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       if (!me) return state;
       const message: Message = { id: action.id, threadId: action.threadId, senderId: me, text: "", createdAt: action.at, card: action.card };
       return { ...state, threads: updateThread(state.threads, action.threadId, (t) => ({ ...t, messages: [...t.messages, message] })), lastReadAt: { ...state.lastReadAt, [action.threadId]: action.at } };
+    }
+
+    case "nudgeCard": {
+      const thread = state.threads.find((th) => th.id === action.threadId);
+      const message = thread?.messages.find((m) => m.id === action.messageId);
+      const card = message?.card;
+      const stay = thread && state.stays.find((st) => st.id === thread.houseId);
+      if (!thread || !message || !stay || !card || (card.kind !== "payment" && card.kind !== "cost")) return state;
+      if (card.nudgedAt && Date.parse(action.at) - Date.parse(card.nudgedAt) < 24 * HOUR_MS) return state;
+      const open = Object.keys(action.amounts).filter((id) => id !== me);
+      if (open.length === 0) return state;
+      const threads = updateThread(state.threads, thread.id, (t) => ({ ...t, messages: t.messages.map((m) => (m.id === message.id ? { ...m, card: { ...card, nudgedAt: action.at } } : m)) }));
+      let notifications = state.notifications;
+      const name = firstNameOf(state, me ?? "");
+      for (const id of open) {
+        const next = { ...state, notifications };
+        notifications =
+          card.kind === "payment"
+            ? notifyInApp(next, [id], "hostRemindedGuest", { host: name, title: stay.title }, `nudge-${message.id}-${id}-${action.at}`, stay.id, undefined, { href: `/house/${stay.slug}?movein=${stay.id}` })
+            : notifyInApp(next, [id], "costNudge", { name, what: card.title, amount: action.amounts[id], title: stay.title }, `nudge-${message.id}-${id}-${action.at}`, stay.id, thread.id);
+      }
+      return { ...state, threads, notifications };
+    }
+
+    case "confirmSavedSearch":
+      return { ...state, savedSearches: state.savedSearches.map((s) => (s.confirmToken === action.token && !s.confirmedAt ? { ...s, confirmedAt: action.at } : s)) };
+
+    case "devAccept": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (APP_MODE !== "dev" || !stay || !me || stay.hostId === me) return state;
+      if (state.joinRequests.some((r) => r.stayId === stay.id && r.userId === me && r.status === "accepted")) return state;
+      const at = action.message.createdAt;
+      const request: JoinRequest = { id: `dev-${stay.id}-${me}`, stayId: stay.id, userId: me, message: "", status: "accepted", createdAt: at };
+      const spotsFilled = Math.min(stay.spotsTotal, stay.spotsFilled + 1);
+      return {
+        ...state,
+        joinRequests: [...state.joinRequests.filter((r) => !(r.stayId === stay.id && r.userId === me)), request],
+        payments: state.payments.filter((p) => !(p.stayId === stay.id && p.userId === me)),
+        stays: state.stays.map((s) => (s.id === stay.id ? { ...s, spotsFilled } : s)),
+        threads: threadsAfterJoin(state, stay, me, action.message, false),
+      };
+    }
+
+    case "payDeposit": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (!stay || !me || stay.hostId === me) return state;
+      const existing = state.payments.find((p) => p.stayId === stay.id && p.userId === me && p.status !== "refunded");
+      const request = state.joinRequests.findLast((r) => r.stayId === stay.id && r.userId === me && r.status === "accepted");
+      if (!existing && !request) return state;
+      if (existing?.status === "paid" && existing.checkout) return state;
+      const at = action.message.createdAt;
+      const share = action.record.total - action.record.fee - action.record.hostFee;
+      const base: Payment = existing ?? { id: `pay-${stay.id}-${me}`, ...paymentFor(stay, me, share, request!), status: "pending" };
+      const paid: Payment = { ...base, status: "paid", paidAt: at, checkout: action.record };
+      const card: Message = { id: action.message.id, createdAt: at, threadId: crewThreadId(stay.id), senderId: "system", text: "", card: { kind: "deposit", userId: me, amount: action.record.deposit, currency: stay.currency, restOn: action.record.restOn } };
+      return {
+        ...state,
+        payments: existing ? state.payments.map((p) => (p.id === existing.id ? paid : p)) : [...state.payments, paid],
+        threads: postToHouse(state.threads, stay.id, [card]),
+        notifications: notifyInApp(state, crewIds(state, stay).filter((id) => id !== me), "paid", { title: stay.title, name: firstNameOf(state, me) }, action.message.id, stay.id),
+        events: [...state.events, event(action.message.id, "payment_completed", at, { houseId: stay.id, userId: me, amount: action.record.deposit, revenue: 0, currency: stay.currency, ...attributionOf(paid) })],
+      };
+    }
+
+    case "updateCheckout": {
+      const payment = state.payments.find((p) => p.id === action.paymentId);
+      const stay = payment && state.stays.find((s) => s.id === payment.stayId);
+      if (!payment?.checkout || !stay) return state;
+      const checkout = { ...payment.checkout, ...action.patch };
+      const refunded = (checkout.refunds ?? []).reduce((a, r) => a + r.amount, 0);
+      const paidIn = checkout.deposit + (checkout.restStatus === "paid" ? (checkout.rest ?? 0) : 0);
+      const next: Payment = { ...payment, checkout, ...(refunded > 0 && { refundedAmount: refunded, ...(refunded >= paidIn && { status: "refunded" as const }) }) };
+      const values = { title: stay.title, amount: action.amount ?? "" };
+      const notifications =
+        action.notice === "restFailed"
+          ? notifyInApp(state, [payment.userId], "restFailed", values, `rest-${payment.id}-${action.at}`, stay.id, undefined, { href: `/house/${stay.slug}?movein=${stay.id}&rest=1` })
+          : action.notice === "restPaid"
+            ? notifyInApp(state, [payment.userId], "restPaid", values, `rest-${payment.id}-${action.at}`, stay.id)
+            : action.notice === "refund"
+              ? notifyInApp(state, [payment.userId], "checkoutRefund", values, `refund-${payment.id}-${action.at}`, stay.id)
+              : state.notifications;
+      return { ...state, payments: state.payments.map((p) => (p.id === payment.id ? next : p)), notifications };
     }
 
     case "updateChatCard":
@@ -2684,6 +2805,11 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       return { ...state, notifications: notifyInApp(state, [me], "termsUpdated", { version: action.version }, `terms-${action.version}`, undefined, undefined, { href: "/terms" }) };
     }
 
+    case "setEmailConsent": {
+      if (!me) return state;
+      return { ...state, users: state.users.map((u) => (u.id === me ? { ...u, settings: { ...settingsOf(u), emailConsent: { ...DEFAULT_EMAIL_CONSENT, ...settingsOf(u).emailConsent, ...action.patch } } } : u)) };
+    }
+
     case "setQuietHours": {
       if (!me) return state;
       return { ...state, users: state.users.map((u) => (u.id === me ? { ...u, settings: { ...settingsOf(u), quietHours: action.quiet } } : u)) };
@@ -2715,6 +2841,20 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, handover: { ...s.handover!, declinedAt: action.at } } : s)) };
     }
 
+    case "setCover": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (!stay || !me) return state;
+      const crew = state.joinRequests.some((r) => r.stayId === stay.id && r.userId === me && r.status === "accepted");
+      if (stay.hostId !== me && !(crew && stay.crewCanSetCover)) return state;
+      const photos = [action.src, ...(stay.photos ?? []).filter((p) => p !== action.src)];
+      const photoInfo = { ...stay.photoInfo, [action.src]: { source: "own" as const, uploadedBy: me } };
+      return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, photos, photoInfo } : s)) };
+    }
+    case "setCrewCanSetCover": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (!stay || stay.hostId !== me) return state;
+      return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, crewCanSetCover: action.on || undefined } : s)) };
+    }
     case "startNextRound": {
       // The next round at the same place, without a gap: it starts the day the old one ends. Whoever stays keeps their room (a confirmed stay
       // to the new end); the other rooms are free and on Explore at once. A House without a saved place gets one now (the place's first rounds).
@@ -2902,7 +3042,7 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       return {
         ...state,
         payments: state.payments.map((p) => (p.id === payment.id ? { ...p, remindedAt: action.at } : p)),
-        notifications: notifyInApp(state, [payment.userId], MANUAL_REMINDERS.hostToGuest.notice, { host: firstNameOf(state, stay.hostId), title: stay.title }, `remind-guest-${payment.id}`, stay.id, undefined, { href: `/h/${stay.id}?focus=pay` }),
+        notifications: notifyInApp(state, [payment.userId], MANUAL_REMINDERS.hostToGuest.notice, { host: firstNameOf(state, stay.hostId), title: stay.title }, `remind-guest-${payment.id}`, stay.id, undefined, { href: `/house/${stay.slug}?movein=${stay.id}` }),
       };
     }
 
@@ -3120,7 +3260,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const updateCurrentUser = useCallback((patch: ProfilePatch) => dispatch({ type: "updateCurrentUser", patch }), []);
 
-  const createStay = useCallback((input: NewStayInput, accommodationIdeas: string[] = [], crew: { invite: string[]; againFrom?: string; link?: boolean; claimFor?: { name: string; photoUrl: string; contactId: string } } = { invite: [] }): { id: string; linkToken?: string; claimToken?: string } => {
+  const createStay = useCallback((input: NewStayInput, accommodationIdeas: string[] = [], crew: { invite: string[]; againFrom?: string; link?: boolean; claimFor?: { name: string; photoUrl: string; contactId: string }; entry?: OpenEntry } = { invite: [] }): { id: string; linkToken?: string; claimToken?: string } => {
     const id = makeId("s");
     const linkToken = crew.link ? inviteToken() : undefined;
     const now = Date.now();
@@ -3157,6 +3297,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       attribution: firstTouch(),
       invite: crew.invite,
       linkToken,
+      ...(crew.entry && { entry: crew.entry }),
       stay: {
         ...input,
         location: locationOf(input.city, input.region),
@@ -3296,7 +3437,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [houseInvites, stays, currentUserId],
   );
   const track = useCallback(
-    (name: GrowthEventName, props: { houseId?: string; channel?: ShareChannel; userId?: string } = {}) => {
+    (name: GrowthEventName, props: { houseId?: string; channel?: ShareChannel; userId?: string; query?: string; country?: string; way?: EmptyWay; entry?: OpenEntry } = {}) => {
+      // A search without results keeps only the place and the country – no id, no attribution (CLAUDE.md "Analyse › Orte").
+      if (name === "search_no_results") {
+        dispatch({ type: "track", event: { id: makeId("ev"), name, at: new Date().toISOString(), ...(props.query && { query: props.query }), ...(props.country && { country: props.country }), ...(props.way && { way: props.way }) } });
+        return;
+      }
       const userId = props.userId ?? currentUserId ?? undefined;
       dispatch({
         type: "track",
@@ -3314,7 +3460,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [currentUserId],
   );
   const saveSearch = useCallback(
-    (input: Pick<SavedSearch, "place" | "month" | "category" | "userId" | "email" | "consent">) =>
+    (input: Pick<SavedSearch, "place" | "month" | "category" | "userId" | "email" | "consent" | "confirmedAt" | "confirmToken">) =>
       dispatch({ type: "saveSearch", search: { ...input, id: makeId(input.userId ? "search" : `${LOCAL_SEARCH_PREFIX}search`), createdAt: new Date().toISOString(), notifiedAt: null } }),
     [],
   );
@@ -3393,7 +3539,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const sendMessage = useCallback(
-    (threadId: string, text: string, extra: { attachments?: Attachment[]; replyToId?: string } = {}) => {
+    (threadId: string, text: string, extra: { attachments?: Attachment[]; replyToId?: string; noPreview?: boolean } = {}) => {
       const written = text.trim();
       if (!written && !extra.attachments?.length) return;
       const sentIn = threads.find((t) => t.id === threadId);
@@ -3608,13 +3754,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const reportContent = useCallback((report: Omit<Report, "reporterId" | "source">) => dispatch({ type: "reportContent", report: { ...report, reporterId: null } }), []);
   const announceTerms = useCallback((version: string) => dispatch({ type: "announceTerms", version }), []);
   const setOnboarding = useCallback((patch: NonNullable<UserSettings["onboarding"]>) => dispatch({ type: "setOnboarding", patch }), []);
+  const payDeposit = useCallback((stayId: string, record: CheckoutRecord) => dispatch({ type: "payDeposit", stayId, record, message: { id: makeId("m"), createdAt: new Date().toISOString() } }), []);
+  const confirmSavedSearch = useCallback(
+    (token: string) => {
+      const found = state.savedSearches.some((x) => x.confirmToken === token);
+      if (found) dispatch({ type: "confirmSavedSearch", token, at: new Date().toISOString() });
+      return found;
+    },
+    [state.savedSearches],
+  );
+  const devAccept = useCallback((stayId: string) => dispatch({ type: "devAccept", stayId, message: { id: makeId("m"), createdAt: new Date().toISOString() } }), []);
+  const updateCheckout = useCallback(
+    (paymentId: string, patch: Partial<CheckoutRecord>, notice?: "restFailed" | "restPaid" | "refund", amount?: string) => dispatch({ type: "updateCheckout", paymentId, patch, notice, amount, at: new Date().toISOString() }),
+    [],
+  );
+  const nudgeCard = useCallback((threadId: string, messageId: string, amounts: Record<string, string>) => dispatch({ type: "nudgeCard", threadId, messageId, at: new Date().toISOString(), amounts }), []);
   const setQuietHours = useCallback((quiet: QuietHours) => dispatch({ type: "setQuietHours", quiet }), []);
+  const setEmailConsent = useCallback((patch: Partial<EmailConsent>) => dispatch({ type: "setEmailConsent", patch: patch.news ? { ...patch, newsAt: new Date().toISOString() } : patch }), []);
   const setProgram = useCallback((stayId: string, items: ProgramItem[]) => dispatch({ type: "setProgram", stayId, items }), []);
   const boostHouse = useCallback((stayId: string, until: string | null) => dispatch({ type: "boostHouse", stayId, until }), []);
   const setCoHost = useCallback((stayId: string, userId: string | null) => dispatch({ type: "setCoHost", stayId, userId }), []);
   const decideStart = useCallback((stayId: string) => dispatch({ type: "decideStart", stayId }), []);
   const decideHandover = useCallback((stayId: string, decision: "pass" | "end", toId?: string) => dispatch({ type: "decideHandover", stayId, decision, toId, at: clockIso() }), []);
   const declineHandover = useCallback((stayId: string) => dispatch({ type: "declineHandover", stayId, at: clockIso() }), []);
+  const setCover = useCallback((stayId: string, src: string) => dispatch({ type: "setCover", stayId, src }), []);
+  const setCrewCanSetCover = useCallback((stayId: string, on: boolean) => dispatch({ type: "setCrewCanSetCover", stayId, on }), []);
   const startNextRound = useCallback((stayId: string, next: { endDate: string; rentPerMonth: number; keep: string[] }) => {
     const newId = `rd${Date.now().toString(36)}`;
     dispatch({ type: "startNextRound", stayId, newId, at: clockIso(), ...next });
@@ -3793,6 +3957,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setOnboarding,
       announceTerms,
       setQuietHours,
+      setEmailConsent,
+      nudgeCard,
+      payDeposit,
+      devAccept,
+      confirmSavedSearch,
+      updateCheckout,
       setProgram,
       boostHouse,
       setCoHost,
@@ -3800,6 +3970,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       decideHandover,
       declineHandover,
       startNextRound,
+      setCover,
+      setCrewCanSetCover,
       setHostHelp,
       toggleHostHelp,
       setHostReferredBy,
@@ -3808,7 +3980,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       decideAppeal,
       decideReport,
     }),
-    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, setArcMuted, setIntention, setArrival, setPractical, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, toggleSavedPerson, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
+    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, setArcMuted, setIntention, setArrival, setPractical, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, toggleSavedPerson, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

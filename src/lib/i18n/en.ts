@@ -13,6 +13,7 @@ const en = {
     "titleTemplate": "%s · Simpulo",
     "siteDescription": "Find people to share a house with for a few weeks – hosted by real people, anywhere.",
     "pages": {
+      "checkout": "Checkout",
       "invite": "Invite friends",
       "house": "House",
       "createHouse": "Open a House",
@@ -375,6 +376,7 @@ const en = {
         "shortTrips": "Short Trips",
         "startingSoon": "Starting soon",
         "guides": "Guides",
+        "answers": "Answers",
         "becomeHost": "Become a host",
         "howHosting": "How hosting works",
         "hostFromPlace": "Host from your place",
@@ -398,7 +400,7 @@ const en = {
       "foundingHosts": "Founding Hosts",
       "hostSafety": "Host safety",
       "waitlist": "Join the waitlist",
-      "waitlistLine": "Simpulo opens soon. Be the first to know."
+      "waitlistLine": "Simpulo opens soon. We'll tell you first."
     }
   },
   "legal": {
@@ -430,7 +432,7 @@ const en = {
       "offlineDescription": "Check your connection – this page loads again once you're back online.",
       "offlineBanner": "You're offline. Some things won't load until you're back."
     },
-    "og": {
+  "og": {
       "with": "with {name}",
       "hosted": "Houses hosted {count}"
     }
@@ -479,6 +481,12 @@ const en = {
       "log": "Log",
       "logEmpty": "Nothing sent yet.",
       "logOpen": "Open link",
+      "outboxCount": "Outbox · {count}",
+      "outboxEmpty": "No emails sent yet.",
+      "outboxLine": "To {name} · {kind} · {time}",
+      "outboxKinds": { "transactional": "transactional", "lifecycle": "lifecycle", "news": "news", "launch": "launch" },
+      "outboxUnsubscribe": "Unsubscribe link",
+      "outboxClear": "Clear the outbox",
       "unlockAccommodation": "Unlock accommodation",
       "resetPayments": "Reset payments",
       "lapse48h": `Let the ${H.payment} hours run out`,
@@ -521,6 +529,12 @@ const en = {
       "clock": "Clock",
       "errorPage": "Error page",
       "errorPageOpen": "Trigger an error",
+      "sharedProfile": "Profile in common",
+      "sharedProfileOpen": "Open someone you share people with",
+      "linkPreview": "Link preview test",
+      "linkPreviewOpen": "Test a link",
+      "checkoutTest": "Checkout test",
+      "checkoutTestOpen": "Open",
       "simOffline": "Simulate offline",
       "pageTone": "Page tone",
       "pageToneAuto": "Auto",
@@ -663,6 +677,251 @@ const en = {
       "yes": "Turn on notifications",
       "no": "Not now"
     }
+  },
+  "devCheckout": {
+    "title": "Checkout test",
+    "logIn": "Log in first (Dev menu › Account).",
+    "modeStripe": "Stripe test mode – both test keys are set. No real money.",
+    "modeMock": "Simulation – no Stripe test keys in .env (STRIPE_SECRET_KEY, NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY). Same screens, Stripe's test numbers behave the same.",
+    "scenarios": "Scenarios",
+    "crew": "Crew House",
+    "hosted": "Hosted House",
+    "failedCard": "Failed card",
+    "failsLater": "Rest will fail",
+    "cancelHint": "Cancel: open a checkout and go back with ‹ – nothing is charged, nothing is recorded.",
+    "noHouse": "No fitting House in the mock data.",
+    "yourPayments": "Your checkout payments",
+    "none": "None yet – run a scenario.",
+    "status": "Deposit {deposit} · rest {rest} · start check {date}",
+    "startCheck": "Run start check",
+    "withdraw": "Withdraw",
+    "withdrawn": "Withdrawn – refunded {amount}",
+    "payRest": "Pay the rest",
+    "check": { "paid": "Rest charged.", "failed": "Rest failed – a pay link went out.", "link": "Not reusable – a pay link went out.", "skipped": "Nothing to charge." },
+    "cards": "Stripe test cards",
+    "cardsHint": "Any future date, any CVC. Tap a number to copy it.",
+    "card": { "success": "Succeeds", "declined": "Declined", "insufficient": "Insufficient funds", "authRequired": "Needs authentication (3D Secure)", "failsLater": "Saves, later charges fail", "sepa": "SEPA Direct Debit (IBAN)" }
+  },
+  "moveIn": {
+    "title": "Move in",
+    "restTitle": "The rest",
+    "you": "you",
+    "with": "Move in with {names}",
+    "yourShare": "Your share",
+    "perStay": "/ stay",
+    "perStayEst": "/ stay · est.",
+    "earnsNothing": "😊 {host} earns nothing here! {pronoun, select, she {She just passes} he {He just passes} other {They just pass}} the rent on.",
+    "addsUp": "How it adds up",
+    "rent": "Rent {total} ÷ {people, plural, one {# person} other {# people}}",
+    "hostOffer": "{host}'s {offer}",
+    "offerFallback": "offer",
+    "simpulo": "Simpulo {percent} %",
+    "sum": "Your share",
+    "sumEst": "Your share · est.",
+    "neverMore": "Never more than",
+    "deposit": "Today: deposit {percent} %",
+    "restOn": "Rest on {date}",
+    "todayOnly": "Today only {amount} · rest on {date}",
+    "todayAll": "Today: {amount}, all of it",
+    "moveIn": "Move in",
+    "agree": "By moving in you agree to the cancellation rules.",
+    "rules": "Cancellation rules",
+    "rule48h": "Within {hours} hours of your deposit: everything back.",
+    "ruleKept": "After that, the deposit stays with the House.",
+    "ruleStartCheck": "After the start check ({date}): money back only if someone takes your spot over.",
+    "ruleHost": "The host cancels: everything back.",
+    "back": "‹ Back",
+    "or": "or",
+    "method": { "card": "Card", "sepa_debit": "SEPA", "klarna": "More" },
+    "cardNumber": "Card number",
+    "iban": "IBAN",
+    "notReusable": "We'll send you a link for the rest.",
+    "pay": "Pay {amount}",
+    "paying": "Paying…",
+    "loading": "Loading the payment…",
+    "declined": "Payment declined – try another card or method.",
+    "failed": "Something went wrong. Nothing was charged – try again.",
+    "testMode": "Test mode – no real money moves.",
+    "mockMode": "Simulation – no payment provider connected.",
+    "notYours": "Only the people in this House pay here.",
+    "nothingToPay": "There's nothing to pay for this House right now.",
+    "alreadyPaid": "You've already paid for this House.",
+    "final": "Final price is in – {amount}",
+    "finalLess": "Final price is in – {amount}, less than the max 🙌",
+    "finalPrice": "Final price",
+    "depositPaid": "Deposit paid",
+    "dueNow": "Due now",
+    "payRest": "Pay {amount}",
+    "youreIn": "🎉 You're in!",
+    "paidInFull": "🎉 All paid!",
+    "cantWait": "{names} can't wait 👋",
+    "safe": "🛡 We've got you – your money stays safe with us until you move in. If the host cancels, you get it all back.",
+    "sayHi": "Say hi in chat"
+  },
+  "checkout": {
+    "payouts": {
+      "none": "No payout account yet.",
+      "pending": "Stripe is checking your details.",
+      "action": "Stripe needs one more thing.",
+      "ready": "Payouts ready · ····{last4}",
+      "setup": "Set up payouts (test mode)",
+      "how": "Each guest's payment goes to you 24 hours after move-in, minus Simpulo's service fee.",
+      "empty": "Nobody has paid through the checkout yet.",
+      "scheduled": "Goes out {date}",
+      "sent": "Sent {date}",
+      "sentShort": "Sent",
+      "refunded": "Refunded – nothing to send",
+      "sendNow": "Send now (dev)",
+      "failed": "That didn't work – try again."
+    }
+  },
+  "answers": {
+    "title": "Answers",
+    "description": "Short answers about coliving and Simpulo – with real numbers from the Houses open now.",
+    "intro": "Short answers to what people ask about coliving – with the numbers from the Houses open right now.",
+    "breadcrumb": "Answers",
+    "housesTitle": "Open Houses",
+    "exploreAll": "Explore all Houses",
+    "cityAll": "See all Houses in {city}",
+    "perPerson": "{price} pp",
+    "facts": "{houses, plural, one {# House is} other {# Houses are}} open in {countries, plural, one {# country} other {# countries}} right now, from {min} to {max} per person.",
+    "factsNoPrice": "{houses, plural, one {# House is} other {# Houses are}} open in {countries, plural, one {# country} other {# countries}} right now.",
+    "factsNone": "The first Houses open soon – this page shows them as they do.",
+    "faqTitle": "More questions",
+    "whatIsColiving": {
+      "title": "What is coliving?",
+      "description": "Coliving explained in a minute: your own room, shared space, a crew for a few weeks – and what it costs on Simpulo.",
+      "answer": "Coliving means sharing a place with a few people for a while: your own room, a shared kitchen and living space, and people who want the same kind of stay. On Simpulo a host opens a House for a few weeks – a place, dates and a theme. You ask to join, and once the crew is complete everyone pays their share of the place.",
+      "faq": {
+        "q1": "How long does coliving last?",
+        "a1": "Each House sets its own dates – most last a few weeks, some a long weekend, some a few months.",
+        "q2": "Is coliving the same as a hostel?",
+        "a2": "No – you live with a small crew that chose each other, usually with your own room, for the whole stay.",
+        "q3": "What does coliving cost?",
+        "a3": "An equal share of the place per person, plus Simpulo's {fee} % service fee on your share. You pay only once the host says yes."
+      }
+    },
+    "withoutApplication": {
+      "title": "Coliving without application",
+      "description": "No application form, no interview: ask to join a House with one tap – free – and pay only once the host says yes.",
+      "answer": "On Simpulo there's no application form and no interview. You ask to join a House with one tap and, if you like, a short note. The host says yes or not within {hours} hours. Asking is free – you pay your share only once the host says yes and the crew is complete.",
+      "faq": {
+        "q1": "Do I need to send a CV or a video?",
+        "a1": "No. Your profile and an optional note are all a host sees.",
+        "q2": "What if the host doesn't answer?",
+        "a2": "After {hours} hours the request runs out – nothing is charged, and you see similar Houses.",
+        "q3": "Can I ask to join several Houses?",
+        "a3": "Yes – you can ask as many as you like; you only pay for the one you move into."
+      }
+    },
+    "villaCost": {
+      "title": "How much does a shared villa in {city} cost?",
+      "description": "What a shared villa or house in {city} costs per person on Simpulo – from the Houses open now.",
+      "answer": "In {city}, a place on Simpulo costs from {min} to {max} per person for the whole stay, including Simpulo's {fee} % service fee. The rent of the place is split between everyone in it – a bigger room pays a little more, a smaller one less – and you never pay more than the cap the host sets.",
+      "answerNone": "There's no House in {city} yet. Once one opens, its price per person shows here – an equal share of the place plus Simpulo's {fee} % service fee.",
+      "faq": {
+        "q1": "Why is a shared villa cheaper than booking alone?",
+        "a1": "The rent of the whole place is split between everyone in it – a villa for five costs each person about a fifth.",
+        "q2": "What's included?",
+        "a2": "Your share of the place for the House's dates. Some hosts offer more – a programme or classes – shown separately.",
+        "q3": "When do I pay?",
+        "a3": "Only once the host says yes and the crew is complete – then a deposit, the rest before the start."
+      }
+    }
+  },
+  "houseArea": {
+    "tabsLabel": "This House",
+    "tabs": { "overview": "Overview", "chat": "Chat", "plan": "Plan", "crew": "Crew", "place": "Place", "manage": "Manage" },
+    "status": { "planning": "Planning", "confirmed": "Confirmed", "living": "Living", "ended": "Ended" },
+    "cards": { "next": "Next up", "money": "Money", "votes": "Open votes", "decisions": "Decisions", "key": "Key info", "crew": "Crew" },
+    "next": { "in": "Moving in", "out": "Moving out", "none": "Nothing planned yet" },
+    "money": { "paidOf": "{paid} of {total} paid", "rent": "Rent is set up", "none": "No payments yet", "costs": "Shared costs open", "youOwe": "You owe", "yourShare": "Your share", "due": "Due" },
+    "votes": { "open": "{count, plural, =0 {No open votes} one {# open vote} other {# open votes}}", "voted": "{count} voted" },
+    "decisions": { "count": "{count, plural, =0 {Nothing decided yet} one {# decision} other {# decisions}}", "place": "Place", "agreement": "House agreement", "confirmed": "Confirmed" },
+    "key": { "checkIn": "Check-in", "wifi": "Wi-Fi", "notYet": "Not shared yet", "later": "Shared once the House is confirmed" },
+    "crew": { "line": "{in} of {total} in", "noRooms": "Rooms are given out as people join", "rooms": "Rooms", "host": "Host", "coHost": "Co-host", "lifestyle": "Lifestyle · {lifestyle}" },
+    "plan": { "dates": "Dates", "passKeys": "Keep the House going? Pass the keys to someone from the crew.", "passKeysAction": "Pass the keys" },
+    "place": { "link": "The place", "picking": "You're picking the place together – proposals and votes are below.", "noLink": "No link to the place yet.", "proposals": "Proposals", "noProposals": "No proposals yet – share a place in the chat with “+” › Place.", "picked": "Picked", "agreed": "{count} agree" },
+    "manage": {
+      "requests": "{count, plural, =0 {Requests} other {Requests · #}}",
+      "house": "The House",
+      "price": "Price",
+      "rooms": "Rooms",
+      "rules": "House rules",
+      "dates": "Dates",
+      "edit": "Edit",
+      "kit": "Host kit",
+      "payout": "Payout",
+      "close": "Close this House",
+      "closeText": "Everyone who paid gets it all back.",
+      "closeAction": "Close this House",
+      "coHostNote": "As co-host you see the requests. Payments stay with the host."
+    }
+  },
+  "roomPrices": {
+    "title": "Rooms",
+    "from": "Rooms from {price}",
+    "perPerson": "{price} pp",
+    "tiers": { "cozy": "Cozy", "standard": "Standard", "best": "Best", "shared": "Shared" },
+    "tierText": { "cozy": "A smaller room – pays less", "standard": "A regular room", "best": "The best room – pays a bit more", "shared": "Two beds, two people – each pays less" },
+    "features": { "bath": "Own bathroom", "balcony": "Balcony", "ac": "Air conditioning" },
+    "saver": "Saver",
+    "free": "{count, plural, one {# bed free} other {# beds free}}",
+    "freeOne": "Free",
+    "taken": "Taken",
+    "yours": "Yours",
+    "host": "Host",
+    "pending": "Room prices follow once the place is picked.",
+    "pickTitle": "Your room",
+    "pickHint": "The host picks first, then everyone in the order they're accepted. If your room is taken by then, you get the next free one.",
+    "anyRoom": "Any free room",
+    "addsUpRoom": "{room} · {tier} × {factor}",
+    "addsUpRoomText": "Each room pays by its tier – together they add up to the whole rent.",
+    "create": {
+      "label": "Rooms",
+      "summary": "{count, plural, one {# room} other {# rooms}} · {tiers}",
+      "allStandard": "all Standard",
+      "set": "Set room types",
+      "title": "Rooms and prices",
+      "count": "How many rooms?",
+      "fewer": "One room less",
+      "more": "One room more",
+      "room": "Room {n}",
+      "preview": "Share of the rent per person",
+      "previewOf": "{share} of the rent",
+      "previewAmount": "{amount} of {total}",
+      "places": "{count, plural, one {# person} other {# people}} in total – your crew size follows.",
+      "pending": "Until the place is picked, everyone pays the same. Set the room types by the start check at the latest.",
+      "done": "Done"
+    }
+  },
+  "openEntries": {
+    "explore": {
+      "title": "Not your dates? Open your own House.",
+      "text": "Pick the dates, the vibe and who joins.",
+      "action": "Open a House"
+    },
+    "fullHouse": {
+      "title": "Love this vibe? Open the next one.",
+      "text": "Same place, vibe and price range – your dates, your crew.",
+      "action": "Open the next one"
+    },
+    "declined": {
+      "title": "Open your own House nearby – your rules.",
+      "text": "Your place and dates are already in.",
+      "action": "Open a House"
+    },
+    "chatNext": {
+      "title": "Where next? Keep the crew together.",
+      "text": "Open the next House – your crew is invited.",
+      "action": "Plan the next one"
+    },
+    "hostAnother": {
+      "title": "Open another House",
+      "text": "Starts with your last one"
+    },
+    "profileNext": "Open a House in {place} for {month}?",
+    "planWith": "Plan a House with {name}"
   },
   "houseHelp": {
     "hostIntro": "Hi {name}, {title} still has {missing, plural, one {# spot} other {# spots}} open and starts in {days, plural, one {# day} other {# days}}.",
@@ -948,6 +1207,39 @@ const en = {
     }
   },
   "explore": {
+    "waiting": {
+      "title": "{place} is waiting for its first crew {emoji}",
+      "line": "Open a House with your own rules – pick the dates, the vibe and who joins.",
+      "open": "Open a House in {place}",
+      "tellMe": "Tell me when one opens",
+      "told": "We'll tell you when one opens in {place}.",
+      "checkInbox": "Check your inbox – one click to confirm.",
+      "clearFilters": "Clear filters",
+      "closeBy": "Close by and open now",
+      "closeBySub": "Houses not far from {place}",
+      "distance": "{km} km away",
+      "distanceDrive": "{km} km · about {hours, plural, one {# h} other {# h}} by road",
+      "sameVibe": "Same vibe elsewhere",
+      "sameVibeSub": "Open now, with what you're into",
+      "sheetTitle": "Hear first about {place}",
+      "sheetText": "One email when a House opens there – nothing else.",
+      "email": "you@email.com",
+      "emailError": "Please enter a valid email.",
+      "consent": "Email me when a House opens in {place}",
+      "consentError": "Please tick the box so we may write to you.",
+      "privacy": "How we use your email",
+      "login": "Log in instead",
+      "submit": "Tell me",
+      "confirmMail": "Confirm your email – then we'll tell you when a House opens in {place}.",
+      "confirm": {
+        "title": "You're on it 🎉",
+        "text": "We'll email you when a House opens there.",
+        "textPlace": "We'll email you when a House opens in {place}.",
+        "unknownTitle": "This link has run out",
+        "unknownText": "Search for the place again and tap “Tell me when one opens”.",
+        "explore": "Explore Houses"
+      }
+    },
     "title": "Open Houses",
     "allEyebrow": "All houses",
     "summary": "{houses} · {countries}",
@@ -1015,7 +1307,7 @@ const en = {
       },
       "justOpened": {
         "title": "Just opened",
-        "subline": "New this week. Be the first one in.",
+        "subline": "New this week. Fresh crews forming.",
         "eyebrow": "New"
       },
       "shortTrips": {
@@ -1053,6 +1345,9 @@ const en = {
     },
     "filterByCollection": "Filter by collection",
     "filtersUi": {
+      "lifestyle": "Lifestyle",
+      "hostOffers": "Host offers something · {count}",
+      "hostOffersChip": "Host offers something",
       "clearAll": "Clear all",
       "allFilters": "All filters",
       "whereWhen": "Where · When",
@@ -1063,7 +1358,7 @@ const en = {
       "moreCount": "+ {count} more",
       "searchPlaceholder": "Search",
       "searchIn": "Search {label}",
-      "noMatch": "Nothing found",
+      "noMatch": "Try another word",
       "verifiedChip": "Verified hosts",
       "languagesCount": "{count, plural, one {# language} other {# languages}}",
       "sectionActive": "Filter set",
@@ -1180,12 +1475,12 @@ const en = {
       "notifyMe": "Save this search",
       "clearFilters": "Clear filters",
       "openHere": "Open a House here",
-      "openHereIn": "Be the first in {place}",
+      "openHereIn": "Start the first one in {place}",
       "openHereText": "Start the one you're looking for",
       "nearbyEyebrow": "Nearby",
       "nearbyTitle": "Nearby",
       "nearbySubline": "A similar place or time",
-      "saved": `Done. You'll be the first to know – ${H.searchHeadStart}h before everyone else.`,
+      "saved": `Done. We'll tell you ${H.searchHeadStart}h before everyone else.`,
       "nearby": "Houses nearby or in other months",
       "notQuite": "Not quite it? Notify me about new Houses in {place} →",
       "notifySheet": {
@@ -1247,6 +1542,35 @@ const en = {
     }
   },
   "house": {
+    "model": {
+      "type": { "crew": "Crew House", "hosted": "Hosted House" },
+      "lifestyles": {
+        "focus": { "name": "Focus", "line": "deep work, quiet" },
+        "active": { "name": "Active", "line": "sport, outdoor" },
+        "social": { "name": "Social", "line": "dinners, going out" },
+        "build": { "name": "Build", "line": "projects, content, startups" },
+        "calm": { "name": "Calm", "line": "slow, wellbeing" }
+      },
+      "duration": { "month": "1 month", "threeWeeks": "3 weeks", "short": "short stay" },
+      "room": { "own": "own room", "shared": "shared room" },
+      "hostOffers": "Host offers {offer}",
+      "hostOffersTitle": "Host offers",
+      "offerPrice": "{amount} per person",
+      "included": "Included in price",
+      "extra": "Extra",
+      "inLine": "{in} of {total} in",
+      "summaryLabel": "About this House",
+      "areaPhoto": "Area photo",
+      "thePlace": "The place",
+      "openListing": "Open listing",
+      "setAsCover": "Set as cover",
+      "coverSet": "Now the cover",
+      "crewCanSetCover": "Crew can set the cover",
+      "view": "View",
+      "photoFrom": "Photo: {domain}",
+      "useAsCover": "Use the preview image as cover",
+      "previewIsCover": "The preview image is your cover"
+    },
     "rooms": {
       "title": "Rooms",
       "intro": "People come and go – each room has its own dates. A free window can be yours, for at least {days} days.",
@@ -1355,6 +1679,7 @@ const en = {
         "chosen": { "title": "Chosen each other", "text": "Someone you'd live with again chose you too.", "action": "See who" },
         "doItAgain": { "title": "Do it again?", "text": "You chose each other with someone from your crew. The next House could be yours.", "action": "Open the next one together" },
         "thirtyDays": { "title": "30 days later", "text": "What do you still do since the House – and are you still in touch? Only you see it.", "action": "Answer" },
+        "nextHouse": { "title": "Where next? Keep the crew together.", "text": "Open the next House – your crew is invited.", "action": "Plan the next one" },
         "anniversary": { "title": "One year since {title}", "text": "A year ago today you left this House. Look back at the album – or do it again.", "action": "Open the album", "doItAgain": "Do it again" }
       }
     },
@@ -1955,6 +2280,18 @@ const en = {
     },
     "unlistedHint": "Your House is live via your link. It appears on Explore once Simpulo opens in your city.",
     "page": {
+      /** The House page from 1100px in the card style (components/stay/HouseDesktop.tsx) */
+      "desk": {
+        "joinLabel": "Join this House",
+        "hostTitle": "Your host",
+        "crewTitle": "The crew",
+        "placeTitle": "The place",
+        "together": "We'll pick the place together in the House chat.",
+        "proposed": "{count, plural, one {# option proposed} other {# options proposed}}",
+        "speaksBoth": "You both speak {languages}",
+        "speaks": "Speaks {languages}",
+        "neverMore": "You never pay more than {price}"
+      },
       "waitingForHost": "Request sent · waiting for the host",
       "invitedAnswerBy": "Invited · answer by {date}",
       "invitedAnswer": "Invited · answer soon",
@@ -2231,6 +2568,48 @@ const en = {
     "notePlaceholder": "Anything {name} should know, or a question?"
   },
   "create": {
+    "loved": {
+      "title": "Places crews loved in {place}",
+      "full": "{count, plural, one {# full House} other {# full Houses}}",
+      "note": "Tap one to use its link – you still book it yourself."
+    },
+    "offer": {
+      "switch": "I offer something",
+      "switchText": "Lessons, coaching, a programme – guests pay for it per person.",
+      "emoji": "Pick an emoji",
+      "name": "What do you offer?",
+      "namePlaceholder": "Daily surf lessons",
+      "details": "What's included",
+      "detailsPlaceholder": "2 hours every morning, boards and wetsuits",
+      "price": "Price per person",
+      "priceHint": "Guests see it as its own line when they move in."
+    },
+    "coverSource": {
+      "sourceLabel": "Where the photos come from",
+      "modes": { "own": "Your photos", "link": "Link to the place", "area": "Area photos" },
+      "linkLabel": "Link to the place",
+      "linkPlaceholder": "https://www.airbnb.com/rooms/…",
+      "linkTitleLabel": "Name of the place",
+      "linkTitlePlaceholder": "Villa with pool, Canggu (optional)",
+      "linkNote": "We don't take any pictures from the listing – your House page shows it as a link. For the cover, pick an area photo or your own.",
+      "linkNoteRelease": "The preview shows the listing's own picture. Use it as your cover, pick an area photo or upload your own – a listing picture always names its source.",
+      "areaHint": "Area photos – labelled as such on your House"
+    },
+    "model": {
+      "typeLabel": "Will you offer something?",
+      "crewTitle": "Just live together",
+      "crewText": "A Crew House: everyone shares the place and the rent – you organise, you don't earn.",
+      "hostedTitle": "I offer something",
+      "hostedText": "A Hosted House: lessons, coaching, a programme or time with you – guests pay for what you offer.",
+      "offerLabel": "What do you offer?",
+      "offerPlaceholder": "daily surf lessons",
+      "included": "Included in price",
+      "lifestyle": "Lifestyle",
+      "tags": "Tags (up to {max})",
+      "tagLabel": "Add a tag",
+      "tagPlaceholder": "Add a tag",
+      "removeTag": "Remove {tag}"
+    },
     "builtFor": "House built for {name} – copy the claim link in Admin › Launch",
     "title": {
       "create": "Open a House",
@@ -2248,6 +2627,8 @@ const en = {
       "titleLength": "Titles are {min}–{max} characters.",
       "lookingForUnfinished": "Finish the sentence – say who you're looking for in your own words.",
       "hostFeeTooHigh": "At most the share itself – {max} at your lowest budget.",
+      "lifestyle": "Pick a lifestyle.",
+      "offerText": "Say what you offer.",
       "crewGroupUrl": "Use a WhatsApp or Telegram invite link (wa.me, chat.whatsapp.com or t.me).",
       "vibe": "Pick a vibe – or name your own.",
       "spots": "A House needs at least {min} people.",
@@ -2607,6 +2988,7 @@ const en = {
       "inviteAgain": "Invite your crew",
       "kind": "What kind of place?",
       "placeSave": "Your place",
+      "houseType": "Will you offer something?",
       "whereOnly": "Where?",
       "when": "When?",
       "people": "How many people, including you?",
@@ -2645,6 +3027,7 @@ const en = {
       "pickPhotosHint": "From your photo library · up to {max}, the first is the cover"
     },
     "ready": {
+      "houseType": "House",
       "theme": "Theme",
       "where": "Where",
       "when": "When",
@@ -2829,6 +3212,7 @@ const en = {
       "share": "Share link",
       "rows": {
         "vibe": "Theme",
+        "houseType": "House type",
         "where": "Where and when",
         "crew": "Crew and budget",
         "title": "Title and card note",
@@ -2915,6 +3299,7 @@ const en = {
       "chat": "Chat",
       "payment": "Payment",
       "payments": "Payments",
+      "payouts": "Payouts",
       "details": "Details",
       "share": "Share",
       "chatEmpty": "No messages yet.",
@@ -3011,6 +3396,8 @@ const en = {
         "hoursLeft": "{count}h left",
         "daysLeft": "{count, plural, one {# day left} other {# days left}}",
         "profileText": "Photos and a few words – hosts say yes more often.",
+        "costTitle": "Pay back · {what}",
+        "rentTitle": "Pay the rent",
         "todo": {
           "pay": "Pay your share",
           "offer": "Take your spot",
@@ -3088,6 +3475,30 @@ const en = {
         "comingUpAll": "See all",
         "comingUpLess": "Show less",
         "allCaughtUp": "All caught up",
+        /** The second row (components/yourhouses/SecondRow.tsx) */
+        "cards": {
+          "earnings": "Earnings",
+          "thisYear": "This year",
+          "nextPayout": "Next payout {amount} · {date}",
+          "hosting": "Hosting",
+          "hostingNone": "No House open right now",
+          "of": "{in} of {total}",
+          "more": "+{count}",
+          "level": "Host level",
+          "fillDays": "Houses fill in {days} days on average",
+          "again": "Do it again",
+          "twice": "{count, plural, =0 {Nobody joined you twice yet} one {person joined you twice} other {people joined you twice}}",
+          "openAgain": "Open again",
+          "nextTrip": "Next trip",
+          "nextNone": "Nothing planned",
+          "nextNoneText": "Find a House on Explore",
+          "saved": "Saved",
+          "savedNone": "Heart a House to keep it",
+          "livedIn": "Lived in",
+          "countries": "{count, plural, =0 {No countries yet} one {# country} other {# countries}}",
+          "openFirst": "Open your first House",
+          "openFirstText": "A theme, a place, a month – then share it. About three minutes."
+        },
         "blocks": {
           "earned": "Earned this month",
           "earnedYear": "{amount} this year",
@@ -3371,6 +3782,15 @@ const en = {
       "draftLabel": "Draft"
     },
     "earnings": {
+      /** The Earnings page as a card grid */
+      "cards": {
+        "bank": "Payout account",
+        "notes": "Notes for you",
+        "notesPayouts": "Set up payouts to receive your next payout.",
+        "notesRent": "Rent passed on is your crew's share of the place – not income.",
+        "noPayout": "Your first payout comes the day after check-in.",
+        "details": "Show the details of {house}"
+      },
       "title": "Payouts",
       "loginTitle": "Log in to see your payouts",
       "allTimeLine": "{amount} all time",
@@ -3908,7 +4328,7 @@ const en = {
       "refund": "{count, plural, one {A paid share was refunded} other {# paid shares were refunded}}",
       "accommodationDecided": "The place is decided – see the House page",
       "datesDecided": "The dates are set – starts {date}",
-      "searchHouseOpened": "A House opened in {place}: {title}. You get {hours}h before everyone else.",
+      "searchHouseOpened": "A House just opened in {place} 🎉 {title} – you get {hours}h before everyone else.",
       "youWereRemoved": "{host} removed you from {title}. Anything you paid is refunded.",
       "yourPaymentLapsed": `The ${H.payment} hours to pay for {title} ran out, so your spot is open again.`,
       "youWereRemovedModeration": "Simpulo removed you from {title} after a report. Anything you paid is refunded."
@@ -3926,6 +4346,10 @@ const en = {
       "deadlineYourPaymentLapsed": "{count, plural, one {{title}: the time to pay ran out, so your spot is open again} other {The time to pay ran out for # Houses – your spots are open again}}",
       "guestRemindedHost": "{name} is waiting for your answer · {title}",
       "hostRemindedGuest": "{host} reminds you to pay your share · {title}",
+      "costNudge": "{name} reminds you: {what} – you owe {amount} · {title}",
+      "restFailed": "We couldn't charge the rest for {title} ({amount}). Pay it here to keep your spot.",
+      "restPaid": "The rest for {title} is paid – final price {amount}. You're all set.",
+      "checkoutRefund": "{amount} is on its way back to you for {title}.",
       "reportActioned": "We looked at your report and took action. Thank you for telling us.",
       "reportUnfounded": "We looked at your report and didn't find a breach of the rules. Thank you for telling us.",
       "accountWarning": "A note from Simpulo: we got a report about you. See why – and appeal if you disagree.",
@@ -3985,7 +4409,7 @@ const en = {
       "inviteAccepted": "{name} accepted your invite to {title}",
       "doItAgain": "{title} is over – your House and the chat are still there",
       "houseInvite": "{name} invited you to {title}",
-      "searchOpened": "A House opened in {place}: {title}. You get {hours}h before everyone else.",
+      "searchOpened": "A House just opened in {place} 🎉 {title} – you get {hours}h before everyone else.",
       "supportReply": "Simpulo replied to your message"
     },
     "inbox": {
@@ -4052,9 +4476,10 @@ const en = {
       "sayHiDirect": "Say hi – {name}'s here.",
       "sayHiDirectUnknown": "Say hi – they're here.",
       "cards": {
-        "kind": { "place": "Place", "poll": "Poll", "payment": "Payment request", "checkin": "Check-in info" },
-        "menu": { "place": "Place", "poll": "Poll", "payment": "Payment request", "checkin": "Check-in info" },
-        "new": { "place": "Suggest a place", "poll": "New poll", "payment": "Payment request", "checkin": "Check-in info" },
+        "deposit": { "you": "You paid the deposit · {amount}. The rest follows on {date}.", "other": "{name} secured their spot." },
+        "kind": { "place": "Place", "poll": "Poll", "payment": "Rent", "cost": "Shared cost", "checkin": "Check-in info", "deposit": "Spot secured" },
+        "menu": { "place": "Place", "poll": "Poll", "payment": "Rent", "cost": "Split a cost", "checkin": "Check-in info", "deposit": "Spot secured" },
+        "new": { "place": "Suggest a place", "poll": "New poll", "payment": "Rent", "cost": "Split a cost", "checkin": "Check-in info", "deposit": "Spot secured" },
         "by": "by {name}",
         "bySimpulo": "by Simpulo",
         "send": "Send to the chat",
@@ -4090,7 +4515,39 @@ const en = {
           "due": "due {date}",
           "pay": "Pay {amount}",
           "paid": "{paid} of {total} paid",
-          "open": "{count} still to pay"
+          "open": "{count} still to pay",
+          "title": "Rent · {month}",
+          "status": "{paid} of {total} paid · {deadline}",
+          "dueOn": "due {date}",
+          "you": "You",
+          "paidMark": "Paid",
+          "openMark": "Open",
+          "allSet": "All set for you ✓",
+          "nudge": "{count, plural, one {Nudge # person} other {Nudge # people}}",
+          "nudged": "Nudged {time}",
+          "nudgedToast": "{count, plural, one {Reminder sent to # person} other {Reminder sent to # people}}",
+          "everyonePaid": "Everyone paid ✓",
+          "showList": "Show who paid",
+          "hideList": "Hide"
+        },
+        "cost": {
+          "title": "What for",
+          "titlePlaceholder": "Groceries, scooter, boat trip …",
+          "amount": "Amount",
+          "currency": "Currency",
+          "paidBy": "Paid by",
+          "with": "Split with",
+          "mode": "How",
+          "equal": "Equally",
+          "individual": "Individual amounts",
+          "line": "{name} paid {amount}",
+          "youOwe": "you owe {amount}",
+          "youPaid": "You paid {amount}",
+          "markPaid": "Mark as paid",
+          "markedPaid": "Marked as paid",
+          "outside": "The money moves outside Simpulo – this card keeps track.",
+          "owes": "owes {amount}",
+          "everyoneSettled": "Everyone paid back ✓"
         },
         "checkin": {
           "address": "Address",
@@ -4178,6 +4635,45 @@ const en = {
     }
   },
   "profile": {
+    /** The profile in Your houses' grid (components/profile/ProfileCards.tsx) */
+    "grid": {
+      "about": "About",
+      "editAbout": "Edit About",
+      "addBio": "Add a line about you",
+      "addLookingFor": "Add what you're looking for",
+      "addLivingStyle": "Add your living style",
+      "addLanguages": "Add your languages",
+      "lookingFor": "Looking for",
+      "livingStyle": "Living style",
+      "speaks": "Speaks",
+      "beenTo": "Been to",
+      "youAnd": "You & {name}",
+      "nothingInCommon": "Nothing in common yet",
+      "sharedPeople": "{count, plural, one {# person you both know} other {# people you both know}}",
+      "sharedHouses": "{count, plural, one {# House together} other {# Houses together}}",
+      "sharedLanguages": "You both speak",
+      "houses": "Houses",
+      "housesHead": "{lived} lived in · {hosted} hosted",
+      "housesOf": "{name}'s Houses",
+      "housesNone": "No Houses yet",
+      "housesNoneMe": "Your Houses show up here",
+      "hosted": "hosted",
+      "livedIn": "lived in",
+      "livedWith": "Lived with",
+      "friends": "Friends",
+      "trust": "Trust",
+      "editTrust": "Verify your ID",
+      "verified": "ID verified",
+      "notVerified": "ID not verified yet",
+      "memberSince": "Member since {date}",
+      "noCancellations": "{count, plural, one {# House, no cancellations} other {# Houses, no cancellations}}",
+      "housesDone": "{count, plural, one {# House} other {# Houses}}",
+      "next": "Next",
+      "editNext": "Edit where you'd go next",
+      "addNext": "Add where you'd go next",
+      "nextNone": "Not shared",
+      "editPhotos": "Edit photos and links"
+    },
     "loginTitle": "Log in to see your profile",
     "notFound": "Profile not found",
     "explore": "Explore Houses",
@@ -4655,7 +5151,8 @@ const en = {
         "chats": "Chats",
         "appearance": "Appearance",
         "language": "Language",
-        "help": "Help"
+        "help": "Help",
+        "about": "About"
       },
       "account": {
         "groupSignIn": "Sign-in",
@@ -4858,6 +5355,16 @@ const en = {
       },
       "lockedTitle": "Requests & bookings",
       "lockedText": "Always on – in the app, by push and by email. Requests, payments, bookings and refunds have deadlines; missing one can cost you your spot or your money.",
+      "emailTitle": "Email",
+      "emailAlways": "Requests, payments and messages",
+      "emailAlwaysText": "Always – they're part of your Houses.",
+      "emailLifecycle": "Tips about your Houses and profile",
+      "emailLifecycleText": "At most one a day, only when there's a reason.",
+      "emailNews": "New Houses and Simpulo news",
+      "emailNewsText": "At most once a month. Off until you turn it on.",
+      "emailPeople": "When your people open a House",
+      "emailPeopleText": "Once a week at most, only from people you lived with or are friends with.",
+      "emailFooter": "From Lukas at Simpulo. Every tip and news email has an unsubscribe link.",
       "quietTitle": "Quiet hours",
       "quiet": "Quiet hours",
       "quietText": "Push waits until they end – in your local time. Email and the app aren't held.",
@@ -4950,6 +5457,17 @@ const en = {
     "unsaved": "Unsaved changes"
   },
   "dev": {
+    /** /dev/link-preview: how a link looks in Simpulo and when shared outside */
+    "linkPreview": {
+      "title": "Link preview",
+      "intro": "Paste a link – a Simpulo page (House, profile, start page) or any other site.",
+      "label": "Link",
+      "placeholder": "https://simpulo.app/house/…",
+      "inSimpulo": "In Simpulo (chat, place proposal)",
+      "outside": "Shared outside (WhatsApp)",
+      "notShared": "A guest's profile or an unknown page shares only the brand card.",
+      "message": "Look at this"
+    },
     "simulation": {
       "band": "Simulation – this page stands in for the payment provider. Nothing is sent, no money moves.",
       "loginTitle": "Log in to continue",
@@ -5691,7 +6209,7 @@ const en = {
     },
     "city": {
       "h1": "Co-living in {city}",
-      "description": "Find people to share a house with in {city}, {country}: {count, plural, =0 {be the first to open a House} one {# open House} other {# open Houses}} with real hosts on Simpulo.",
+      "description": "Find people to share a house with in {city}, {country}: {count, plural, =0 {open the first House} one {# open House} other {# open Houses}} with real hosts on Simpulo.",
       "intro": "Share a house in {city} with people who want the same kind of trip – a few weeks, one crew, a host who knows the place. Ask to join an open House below, or open your own. Asking is free; you pay your share only once the host says yes and the crew is complete.",
       "introEmpty": "Share a house in {city} with people who want the same kind of trip – a few weeks, one crew, a host who knows the place. There's no House here yet: open the first one, or hear first when one opens.",
       "startingSoon": "Starting soon in {city}",
@@ -5820,6 +6338,8 @@ const en = {
       "applicationAccepted": { "subject": "You're a Founding Host", "short": "You're a Founding Host", "body": "Your application is accepted. A few short steps and your first House is open.", "action": "Get started" },
       "applicationDeclined": { "subject": "About your host application", "short": "About your host application", "body": "Thank you for applying. We can't take every host yet – we'll write when that changes.", "action": "See your application" },
       "applicationQuestion": { "subject": "A question about your application", "short": "A question about your application", "body": "We have one question before we decide.", "action": "Answer" },
+      "placeOpened": { "subject": "A House just opened in {house} 🎉", "short": "A House just opened in {house} 🎉", "body": "You asked us to tell you – here it is, before everyone else.", "action": "See the House" },
+      "searchConfirm": { "subject": "Confirm your email", "short": "Confirm your email", "body": "One click and we'll tell you when a House opens there. Didn't ask for this? Ignore this email.", "action": "Confirm" },
       "waitlistConfirm": { "subject": "Confirm your email", "short": "Confirm your email", "body": "One click and you're on the list. Didn't sign up? Ignore this email.", "action": "Confirm" },
       "waitlistOpen": { "subject": "Houses are open", "short": "Houses are open", "body": "Simpulo is open where you wanted to go. You were first on the list.", "action": "See Houses" },
       "reportReceived": { "subject": "We got your report", "short": "We got your report", "body": `Thanks – we look at it within ${H.reportReview} hours and tell you what we decided.`, "action": "Open Simpulo" },
@@ -6259,7 +6779,7 @@ const en = {
     "searchPlaceholder": "Search, e.g. “cancel” or “refund”",
     "categoriesLabel": "Topics",
     "categories": { "joining": "Joining", "hosting": "Hosting", "payments": "Payments & refunds", "safety": "Safety", "account": "Your account" },
-    "results": "{count, plural, =0 {Nothing found for “{query}”} one {# answer for “{query}”} other {# answers for “{query}”}}",
+    "results": "{count, plural, =0 {Nothing on “{query}” yet – try another word} one {# answer for “{query}”} other {# answers for “{query}”}}",
     "clear": "Clear",
     "stuckTitle": "Still stuck?",
     "stuckText": "Write to us – we read every message.",
@@ -6431,7 +6951,7 @@ const en = {
     "phase": {
       "prelaunch": {
         "eyebrow": "Opening {month}",
-        "stageNote": "Be the first to know when Houses open – one email, nothing else.",
+        "stageNote": "Hear first when Houses open – one email, nothing else.",
         "closingTitle": "Be there when the first Houses open",
         "closingText": "Join the waitlist – we'll email you once, when Simpulo opens."
       },
@@ -6544,7 +7064,7 @@ const en = {
       "becomeHost": "Become a Founding Host"
     },
     "empty": {
-      "title": "Be the first here",
+      "title": "This place is waiting for its first crew",
       "hostHere": "Host here"
     },
     "example": {
@@ -6613,6 +7133,91 @@ const en = {
       "headline": "{count, plural, one {{name} wrote to you} other {# unread messages}}",
       "action": "Reply",
       "subject": "{count, plural, one {{subject}} other {# unread messages on Simpulo}}"
+    }
+  },
+  /** Email templates (config/email.ts): short, from "Lukas from Simpulo", one button. */
+  "emailTemplates": {
+    "signature": "– Lukas from Simpulo",
+    "hostFallback": "the host",
+    "button": {
+      "requestReceived": "See the request",
+      "acceptedPay": "Pay your share",
+      "paymentConfirmed": "Open your House",
+      "startCheck": "Open your House",
+      "newMessages": "Open the chat",
+      "welcome": "Find your people",
+      "finishProfile": "Finish your profile",
+      "requestUnfinished": "Finish your request",
+      "stayEnding": "Open your next House",
+      "keepGoing": "Keep it going",
+      "newHouses": "See the Houses",
+      "housesLive": "See the Houses",
+      "viewedNotAsked": "Ask {host}",
+      "waitlistNoAccount": "Find your House",
+      "formerGuests": "See Houses",
+      "formerHosts": "Open your next House",
+      "networkNews": "See their Houses",
+      "season": "See Houses in {place}",
+      "inactive90": "See what's new"
+    },
+    "requestReceived": { "subject": "New request for {house}", "text": "Someone wants to join {house}. Have a look and say yes or no – they hear back right away." },
+    "acceptedPay": { "subject": "You're in – pay your share for {house}", "text": "{house} said yes. Pay your share within 48 hours to keep your spot." },
+    "paymentConfirmed": { "subject": "Payment confirmed – {house}", "text": "Your share for {house} is paid. Your host books the place next." },
+    "startCheck": { "subject": "{house} starts in 7 days", "text": "A quick check before you go: arrival, address, what to bring. Everything's in your House." },
+    "newMessages": { "subject": "New messages in {house}", "text": "Your crew wrote while you were away." },
+    "welcome": { "subject": "Welcome to Simpulo", "text": "Good to have you. Find a House that fits, or open your own and bring your people." },
+    "finishProfile": { "subject": "Finish your profile", "text": "A face and one line about you – hosts say yes more often to people they can picture." },
+    "requestUnfinished": { "subject": "Still thinking about {house}?", "text": "You started a request for {house} yesterday. It's free to ask – you only pay once the host says yes." },
+    "stayEnding": { "subject": "{house} ends in 7 days", "text": "Open your next House – your crew is invited." },
+    "keepGoing": { "subject": "Keep the House going?", "text": "{house} ends in four weeks. Extend it, pass the keys to someone in your crew, or let it end." },
+    "newHouses": { "subject": "New Houses in {place}", "text": "New Houses opened in {place} – the ones you asked about." },
+    "housesLive": { "subject": "Houses are live", "text": "Simpulo is open. Find your people – the first Houses are taking requests now." },
+    "viewedNotAsked": { "subject": "{house} still has room", "text": "You looked at {house} a few days ago. There's still a spot – asking is free, you only pay once {host} says yes." },
+    "waitlistNoAccount": { "subject": "Your House is waiting", "text": "Houses have been open for two weeks. Make an account in a minute and find the one that fits." },
+    "formerGuests": { "subject": "Your next {lifestyle} House", "text": "It's been a few weeks since {house}. New {lifestyle} Houses opened – some in places you haven't been yet." },
+    "formerHosts": { "subject": "Open your next House?", "text": "Your last House filled in {days} days. Your crew is one link away – open the next one in three minutes." },
+    "networkNews": { "subject": "{count, plural, one {# of your people opened a House} other {# of your people opened Houses}}", "text": "{names} just opened {count, plural, one {a House} other {Houses}}. Come along." },
+    "season": { "subject": "{place} in {month}", "text": "Lots of Houses open in {place} in {month}. The good spots go first." },
+    "inactive90": { "subject": "A lot happened on Simpulo", "text": "New Houses, new places, new people. Have a look – no rush." }
+  },
+  /** /waitlist (before the launch) and /unsubscribe */
+  "waitlistPage": {
+    "title": "Find your people.",
+    "text": "Simpulo opens soon. Leave your email and we'll write when Houses open.",
+    "email": "Email",
+    "where": "Where (optional)",
+    "wherePlaceholder": "Bali, Lisbon …",
+    "lifestyle": "Your style (optional)",
+    "updates": "Send me updates",
+    "updatesNote": "We'll send a link to confirm. No spam, unsubscribe any time.",
+    "submit": "Join the waitlist",
+    "invalid": "Enter a valid email",
+    "doneTitle": "You're in.",
+    "doneText": "We'll write when Houses open. Please confirm with the link we just sent.",
+    "closedTitle": "Simpulo is open",
+    "closedText": "No need to wait – Houses are taking requests.",
+    "closedAction": "Explore Houses"
+  },
+  "unsubscribe": {
+    "title": "Unsubscribe",
+    "lifecycle": "You won't get tips about your Houses and profile by email any more.",
+    "news": "You won't get news about new Houses by email any more.",
+    "people": "You won't get emails when your people open a House any more.",
+    "always": "Emails about your requests, payments and messages still come – they're part of your Houses.",
+    "confirm": "Unsubscribe",
+    "done": "Done – you're unsubscribed.",
+    "settings": "Email settings",
+    "signIn": "Sign in to change your email settings."
+  },
+  /** What a Simpulo link shows outside (lib/shareMeta.ts) */
+  "share": {
+    "meta": {
+      "houseTitle": "{title} · {place}",
+      "price": "{approx}{amount} pp",
+      "crew": "{in} of {total} in",
+      "hosts": "{count, plural, one {Hosts # House} other {Hosts # Houses}}",
+      "homeTitle": "Find your people",
+      "homeLine": "Live together for a while with people who share your thing."
     }
   },
   "og": {

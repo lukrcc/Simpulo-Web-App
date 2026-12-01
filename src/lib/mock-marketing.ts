@@ -78,6 +78,7 @@ export function mockMarketingContacts(): MarketingContact[] {
         name,
         channel,
         niche,
+        hub: ["Canggu", "Bangkok", "Lisbon", "Ubud", "Barcelona", "Chiang Mai", "Mexico City"][n % 7],
         followers,
         contactWay,
         firstMessageAt: first,

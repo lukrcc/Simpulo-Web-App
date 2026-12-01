@@ -4,6 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { footerOf } from "@/config/footer";
 import { useStore } from "@/lib/store";
+import { LegalLine } from "./LegalLine";
 
 /**
  * The one footer of the route (config/footer.ts): large · slim · none. Without one the page ends right above the tab bar (globals.css
@@ -19,5 +20,12 @@ export function FooterByRoute({ large, slim }: { large: ReactNode; slim: ReactNo
       delete document.documentElement.dataset.footer;
     };
   }, [variant]);
+  // Logged out, every public page but the start page and Explore: one thin grey line (Impressum · Privacy · Terms) at the very end.
+  if (variant === "legal")
+    return (
+      <footer className="page-grid py-6 pb-[calc(1.5rem+var(--tabbar-safe,0px))]">
+        <LegalLine align="center" short />
+      </footer>
+    );
   return variant === "large" ? large : variant === "slim" ? slim : null;
 }

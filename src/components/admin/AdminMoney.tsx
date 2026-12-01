@@ -1,4 +1,5 @@
 "use client";
+import { CheckoutRefunds } from "./CheckoutRefunds";
 import { AdminButton } from "./AdminButton";
 
 // Admin › Geld: Überblick (tiles only, CLAUDE.md "Überblick zuerst") · Verlauf (the key numbers, the profit chart with its drill-down,
@@ -98,7 +99,12 @@ export function AdminMoney({ initialView = "overview" }: { initialView?: Tab }) 
         </div>
       )}
       {tab === "hosts" && <Hosts period={period} />}
-      {tab === "payments" && <PayoutsDetail hosts={<Payments period={period} />} />}
+      {tab === "payments" && (
+        <>
+          <PayoutsDetail hosts={<Payments period={period} />} />
+          <CheckoutRefunds />
+        </>
+      )}
       {tab === "taxes" && (taxView === "journal" ? <AdminTaxJournal /> : <AdminTaxes />)}
       {tab === "withdrawals" && moneyDetail("withdrawals")}
       {tab === "forecast" && parts("monthForecast", "takeRate")}

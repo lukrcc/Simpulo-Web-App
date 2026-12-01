@@ -1,5 +1,6 @@
 "use client";
 
+import { AreaPhotoLabel } from "@/components/HouseCard";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState, type KeyboardEvent } from "react";
@@ -20,8 +21,9 @@ const HINT_KEY = "simpulo:house-photo-hint";
  * of dots; a click opens the full-screen gallery (PhotoLightbox – Esc closes). The first House page on a device: the photo glides ~40px to the
  * left and back (600ms) to show there's more – then never again (localStorage); with reduced motion not at all.
  */
-export function HousePhotos({ photos, title }: { photos: string[]; title: string }) {
+export function HousePhotos({ photos, title, areaPhotos, coverCredit }: { photos: string[]; title: string; /** Srcs from the area library – labelled "Area photo" (CLAUDE.md "Bildquellen für Houses") */ areaPhotos?: ReadonlySet<string>; /** The cover is the listing's preview image: "Photo: {domain}" with its link (release previewImageAsCover) */ coverCredit?: { domain: string; link: string } | null }) {
   const t = useTranslations("house.lightbox");
+  const tModel = useTranslations("house.model");
   const tGallery = useTranslations("house.gallery");
   const { ref, active, onScroll, scrollTo, step } = useSnapCarousel<HTMLDivElement>(photos.length);
   const drag = usePhotoDrag(ref, active, scrollTo, photos.length > 1);
@@ -138,6 +140,12 @@ export function HousePhotos({ photos, title }: { photos: string[]; title: string
             {t("counter", { index: active + 1, total: photos.length })}
           </span>
         </>
+      )}
+      {areaPhotos?.has(photos[active]) && <AreaPhotoLabel className="pointer-events-none absolute bottom-4 left-4 z-10" />}
+      {coverCredit && active === 0 && (
+        <a href={coverCredit.link} target="_blank" rel="noopener noreferrer" className="absolute bottom-4 left-4 z-10 rounded-full bg-shade/35 px-2 py-0.5 text-small font-medium text-on-image backdrop-blur-md hover:underline">
+          {tModel("photoFrom", { domain: coverCredit.domain })}
+        </a>
       )}
       <PhotoLightbox
         photos={photos}

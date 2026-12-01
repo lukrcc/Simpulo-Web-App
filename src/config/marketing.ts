@@ -118,7 +118,7 @@ export const COST_CHANNELS = ["instagram", "tiktok", "youtube", "twitch", "googl
  * found – no source at all or a search engine. A source not listed counts as a post (a campaign link someone made with "Link erstellen").
  */
 export const ORIGIN_GROUPS = {
-  posts: ["instagram", "tiktok", "twitch", "youtube", "hostkit"],
+  posts: ["instagram", "tiktok", "twitch", "youtube", "hostkit", "email"],
   shared: ["whatsapp", "copy", "messages", "story", "native", "invite", "qr", "hostref"],
   found: ["", "google"],
 } as const;

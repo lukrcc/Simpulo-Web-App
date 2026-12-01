@@ -93,6 +93,8 @@ body:has(.admin-scope) {
   background-color: var(--bg);
 }
 .admin-scope {
+  /* Text on a block filled in the page colour (Vision › Pyramide: the foundation) – dark in both modes, ≥ 4.5 : 1 on every page fill. */
+  --adm-on-page-fill: #1d1d1f;
   background-color: var(--bg);
   color: var(--text);
 }

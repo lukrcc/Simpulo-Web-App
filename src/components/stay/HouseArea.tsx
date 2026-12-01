@@ -1,8 +1,9 @@
 "use client";
 
-import { HeaderViews } from "@/components/layout/header/HeaderViews";
+import { HostPayouts } from "@/components/checkout/HostPayouts";
+import { AreaHead, areaStatusOf, CrewRooms, managesHouse, ManageTab, OverviewCards, PlaceTab, PlanDates } from "./AreaPanels";
 import { usePageView } from "@/lib/pageViews";
-import { FrameStrip, PageFrame } from "@/components/PageFrame";
+import { FrameStrip } from "@/components/PageFrame";
 import { StripFig } from "@/components/StripFig";
 
 // /h/[id] for members (a guest with a request, a yes or a paid share) and the host – the House area (CLAUDE.md "House-Bereich"): the stage on
@@ -14,7 +15,7 @@ import { similarHouses } from "@/lib/requests";
 import { HostHelpChecklist } from "./HostHelpChecklist";
 import { HostChecklist } from "@/components/onboarding/HostOnboarding";
 import { ProgramEditor, ProgramFeedbackSummary, ProgramView } from "./ProgramParts";
-import { CalendarDays, Check, Images, ListChecks, MessageCircle, Plus, RotateCcw, Share, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Check, ListChecks, MessageCircle, Plus, RotateCcw, Share } from "lucide-react";
 import { useHouseShareSheet } from "@/components/share/HouseShare";
 import { InviteSheet } from "@/components/InviteSheet";
 import { useCanInvite } from "@/lib/invites";
@@ -23,8 +24,6 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { CrewCount, CrewRow } from "@/components/CrewRow";
-import { HeroBand, HeroPhotos } from "@/components/HeroBand";
 import { HelpSheet, helpAvailable } from "@/components/help/HelpSheet";
 import { MyShare } from "@/components/payments/MyShare";
 import { PaymentsSection } from "@/components/payments/PaymentsCard";
@@ -49,23 +48,20 @@ import { HOUSE_VIBE_SCALES, hasVibe } from "@/config/houseVibe";
 import { useFormat } from "@/i18n/format";
 import { hostOverlapOf } from "@/lib/overlap";
 import { profileHref } from "@/lib/privacy";
-import { crewInOf, crewThreadId, findUser, getCrew, getCrewThread, getMyPayment, getPayments, paymentProgress, paymentStatus, useStore } from "@/lib/store";
+import { crewThreadId, findUser, getCrew, getCrewThread, getMyPayment, paymentStatus, useStore } from "@/lib/store";
 import type { Stay, User } from "@/lib/types";
-import { CardArrow, CardIcon, type CardTone } from "@/components/ui/CardIcon";
+import { CardArrow, CardIcon } from "@/components/ui/CardIcon";
 import { cn, housePhotos, openSpots, typicalDayOf } from "@/lib/utils";
 import { yourPeople } from "@/lib/yourPeople";
-import { afterAt, arcDateLabel, arrivalOf, chosenAt, intentionOf, thirtyAt, useArc, useArcNow } from "@/lib/arc";
-import { CrewMenu, CloseStayConfirm } from "./CrewMenu";
+import { afterAt, arcDateLabel, chosenAt, intentionOf, thirtyAt, useArc, useArcNow } from "@/lib/arc";
+import { CrewMenu } from "./CrewMenu";
 import { CrewVotes } from "./CrewVotes";
 import { HostInvitesSection } from "./HouseInvites";
-import { ChatBody, CrewRows, openRequestsOf, RequestsTab, WaitlistRows } from "./HouseManageParts";
+import { ChatBody, CrewRows, WaitlistRows } from "./HouseManageParts";
 import { GuestProgress, HostProgress } from "./HouseProgress";
 import { ArcBar, ArcMute, ArcStepPanel, useArcEmails } from "./ArcParts";
 import { GettingThere, HostTasks, IntentionForm, IntentionView, Practical, sayHiDraft, useHostTaskList } from "./ArcBefore";
 import { Sheet } from "@/components/ui/Sheet";
-import { paymentSplit } from "@/lib/fees";
-import { albumOf } from "@/lib/memories";
-import { openVote } from "@/lib/crewVotes";
 import { AgreementPanel, ArrivedPanel, FirstNightPanel } from "./ArcArrival";
 import { AgreedMoments, HalftimeAverage, HalftimeForm, PeakPanel } from "./ArcMiddle";
 import { AlbumReady, AlbumSection } from "./Album";
@@ -77,8 +73,8 @@ import { PaySheet } from "./PaySheet";
 // CLAUDE.md "Klare Ziele für alle House-Karten": Chat · Plan · Crew · Moments, the host also Manage; no "Me" – its content ("Your stay": your
 // payment, getting there, leaving) is a section of Plan. Before and during the House Chat comes first; after it Moments.
 /** The House area (CLAUDE.md "House-Bereich mit Übersicht"): the overview with its cards, and one page per area (?tab=…). */
-type View = "overview" | "chat" | "plan" | "crew" | "money" | "moments" | "todo";
-const VIEWS: readonly View[] = ["overview", "chat", "plan", "crew", "money", "moments", "todo"];
+type View = "overview" | "chat" | "plan" | "crew" | "place" | "manage" | "money" | "moments" | "todo";
+const VIEWS: readonly View[] = ["overview", "chat", "plan", "crew", "place", "manage", "money", "moments", "todo"];
 const DAY_MS = 86_400_000;
 const dayOf = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
 
@@ -97,7 +93,9 @@ function phaseOf(stay: Stay, today: string): { key: "starts"; days: number } | {
  * happened (also a line in Messages, the direct chat with the host).
  */
 /** The House area's views in the bar – no Manage (its parts live in the views), Money and To do open from the overview's cards. */
-const BAR_VIEWS = ["overview", "chat", "plan", "crew", "moments"] as const;
+// CLAUDE.md "House-Bereich mit Reitern": Overview · Chat · Plan · Crew · Place · Manage (host and co-host) – Money, Moments and To do stay
+// reachable from the cards and older links.
+const BAR_VIEWS = ["overview", "chat", "plan", "crew", "place", "manage"] as const;
 type BarView = (typeof BAR_VIEWS)[number];
 
 export function HouseArea({ stay, role, ended }: { stay: Stay; role: "member" | "host"; ended?: "removed" | "paymentLapsed" | "moderation" }) {
@@ -108,7 +106,6 @@ export function HouseArea({ stay, role, ended }: { stay: Stay; role: "member" | 
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const host = findUser(store, stay.hostId);
   const crew = getCrew(store, stay);
   const isHost = role === "host";
   const request = store.joinRequests.findLast((r) => r.stayId === stay.id && r.userId === store.currentUserId);
@@ -127,15 +124,16 @@ export function HouseArea({ stay, role, ended }: { stay: Stay; role: "member" | 
   // The tab: ?tab= (the browser's back walks through them); without one, where you'd look first.
   const over = phase.key === "ended";
   const focus = params.get("focus");
-  const fromFocus: View | null = focus === "pay" ? "money" : focus === "chat" ? "chat" : isHost && (focus === "requests" || focus === "invite") ? "crew" : isHost && focus === "booking" ? "money" : null;
-  // Old links: "Me" opens Plan; "Manage" (and /h/[id]/manage) the overview.
+  const manages = managesHouse(stay, store.currentUserId);
+  const fromFocus: View | null = focus === "pay" ? "money" : focus === "chat" ? "chat" : manages && focus === "requests" ? "manage" : isHost && focus === "invite" ? "crew" : isHost && focus === "booking" ? "manage" : null;
+  // Old links: "Me" opens Plan; Manage only for host and co-host (else the overview).
   const askedRaw = params.get("tab");
-  const asked = (askedRaw === "me" ? "plan" : askedRaw === "manage" ? "overview" : askedRaw) as View | null;
+  const asked = (askedRaw === "me" ? "plan" : askedRaw === "manage" && !manages ? "overview" : askedRaw) as View | null;
   // The bar's views for this House (CLAUDE.md "Kopfleiste als Seitenwerkzeug"): Overview · Chat · Plan · Crew · Moments – the last one chosen is
   // kept for the session (per House) and opens again without a ?tab.
   const [remembered, remember] = usePageView<BarView>(`house:${stay.id}`, BAR_VIEWS, ended ? "plan" : "overview");
   const fallback: View = remembered;
-  const tab: View = asked && VIEWS.includes(asked) && (asked !== "todo" || isHost) ? asked : (fromFocus ?? fallback);
+  const tab: View = asked && VIEWS.includes(asked) && (asked !== "todo" || isHost) ? asked : (fromFocus ?? (fallback === "manage" && !manages ? "overview" : fallback));
   const setTab = (next: View) => {
     if ((BAR_VIEWS as readonly string[]).includes(next)) remember(next as BarView);
     const q = new URLSearchParams(params.toString());
@@ -157,7 +155,6 @@ export function HouseArea({ stay, role, ended }: { stay: Stay; role: "member" | 
     }
   }, [focus]);
 
-  const place = stay.location.area ? `${stay.location.area}, ${stay.location.city || stay.city}` : stay.location.city || stay.city || stay.region.split(",")[0];
   const share = useHouseShareSheet(stay);
   // ?focus=invite (a member: "Invite a friend", Needs you "Fill spots"): the invite sheet once – the host's goes to Manage.
   const canBring = useCanInvite(stay.id);
@@ -184,8 +181,8 @@ export function HouseArea({ stay, role, ended }: { stay: Stay; role: "member" | 
     window.setTimeout(() => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
   };
   const tMenu = useTranslations("houses.crewMenu");
+  const tArea = useTranslations("houseArea");
   const [kitOpen, setKitOpen] = useState(false);
-  const phaseText = phase.key === "starts" ? t("phase.starts", { days: phase.days }) : phase.key === "running" ? t("phase.running", { day: phase.day, total: phase.total }) : t("phase.ended");
 
   return (
     // .house-area: the shared UI rule (CLAUDE.md "House-Bereich – gemeinsame UI-Regel"): capsules, white surfaces, filled fields.
@@ -197,52 +194,34 @@ export function HouseArea({ stay, role, ended }: { stay: Stay; role: "member" | 
           <HostKit stays={[stay]} />
         </Sheet>
       )}
-      {/* The stage: the HeroBand pattern (CLAUDE.md "Vollbild-Band") – the photos left, the House on the light band right. Only on the overview. */}
-      {tab === "overview" && <PageFrame fullStrip={false} media={<HeroPhotos photos={housePhotos(stay, host)} />} mediaFit="house" height="split:h-[clamp(320px,40vh,420px)]" aria-labelledby="house-area-title">
-        <div className="flex h-full min-w-0 flex-col gap-5">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <BackButton fallback="/your-houses" label={tBack("back")} />
-                <p className="text-eyebrow uppercase text-ink/60">{stay.customVibe?.trim() || f.vibe(stay.vibe)}</p>
-              </div>
-              <h1 id="house-area-title" className="mt-2 line-clamp-2 text-hero text-ink">
-                {stay.title}
-              </h1>
-              <p className="mt-3 text-h3 font-normal text-muted md:truncate">
-                {f.stayDatesLong(stay)} · {place}
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              {/* Share: the one share sheet (components/share/HouseShare.tsx) – the link carries your ref and the channel. */}
-              {/* The host: the host kit (story, bio link, community post) in a sheet; guests the one share sheet. */}
+      {/* The head on every tab (CLAUDE.md "House-Bereich mit Reitern"): photo, name, dates · place, the status, the tabs as capsules. */}
+      <div className="page-container explore-width">
+        <AreaHead
+          stay={stay}
+          status={areaStatusOf(stay, today)}
+          tab={(BAR_VIEWS as readonly string[]).includes(tab) ? (tab as BarView) : null}
+          onTab={setTab}
+          tabs={BAR_VIEWS.filter((v) => v !== "manage" || manages).map((value) => ({ value, label: tArea(`tabs.${value}`) }))}
+          actions={
+            <>
+              <BackButton fallback="/your-houses" label={tBack("back")} />
+              {/* The host: the host kit in a sheet; guests the one share sheet. */}
               <button type="button" onClick={isHost ? () => setKitOpen(true) : share.open} aria-label={tShare("button")} className={iconButtonStyles("sm")}>
                 <Share aria-hidden />
               </button>
               <Link href={isHost ? `/house/${stay.slug}?preview=guest` : `/house/${stay.slug}`} className="panel-cap">
                 {t("viewPage")}
               </Link>
-              {/* "···": help with this House and "Mute Simpulo tips" (a switch on top – the menu stays open) beside the usual entries. */}
               {isHost ? (
                 <CrewMenu stay={stay} afterLeaveHref="/your-houses" minimal top={<ArcMute compact />} extraItems={[{ label: tMenu("edit"), href: `/your-houses/${stay.id}/edit` }, { label: t("me.helpLine"), onSelect: openHelp }]} buttonClassName={iconButtonStyles("sm")} />
               ) : (
                 <SafetyMenu target={{ kind: "stay", id: stay.id }} top={<ArcMute compact />} extraItems={[{ label: t("me.helpLine"), onSelect: openHelp }]} buttonClassName={iconButtonStyles("sm")} />
               )}
               {helpAvailable(stay, helpNow) && <HelpSheet stay={stay} open={helpOpen} onClose={() => setHelpOpen(false)} />}
-            </div>
-          </div>
-          <div className="mt-auto flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-            <p className={cn("inline-flex items-center gap-2 text-h2", phase.key === "ended" ? "text-muted" : "text-ink")}>
-              {phase.key === "running" && <span aria-hidden className="size-2.5 rounded-full bg-success" />}
-              {phaseText}
-            </p>
-            <div className="flex flex-col items-end gap-2">
-              <CrewRow stay={stay} crew={crew} size="md" max={7} filled />
-              <CrewCount stay={stay} />
-            </div>
-          </div>
-        </div>
-      </PageFrame>}
+            </>
+          }
+        />
+      </div>
       {/* Lived in (the House is over): the dark strip with "Do it again" – Open a House from this one, the crew of then invited. */}
       {tab === "overview" && over && !ended && (
         <FrameStrip
@@ -256,9 +235,8 @@ export function HouseArea({ stay, role, ended }: { stay: Stay; role: "member" | 
       )}
 
       <div className="page-container explore-width">
-        {/* The bar's views; a detail page keeps only its big title – no "‹ {House}" (the bar navigates), the head isn't repeated. */}
-        <HeaderViews label={t("viewsLabel")} value={(BAR_VIEWS as readonly string[]).includes(tab) ? (tab as BarView) : null} onChange={setTab} views={BAR_VIEWS.map((value) => ({ value, label: t(`tabs.${value}`) }))} />
-        {tab !== "overview" && (
+        {/* Money, Moments and To do (from the cards and older links) keep their title; the tabs say where you are. */}
+        {(tab === "money" || tab === "moments" || tab === "todo") && (
           <div className="pt-8">
             <h2 className="text-h1 text-ink">{t(`tabs.${tab}`)}</h2>
           </div>
@@ -269,12 +247,27 @@ export function HouseArea({ stay, role, ended }: { stay: Stay; role: "member" | 
               <ArcStepPanel key={arcStep} stay={stay} stepId={arcStep} />
             </div>
           )}
-          {tab === "overview" && <AreaOverview stay={stay} crew={crew} isHost={isHost} over={over} nowMs={nowMs} onOpen={setTab} />}
+          {tab === "overview" && <AreaOverview stay={stay} crew={crew} isHost={isHost} onOpen={setTab} today={today} />}
+          {tab === "place" && <PlaceTab stay={stay} />}
+          {tab === "manage" && manages && (
+            <ManageTab
+              stay={stay}
+              extra={
+                isHost && (
+                  <>
+                    <HostTodoParts stay={stay} />
+                    <HostPaymentsPart stay={stay} />
+                  </>
+                )
+              }
+            />
+          )}
           {/* No guest yet: the empty state in the middle (and the host's "Invite friends"); otherwise the crew's chat. */}
           {tab === "chat" && (crew.length <= 1 ? <ChatEmpty stay={stay} isHost={isHost} /> : <ChatBody stay={stay} empty={isHost ? t("chat.emptyHost") : t("chat.emptyMember")} />)}
           {tab === "crew" && (
             <div className="flex flex-col gap-12">
               <CrewTab stay={stay} crew={crew} inChat={inChat} />
+              <CrewRooms stay={stay} />
               {isHost && <HostCrewParts stay={stay} />}
             </div>
           )}
@@ -290,6 +283,8 @@ export function HouseArea({ stay, role, ended }: { stay: Stay; role: "member" | 
                 <MeTab part="booking" stay={stay} isHost={isHost} ended={ended} over={over} onPay={() => setPaying(true)} chat={null} />
               ) : (
                 <>
+                  {/* Dates ahead (moving in, the programme, the high point, moving out) and, near the end, "Pass the keys". */}
+                  <PlanDates stay={stay} today={today} />
                   <ArcBar stay={stay} selected={planPhase} onSelect={setPlanPhase} />
                   {planPhase === "before" && (
                     <>
@@ -881,17 +876,12 @@ function HostTodoParts({ stay }: { stay: Stay }) {
   );
 }
 
-/** Crew (host): the requests (and the waitlist), the crew with its "…", the invites and spots for friends. */
+/** Crew (host): the crew with its "…" and the waitlist, the invites and spots for friends (the requests are in Manage). */
 function HostCrewParts({ stay }: { stay: Stay }) {
   const t = useTranslations("houses.view");
-  const store = useStore();
-  const { requests, waitlistRequests } = openRequestsOf(store, stay);
   const open = stay.status === "published" || stay.status === "booked";
   return (
     <div className="flex max-w-[860px] flex-col gap-12">
-      <Part id="manage-requests" title={t("requests")}>
-        <RequestsTab stay={stay} requests={requests} waitlistRequests={waitlistRequests} />
-      </Part>
       <Part id="manage-crew" title={t("crewList")}>
         <CrewRows stay={stay} manage />
         <WaitlistRows stay={stay} />
@@ -915,6 +905,9 @@ function HostMoneyParts({ stay }: { stay: Stay }) {
     <div className="flex max-w-[860px] flex-col gap-12">
       <Part id="manage-payments" title={t("payments")}>
         <PaymentsSection stay={stay} onLock={open && full ? () => setLocking(true) : undefined} />
+      </Part>
+      <Part id="manage-payouts" title={t("payouts")}>
+        <HostPayouts stay={stay} />
       </Part>
       {locking && <LockSheet stay={stay} onClose={() => setLocking(false)} />}
     </div>
@@ -963,74 +956,11 @@ function HostMomentsParts({ stay }: { stay: Stay }) {
 
 // ── Overview ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/**
- * The one card of the overview (CLAUDE.md "House-Bereich mit Übersicht"): white (dark: raised), radius 24, no edge, no shadow; top left a
- * neutral icon square and the title, top right a small accent dot only when something changed or waits; a large statement, under it at most
- * two rows label / value. The whole card opens its page; hover a touch darker.
- */
-function AreaCard({ icon: Icon, tone, title, dot = false, statement, sub, rows = [], onOpen, className }: { icon: LucideIcon; /** The symbol square's colour (CLAUDE.md "Karten-Baustein") */ tone: CardTone; title: string; dot?: boolean; statement: ReactNode; sub?: ReactNode; rows?: Array<{ label: string; value: ReactNode } | null | false>; onOpen: () => void; className?: string }) {
-  const shown = rows.filter((r): r is { label: string; value: ReactNode } => Boolean(r)).slice(0, 2);
-  return (
-    // "Clickable" (CLAUDE.md "Karten-Baustein"): it opens the area's own page – the arrow ↗, the press, a fine graphite ring on focus.
-    <button type="button" onClick={onOpen} data-area-card className={cn("area-card card-link flex min-h-56 flex-col rounded-3xl p-7 text-left", className)}>
-      <CardArrow />
-      <span className="flex items-center gap-2.5 pr-5">
-        <CardIcon icon={Icon} tone={tone} />
-        <span className="flex-1 text-body font-semibold text-ink">{title}</span>
-        {dot && <span aria-hidden className="size-2.5 rounded-full bg-(--brand-action)" />}
-      </span>
-      <span className="mt-6 block text-h3 text-ink">{statement}</span>
-      {sub && <span className="mt-1 block truncate text-small text-muted">{sub}</span>}
-      {shown.length > 0 && (
-        <dl className="mt-auto flex flex-col gap-1.5 pt-6">
-          {shown.map((row) => (
-            <div key={row.label} className="flex items-baseline justify-between gap-4 text-small">
-              <dt className="shrink-0 text-muted">{row.label}</dt>
-              <dd className="min-w-0 truncate text-right text-ink">{row.value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-    </button>
-  );
-}
-
-/** The overview: the host's To do (only with open tasks), then Chat · Plan · Crew and Money · Moments – from the data there is. */
-function AreaOverview({ stay, crew, isHost, over, nowMs, onOpen }: { stay: Stay; crew: User[]; isHost: boolean; over: boolean; nowMs: number; onOpen: (view: View) => void }) {
-  const t = useTranslations("house.area.cards");
+/** The overview: the host's To do (only with an open task), then the six cards (AreaPanels OverviewCards). */
+function AreaOverview({ stay, crew, isHost, onOpen, today }: { stay: Stay; crew: User[]; isHost: boolean; onOpen: (view: View) => void; today: string }) {
   const tTabs = useTranslations("house.area.tabs");
-  const tArc = useTranslations("house.arc");
   const tTasks = useTranslations("house.before.tasks");
-  const tCommon = useTranslations("common");
-  const f = useFormat();
-  const store = useStore();
-  const me = store.currentUserId;
-  const arc = useArc(stay);
   const tasks = useHostTaskList(stay);
-  const price = useViewerPrice(stay);
-  // Chat: the messages from others after my last read mark.
-  const thread = getCrewThread(store, stay.id);
-  const readAt = thread && me ? [thread.lastReadAt?.[me], store.lastReadAt[thread.id]].filter((m): m is string => Boolean(m)).sort().at(-1) : undefined;
-  const unread = thread && me ? thread.messages.filter((m) => m.senderId !== me && m.senderId !== "system" && (!readAt || m.createdAt > readAt)).length : 0;
-  const last = thread?.messages.findLast((m) => m.senderId !== "system" && m.text);
-  const lastName = last ? (findUser(store, last.senderId)?.name.split(" ")[0] ?? "") : "";
-  const noGuest = crew.length <= 1;
-  // Plan
-  const myArrival = me ? arrivalOf(store, findUser(store, me)!, stay) : null;
-  const votesOpen = [openVote(stay, "accommodation"), openVote(stay, "dates")].filter(Boolean).length;
-  // Crew
-  const { requests, waitlistRequests } = openRequestsOf(store, stay);
-  const pending = requests.length + waitlistRequests.length;
-  const invitesOpen = store.joinRequests.filter((r) => r.stayId === stay.id && r.status === "invited").length;
-  const arrivalsSet = crew.filter((u) => arrivalOf(store, u, stay)).length;
-  // Money
-  const progress = paymentProgress(store, stay.id);
-  const payout = getPayments(store, stay.id).reduce((sum, p) => sum + paymentSplit(p.share, p.hostFee).hostReceives, 0);
-  const myPayment = getMyPayment(store, stay.id);
-  const owes = !isHost && myPayment?.status === "pending" && Boolean(stay.paymentDueAt);
-  // Moments
-  const photos = albumOf(store, stay, nowMs).length;
-  const words = Object.keys(stay.crewWords ?? {}).length;
   return (
     <div className="flex flex-col gap-4">
       {isHost && tasks.active && (
@@ -1052,75 +982,22 @@ function AreaOverview({ stay, crew, isHost, over, nowMs, onOpen }: { stay: Stay;
           </span>
         </button>
       )}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 split:grid-cols-3">
-        <AreaCard
-          icon={MessageCircle}
-          tone="blue"
-          title={tTabs("chat")}
-          dot={unread > 0}
-          statement={noGuest || !thread ? t("chatEmpty") : unread > 0 ? t("unread", { count: unread }) : t("allRead")}
-          rows={[!noGuest && last ? { label: t("lastMessage"), value: `${lastName}: ${last.text}` } : null]}
-          onOpen={() => onOpen("chat")}
-        />
-        <AreaCard
-          icon={CalendarDays}
-          tone="indigo"
-          title={tTabs("plan")}
-          statement={arc ? tArc(`phases.${arc.phase}`) : over ? t("over") : "–"}
-          sub={arc?.next ? tArc("next", { title: tArc(`steps.${arc.next.step.id}.title` as "steps.welcome.title", { title: stay.title }), date: arcDateLabel(stay, arc.next.at) }) : undefined}
-          rows={[
-            { label: t("arrival"), value: myArrival?.date ? `${f.day(myArrival.date)}${myArrival.time ? ` · ${myArrival.time}` : ""}` : t("notSet") },
-            { label: t("votesOpen"), value: String(votesOpen) },
-          ]}
-          onOpen={() => onOpen("plan")}
-        />
-        <AreaCard
-          icon={Users}
-          tone="pink"
-          title={tTabs("crew")}
-          dot={isHost && pending > 0}
-          statement={t("crewLine", { in: crewInOf(store, stay), total: stay.spotsTotal, left: openSpots(stay) })}
-          rows={
-            isHost
-              ? [
-                  { label: t("requests"), value: String(pending) },
-                  { label: t("invitesOpen"), value: String(invitesOpen) },
-                ]
-              : [{ label: t("arrivalsSet"), value: t("ofCount", { done: arrivalsSet, total: crew.length }) }]
-          }
-          onOpen={() => onOpen("crew")}
-        />
-        <AreaCard
-          icon={Wallet}
-          tone="green"
-          title={tTabs("money")}
-          dot={owes}
-          statement={
-            isHost ? (
-              progress.count > 0 ? t("paidOf", { paid: progress.paidCount, total: progress.count }) : t("noPayments")
-            ) : (
-              <>
-                {price.label}
-                {price.estimated && <span className="ml-1.5 text-body text-muted">{tCommon("estimated")}</span>}
-              </>
-            )
-          }
-          rows={
-            isHost
-              ? [progress.count > 0 && { label: t("payout"), value: `${f.price(payout, stay.currency)} ${tCommon("estimated")}` }]
-              : [{ label: t("status"), value: myPayment?.status === "paid" ? t("paid") : owes ? t("due") : t("notYet") }]
-          }
-          onOpen={() => onOpen("money")}
-        />
-        <AreaCard
-          icon={Images}
-          tone="orange"
-          title={tTabs("moments")}
-          statement={photos > 0 ? t("photos", { count: photos }) : t("noPhotos")}
-          rows={[{ label: t("words"), value: String(words) }]}
-          onOpen={() => onOpen("moments")}
-        />
-      </div>
+      {/* Next up · Money · Open votes · Decisions · Key info · Crew – from what happens in the chat (CLAUDE.md "House-Bereich mit Reitern"). */}
+      <OverviewCards stay={stay} crew={crew} today={today} onOpen={onOpen} />
     </div>
+  );
+}
+
+/** Manage (host): the crew's payments (and choosing the place once the crew is complete). */
+function HostPaymentsPart({ stay }: { stay: Stay }) {
+  const t = useTranslations("houses.view");
+  const [locking, setLocking] = useState(false);
+  const open = stay.status === "published" || stay.status === "booked";
+  const full = stay.spotsFilled >= stay.spotsTotal;
+  return (
+    <Part id="manage-payments" title={t("payments")}>
+      <PaymentsSection stay={stay} onLock={open && full ? () => setLocking(true) : undefined} />
+      {locking && <LockSheet stay={stay} onClose={() => setLocking(false)} />}
+    </Part>
   );
 }

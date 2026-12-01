@@ -1,3 +1,4 @@
+import { MoveInHost } from "@/components/checkout/MoveInHost";
 import { HelpFeedbackSheet } from "@/components/help/HelpFeedback";
 import { InviteFriendsSheet } from "@/components/people/InviteFriendsSheet";
 import { WaitlistSheet } from "@/components/platform/WaitlistSheet";
@@ -28,6 +29,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* "Invite friends": one sheet, opened from wherever it stands (lib/inviteFriends.ts). */}
       <Suspense fallback={null}>
         <InviteFriendsSheet />
+      </Suspense>
+      {/* The move-in sheet from the address (?movein=) – every "Pay" (CLAUDE.md "Move-in-Blatt"). */}
+      <Suspense fallback={null}>
+        <MoveInHost />
       </Suspense>
       <WaitlistSheet />
       <OfflineBanner />

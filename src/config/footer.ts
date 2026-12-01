@@ -10,7 +10,7 @@
 //           Admin and the flows (Open a House, the welcome step, onboarding, the password page).
 import { LAUNCH_HUBS } from "./launch";
 
-export type FooterVariant = "large" | "slim" | "none";
+export type FooterVariant = "large" | "slim" | "legal" | "none";
 
 const LARGE_EXACT = ["/", "/explore", "/host", "/about", "/help", "/places", "/themes"];
 const LARGE_PREFIXES = ["/co-living/", "/collections/", "/themes/"];
@@ -19,18 +19,22 @@ const LARGE_PREFIXES = ["/co-living/", "/collections/", "/themes/"];
 const NONE_EXACT = ["/create", "/welcome", "/preview", "/invite", "/me"];
 /** The footer only on public pages (CLAUDE.md "Footer nur auf öffentlichen Seiten"): your own areas have none – the profile (yours and
  *  others'), Your houses, a House's members' area (/h/…), Messages, Settings, Your people, Saved, decisions about you, Open a House. */
-const NONE_PREFIXES = ["/messages", "/admin", "/profile", "/u", "/your-houses", "/h", "/houses", "/settings", "/people", "/saved", "/notices", "/create", "/welcome"];
+const NONE_PREFIXES = ["/messages", "/admin", "/profile", "/u", "/your-houses", "/h", "/houses", "/settings", "/people", "/saved", "/notices", "/create", "/welcome", "/checkout"];
 
 /** The start page and Explore show the footer only to visitors (logged out) – signed in they're your app (CLAUDE.md "Footer nur öffentlich"). */
 const PUBLIC_ONLY_LOGGED_OUT = ["/", "/explore"];
 
+/**
+ * The footer of a page (CLAUDE.md "Öffentliche House-Seite im Karten-Stil" › Footer): signed in, none anywhere (help and the legal pages are
+ * in the profile's "···" and Settings › About). Logged out: the full footer only on the start page and Explore; every other public page ends
+ * with one thin grey line "Impressum · Privacy · Terms" (legal); flows (Open a House, onboarding, the password page …) have none.
+ */
 export function footerOf(pathname: string, search?: URLSearchParams | null, loggedIn = false): FooterVariant {
-  if (loggedIn && PUBLIC_ONLY_LOGGED_OUT.includes(pathname)) return "none";
-  // Onboarding: Edit profile as the first steps (?setup=1) – a flow, no footer.
+  if (loggedIn) return "none";
   if (pathname === "/settings/profile" && search?.get("setup") === "1") return "none";
   if (NONE_EXACT.includes(pathname) || NONE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return "none";
-  if (LARGE_EXACT.includes(pathname) || LARGE_PREFIXES.some((p) => pathname.startsWith(p))) return "large";
-  return "slim";
+  if (PUBLIC_ONLY_LOGGED_OUT.includes(pathname)) return "large";
+  return "legal";
 }
 
 /**
@@ -60,6 +64,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
       { key: "shortTrips", href: "/collections/short-trips" },
       { key: "startingSoon", href: "/collections/starting-soon" },
       { key: "guides", href: "/guides" },
+      { key: "answers", href: "/answers" },
     ],
   },
   {

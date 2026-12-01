@@ -2,6 +2,10 @@
 import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
 import { MarketingStairs, stairCardPool } from "./MarketingStairs";
 import { useStairs } from "./useStairs";
+import { MarketingEmail, useEmailStats } from "./MarketingEmail";
+import { MarketingMotors, useMotors } from "./MarketingMotors";
+import { MOTOR_LABELS } from "@/config/admin/motors";
+import { MarketingSearch } from "./MarketingSearch";
 import { AdminCapsuleView } from "./AdminCapsuleView";
 import { AdminAcquisition, useAcquisitionContacts } from "./AdminAcquisition";
 import { acquisitionNumbers, callsBetween } from "@/lib/acquisition";
@@ -13,7 +17,7 @@ import { channelWeekNumbers } from "@/lib/channels";
 import { currentPhase, launchPhasesOf } from "@/lib/launchCockpit";
 import { Channels } from "./Channels";
 import { AdminButton } from "./AdminButton";
-import { FounderFormat, FoundingOffer, LeversView, MomentsProgram, NeedCalc, PrelaunchPlan, StageTargets, needRows, stageNumbers, useFoundingSeats, usePlanState } from "./MarketingPlan";
+import { FounderFormat, FoundingOffer, LeversView, NeedCalc, PrelaunchPlan, StageTargets, needRows, stageNumbers, useFoundingSeats, usePlanState } from "./MarketingPlan";
 import { LEVER_LABELS, marketingLevers, PLAN_LABELS, VIDEOS_PER_WEEK } from "@/config/admin/marketing-plan";
 
 // Admin › Launch › Marketing: the launch strategy as a cockpit – Countdown · Pipeline · Partner · Content. The strategy (phases, targets,
@@ -73,9 +77,9 @@ import { useMemorySrc } from "@/lib/memoryMedia";
 import type { HouseMemory } from "@/lib/types";
 import { copyText } from "@/lib/clipboard";
 
-type Tab = "overview" | "stairs" | "countdown" | "pipeline" | "partners" | "content" | "levers" | "akquise" | "channels";
+type Tab = "overview" | "stairs" | "motors" | "countdown" | "pipeline" | "partners" | "content" | "levers" | "akquise" | "channels" | "email" | "search";
 /** Überblick first and by default (CLAUDE.md "Überblick zuerst"); deep links (?tab=pipeline|partners|content) open their tab. */
-const TABS: readonly Tab[] = ["overview", "stairs", "countdown", "pipeline", "partners", "content", "levers", "akquise", "channels"];
+const TABS: readonly Tab[] = ["overview", "stairs", "motors", "countdown", "pipeline", "partners", "content", "levers", "akquise", "channels", "email", "search"];
 const STATUSES: readonly MarketingContactStatus[] = ["open", "replied", "demo", "house", "later"];
 const WAYS: readonly MarketingContactWay[] = ["email", "dm", "form"];
 const DAY_MS = 86_400_000;
@@ -100,6 +104,9 @@ export function AdminMarketing() {
   const [niche, setNiche] = useState<string>("all");
   const [motivation, setMotivation] = useState<MarketingMotivation | "all">("all");
   const [kind, setKind] = useState<PartnerKind | "all">("all");
+  // Fokus-Hubs (Analyse › Orte): the places promoted on purpose filter the pipeline.
+  const [hub, setHub] = useState<string>("all");
+  const focusHubs = Object.keys(data.places?.focus ?? {}).toSorted();
   const [contactId, setContactId] = useState<string | null>(null);
   // Partner: filters and the open one.
   const [partnerFilters, setPartnerFilters] = useState<PartnerFilters>({
@@ -200,6 +207,7 @@ export function AdminMarketing() {
       </Link>
     ) : tab === "pipeline" ? (
       <div className="flex flex-wrap items-center gap-2">
+        {focusHubs.length > 0 && <AdminSort label={tc("fields.hub")} options={[{ value: "all", label: tc("all") }, ...focusHubs.map((h) => ({ value: h, label: `${h} · ${data.places?.focus?.[h]}` }))]} value={hub} onChange={setHub} />}
         <AdminSort label={tc("niche")} options={[{ value: "all", label: tc("all") }, ...niches.map((n) => ({ value: n, label: n }))]} value={niche} onChange={setNiche} />
         <AdminSort
           label={t("motivation.label")}
@@ -260,7 +268,10 @@ export function AdminMarketing() {
       )}
       {/* Every capsule but Überblick: its mini tiles on top, the chosen tile's detail under them (CLAUDE.md "Kapsel-Ansicht"). */}
       {tab === "stairs" && <MarketingStairs />}
-      {tab !== "overview" && tab !== "stairs" && (
+      {tab === "motors" && <MarketingMotors />}
+      {tab === "email" && <MarketingEmail />}
+      {tab === "search" && <MarketingSearch />}
+      {tab !== "overview" && tab !== "stairs" && tab !== "motors" && tab !== "email" && tab !== "search" && (
         <MarketingOverview
           onOpen={(next) => {
             setTab(next);
@@ -285,7 +296,7 @@ export function AdminMarketing() {
                   <>
                     {url.focus === "forFifty" ? <NeedCalc /> : <StageTargets />}
                     <div className="mt-(--adm-section)">
-                      <Pipeline contacts={contacts} filter={{ niche, motivation, kind }} onOpen={setContactId} />
+                      <Pipeline contacts={hub === "all" ? contacts : contacts.filter((c) => c.hub === hub)} filter={{ niche, motivation, kind }} onOpen={setContactId} />
                     </div>
                   </>
                 ) : tab === "channels" ? (
@@ -308,9 +319,7 @@ export function AdminMarketing() {
                     legacy={
                       <>
                         <FounderFormat />
-                        <div className="mt-(--adm-section)">
-                          <MomentsProgram />
-                        </div>
+                        {/* The Moments programme (crews share their content) is off – "Private by default" (CLAUDE.md "Marketing › Kanäle"). */}
                         <div className="mt-(--adm-section)">
                           <Content clips={data.marketingClips} />
                         </div>
@@ -563,8 +572,18 @@ function MarketingOverview({ onOpen, render }: { onOpen: (tab: Exclude<Tab, "ove
   const cp = contentPlanNumbers(data.contentPieces ?? [], inputs.today);
   // Treppe (CLAUDE.md "Marketing › Treppe"): the current step big, its name and „Weiter ab …“ under it.
   const stairs = useStairs();
+  // Motoren (CLAUDE.md "Marketing › Motoren"): how many run, the strongest by new guests.
+  const motors = useMotors();
+  // E-Mail (CLAUDE.md "E-Mail als eigener Kanal"): the waitlist big, confirmed and the open rate under it.
+  const email = useEmailStats();
+  const tEmail = useTranslations("admin.marketing.email.card");
   const pool = numberPool(tiles, {
+    emailWaitlist: { label: tEmail("waitlist"), value: num(email.total) },
+    emailConfirmed: { label: tEmail("confirmed"), value: num(email.confirmed) },
+    emailOpenRate: { label: tEmail("openRate"), value: share(email.openRate) },
     ...stairCardPool(stairs.current),
+    motorsRunning: { label: MOTOR_LABELS.card.running, value: num(motors.running) },
+    motorsStrongest: { label: MOTOR_LABELS.card.strongest, value: motors.strongest ? motors.strongest.name : MOTOR_LABELS.card.none, oneLine: true },
     // Akquise (lib/acquisition.ts): Founding Hosts from „Bestätigt“ on of 100, the reply rate, the calls in the chosen period. No ⓘ.
     // „23 / 100“ – the goal small like a unit, so the card's one value size keeps it on one line.
     foundingHosts: {
@@ -1184,7 +1203,8 @@ function ContactDetail({ contact, onBack, onDeleted, isPartner, onToPartner, inP
     note: contact.note,
   });
   // A host application with the same email (Launch › Bewerbungen) – linked both ways.
-  const application = useAdminData().applications.find((a) => a.contactId === contact.id || (contact.email && a.email?.toLowerCase() === contact.email.toLowerCase()));
+  const adminData = useAdminData();
+  const application = adminData.applications.find((a) => a.contactId === contact.id || (contact.email && a.email?.toLowerCase() === contact.email.toLowerCase()));
   const [confirming, setConfirming] = useState(false);
   const [copied, setCopied] = useState(false);
   const save = (patch: Partial<Omit<MarketingContact, "id" | "createdAt">>, what: WhatKey) => actions.updateMarketingContact(contact, patch, t(`what.${what}`));
@@ -1242,6 +1262,9 @@ function ContactDetail({ contact, onBack, onDeleted, isPartner, onToPartner, inP
           <CapsuleGroup size="sm" label={t("fields.contactWay")} value={contact.contactWay} onChange={(contactWay) => save({ contactWay }, "contactWay")} options={WAYS.map((w) => ({ value: w, content: t(`ways.${w}`) }))} />
         </Field>
       </div>
+      <Field label={t("fields.hub")}>
+        <AdminSort label={t("fields.hub")} value={contact.hub ?? ""} onChange={(hub) => save({ hub: hub || undefined }, "hub")} options={[{ value: "", label: "–" }, ...[...new Set([...Object.keys(adminData.places?.focus ?? {}), ...(contact.hub ? [contact.hub] : [])])].toSorted().map((h) => ({ value: h, label: h }))]} />
+      </Field>
       <Field label={t("fields.kind")}>
         <KindPicker value={contact.kind} onChange={(kind) => save({ kind }, "kind")} />
       </Field>
@@ -1357,7 +1380,7 @@ function ContactDetail({ contact, onBack, onDeleted, isPartner, onToPartner, inP
   );
 }
 /** The field names the log may say (no personal values). */
-type WhatKey = "kind" | "motivation" | "name" | "email" | "channel" | "niche" | "followers" | "contactWay" | "firstMessage" | "followUps" | "status" | "consent" | "launchMail" | "note";
+type WhatKey = "hub" | "kind" | "motivation" | "name" | "email" | "channel" | "niche" | "followers" | "contactWay" | "firstMessage" | "followUps" | "status" | "consent" | "launchMail" | "note";
 
 // ─── Content › Kalender ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 

@@ -5,6 +5,14 @@
 import { tEn } from "@/lib/i18n/translate";
 import { CHAT_EMAIL_AFTER_MINUTES, DAILY_BUNDLE_HOUR, type CatalogId } from "@/config/notifications";
 import { announceDelivery, logDelivery } from "../log";
+import { templateOf, templateOfCatalog, type EmailKind } from "@/config/email";
+import { sendEmailNow } from "@/lib/email/send";
+
+/** The kind of a catalogue email: its template's (config/email.ts), else transactional. */
+const kindOf = (id: CatalogId): EmailKind => {
+  const template = templateOfCatalog(id);
+  return template ? templateOf(template).kind : "transactional";
+};
 
 export interface EmailItem {
   /** The catalogue entry (config/notifications.ts) – picks the button, the footer, the template */
@@ -29,7 +37,9 @@ export interface EmailHouse {
 
 /** `to`: an account – or, for people without one (the waitlist, a host application, a report), their email address. */
 export function send(to: string, item: EmailItem) {
-  console.info("[email]", to, item);
+  // Through lib/email: the template's switch, the consent, how often – then the provider (mock: the Dev menu's outbox).
+  const went = sendEmailNow({ to, kind: kindOf(item.id), templateId: templateOfCatalog(item.id), catalogId: item.id, subject: item.subject, text: item.text, url: item.url });
+  if (!went) return;
   logDelivery({ channel: "email", userId: to, text: item.subject, url: item.url });
   announceDelivery("email", to, item.subject);
 }
@@ -70,7 +80,10 @@ function flushDaily(to: string) {
   daily.delete(to);
   if (!pending || pending.items.length === 0) return;
   const subject = dailySubject(pending.items);
-  console.info("[email] daily bundle", to, pending.items.map((i) => i.subject));
+  // One email for the day: lifecycle only when everything in it is (then the one-a-day rule and the consent apply), else as the groups' own.
+  const kinds = new Set(pending.items.map((i) => kindOf(i.id)));
+  const kind: EmailKind = kinds.size === 1 && kinds.has("lifecycle") ? "lifecycle" : "transactional";
+  if (!sendEmailNow({ to, kind, subject, text: pending.items.map((i) => i.headline).join("\n"), url: pending.items[0].url, bundled: pending.items.length })) return;
   logDelivery({ channel: "emailDigest", userId: to, text: subject });
   announceDelivery("email", to, subject);
 }
@@ -90,15 +103,16 @@ export function sendIfUnread(to: string, item: EmailItem, isUnread: () => boolea
     pendingChat.delete(to);
     if (still.length === 0) return;
     const subject = tEn("emails.chatDigest.subject", { count: still.length, subject: still[0].item.subject });
-    console.info("[email] chat digest", to, still.map((i) => i.item.subject));
+    // At most one every MESSAGES_EVERY_HOURS (config/email.ts) – a later one waits for the next unread message.
+    if (!sendEmailNow({ to, kind: "transactional", templateId: "newMessages", catalogId: "chatMessage", subject, text: still.map((i) => i.item.headline).join("\n"), url: still[0].item.url, bundled: still.length })) return;
     logDelivery({ channel: "emailDigest", userId: to, text: subject });
     announceDelivery("email", to, subject);
   }, afterMinutes * 60_000);
   pendingChat.set(to, { timer, items: [{ item, isUnread }] });
 }
 
-/** New Houses near your searches: into the weekly summary (a cron job on the server later). */
+/** New Houses near your searches: news – only with the opt-in, at most once a month (lib/email/send.ts); the rest waits for next month. */
 export function addToWeekly(to: string, item: EmailItem) {
-  console.info("[email] weekly summary +", to, item.subject);
+  if (!sendEmailNow({ to, kind: "news", templateId: "newHouses", catalogId: item.id, subject: item.subject, text: item.text, url: item.url })) return;
   logDelivery({ channel: "emailWeekly", userId: to, text: item.subject });
 }

@@ -306,7 +306,7 @@ export const NEUTRAL_UNIT = "var(--adm-page-color)";
 export const CAPSULE_OF: Partial<Record<AdminPageKey, Readonly<Record<string, string>>>> = {
   analysis: { category: "place", origin: "place", hub: "place", tier: "host", depth: "host" },
   // Kanäle belongs to Content (its posts) – six hues at most per page.
-  marketing: { channels: "content", stairs: "countdown" },
+  marketing: { channels: "content", stairs: "countdown", motors: "countdown", email: "countdown", search: "countdown" },
 };
 
 /** Every page whose capsules repeat a hue or have more units than hues (CLAUDE.md "Jeder Farbton nur einmal pro Seite") – empty when fine. */

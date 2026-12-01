@@ -82,6 +82,8 @@ export const NOTIFY_CATALOG = {
   chatMessage: { trigger: "store › sendMessage", to: "crew", category: "messages", mandatory: false, email: "unreadAfter", push: true, inApp: true, path: "/messages" },
   houseNudge: { trigger: "lib/admin/actions › nudgeHouse (Admin › Houses › Nachfrage)", to: "account", category: "nearby", mandatory: false, email: "daily", push: true, inApp: false, path: "/explore" },
   newHouse: { trigger: "store › announceToSearches", to: "account", category: "nearby", mandatory: false, email: "weekly", push: true, inApp: true, path: "/explore" },
+  // "Tell me when one opens" from an empty search (CLAUDE.md "Explore-Suche ohne Treffer"): asked for, so push and email right away.
+  placeOpened: { trigger: "store › announceToSearches", to: "account", category: "nearby", mandatory: false, email: "instant", push: true, inApp: true, path: "/explore" },
   // One tip at the end of the onboarding about the account itself – in the app and the daily bundle, no push.
   profileTips: { trigger: "store › setOnboarding (guest done)", to: "account", category: "account", mandatory: false, email: "daily", push: false, inApp: true, path: "/settings/profile" },
   // ── Applications, waitlist ──
@@ -90,6 +92,7 @@ export const NOTIFY_CATALOG = {
   applicationDeclined: account("lib/admin/actions › decide (no)", "applicant", "/apply"),
   applicationQuestion: account("lib/admin/actions › decide (maybe)", "applicant", "/apply"),
   waitlistConfirm: account("lib/waitlistSignup › joinWaitlist", "waitlist", "/"),
+  searchConfirm: account("explore/NoHouseYet › TellMeSheet", "waitlist", "/explore"),
   waitlistOpen: account("lib/admin/actions › changePhase (live)", "waitlist", "/explore", { inApp: true }),
   // ── Safety ──
   reportReceived: account("store › reportContent, safety/ReportContentForm", "reporter", "/", { inApp: true }),
@@ -142,6 +145,10 @@ export const EVENT_OF: Record<NotifyEventKey, CatalogId> = {
   deadlinePayReminder: "paymentReminder",
   deadlinePayLastHours: "paymentReminder",
   hostRemindedGuest: "paymentReminder",
+  costNudge: "chatMessage",
+  restFailed: "paymentReminder",
+  restPaid: "paid",
+  checkoutRefund: "refund",
   paymentLapsed: "paymentLapsed",
   deadlineYourPaymentLapsed: "paymentLapsed",
   bookingConfirmed: "bookingConfirmed",
@@ -151,7 +158,7 @@ export const EVENT_OF: Record<NotifyEventKey, CatalogId> = {
   leftRefund: "refund",
   newMessage: "chatMessage",
   hostOpened: "newHouse",
-  searchOpened: "newHouse",
+  searchOpened: "placeOpened",
   reminderSavedSoon: "newHouse",
   doItAgain: "doItAgain",
   systemWelcome: "welcome",

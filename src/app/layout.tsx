@@ -10,6 +10,9 @@ import { AuthProvider } from "@/components/auth/AuthProvider";
 import { DevSwitcher } from "@/components/auth/DevSwitcher";
 import { InstallPromptProvider } from "@/components/InstallPrompt";
 import { NotifyBridge } from "@/components/notifications/NotifyBridge";
+import { SearchMailBridge } from "@/components/explore/SearchMailBridge";
+import { CheckoutBridge } from "@/components/checkout/CheckoutBridge";
+import { EmailBridge } from "@/components/notifications/EmailBridge";
 import { AppBadge } from "@/components/AppBadge";
 import { StandaloneWelcome } from "@/components/auth/StandaloneWelcome";
 import { CurrencyHint } from "@/components/layout/CurrencyHint";
@@ -101,6 +104,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               </InstallPromptProvider>
               <DevSwitcher />
               <NotifyBridge />
+              <EmailBridge />
+              <CheckoutBridge />
+              <SearchMailBridge />
               <AppBadge />
               <StandaloneWelcome />
               <CurrencyHint />

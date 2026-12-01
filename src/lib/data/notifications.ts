@@ -94,6 +94,12 @@ export type NotifyEventKey =
   // "Remind" by hand (once each)
   | "guestRemindedHost"
   | "hostRemindedGuest"
+  // A shared cost in the House chat: its maker reminds who still owes (CLAUDE.md "Payment-Karte als Status-Karte")
+  | "costNudge"
+  // The checkout (CLAUDE.md "Bezahlen im Stripe-Testmodus"): the start check's rest failed / was charged; a refund by the rules
+  | "restFailed"
+  | "restPaid"
+  | "checkoutRefund"
   // Moderation (Admin › Posteingang › Sicherheit): to the reporter, to the person reported
   | "reportActioned"
   | "reportUnfounded"
@@ -165,6 +171,10 @@ export const KEY_TYPE: Record<NotifyEventKey, NotificationType> = {
   deadlineYourPaymentLapsed: "payment_due",
   guestRemindedHost: "request_received",
   hostRemindedGuest: "payment_due",
+  costNudge: "payment_due",
+  restFailed: "payment_due",
+  restPaid: "payment_due",
+  checkoutRefund: "payment_due",
   reportActioned: "system",
   reportUnfounded: "system",
   accountWarning: "system",

@@ -90,6 +90,9 @@ export const ARC_STEPS: readonly ArcStep[] = [
   { id: "halftime", phase: "together", when: { at: "half", hour: 18 }, audience: GUESTS, channels: ["card", "area"], tab: "me", action: "write", visibility: "private", priority: 70 },
   // The high point (second half): a Pro host sets their own (then no proposal), everyone else votes on a proposal by theme (PEAK_IDEAS).
   { id: "peakPlan", phase: "together", when: { at: "half", hour: 10 }, audience: ["hostPro"], channels: ["card", "area"], tab: "plan", action: "write", visibility: "crew", priority: 75 },
+  // 28 days before the end (CLAUDE.md "Einstiege in Open a House" e): "Where next? Keep the crew together." – Open a House from this one, the
+  // crew picked in "Fill your House". Only Houses long enough to have it inside their stay.
+  { id: "nextHouse", phase: "together", when: { at: "day", day: -28, hour: 11, fromEnd: true }, audience: ALL, channels: ["card"], tab: "plan", action: "open", visibility: "crew", priority: 78 },
   { id: "peakVote", phase: "together", when: { at: "peak", hour: 10 }, audience: GUESTS, channels: ["card", "area"], tab: "plan", action: "vote", visibility: "crew", priority: 75 },
   // The last evening: the closing circle – three questions out loud (QuestionDeck "closing"), nothing saved; then, optional, a few written
   // words for the crew (Moments). A Pro host who leads it themselves (Stay.closingLed): no card.

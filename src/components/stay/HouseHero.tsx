@@ -1,5 +1,8 @@
 "use client";
 
+import { houseTypeOf, lifestyleOf, livingOf, offerOf, tagsOf } from "@/lib/houseModel";
+import { coverListing } from "@/lib/housePhotos";
+import { CardPrice } from "@/components/ui/PriceLine";
 import { PageFrame } from "@/components/PageFrame";
 
 import { FoundingBadge } from "@/components/ui/FoundingBadge";
@@ -143,7 +146,7 @@ export function HouseHero({ stay, host, crew, cta, secondary, actions, stage, sh
       style={stageMoodStyle(housePhotos(stay, host)[0])}
       media={
         <>
-          <HousePhotos photos={housePhotos(stay, host)} title={stay.title} />
+          <HousePhotos photos={housePhotos(stay, host)} title={stay.title} areaPhotos={new Set(Object.entries(stay.photoInfo ?? {}).filter(([, i]) => i.source === "area_library").map(([src]) => src))} coverCredit={(() => { const c = coverListing(stay); return c?.domain && c.link ? { domain: c.domain, link: c.link } : null; })()} />
           <span className="absolute right-2 top-2 z-10 flex">
             <SaveButton stay={stay} />
           </span>
@@ -169,6 +172,9 @@ export function HouseHero({ stay, host, crew, cta, secondary, actions, stage, sh
           ? t.rich("lineOpen", { dates: format.stayDatesLong(stay), place: placeShort, date: lineDate })
           : t.rich("line", { dates: format.stayDatesLong(stay), nights: format.nights(stayNights(stay)), place: placeShort, date: lineDate })}
       </p>
+      {/* The House model (CLAUDE.md "House-Modell für Nutzer"): Crew or Hosted · how long · which room, the lifestyle and tags, the price and
+          who's in – and for a Hosted House what the host offers. */}
+      <HouseModelSummary stay={stay} />
       <ul className="mt-4 flex flex-wrap gap-2 text-small font-medium">
         {languages.length > 0 && (
           <li className="ember-chip">
@@ -176,10 +182,6 @@ export function HouseHero({ stay, host, crew, cta, secondary, actions, stage, sh
             {languages.join(", ")}
           </li>
         )}
-        <li className="ember-chip">
-          <Home aria-hidden className="size-3.5" />
-          {stay.hostFeePerPerson ? tHero("stayAndHost") : tHero("stayIncluded")}
-        </li>
         {women && (
           <li className="ember-chip">
             <Venus aria-hidden className="size-3.5" />
@@ -599,4 +601,44 @@ function BookingBarHeight() {
     };
   }, []);
   return <span ref={probe} aria-hidden className="hidden" />;
+}
+/** "Crew House · 1 month · own room", the lifestyle and tags, the price per person and who's in; a Hosted House: "Host offers" under it. */
+function HouseModelSummary({ stay }: { stay: Stay }) {
+  const t = useTranslations("house.model");
+  const store = useStore();
+  const living = livingOf(stay);
+  const offer = offerOf(stay);
+  const tags = tagsOf(stay);
+  return (
+    <div data-house-model className="mt-4 flex flex-wrap gap-3">
+      <section aria-label={t("summaryLabel")} className="flex min-w-0 flex-col gap-1.5 rounded-2xl bg-(--surface) px-4 py-3">
+        <p className="text-body font-semibold text-ink">
+          {t(`type.${houseTypeOf(stay)}`)} · {t(`duration.${living.duration}`)} · {t(`room.${living.room}`)}
+        </p>
+        <p className="flex flex-wrap items-center gap-1.5 text-small text-ink">
+          <span className="rounded-full bg-ink/8 px-2 py-0.5 font-semibold">{t(`lifestyles.${lifestyleOf(stay)}.name`)}</span>
+          {tags.map((tag) => (
+            <span key={tag} className="text-muted">
+              #{tag}
+            </span>
+          ))}
+        </p>
+        <p className="flex items-baseline gap-1.5 text-small text-muted">
+          <CardPrice as="span" stay={stay} className="font-semibold text-ink" />
+          <span>· {t("inLine", { in: crewInOf(store, stay), total: stay.spotsTotal })}</span>
+        </p>
+      </section>
+      {offer && (
+        <section aria-label={t("hostOffersTitle")} data-host-offers className="flex min-w-0 max-w-80 flex-col gap-1.5 rounded-2xl bg-(--surface) px-4 py-3">
+          <p className="text-small text-muted">{t("hostOffersTitle")}</p>
+          <p className="text-body font-semibold text-ink">
+            {offer.emoji && <span aria-hidden>{offer.emoji} </span>}
+            {offer.text}
+          </p>
+          {offer.details && <p className="text-small text-ink">{offer.details}</p>}
+          <p className="text-small text-muted">{offer.included ? t("included") : t("extra")}</p>
+        </section>
+      )}
+    </div>
+  );
 }

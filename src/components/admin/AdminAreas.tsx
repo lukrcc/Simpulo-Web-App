@@ -1,5 +1,9 @@
 "use client";
-import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
+
+import { ROOM_TIERS } from "@/config/houses";
+import { useRoomFactors } from "@/lib/houses/useRoomFactors";
+import { RELEASES } from "@/config/releases";
+import { Switch } from "@/components/ui/Switch";import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
 import { AdminCapsuleView } from "./AdminCapsuleView";
 import { AdminButton, AdminDialogFooter, adminButtonStyles } from "./AdminButton";
 
@@ -44,6 +48,7 @@ import { findUser, useStore } from "@/lib/store";
 import { shortNameOf } from "@/lib/shortName";
 import type { ApplicationStatus, HostApplication, HostTier, PlatformPhase, Stay } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { inputStyles } from "@/components/ui/Input";
 import { compact, dec, eur as formatEur, monthYear, num, share } from "@/lib/i18n/adminFormat";
 import { Textarea } from "@/components/ui/Input";
 import { PrepareButton, PreparedList } from "./AdminHouses";
@@ -827,6 +832,18 @@ export function AdminPlatform({ facts = null }: { /** What only the server sees 
         />
         <p className="mt-3 text-small text-muted">{t("current", { phase: t(`phases.${phase}`) })}</p>
       </AdminSection>
+      {/* Freigaben (CLAUDE.md "Link-Vorschau für Unterkunfts-Links"): product features the admin switches on – each off by default. */}
+      <div data-focus-key="releases">
+        <AdminSection title={t("releases.title")}>
+          <Releases />
+        </AdminSection>
+      </div>
+      {/* Price per room by tier (CLAUDE.md "Preis pro Zimmer über Stufen"): the factor per tier – the shares always add up to the rent. */}
+      <div data-focus-key="roomFactors">
+        <AdminSection title={t("roomFactors.title")}>
+          <RoomFactors />
+        </AdminSection>
+      </div>
       <AdminSection title={t("values")}>
         <dl className="grid gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
@@ -945,9 +962,33 @@ function SystemOverview({ phase }: { phase: PlatformPhase }) {
     hideCategory: { label: ts("hideCategory"), value: num(examples.hideCategoryAtRealCount) },
     removeAll: { label: ts("removeAll"), value: num(examples.removeAllAtRealCount) },
     log: { label: t("logLink"), info: t("logLink"), value: num(log.length) },
+    releases: { label: t("releases.on"), value: `${num(RELEASES.filter((r) => inputs.admin.releases?.[r.id] ?? r.default).length)} / ${num(RELEASES.length)}` },
     today: { label: ts("today"), value: num(log.filter((e) => e.createdAt.startsWith(today)).length) },
   });
   return <TopicCards page="system" pool={pool} />;
+}
+
+/** The releases (config/releases.ts) as switches, each with its sentence; changes go to the log. */
+function Releases() {
+  const t = useTranslations("admin.platform.releases");
+  const data = useAdminData();
+  const actions = useAdminActions();
+  return (
+    <ul className="flex flex-col gap-3">
+      {RELEASES.map((r) => {
+        const on = data.releases?.[r.id] ?? r.default;
+        return (
+          <li key={r.id} className="flex items-start justify-between gap-6">
+            <span className="min-w-0">
+              <span className="block text-body font-semibold text-ink">{t(`items.${r.id}.name`)}</span>
+              <span className="block text-small text-muted">{t(`items.${r.id}.text`)}</span>
+            </span>
+            <Switch on={on} label={t(`items.${r.id}.name`)} onChange={(next) => actions.setRelease(r.id, t(`items.${r.id}.name`), next)} />
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 function Duties() {
@@ -1093,5 +1134,33 @@ function Tools() {
         })}
       </div>
     </>
+  );
+}
+
+/** Zimmer-Stufen: the factor per tier, typed in (0,30–2,00); a blur saves, into the log. */
+function RoomFactors() {
+  const t = useTranslations("admin.platform.roomFactors");
+  const factors = useRoomFactors();
+  const actions = useAdminActions();
+  return (
+    <div className="flex flex-wrap gap-4">
+      {ROOM_TIERS.map((tier) => (
+        <label key={tier} className="flex w-36 flex-col gap-1.5">
+          <span className="text-small text-(--adm-label)">{t(`tiers.${tier}`)}</span>
+          <input
+            key={factors[tier]}
+            inputMode="decimal"
+            defaultValue={String(factors[tier]).replace(".", ",")}
+            onBlur={(e) => {
+              const value = Math.round(Number(e.target.value.replace(",", ".")) * 100) / 100;
+              if (!Number.isFinite(value) || value < 0.3 || value > 2 || value === factors[tier]) return;
+              actions.setRoomFactor(tier, value, `${t(`tiers.${tier}`)} · ${String(value).replace(".", ",")}`);
+            }}
+            className={cn(inputStyles, "h-(--adm-capsule-h)")}
+          />
+        </label>
+      ))}
+      <p className="w-full text-small text-muted">{t("text")}</p>
+    </div>
   );
 }

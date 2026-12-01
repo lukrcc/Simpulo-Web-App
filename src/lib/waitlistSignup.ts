@@ -8,6 +8,7 @@ import { addWaitlistEntry } from "@/lib/admin/store";
 import { track } from "@/lib/analytics";
 import { notifyByEmail } from "@/lib/notify";
 import type { Vibe, WaitlistEntry } from "@/lib/types";
+import type { Lifestyle } from "@/config/house-model";
 
 export interface WaitlistPrefill {
   /** From an email field on the page (the landing) */
@@ -52,8 +53,8 @@ export const waitlistUnsubscribeHref = (token: string) => `/waitlist/unsubscribe
  * Take a sign-up in: only with the consent ("Email me when Houses open here"); saved through the adapter (lib/admin/store.ts – Firestore
  * later), then the confirmation email (mock: the Dev menu's log, its link clickable). TODO(email): sent by the backend with a signed token.
  */
-export function joinWaitlist(input: { email: string; where: string | null; category: Vibe | null; month: string | null; consent: true; userId?: string; source: string | null; referredBy: string | null; wantsToHost?: boolean }): WaitlistEntry {
-  const entry = addWaitlistEntry({ email: input.email.trim(), where: input.where, when: input.month, interests: input.category ? [input.category] : [], wantsToHost: Boolean(input.wantsToHost), source: input.source, referredBy: input.referredBy, consent: input.consent, ...(input.userId && { userId: input.userId }) });
+export function joinWaitlist(input: { email: string; where: string | null; category: Vibe | null; month: string | null; consent: true; userId?: string; source: string | null; referredBy: string | null; wantsToHost?: boolean; lifestyle?: Lifestyle }): WaitlistEntry {
+  const entry = addWaitlistEntry({ email: input.email.trim(), where: input.where, when: input.month, interests: input.category ? [input.category] : [], wantsToHost: Boolean(input.wantsToHost), source: input.source, referredBy: input.referredBy, consent: input.consent, ...(input.userId && { userId: input.userId }), ...(input.lifestyle && { lifestyle: input.lifestyle }) });
   if (entry.confirmedAt === null) {
     notifyByEmail(entry.userId ?? entry.email, "waitlistConfirm", { url: waitlistConfirmHref(entry.token!) });
   }

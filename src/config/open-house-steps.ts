@@ -7,7 +7,7 @@ export const OPEN_HOUSE_PARTS = ["idea", "place", "crew"] as const;
 export type OpenHousePart = (typeof OPEN_HOUSE_PARTS)[number];
 
 export interface OpenHouseStep {
-  id: "vibe" | "place" | "placeSave" | "where" | "when" | "kind" | "crew" | "price" | "depth" | "cover" | "ready";
+  id: "vibe" | "place" | "placeSave" | "houseType" | "where" | "when" | "kind" | "crew" | "price" | "depth" | "cover" | "ready";
   part: OpenHousePart;
   /** Key under create.questions */
   title: string;
@@ -21,6 +21,8 @@ export const OPEN_HOUSE_STEPS: readonly OpenHouseStep[] = [
   { id: "vibe", part: "idea", title: "vibe", required: true, component: "VibeStep" },
   { id: "place", part: "idea", title: "place", required: true, component: "PlaceStep", when: "notOwn" },
   { id: "placeSave", part: "idea", title: "placeSave", required: true, component: "PlaceSaveStep", when: "set" },
+  // The House model (CLAUDE.md "House-Modell für Nutzer"): "Just live together" (Crew House) or "I offer something" (Hosted House).
+  { id: "houseType", part: "idea", title: "houseType", required: true, component: "HouseTypeStep" },
   { id: "where", part: "place", title: "whereOnly", required: true, component: "WhereStep (where)" },
   { id: "when", part: "place", title: "when", required: true, component: "WhereStep (when)" },
   { id: "kind", part: "place", title: "kind", required: true, component: "KindStep", when: "notOwn" },

@@ -18,6 +18,7 @@ import { findUser, getCrew, useStore } from "@/lib/store";
 import type { Stay } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useSaveSearch } from "./NotifySheet";
+import { PlaceWaiting } from "./PlaceWaiting";
 import { useMonthName } from "./SearchFields";
 
 const placeNameOf = (draft: SearchDraft) => draft.place?.name.split(",")[0].trim();
@@ -37,7 +38,13 @@ function SavedLine({ className }: { className?: string }) {
  * search" (hear first when one opens); below it what's closest. Also Explore before the launch, there without anything nearby. `title`: the
  * heading when it isn't a place or month that found nothing (filters alone); `onClear` adds "Clear filters".
  */
-export function NoHouseYet({ draft, stays = [], title: own, onClear }: { draft: SearchDraft; /** Houses to suggest from */ stays?: readonly Stay[]; title?: string; onClear?: () => void }) {
+export function NoHouseYet(props: { draft: SearchDraft; /** Houses to suggest from */ stays?: readonly Stay[]; title?: string; onClear?: () => void }) {
+  // A place found nothing: it's waiting for its first crew – three ways on (CLAUDE.md "Explore-Suche ohne Treffer").
+  return props.draft.place ? <PlaceWaiting draft={props.draft} stays={props.stays ?? []} onClear={props.onClear} /> : <NoHouseYetPlain {...props} />;
+}
+
+/** Filters or a month alone found nothing: the two ways on and what's closest. */
+function NoHouseYetPlain({ draft, stays = [], title: own, onClear }: { draft: SearchDraft; stays?: readonly Stay[]; title?: string; onClear?: () => void }) {
   const t = useTranslations("explore.search");
   const store = useStore();
   const monthName = useMonthName();

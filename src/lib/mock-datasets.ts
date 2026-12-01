@@ -1,6 +1,7 @@
 // The mock data per platform phase (Dev menu "Phase", config/platform.ts): deterministic sets, so every stage of the app can be seen with
 // the same Houses every time. Lives in the data layer: a real backend simply returns what exists, and the UI reacts to the
 // counts, never to the state's name. Theme shelves: lower their thresholds in src/config/explore.ts to see them.
+import { withMockListing } from "./mock-listings";
 import type { AppData } from "./data/adapter";
 import type { PlatformPhase } from "./types";
 import { joinRequests, stays as mockStays, threads, users as mockUsers, type JoinRequest, type Stay } from "./mock";
@@ -8,6 +9,8 @@ import { mockAccommodationType } from "./mock-accommodation";
 import { mockDepth } from "./mock-depth";
 import { mockUserAudience } from "./mock-audiences";
 import { MOCK_FOUNDING_HOST_IDS, mockAudienceSize, mockRunsAsPro } from "./mock-admin";
+import type { Lifestyle } from "@/config/house-model";
+import { MOCK_IMAGE_LIBRARY } from "./mock-imageLibrary";
 
 /** The founding hosts the admin said "Yes" to (mock-admin.ts) – in every phase, like their accounts. */
 const users = mockUsers.map((u) => ({
@@ -21,6 +24,48 @@ const users = mockUsers.map((u) => ({
   ...(u.socials ? { socials: u.socials.filter((link, i, all) => all.findIndex((other) => other.value.replace(/^@/, "").toLowerCase() === link.value.replace(/^@/, "").toLowerCase()) === i).slice(0, 3) } : {}),
 }));
 
+/** What a host with a host fee offers, by theme (mock text, English – it is the host's own words). */
+const OFFER_OF_VIBE: Partial<Record<Stay["vibe"], string>> = {
+  fitness: "daily training sessions",
+  "surf-water": "daily surf lessons",
+  wellness: "morning yoga and breathwork",
+  founder: "weekly founder coaching",
+  creator: "filming days with the creator",
+  "remote-work": "focus sprints and accountability",
+  adventure: "guided trips on weekends",
+  culture: "local tours and cooking classes",
+};
+/** The offer's emoji and one line "What's included" (CLAUDE.md "Move-in-Blatt"), from its words – mock text, the host's own words. */
+function offerExtras(text: string): { emoji: string; details: string } {
+  const t = text.toLowerCase();
+  if (t.includes("surf")) return { emoji: "🏄", details: "2 hours every morning, boards and wetsuits included" };
+  if (t.includes("yoga") || t.includes("breath") || t.includes("meditation")) return { emoji: "🧘", details: "Every morning at 7, mats and teas provided" };
+  if (t.includes("muay")) return { emoji: "🥊", details: "Two sessions a day at a local camp, gloves included" };
+  if (t.includes("creator") || t.includes("filming")) return { emoji: "🎥", details: "Two filming days a week, gear to borrow" };
+  if (t.includes("founder")) return { emoji: "🚀", details: "One 1:1 a week and a Friday demo night" };
+  if (t.includes("gym") || t.includes("training") || t.includes("strength")) return { emoji: "💪", details: "Coached sessions 5 days a week, gym pass included" };
+  if (t.includes("focus") || t.includes("sprint")) return { emoji: "💻", details: "Daily focus blocks and a weekly check-in" };
+  if (t.includes("tour") || t.includes("cooking")) return { emoji: "🍳", details: "Two tours and one cooking class a week" };
+  if (t.includes("trip")) return { emoji: "🥾", details: "A guided trip every weekend, transport included" };
+  return { emoji: "✨", details: "Planned together with the crew" };
+}
+
+/** Realistic free tags by theme. */
+const TAGS_OF_VIBE: Partial<Record<Stay["vibe"], string[]>> = {
+  fitness: ["Fitness", "Running"],
+  "surf-water": ["Surf", "Diving"],
+  "remote-work": ["Remote team", "Coding"],
+  founder: ["Startup", "Crypto"],
+  creator: ["Creator", "Vlogging"],
+  wellness: ["Yoga", "Meditation"],
+  adventure: ["Hiking", "Diving"],
+  culture: ["Writing", "Food"],
+  party: ["Nightlife", "Music"],
+  social: ["Dinners", "Board games"],
+  holiday: ["Beach", "Travel"],
+  students: ["Study", "Languages"],
+};
+
 /** Every mock House with its kind of place (mock-accommodation.ts); founding copies keep their base House's. */
 const stays: Stay[] = mockStays
   .map((s) => ({
@@ -30,85 +75,180 @@ const stays: Stay[] = mockStays
     ...(!s.hostFeePerPerson && mockRunsAsPro(s.hostId) ? { hostFeePerPerson: Math.max(10, Math.round(((s.pricePerPerson ?? s.budgetPerPerson?.min ?? 400) * 0.15) / 10) * 10) } : {}),
   }))
   // The social depth (mock-depth.ts) – after the host fees, which lean Deep.
-  .map((s) => ({ ...s, depth: s.depth ?? mockDepth(s) }));
+  .map((s) => ({ ...s, depth: s.depth ?? mockDepth(s) }))
+  // The House model (CLAUDE.md "House-Modell für Nutzer"): a House with a host fee says what its host offers; tags from its theme.
+  .map((s) => ({
+    ...s,
+    ...(s.hostFeePerPerson && !s.offer ? { offer: { text: OFFER_OF_VIBE[s.vibe] ?? "a daily programme", included: false, ...offerExtras(OFFER_OF_VIBE[s.vibe] ?? "") } } : {}),
+    tags: s.tags ?? TAGS_OF_VIBE[s.vibe]?.slice(0, 2),
+  }));
 
 const published = stays.filter((s) => s.status === "published");
 
-/** Beta: Bangkok and Lisbon, the founding hosts' first Houses. */
-const LAUNCH_HOUSES: readonly (readonly [baseId: string, city: "Bangkok" | "Lisbon"])[] = [
-  ["s6", "Bangkok"],
-  ["s3", "Lisbon"],
-  ["x2", "Bangkok"],
-  ["s21", "Lisbon"],
-  ["s22", "Bangkok"],
-  ["x6", "Lisbon"],
-  ["s26", "Bangkok"],
-  ["s20", "Lisbon"],
-  ["s16", "Bangkok"],
-  ["x19", "Lisbon"],
-  ["s27", "Lisbon"],
-  ["x47", "Lisbon"],
+/**
+ * The launch mix (CLAUDE.md "House-Modell für Nutzer", Admin › Launch › Launch-Ziel): 60 Houses moving in over three months (March–May
+ * 2027) – by place Canggu 30 · Ubud/Uluwatu 15 · Bangkok/Chiang Mai 10 · others 5; ~50 Crew Houses and 10 Hosted Houses (surf lessons in
+ * Uluwatu, yoga in Ubud, Muay Thai in Bangkok, a creator with their community …); lifestyles Focus 15 · Active 12 · Social 12 · Build 12 ·
+ * Calm 9; mostly one month (some three weeks, two short trips as examples only), crews of 4–6 with an own room, 1–5 in. Photos and hosts
+ * borrowed from the live Houses of the same theme. The same every time.
+ */
+const LAUNCH_COUNT = 60;
+type LaunchCity = { city: string; region: string; country: string; area?: string; lat: number; lng: number; price: [number, number] };
+const BALI = (area: string, lat: number, lng: number, price: [number, number]): LaunchCity => ({ city: area, region: "Bali, Indonesia", country: "Indonesia", area, lat, lng, price });
+const LAUNCH_CITIES: readonly (readonly [LaunchCity, number])[] = [
+  [BALI("Canggu", -8.65, 115.14, [600, 800]), 30],
+  [BALI("Ubud", -8.51, 115.26, [550, 720]), 8],
+  [BALI("Uluwatu", -8.83, 115.09, [580, 760]), 7],
+  [{ city: "Bangkok", region: "Thailand", country: "Thailand", lat: 13.75, lng: 100.5, price: [450, 650] }, 6],
+  [{ city: "Chiang Mai", region: "Thailand", country: "Thailand", lat: 18.79, lng: 98.98, price: [420, 560] }, 4],
+  [{ city: "Lisbon", region: "Portugal", country: "Portugal", lat: 38.72, lng: -9.14, price: [700, 900] }, 2],
+  [{ city: "Nha Trang", region: "Vietnam", country: "Vietnam", lat: 12.24, lng: 109.2, price: [450, 600] }, 1],
+  [{ city: "Koh Phangan", region: "Thailand", country: "Thailand", lat: 9.73, lng: 100.0, price: [500, 650] }, 1],
+  [{ city: "Mexico City", region: "Mexico", country: "Mexico", lat: 19.43, lng: -99.13, price: [600, 800] }, 1],
 ];
-/** Three more rounds of Houses from the list, so there are 15: they lead with another photo. */
-const LAUNCH_SECOND_ROUND = ["s6", "s22", "s21"];
-const LAUNCH_SIZE = 15;
-/** Crew stands, in turn: guests besides the host, and spots still open. From "Just opened" to "1 spot left". */
-const CREW_STANDS: readonly (readonly [guests: number, open: number])[] = [
-  [0, 4],
-  [1, 3],
-  [2, 2],
-  [3, 1],
-  [0, 3],
-  [2, 3],
-  [4, 1],
+/** The Hosted Houses: where (an index into the city list's order), lifestyle, what's offered, in the price or extra. */
+const LAUNCH_HOSTED: readonly { city: string; lifestyle: Lifestyle; offer: string; included: boolean; tags: string[] }[] = [
+  { city: "Uluwatu", lifestyle: "active", offer: "daily surf lessons", included: true, tags: ["Surf"] },
+  { city: "Uluwatu", lifestyle: "active", offer: "surf coaching with video review", included: false, tags: ["Surf", "Vlogging"] },
+  { city: "Ubud", lifestyle: "calm", offer: "morning yoga every day", included: true, tags: ["Yoga"] },
+  { city: "Ubud", lifestyle: "calm", offer: "breathwork and coaching", included: false, tags: ["Yoga", "Meditation"] },
+  { city: "Bangkok", lifestyle: "active", offer: "Muay Thai training twice a day", included: true, tags: ["Muay Thai", "Fitness"] },
+  { city: "Canggu", lifestyle: "build", offer: "time with the creator and filming days", included: false, tags: ["Creator", "Vlogging"] },
+  { city: "Canggu", lifestyle: "build", offer: "weekly founder coaching", included: false, tags: ["Startup"] },
+  { city: "Canggu", lifestyle: "active", offer: "gym and strength coaching", included: true, tags: ["Fitness"] },
+  { city: "Canggu", lifestyle: "focus", offer: "focus sprints with a coach", included: true, tags: ["Remote team"] },
+  { city: "Chiang Mai", lifestyle: "calm", offer: "meditation retreat days", included: true, tags: ["Meditation"] },
 ];
+const LIFESTYLE_COUNTS: Readonly<Record<Lifestyle, number>> = { focus: 15, active: 12, social: 12, build: 12, calm: 9 };
+const VIBE_OF_LIFESTYLE: Readonly<Record<Lifestyle, readonly Stay["vibe"][]>> = { focus: ["remote-work"], active: ["surf-water", "fitness"], social: ["social"], build: ["founder", "creator"], calm: ["wellness"] };
+const TAGS_OF_LIFESTYLE: Readonly<Record<Lifestyle, readonly string[][]>> = {
+  focus: [["Remote team"], ["Coding"], ["Writing"], ["Remote team", "Coding"], []],
+  active: [["Surf"], ["Fitness"], ["Surf", "Fitness"], ["Diving"]],
+  social: [["Dinners"], [], ["Nightlife"], ["Board games"]],
+  build: [["Startup"], ["Crypto"], ["Creator", "Vlogging"], ["Startup", "Crypto"], ["Vlogging"]],
+  calm: [["Yoga"], ["Meditation"], []],
+};
+const TITLES: Readonly<Record<Lifestyle, readonly string[]>> = {
+  focus: ["Deep Work Villa", "Remote Team House", "Quiet Focus House", "Writers' Villa", "Code & Coffee House"],
+  active: ["Surf & Gym House", "Active Villa", "Morning Surf House", "Trail & Train House"],
+  social: ["Sunset Crew House", "Dinner Club Villa", "Social Villa", "Long Table House"],
+  build: ["Builders House", "Creator Villa", "Startup House", "Crypto Builders Villa", "Content House"],
+  calm: ["Slow Living House", "Garden Villa", "Wellbeing House"],
+};
+/** The host's short line on the card, by lifestyle (mock, English). */
+const NOTES: Readonly<Record<Lifestyle, readonly string[]>> = {
+  focus: ["Quiet mornings, shared dinners", "Fast wifi, a desk in every room", "Deep work till four, then the beach"],
+  active: ["Surf at sunrise, gym after", "Training every morning, rest days together", "Out by seven, back for dinner"],
+  social: ["Big table, long dinners", "Sunsets together, weekends out", "Friends first, plans later"],
+  build: ["Ship something this month", "Film by day, edit by night", "Builders, not talkers"],
+  calm: ["Slow mornings, early nights", "Garden, yoga, no rush", "A quiet house for a reset"],
+};
+
+/** Crew stands in turn: (people in besides the host, size of the crew incl. the host). */
+const LAUNCH_CREWS: readonly (readonly [inBesidesHost: number, total: number])[] = [
+  [0, 4], [2, 5], [1, 4], [3, 6], [1, 5], [4, 5], [2, 4], [0, 6], [3, 5], [1, 6], [2, 6], [3, 4],
+];
+
+const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const FIRST_START = Date.UTC(2027, 2, 2);
 const LAST_START = Date.UTC(2027, 4, 24);
 const DAY_MS = 86_400_000;
-const MAX_NIGHTS = 14;
+const pick = <T,>(list: readonly T[], n: number) => list[((n % list.length) + list.length) % list.length];
 
-const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-
-/** Houses with their dates in March–May 2027 and crews of their own: the same every time. */
 function betaData(): AppData {
-  const list = [...LAUNCH_HOUSES.map(([id, city]) => ({ id, city, round: 1 })), ...LAUNCH_SECOND_ROUND.map((id) => ({ id, city: LAUNCH_HOUSES.find((h) => h[0] === id)![1], round: 2 }))];
   const people = users.filter((u) => u.photos.length > 0);
   const requests: JoinRequest[] = [];
-  const houses = list.slice(0, LAUNCH_SIZE).map(({ id, city, round }, i): Stay => {
-    const base = published.find((s) => s.id === id)!;
-    const [guests, open] = CREW_STANDS[i % CREW_STANDS.length];
-    const start = FIRST_START + Math.round(((LAST_START - FIRST_START) * i) / (LAUNCH_SIZE - 1) / DAY_MS) * DAY_MS;
-    const nights = Math.min(MAX_NIGHTS, Math.max(3, Math.round((Date.parse(base.endDate) - Date.parse(base.startDate)) / DAY_MS) || 7));
-    // Own ids (f-…): in the beta they sit beside the example Houses, which keep the live ids.
-    const houseId = round === 1 ? `f-${base.id}` : `f-${base.id}-r2`;
-    const crew = people.filter((u) => u.id !== base.hostId);
-    for (let g = 0; g < guests; g++) {
-      requests.push({ id: `beta-${houseId}-${g}`, stayId: houseId, userId: crew[(i * 7 + g * 3) % crew.length].id, message: "", status: "accepted", createdAt: "2026-10-20T12:00:00Z" });
-    }
+  // The places in order (Canggu first), then the lifestyles spread evenly over them; the Hosted Houses take their places first.
+  const places = LAUNCH_CITIES.flatMap(([c, n]) => Array.from({ length: n }, () => c));
+  const hostedAt = new Map<number, (typeof LAUNCH_HOSTED)[number]>();
+  for (const h of LAUNCH_HOSTED) {
+    const at = places.findIndex((c, i) => c.city === h.city && !hostedAt.has(i) && i % 3 === hostedAt.size % 3);
+    hostedAt.set(at >= 0 ? at : places.findIndex((c, i) => c.city === h.city && !hostedAt.has(i)), h);
+  }
+  const left = { ...LIFESTYLE_COUNTS };
+  for (const h of hostedAt.values()) left[h.lifestyle] -= 1;
+  const crewOrder = (Object.keys(left) as Lifestyle[]).flatMap((l) => Array.from({ length: left[l] }, (_, k) => ({ l, k })));
+  // Interleave: every lifestyle spread across the cities, not in blocks.
+  crewOrder.sort((a, b) => a.k / LIFESTYLE_COUNTS[a.l] - b.k / LIFESTYLE_COUNTS[b.l]);
+  let next = 0;
+  const houses = places.slice(0, LAUNCH_COUNT).map((place, i): Stay => {
+    const hosted = hostedAt.get(i);
+    const lifestyle: Lifestyle = hosted?.lifestyle ?? crewOrder[next++].l;
+    const vibe = pick(VIBE_OF_LIFESTYLE[lifestyle], i);
+    // Photos from a House of the same country and theme, else the same country, else the same theme – so the place looks like itself.
+    const withPhotos = published.filter((s) => (s.photos?.length ?? 0) > 0);
+    const sameCountry = withPhotos.filter((s) => s.region.includes(place.country) || s.location?.country === place.country);
+    const bases = [sameCountry.filter((s) => s.vibe === vibe), sameCountry, withPhotos.filter((s) => s.vibe === vibe)].find((list) => list.length > 0) ?? withPhotos;
+    const base = pick(bases, i * 7);
+    const host = pick(people, i * 5 + 3);
+    const [guests, total] = pick(LAUNCH_CREWS, i);
+    const start = FIRST_START + Math.round(((LAST_START - FIRST_START) * i) / (LAUNCH_COUNT - 1) / DAY_MS) * DAY_MS;
+    // Mostly a month; every sixth three weeks; two short trips as examples (not up front).
+    const short = i === 41 || i === 53;
+    const nights = short ? 3 : i % 6 === 5 ? 21 : 30;
+    const [lo, hi] = place.price;
+    const basePrice = Math.round((lo + ((hi - lo) * ((i * 37) % 100)) / 100) / 10) * 10;
+    const price = short ? Math.round((basePrice / 30) * nights * 1.4 / 10) * 10 : nights === 21 ? Math.round((basePrice * 0.75) / 10) * 10 : basePrice;
+    const id = `f-l${String(i + 1).padStart(2, "0")}`;
+    const title = `${hosted ? hostedTitle(hosted) : pick(TITLES[lifestyle], i)} ${place.city}`;
+    const crew = people.filter((u) => u.id !== host.id);
+    for (let g = 0; g < guests; g++) requests.push({ id: `beta-${id}-${g}`, stayId: id, userId: crew[(i * 7 + g * 3) % crew.length].id, message: "", status: "accepted", createdAt: "2026-10-20T12:00:00Z" });
     const photos = base.photos ?? [];
+    const ownPhotos = i % 2 ? [...photos.slice(1), ...photos.slice(0, 1)] : photos;
+    const libraryHere = MOCK_IMAGE_LIBRARY.filter((img) => img.place === place.city);
+    const area = i % 3 === 1 && libraryHere.length ? pick(libraryHere, i) : null;
     return {
       ...base,
-      id: houseId,
-      slug: round === 1 ? `${base.slug}-founding` : `${base.slug}-spring`,
+      id,
+      slug: `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-${id}`,
+      hostId: host.id,
       isFounding: true,
-      title: round === 1 ? base.title : `${base.title} II`,
-      city,
-      region: city === "Bangkok" ? "Thailand" : "Portugal",
-      location: { city, country: city === "Bangkok" ? "Thailand" : "Portugal" },
+      isExample: undefined,
+      title,
+      shortName: undefined,
+      vibe,
+      customVibe: undefined,
+      hostNote: pick(NOTES[lifestyle], i),
+      city: place.city,
+      region: place.region,
+      location: { city: place.area ? "Bali" : place.city, country: place.country, ...(place.area && { area: place.area }) },
+      lat: place.lat,
+      lng: place.lng,
       startDate: isoDay(start),
       endDate: isoDay(start + nights * DAY_MS),
+      datesOpen: false,
       spotsFilled: guests + 1,
-      spotsTotal: guests + 1 + open,
+      spotsTotal: total,
       spotsInvited: undefined,
       spotsReserved: undefined,
       paymentDueAt: undefined,
+      allPaidAt: undefined,
       acceptingRequests: true,
-      accommodationStatus: "open",
-      pricePerPerson: base.pricePerPerson,
-      photos: round === 1 ? photos : [...photos.slice(1), ...photos.slice(0, 1)],
+      accommodationStatus: "locked",
+      currency: "EUR",
+      pricePerPerson: price,
+      budgetPerPerson: undefined,
+      totalPrice: price * total,
+      hostFeePerPerson: hosted && !hosted.included ? 150 + ((i * 11) % 4) * 50 : undefined,
+      houseType: hosted ? "hosted" : "crew",
+      offer: hosted ? { text: hosted.offer, included: hosted.included, ...offerExtras(hosted.offer) } : undefined,
+      lifestyle,
+      tags: hosted?.tags ?? pick(TAGS_OF_LIFESTYLE[lifestyle], i),
+      livingForm: { duration: short ? "short" : nights === 21 ? "threeWeeks" : "month", room: "own" },
+      rooms: undefined,
+      placeId: undefined,
+      // Bildquellen (CLAUDE.md "Bildquellen für Houses"): every third House in a library place has no photos of its own yet – an area photo
+      // from the library is its cover, labelled "Area photo"; the others show their own photos.
+      ...(area
+        ? { photos: [area.src, ...ownPhotos.slice(1)], photoInfo: { [area.src]: { source: "area_library" as const, libraryId: area.id, license: area.license, credit: area.photographer } } }
+        : { photos: ownPhotos }),
     };
   });
-  return { stays: houses, users, joinRequests: requests, threads: [] };
+  return { stays: houses.map(withMockListing), users, joinRequests: requests, threads: [] };
+}
+
+function hostedTitle(h: (typeof LAUNCH_HOSTED)[number]): string {
+  return h.offer.includes("surf") ? "Surf House" : h.offer.includes("yoga") ? "Yoga House" : h.offer.includes("Muay") ? "Muay Thai House" : h.offer.includes("creator") ? "Creator House" : h.offer.includes("founder") ? "Founder House" : h.offer.includes("gym") ? "Strength House" : h.offer.includes("focus") ? "Focus Sprint House" : h.offer.includes("meditation") ? "Meditation House" : "Breathwork House";
 }
 
 /**
@@ -126,8 +266,8 @@ function exampleData(): AppData {
 }
 
 /**
- * The mock data for a phase. Live: the full data (~100 Houses). Pre-launch: the same Houses, all as examples. Beta: the examples and the 15
- * founding Houses (Bangkok and Lisbon, real hosts and crews, `isFounding`). What of it shows: getVisibleHouses (lib/data).
+ * The mock data for a phase. Live: the full data (~100 Houses). Pre-launch: the same Houses, all as examples. Beta: the examples and the 60
+ * launch Houses (the launch mix – Canggu, Ubud, Uluwatu, Bangkok, Chiang Mai …, real hosts and crews, `isFounding`). What of it shows: getVisibleHouses (lib/data).
  */
 export function getMockDataset(phase: PlatformPhase): AppData {
   if (phase === "live") return { stays, users, joinRequests, threads };

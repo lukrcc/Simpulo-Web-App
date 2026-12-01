@@ -36,6 +36,8 @@ export type ChatRow =
 export const dayOf = (iso: string) => iso.slice(0, 10);
 
 const isLine = (message: Message) => {
+  // Simpulo's own action cards (the Rent card) are cards, not lines.
+  if (message.card) return false;
   const type = messageType(message);
   return type === "system" || message.senderId === "system";
 };

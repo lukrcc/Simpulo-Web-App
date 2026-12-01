@@ -1,11 +1,13 @@
 // Admin › Launch: the cockpit's numbers – from Marketing › Akquise (contacts, DMs, calls, onboarding, referrals, launch checks), Content (the
 // posts) and the launch's own lists (phases, events, expenses). Pure, no clock.
-import { LAUNCH_BUDGET, LAUNCH_CHECKPOINTS, LAUNCH_KIND_GROUPS, LAUNCH_OCCUPIED_TARGET, LAUNCH_ONLINE_TARGET, LAUNCH_PHASES, LAUNCH_PLACE_GROUPS, LAUNCH_TARGETS, LAUNCH_WAVES, MACHINE_CONDITION, PROFILE_CHECKS, WAVE_LOW_SHARE, type LaunchCheckpointId, type LaunchKindGroup, type LaunchPhaseDef, type LaunchPlaceGroup } from "@/config/launch-cockpit";
+import { PRELAUNCH_BEHIND, PRELAUNCH_LIFESTYLES, PRELAUNCH_PHASE, PRELAUNCH_WEEKS, LAUNCH_BUDGET, LAUNCH_CHECKPOINTS, LAUNCH_KIND_GROUPS, LAUNCH_OCCUPIED_TARGET, LAUNCH_ONLINE_TARGET, LAUNCH_PHASES, LAUNCH_PLACE_GROUPS, LAUNCH_TARGETS, LAUNCH_WAVES, MACHINE_CONDITION, PROFILE_CHECKS, WAVE_LOW_SHARE, type LaunchCheckpointId, type LaunchKindGroup, type LaunchPhaseDef, type LaunchPlaceGroup } from "@/config/launch-cockpit";
 import { STUCK_STEPS, callsBetween, isCommitted, isFounding, onboardingOf, type AcquisitionContact, type OnboardingPath, type StuckStep } from "@/lib/acquisition";
 import { isoAdd, mondayOf } from "@/lib/contentPlan";
 import type { AdminData, ContentPiece } from "@/lib/data/adapter";
 import { channelAccountsOf } from "@/lib/channels";
 import type { JoinRequest, LivedWith, Payment, Stay, User } from "@/lib/mock";
+import { LIFESTYLES, type Lifestyle } from "@/config/house-model";
+import { houseTypeOf, lifestyleOf } from "@/lib/houseModel";
 
 const DAY = 86_400_000;
 const ms = (d: string) => Date.parse(`${d}T00:00:00Z`);
@@ -161,8 +163,8 @@ export function placeGroupOf(stay: Stay): LaunchPlaceGroup {
   const names = [stay.city, stay.location?.city, stay.location?.area].filter(Boolean).map((x) => String(x).toLowerCase());
   return LAUNCH_PLACE_GROUPS.find((g) => g.cities.some((c) => names.includes(c.toLowerCase())))?.id ?? "other";
 }
-/** Crew House (no host fee) or Hosted House (a host fee). */
-export const kindGroupOf = (stay: Stay): LaunchKindGroup => ((stay.hostFeePerPerson ?? 0) > 0 ? "hosted" : "crew");
+/** Crew House or Hosted House – the House model (lib/houseModel.ts houseTypeOf). */
+export const kindGroupOf = (stay: Stay): LaunchKindGroup => houseTypeOf(stay);
 
 /** The launch goal's actual values: online, by place, by kind, the share with the host and at least one more person. */
 export function launchGoal(stays: readonly Stay[], today: string) {
@@ -255,3 +257,50 @@ export function launchCheckpoints(args: {
 
 /** From the launch phase on (launch or machine), the overview shows "Houses online" instead of "Founding Hosts". */
 export const isLaunched = (phase: Pick<LaunchPhase, "id">) => phase.id === "launch" || phase.id === "machine";
+
+// ── Pre-Launch: the 8 weeks of collecting the launch Houses (CLAUDE.md "Admin › Launch › Pre-Launch") ───────────────────────────
+
+/** The lifestyle targets with their edits (launchTargets.lifestyles). */
+export const prelaunchLifestyleTargets = (data: Pick<AdminData, "launchTargets">): Record<Lifestyle, number> =>
+  Object.fromEntries(LIFESTYLES.map((l) => [l, data.launchTargets?.lifestyles?.[l] ?? PRELAUNCH_LIFESTYLES[l]])) as Record<Lifestyle, number>;
+
+/**
+ * Where the collecting stands: the week (1–8 inside the phase "Bali-Akquise", 0 before it, 8 after), the Houses online against the target
+ * and its linear plan (target ÷ 8 a week), Crew/Hosted, lifestyles (flagged when more than 30 % behind their share of the week), places,
+ * and per week the new Houses (by creation), Crew/Hosted, DMs, calls, events.
+ */
+export function prelaunchState(x: LaunchInputs) {
+  const phases = launchPhasesOf(x.data);
+  const phase = phases.find((p) => p.id === PRELAUNCH_PHASE)!;
+  const from = phase.from;
+  const elapsed = Math.floor((ms(x.today) - ms(from)) / DAY);
+  const week = elapsed < 0 ? 0 : Math.min(PRELAUNCH_WEEKS, Math.floor(elapsed / 7) + 1);
+  const targets = launchTargetsOf(x.data);
+  const goal = launchGoal(x.stays, x.today);
+  const plan = (targets.online / PRELAUNCH_WEEKS) * week;
+  const online = onlineHouses(x.stays, x.today);
+  const lifeTargets = prelaunchLifestyleTargets(x.data);
+  const lifestyles = LIFESTYLES.map((l) => {
+    const actual = online.filter((s) => lifestyleOf(s) === l).length;
+    const due = (lifeTargets[l] / PRELAUNCH_WEEKS) * week;
+    return { id: l, actual, target: lifeTargets[l], behind: week > 0 && due > 0 && actual < due * (1 - PRELAUNCH_BEHIND) };
+  });
+  const real = x.stays.filter((s) => !s.isExample && s.status !== "draft" && s.status !== "draft_unclaimed");
+  const weeks = Array.from({ length: PRELAUNCH_WEEKS }, (_, i) => {
+    const start = isoAdd(from, i * 7);
+    const end = isoAdd(start, 6);
+    const created = real.filter((s) => s.createdAt.slice(0, 10) >= start && s.createdAt.slice(0, 10) <= end);
+    return {
+      no: i + 1,
+      start,
+      end,
+      houses: created.length,
+      crew: created.filter((s) => houseTypeOf(s) === "crew").length,
+      hosted: created.filter((s) => houseTypeOf(s) === "hosted").length,
+      dms: Object.entries(x.data.acquisitionDms ?? {}).filter(([d]) => d >= start && d <= end).reduce((n, [, c]) => n + c, 0),
+      calls: callsBetween(x.contacts, start, end),
+      events: (x.data.launchEvents ?? []).filter((e) => e.date >= start && e.date <= end).length,
+    };
+  });
+  return { week, from, to: phase.to, online: goal.online, target: targets.online, plan, behind: week > 0 && goal.online < plan, kinds: goal.kinds, kindTargets: targets.kinds, places: goal.places, placeTargets: targets.places, lifestyles, weeks };
+}

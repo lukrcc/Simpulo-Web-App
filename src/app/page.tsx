@@ -10,7 +10,10 @@ import { absoluteUrl, pageMetadata, SITE_NAME } from "@/lib/seo";
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
   // The home page keeps the full site title ("Simpulo – Share a place. Find your people."), not "… · Simpulo".
-  return { ...pageMetadata({ title: t("siteTitle"), description: t("siteDescription"), path: "/" }), title: { absolute: t("siteTitle") } };
+  const tShare = await getTranslations("share.meta");
+  // Shared outside: the fixed brand card "Find your people" (./opengraph-image.tsx).
+  const share = { title: `${tShare("homeTitle")} · ${SITE_NAME}`, description: tShare("homeLine") };
+  return { ...pageMetadata({ title: t("siteTitle"), description: t("siteDescription"), path: "/", share }), title: { absolute: t("siteTitle") } };
 }
 
 /** /: the start page for visitors (Landing, indexed), Explore once signed in (HomeEntry). */
@@ -31,6 +34,9 @@ export default async function HomePage() {
     name: SITE_NAME,
     url: absoluteUrl("/"),
     description: t("siteDescription"),
+    inLanguage: "en",
+    // Search from a search engine or an AI answer: a place name opens Explore there (?q=, lib/exploreFilters.ts).
+    potentialAction: { "@type": "SearchAction", target: { "@type": "EntryPoint", urlTemplate: `${absoluteUrl("/explore")}?q={search_term_string}` }, "query-input": "required name=search_term_string" },
   };
   // The start page's four questions as FAQPage data (the same words as on the page).
   const faq = {

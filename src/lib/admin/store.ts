@@ -32,7 +32,7 @@ function read(): AdminData {
       ? {
           waitlist: saved.waitlist ?? seed.waitlist,
           // Saved before followers were counted: they come from the seed.
-          applications: (saved.applications ?? seed.applications).map((a) => ({ ...a, audienceSize: a.audienceSize ?? seed.applications.find((s) => s.id === a.id)?.audienceSize ?? 0 })), log: saved.log ?? seed.log, tickets: saved.tickets ?? seed.tickets, withdrawals: saved.withdrawals ?? seed.withdrawals, taskStates: saved.taskStates ?? seed.taskStates, receipts: saved.receipts ?? seed.receipts, taxQuestions: saved.taxQuestions ?? seed.taxQuestions, fundingDocs: saved.fundingDocs ?? seed.fundingDocs, backlog: saved.backlog ?? seed.backlog, location: saved.location ?? seed.location, marketingContacts: saved.marketingContacts ?? seed.marketingContacts, marketingSteps: saved.marketingSteps ?? seed.marketingSteps, marketingClips: saved.marketingClips ?? seed.marketingClips, marketingPartners: saved.marketingPartners ?? seed.marketingPartners, houseDone: saved.houseDone ?? seed.houseDone, contentHouses: saved.contentHouses ?? seed.contentHouses, hostTax: saved.hostTax ?? seed.hostTax, launchChecks: saved.launchChecks ?? seed.launchChecks, labStates: saved.labStates ?? seed.labStates, audiences: saved.audiences ?? seed.audiences, acquisitionContacts: (saved.acquisitionContacts ?? seed.acquisitionContacts)?.map((c) => (c.audience ? c : { ...c, audience: AUDIENCE_OF_TYPE[(c as unknown as { type?: AcquisitionType }).type ?? "nomad"] ?? "fullTimeNomads" })), acquisitionTemplates: saved.acquisitionTemplates ?? seed.acquisitionTemplates, acquisitionDms: saved.acquisitionDms ?? seed.acquisitionDms, safetySubtypes: saved.safetySubtypes ?? seed.safetySubtypes, houseActions: saved.houseActions ?? seed.houseActions, nudged: saved.nudged ?? seed.nudged, roadmapTodos: saved.roadmapTodos ?? seed.roadmapTodos, roadmapReached: saved.roadmapReached ?? seed.roadmapReached, costEntries: saved.costEntries ?? seed.costEntries, launchTasks: saved.launchTasks ?? seed.launchTasks, launchCustomTasks: saved.launchCustomTasks ?? seed.launchCustomTasks, contentPosts: saved.contentPosts ?? seed.contentPosts, contentSprints: saved.contentSprints ?? seed.contentSprints, contentPieces: saved.contentPieces?.some((p) => p.series) ? saved.contentPieces : seed.contentPieces, channelAccounts: saved.channelAccounts ?? seed.channelAccounts, launchPhases: saved.launchPhases ?? seed.launchPhases, machineCondition: saved.machineCondition ?? seed.machineCondition, launchTargets: saved.launchTargets ?? seed.launchTargets, platformSignal: saved.platformSignal ?? seed.platformSignal, stairs: saved.stairs ?? seed.stairs, ownStays: saved.ownStays ?? seed.ownStays, launchEvents: saved.launchEvents ?? seed.launchEvents, launchExpenses: saved.launchExpenses ?? seed.launchExpenses, launchBudget: saved.launchBudget ?? seed.launchBudget, profileChecks: saved.profileChecks ?? seed.profileChecks, /* the 3 × 3 grid with content steps (Admin › Launch) replaced the 12 posts of the first content plan */ ugcCreators: saved.ugcCreators ?? seed.ugcCreators, brollStock: saved.brollStock ?? seed.brollStock }
+          applications: (saved.applications ?? seed.applications).map((a) => ({ ...a, audienceSize: a.audienceSize ?? seed.applications.find((s) => s.id === a.id)?.audienceSize ?? 0 })), log: saved.log ?? seed.log, tickets: saved.tickets ?? seed.tickets, withdrawals: saved.withdrawals ?? seed.withdrawals, taskStates: saved.taskStates ?? seed.taskStates, receipts: saved.receipts ?? seed.receipts, taxQuestions: saved.taxQuestions ?? seed.taxQuestions, fundingDocs: saved.fundingDocs ?? seed.fundingDocs, backlog: saved.backlog ?? seed.backlog, location: saved.location ?? seed.location, marketingContacts: saved.marketingContacts ?? seed.marketingContacts, marketingSteps: saved.marketingSteps ?? seed.marketingSteps, marketingClips: saved.marketingClips ?? seed.marketingClips, marketingPartners: saved.marketingPartners ?? seed.marketingPartners, houseDone: saved.houseDone ?? seed.houseDone, contentHouses: saved.contentHouses ?? seed.contentHouses, hostTax: saved.hostTax ?? seed.hostTax, launchChecks: saved.launchChecks ?? seed.launchChecks, labStates: saved.labStates ?? seed.labStates, audiences: saved.audiences ?? seed.audiences, hostTypes: saved.hostTypes ?? seed.hostTypes, roomFactors: saved.roomFactors ?? seed.roomFactors, principles: saved.principles ?? seed.principles, acquisitionContacts: (saved.acquisitionContacts ?? seed.acquisitionContacts)?.map((c) => (c.audience ? c : { ...c, audience: AUDIENCE_OF_TYPE[(c as unknown as { type?: AcquisitionType }).type ?? "nomad"] ?? "fullTimeNomads" })), acquisitionTemplates: saved.acquisitionTemplates ?? seed.acquisitionTemplates, acquisitionDms: saved.acquisitionDms ?? seed.acquisitionDms, safetySubtypes: saved.safetySubtypes ?? seed.safetySubtypes, houseActions: saved.houseActions ?? seed.houseActions, nudged: saved.nudged ?? seed.nudged, roadmapTodos: saved.roadmapTodos ?? seed.roadmapTodos, roadmapReached: saved.roadmapReached ?? seed.roadmapReached, costEntries: saved.costEntries ?? seed.costEntries, launchTasks: saved.launchTasks ?? seed.launchTasks, launchCustomTasks: saved.launchCustomTasks ?? seed.launchCustomTasks, contentPosts: saved.contentPosts ?? seed.contentPosts, contentSprints: saved.contentSprints ?? seed.contentSprints, contentPieces: saved.contentPieces?.some((p) => p.series) ? saved.contentPieces : seed.contentPieces, channelAccounts: saved.channelAccounts ?? seed.channelAccounts, launchPhases: saved.launchPhases ?? seed.launchPhases, machineCondition: saved.machineCondition ?? seed.machineCondition, launchTargets: saved.launchTargets ?? seed.launchTargets, platformSignal: saved.platformSignal ?? seed.platformSignal, stairs: saved.stairs ?? seed.stairs, pyramid: saved.pyramid ?? seed.pyramid, imageLibrary: saved.imageLibrary ?? seed.imageLibrary, releases: saved.releases ?? seed.releases, emailTemplates: saved.emailTemplates ?? seed.emailTemplates, launchMailSentAt: saved.launchMailSentAt ?? seed.launchMailSentAt, motors: saved.motors ?? seed.motors, ownStays: saved.ownStays ?? seed.ownStays, launchEvents: saved.launchEvents ?? seed.launchEvents, launchExpenses: saved.launchExpenses ?? seed.launchExpenses, launchBudget: saved.launchBudget ?? seed.launchBudget, profileChecks: saved.profileChecks ?? seed.profileChecks, /* the 3 × 3 grid with content steps (Admin › Launch) replaced the 12 posts of the first content plan */ ugcCreators: saved.ugcCreators ?? seed.ugcCreators, brollStock: saved.brollStock ?? seed.brollStock, places: saved.places ?? seed.places }
       : seed;
   } catch {
     current = seed;
@@ -293,6 +293,23 @@ export function bumpAcquisitionDms(day: string, by: number) {
   write({ ...read(), acquisitionDms: { ...all, [day]: Math.max(0, (all[day] ?? 0) + by) } });
 }
 
+/** Internal – lib/admin/actions.ts saves the principles (Vision › Grundsätze) and logs it. */
+export function setPrinciples(list: import("@/config/admin/principles").Principle[]) {
+  write({ ...read(), principles: list });
+}
+
+/** Internal – lib/admin/actions.ts sets one room tier's factor (System › Einstellungen) and logs it. */
+export function setRoomFactor(tier: import("@/config/houses").RoomTier, value: number) {
+  const now = read();
+  write({ ...now, roomFactors: { ...now.roomFactors, [tier]: value } });
+}
+
+/** Internal – lib/admin/actions.ts edits Analyse › Hosts (profile texts, assumptions, pool ranks, reasons) and logs it. */
+export function patchHostTypes(patch: Partial<NonNullable<AdminData["hostTypes"]>>) {
+  const now = read();
+  write({ ...now, hostTypes: { ...now.hostTypes, ...patch } });
+}
+
 /** Internal – lib/admin/actions.ts edits a target group's assumptions (Admin › Analyse › Zielgruppen) and logs it. */
 export function patchAudience(id: string, patch: NonNullable<AdminData["audiences"]>[string]) {
   const all = read().audiences ?? {};
@@ -485,6 +502,35 @@ export function patchLaunchPhase(id: string, patch: { from?: string; to?: string
 export function setMachineCondition(condition: { fullHouses: number; revenue: number }) {
   write({ ...read(), machineCondition: condition });
 }
+/** Admin › System › Freigaben: switch a release. */
+export function setRelease(id: string, on: boolean) {
+  write({ ...read(), releases: { ...read().releases, [id]: on } });
+}
+/** Admin › Marketing › E-Mail: switch a template on or off; remember the launch email. */
+export function setEmailTemplate(id: string, on: boolean) {
+  write({ ...read(), emailTemplates: { ...read().emailTemplates, [id]: on } });
+}
+export function markLaunchMailSent(at: string) {
+  write({ ...read(), launchMailSentAt: at });
+}
+/** Admin › Houses › Bildbibliothek: add or remove an area photo. */
+export function addLibraryImage(image: Omit<import("@/lib/imageLibrary").LibraryImage, "id">) {
+  const added = { ...image, id: newId("lib") };
+  write({ ...read(), imageLibrary: [...(read().imageLibrary ?? []), added] });
+  return added;
+}
+export function removeLibraryImage(id: string) {
+  write({ ...read(), imageLibrary: (read().imageLibrary ?? []).filter((x) => x.id !== id) });
+}
+/** Admin › Vision › Pyramide and Marketing › Motoren: an entry's edit (merged). */
+export function patchPyramid(id: string, patch: NonNullable<AdminData["pyramid"]>[string]) {
+  const all = read().pyramid ?? {};
+  write({ ...read(), pyramid: { ...all, [id]: { ...all[id], ...patch } } });
+}
+export function patchMotor(id: string, patch: NonNullable<AdminData["motors"]>[string]) {
+  const all = read().motors ?? {};
+  write({ ...read(), motors: { ...all, [id]: { ...all[id], ...patch } } });
+}
 /** Admin › Marketing › Treppe: a step's edit (merged). */
 export function patchStair(no: number, patch: StairEdit) {
   const all = read().stairs ?? {};
@@ -502,11 +548,15 @@ export function addOwnStay(stay: Omit<OwnStay, "id">): OwnStay {
 export function deleteOwnStay(id: string) {
   write({ ...read(), ownStays: (read().ownStays ?? []).filter((x) => x.id !== id) });
 }
+/** Admin › Analyse › Orte: one change to the places' settings (a hub's region, a threshold, a Fokus-Hub, a candidate). */
+export function patchPlaces(patch: (now: NonNullable<AdminData["places"]>) => NonNullable<AdminData["places"]>) {
+  write({ ...read(), places: patch(read().places ?? {}) });
+}
 export function setPlatformSignal(signal: { minSharePercent: number; factor: number }) {
   write({ ...read(), platformSignal: signal });
 }
 /** One launch target: a top-level number (online, occupied) or a group's (places, kinds, waves, checkpoints). */
-export function setLaunchTarget(key: "online" | "occupied" | "places" | "kinds" | "waves" | "checkpoints", value: number, group?: string) {
+export function setLaunchTarget(key: "online" | "occupied" | "places" | "kinds" | "waves" | "checkpoints" | "lifestyles", value: number, group?: string) {
   const now = read().launchTargets ?? {};
   const next = group && key !== "online" && key !== "occupied" ? { ...now, [key]: { ...(now[key] as Record<string, number> | undefined), [group]: value } } : { ...now, [key]: value };
   write({ ...read(), launchTargets: next });

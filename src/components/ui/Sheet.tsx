@@ -31,6 +31,8 @@ interface SheetProps {
   wide?: boolean;
   /** Phones: the full height (the request) – a fixed head, the body scrolling, the foot (PHONE_FOOTER) above the safe area and the keyboard */
   fullOnPhone?: boolean;
+  /** A small window (the move-in sheet): 440px from md; phones the usual sheet from below */
+  narrow?: boolean;
   children: ReactNode;
 }
 
@@ -69,7 +71,7 @@ export function Sheet(props: SheetProps | (PanelSheetProps & { variant: "panel" 
   return <DialogSheet {...props} />;
 }
 
-function DialogSheet({ open, onClose, title, subtitle, onBack, focusOverlay = false, lead, large = false, titleNode, wide = false, fullOnPhone = false, children }: SheetProps) {
+function DialogSheet({ open, onClose, title, subtitle, onBack, focusOverlay = false, lead, large = false, titleNode, wide = false, fullOnPhone = false, narrow = false, children }: SheetProps) {
   const t = useTranslations("common");
   const id = useId();
   const titleId = `${id}-title`;
@@ -119,7 +121,7 @@ function DialogSheet({ open, onClose, title, subtitle, onBack, focusOverlay = fa
     ? "glass-panel scroll-pane relative w-full rounded-b-none p-7 pb-[max(1.75rem,var(--safe-bottom))] max-md:flex max-md:h-full max-md:max-h-full max-md:flex-col max-md:rounded-none max-md:pb-0 max-md:pt-0 md:h-auto md:max-h-[90dvh] md:max-w-[640px] md:rounded-b-[28px] split:max-w-[820px]"
     : fullOnPhone
       ? "glass-panel scroll-pane relative w-full rounded-b-none p-8 pb-[max(2rem,var(--safe-bottom))] max-md:flex max-md:h-full max-md:max-h-full max-md:flex-col max-md:rounded-none max-md:px-5 max-md:pb-0 max-md:pt-0 md:max-h-[90dvh] md:max-w-[560px] md:rounded-b-[28px]"
-      : "glass-panel scroll-pane relative max-h-[90dvh] w-full rounded-b-none p-8 pb-[max(2rem,var(--safe-bottom))] md:max-w-[560px] md:rounded-b-[28px]";
+      : cn("glass-panel scroll-pane relative max-h-[90dvh] w-full rounded-b-none p-8 pb-[max(2rem,var(--safe-bottom))] md:rounded-b-[28px]", narrow ? "md:max-w-[440px]" : "md:max-w-[560px]");
   // The sticky head on phones in a full-height sheet: the panel's own glass behind it, reaching to its sides.
   const stickyHead = full && (wide ? "max-md:-mx-7 max-md:px-7" : "max-md:-mx-5 max-md:px-5");
 

@@ -1,6 +1,7 @@
 "use client";
 
 // Every admin action – and each writes its line in the admin log. No admin component changes data any other way.
+import type { PlaceRules, RegionId } from "@/config/admin/places";
 import type { AcquisitionContact } from "@/lib/acquisition";
 import { setPlatformPhase } from "@/config/platform";
 import { readPlatformPhase } from "@/lib/data";
@@ -20,7 +21,10 @@ import { trackingLinkOf } from "@/lib/contentPlan";
 import { useAdminData } from "./store";
 import type { AdminData } from "@/lib/data/adapter";
 import { setSafetySubtype } from "./store";
-import { appendAdminLog, patchApplication, patchTaxQuestion, setBacklog, setLaunchCheck, patchLabState, patchOnboarding, ensureHostIntro, patchChannelAccount, patchLaunchPhase, setMachineCondition, setLaunchTarget, setPlatformSignal, patchStair, patchOwnStay, addOwnStay, deleteOwnStay, addLaunchEvent, patchLaunchEvent, deleteLaunchEvent, addLaunchExpense, deleteLaunchExpense, setLaunchBudget, setProfileCheck, patchAudience, addAcquisitionContact, patchAcquisitionContact, removeAcquisitionContact, setAcquisitionTemplate, bumpAcquisitionDms, setFundingDoc, setLocation, patchTicket, setReceipt, setTaskState, pushWithdrawal, setApplicationStatus } from "./store";
+import { appendAdminLog, patchApplication, patchTaxQuestion, setBacklog, setLaunchCheck, patchLabState, patchOnboarding, ensureHostIntro, patchChannelAccount, patchLaunchPhase, setMachineCondition, setLaunchTarget, patchPlaces, setPlatformSignal, patchStair, setRelease, setEmailTemplate, markLaunchMailSent, addLibraryImage, removeLibraryImage, patchPyramid, patchMotor, patchOwnStay, addOwnStay, deleteOwnStay, addLaunchEvent, patchLaunchEvent, deleteLaunchEvent, addLaunchExpense, deleteLaunchExpense, setLaunchBudget, setProfileCheck, patchAudience, patchHostTypes, setRoomFactor, setPrinciples,
+  addAcquisitionContact, patchAcquisitionContact, removeAcquisitionContact, setAcquisitionTemplate, bumpAcquisitionDms, setFundingDoc, setLocation, patchTicket, setReceipt, setTaskState, pushWithdrawal, setApplicationStatus } from "./store";
+import { sendTemplate } from "@/lib/email/send";
+import { waitlistUnsubscribeHref } from "@/lib/waitlistSignup";
 import type { ContentPiece, ContentPost, CostEntry, LaunchEvent, LaunchExpense, MarketingContact, MarketingPartner, TaxQuestion } from "@/lib/data";
 
 /** Reports opened in this visit (the log line once each). */
@@ -298,6 +302,39 @@ export function useAdminActions() {
       setMachineCondition(condition);
       appendAdminLog("launch_task", `Maschine: ${condition.fullHouses} volle Houses oder ${condition.revenue} € Umsatz`, by);
     },
+    setRelease(id: string, name: string, on: boolean) {
+      setRelease(id, on);
+      appendAdminLog("launch_task", `Freigabe „${name}“: ${on ? "an" : "aus"}`, by);
+    },
+    /** Admin › Marketing › E-Mail: a template on or off (off: nothing of it goes out). */
+    setEmailTemplate(id: string, name: string, on: boolean) {
+      setEmailTemplate(id, on);
+      appendAdminLog("launch_task", `E-Mail-Vorlage „${name}“: ${on ? "aktiv" : "aus"}`, by);
+    },
+    /** "Houses are live" to everyone confirmed on the waitlist – once (lib/email/send.ts lets each address have it once). Returns how many went. */
+    sendLaunchMail(entries: readonly { email: string; token?: string }[]): number {
+      const sentTo = entries.filter((e) => sendTemplate(e.email, "housesLive", {}, e.token ? { unsubscribeHref: waitlistUnsubscribeHref(e.token) } : {}));
+      markLaunchMailSent(new Date().toISOString());
+      appendAdminLog("launch_task", `Launch-Mail „Houses are live“ an ${sentTo.length} Adressen der Warteliste`, by);
+      return sentTo.length;
+    },
+    addLibraryImage(image: Omit<import("@/lib/imageLibrary").LibraryImage, "id">) {
+      const added = addLibraryImage(image);
+      appendAdminLog("launch_task", `Bildbibliothek: Bild für ${image.place} hinzugefügt`, by);
+      return added;
+    },
+    removeLibraryImage(image: import("@/lib/imageLibrary").LibraryImage) {
+      removeLibraryImage(image.id);
+      appendAdminLog("launch_task", `Bildbibliothek: Bild für ${image.place} entfernt`, by);
+    },
+    patchPyramid(id: string, name: string, patch: NonNullable<import("@/lib/data").AdminData["pyramid"]>[string]) {
+      patchPyramid(id, patch);
+      appendAdminLog("launch_task", `Pyramide ${name}: ${Object.keys(patch).join(", ")}`, by);
+    },
+    patchMotor(id: string, name: string, patch: NonNullable<import("@/lib/data").AdminData["motors"]>[string]) {
+      patchMotor(id, patch);
+      appendAdminLog("launch_task", `Motor ${name}: ${Object.keys(patch).join(", ")}`, by);
+    },
     patchStair(no: number, patch: import("@/lib/data").StairEdit, quiet = false) {
       patchStair(no, patch);
       if (!quiet) appendAdminLog("launch_task", `Treppe Stufe ${no}: ${Object.keys(patch).join(", ")}`, by);
@@ -319,7 +356,44 @@ export function useAdminActions() {
       setPlatformSignal(signal);
       appendAdminLog("launch_task", `Signal Android-App: ab ${signal.minSharePercent} % Anteil und ${signal.factor} × Abbruch`, by);
     },
-    setLaunchTarget(key: "online" | "occupied" | "places" | "kinds" | "waves" | "checkpoints", value: number, group?: string) {
+    /** Admin › Analyse › Orte (CLAUDE.md "Analyse › Orte") – each change into the log. */
+    setHubRegion(hub: string, country: string, region: RegionId) {
+      patchPlaces((p) => ({ ...p, hubRegions: { ...p.hubRegions, [hub]: { country, region } } }));
+      appendAdminLog("places", `Hub zugeordnet: ${hub} → ${country} · ${region}`, by);
+    },
+    /** "Places crews loved in {place}" in Open a House – on or off for one place (CLAUDE.md "Unterkunfts-Links auswerten"). */
+    setLovedPlace(place: string, on: boolean) {
+      patchPlaces((p) => ({ ...p, lovedPlaces: { ...p.lovedPlaces, [place]: on } }));
+      appendAdminLog("places", `Places crews loved · ${place}: ${on ? "an" : "aus"}`, by);
+    },
+    setPlaceRule(key: keyof PlaceRules, value: number) {
+      patchPlaces((p) => ({ ...p, rules: { ...p.rules, [key]: value } }));
+      appendAdminLog("places", `Orte-Schwelle ${key}: ${value}`, by);
+    },
+    setFocusHub(hub: string, phase: number | null) {
+      patchPlaces((p) => {
+        const focus = { ...p.focus };
+        if (phase === null) delete focus[hub];
+        else focus[hub] = phase;
+        return { ...p, focus };
+      });
+      appendAdminLog("places", phase === null ? `Fokus-Hub entfernt: ${hub}` : `Fokus-Hub ${hub}: Phase ${phase}`, by);
+    },
+    /** "Interessenten anschreiben": one message as Simpulo Support to each person (hosts and people in for the place) – one log line. */
+    messageInterested(place: string, people: readonly { id: string; email?: string }[], text: string) {
+      for (const p of people) addTeamMessage({ userId: p.id, email: p.email ?? "", text, by, phase: currentPhase() });
+      appendAdminLog("places", `Interessenten angeschrieben: ${place} (${people.length})`, by);
+    },
+    togglePlaceCandidate(place: string) {
+      let added = false;
+      patchPlaces((p) => {
+        const list = p.candidates ?? [];
+        added = !list.includes(place);
+        return { ...p, candidates: added ? [...list, place] : list.filter((x) => x !== place) };
+      });
+      appendAdminLog("places", added ? `Kandidat gemerkt: ${place}` : `Kandidat entfernt: ${place}`, by);
+    },
+    setLaunchTarget(key: "online" | "occupied" | "places" | "kinds" | "waves" | "checkpoints" | "lifestyles", value: number, group?: string) {
       setLaunchTarget(key, value, group);
       appendAdminLog("launch_task", `Launch-Ziel ${group ? `${key} · ${group}` : key}: ${value}`, by);
     },
@@ -388,6 +462,21 @@ export function useAdminActions() {
     setLabStatus(id: string, name: string, status: "idea" | "test" | "revenue", statusLabel: string) {
       patchLabState(id, { status });
       appendAdminLog("lab_status", `${name} · ${statusLabel}`, by);
+    },
+    /** Vision › Grundsätze: the whole list after an edit or a new principle. */
+    setPrinciples(list: import("@/config/admin/principles").Principle[], what: string) {
+      setPrinciples(list);
+      appendAdminLog("principles", what, by);
+    },
+    /** System › Einstellungen: a room tier's price factor (CLAUDE.md "Preis pro Zimmer über Stufen"). */
+    setRoomFactor(tier: import("@/config/houses").RoomTier, value: number, label: string) {
+      setRoomFactor(tier, value);
+      appendAdminLog("room_factor", label, by);
+    },
+    /** Analyse › Hosts: profile texts, assumptions, pool ranks, reasons from conversations (never the real values). */
+    setHostTypes(patch: Partial<NonNullable<AdminData["hostTypes"]>>, what: string) {
+      patchHostTypes(patch);
+      appendAdminLog("host_types_edited", what, by);
     },
     /** Analyse › Zielgruppen: a group's assumptions (never the real values – they come from the data). */
     setAudience(id: string, name: string, patch: NonNullable<AdminData["audiences"]>[string]) {

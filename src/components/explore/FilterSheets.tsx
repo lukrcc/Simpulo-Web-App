@@ -1,6 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { LIFESTYLES } from "@/config/house-model";
+import { houseTypeOf, lifestyleOf } from "@/lib/houseModel";
 import { useEffect, useMemo, useState, type ReactNode, type RefObject } from "react";
 import { type LucideIcon } from "lucide-react";
 import { PanelCapsule, PanelCapsules } from "@/components/ui/PanelCapsule";
@@ -113,6 +115,14 @@ export function FilterSheets(props: FilterSheetsProps) {
     [base, counted, format, verifiedHosts],
   );
 
+  // The House model (CLAUDE.md "House-Modell für Nutzer"): each lifestyle and "Host offers something" with its number of Houses.
+  const tModel = useTranslations("house.model");
+  const lifestyleOptions = useMemo(
+    () => LIFESTYLES.map((key) => ({ value: key, label: `${tModel(`lifestyles.${key}.name`)} ${base.filter((s) => lifestyleOf(s) === key && matchesFilters(s, counted, "lifestyles", verifiedHosts)).length}` })),
+    [base, counted, verifiedHosts, tModel],
+  );
+  const offersCount = useMemo(() => base.filter((s) => houseTypeOf(s) === "hosted" && matchesFilters(s, counted, "hostOffers", verifiedHosts)).length, [base, counted, verifiedHosts]);
+  const lifestylePick = <PickOptions multiple label={tf("lifestyle")} options={lifestyleOptions} value={draft.lifestyles} onChange={(lifestyles) => update({ lifestyles })} />;
   const one = <T,>(value: T | null): T[] => (value === null ? [] : [value]);
   // The rows. Phones' sheet: the label left (150px), a 1px line between. The bar's sheet (`stacked`): the label above. Nothing picked = all.
   const rows = (stacked: boolean) => ({
@@ -137,6 +147,11 @@ export function FilterSheets(props: FilterSheetsProps) {
     length: (
       <FilterRow stacked={stacked} label={tf("length")} count={draft.lengths.length}>
         <PickOptions multiple label={tf("length")} options={LENGTH_KEYS.map((key) => ({ value: key, label: tf(`lengthOptions.${key}`) }))} value={draft.lengths} onChange={(lengths) => update({ lengths })} />
+      </FilterRow>
+    ),
+    lifestyle: (
+      <FilterRow stacked={stacked} label={tf("lifestyle")} count={draft.lifestyles.length}>
+        {lifestylePick}
       </FilterRow>
     ),
     crew: (
@@ -178,6 +193,7 @@ export function FilterSheets(props: FilterSheetsProps) {
           {/* The social depth (config/depth.ts) – only while the depth choice is on. */}
           {depthOn && <FilterDropdown icon={FILTER_ICONS.depth} label={tf("depth")} options={DEPTH_KEYS.map((key) => ({ value: key, label: tf(`depthOptions.${key}`) }))} value={one(draft.depth)} onChange={(v) => update({ depth: v[0] ?? null })} />}
           <ToggleChip icon={FILTER_ICONS.verified} label={tf("verifiedChip")} on={draft.verifiedOnly} onChange={(verifiedOnly) => update({ verifiedOnly })} />
+          <ToggleChip label={tf("hostOffers", { count: offersCount })} on={draft.hostOffers} onChange={(hostOffers) => update({ hostOffers })} />
         </div>
       </FilterRow>
     ),
@@ -256,6 +272,7 @@ export function FilterSheets(props: FilterSheetsProps) {
         <div data-filter-panel className="grid grid-cols-2 gap-x-16">
           <div className="flex min-w-0 flex-col gap-3">
             {showVibes && groupRow(tf("category"), <PanelCapsules multiple label={tf("category")} options={vibeOptions.map((o) => ({ value: o.value, label: withIcon(o.icon, o.label) }))} value={draft.vibes} onChange={(vibes) => update({ vibes: vibes as Vibe[] })} />, draft.vibes.length)}
+            {groupRow(tf("lifestyle"), <PanelCapsules multiple label={tf("lifestyle")} options={lifestyleOptions} value={draft.lifestyles} onChange={(lifestyles) => update({ lifestyles })} />, draft.lifestyles.length)}
             {groupRow(tf("length"), <PanelCapsules multiple label={tf("length")} options={LENGTH_KEYS.map((key) => ({ value: key, label: tf(`lengthOptions.${key}`) }))} value={draft.lengths} onChange={(lengths) => update({ lengths })} />, draft.lengths.length)}
             {groupRow(tf("who"), <PanelCapsules label={tf("who")} options={WHO_KEYS.map((key) => ({ value: key, label: tf(`whoOptions.${key}`) }))} value={one(draft.who)} onChange={(v) => update({ who: v[0] ?? null })} />)}
             {groupRow(tf("stay"), <PanelCapsules label={tf("stay")} options={ACCOMMODATION_KEYS.map((key) => ({ value: key, label: tf(`accommodationOptions.${key}`) }))} value={one(draft.accommodation)} onChange={(v) => update({ accommodation: v[0] ?? null })} />)}
@@ -274,9 +291,12 @@ export function FilterSheets(props: FilterSheetsProps) {
             {depthOn && groupRow(tf("depth"), <PanelCapsules label={tf("depth")} options={DEPTH_KEYS.map((key) => ({ value: key, label: tf(`depthOptions.${key}`) }))} value={one(draft.depth)} onChange={(v) => update({ depth: v[0] ?? null })} />)}
             {groupRow(
               tf("hosts"),
-              <div className="flex">
+              <div className="flex flex-wrap gap-2">
                 <PanelCapsule on={draft.verifiedOnly} aria-pressed={draft.verifiedOnly} onClick={() => update({ verifiedOnly: !draft.verifiedOnly })}>
                   {withIcon(FILTER_ICONS.verified, tf("verifiedChip"))}
+                </PanelCapsule>
+                <PanelCapsule on={draft.hostOffers} aria-pressed={draft.hostOffers} onClick={() => update({ hostOffers: !draft.hostOffers })}>
+                  {tf("hostOffers", { count: offersCount })}
                 </PanelCapsule>
               </div>,
             )}
@@ -290,6 +310,7 @@ export function FilterSheets(props: FilterSheetsProps) {
             {phone.sort}
             {phone.where}
             {phone.category}
+            {phone.lifestyle}
             {phone.length}
             {phone.crew}
             {phone.price}

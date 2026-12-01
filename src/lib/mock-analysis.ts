@@ -7,6 +7,8 @@ import type { HouseOutcome } from "./data/adapter";
 import { stays as mockStays, users as mockUsers } from "./mock";
 import { mockAudienceSize, mockRunsAsPro } from "./mock-admin";
 import { withMockAudiences } from "./mock-audiences";
+import { withHostTypes } from "./mock-hostTypes";
+import { withListingPool } from "./mock-listingPool";
 import type { HostTier, Vibe } from "./types";
 
 const TODAY = Date.UTC(2026, 10, 12);
@@ -70,18 +72,24 @@ const CATEGORIES: readonly (readonly [string, number])[] = [
   ["water", 1],
   ["special", 1],
 ];
+/**
+ * Where (CLAUDE.md "Analyse › Orte"): Canggu many and cheap, Ubud, Bangkok, Chiang Mai, Lisbon, Barcelona, Mexico City, and Tokyo and New
+ * York few and expensive – weight, price factor, a nudge to the fill rate and the share of guests who found it on Explore.
+ */
 const HUBS: readonly (readonly [string, number])[] = [
-  ["Lisbon", 20],
-  ["Bali", 18],
+  ["Canggu", 26],
+  ["Lisbon", 14],
   ["Bangkok", 12],
-  ["Berlin", 10],
-  ["Barcelona", 10],
-  ["Mexico City", 8],
-  ["Cape Town", 6],
-  ["Ericeira", 6],
-  ["Chiang Mai", 5],
-  ["Tarifa", 5],
+  ["Ubud", 9],
+  ["Barcelona", 9],
+  ["Chiang Mai", 8],
+  ["Mexico City", 7],
+  ["Tokyo", 3],
+  ["New York", 2],
 ];
+const HUB_PRICE: Record<string, number> = { Canggu: 0.7, Ubud: 0.75, Bangkok: 0.8, "Chiang Mai": 0.65, Lisbon: 1.6, Barcelona: 1.2, "Mexico City": 0.9, Tokyo: 1.7, "New York": 2.1 };
+const HUB_FILL: Record<string, number> = { Canggu: 0.05, Ubud: 0, Bangkok: 0.02, "Chiang Mai": -0.05, Lisbon: 0.03, Barcelona: -0.03, "Mexico City": -0.06, Tokyo: 0.06, "New York": 0.04 };
+const HUB_EXPLORE: Record<string, number> = { Canggu: 0.72, Ubud: 0.6, Bangkok: 0.66, "Chiang Mai": 0.55, Lisbon: 0.58, Barcelona: 0.52, "Mexico City": 0.48, Tokyo: 0.4, "New York": 0.35 };
 
 /** Example "Mit dir wieder" per House: the answered pairs and those who both said "again". */
 function againOf(people: number, depth: Depth, rand: () => number): { againPairs: number; againMutual: number } {
@@ -140,6 +148,8 @@ export function mockHouseOutcomes(): HouseOutcome[] {
   const rand = seeded(2026);
   // The social depth and "Mit dir wieder" from their own sequence, so the rest of the mock stays as it was.
   const rand2 = seeded(4711);
+  // The place (hub) and who came through Explore: their own sequence too (CLAUDE.md "Analyse › Orte").
+  const rand3 = seeded(5150);
   // The app's own mock hosts (Admin › Hosts shows the same people), busiest first; their tier by the same rule as the app – 100k+ followers
   // anchor, a host fee pro (mock-admin.ts mockRunsAsPro), else share.
   const houses = new Map<string, number>();
@@ -167,6 +177,7 @@ export function mockHouseOutcomes(): HouseOutcome[] {
     const crewBand = pick(rand, [["small", 30], ["mid", 58], ["big", 12]] as const);
     const crewSize = crewBand === "small" ? 2 + Math.floor(rand() * 3) : crewBand === "mid" ? 5 + Math.floor(rand() * 4) : 9 + Math.floor(rand() * 6);
     const category = pick(rand, CATEGORIES);
+    const hub = pick(rand3, HUBS);
 
     // The social depth (config/depth.ts): party and short trips lean Easy, founder and pro/anchor hosts Deep (as in the app's mock).
     const d = rand2();
@@ -179,6 +190,7 @@ export function mockHouseOutcomes(): HouseOutcome[] {
     fill += host.tier === "anchor" ? 0.14 : host.tier === "pro" ? 0.06 : 0;
     fill += topic === "fitness" || topic === "founder" ? 0.05 : topic === "students" ? -0.06 : 0;
     fill += length === "long" ? -0.08 : length === "short" ? 0.03 : 0;
+    fill += HUB_FILL[hub] ?? 0;
     const capacity = crewSize - 1;
     const guestCount = Math.max(1, Math.min(capacity, Math.round(capacity * Math.min(1, fill))));
     const full = guestCount >= capacity;
@@ -195,9 +207,9 @@ export function mockHouseOutcomes(): HouseOutcome[] {
     }
     for (const id of guestIds) past.push({ id, topic });
 
-    // What Simpulo kept: 10 % service fee per guest (min €10, max €50), and 10 % of the host fee (pro 18 %, anchor 25 % of the share).
-    const share = (NIGHTLY[category] ?? 50) * nights * (TOPIC_PRICE[topic] ?? 1) * (0.85 + rand() * 0.3);
-    const fee = Math.min(50, Math.max(10, share * 0.1));
+    // What Simpulo kept: 10 % service fee per guest (min €5, no cap – config/policies.ts FEE_MODEL), and 10 % of the host fee (pro 18 %, anchor 25 % of the share).
+    const share = (NIGHTLY[category] ?? 50) * nights * (TOPIC_PRICE[topic] ?? 1) * (HUB_PRICE[hub] ?? 1) * (0.85 + rand() * 0.3);
+    const fee = Math.max(5, share * 0.1);
     const hostFee = host.tier === "anchor" ? share * 0.25 : host.tier === "pro" ? share * 0.18 : 0;
     out.push({
       id: `o-${n + 1}`,
@@ -206,7 +218,9 @@ export function mockHouseOutcomes(): HouseOutcome[] {
       nights,
       crewSize,
       category,
-      hub: pick(rand, HUBS),
+      hub,
+      pricePerPerson: Math.round(share + hostFee),
+      viaExplore: guestIds.filter(() => rand3() < (HUB_EXPLORE[hub] ?? 0.55)).length,
       tier: host.tier,
       startDate: start,
       guestIds,
@@ -221,6 +235,6 @@ export function mockHouseOutcomes(): HouseOutcome[] {
       ...againOf(guestIds.length + 1, depth, rand2),
     });
   }
-  cache = withMockAudiences(withPlaceOrigin(out)).toSorted((a, b) => a.startDate.localeCompare(b.startDate));
+  cache = withListingPool(withHostTypes(withMockAudiences(withPlaceOrigin(out)), TODAY)).toSorted((a, b) => a.startDate.localeCompare(b.startDate));
   return cache;
 }

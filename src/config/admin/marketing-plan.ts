@@ -179,7 +179,8 @@ export const FOUNDER_FORMAT = {
 } as const;
 
 export const MOMENTS_PROGRAM = {
-  status: "nach dem Launch",
+  // Off – "Private by default": no asking crews to share their content (CLAUDE.md "Marketing › Kanäle – Social-Plan"); not shown.
+  status: "deaktiviert · Private by default",
   formats: [
     { phase: "Vorher", format: "Packen & Absicht in einem Satz", when: "nach der Zahlung" },
     { phase: "Ankommen", format: "Erster Blick in das House", when: "Tag 1, „I'm here“" },

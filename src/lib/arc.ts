@@ -68,6 +68,8 @@ function rawSchedule(stay: Stay, audience: ArcAudience, paidAt: string | null): 
       if (paidAt) out.push({ step, at: Date.parse(paidAt) });
     } else if (w.at === "day") {
       const base = w.fromEnd ? end + w.day * DAY_MS : start + (w.day > 0 ? w.day - 1 : w.day) * DAY_MS;
+      // A "together" step counted back from the end only for a House long enough to have it inside its stay ("Where next?" 28 days before).
+      if (w.fromEnd && step.phase === "together" && base < start) continue;
       out.push({ step, at: localAt(stay, base, w.hour) });
     } else if (w.at === "daily") {
       for (let d = 0; d < days; d++) out.push({ step, at: localAt(stay, start + d * DAY_MS, w.hour) });

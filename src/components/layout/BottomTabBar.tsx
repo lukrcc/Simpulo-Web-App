@@ -73,7 +73,7 @@ export function BottomTabBar() {
   // The "+": Open a House – before the launch without an accepted application "Apply to host".
   const openEntry = useOpenHouseEntry();
   const navRef = useRef<HTMLElement>(null);
-  const hidden = hidesTabBar(pathname);
+  const hidden = hidesTabBar(pathname, Boolean(me));
   const hydrated = useHydrated();
   // What the bar covers (--tabbar-clear, globals.css): it counts by default; a route without the bar says "none".
   useEffect(() => {

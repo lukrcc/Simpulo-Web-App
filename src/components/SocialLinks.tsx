@@ -18,6 +18,8 @@ const FULL = {
   light: "border border-ink/10 text-ink hover:bg-ink/5",
   /** On Ember: a cream 8 % surface, cream text */
   dark: "bg-ink/8 text-ink hover:bg-ink/14",
+  /** On a photo (the profile's photo card): dark glass, white text – the same in both modes */
+  image: "bg-shade/40 text-on-image backdrop-blur-md hover:bg-shade/55",
 } as const;
 
 /** Monochrome (chat, lists): ink 60 % on light ground, cream 70 % on dark – hover full. No socials on House cards. */
@@ -47,7 +49,7 @@ export function SocialLinks({
   max?: number;
   /** "marks": the marks alone in their own colours, 20px, no circle (the House page's host tile – the handle as the tooltip) */
   variant?: "full" | "icons" | "rows" | "marks" | "circles" | "apps" | "appsSmall";
-  tone?: "light" | "dark";
+  tone?: "light" | "dark" | "image";
   nested?: boolean;
   className?: string;
 }) {
@@ -95,8 +97,8 @@ export function SocialLinks({
           : marks
           ? "press flex size-6 shrink-0 items-center justify-center rounded-md transition-opacity duration-150 hover:opacity-75"
           : full
-          ? cn("press inline-flex h-9 max-w-full items-center gap-2 rounded-full px-3.5 transition-colors duration-150", FULL[tone === "dark" ? "dark" : "light"])
-          : cn("press flex size-8 shrink-0 items-center justify-center rounded-full transition-colors duration-150", ICONS[tone]);
+          ? cn("press inline-flex h-9 max-w-full items-center gap-2 rounded-full px-3.5 transition-colors duration-150", FULL[tone])
+          : cn("press flex size-8 shrink-0 items-center justify-center rounded-full transition-colors duration-150", ICONS[tone === "image" ? "dark" : tone]);
         const body = (
           <>
             {/* With its handle (`full`: the House page's host column, profiles) the mark in its own colour, in a small white circle; the icon

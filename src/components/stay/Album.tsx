@@ -7,6 +7,7 @@
 import { ChevronLeft, ChevronRight, ImagePlus, Images, Play, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { Switch } from "@/components/ui/Switch";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/ActionButton";
@@ -58,6 +59,7 @@ function Tile({ memory, onOpen, label }: { memory: HouseMemory; onOpen: () => vo
 /** Full screen (the question deck's dark ground – its tokens, [data-question-deck]): the photo or clip, who added it and when; ‹ › and arrow keys; the uploader removes it, anyone else of the crew "Remove me". */
 function Viewer({ stay, list, index, onIndex, onClose, onReport }: { stay: Stay; list: HouseMemory[]; index: number; onIndex: (i: number) => void; onClose: () => void; /** Someone else's photo: report it (the viewer closes first – the sheet sits below it) */ onReport: (memory: HouseMemory) => void }) {
   const t = useTranslations("house.album");
+  const tm = useTranslations("house.model");
   const store = useStore();
   const showToast = useToast();
   const memory = list[index];
@@ -77,6 +79,9 @@ function Viewer({ stay, list, index, onIndex, onClose, onReport }: { stay: Stay;
   if (!memory || typeof document === "undefined") return null;
   const by = findUser(store, memory.userId);
   const mine = memory.userId === store.currentUserId;
+  const isHost = stay.hostId === store.currentUserId;
+  const inCrew = store.joinRequests.some((r) => r.stayId === stay.id && r.userId === store.currentUserId && r.status === "accepted");
+  const canSetCover = isHost || (inCrew && Boolean(stay.crewCanSetCover));
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={t("title")} data-album-viewer data-question-deck className="fixed inset-0 z-80 flex flex-col bg-stage text-stage-text">
       <div className="flex items-center justify-between gap-4 px-(--page-margin) pt-[calc(var(--safe-top)+16px)]">
@@ -101,6 +106,19 @@ function Viewer({ stay, list, index, onIndex, onClose, onReport }: { stay: Stay;
           >
             {mine ? t("remove") : t("removeMe")}
           </Button>
+          {/* "Set as cover" (CLAUDE.md "Bildquellen für Houses"): an own photo of the place – the host, or the crew when the host lets them. Voluntary. */}
+          {memory.kind === "photo" && memory.src && canSetCover && stay.photos?.[0] !== memory.src && (
+            <Button
+              size="sm"
+              variant="creamOutline"
+              onClick={() => {
+                store.setCover(stay.id, memory.src!);
+                showToast(tm("coverSet"));
+              }}
+            >
+              {tm("setAsCover")}
+            </Button>
+          )}
           {!mine && (
             <Button size="sm" variant="creamOutline" onClick={() => onReport(memory)}>
               {t("report")}
@@ -133,6 +151,7 @@ function Viewer({ stay, list, index, onIndex, onClose, onReport }: { stay: Stay;
 /** Moments › Album: the grid (newest last), full screen on a tap, "Add photos" – or the empty state. */
 export function AlbumSection({ stay }: { stay: Stay }) {
   const t = useTranslations("house.album");
+  const tm = useTranslations("house.model");
   const store = useStore();
   const list = useAlbum(stay);
   const [open, setOpen] = useState<number | null>(null);
@@ -145,6 +164,13 @@ export function AlbumSection({ stay }: { stay: Stay }) {
           {t("title")}
           {list.length > 0 && <span className="ml-3 text-body font-medium text-muted">{list.length}</span>}
         </h2>
+        {/* The host lets the crew set the cover from the album (off by default). */}
+        {stay.hostId === store.currentUserId && list.some((m) => m.kind === "photo") && (
+          <span className="flex items-center gap-2 text-small text-muted">
+            {tm("crewCanSetCover")}
+            <Switch on={Boolean(stay.crewCanSetCover)} label={tm("crewCanSetCover")} onChange={(on) => store.setCrewCanSetCover(stay.id, on)} />
+          </span>
+        )}
         {list.length > 0 && (
           <Button variant="secondary" size="sm" onClick={() => setAdding(true)}>
             <Plus aria-hidden />

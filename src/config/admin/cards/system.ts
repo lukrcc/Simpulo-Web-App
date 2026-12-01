@@ -6,5 +6,7 @@ export const SYSTEM_CARDS: readonly CardDef[] = [
   { topic: "tools", icon: "Wrench", tab: "tools", main: "tools", subs: ["toolsAll", "toolGroups"] },
   { topic: "launch", icon: "ListChecks", tab: "prepare", focus: "launch", main: "criteria", subs: ["realHouses", "waitlistConfirmed"] },
   { topic: "values", icon: "SlidersHorizontal", tab: "settings", focus: "values", main: "values", subs: ["hideCategory", "removeAll"] },
+  // Freigaben (CLAUDE.md "Link-Vorschau für Unterkunfts-Links"): how many product features are released.
+  { topic: "releases", icon: "SlidersHorizontal", tab: "settings", focus: "releases", main: "releases", target: false },
   { topic: "log", icon: "ScrollText", tab: "", href: "/admin/log", main: "log", subs: ["today"] },
 ];

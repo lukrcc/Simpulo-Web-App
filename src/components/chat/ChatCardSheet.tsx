@@ -8,23 +8,26 @@ import { Input, Textarea } from "@/components/ui/Input";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { Sheet } from "@/components/ui/Sheet";
 import { Switch } from "@/components/ui/Switch";
-import { previewForUrl } from "@/lib/data";
+import { useLinkPreview } from "@/lib/useLinkPreview";
+import { PlacePreview } from "@/components/ui/PlacePreview";
+import { lifestyleOf } from "@/lib/houseModel";
 import { useStore } from "@/lib/store";
 import type { ChatCard } from "@/lib/types";
-import { addDays } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 export type ChatCardKind = ChatCard["kind"];
 
 /**
  * The short form behind "+" (CLAUDE.md "Chat-Karten"): one sheet per kind – a place (link → preview, price per person, note; `parentId`: a
- * counter-proposal), a poll (question, 2–6 options, single/multiple, a deadline), a payment request (per person, deadline) and the check-in
+ * counter-proposal), a poll (question, 2–6 options, single/multiple, a deadline), a shared cost (what, how much, who paid, split with whom –
+ * equally or individually) and the check-in
  * info (address, time, access, what to bring – it also fills Plan › Practical). Sending adds the card to the chat.
  */
 export function ChatCardSheet({ kind, threadId, parentId, open, onClose }: { kind: ChatCardKind; threadId: string; parentId?: string; open: boolean; onClose: () => void }) {
   const t = useTranslations("messages.thread.cards");
   return (
     <Sheet open={open} onClose={onClose} title={parentId ? t("place.suggest") : t(`new.${kind}`)}>
-      {open && (kind === "place" ? <PlaceForm threadId={threadId} parentId={parentId} onDone={onClose} /> : kind === "poll" ? <PollForm threadId={threadId} onDone={onClose} /> : kind === "payment" ? <PaymentForm threadId={threadId} onDone={onClose} /> : <CheckinForm threadId={threadId} onDone={onClose} />)}
+      {open && (kind === "place" ? <PlaceForm threadId={threadId} parentId={parentId} onDone={onClose} /> : kind === "poll" ? <PollForm threadId={threadId} onDone={onClose} /> : kind === "cost" ? <CostForm threadId={threadId} onDone={onClose} /> : <CheckinForm threadId={threadId} onDone={onClose} />)}
     </Sheet>
   );
 }
@@ -39,7 +42,8 @@ function PlaceForm({ threadId, parentId, onDone }: { threadId: string; parentId?
   const [price, setPrice] = useState("");
   const [note, setNote] = useState("");
   const valid = /^https?:\/\/\S+\.\S+/.test(url.trim());
-  const preview = valid ? previewForUrl(url.trim()) : null;
+  // The one Place preview (CLAUDE.md "Link-Vorschau"): read through the same hook as the House page and Open a House.
+  const preview = useLinkPreview(valid ? url.trim() : null);
   const send = () => {
     if (!preview) return;
     const n = Number(price);
@@ -62,17 +66,7 @@ function PlaceForm({ threadId, parentId, onDone }: { threadId: string; parentId?
         {t("place.link")}
         <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" inputMode="url" autoFocus />
       </label>
-      {preview && (
-        <div className="flex items-center gap-3 rounded-2xl bg-(--fill) p-3">
-          {/* A local mock photo – no next/image needed for the preview. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {preview.imageUrl && <img src={preview.imageUrl} alt="" className="size-12 rounded-xl object-cover" />}
-          <span className="min-w-0">
-            <span className="block truncate text-body font-semibold text-ink">{preview.title}</span>
-            <span className="block truncate text-small text-muted">{preview.domain}</span>
-          </span>
-        </div>
-      )}
+      {valid && <PlacePreview url={url.trim()} preview={preview} where={stay ? { city: stay.city, region: stay.region } : undefined} lifestyle={stay ? lifestyleOf(stay) : ""} />}
       <label className={label}>
         {t("place.price", { currency: stay?.currency ?? "EUR" })}
         <Input value={price} onChange={(e) => setPrice(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" />
@@ -147,29 +141,101 @@ function PollForm({ threadId, onDone }: { threadId: string; onDone: () => void }
   );
 }
 
-function PaymentForm({ threadId, onDone }: { threadId: string; onDone: () => void }) {
+/**
+ * Split a cost (CLAUDE.md "Payment-Karte als Status-Karte"): what for, the amount and its currency, who paid it, who shares it (everyone by
+ * default), equally or with individual amounts. The money moves outside Simpulo – the card only keeps track.
+ */
+function CostForm({ threadId, onDone }: { threadId: string; onDone: () => void }) {
   const t = useTranslations("messages.thread.cards");
   const store = useStore();
   const stay = useHouseOf(threadId);
-  const share = store.payments.find((p) => p.stayId === stay?.id)?.total;
-  const [amount, setAmount] = useState(share ? String(Math.round(share)) : "");
-  const [deadline, setDeadline] = useState(() => addDays(new Date().toISOString().slice(0, 10), 2));
-  const n = Number(amount);
-  const valid = Number.isFinite(n) && n > 0 && deadline !== "";
+  const thread = store.threads.find((th) => th.id === threadId);
+  const me = store.currentUserId ?? "";
+  const people = (thread?.participantIds ?? []).flatMap((id) => store.users.find((u) => u.id === id) ?? []);
+  const currencies = [...new Set([stay?.currency ?? "EUR", "EUR", "USD"])];
+  const [title, setTitle] = useState("");
+  const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState(currencies[0]);
+  const [paidBy, setPaidBy] = useState(me);
+  const [withIds, setWithIds] = useState<string[]>(() => people.map((u) => u.id));
+  const [mode, setMode] = useState<"equal" | "individual">("equal");
+  const [parts, setParts] = useState<Record<string, string>>({});
+  const total = Number(amount);
+  const equal = withIds.length > 0 ? Math.round((total / withIds.length) * 100) / 100 : 0;
+  const split = withIds.map((userId) => ({ userId, amount: mode === "equal" ? equal : Number(parts[userId] ?? 0) }));
+  const valid = title.trim() !== "" && Number.isFinite(total) && total > 0 && withIds.length > 0 && (mode === "equal" || split.every((x) => Number.isFinite(x.amount) && x.amount >= 0));
   const send = () => {
-    store.sendChatCard(threadId, { kind: "payment", amountPerPerson: n, currency: stay?.currency ?? "EUR", deadline: `${deadline}T23:59:00Z` });
+    store.sendChatCard(threadId, { kind: "cost", title: title.trim(), amount: total, currency, paidBy, split, settled: [] });
     onDone();
   };
+  const name = (id: string) => (id === me ? t("payment.you") : (people.find((u) => u.id === id)?.name.split(" ")[0] ?? id));
   return (
     <div className="flex flex-col gap-4">
       <label className={label}>
-        {t("payment.amount", { currency: stay?.currency ?? "EUR" })}
-        <Input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" autoFocus />
+        {t("cost.title")}
+        <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("cost.titlePlaceholder")} maxLength={60} autoFocus />
       </label>
-      <label className={label}>
-        {t("payment.deadline")}
-        <Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
-      </label>
+      <div className="flex gap-3">
+        <label className={cn(label, "flex-1")}>
+          {t("cost.amount")}
+          <Input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" />
+        </label>
+        <div className={label}>
+          {t("cost.currency")}
+          <div className="flex gap-1.5">
+            {currencies.map((c) => (
+              <PanelCapsule key={c} on={currency === c} onClick={() => setCurrency(c)}>
+                {c}
+              </PanelCapsule>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className={label}>
+        {t("cost.paidBy")}
+        <div className="flex flex-wrap gap-1.5">
+          {people.map((u) => (
+            <PanelCapsule key={u.id} on={paidBy === u.id} onClick={() => setPaidBy(u.id)}>
+              {name(u.id)}
+            </PanelCapsule>
+          ))}
+        </div>
+      </div>
+      <div className={label}>
+        {t("cost.with")}
+        <div className="flex flex-wrap gap-1.5">
+          {people.map((u) => {
+            const on = withIds.includes(u.id);
+            return (
+              <PanelCapsule key={u.id} on={on} aria-pressed={on} onClick={() => setWithIds(on ? withIds.filter((id) => id !== u.id) : [...withIds, u.id])}>
+                {name(u.id)}
+              </PanelCapsule>
+            );
+          })}
+        </div>
+      </div>
+      <div className={label}>
+        {t("cost.mode")}
+        <div className="flex gap-1.5">
+          <PanelCapsule on={mode === "equal"} onClick={() => setMode("equal")}>
+            {t("cost.equal")}
+          </PanelCapsule>
+          <PanelCapsule on={mode === "individual"} onClick={() => setMode("individual")}>
+            {t("cost.individual")}
+          </PanelCapsule>
+        </div>
+      </div>
+      {mode === "individual" && (
+        <div className="flex flex-col gap-2">
+          {withIds.map((id) => (
+            <label key={id} className="flex items-center gap-3 text-body text-ink">
+              <span className="w-24 shrink-0 truncate">{name(id)}</span>
+              <Input value={parts[id] ?? ""} onChange={(e) => setParts({ ...parts, [id]: e.target.value.replace(/[^\d.]/g, "") })} inputMode="decimal" />
+            </label>
+          ))}
+        </div>
+      )}
+      <p className="text-small text-muted">{t("cost.outside")}</p>
       <Button variant="primary" onClick={send} disabled={!valid}>
         {t("send")}
       </Button>

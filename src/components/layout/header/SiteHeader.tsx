@@ -7,7 +7,7 @@ import { HeaderCenterNav } from "./HeaderCenter";
 import { HeaderPanelShell } from "./HeaderPanel";
 import { setHeaderSlot, setPageSlot, setRightSlot } from "@/lib/headerSlot";
 
-import { HousePlus } from "lucide-react";
+import { House, HousePlus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect } from "react";
@@ -119,8 +119,11 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
           {/* A page's own tools before "Open a House" (Messages: the open chat's "···", CLAUDE.md "Chat-Leiste in der Kopfleiste"). */}
           {!adminPage && <span ref={setRightSlot} data-right-slot className="mr-2 flex items-center empty:hidden" />}
           <Link href={openEntry.href} className={headerActionStyles}>
-            {/* A house with a plus, 16px, in the words' colour (CLAUDE.md "Symbol bei Open a House"). */}
-            <HousePlus aria-hidden strokeWidth={1.75} />
+            {/* A house, 16px, in the words' colour; on hover and focus it gains its "+" (fade 150ms). */}
+            <span aria-hidden className="relative inline-flex size-4">
+              <House strokeWidth={1.75} className="absolute inset-0 transition-opacity duration-150 group-hover/open:opacity-0 group-focus-visible/open:opacity-0 motion-reduce:transition-none" />
+              <HousePlus strokeWidth={1.75} className="absolute inset-0 opacity-0 transition-opacity duration-150 group-hover/open:opacity-100 group-focus-visible/open:opacity-100 motion-reduce:transition-none" />
+            </span>
             {openEntry.label}
           </Link>
         </div>

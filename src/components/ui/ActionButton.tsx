@@ -89,9 +89,10 @@ export function Button({ variant = "primary", size = "md", icon = false, classNa
 }
 
 /**
- * "Open a House" in the header (CLAUDE.md "Kopfleiste wie apple.com"): words only – no surface, no edge, no capsule on hover –, 14px medium
- * (500) like the entries' size, in the bar's primary colour; the keyboard's focus a 2px ring. Product and admin.
+ * "Open a House" in the header (CLAUDE.md "Open a House: Hover und Einstiege"): at rest words only; on hover and keyboard focus the capsule's
+ * ground (the secondary fill, fully round, the capsule's padding – always there, so nothing moves) and the house symbol gains its "+"
+ * (fade 150ms, HeaderOpenIcon). No underline. Product and admin.
  */
 export const headerActionStyles = cn(
-  "inline-flex h-(--header-pill-h) shrink-0 cursor-pointer items-center justify-center gap-1.5 px-2.5 text-nav font-medium text-(--open-house-text) [text-shadow:none] transition-colors duration-150 focus-visible:rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) [&_svg]:size-4 [&_svg]:shrink-0",
+  "group/open inline-flex h-(--header-pill-h) shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-nav font-medium text-(--open-house-text) no-underline [text-shadow:none] transition-colors duration-150 hover:bg-(--fill) focus-visible:bg-(--fill) focus-visible:outline-none [&_svg]:size-4 [&_svg]:shrink-0",
 );

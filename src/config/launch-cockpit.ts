@@ -86,3 +86,14 @@ export const LAUNCH_CHECKPOINTS = [
   { id: "after6Months", afterMonths: 6, threshold: 20, unit: "percent" },
 ] as const;
 export type LaunchCheckpointId = (typeof LAUNCH_CHECKPOINTS)[number]["id"];
+
+// ── Pre-Launch (CLAUDE.md "Admin › Launch › Pre-Launch"): the 8 weeks of collecting the launch Houses – the phase "Bali-Akquise" of the
+// Fahrplan. Places and Crew/Hosted share the launch goal's targets (above); the lifestyles have their own (editable, launchTargets.lifestyles).
+
+/** The phase whose start and end make the 8 weeks. */
+export const PRELAUNCH_PHASE = "bali" as const;
+export const PRELAUNCH_WEEKS = 8;
+/** Lifestyle targets of the launch mix. */
+export const PRELAUNCH_LIFESTYLES = { focus: 15, active: 12, social: 12, build: 12, calm: 9 } as const;
+/** A lifestyle more than this far behind its share of the week's target is flagged. */
+export const PRELAUNCH_BEHIND = 0.3;

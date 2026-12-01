@@ -118,6 +118,12 @@ export function InstallPromptProvider({ children }: { children: ReactNode }) {
  * Watches the store for the current user's new acceptances (joined the crew) and own payments (paid). What was already there when the page loaded (or
  * when this user was first seen) only becomes the baseline – each acceptance and each due payment can trigger once.
  */
+/** Runs `fn` once no move-in sheet is open (checked every half second). */
+function afterMoveIn(fn: () => void) {
+  const tick = () => (document.querySelector("[data-move-in]") ? window.setTimeout(tick, 500) : fn());
+  tick();
+}
+
 function InstallTriggers() {
   const store = useStore();
   // Rendered inside the provider, so the context is always there.
@@ -150,7 +156,8 @@ function InstallTriggers() {
       return;
     }
     if (!seen || Date.now() < armedAt.current) return;
-    if (fresh.some((id) => id.startsWith("p:"))) offer("paid");
+    // After paying, the move-in sheet shows "You're in!" first – the prompt waits until it's closed (CLAUDE.md "Move-in-Blatt").
+    if (fresh.some((id) => id.startsWith("p:"))) afterMoveIn(() => offer("paid"));
     else if (fresh.some((id) => id.startsWith("a:"))) offer("joined");
     else if (requests.length === 1 && fresh.includes(`r:${requests[0].id}`)) {
       const stay = store.stays.find((s) => s.id === requests[0].stayId);

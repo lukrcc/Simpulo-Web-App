@@ -14,15 +14,15 @@ import { LAUNCH_TEMPLATE_IDS, LAUNCH_TEMPLATES } from "@/config/acquisition";
 import { DINNER_CHECKS, EVENT_KINDS, EVENT_PLACES, EXPENSE_CATEGORIES, LAUNCH_PHASES, MACHINE_CONDITION, type EventKind, type ExpenseCategory } from "@/config/launch-cockpit";
 import { ONBOARDING_PATHS, ONBOARDING_STATUSES, STUCK_STEPS, isCommitted, isFounding, onboardingOf, type AcquisitionContact } from "@/lib/acquisition";
 import { isoAdd, mondayOf } from "@/lib/contentPlan";
-import { currentPhase, goalState, isLaunched, launchCheckpoints, launchDateOf, launchGoal, launchNumbers, launchPhasesOf, launchTargetsOf, launchWaves, machineState, onlineHouses, referralsOf, strangerShare, type LaunchInputs, type LaunchPhase } from "@/lib/launchCockpit";
-import { LAUNCH_KIND_GROUPS, LAUNCH_PLACE_GROUPS } from "@/config/launch-cockpit";
+import { prelaunchState, currentPhase, goalState, isLaunched, launchCheckpoints, launchDateOf, launchGoal, launchNumbers, launchPhasesOf, launchTargetsOf, launchWaves, machineState, onlineHouses, referralsOf, strangerShare, type LaunchInputs, type LaunchPhase } from "@/lib/launchCockpit";
+import { LAUNCH_KIND_GROUPS, LAUNCH_PLACE_GROUPS, PRELAUNCH_WEEKS } from "@/config/launch-cockpit";
 import { algorithmMetrics, fullHousesPerMonth } from "@/lib/admin/metrics";
 import type { ContentPiece, LaunchEvent, OwnStay } from "@/lib/data/adapter";
 import { useAdminActions } from "@/lib/admin/actions";
 import { useAdminData } from "@/lib/admin/store";
 import { useAdminTab } from "@/lib/admin/urlState";
 import { useAdminInputs } from "@/lib/admin/useAdminInputs";
-import { day, month as monthShort, num } from "@/lib/i18n/adminFormat";
+import { day, dec, month as monthShort, num } from "@/lib/i18n/adminFormat";
 import { copyText } from "@/lib/clipboard";
 import { linkBase } from "@/lib/links";
 import { useStore } from "@/lib/store";
@@ -37,8 +37,8 @@ import { PieceSheet, StageLabel } from "./ContentPlan";
 import { accountOf } from "@/lib/channels";
 import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
 
-type Tab = "overview" | "fahrplan" | "checkpoints" | "posts" | "outreach" | "onboarding" | "onsite" | "budget" | "launchday";
-const TABS: readonly Tab[] = ["overview", "fahrplan", "checkpoints", "posts", "outreach", "onboarding", "onsite", "budget", "launchday"];
+type Tab = "overview" | "fahrplan" | "prelaunch" | "checkpoints" | "posts" | "outreach" | "onboarding" | "onsite" | "budget" | "launchday";
+const TABS: readonly Tab[] = ["overview", "fahrplan", "prelaunch", "checkpoints", "posts", "outreach", "onboarding", "onsite", "budget", "launchday"];
 
 export function LaunchCockpit() {
   const t = useTranslations("admin.launchCockpit");
@@ -47,6 +47,7 @@ export function LaunchCockpit() {
     <AdminShell title={t("title")} tabs={<TopicHeader page="launch" title={t("title")} />}>
       {tab === "overview" && <Overview />}
       {tab === "fahrplan" && <Fahrplan />}
+      {tab === "prelaunch" && <Prelaunch />}
       {tab === "checkpoints" && <Checkpoints />}
       {tab === "posts" && <Posts />}
       {tab === "outreach" && <Outreach />}
@@ -101,10 +102,16 @@ function Overview() {
   const targets = launchTargetsOf(data);
   const goal = launchGoal(x.stays, today);
   const waves = launchWaves(x.stays, today, launchDateOf(launchPhasesOf(data)), targets.waves);
+  const pre = prelaunchState(x);
+  const tp2 = useTranslations("admin.launchCockpit.prelaunch");
   const pool = numberPool([], {
     // From the launch phase on, "Houses online" takes the Founding Hosts' place (config/admin/cards/launch.ts swapsWith).
     founding: launched ? null : { label: t("founding"), value: `${num(n.founding)}/100` },
     online: launched ? { label: t("online"), value: `${num(goal.online)}/${num(targets.online)}` } : null,
+    // Pre-Launch (CLAUDE.md "Admin › Launch › Pre-Launch"): the launch Houses collected, Crew/Hosted, the week of the eight.
+    prelaunchIst: { label: t("prelaunch"), value: `${num(pre.online)}/${num(pre.target)}` },
+    prelaunchSplit: { label: t("prelaunchSplit"), value: `${num(pre.kinds.crew)}/${num(pre.kindTargets.crew)} · ${num(pre.kinds.hosted)}/${num(pre.kindTargets.hosted)}` },
+    prelaunchWeek: { label: t("prelaunchWeek"), value: tp2("weekOf", { week: pre.week, weeks: PRELAUNCH_WEEKS }) },
     occupied: { label: t("occupied"), value: goal.occupied === null ? "–" : `${num(Math.round(goal.occupied * 100))} %` },
     wave1: { label: t("wave1"), value: `${num(waves.waves[0].count)}/${num(waves.waves[0].target)}` },
     committed: { label: t("committed"), value: num(n.committed) },
@@ -803,7 +810,7 @@ function TargetInput({ value, label, onSave }: { value: number; label: string; o
 function GoalRow({ label, actual, target, unit = "", onSave }: { label: string; actual: number | null; target: number; unit?: string; onSave: (v: number) => void }) {
   const t = useTranslations("admin.launchCockpit.goal");
   return (
-    <li className="grid grid-cols-[minmax(0,15rem)_minmax(0,1fr)_auto] items-center gap-3 px-1">
+    <li className="grid grid-cols-[minmax(0,var(--goal-label,15rem))_minmax(0,1fr)_auto] items-center gap-3 px-1">
       <span className="truncate text-body text-ink">{label}</span>
       <Bar ratio={actual === null || !target ? 0 : actual / target} />
       <span className="flex items-center gap-1.5 text-small tabular-nums text-ink">
@@ -881,9 +888,8 @@ function LaunchGoalBlock({ x, launch }: { x: LaunchInputs; launch: string }) {
 
 // ── Prüfpunkte ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-function Checkpoints() {
-  const t = useTranslations("admin.launchCockpit.checkpoints");
-  const actions = useAdminActions();
+/** The three checkpoints after the launch (lib/launchCockpit.ts launchCheckpoints) with today's values – Prüfpunkte and Marketing › Motoren. */
+export function useLaunchCheckpoints() {
   const inputs = useAdminInputs();
   const { x, phases, today } = useLaunch();
   const launch = launchDateOf(phases);
@@ -902,6 +908,13 @@ function Checkpoints() {
     fullLastMonth: rows.length > 1 ? rows.at(-2)!.full : null,
     repeatRate: algorithmMetrics(inputs).repeatRate,
   });
+  return list;
+}
+
+function Checkpoints() {
+  const t = useTranslations("admin.launchCockpit.checkpoints");
+  const actions = useAdminActions();
+  const list = useLaunchCheckpoints();
   const dot = { open: "bg-ink/30", reached: "bg-(--adm-good)", missed: "bg-(--adm-critical)" } as const;
   return (
     <ul data-launch-checkpoints className="grid gap-(--adm-grid-gap) split:grid-cols-3">
@@ -1133,6 +1146,133 @@ function OwnStaySheet({ stay, onDeleted }: { stay: OwnStay; onDeleted: () => voi
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+// ── Pre-Launch: the 8 weeks of collecting the launch Houses ──────────────────────────────────────────────────────────────────────
+
+/**
+ * Admin › Launch › Pre-Launch (CLAUDE.md "Admin › Launch › Pre-Launch"): the head „Woche {x} von 8“ and „{Ist} / 60 Houses“ with a bar and
+ * the plan line (linear), the pyramid during the pre-launch (Crew Houses · Hosted Houses with their targets – the same as the launch goal –,
+ * time formats after the launch, the rest later; a level opens its definition in Vision), the lifestyles (a style behind is flagged), the
+ * places (the launch goal's targets) and the weeks (new Houses, Crew/Hosted, DMs, calls, events).
+ */
+function Prelaunch() {
+  const t = useTranslations("admin.launchCockpit.prelaunch");
+  const tm = useTranslations("house.model");
+  const tg = useTranslations("admin.launchCockpit.goal");
+  const actions = useAdminActions();
+  const { x } = useLaunch();
+  const pre = prelaunchState(x);
+  const head = "text-small font-semibold text-(--adm-label)";
+  const ratio = pre.target ? pre.online / pre.target : 0;
+  const planRatio = pre.target ? Math.min(1, pre.plan / pre.target) : 0;
+  const levels = [
+    { id: "foundation", label: t("levels.crew"), tag: t("levels.crewTag"), actual: pre.kinds.crew, target: pre.kindTargets.crew, onSave: (v: number) => actions.setLaunchTarget("kinds", v, "crew") },
+    { id: "hosted", label: t("levels.hosted"), tag: t("levels.hostedTag"), actual: pre.kinds.hosted, target: pre.kindTargets.hosted, onSave: (v: number) => actions.setLaunchTarget("kinds", v, "hosted") },
+  ] as const;
+  const greyLevels = [
+    { id: "formats", label: t("levels.formats"), note: t("levels.afterLaunch") },
+    { id: "groups", label: t("levels.groups"), note: t("levels.later") },
+  ] as const;
+  const pyramidHref = (id: string) => `/admin/vision?topic=pyramid&tab=pyramid&focus=${id}`;
+  return (
+    <div data-launch-prelaunch className="flex flex-col gap-(--adm-section)">
+      <section className="flex flex-col gap-2">
+        <p className="text-small text-(--adm-label)">{pre.week > 0 ? t("weekOf", { week: pre.week, weeks: PRELAUNCH_WEEKS }) : t("startsOn", { date: day(pre.from) })}</p>
+        <p className="flex items-baseline gap-2">
+          <span data-prelaunch-ist className={cn("text-display tabular-nums", pre.behind ? "text-(--adm-page-color)" : "text-ink")}>{num(pre.online)}</span>
+          <span className="text-h3 text-muted">{t("ofHouses", { target: num(pre.target) })}</span>
+        </p>
+        <span aria-hidden className="relative block h-3.5 rounded-[4px] bg-adm-chart-track" data-tooltip-info={t("planTip", { plan: num(Math.round(pre.plan)), perWeek: dec(Math.round((pre.target / PRELAUNCH_WEEKS) * 10) / 10) })}>
+          <span className="absolute inset-y-0 left-0 rounded-[4px] border-[1.5px] border-adm-chart-primary bg-(--adm-chart-fill)" style={{ width: `${Math.min(1, ratio) * 100}%` }} />
+          {pre.week > 0 && <span className="absolute -inset-y-1 w-0.5 rounded bg-ink" style={{ left: `${planRatio * 100}%` }} />}
+        </span>
+        <p className="text-small text-muted">{t("plan", { plan: num(Math.round(pre.plan)), perWeek: dec(Math.round((pre.target / PRELAUNCH_WEEKS) * 10) / 10) })}</p>
+      </section>
+      <div className="grid gap-(--adm-section) split:grid-cols-3" style={{ "--goal-label": "9.5rem" } as React.CSSProperties}>
+        <section className="flex flex-col gap-2">
+          <h2 className={head}>{t("pyramid")}</h2>
+          <ul className="flex flex-col gap-2">
+            {levels.map((l) => (
+              <li key={l.id} className="flex flex-col gap-1">
+                <span className="flex items-baseline justify-between gap-2">
+                  <a href={pyramidHref(l.id)} className="text-body font-semibold text-ink hover:underline">
+                    {l.label}
+                  </a>
+                </span>
+                <ul>
+                  <GoalRow label={l.tag} actual={l.actual} target={l.target} onSave={l.onSave} />
+                </ul>
+              </li>
+            ))}
+            {greyLevels.map((l) => (
+              <li key={l.id} className="flex items-baseline justify-between gap-2 text-body text-muted">
+                <a href={pyramidHref(l.id)} className="hover:underline">
+                  {l.label}
+                </a>
+                <span className="text-small">{l.note}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="flex flex-col gap-2">
+          <h2 className={head}>{t("lifestyles")}</h2>
+          <ul className="flex flex-col gap-1.5">
+            {pre.lifestyles.map((l) => (
+              <Fragment key={l.id}>
+                <GoalRow label={tm(`lifestyles.${l.id}.name`)} actual={l.actual} target={l.target} onSave={(v) => actions.setLaunchTarget("lifestyles", v, l.id)} />
+                {l.behind && (
+                  <li role="alert" className="flex items-center gap-2 px-1 text-small font-semibold text-(--adm-page-color)">
+                    <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
+                    {t("behind", { style: tm(`lifestyles.${l.id}.name`) })}
+                  </li>
+                )}
+              </Fragment>
+            ))}
+          </ul>
+        </section>
+        <section className="flex flex-col gap-2">
+          <h2 className={head}>{t("places")}</h2>
+          <ul className="flex flex-col gap-1.5">
+            {LAUNCH_PLACE_GROUPS.map((g) => (
+              <GoalRow key={g.id} label={tg(`places.${g.id}`)} actual={pre.places[g.id]} target={pre.placeTargets[g.id]} onSave={(v) => actions.setLaunchTarget("places", v, g.id)} />
+            ))}
+          </ul>
+          <p className="text-small text-muted">{t("sameTargets")}</p>
+        </section>
+      </div>
+      <section className="flex flex-col gap-2">
+        <h2 className={head}>{t("weeks")}</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-body">
+            <thead>
+              <tr className="text-small text-(--adm-label)">
+                {(["week", "houses", "crew", "hosted", "dms", "calls", "events"] as const).map((c) => (
+                  <th key={c} className={cn("py-2 pr-4 font-medium", c !== "week" && "text-right")}>
+                    {t(`cols.${c}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {pre.weeks.map((w) => (
+                <tr key={w.no} aria-current={w.no === pre.week ? "true" : undefined} className={cn("border-t border-ink/8", w.no === pre.week && "bg-(--adm-row-on) font-semibold")}>
+                  <td className="py-2 pr-4">
+                    {t("weekRow", { no: w.no })} <span className="text-small text-muted">· {day(w.start)}</span>
+                  </td>
+                  {[w.houses, w.crew, w.hosted, w.dms, w.calls, w.events].map((v, i) => (
+                    <td key={i} className="py-2 pr-4 text-right tabular-nums">
+                      {num(v)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }

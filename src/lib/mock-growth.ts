@@ -1,6 +1,7 @@
 // Mock growth data: where the seeded requests came from, a plausible analytics history for /admin/growth, and two
 // Houses prepared for creators who haven't claimed them yet (/claim/demo-run-club, /claim/demo-sound-bath).
 // Deterministic – the same ids always get the same channel – so server and client agree and reloads look the same.
+import type { OpenEntry } from "@/config/open-house-entries";
 import type { GrowthEvent, ShareChannel, VisitPlatform } from "./growth";
 import type { Attribution, JoinRequest, Payment, Stay } from "./mock";
 
@@ -38,8 +39,10 @@ const LISTED = new Set<Stay["status"]>(["published", "booked", "completed"]);
  * The demo's channel mix (utm_source; undefined = direct): share of the visits, visit → request and request → paid. The funnel stays
  * plausible: 8–12 % of visitors ask, 30–50 % of those pay.
  */
-const DEMO_CHANNELS: ReadonlyArray<{ source: ShareChannel | "google" | "youtube" | "twitch" | undefined; share: number; ask: number; pay: number }> = [
-  { source: "instagram", share: 0.26, ask: 0.09, pay: 0.36 },
+const DEMO_CHANNELS: ReadonlyArray<{ source: ShareChannel | "google" | "youtube" | "twitch" | "email" | undefined; share: number; ask: number; pay: number }> = [
+  { source: "instagram", share: 0.23, ask: 0.09, pay: 0.36 },
+  // The waitlist and lifecycle emails (CLAUDE.md "E-Mail als eigener Kanal") – few, but people who already know Simpulo.
+  { source: "email", share: 0.03, ask: 0.14, pay: 0.5 },
   { source: undefined, share: 0.16, ask: 0.11, pay: 0.45 },
   { source: "whatsapp", share: 0.12, ask: 0.12, pay: 0.5 },
   { source: "tiktok", share: 0.12, ask: 0.08, pay: 0.3 },
@@ -185,6 +188,7 @@ export function mockGrowthEvents({ stays }: { stays: Stay[]; joinRequests: JoinR
       });
     }
   }
+  events.push(...mockNoResults(from, to), ...mockEntries(from, to));
   return events.toSorted((a, b) => a.at.localeCompare(b.at));
 }
 
@@ -268,3 +272,69 @@ export const mockClaimableStays: Stay[] = [
     },
   },
 ];
+
+/**
+ * Searches without a result (Admin › Analyse › Orte, "Gesucht, nicht gefunden"): 15 places people looked for, with how often (weight per
+ * month) and where the searchers come from – only the country, nothing else (CLAUDE.md "Analyse › Orte"). Spread over the demo's days.
+ */
+const NO_RESULTS: readonly (readonly [string, number, readonly string[]])[] = [
+  ["Da Nang", 34, ["Germany", "Australia", "United Kingdom"]],
+  ["Medellín", 29, ["United States", "Canada", "Germany"]],
+  ["Bodrum", 21, ["Germany", "Netherlands", "Türkiye"]],
+  ["Austin", 18, ["United States", "Canada"]],
+  ["Cape Town", 17, ["United Kingdom", "Germany", "South Africa"]],
+  ["Tulum", 16, ["United States", "Canada", "Mexico"]],
+  ["Madeira", 14, ["Germany", "Portugal", "Netherlands"]],
+  ["Hoi An", 12, ["Australia", "Germany"]],
+  ["Oaxaca", 11, ["United States", "Germany"]],
+  ["Tbilisi", 10, ["Germany", "Poland", "Israel"]],
+  ["Siargao", 9, ["Australia", "Philippines"]],
+  ["Taghazout", 8, ["France", "United Kingdom", "Germany"]],
+  ["Kyoto", 7, ["United States", "Germany"]],
+  ["Buenos Aires", 6, ["Spain", "Germany"]],
+  ["Sri Lanka", 5, ["United Kingdom", "Australia"]],
+];
+/**
+ * The entries into Open a House (CLAUDE.md "Einstiege in Open a House"): per month how many open the flow from each entry and the share that
+ * publishes a House – demo values, so Admin › Analyse › Einstiege has something to compare.
+ */
+const ENTRY_RATES: readonly [OpenEntry, number, number][] = [
+  ["explore", 40, 0.06],
+  ["emptySearch", 22, 0.12],
+  ["fullHouse", 14, 0.18],
+  ["declined", 9, 0.14],
+  ["chatNext", 7, 0.35],
+  ["doItAgain", 10, 0.42],
+  ["hostAnother", 6, 0.5],
+  ["profileNext", 5, 0.2],
+  ["planWith", 4, 0.3],
+];
+export function mockEntries(from: number, to: number): GrowthEvent[] {
+  const out: GrowthEvent[] = [];
+  const days = Math.max(1, Math.round((to - from) / DAY_MS));
+  for (const [entry, perMonth, rate] of ENTRY_RATES) {
+    const count = Math.round((perMonth * days) / 30.4);
+    for (let i = 0; i < count; i++) {
+      const h = hash(`oe-${entry}-${i}`);
+      const at = from + (h % days) * DAY_MS + ((h >>> 5) % 86_400_000);
+      out.push({ id: `ev-oe-${entry}-${i}`, name: "open_house_entry", at: new Date(at).toISOString(), entry, seed: true });
+      if ((h >>> 9) % 1000 < rate * 1000) out.push({ id: `ev-oe-${entry}-${i}-p`, name: "house_published", at: new Date(at + 3_600_000).toISOString(), entry, seed: true });
+    }
+  }
+  return out;
+}
+
+/** The way taken (CLAUDE.md "Explore-Suche ohne Treffer"): about 20 % "Tell me", 10 % open a House, 20 % close by, 10 % same vibe, 40 % none. */
+const WAYS = ["notify", "notify", "open", "close_by", "close_by", "same_vibe", "none", "none", "none", "none"] as const;
+function mockNoResults(from: number, to: number): GrowthEvent[] {
+  const out: GrowthEvent[] = [];
+  const days = Math.max(1, Math.round((to - from) / DAY_MS));
+  for (const [query, perMonth, countries] of NO_RESULTS) {
+    const count = Math.round((perMonth * days) / 30.4);
+    for (let i = 0; i < count; i++) {
+      const h = hash(`nr-${query}-${i}`);
+      out.push({ id: `ev-nr-${hash(query)}-${i}`, name: "search_no_results", at: new Date(from + (h % days) * DAY_MS + ((h >>> 5) % 86_400_000)).toISOString(), query, country: countries[(h >>> 3) % countries.length], way: WAYS[(h >>> 7) % WAYS.length], seed: true });
+    }
+  }
+  return out;
+}

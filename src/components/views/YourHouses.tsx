@@ -1,17 +1,18 @@
 "use client";
 
 
+import { SecondRow } from "@/components/yourhouses/SecondRow";
 import { profileHref } from "@/lib/privacy";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
 import { useReloadOnReturn } from "@/lib/useReloadOnReturn";
 import { BackLink } from "@/components/ui/BackButton";
-import { ArrowRight, Check, ChevronLeft, ChevronRight, CreditCard, Gauge, History, Hourglass, House, MessageCircleReply, Plane, Settings2, ShieldCheck, UserRound, Users, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, CreditCard, MessageCircleReply, Plus, Settings2, ShieldCheck, UserRound, Wallet, type LucideIcon } from "lucide-react";
 import { CardIcon, type CardTone } from "@/components/ui/CardIcon";
 import { Shelf } from "@/components/ui/Shelf";
 import Link from "next/link";
-import { useYourPeople } from "@/lib/useYourPeople";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { checkoutHref, checkoutQuote } from "@/lib/checkout";
 import { Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { usePlaceCards } from "@/components/places/YourPlaces";
 import { RequireLogin } from "@/components/auth/RequireLogin";
@@ -23,7 +24,8 @@ import { PayoutSetupSheet } from "@/components/payouts/PayoutSetup";
 import { RoundTaskSheet, type RoundTask } from "@/components/houses/RoundTaskSheet";
 import { clockIso } from "@/lib/clock";
 import { Button, buttonStyles } from "@/components/ui/ActionButton";
-import { againHref } from "@/components/create/model";
+import { againHref, WITH_PARAM } from "@/components/create/model";
+import { withEntry } from "@/config/open-house-entries";
 import { TODO_GROUP, TODO_GROUPS, TODO_URGENT_HOURS, type TodoGroup, type TodoKind } from "@/config/todo";
 import { activitySummary, isDiscovery } from "@/config/activity";
 import { useNotifications } from "@/components/notifications/useNotifications";
@@ -45,12 +47,11 @@ import type { YourRowKey } from "@/config/yourHouses";
 import { shortNameOf } from "@/lib/shortName";
 import { useFormat } from "@/i18n/format";
 import { locationOf } from "@/lib/catalog";
-import { earningsFor, type Earnings } from "@/lib/earnings";
+import { earningsFor } from "@/lib/earnings";
 import { hostStatsFor } from "@/lib/hostStats";
 import { areaHref, focusOfTask, hostManageHref, manageHref, stepHref } from "@/lib/houseTasks";
 import { Avatar } from "@/components/ui/Avatar";
 import { useCardTask, useNeedsYou } from "@/lib/needsYou";
-import { StatsGroup } from "@/components/StatsGroup";
 import { useGridColumns } from "@/lib/useGridColumns";
 import { didntWorkOut } from "@/lib/requests";
 import { crewInOf, crewThreadId, findUser, getCrew, getCrewThread, getCurrentUser, getMyPayment, isCrewMember, settingsOf, useStore } from "@/lib/store";
@@ -255,7 +256,9 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
       default: {
         const { stay, task } = entry;
         // Pay: the own share in the viewer's currency ("Pay €315", ≈ when the House's currency differs).
-        const share = task.kind === "pay" ? (getMyPayment(store, stay.id)?.total ?? stay.pricePerPerson ?? 0) : 0;
+        // The start check's rest (CLAUDE.md "Bezahlen im Stripe-Testmodus"): what's still open, on the checkout's ?rest=1.
+        const mine = getMyPayment(store, stay.id);
+        const share = task.kind === "pay" ? (task.rest && mine?.checkout ? (mine.checkout.rest ?? mine.checkout.total - mine.checkout.deposit) : (mine?.total ?? checkoutQuote(stay, null, (now ?? "").slice(0, 10)).total)) : 0;
         const amount = `${stay.currency === viewer ? "" : "≈ "}${f.price(Math.round(convertApprox(share, stay.currency, viewer)), viewer)}`;
         return {
           key: entry.key,
@@ -266,11 +269,31 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
           short: shortNameOf(stay),
           due: task.date,
           photo: housePhotos(stay, findUser(store, stay.hostId))[0],
-          href: stepHref(stay, focusOfTask(task.kind)),
+          href: task.kind === "pay" ? checkoutHref(stay, task.rest) : stepHref(stay, focusOfTask(task.kind)),
         };
       }
     }
   });
+
+  // What you still owe in your Houses' chats (CLAUDE.md "Payment-Karte als Status-Karte"): a shared cost you haven't marked as paid, and the
+  // rent where it isn't already a payment of its own – both in the "Pay" card.
+  for (const thread of store.threads) {
+    const stay = thread.type === "house" ? store.stays.find((st) => st.id === thread.houseId) : undefined;
+    if (!stay || !me) continue;
+    for (const m of thread.messages) {
+      const c = m.card;
+      if (c?.kind === "cost") {
+        const part = c.split.find((x) => x.userId === me);
+        if (!part || c.paidBy === me || c.settled.includes(me)) continue;
+        const amount = f.price(part.amount, c.currency);
+        todo.push({ key: `cost-${m.id}`, kind: "pay", title: tDash("costTitle", { what: c.title }), sub: stay.title, what: tDash("need.pay", { count: 0, amount }), short: shortNameOf(stay), photo: housePhotos(stay, findUser(store, stay.hostId))[0], href: `/messages?id=${thread.id}` });
+      }
+      if (c?.kind === "payment" && stay.hostId !== me && thread.participantIds.includes(me) && !(c.paidIds ?? []).includes(me) && !store.payments.some((p) => p.stayId === stay.id && p.userId === me)) {
+        const amount = f.price(c.amountPerPerson, c.currency);
+        todo.push({ key: `rent-${m.id}`, kind: "pay", title: tDash("rentTitle"), sub: stay.title, what: tDash("need.pay", { count: 0, amount }), short: shortNameOf(stay), due: c.deadline, photo: housePhotos(stay, findUser(store, stay.hostId))[0], href: checkoutHref(stay) });
+      }
+    }
+  }
 
   // Your houses in three groups (empty ones hidden): Hosting (yours, drafts too), Going (accepted – paid and booked as well), Waiting
   // (requested, invited, on the waitlist). In each, what asks something of you first, then by start date.
@@ -296,7 +319,10 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
   ];
   // The sections (CLAUDE.md "Seitenraster"): Going (accepted, and the ones still waiting) · Hosting (yours and drafts, "Open a House", Your
   // places) · Lived in · Saved – the same Explore card in each, empty sections left out.
-  const hostingCards = groupCards("hosting");
+  // "+ Open another House" at the end of Hosting (CLAUDE.md "Einstiege in Open a House" g): Open a House from the last hosted House (its
+  // values, no crew invited) – only for whoever hosts.
+  const lastHosted = hosting.toSorted((a, b) => (b.createdAt || b.startDate).localeCompare(a.createdAt || a.startDate))[0];
+  const hostingCards = [...groupCards("hosting"), ...(lastHosted ? [{ key: "open-another", node: <OpenAnotherCard stay={lastHosted} /> }] : [])];
   // No "Open a House" card any more (it's in the bar); Your places its own section after Hosting, the same card size (CLAUDE.md "Your houses –
   // Reihen vereinheitlicht").
   const sections: { key: "going" | "hosting" | "places" | "livedIn" | "saved"; cards: { key: string; node: ReactNode }[] }[] = [
@@ -349,16 +375,17 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
             <TodoTile cards groups={payOk ? TODO_GROUPS : TODO_GROUPS.filter((g) => g !== "pay")} entries={todo} now={now} />
           </div>
         </div>
-        {/* Four cards across the full width: Earned · Hosting · Your houses · Your people (or Going · Waiting · Lived in · Your people). */}
-        <StageStrip
-          today={today}
+        {/* The second row (CLAUDE.md "Your houses – zweite Kartenreihe"): a host Earnings · Hosting · Host level · Do it again; else Next trip ·
+            Saved · Lived in · Open your first House. */}
+        <SecondRow
           host={hasHosted}
+          payOk={payOk}
           earnings={earnings}
+          stats={hasHosted && me ? hostStatsFor(store, earnings, me, today) : null}
           hosting={hosting}
           going={groups.find((g) => g.key === "going")!.items.map((item) => item.stay)}
-          waiting={groups.find((g) => g.key === "waiting")!.items.map((item) => item.stay)}
           livedIn={livedIn}
-          payOk={payOk}
+          saved={(store.users.find((u) => u.id === me)?.savedStayIds ?? []).flatMap((id) => store.stays.filter((st) => st.id === id))}
         />
         </div>
         {sections.map((section) => (
@@ -854,63 +881,29 @@ function TodoRow({ entry, now, onDone, dark = false }: { entry: TodoEntry; now: 
   );
 }
 
-/**
- * The dark strip under Up next and the to-dos (CLAUDE.md "Your houses – Kennzahlen-Streifen klarer"): a quarter lower than the House page's
- * (--stage-bar-h × 0.75), four equal blocks – each a small label (13px, capitals, muted), a large number (text-h1, ~36px) and one line
- * (14px). Each block is one link as a whole (hover: a little lighter, pointer), no arrows. A host: EARNED THIS MONTH (money only once
- * payments are on, else GOING) · HOSTING · YOUR HOUSE · YOUR PEOPLE; without a House hosted: GOING · WAITING · LIVED IN · YOUR PEOPLE.
- * Phones: lower, the blocks one sideways-scrolling row (StripRow).
- */
-function StageStrip({ today, host, earnings, hosting, going, waiting, livedIn, payOk }: { today: string; host: boolean; earnings: Earnings; hosting: Stay[]; going: Stay[]; waiting: Stay[]; livedIn: Stay[]; payOk: boolean }) {
-  const tb = useTranslations("houses.home.dash.blocks");
-  const f = useFormat();
-  const store = useStore();
-  const viewer = usePreferredCurrency();
-  const people = useYourPeople();
-  const money = (eur: number) => f.price(Math.round(convertApprox(eur, "EUR", viewer)), viewer);
-  const stats = host ? hostStatsFor(store, earnings, store.currentUserId ?? "", today) : null;
-  // Each card its symbol square (CLAUDE.md "Karten-Baustein"): Earned green · Hosting orange · Your house(s) teal · Your people pink;
-  // without the host role Going orange · Waiting gray · Lived in orange.
-  type Block = { key: string; label: string; value: string; line: string; href: string; icon: LucideIcon; tone: CardTone };
-  const month = earnings.months.find((m) => m.month === today.slice(0, 7))?.amount ?? 0;
-  const year = stats?.type === "pro" ? stats.earningsThisYear : earnings.thisYear;
-  const names = (stays: Stay[], empty: string) => (stays.length === 0 ? empty : stays.length === 1 ? shortNameOf(stays[0]) : tb("andMore", { name: shortNameOf(stays[0]), count: stays.length - 1 }));
-  const filled = hosting.reduce((sum, s) => sum + crewInOf(store, s), 0);
-  const total = hosting.reduce((sum, s) => sum + s.spotsTotal, 0);
-  const goingBlock: Block = { key: "going", icon: Plane, tone: "orange", label: tb("going"), value: String(going.length), line: names(going, tb("goingNone")), href: "/your-houses#row-going" };
-  const peopleBlock: Block = { key: "people", icon: Users, tone: "pink", label: tb("people"), value: String(people.length), line: tb("peopleLine"), href: "/people" };
-  const blocks: Block[] = host
-    ? [
-        payOk ? { key: "earned", icon: Wallet, tone: "green", label: tb("earned"), value: money(month), line: tb("earnedYear", { amount: money(year) }), href: "/your-houses/payouts" } : goingBlock,
-        { key: "hosting", icon: House, tone: "orange", label: tb("hosting"), value: tb("houses", { count: hosting.length }), line: names(hosting, tb("hostingNone")), href: "/your-houses#row-hosting" },
-        {
-          key: "house",
-          icon: Gauge,
-          tone: "teal",
-          label: tb("house", { count: hosting.length }),
-          value: total > 0 ? tb("full", { percent: Math.round((filled / total) * 100) }) : "–",
-          line: total > 0 ? tb("spots", { filled, total }) : tb("hostingNone"),
-          href: "/your-houses#row-hosting",
-        },
-        peopleBlock,
-      ]
-    : [
-        goingBlock,
-        { key: "waiting", icon: Hourglass, tone: "gray", label: tb("waiting"), value: String(waiting.length), line: names(waiting, tb("waitingNone")), href: "/your-houses#row-going" },
-        { key: "livedIn", icon: History, tone: "orange", label: tb("livedIn"), value: String(livedIn.length), line: tb("countries", { count: new Set(livedIn.map((s) => s.location.country).filter(Boolean)).size }), href: "/your-houses#row-livedIn" },
-        peopleBlock,
-      ];
-  return (
-    // The numbers as a white group (components/StatsGroup.tsx – shared with the profile; CLAUDE.md "Profil neu geordnet": it replaced the dark
-    // strip), on the page's ground at the strip's place, on the page's grid.
-    <StatsGroup blocks={blocks} separate />
-  );
-}
 
 /**
  * Lived in: the one HouseCard (the host's tab, or "You"), footer "memory": left the crew's faces and "Lived with · Nov 2026", right the light
  * glass "Do it again" (Open a House filled in from it, the crew of then invited). Same size as the grid's cards, on a shelf.
  */
+/** "+ Open another House": a small light card at the end of Hosting – Open a House with the last hosted House's values, no crew invited. */
+function OpenAnotherCard({ stay }: { stay: Stay }) {
+  const t = useTranslations("openEntries.hostAnother");
+  return (
+    <Link
+      href={withEntry(`${againHref(stay.id)}&${WITH_PARAM}=`, "hostAnother")}
+      data-open-entry="hostAnother"
+      className="flex aspect-4/5 w-full flex-col items-start justify-end gap-1 rounded-(--card-radius) bg-surface p-5 transition-colors duration-150 hover:bg-surface-2"
+    >
+      <span className="mb-auto flex size-10 items-center justify-center rounded-full bg-(--fill) text-ink">
+        <Plus className="size-5" aria-hidden />
+      </span>
+      <span className="text-body font-semibold text-ink">{t("title")}</span>
+      <span className="text-small text-muted">{t("text")}</span>
+    </Link>
+  );
+}
+
 function LivedInCard({ stay, className }: { stay: Stay; className?: string }) {
   const td = useTranslations("houses.home.dash");
   const router = useRouter();
@@ -927,7 +920,7 @@ function LivedInCard({ stay, className }: { stay: Stay; className?: string }) {
       href={areaHref(stay, "moments")}
       className={className}
       live={td("livedWithMonth", { month: format.stayDates({ startDate: stay.startDate, endDate: stay.startDate, datesOpen: true }) })}
-      status={<CardStatusAction dot={false} onClick={() => router.push(againHref(stay.id))}>{td("doItAgain")}</CardStatusAction>}
+      status={<CardStatusAction dot={false} onClick={() => router.push(withEntry(againHref(stay.id), "doItAgain"))}>{td("doItAgain")}</CardStatusAction>}
     />
   );
 }

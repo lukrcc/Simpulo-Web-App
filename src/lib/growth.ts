@@ -118,7 +118,11 @@ export type GrowthEventName =
   | "link_shared"
   /** iOS web: the install hint ("Get messages from your crew") shown, and taken (the way to the home screen opened) */
   | "install_hint_shown"
-  | "install_hint_accepted";
+  | "install_hint_accepted"
+  /** A search on Explore found nothing (Admin › Analyse › Orte): the place searched for and the searcher's country – nothing more */
+  | "search_no_results"
+  /** Open a House reached from one of its entries (CLAUDE.md "Einstiege in Open a House") – which one (a–i) */
+  | "open_house_entry";
 
 /** Where a visit happens (CLAUDE.md "Wachstum › Plattformen": iOS as a native app, Android and desktop through the web app). */
 export type VisitPlatform = "iosApp" | "iosWeb" | "androidWeb" | "androidInstalled" | "desktopWeb";
@@ -162,6 +166,13 @@ export interface GrowthEvent extends Attribution {
   platform?: VisitPlatform;
   installed?: boolean;
   push?: boolean;
+  /** search_no_results: the place searched for (its name) and the searcher's country (from the profile or the country cookie) */
+  query?: string;
+  country?: string;
+  /** search_no_results: the way the searcher took (open · notify · close_by · same_vibe · none) */
+  way?: import("@/config/search-empty").EmptyWay;
+  /** open_house_entry and house_published: which entry into Open a House it came from */
+  entry?: import("@/config/open-house-entries").OpenEntry;
 }
 
 /** "Notify me" on an empty Explore: tell this email when a House opens there, then. */

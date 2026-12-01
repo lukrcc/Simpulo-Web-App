@@ -31,14 +31,14 @@ export interface ChannelAccount {
  * main channels – no required goal until the launch, from phase 4 (the machine) 3–4 videos a week (SIMPULO_MACHINE_GOAL).
  */
 export const CHANNEL_ACCOUNTS: readonly ChannelAccount[] = [
-  { id: "ig-private", platform: "instagram", type: "founder", handle: "@lukas.richter", status: "active", role: "DMs · leicht", goals: null, handleSecured: true },
+  { id: "ig-private", platform: "instagram", type: "founder", handle: "@lukas.richter", status: "active", role: "Visitenkarte · DMs · Kontakte vor Ort", goals: null, handleSecured: true },
   { id: "ig-simpulo", platform: "instagram", type: "simpulo", handle: "@simpulo", status: "active", role: "Hauptkanal", goals: null, handleSecured: true },
   { id: "tt-simpulo", platform: "tiktok", type: "simpulo", handle: "@simpulo", status: "active", role: "Hauptkanal", goals: null, handleSecured: true },
   { id: "yt-simpulo", platform: "youtube", type: "simpulo", handle: "@simpulo", status: "secured", role: "Hauptkanal", goals: null, handleSecured: false },
 ];
 
-/** Simpulo's goal once the machine runs (Admin › Launch, phase 4): videos a week per account. */
-export const SIMPULO_MACHINE_GOAL = { min: 3, max: 4 } as const;
+/** Simpulo's goal once the machine runs (Admin › Launch, phase 4): posts a week in all (the formats below, SIMPULO_FORMATS). */
+export const SIMPULO_MACHINE_GOAL = { min: 2, max: 3 } as const;
 
 /** The week's required places – only once the machine runs: Simpulo Mo · Mi · Fr a video (days after Monday). */
 export const MACHINE_SLOTS: readonly { account: AccountType; day: number; kind: "video"; format: ContentFormat }[] = [
@@ -46,3 +46,19 @@ export const MACHINE_SLOTS: readonly { account: AccountType; day: number; kind: 
   { account: "simpulo", day: 2, kind: "video", format: "hostIntro" },
   { account: "simpulo", day: 4, kind: "video", format: "pov" },
 ];
+
+/**
+ * Simpulo's formats (CLAUDE.md "Marketing › Kanäle – Social-Plan"), 2–3 posts a week in all: „Alone vs. with your crew“ 1–2 · new Houses 1 ·
+ * hub events when there's one · the founder now and then. Crews' posts only as „Freiwillig geteilt“ (a repost with permission) – no goal,
+ * never asked for: private by default.
+ */
+export type SimpuloFormat = "aloneVsCrew" | "newHouses" | "hubEvents" | "founder" | "shared";
+export const SIMPULO_FORMATS: readonly { id: SimpuloFormat; goal: { min: number; max: number } | null }[] = [
+  { id: "aloneVsCrew", goal: { min: 1, max: 2 } },
+  { id: "newHouses", goal: { min: 1, max: 1 } },
+  { id: "hubEvents", goal: null },
+  { id: "founder", goal: null },
+  { id: "shared", goal: null },
+];
+/** The private account's role before the Social-Plan (saved accounts are brought to the new one). */
+export const OLD_PRIVATE_ROLE = "DMs · leicht";

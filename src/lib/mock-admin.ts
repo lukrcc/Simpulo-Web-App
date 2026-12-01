@@ -171,7 +171,7 @@ export const MOCK_FOUNDING_HOST_IDS: readonly string[] = applications()
 
 export function mockAdminData() {
   const apps = applications();
-  return { waitlist: waitlist(), applications: apps, log: adminLog(apps), tickets: tickets(), withdrawals: WITHDRAWALS, taskStates: {}, receipts: {}, taxQuestions: MOCK_TAX_QUESTIONS.map((q) => ({ ...q })), fundingDocs: {}, backlog: {}, location: { country: null, reason: "" }, marketingContacts: mockMarketingContacts(), marketingSteps: {}, marketingClips: 2, marketingPartners: mockMarketingPartners(), houseDone: {}, contentHouses: [], launchTasks: {}, launchCustomTasks: [], contentPosts: mockContentPosts(), contentSprints: mockContentSprints(), contentPieces: [...mockContentPieces(), ...mockHostCards()], ugcCreators: mockUgcCreators(), brollStock: mockBrollStock(), channelAccounts: CHANNEL_ACCOUNTS.map((a) => ({ ...a })), costEntries: mockCostEntries(), acquisitionContacts: mockAcquisitionContacts(), acquisitionTemplates: {}, acquisitionDms: { "2026-11-27": 12 }, ownStays: mockOwnStays() };
+  return { waitlist: waitlist(), applications: apps, log: adminLog(apps), tickets: tickets(), withdrawals: WITHDRAWALS, taskStates: {}, receipts: {}, taxQuestions: MOCK_TAX_QUESTIONS.map((q) => ({ ...q })), fundingDocs: {}, backlog: {}, location: { country: null, reason: "" }, marketingContacts: mockMarketingContacts(), marketingSteps: {}, marketingClips: 2, marketingPartners: mockMarketingPartners(), houseDone: {}, contentHouses: [], launchTasks: {}, launchCustomTasks: [], contentPosts: mockContentPosts(), contentSprints: mockContentSprints(), contentPieces: [...mockContentPieces(), ...mockHostCards()], ugcCreators: mockUgcCreators(), brollStock: mockBrollStock(), channelAccounts: CHANNEL_ACCOUNTS.map((a) => ({ ...a })), costEntries: mockCostEntries(), acquisitionContacts: mockAcquisitionContacts(), acquisitionTemplates: {}, acquisitionDms: { "2026-11-27": 12 }, ownStays: mockOwnStays(), places: { focus: { Canggu: 2, Ubud: 1, Bangkok: 1, Lisbon: 1 } } };
 }
 
 /** ⚠ DEMO DATA: what Google Analytics will report from phase 4 – visitors per week, countries, sources, the way to the sign-up. */
@@ -355,7 +355,7 @@ const TICKETS: readonly MockTicket[] = [
   ["idea", "open", "A shared shopping list for the crew.", "/messages", ["crew", "tools"], 2, "u26"],
   ["bug", "open", "On iPad the Join bar covers the last line of House rules.", "/house/creator-house-uluwatu", ["house-page", "ipad"], 1, "u27", "s2"],
   ["question", "answered", "Why can't I message the host directly from their profile?", "/u/u3", ["messages"], 1, "u28"],
-  ["idea", "done", "Show the crew's languages on the House page.", "/house/dev-house-da-nang", ["house-page"], 7],
+  ["idea", "done", "Show the crew's languages on the House page.", "/house/dev-house-nha-trang", ["house-page"], 7],
   ["question", "new", "Is there an app in the App Store?", "/get", ["app"], 1],
   ["bug", "new", "Notifications badge doesn't clear after reading.", "/your-houses", ["notifications"], 1, "u29"],
   ["idea", "open", "Let hosts post a short video tour of the place.", "/create", ["house-page", "video"], 3, "u30"],

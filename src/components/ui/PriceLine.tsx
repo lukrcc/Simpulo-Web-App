@@ -25,14 +25,14 @@ export function useViewerPrice(stay: PricedStay & Partial<Pick<Stay, "priceCap">
 }
 
 /** One price on a photo card: "€560 pp" and a small grey "est." after it for a variable price. */
-export function CardPrice({ stay, className }: { stay: PricedStay & Partial<Pick<Stay, "priceCap">>; className?: string }) {
+export function CardPrice({ stay, className, as: Tag = "p" }: { stay: PricedStay & Partial<Pick<Stay, "priceCap">>; className?: string; /** "span" inside a line of its own */ as?: "p" | "span" }) {
   const t = useTranslations("common");
   const price = useViewerPrice(stay);
   return (
-    <p className={className}>
+    <Tag className={className}>
       {price.label}
       {price.estimated && <span className="ml-1 text-small font-medium opacity-70">{t("estimated")}</span>}
-    </p>
+    </Tag>
   );
 }
 

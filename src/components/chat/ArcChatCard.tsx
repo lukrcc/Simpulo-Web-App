@@ -5,6 +5,7 @@
 // list adds it when it's due. Signals only (seen, done, skipped) – never what anyone wrote.
 import { againHref } from "@/components/create/model";
 import Link from "next/link";
+import { withEntry } from "@/config/open-house-entries";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { buttonStyles } from "@/components/ui/ActionButton";
@@ -64,6 +65,11 @@ export function ArcChatCard({ stay, stepId, at, now }: { stay: Stay; stepId: str
       <AlbumReady stay={stay} />
     ) : stepId === "doItAgain" ? (
       <DoItAgainPanel stay={stay} compact />
+    ) : stepId === "nextHouse" ? (
+      // 28 days before the end: Open a House from this one, the crew invited (CLAUDE.md "Einstiege in Open a House" e).
+      <Link href={withEntry(againHref(stay.id), "chatNext")} className={cn(buttonStyles("primary", "sm"), "self-center")}>
+        {t("steps.nextHouse.action")}
+      </Link>
     ) : stepId === "anniversary" ? (
       // A year on: the album and "Do it again" (the old crew picked in Fill your House) – no skip needed, it's a hello.
       <div className="flex flex-wrap gap-2">

@@ -1,6 +1,8 @@
-// Open Graph preview of a listing link (og:title, og:image, a price if the page states one), for the accommodation tile
-// on the House page. 3s per request, at most 3 redirects, 512 KB read; the result is cached for a day. Only public
-// http(s) hosts: names that resolve to private, loopback or link-local addresses are refused.
+// Open Graph / Twitter Card preview of a listing link (title, image, description, site name, a price if the page states one) – the one
+// "Place preview" (CLAUDE.md "Link-Vorschau für Unterkunfts-Links"): House page, Open a House, the chat's place proposal. 5s per request, at
+// most 3 redirects, 512 KB read; the result is cached for a day – only the metadata and the image URL, the image is never copied. Only public
+// http(s) hosts: names that resolve to private, loopback or link-local addresses are refused; an invalid or blocked page gives null (the
+// caller falls back). TODO(firebase): the same as a Cloud Function (onRequest) with the cache in Firestore linkPreviews/{hash}, 24 h TTL.
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { NextResponse, type NextRequest } from "next/server";
@@ -9,10 +11,11 @@ export interface OgPreview {
   title: string;
   imageUrl: string;
   siteName: string;
+  description: string;
   price: { amount: number; currency: string } | null;
 }
 
-const TIMEOUT_MS = 3000;
+const TIMEOUT_MS = 5000;
 const MAX_BYTES = 512 * 1024;
 const MAX_REDIRECTS = 3;
 const TTL_MS = 24 * 3_600_000;
@@ -117,7 +120,7 @@ async function fetchPreview(start: URL): Promise<OgPreview | null> {
         }
       }
       if (!title && !imageUrl) return null;
-      return { title, imageUrl, siteName: meta(html, ["og:site_name"]), price: amount > 0 && currency ? { amount, currency } : null };
+      return { title, imageUrl, siteName: meta(html, ["og:site_name"]), description: meta(html, ["og:description", "twitter:description", "description"]), price: amount > 0 && currency ? { amount, currency } : null };
     }
     return null;
   } catch {

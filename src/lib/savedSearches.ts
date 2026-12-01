@@ -26,6 +26,9 @@ export interface SavedSearch {
   createdAt: string;
   /** Told about a House: done, it isn't announced again */
   notifiedAt: string | null;
+  /** An email without an account: double opt-in – null until the link in the mail is opened (unset: saved before the opt-in, counts) */
+  confirmedAt?: string | null;
+  confirmToken?: string;
 }
 
 export type SearchDraft = Pick<SavedSearch, "place" | "month" | "category">;
@@ -50,7 +53,7 @@ export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; ln
 }
 
 /** Its coordinates; a House opened in the app has none, then those of its city if we know it. */
-function pointOf(stay: Where): { lat: number; lng: number } | null {
+export function pointOf(stay: Where): { lat: number; lng: number } | null {
   if (stay.lat || stay.lng) return { lat: stay.lat, lng: stay.lng };
   return [stay.location.city, stay.city, stay.region.split(",")[0]].map((name) => cityPoint(name ?? "")).find(Boolean) ?? null;
 }
@@ -80,7 +83,8 @@ export function searchMatches(search: SearchDraft, stay: Where & Pick<Stay, "sta
 }
 
 /** The searches a House would tell about itself: those that match and haven't been told yet. */
-export const openSearchesFor = (searches: readonly SavedSearch[], stay: Parameters<typeof searchMatches>[1]) => searches.filter((s) => s.notifiedAt === null && searchMatches(s, stay));
+/** Still waiting for a House – an email only once confirmed (double opt-in). */
+export const openSearchesFor = (searches: readonly SavedSearch[], stay: Parameters<typeof searchMatches>[1]) => searches.filter((s) => s.notifiedAt === null && s.confirmedAt !== null && searchMatches(s, stay));
 
 const personOf = (search: SavedSearch) => search.userId ?? search.email ?? search.id;
 /** One person with two searches is one person. */

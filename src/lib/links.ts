@@ -41,6 +41,8 @@ export const appLink = (ref?: string) => withRef("/get", ref);
 export const appQrLink = () => `${linkBase()}/get?src=qr`;
 /** /h/{slug} – a House (redirects to its page). */
 export const houseLink = (slug: string, ref?: string) => withRef(`/h/${encodeURIComponent(slug)}`, ref);
+/** /house/{slug} – the public House page: the one link shared outside, so every chat shows its own preview (lib/shareMeta.ts). */
+export const publicHouseLink = (slug: string, ref?: string) => withRef(`/house/${encodeURIComponent(slug)}`, ref);
 /** /i/{code} – an invite link (the code is its token; → /invite/[token], the spot held for 48h). */
 export const inviteLink = (code: string, ref?: string) => withRef(`/i/${encodeURIComponent(code)}`, ref);
 /**

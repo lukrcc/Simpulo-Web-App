@@ -28,6 +28,8 @@ import type { Stay, User } from "@/lib/types";
 import { usePhotoDrag } from "@/lib/usePhotoDrag";
 import { useSnapCarousel } from "@/lib/useSnapCarousel";
 import { placeShortOf } from "@/lib/shortName";
+import { lifestyleOf, livingOf, offerOf } from "@/lib/houseModel";
+import { coverIsArea, coverListing } from "@/lib/housePhotos";
 import { cn, firstName, housePhotos, openSpots } from "@/lib/utils";
 import { MEDIA } from "@/config/breakpoints";
 
@@ -107,6 +109,7 @@ function shadeOf(src: string): string {
 }
 
 export function HouseCard({ stay, host, crew = [], notch = "host", footer = "explore", status, live, liveDot = false, menu, href, eager = false, gallery = false, preview = false, photoPlaceholder, variant = "grid", wide = false, highlight, context: contextProp, className }: HouseCardProps) {
+  const tLightbox = useTranslations("house.lightbox");
   // Your own cards (footer="status", Your houses): calm – no heart, no photo arrows or dots, no hover zoom.
   const calm = footer !== "explore";
   const t = useTranslations("explore");
@@ -119,6 +122,8 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
   const peopleHint = usePeopleSignal(stay);
   const signal = preview || stay.isExample ? null : peopleHint;
   const tCrew = useTranslations("common.ui.crewLine");
+  const tModel = useTranslations("house.model");
+  const offer = offerOf(stay);
   // The cover first, then the rest of the House's world (the host's portrait belongs in the tab). The Spotlight shows one photo.
   // In a shelf (variant "shelf") only the first photo: no photo arrows, no dots – a sideways swipe moves the row, never the photos.
   const single = variant === "shelf";
@@ -278,8 +283,14 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
 
         {/* Bottom: title (up to two lines, then an ellipsis), dates · place (one line), the footer. Pointer events pass through to the photo links. */}
         <div hidden={gallery} className={cn("pointer-events-none absolute inset-x-0 bottom-0 px-5 pb-5 text-on-image", houseCardTextShadow)}>
+          {/* An area photo as the cover (CLAUDE.md "Bildquellen für Houses"): said honestly, small, bottom left over the title. */}
+          {coverIsArea(stay) && <AreaPhotoLabel className="mb-2" />}
+          {coverListing(stay)?.domain && <span className="mb-2 inline-flex w-fit rounded-full bg-shade/35 px-2 py-0.5 text-small font-medium text-on-image backdrop-blur-md [text-shadow:none]">{tModel("photoFrom", { domain: coverListing(stay)!.domain! })}</span>}
           {invited && footer === "explore" && <Badge className="mb-2 [text-shadow:none]">{t("cards.invited")}</Badge>}
           <h3 className={cn("line-clamp-2", context === "shelf" && "max-md:line-clamp-1", "text-card-title", cardTitle)}>{stay.title || t("untitledHouse")}</h3>
+          {/* The House model (CLAUDE.md "House-Modell für Nutzer"): the lifestyle as a small capsule · how long · which room. No label for a
+              Crew House – a Hosted House says what the host offers further down. */}
+          {footer === "explore" && <ModelLine stay={stay} />}
           {/* Date · Place.short – the city or region, never the country. */}
           <p className="mt-1 truncate text-small text-on-image/85">
             {format.stayDates(stay)}
@@ -299,12 +310,18 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
           ) : (
             <>
               {/* After the title the most important line. Every card has it: without a price, "Price set with crew". */}
-              <CardPrice stay={stay} className="mt-1 truncate text-body font-semibold text-on-image" />
+              <p className="mt-1 flex min-w-0 items-baseline gap-1.5 text-body text-on-image">
+                <CardPrice as="span" stay={stay} className="truncate font-semibold" />
+                {!example && <span className="shrink-0 text-small text-on-image/85">· {tModel("inLine", { in: crewInOf(store, stay), total: stay.spotsTotal })}</span>}
+              </p>
+              {offer && (
+                <p className="mt-1 truncate text-small text-on-image/85">{tModel("hostOffers", { offer: offer.text })}</p>
+              )}
               {/* The note line. Grid: "Anna is in" before the host's note. Shelf: with a personal link the note gives way to it in the footer
                   (a last spot is the "Last spot" label on the photo, no orange line). Spotlight: the host's note only. */}
               {context === "grid" && signal ? (
                 <SignalLine signal={signal} size={16} className="mt-1" />
-              ) : context === "shelf" && signal ? null : (
+              ) : (context === "shelf" && signal) || offer ? null : (
                 stay.hostNote && (
                   <p className="mt-1 flex items-center gap-1.5 text-small text-on-image/75">
                     <MessageCircle className="size-3.5 shrink-0" aria-hidden />
@@ -318,7 +335,7 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
               {context === "grid" && example && <p className="mt-3 text-small text-on-image/75">{tPlatform("example.upTo", { count: stay.spotsTotal })}</p>}
               {context === "grid" && host && !example && (
                 <div className="mt-3 flex items-center justify-between gap-3">
-                  <CompactCrew stay={stay} crew={crew} urgent={urgent} />
+                  <CompactCrew stay={stay} crew={crew} urgent={urgent} facesOnly />
                   {status && <span className="pointer-events-auto flex shrink-0 items-center [text-shadow:none]">{status}</span>}
                 </div>
               )}
@@ -345,8 +362,14 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
                 <ChevronRight className="size-4.5" strokeWidth={2.5} aria-hidden />
               </IconButton>
             )}
+            {/* The House page (gallery): a counter "1 / 3" in dark glass instead of the dots. */}
+            {gallery && (
+              <span aria-live="polite" className="pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-(--spot-arrow-bg) px-2.5 py-1 text-small tabular-nums text-on-image backdrop-blur-md">
+                {tLightbox("counter", { index: active + 1, total: photos.length })}
+              </span>
+            )}
             {/* Dots: the current photo; each one jumps there (a taller hit area than the dot itself). */}
-            {(
+            {!gallery && (
               <div className="absolute inset-x-0 bottom-2 flex justify-center opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100">
                 {photos.map((src, i) => (
                   <button key={src} type="button" onClick={() => scrollTo(i)} aria-label={t("cards.showPhoto", { number: i + 1, count: photos.length })} aria-current={i === active || undefined} data-no-tooltip className="flex h-5 items-center px-0.5">
@@ -454,7 +477,7 @@ function CrewFaces({ stay, crew }: { stay: Stay; crew: User[] }) {
 }
 
 /** The grid's crew line: the faces, then 15px "2 of 4 in" · "1 spot left" (orange, semibold) · "Just opened · 3 spots" · "Crew complete". */
-function CompactCrew({ stay, crew, urgent }: { stay: Stay; crew: User[]; /** false before the launch and in the beta: no orange "1 spot left" */ urgent: boolean }) {
+function CompactCrew({ stay, crew, urgent, facesOnly = false }: { stay: Stay; crew: User[]; /** false before the launch and in the beta: no orange "1 spot left" */ urgent: boolean; /** "x of y in" stands in the price line already – only what's special here */ facesOnly?: boolean }) {
   const t = useTranslations("common.ui.crewLine");
   const store = useStore();
   const filled = Math.max(crewInOf(store, stay), 1);
@@ -468,7 +491,27 @@ function CompactCrew({ stay, crew, urgent }: { stay: Stay; crew: User[]; /** fal
   return (
     <span className="flex min-w-0 items-center gap-2">
       <CrewFaces stay={stay} crew={crew} />
-      <span className="whitespace-nowrap text-body text-on-image/90">{text}</span>
+      {(!facesOnly || roomHint || filled >= stay.spotsTotal || (open === 2 && urgent && filled > 1)) && <span className="whitespace-nowrap text-body text-on-image/90">{text}</span>}
     </span>
   );
+}
+
+/** "Focus · 1 month · own room": the lifestyle as a small capsule on the photo, then how long and which room. */
+function ModelLine({ stay }: { stay: Stay }) {
+  const t = useTranslations("house.model");
+  const living = livingOf(stay);
+  return (
+    <p className="mt-1.5 flex min-w-0 items-center gap-1.5 text-small text-on-image/85">
+      <span className="shrink-0 rounded-full bg-on-image/18 px-2 py-0.5 font-semibold text-on-image [text-shadow:none]">{t(`lifestyles.${lifestyleOf(stay)}.name`)}</span>
+      <span className="truncate">
+        · {t(`duration.${living.duration}`)} · {t(`room.${living.room}`)}
+      </span>
+    </p>
+  );
+}
+
+/** "Area photo": a small glass capsule on a photo from Simpulo's area library (own photos carry none). */
+export function AreaPhotoLabel({ className }: { className?: string }) {
+  const t = useTranslations("house.model");
+  return <span className={cn("inline-flex w-fit items-center rounded-full bg-shade/35 px-2 py-0.5 text-small font-medium text-on-image backdrop-blur-md [text-shadow:none]", className)}>{t("areaPhoto")}</span>;
 }

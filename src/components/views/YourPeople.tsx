@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { RequireLogin } from "@/components/auth/RequireLogin";
-import { againHref } from "@/components/create/model";
+import { againHref, inviteHref } from "@/components/create/model";
+import { withEntry } from "@/config/open-house-entries";
+import { useRouter } from "next/navigation";
 import { useInForLine } from "@/components/InFor";
 import { InviteSheet } from "@/components/InviteSheet";
 import { Button } from "@/components/ui/ActionButton";
@@ -289,6 +291,8 @@ function GroupHead({ house, large = false }: { house: Stay; large?: boolean }) {
  */
 function PersonCard({ user, today, canInviteTo, onInvite, onRemove }: { user: User; today: string | null; canInviteTo: boolean; onInvite: () => void; onRemove: () => void }) {
   const t = useTranslations("people.page");
+  const tEntries = useTranslations("openEntries");
+  const router = useRouter();
   const store = useStore();
   const line = useInForLine();
   const inFor = today ? activeInForOf(store.inFor, user.id, today)[0] : undefined;
@@ -302,7 +306,13 @@ function PersonCard({ user, today, canInviteTo, onInvite, onRemove }: { user: Us
         .toSorted((a, b) => b.startDate.localeCompare(a.startDate))
     : [];
   const latest = shared[0];
-  const items: MoreMenuItem[] = [...(canInviteTo ? [{ label: t("invite"), onSelect: onInvite }] : []), { label: t("remove"), onSelect: onRemove, danger: true }];
+  // "Plan a House with {name}" (CLAUDE.md "Einstiege in Open a House" i): Open a House with them picked in "Fill your House" – and their
+  // "In for" place and month, if they have one.
+  const plan = () => {
+    const href = inviteHref(user.id) + (inFor ? `&place=${encodeURIComponent(inFor.placeId)}&month=${inFor.monthFrom}` : "");
+    router.push(withEntry(href, "planWith"));
+  };
+  const items: MoreMenuItem[] = [{ label: tEntries("planWith", { name }), onSelect: plan }, ...(canInviteTo ? [{ label: t("invite"), onSelect: onInvite }] : []), { label: t("remove"), onSelect: onRemove, danger: true }];
   return (
     <li data-person-card={user.id} className="flex min-w-0 flex-col gap-4 rounded-(--card-radius) bg-surface p-5">
       <div className="flex min-w-0 items-start gap-4">

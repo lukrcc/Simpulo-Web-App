@@ -5,7 +5,7 @@ import {
   Calculator, CircleX, ClipboardList, Clapperboard, Clock, Coins, Compass, CreditCard, Eye, FileText, Filter, Flag, FlaskConical, FolderOpen, Gauge, Gem,
   GitBranch, Globe, Handshake, HeartHandshake, Home, Inbox, Infinity as InfinityIcon, Landmark, Layers, LayoutGrid, Lightbulb, ListChecks, ListOrdered, Mail,
   Map as MapIcon, MapPin, Megaphone, MessageSquare, MinusCircle, Network, Percent, PieChart, PiggyBank, Repeat, Rocket, Scale, ScatterChart,
-  ScrollText, Search, SearchCheck, Shapes, ShieldOff, SlidersHorizontal, Smartphone, Split, Star, Tags, Target, ThumbsUp, Timer, TrendingUp,
+  ScrollText, Search, SearchCheck, Shapes, ShieldOff, SlidersHorizontal, Smartphone, Split, Star, Tags, Target, ThumbsUp, Timer, Triangle, TrendingUp,
   User, UserPlus, Users, Wallet, Wrench, Store, Waves, ShieldCheck, Sprout, Sparkles, Zap, Crown, Anchor, type LucideIcon,
 } from "lucide-react";
 
@@ -14,7 +14,7 @@ export const ADMIN_ICONS = {
   Calculator, CircleX, ClipboardList, Clapperboard, Clock, Coins, Compass, CreditCard, Eye, FileText, Filter, Flag, FlaskConical, FolderOpen, Gauge, Gem,
   GitBranch, Globe, Handshake, HeartHandshake, Home, Inbox, Infinity: InfinityIcon, Landmark, Layers, LayoutGrid, Lightbulb, ListChecks, ListOrdered, Mail,
   Map: MapIcon, MapPin, Megaphone, MessageSquare, MinusCircle, Network, Percent, PieChart, PiggyBank, Repeat, Rocket, Scale, ScatterChart,
-  ScrollText, Search, SearchCheck, Shapes, ShieldOff, SlidersHorizontal, Smartphone, Split, Star, Tags, Target, ThumbsUp, Timer, TrendingUp,
+  ScrollText, Search, SearchCheck, Shapes, ShieldOff, SlidersHorizontal, Smartphone, Split, Star, Tags, Target, ThumbsUp, Timer, Triangle, TrendingUp,
   User, UserPlus, Users, Wallet, Wrench, Store, Waves, ShieldCheck, Sprout, Sparkles, Zap, Crown, Anchor,
 } satisfies Record<string, LucideIcon>;
 

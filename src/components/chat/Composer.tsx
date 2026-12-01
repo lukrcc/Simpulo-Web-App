@@ -1,15 +1,14 @@
 "use client";
 
 import { useFormatLocale } from "@/i18n/formatLocale";
-import { ArrowUp, ClipboardList, CreditCard, FileText, Home, Paperclip, Plus, Reply, Smile, Vote, X, type LucideIcon } from "lucide-react";
+import { Receipt, ArrowUp, ShieldCheck, ClipboardList, CreditCard, FileText, Home, Paperclip, Plus, Reply, Smile, Vote, X, type LucideIcon } from "lucide-react";
 import { ChatCardSheet, type ChatCardKind } from "./ChatCardSheet";
 
-const CARD_ICONS: Record<ChatCardKind, LucideIcon> = { place: Home, poll: Vote, payment: CreditCard, checkin: ClipboardList };
+const CARD_ICONS: Record<ChatCardKind, LucideIcon> = { place: Home, poll: Vote, payment: CreditCard, cost: Receipt, checkin: ClipboardList, deposit: ShieldCheck };
 import { useTranslations } from "next-intl";
-import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type KeyboardEvent } from "react";
-import { LinkPreviewCard } from "@/components/stay/LinkPreviewCard";
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { LinkPreview } from "@/components/ui/PlacePreview";
 import { IconButton } from "@/components/ui/IconButton";
-import { previewForUrl } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import type { Attachment } from "@/lib/types";
 import { cn, findUrls } from "@/lib/utils";
@@ -43,22 +42,24 @@ interface ComposerProps {
 
 /**
  * Paperclip (photos, PDFs), emoji, auto-growing textarea, send. Enter sends, Shift+Enter adds a line.
- * Pasting a link previews it above the textarea before sending.
+ * A link in the text previews above the textarea before sending; "×" removes the preview (the link goes as text).
  */
 export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend }: ComposerProps) {
   const t = useTranslations("messages.thread");
   const locale = useFormatLocale();
   const store = useStore();
   const { sendMessage } = store;
-  // "+" (CLAUDE.md "Chat-Karten"): Photo · Place · Poll; the host also Payment request · Check-in info. Direct chats: Photo · Poll.
+  // "+" (CLAUDE.md "Chat-Karten"): Photo · Place · Poll · Split a cost (anyone in the House); the host also Check-in info. Direct chats: Photo ·
+  // Poll. The rent comes from Simpulo by itself (no "Payment request" any more – CLAUDE.md "Payment-Karte als Status-Karte").
   const thread = store.threads.find((x) => x.id === threadId);
   const stay = thread && store.stays.find((s) => s.id === thread.houseId);
   const isHost = Boolean(stay && stay.hostId === store.currentUserId);
-  const cardKinds: ChatCardKind[] = thread?.type === "house" ? ["place", "poll", ...(isHost ? (["payment", "checkin"] as const) : [])] : thread?.type === "direct" ? ["poll"] : [];
+  const cardKinds: ChatCardKind[] = thread?.type === "house" ? ["place", "poll", "cost", ...(isHost ? (["checkin"] as const) : [])] : thread?.type === "direct" ? ["poll"] : [];
   const [cardForm, setCardForm] = useState<ChatCardKind | null>(null);
   const [text, setText] = useState("");
   const [files, setFiles] = useState<PendingFile[]>([]);
-  const [pastedUrl, setPastedUrl] = useState<string | null>(null);
+  // The link whose preview the sender removed ("×") – it goes as text only.
+  const [removedUrl, setRemovedUrl] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -96,8 +97,9 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
   }, [threadId]);
 
   const canSend = text.trim() !== "" || files.length > 0;
-  // The preview only while the pasted link is still in the text.
-  const preview = pastedUrl && text.includes(pastedUrl) ? pastedUrl : null;
+  // The preview of the first link in the text, typed or pasted (CLAUDE.md "Link-Vorschauen in beide Richtungen") – unless removed.
+  const firstUrl = findUrls(text)[0] ?? null;
+  const preview = firstUrl && firstUrl !== removedUrl ? firstUrl : null;
 
   function send() {
     if (!canSend) return;
@@ -109,10 +111,10 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
     }));
     if (onSend) {
       if (text.trim()) onSend(text.trim());
-    } else sendMessage(threadId, text, { ...(attachments.length > 0 && { attachments }), ...(replyTo && { replyToId: replyTo.id }) });
+    } else sendMessage(threadId, text, { ...(attachments.length > 0 && { attachments }), ...(replyTo && { replyToId: replyTo.id }), ...(firstUrl && firstUrl === removedUrl && { noPreview: true }) });
     setText("");
     setFiles([]);
-    setPastedUrl(null);
+    setRemovedUrl(null);
     if (replyTo) onCancelReply();
   }
 
@@ -123,11 +125,6 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
       send();
     }
     if (e.key === "Escape" && replyTo) onCancelReply();
-  }
-
-  function onPaste(e: ClipboardEvent<HTMLTextAreaElement>) {
-    const url = findUrls(e.clipboardData.getData("text"))[0];
-    if (url) setPastedUrl(url);
   }
 
   function onFiles(e: ChangeEvent<HTMLInputElement>) {
@@ -169,11 +166,11 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
       )}
 
       {preview && (
-        <div className="relative mb-2 max-w-[420px]">
-          <LinkPreviewCard href={preview} preview={previewForUrl(preview)} layout="compact" />
+        <div className="relative mb-2 w-[min(360px,60%)] max-md:w-[80%]">
+          <LinkPreview url={preview} />
           <button
             type="button"
-            onClick={() => setPastedUrl(null)}
+            onClick={() => setRemovedUrl(preview)}
             aria-label={t("removePreview")}
             className="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full bg-surface shadow-(--shadow-sm) text-ink hover:bg-bg"
           >
@@ -231,7 +228,6 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={onKeyDown}
-            onPaste={onPaste}
             placeholder={placeholder}
             aria-label={t("messageLabel")}
             className="min-h-10 min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-input text-ink outline-none placeholder:text-ink/45"

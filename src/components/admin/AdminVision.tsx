@@ -1,7 +1,10 @@
 "use client";
 import { competition } from "@/config/admin/competition";
+import { PyramidView, pyramidOf } from "./vision/Pyramid";
+import { PYRAMID_LABELS } from "@/config/admin/pyramid";
 import { CompetitionView } from "@/components/admin/vision/Competition";
 import { FoundationView } from "./vision/Foundation";
+import { PrinciplesView } from "./vision/Principles";
 import { foundation } from "@/config/admin/foundation";
 import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
 import { AdminCapsuleView } from "./AdminCapsuleView";
@@ -111,6 +114,10 @@ export function AdminVision() {
         </section>
       ) : view === "overview" ? (
         <VisionOverview inputs={inputs} />
+      ) : view === "pyramid" ? (
+        <PyramidView key={focus ?? "pyramid"} inputs={inputs} focus={focus} />
+      ) : view === "principles" ? (
+        <PrinciplesView />
       ) : (
         // Every capsule but Überblick: its mini tiles on top, the chosen tile's detail under them (CLAUDE.md "Kapsel-Ansicht").
         <VisionOverview inputs={inputs} render={(tiles) => <AdminCapsuleView page="vision" capsule={view} tiles={tiles} fallback={view === "layers" ? (
@@ -285,7 +292,11 @@ function VisionOverview({ inputs, render }: { inputs: AdminInputs ; /** A capsul
   ];
   // The page's numbers (CLAUDE.md "Karten-Inhalte als Konfiguration"): which of them a card shows is config/admin/cards/vision.ts.
   const ts = useTranslations("admin.topicCards.sub");
+  // Pyramide (CLAUDE.md "Vision › Pyramide"): the foundation's share of all Houses big, the active levels under it.
+  const pyramid = pyramidOf(inputs);
   const pool = numberPool(tiles, {
+    pyramid: { label: PYRAMID_LABELS.card.foundationShare, value: share(pyramid[0].share) },
+    pyramidActive: { label: PYRAMID_LABELS.card.activeLevels, value: PYRAMID_LABELS.card.activeValue.replace("{n}", String(pyramid.filter((l) => l.status === "active").length)) },
     nextLayer: next ? { label: ts("nextLayer"), value: next.title } : null,
     release: { label: ts("release"), value: `${num(layerNumbers.places.met)} / ${num(layerNumbers.places.of)}` },
     layer: { label: ts("layer"), value: "2" },

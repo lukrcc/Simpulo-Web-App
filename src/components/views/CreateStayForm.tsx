@@ -26,6 +26,7 @@ import {
   LookingForDetail,
   PhotosDetail,
   PlaceStep,
+  HouseTypeStep,
   PlaceSaveStep,
   PeopleStep,
   PriceStep,
@@ -46,6 +47,7 @@ import {
 } from "@/components/create/HouseSteps";
 import {
   AGAIN_PARAM,
+  answeredSteps,
   WITH_PARAM,
   EDIT_REQUIRED_STEPS,
   EXTRAS,
@@ -90,6 +92,7 @@ import {
   type HouseTemplate,
   type StepKey,
 } from "@/components/create/model";
+import { ENTRY_PARAM, isOpenEntry, type OpenEntry } from "@/config/open-house-entries";
 import { copyText } from "@/lib/clipboard";
 import { useSearchDemand } from "@/components/create/SearchDemandHint";
 import { OpenedInvite } from "@/components/InviteSheet";
@@ -109,8 +112,8 @@ import { useToast } from "@/components/ui/Toast";
 import { useFeatureFlag } from "@/lib/featureFlags";
 import { useFormat } from "@/i18n/format";
 import { CATEGORY_IMAGE, TYPE_IMAGE, accommodationOf, type AccommodationCategoryId } from "@/config/accommodation";
-import { getCrew, getCurrentUser, houseInviteUrl, isCrewMember, useStore, type PersonEntry } from "@/lib/store";
-import { yourPeople } from "@/lib/yourPeople";
+import { findUser, getCrew, getCurrentUser, houseInviteUrl, isCrewMember, useStore, type PersonEntry } from "@/lib/store";
+import { friendsOf, livedWithPeople, yourPeople } from "@/lib/yourPeople";
 import { maxCrewOf, placeById, placesOf, windowsOf } from "@/lib/ownPlaces";
 import { nightsBetween } from "@/lib/utils";
 import { locationOf } from "@/lib/catalog";
@@ -162,6 +165,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const tDraft = useTranslations("growth.draft");
   const tDetails = useTranslations("create.details");
   const tReady = useTranslations("create.ready");
+  const tModel = useTranslations("house.model");
   const tDepth = useTranslations("create.depth");
   const tHome = useTranslations("create.home");
   const format = useFormat();
@@ -189,6 +193,15 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   // Read here on a full page load; after a client-side navigation the URL only arrives through LinkParams below.
   const [prefill] = useState(() => (restore && !editing ? prefillOf(window.location.search, todayString()) : null));
   const [prefillApplied, setPrefillApplied] = useState(prefill !== null);
+  // The steps a start (a link, a copy, Do it again, a window) already answered: the flow skips them and doesn't count them – the progress
+  // shows the steps really left (CLAUDE.md "Einstiege in Open a House").
+  const answeredBy = (filled: FormState): StepKey[] => {
+    const ctx = { me, minSpots, today: todayString(), starters, place: store.places.find((p) => p.id === filled.placeId) };
+    return answeredSteps({ ...ctx, form: filled }, { ...ctx, form: initialForm, place: undefined }, newFlowOf(filled).filter((k) => k !== "ready"));
+  };
+  const [skip, setSkip] = useState<ReadonlySet<StepKey>>(() => new Set(prefill && !editing ? answeredBy({ ...initialForm, ...prefill }) : []));
+  // Which entry opened the flow (?entry=, the event open_house_entry) – it goes with the published House.
+  const [entry, setEntry] = useState<OpenEntry | null>(null);
   const [continuing, setContinuing] = useState<string | null>(draft ? draft.savedAt : null);
   const [conflict, setConflict] = useState<Partial<FormState> | null>(draft && prefill ? prefill : null);
   const [form, setForm] = useState<FormState>(() => (editing ? formFromStay(editing) : draft ? draft.form : { ...initialForm, ...prefill }));
@@ -196,7 +209,9 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const [detailParam] = useState<StepKey | null>(() => {
     if (!editing || typeof window === "undefined") return null;
     const detail = new URLSearchParams(window.location.search).get("detail");
-    return detail === "space" ? "space" : detail === "extras" ? EXTRAS_STEP : null;
+    // From the House area's Manage (CLAUDE.md "House-Bereich mit Reitern"): price, rooms, rules, dates – each straight to its part.
+    const from: Record<string, StepKey> = { space: "space", extras: EXTRAS_STEP, price: "crew", rooms: "kind", rules: "rules", dates: "where" };
+    return detail ? (from[detail] ?? null) : null;
   });
   const [step, setStep] = useState<StepKey>(() => (editing ? (detailParam ?? "details") : draft ? startFor(draft.form) : prefill ? startFor({ ...initialForm, ...prefill }) : "vibe"));
   // The steps of this form (a new House: the flow; editing: its own list), and the optional details behind them.
@@ -219,7 +234,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   // …with ?with=a,b: only those of the old crew picked (the mutual choices).
   const [againWith, setAgainWith] = useState<string[] | null>(null);
   // "Invite to a House" from People (/create?invite=<user>): that person is invited on publish, once they're known.
-  const [inviteId, setInviteId] = useState<string | null>(null);
+  const [inviteIds, setInviteIds] = useState<string[]>([]);
   const [inviteApplied, setInviteApplied] = useState(false);
   // "Open a window" (/create?window=<place>): applied once the user and their place are known, over any draft.
   const [windowId, setWindowId] = useState<string | null>(null);
@@ -231,7 +246,12 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   function readLinkParams(params: URLSearchParams) {
     setAgainId(params.get(AGAIN_PARAM));
     setAgainWith(params.get(WITH_PARAM)?.split(",").filter(Boolean) ?? null);
-    setInviteId(params.get(INVITE_PARAM));
+    setInviteIds(params.get(INVITE_PARAM)?.split(",").filter(Boolean) ?? []);
+    const from = params.get(ENTRY_PARAM);
+    if (isOpenEntry(from) && from !== entry && !editing) {
+      setEntry(from);
+      store.track("open_house_entry", { entry: from });
+    }
     setWindowId(params.get(WINDOW_PARAM));
     // "Add a host fee" (Payouts, share hosts): straight to "Crew and price", the host fee field focused.
     if (params.get("step") === "price" && !editing) {
@@ -244,6 +264,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       if (continuing !== null) return setConflict(linked);
       const filled = { ...form, city: "", ...linked };
       setForm(filled);
+      setSkip(new Set(answeredBy(filled)));
       setStep(startFor(filled));
     }
   }
@@ -261,7 +282,17 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const againSource = againSourceId && me ? store.stays.find((s) => s.id === againSourceId && isCrewMember(store, s, me.id)) : undefined;
   // Who can be invited on publish: the host's people (lived together, both confirmed; not removed or blocked – lib/yourPeople.ts).
   const yours = useMemo(() => (!me || editing ? [] : yourPeople(store, me.id)), [store, me, editing]);
-  const invitePeople: PersonEntry[] = yours.map((p) => ({ user: p.user, houses: [p.house] }));
+  // …and the crew of the House a "Keep the crew together" / Do it again starts from (they lived – or live – with the host).
+  const crewOfSource: PersonEntry[] = !me || !againSource ? [] : getCrew(store, againSource).filter((u) => u.id !== me.id && !yours.some((p) => p.user.id === u.id)).map((u) => ({ user: u, houses: [againSource] }));
+  // …and whoever a link asks for (?invite=a,b, "Plan a House with {name}") among the host's connections: friends, the people lived with.
+  const linkedPeople: PersonEntry[] = !me
+    ? []
+    : inviteIds.flatMap((id) => {
+        if (id === me.id || yours.some((p) => p.user.id === id) || crewOfSource.some((p) => p.user.id === id)) return [];
+        const user = findUser(store, id);
+        return user && [...friendsOf(store, me.id), ...livedWithPeople(store, me.id)].some((f) => f.id === id) ? [{ user, houses: [] }] : [];
+      });
+  const invitePeople: PersonEntry[] = [...yours.map((p) => ({ user: p.user, houses: [p.house] })), ...crewOfSource, ...linkedPeople];
   // "Host from your place": the host's saved places, and how many windows each has had.
   const placeRecords = { places: store.places, stays: store.stays };
   // Built for someone else (admin mode): never the admin's own places.
@@ -279,16 +310,19 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       .map((u) => u.id)
       .filter((id) => id !== me?.id && (!againWith || againWith.includes(id)) && invitePeople.some((p) => p.user.id === id));
     // Everything of the old House but the dates – the flow starts at "Where and when".
-    setForm(againForm(againSource, crewIds));
+    const filled = againForm(againSource, crewIds);
+    setForm(filled);
     setContinuing(null);
     setConflict(null);
-    setStep("where");
+    setSkip(new Set(answeredBy(filled)));
+    setStep(startFor(filled));
   }
   const windowPlace = windowId && me ? myPlaces.find((p) => p.id === windowId) : undefined;
   if (windowPlace && !windowApplied) {
     setWindowApplied(true);
     const filled = placeForm(windowPlace, lastWindowOf(windowPlace.id));
     setForm(filled);
+    setSkip(new Set(answeredBy(filled)));
     setContinuing(null);
     setConflict(null);
     setSourceAsked(true);
@@ -298,9 +332,11 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     setSourceAsked(true);
     setStep(SOURCE_STEP);
   }
-  if (inviteId && !inviteApplied && invitePeople.some((p) => p.user.id === inviteId)) {
+  // ?invite=a,b ("Plan a House with {name}", the crew kept together): picked in "Fill your House".
+  const linkedInvites = inviteIds.filter((id) => invitePeople.some((p) => p.user.id === id));
+  if (linkedInvites.length > 0 && !inviteApplied) {
     setInviteApplied(true);
-    setForm((f) => ({ ...f, inviteIds: f.inviteIds.includes(inviteId) ? f.inviteIds : [inviteId, ...f.inviteIds] }));
+    setForm((f) => ({ ...f, inviteIds: [...linkedInvites.filter((id) => !f.inviteIds.includes(id)), ...f.inviteIds] }));
   }
   // Who "Fill your House" starts with picked: the old crew (Do it again) or the ?invite= person.
   const preselect = invitesOf(form, invitePeople);
@@ -432,7 +468,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     requireAuth((userId) => hostCode.gate(userId, () => {
       // "I live here": the place is saved to Your places first (only with the host's statement), and this House is its first window.
       const savedPlaceId = form.placeMode === "set" && form.savePlace && !form.placeId && form.allowedToHost ? savePlace() : null;
-      const { id, linkToken } = store.createStay({ ...input(), ...(savedPlaceId && { placeId: savedPlaceId }) }, [], { invite: [], againFrom: form.againFrom || undefined, link: false });
+      const { id, linkToken } = store.createStay({ ...input(), ...(savedPlaceId && { placeId: savedPlaceId }) }, [], { invite: [], againFrom: form.againFrom || undefined, link: false, ...(entry && { entry }) });
       // Their Founding-Link (path A): the badge, and the contact „Bestätigt“ in Akquise.
       if (founding) {
         store.setFoundingHost(userId, true);
@@ -489,7 +525,10 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
 
   /** On to the step after `from` in the flow (with what entering "Price" fills in). */
   function goOn(from: StepKey) {
-    const following = flowSteps0[flowSteps0.indexOf(from) + 1] ?? "ready";
+    // Past the steps a start answered (and still answered) – straight to the next open one.
+    let at = flowSteps0.indexOf(from) + 1;
+    while (at < flowSteps0.length && skip.has(flowSteps0[at]) && Object.keys(errorsOf(flowSteps0[at])).length === 0) at++;
+    const following = flowSteps0[at] ?? "ready";
     // Into "Price" with a kind of place and no budget yet: the budget starts from its price level (changeable).
     // A place with a rent behind it ("Host from your place"): the price from the rent, pro rata by nights (lib/price.ts).
     if (following === "price") patch({ ...kindBudget(form, previewStay.currency), ...placeRent(form, today, ownPlace) });
@@ -600,7 +639,8 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const placeAndTime = [format.placeLabel(previewStay), form.datesMode === "exact" || form.monthEnd ? format.stayDatesLong(previewStay) : form.month && monthName(form.month)].filter(Boolean).join(" · ");
   const required = editing
     ? [
-        { step: "vibe" as const, value: form.customVibe?.trim() || (form.vibe ? format.vibe(form.vibe) : "") },
+        { step: "vibe" as const, value: [form.customVibe?.trim() || (form.vibe ? format.vibe(form.vibe) : ""), form.lifestyle ? tModel(`lifestyles.${form.lifestyle}.name`) : ""].filter(Boolean).join(" · ") },
+        { step: "houseType" as const, value: [tModel(`type.${form.houseType}`), form.houseType === "hosted" ? form.offerText.trim() : ""].filter(Boolean).join(" · ") },
         { step: "where" as const, value: placeAndTime },
         { step: "crew" as const, value: `${format.people(form.spotsTotal)} · ${format.priceLabel(previewStay)}` },
         // The social depth – only while the choice is on; after the first booking with "Fixed" (lib/depth.ts).
@@ -613,6 +653,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       {step === "vibe" && <VibeStep {...stepProps} />}
       {step === "place" && <PlaceStep {...stepProps} />}
       {step === "placeSave" && <PlaceSaveStep {...stepProps} currency={previewStay.currency} />}
+      {step === "houseType" && <HouseTypeStep {...stepProps} />}
       {step === "when" && <WhereStep {...stepProps} today={today} editing={false} rentalNote={rentalNote} part="when" />}
       {step === "price" && <PriceStep {...stepProps} currency={previewStay.currency} rentNote={rentNote} previewStay={previewStay} hostFees={hostPremium} />}
       {step === "kind" && <KindStep {...stepProps} />}
@@ -658,6 +699,8 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
             rows={[
               { key: "theme", label: tReady("theme"), value: themeName, step: "vibe" as StepKey },
               ...(form.placeId ? [] : [{ key: "place", label: tReady("place"), value: placeLine, step: "place" as StepKey }]),
+              // The House model: Crew or Hosted (with what's offered), the lifestyle and tags.
+              { key: "houseType", label: tReady("houseType"), value: [tModel(`type.${form.houseType}`), form.houseType === "hosted" ? form.offerText.trim() : "", form.lifestyle ? tModel(`lifestyles.${form.lifestyle}.name`) : "", ...form.tags].filter(Boolean).join(" · "), step: "houseType" as StepKey },
               { key: "where", label: tReady("where"), value: format.placeLabel(previewStay), step: "where" as StepKey },
               { key: "when", label: tReady("when"), value: form.datesMode === "exact" || form.monthEnd ? format.stayDatesLong(previewStay) : form.month ? monthName(form.month) : "", step: "when" as StepKey },
               ...(form.placeId ? [] : [{ key: "kind", label: tReady("kind"), value: kindLine, step: "kind" as StepKey }]),
@@ -678,7 +721,8 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const onList = step === "details";
   // A new House: the thin line under the header (the share of steps done) and, small above the question, "The place · Step 4 of 10 ·
   // about 2 min left" (the steps left × SECONDS_PER_STEP). "I have a place" adds its step to the count.
-  const flowSteps: StepKey[] = flowAll;
+  // The steps a start answered don't count (unless one is open again): the count says what's really left.
+  const flowSteps: StepKey[] = flowAll.filter((k) => k === step || !skip.has(k) || Object.keys(errorsOf(k)).length > 0);
   const flowIndex = flowSteps.indexOf(step);
   const progress = !editing && flowIndex >= 0 ? flowIndex / Math.max(1, flowSteps.length - 1) : null;
   const flowStep = OPEN_HOUSE_STEPS.find((s) => s.id === step);

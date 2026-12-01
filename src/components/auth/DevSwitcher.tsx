@@ -2,11 +2,14 @@
 
 import { ARC_SIM_DAYS } from "@/config/arc";
 import { Switch } from "@/components/ui/Switch";
-import { Bell, MoreHorizontal, ScrollText } from "lucide-react";
+import { Bell, Mail, MoreHorizontal, ScrollText } from "lucide-react";
+import { clearOutbox, useOutbox } from "@/lib/email/outbox";
+import { livedWithPeople } from "@/lib/yourPeople";
+import { profileHref } from "@/lib/privacy";
 import { CapsuleGroup } from "@/components/ui/CapsuleGroup";
 import { useTranslations } from "next-intl";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Suspense, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button } from "@/components/ui/ActionButton";
 import { HOUSE_ROLE_OVERRIDES, setDevSetting, useDevSetting } from "@/lib/devSettings";
 import { useFormat } from "@/i18n/format";
@@ -64,7 +67,7 @@ function DevSwitcherInner() {
   const stay = useRouteStay();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const [panel, setPanel] = useState<"menu" | "scheduled" | "log" | null>(null);
+  const [panel, setPanel] = useState<"menu" | "scheduled" | "log" | "outbox" | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const hostType = useHostTypeSim();
   const payoutsSim = usePayoutsSim();
@@ -80,13 +83,20 @@ function DevSwitcherInner() {
 
   const role: Role | null = !stay || !currentUserId ? null : roleIn(store, stay, currentUserId);
   const reminders = currentUserId ? computeReminders(store, currentUserId) : [];
+  const outboxCount = useOutbox().length;
+  const sharedProfile = useMemo(() => {
+    if (!currentUserId) return null;
+    const mine = new Set(livedWithPeople(store, currentUserId).map((u) => u.id));
+    const other = store.users.find((u) => u.id !== currentUserId && !mine.has(u.id) && livedWithPeople(store, u.id).some((p) => mine.has(p.id)));
+    return other ? profileHref(other.id) : null;
+  }, [store, currentUserId]);
 
   function close() {
     setOpen(false);
     setPanel(null);
     setConfirmReset(false);
   }
-  const toggle = (next: "menu" | "scheduled" | "log") => setPanel((p) => (p === next ? null : next));
+  const toggle = (next: "menu" | "scheduled" | "log" | "outbox") => setPanel((p) => (p === next ? null : next));
   const footAction = "flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-nav font-medium text-ink/70 hover:bg-ink/5 hover:text-ink aria-pressed:bg-ink/5 aria-pressed:text-ink";
 
   return (
@@ -191,6 +201,26 @@ function DevSwitcherInner() {
                     {t("errorPageOpen")}
                   </a>
                 </DevRow>
+                {/* A profile with people in common (CLAUDE.md "Profil im Raster von Your houses" › "You & {Name}"): someone who shares people with you. */}
+                {sharedProfile && (
+                  <DevRow label={t("sharedProfile")}>
+                    <a href={sharedProfile} className="text-small font-semibold text-ink underline-offset-4 hover:underline">
+                      {t("sharedProfileOpen")}
+                    </a>
+                  </DevRow>
+                )}
+                {/* How a link looks in Simpulo and shared outside (/dev/link-preview, lib/shareMeta.ts). */}
+                <DevRow label={t("linkPreview")}>
+                  <a href="/dev/link-preview" className="text-small font-semibold text-ink underline-offset-4 hover:underline">
+                    {t("linkPreviewOpen")}
+                  </a>
+                </DevRow>
+                {/* The checkout in Stripe's test mode (CLAUDE.md "Bezahlen im Stripe-Testmodus"): scenarios and test cards. */}
+                <DevRow label={t("checkoutTest")}>
+                  <a href="/dev/checkout" className="text-small font-semibold text-ink underline-offset-4 hover:underline">
+                    {t("checkoutTestOpen")}
+                  </a>
+                </DevRow>
                 {/* The light page ground (config/theme.ts): a · b · c · d to compare; Auto = the configured one. */}
                 <DevRow label={t("pageTone")}>
                   <CapsuleGroup size="sm" label={t("pageTone")} value={pageToneSim ?? "auto"} onChange={(value) => setDevSetting("pageTone", value === "auto" ? null : value)} options={(["auto", "a", "b", "c", "d"] as const).map((value) => ({ value, content: value === "auto" ? t("pageToneAuto") : value }))} />
@@ -227,7 +257,7 @@ function DevSwitcherInner() {
               </DevSection>
               {panel && (
                 <div className="border-t border-ink/8">
-                  {panel === "menu" ? <OpenAsMenu stay={stay} onDone={close} /> : panel === "log" ? <DeliveryLog /> : <ScheduledPanel reminders={reminders} />}
+                  {panel === "menu" ? <OpenAsMenu stay={stay} onDone={close} /> : panel === "log" ? <DeliveryLog /> : panel === "outbox" ? <Outbox /> : <ScheduledPanel reminders={reminders} />}
                 </div>
               )}
             </div>
@@ -255,6 +285,11 @@ function DevSwitcherInner() {
                       {t("remindersCount", { count: reminders.length })}
                     </button>
                   )}
+                  {/* Email as its own channel: every email the mock provider "sent" (lib/email/outbox.ts). */}
+                  <button type="button" onClick={() => toggle("outbox")} aria-pressed={panel === "outbox"} className={footAction}>
+                    <Mail className="size-3.5" aria-hidden />
+                    {t("outboxCount", { count: outboxCount })}
+                  </button>
                   <button type="button" onClick={() => toggle("log")} aria-pressed={panel === "log"} className={footAction}>
                     <ScrollText className="size-3.5" aria-hidden />
                     {t("log")}
@@ -472,6 +507,44 @@ const LOG_MAX = 50;
  * What lib/notify's push and email adapters did in this tab, newest first: who got what, by which channel (the channel table and each
  * person's switches decided it). Real sending is server-side; outside the demo never a toast.
  */
+function Outbox() {
+  const t = useTranslations("auth.dev");
+  const tCommon = useTranslations("common");
+  const store = useStore();
+  const f = useFormat();
+  const mails = useOutbox();
+  if (mails.length === 0) return <p className="px-4 py-4 text-muted">{t("outboxEmpty")}</p>;
+  return (
+    <div>
+      <ul className="scroll-pane max-h-80">
+        {mails.slice(0, LOG_MAX).map((mail) => {
+          const name = mail.to === store.currentUserId ? tCommon("you") : (findUser(store, mail.to)?.name.split(" ")[0] ?? mail.to);
+          return (
+            <li key={mail.id} className="px-4 py-2">
+              <p className="truncate text-small font-semibold text-ink">{mail.subject}</p>
+              <p className="text-small text-muted">{t("outboxLine", { name, kind: t(`outboxKinds.${mail.kind}`), time: f.time(mail.at) })}</p>
+              <p className="line-clamp-2 text-small text-muted">{mail.text}</p>
+              {mail.url && (
+                <a href={mail.url} className="text-small font-semibold text-ink underline underline-offset-2">
+                  {t("logOpen")}
+                </a>
+              )}
+              {mail.unsubscribeHref && (
+                <a href={mail.unsubscribeHref} className="ml-3 text-small text-muted underline underline-offset-2">
+                  {t("outboxUnsubscribe")}
+                </a>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <button type="button" onClick={clearOutbox} className="w-full px-4 py-2 text-left text-small text-muted hover:text-ink">
+        {t("outboxClear")}
+      </button>
+    </div>
+  );
+}
+
 function DeliveryLog() {
   const t = useTranslations("auth.dev");
   const tNotify = useTranslations("messages.notify");

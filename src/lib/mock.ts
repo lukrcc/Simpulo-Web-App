@@ -1,4 +1,6 @@
 import { convert, currencyForCountry, type CurrencyCode } from './currency';
+import { withMockListing } from "./mock-listings";
+import { withRoomPlan } from "./mock-roomPlans";
 import type { HouseSpace } from "@/config/space";
 
 /** Admin › Houses › Host helfen: what Simpulo suggests, from the comparison with similar full Houses (lib/houseHelp.ts) */
@@ -103,7 +105,7 @@ export interface User extends Attribution {
   /** `paused`: Settings › Privacy & safety › Your data › Pause account – profile and Houses invisible to others, nothing deleted (pausedAt: when) */
   /** `nearby`: Your people see when you're in the same city (lib/nearby.ts) – consent, off by default */
   /** `messages`: who can start a direct chat (lib/messagePermission.ts) – none: "Everyone after a request" */
-  privacy?: { showOnHousePages?: boolean; showAge?: boolean; hidePhotoUntilAccepted?: boolean; hostPageInSearch?: boolean; paused?: boolean; pausedAt?: string; nearby?: boolean; messages?: "crew" | "people" | "afterRequest"; /** Others see your full lists of people on your profile (Lived with, Friends) – default off: only shared acquaintances and a number */ showPeople?: boolean };
+  privacy?: { showOnHousePages?: boolean; showAge?: boolean; hidePhotoUntilAccepted?: boolean; hostPageInSearch?: boolean; paused?: boolean; pausedAt?: string; nearby?: boolean; messages?: "crew" | "people" | "afterRequest"; /** Others see your full lists of people on your profile (Lived with, Friends) – default off: only shared acquaintances and a number */ showPeople?: boolean; /** "Show me on profiles": your face may appear on others' profiles (Lived with, Friends) – unset = yes */ showOnProfiles?: boolean };
   /** Friends: connected by hand through an invite (CLAUDE.md "Profil als Netzwerk-Seite") – both ways, unlike Lived with (from shared Houses) */
   friendIds?: string[];
   deletedAt?: string;       // mock "Delete account"
@@ -209,6 +211,8 @@ export interface UserSettings {
   notifications: Record<NotificationGroup, { push: boolean; email: boolean; inApp: boolean }>;
   /** Quiet hours (Settings › Notifications): push waits until they end – config/notifications.ts */
   quietHours?: QuietHours;
+  /** Email consents (config/email.ts): lifecycle on by default, news only after an opt-in; transactional always. Unset = the defaults. */
+  emailConsent?: import("@/config/email").EmailConsent;
   /**
    * Onboarding (CLAUDE.md "Onboarding"): the guest's (Edit profile ?setup=1) and the host's (/welcome/host) – started or done; steps a host
    * skipped; whether the "Finish your profile" card was shown (once).
@@ -384,6 +388,8 @@ export interface StayPractical {
   /** The exact address, when the host shared it (a check-in card in the chat) – else Plan › Practical shows the area */
   address?: string;
   checkIn?: string;
+  /** The Wi-Fi (name and password) – Key info in the House area, from the House being confirmed on */
+  wifi?: string;
   bring?: string;
   /** Pro hosts: the day's programme */
   programme?: string;
@@ -418,6 +424,11 @@ export interface Stay {
   mapPreviewUrl: string;    // static map placeholder
   /** The flowing House (lib/houses/rules.ts): rooms with their own stays; unset = read from the crew (one room per spot, everyone the whole time) */
   rooms?: import("./houses/rules").Room[];
+  /** Price per room by tier (CLAUDE.md "Preis pro Zimmer über Stufen"): the House's rooms in order – name, tier (cozy · standard · best ·
+   * shared), features, photo. Unset: every room Standard (an even split). A shared room sleeps two, each paying the shared factor. */
+  roomPlan?: import("./houses/rules").RoomPlanEntry[];
+  /** The link to the place, normalised when it's saved (CLAUDE.md "Unterkunfts-Links auswerten") – domain, listing id, clean URL */
+  listingRef?: import("./listings").ListingRef;
   // A House is a ROUND of a place (CLAUDE.md "Ort → Runde → Zimmer → Aufenthalt", lib/houses/rounds.ts): its own fixed time and host.
   /** Someone of the crew the host named (Manage › Crew): on site, welcomes the new ones – the payments stay with the host */
   coHostId?: string;
@@ -498,6 +509,26 @@ export interface Stay {
   /** Optional host fee on top of the stay share ("Host experience": coaching, guestlists …): per person, ≤ 30 % of the
    *  share, hosts with canChargeHostFee only. Feature flag hostPremium – off, the store hides it. */
   hostFeePerPerson?: number;
+  /** The House model (config/house-model.ts): Crew House – people just live together – or Hosted House – the host offers something.
+   *  Unset: hosted with a host fee, else crew (lib/houseModel.ts houseTypeOf). */
+  houseType?: import("@/config/house-model").HouseType;
+  /** Hosted: what the host offers ("daily surf lessons") and whether it's in the price */
+  offer?: { text: string; included: boolean; /** one emoji for the offer (the move-in sheet, the House page) */ emoji?: string; /** one line: what's included */ details?: string };
+  /** One of five (focus · active · social · build · calm), for matching; unset: from the theme */
+  lifestyle?: import("@/config/house-model").Lifestyle;
+  /** Up to three free tags ("Vlogging", "Surf") */
+  tags?: string[];
+  /** How long and which room; unset: from the dates, an own room */
+  livingForm?: { duration: import("@/config/house-model").LivingDuration; room: import("@/config/house-model").LivingRoom };
+  /** Where each photo comes from (CLAUDE.md "Bildquellen für Houses"), by its src: "own" (the place – no label) or "area_library" (an
+   *  area photo from Simpulo's library – labelled "Area photo"); unset: own. */
+  photoInfo?: Record<string, import("@/lib/housePhotos").PhotoInfo>;
+  /** "Link to the place": the listing (Airbnb, Booking …) – shown as a card "The place", never its pictures */
+  listing?: { url: string; title?: string };
+  /** The host lets the crew set the cover from the album */
+  crewCanSetCover?: boolean;
+  /** The accommodation link's preview (CLAUDE.md "Link-Vorschau"): title, image URL (never copied), domain, when it was read */
+  linkPreview?: { title: string; imageUrl: string; domain: string; fetchedAt: string };
   /** The kind of place (config/accommodation.ts type id: "villa", "surf-camp" …) – admin and data only so far */
   accommodationType?: string;
   /** "About the space" (config/space.ts, optional): rooms, shared spaces, table, light … – the House page shows PUBLIC_SPACE only */
@@ -657,6 +688,41 @@ export interface Payment extends Attribution {
   deadlines?: Partial<Record<string, string>>;
   /** "Remind" by hand – once: the host reminded this guest to pay */
   remindedAt?: string;
+  /** Paid through the checkout with a deposit (CLAUDE.md "Bezahlen im Stripe-Testmodus") */
+  checkout?: CheckoutRecord;
+}
+
+/**
+ * The checkout's record of one guest's share, in the House's currency: the deposit today, the rest at the start check (off-session, with the
+ * saved payment method), the host's transfer 24 h after move-in, refunds by the rules (lib/checkout.ts). Test mode only – Stripe test ids or
+ * the mock's own.
+ */
+export interface CheckoutRecord {
+  /** "stripe" – Stripe test mode; "mock" – no keys, the same screens */
+  mode: 'stripe' | 'mock';
+  total: number;
+  fee: number;
+  hostFee: number;
+  max: number | null;
+  estimated: boolean;
+  deposit: number;
+  depositPaidAt: string;
+  intentId: string;
+  customerId?: string;
+  methodId?: string;
+  method: { kind: string; brand?: string; last4?: string };
+  /** Can the rest be charged without the guest (setup_future_usage off_session)? Else the rest goes out as a link. */
+  reusable: boolean;
+  /** The start check's day (YYYY-MM-DD) */
+  restOn: string;
+  rest?: number;
+  restStatus: 'scheduled' | 'paid' | 'failed' | 'link';
+  restPaidAt?: string;
+  restIntentId?: string;
+  transfer?: { id: string; amount: number; at: string };
+  refunds?: { id: string; amount: number; at: string; rule: string }[];
+  /** "Card test" in the Dev menu: this card's later charges fail (4000 0000 0000 0341) */
+  failsLater?: boolean;
 }
 
 export interface JoinRequest extends Attribution {
@@ -737,6 +803,8 @@ export interface Message {
   reactions?: Reaction[];
   /** Contact details were taken out when it was sent (src/lib/contactFilter.ts) */
   contactsHidden?: boolean;
+  /** The sender removed the link preview before sending ("×" in the composer) – the first URL then shows as text only */
+  noPreview?: boolean;
   event?: MessageEvent;     // app-generated lines (joined, crew complete …) – rendered from translations; text stays ''
   /** A Simpulo card of the arc (config/arc.ts step id) – never stored: added to the House chat when it's due (lib/arc.ts), sender "simpulo" */
   arcStep?: string;
@@ -756,7 +824,14 @@ export interface Message {
 export type ChatCard =
   | { kind: 'place'; url: string; title: string; image?: string; domain: string; pricePerPerson?: number; currency?: string; note?: string; agreedBy: string[]; parentId?: string; picked?: boolean; notPicked?: boolean }
   | { kind: 'poll'; question: string; options: { id: string; label: string; votes: string[] }[]; multi: boolean; deadline?: string }
-  | { kind: 'payment'; amountPerPerson: number; currency: string; deadline: string }
+  /** Rent (CLAUDE.md "Payment-Karte als Status-Karte"): from Simpulo, once a month – who paid comes from the House's payments (and `paidIds`,
+   *  marked paid outside the mock payments); `nudgedAt`: the host's last nudge (once in 24 h). */
+  | { kind: 'deposit'; userId: string; amount: number; currency: string; restOn: string }
+  | { kind: 'payment'; amountPerPerson: number; currency: string; deadline: string; month?: string; paidIds?: string[]; nudgedAt?: string }
+  /** A shared cost a crew member split (CLAUDE.md "Payment-Karte als Status-Karte"): the money moves outside Simpulo – the card only keeps
+   *  track. `paidBy` paid the whole amount; each in `split` owes their part; `settled`: who marked theirs as paid; `nudgedAt`: the maker's
+   *  last nudge. */
+  | { kind: 'cost'; title: string; amount: number; currency: string; paidBy: string; split: { userId: string; amount: number }[]; settled: string[]; nudgedAt?: string }
   | { kind: 'checkin'; address?: string; time?: string; access?: string; bring?: string; gotIt: string[] };
 
 /**
@@ -1211,14 +1286,14 @@ const coreStays: Stay[] = [
     hostNote: 'Calm people only – I promise good tea', acceptingRequests: true, status: 'published', featured: false, createdAt: '2026-10-16T12:00:00Z',
   },
   {
-    id: 's7', slug: 'dev-house-da-nang', title: 'Dev House Da Nang', hostId: 'u7', vibe: 'founder', language: 'en',
-    city: 'My Khe', region: 'Da Nang, Vietnam', location: { city: 'Da Nang', country: 'Vietnam', area: 'My Khe' }, lat: 16.06, lng: 108.24, mapPreviewUrl: map('danang'),
+    id: 's7', slug: 'dev-house-nha-trang', title: 'Dev House Nha Trang', hostId: 'u7', vibe: 'founder', language: 'en',
+    city: 'Tran Phu', region: 'Nha Trang, Vietnam', location: { city: 'Nha Trang', country: 'Vietnam', area: 'Tran Phu' }, lat: 12.24, lng: 109.2, mapPreviewUrl: map('danang'),
     startDate: '2027-02-01', endDate: '2027-03-01', spotsTotal: 5, spotsFilled: 2,
     pricePerPerson: 390, currency: 'EUR', accommodationStatus: 'locked',
     accommodationLink: 'https://www.airbnb.com/rooms/example-danang-house',
     description: 'A month by the beach with other devs. I stream, you ship, we swim at 17:00.',
     whyText: 'Streaming from a house with other builders is more fun and the chat loves it.',
-    dayText: '09:00–17:00 work · 17:30 beach · 20:00 dinner on An Thuong street · 22:00 optional late game night.',
+    dayText: '09:00–17:00 work · 17:30 beach · 20:00 dinner on the promenade · 22:00 optional late game night.',
     lookingForText: 'Developers, designers, indie hackers. Must be fine with being on stream occasionally.',
     houseRules: ['Stream room is off limits while live', 'Pool rules: no glass'],
     interests: ['gamedev', 'streaming', 'beach', 'coffee'],
@@ -1327,13 +1402,13 @@ const coreStays: Stay[] = [
     lookingForText: 'People running an online store with real revenue. Any niche.',
     houseRules: ['Calls in your room', 'No supplier meetings in the living room'],
     interests: ['ecommerce', 'gym', 'street food'], hostNote: 'Q4 war room – real revenue only', acceptingRequests: true, status: 'published', featured: false, createdAt: '2026-10-13T09:00:00Z' },
-  { id: 's17', slug: 'first-asia-house-hoi-an', title: 'First-Asia House Hoi An', hostId: 'u15', vibe: 'holiday', language: 'en',
-    city: 'Hoi An', region: 'Vietnam', location: { city: 'Hoi An', country: 'Vietnam' }, lat: 15.88, lng: 108.34, mapPreviewUrl: map('hoian'),
+  { id: 's17', slug: 'first-asia-house-hue', title: 'First-Asia House Hue', hostId: 'u15', vibe: 'holiday', language: 'en',
+    city: 'Hue', region: 'Vietnam', location: { city: 'Hue', country: 'Vietnam' }, lat: 16.46, lng: 107.59, mapPreviewUrl: map('hoian'),
     startDate: '2027-01-20', endDate: '2027-02-03', spotsTotal: 4, spotsFilled: 1,
     budgetPerPerson: { min: 250, max: 350 }, currency: 'EUR', accommodationStatus: 'open',
     description: 'Two weeks by the river for people on their first Asia trip. Bikes, beach, cooking class.',
     whyText: 'I\'ve never been to Asia and don\'t want to figure everything out alone.',
-    dayText: '09:00 bike to the beach · 13:00 lunch in the old town · 15:00 afternoons free · 18:00 one cooking class together.',
+    dayText: '09:00 bike to the citadel · 13:00 lunch by the Perfume River · 15:00 afternoons free · 18:00 one cooking class together.',
     lookingForText: 'Beginners welcome. Under 30 preferred.',
     houseRules: ['Share the bikes', 'Be back for the cooking class'],
     interests: ['beach', 'cycling', 'food'], hostNote: 'My first Asia trip too, let\'s figure it out', acceptingRequests: true, status: 'published', featured: false, createdAt: '2026-10-20T08:00:00Z' },
@@ -1829,7 +1904,11 @@ const mockPrivacy = (user: User): User => {
   const n = Number(user.id.replace(/\D/g, "")) || user.id.length;
   const friends = MOCK_FRIENDS.flatMap(([a, b]) => (a === user.id ? [b] : b === user.id ? [a] : []));
   // Lukas (u1, the dev user) keeps the default – off – so his own profile shows what "Show my age" off looks like.
-  return { ...user, privacy: { showAge: user.id !== "u1" && n % 3 !== 0, ...(user.id === "u4" && { showOnHousePages: false }) }, ...(friends.length > 0 && { friendIds: friends }) };
+  // "Show me on profiles": about one in four says no (their face stays off others' profiles). Socials: about two in three without links get an
+  // Instagram handle from their name, so the photo card's capsules show on most profiles.
+  const handle = user.name.split(" ")[0].toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
+  const socials = user.socials?.length || n % 3 === 0 || !handle ? user.socials : [{ platform: "instagram" as const, value: `${handle}.${n}` }];
+  return { ...user, ...(socials && { socials }), privacy: { showAge: user.id !== "u1" && n % 3 !== 0, showOnProfiles: n % 4 !== 1, ...(user.id === "u4" && { showOnHousePages: false }) }, ...(friends.length > 0 && { friendIds: friends }) };
 };
 /** ⚠ MOCK friends (both ways): people Lukas (u1) connected with through his invite link. */
 const MOCK_FRIENDS: [string, string][] = [
@@ -1910,7 +1989,7 @@ const withPriceCap = (stay: Stay): Stay => (stay.accommodationStatus !== 'locked
   base.minRoomsToStart = 5;
 }
 
-export const stays: Stay[] = [...coreStays, ...extraHouses.map(houseToStay)].map(withPriceCap).map(inLocalCurrency).map((stay) => ({ ...stay, shortName: stay.shortName ?? shortNameOf(stay) }));
+export const stays: Stay[] = [...coreStays, ...extraHouses.map(houseToStay)].map(withPriceCap).map(inLocalCurrency).map((stay) => ({ ...stay, shortName: stay.shortName ?? shortNameOf(stay) })).map(withMockListing).map(withRoomPlan);
 
 export const joinRequests: JoinRequest[] = [
   { id: 'r1', stayId: 's1', userId: 'u4', message: 'Physio, train 6×/week, can cook for five. In if you\'ll have me.', status: 'accepted', createdAt: '2026-10-18T12:00:00Z' },
@@ -2142,7 +2221,7 @@ export const threads: Thread[] = [
       { id: 'm5', threadId: 't-s1', senderId: 'u8', text: 'Hello!! So happy. Who\'s arriving when?', createdAt: '2026-10-18T14:32:00Z' },
       // ⚠ MOCK action cards (CLAUDE.md "Chat-Karten"): a poll, the host's payment request and check-in info.
       { id: 'c1', threadId: 't-s1', senderId: 'u4', text: '', createdAt: '2026-10-22T17:40:00Z', card: { kind: 'poll', question: 'First group dinner?', multi: false, deadline: '2026-11-30T23:59:00Z', options: [{ id: 'o1', label: 'Local warung', votes: ['u4', 'u8'] }, { id: 'o2', label: 'Beach BBQ at the villa', votes: ['u13'] }, { id: 'o3', label: 'Night market', votes: [] }] } },
-      { id: 'c2', threadId: 't-s1', senderId: 'u1', text: '', createdAt: '2026-10-22T18:05:00Z', card: { kind: 'payment', amountPerPerson: 10200000, currency: 'IDR', deadline: '2026-11-30T23:59:00Z' } },
+      { id: 'c2', threadId: 't-s1', senderId: 'system', text: '', createdAt: '2026-10-22T18:05:00Z', card: { kind: 'payment', amountPerPerson: 10200000, currency: 'IDR', deadline: '2026-11-30T23:59:00Z', month: '2027-02' } },
       { id: 'c3', threadId: 't-s1', senderId: 'u1', text: '', createdAt: '2026-10-22T18:20:00Z', card: { kind: 'checkin', address: 'Jl. Pantai Batu Bolong 88, Canggu', time: 'From 15:00', access: 'Key box at the gate – code comes the day before.', bring: 'Gym clothes, reef shoes, a light jacket for the evenings.', gotIt: ['u4'] } },
     ],
   },

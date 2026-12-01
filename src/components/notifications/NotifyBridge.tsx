@@ -68,7 +68,8 @@ export function NotifyBridge() {
       const similar = stay && typeOf(n) === "request_declined" ? similarHouses(store.stays, stay, n.userId) : [];
       notify(n.userId, catalogOf(n.key), {
         // Push and the lock screen show only the kind and this (the catalogue's short line) – never the text below.
-        house: stay ? shortNameOf(stay) : undefined,
+        // "A House just opened in {place}": the place, not the House's name.
+        house: n.key === "searchOpened" && n.values?.place ? String(n.values.place) : stay ? shortNameOf(stay) : undefined,
         houses: similar.map((s) => ({ title: s.title, meta: `${emailDay.format(new Date(`${s.startDate}T00:00:00Z`))} · ${s.location.city}`, href: `/house/${s.slug}` })),
         key: n.key,
         values: n.values,

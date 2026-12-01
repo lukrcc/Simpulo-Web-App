@@ -1,4 +1,5 @@
 // What a House needs from you right now – Your houses ("NEEDS YOU", the dot on a House's card) and the manage page's next step.
+import { checkoutHref } from "./checkout";
 import { openVote } from "./crewVotes";
 import { requestExpiresAt } from "./requests";
 import { getMyPayment, paymentProgress, type StoreData } from "./store";
@@ -28,6 +29,8 @@ export interface HouseTask {
   date?: string;
   /** Where the task is done */
   href: string;
+  /** "pay": the start check's rest (the checkout's ?rest=1) */
+  rest?: boolean;
 }
 
 type TaskData = StoreData & { payments: Payment[] };
@@ -37,7 +40,7 @@ export type HouseFocus = "pay" | "requests" | "invite" | "booking" | "chat";
 /** The host's tasks: the House area's Manage tab (/h/[id]?tab=manage). */
 export const hostManageHref = (stay: Pick<Stay, "id">, focus?: HouseFocus) => `/houses/${stay.id}?tab=manage${focus ? `&focus=${focus}` : ""}`;
 /** The House's private area (members and the host, CLAUDE.md "Klare Ziele für alle House-Karten"), on a tab. */
-export const areaHref = (stay: Pick<Stay, "id">, tab?: "chat" | "plan" | "crew" | "moments" | "manage", focus?: HouseFocus) =>
+export const areaHref = (stay: Pick<Stay, "id">, tab?: "chat" | "plan" | "crew" | "place" | "moments" | "manage", focus?: HouseFocus) =>
   `/houses/${stay.id}${tab || focus ? "?" : ""}${[tab ? `tab=${tab}` : "", focus ? `focus=${focus}` : ""].filter(Boolean).join("&")}`;
 /** A guest's tasks: the House page (/h/[id]), which shows their way through it. */
 export const manageHref = (stay: Pick<Stay, "id">, focus?: HouseFocus) => `/h/${stay.id}${focus ? `?focus=${focus}` : ""}`;
@@ -59,7 +62,7 @@ export function hostTasks(data: TaskData, stay: Stay): HouseTask[] {
   if (open.length > 0) tasks.push({ id: id("requests"), kind: "requests", stay, count: open.length, date: firstExpiry, href: hostManageHref(stay, "requests") });
   const full = stay.spotsFilled >= stay.spotsTotal;
   if (stay.accommodationStatus !== "locked") {
-    if (openVote(stay, "accommodation")) tasks.push({ id: id("voting"), kind: "voting", stay, href: hostManageHref(stay) });
+    if (openVote(stay, "accommodation")) tasks.push({ id: id("voting"), kind: "voting", stay, href: areaHref(stay, "place") });
     else if (full) tasks.push({ id: id("choosePlace"), kind: "choosePlace", stay, href: hostManageHref(stay, "booking") });
   } else {
     const progress = paymentProgress(data, stay.id);
@@ -90,7 +93,13 @@ export function guestTasks(data: TaskData, stay: Stay, now: string): HouseTask[]
   if (request.status === "invited") return [{ id: `${stay.id}-invite`, kind: "invite", stay, href: manageHref(stay) }];
   if (request.status === "waitlisted" && hasOffer(request, now)) return [{ id: `${stay.id}-offer`, kind: "offer", stay, date: request.offerExpiresAt, href: manageHref(stay) }];
   const payment = getMyPayment(data, stay.id);
-  if (request.status === "accepted" && payment?.status === "pending" && stay.paymentDueAt) return [{ id: `${stay.id}-pay`, kind: "pay", stay, date: stay.paymentDueAt, href: manageHref(stay, "pay") }];
+  // The checkout (CLAUDE.md "Bezahlen im Stripe-Testmodus"): the deposit right after the host's yes, the rest when the start check couldn't
+  // charge it (failed, or a method that can't be charged again – from the start check's day).
+  const rec = payment?.checkout;
+  if (request.status === "accepted" && rec && (rec.restStatus === "failed" || (rec.restStatus === "link" && now.slice(0, 10) >= rec.restOn)))
+    return [{ id: `${stay.id}-rest`, kind: "pay", stay, date: `${rec.restOn}T23:59:00Z`, href: checkoutHref(stay, true), rest: true }];
+  if (request.status === "accepted" && payment?.status === "pending" && stay.paymentDueAt) return [{ id: `${stay.id}-pay`, kind: "pay", stay, date: stay.paymentDueAt, href: checkoutHref(stay) }];
+  if (request.status === "accepted" && !payment && stay.hostId !== me && (stay.pricePerPerson || stay.budgetPerPerson || stay.rooms?.length)) return [{ id: `${stay.id}-pay`, kind: "pay", stay, href: checkoutHref(stay) }];
   return [];
 }
 
@@ -101,6 +110,8 @@ export interface CardTask {
   kind: CardTaskKind;
   count?: number;
   date?: string;
+  /** "pay": the rest, not the deposit (the checkout's ?rest=1) */
+  rest?: boolean;
 }
 
 /** Most pressing first, when a House asks for more than one thing. */
@@ -114,7 +125,7 @@ export function cardTaskOf(data: TaskData, stay: Stay, now: string): CardTask | 
   const tasks = stay.hostId === me ? hostTasks(data, stay) : guestTasks(data, stay, now);
   const order = stay.hostId === me ? HOST_ORDER : GUEST_ORDER;
   const task = tasks.filter((t) => (order as string[]).includes(t.kind)).toSorted((a, b) => order.indexOf(a.kind as CardTaskKind) - order.indexOf(b.kind as CardTaskKind))[0];
-  return task ? { kind: task.kind as CardTaskKind, count: task.count, date: task.date } : null;
+  return task ? { kind: task.kind as CardTaskKind, count: task.count, date: task.date, ...(task.rest && { rest: true }) } : null;
 }
 
 /**

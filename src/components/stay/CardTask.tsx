@@ -1,7 +1,9 @@
 "use client";
 
 import { FileUp, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { checkoutHref } from "@/lib/checkout";
 import { cn } from "@/lib/utils";
 import { useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
 import { createPortal } from "react-dom";
@@ -32,6 +34,9 @@ const noSubscribe = () => () => {};
 export function CardTaskAction({ stay, task, now, button = false, text = false }: { stay: Stay; task: CardTask; now: string; /** A real button (Up next) instead of the card's glass pill */ button?: boolean; /** MyHouseTile's status line: "● Review 1 request", "Pay · 48h" in orange – text, no pill */ text?: boolean }) {
   const t = useTranslations("houses.home.task");
   const [open, setOpen] = useState(false);
+  const router = useRouter();
+  // "Pay" goes to the checkout page (CLAUDE.md "Bezahlen im Stripe-Testmodus"); everything else opens its sheet.
+  const act = () => (task.kind === "pay" ? router.push(checkoutHref(stay, task.rest)) : setOpen(true));
   const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
   // "Pay · 31h left": the hours until its deadline, at least 1.
   const hours = task.date ? Math.max(1, Math.ceil((Date.parse(task.date) - Date.parse(now)) / 3_600_000)) : 0;
@@ -44,7 +49,7 @@ export function CardTaskAction({ stay, task, now, button = false, text = false }
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            setOpen(true);
+            act();
           }}
           className={cn("inline-flex min-w-0 items-center gap-1.5 truncate text-small font-semibold underline-offset-4 hover:underline", task.kind === "pay" || task.kind === "offer" ? "text-accent" : "text-ink")}
         >
@@ -52,9 +57,9 @@ export function CardTaskAction({ stay, task, now, button = false, text = false }
           {label}
         </button>
       ) : button ? (
-        <Button onClick={() => setOpen(true)}>{label}</Button>
+        <Button onClick={act}>{label}</Button>
       ) : (
-        <CardStatusAction onClick={() => setOpen(true)}>{label}</CardStatusAction>
+        <CardStatusAction onClick={act}>{label}</CardStatusAction>
       )}
       {hydrated && createPortal(<TaskSheet stay={stay} kind={task.kind} open={open} onClose={() => setOpen(false)} now={now} />, document.body)}
     </>

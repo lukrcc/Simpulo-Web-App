@@ -37,6 +37,14 @@ const byId = new Map(ALL_PLACES.map((place) => [place.id, place]));
 /** The place of an id in a URL. Unknown (an old link): none. */
 export const placeById = (id: string | null) => (id ? byId.get(id) ?? null : null);
 
+/** A typed place name ("lisbon", "Bali") – the search's text from outside (WebSite SearchAction, ?q=): the exact name first, else a start. */
+export function placeByName(query: string | null): SearchPlace | null {
+  const q = foldPlace((query ?? "").trim());
+  if (q.length < 2) return null;
+  const nameOf = (p: SearchPlace) => foldPlace(p.name.split(",")[0].trim());
+  return ALL_PLACES.find((p) => nameOf(p) === q) ?? ALL_PLACES.find((p) => nameOf(p).startsWith(q)) ?? null;
+}
+
 export type PlaceKind = "city" | "area" | "country" | "world";
 export function placeKindOf(id: string): PlaceKind {
   if (id.startsWith("country:")) return "country";

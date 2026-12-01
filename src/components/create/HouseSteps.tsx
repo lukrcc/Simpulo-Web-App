@@ -1,7 +1,12 @@
 "use client";
 
 import { useFeatureFlag } from "@/lib/featureFlags";
-import { Check, ChevronRight, Home, ImagePlus, KeyRound, MapPin, Minus, Plus, Users, X } from "lucide-react";
+import { Check, ChevronRight, Home, ImagePlus, KeyRound, MapPin, Minus, Plus, Sparkles, Users, X } from "lucide-react";
+import { LIFESTYLES, MAX_TAGS, SUGGESTED_TAGS, TAG_MAX_LENGTH } from "@/config/house-model";
+import { librarySuggestions, useImageLibrary } from "@/lib/imageLibrary";
+import { useRelease } from "@/lib/releases";
+import { PlacePreview } from "@/components/ui/PlacePreview";
+import type { PhotoInfo } from "@/lib/housePhotos";
 import { CATEGORY_IMAGE, CATEGORY_IMAGE_ALT, CHARTERED_CATEGORY, POPULAR_BY_TOPIC, TYPE_IMAGE, accommodationOf, livingCategoriesFor, type AccommodationCategoryId } from "@/config/accommodation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type TextareaHTMLAttributes } from "react";
@@ -18,6 +23,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { ChipCheck } from "@/components/ui/Chip";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
+import { IconButton } from "@/components/ui/IconButton";
 import { Combobox } from "@/components/ui/Combobox";
 import { DateRangePicker } from "@/components/ui/DateRangePicker";
 import { Img } from "@/components/ui/Img";
@@ -56,6 +62,7 @@ import {
   TITLE_MAX_NEW,
   detailDone,
   fieldId,
+  defaultCoverMode,
   formPlaceOf,
   isLink,
   kindPick,
@@ -67,6 +74,10 @@ import {
   type HouseTemplate,
   type StepKey,
 } from "./model";
+import { ROOM_COUNT, ROOM_TIERS, SHARED_ROOM_BEDS, type RoomTier } from "@/config/houses";
+import { placesOf } from "@/lib/houses/rules";
+import { useRoomFactors } from "@/lib/houses/useRoomFactors";
+import { LovedPlaces } from "./LovedPlaces";
 import { regionShortName } from "./places";
 
 /** Several fields at once (e.g. region + city from one pick) */
@@ -148,6 +159,134 @@ export function VibeStep({ form, patch, errorOf }: StepProps) {
         />
       )}
       <ErrorLine text={errorOf("vibe")} />
+      <LifestylePick form={form} patch={patch} errorOf={errorOf} />
+    </div>
+  );
+}
+
+/**
+ * The lifestyle (required, one of five, each with its short line) and up to three tags – the House model (CLAUDE.md "House-Modell für
+ * Nutzer"): the lifestyle is for matching, the tags are free ("Vlogging", "Surf").
+ */
+function LifestylePick({ form, patch, errorOf }: Pick<StepProps, "form" | "patch" | "errorOf">) {
+  const t = useTranslations("create.model");
+  const tm = useTranslations("house.model");
+  const [tag, setTag] = useState("");
+  const addTag = (raw: string) => {
+    const v = raw.trim().slice(0, TAG_MAX_LENGTH);
+    if (!v || form.tags.length >= MAX_TAGS || form.tags.some((x) => x.toLowerCase() === v.toLowerCase())) return;
+    patch({ tags: [...form.tags, v] });
+    setTag("");
+  };
+  const suggested = SUGGESTED_TAGS.filter((x) => !form.tags.includes(x)).slice(0, 6);
+  return (
+    <div id={fieldId("lifestyle")} className="space-y-3 pt-2">
+      <p className="text-small font-semibold text-ink">{t("lifestyle")}</p>
+      <div role="radiogroup" aria-label={t("lifestyle")} className="grid gap-2 sm:grid-cols-2 split:grid-cols-3">
+        {LIFESTYLES.map((l) => {
+          const on = form.lifestyle === l;
+          return (
+            <button
+              key={l}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => patch({ lifestyle: l })}
+              className={cn("press flex flex-col items-start gap-0.5 rounded-2xl px-4 py-3 text-left transition-colors duration-150", on ? "bg-ink text-inverse" : "bg-(--create-option) text-ink hover:bg-(--create-option-hover)")}
+            >
+              <span className="text-body font-semibold">{tm(`lifestyles.${l}.name`)}</span>
+              <span className={cn("text-small", on ? "text-inverse/75" : "text-muted")}>{tm(`lifestyles.${l}.line`)}</span>
+            </button>
+          );
+        })}
+      </div>
+      <ErrorLine text={errorOf("lifestyle")} />
+      <p className="pt-2 text-small font-semibold text-ink">{t("tags", { max: MAX_TAGS })}</p>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {form.tags.map((x) => (
+          <PanelCapsule key={x} on onClick={() => patch({ tags: form.tags.filter((y) => y !== x) })} aria-label={t("removeTag", { tag: x })}>
+            {x}
+            <X aria-hidden className="size-3.5" />
+          </PanelCapsule>
+        ))}
+        {form.tags.length < MAX_TAGS && (
+          <input
+            value={tag}
+            maxLength={TAG_MAX_LENGTH}
+            onChange={(e) => setTag(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === ",") {
+                e.preventDefault();
+                e.stopPropagation();
+                addTag(tag);
+              }
+            }}
+            onBlur={() => addTag(tag)}
+            placeholder={t("tagPlaceholder")}
+            aria-label={t("tagLabel")}
+            className={cn(formInput, "max-w-56")}
+          />
+        )}
+      </div>
+      {form.tags.length < MAX_TAGS && suggested.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {suggested.map((x) => (
+            <PanelCapsule key={x} on={false} onClick={() => addTag(x)}>
+              + {x}
+            </PanelCapsule>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ───────────────────────── Will you offer something? (Crew House / Hosted House) ───────────────────────── */
+
+/**
+ * Two large choices – "Just live together" (a Crew House, the default) and "I offer something" (a Hosted House); with the second what's
+ * offered ("daily surf lessons") and the switch "Included in price".
+ */
+export function HouseTypeStep({ form, patch, errorOf }: StepProps) {
+  const t = useTranslations("create.model");
+  const options = [
+    { value: "crew" as const, icon: Users, title: t("crewTitle"), text: t("crewText") },
+    { value: "hosted" as const, icon: Sparkles, title: t("hostedTitle"), text: t("hostedText") },
+  ];
+  return (
+    <div id={fieldId("offerText")} className="space-y-4">
+      <div role="radiogroup" aria-label={t("typeLabel")} className="grid gap-3 sm:grid-cols-2">
+        {options.map(({ value, icon: Icon, title, text }) => {
+          const chosen = form.houseType === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={chosen}
+              onClick={() => patch({ houseType: value })}
+              className={cn("press flex min-h-44 flex-col items-start gap-3 rounded-3xl p-6 text-left transition-colors duration-150", chosen ? "bg-ink text-inverse" : "bg-(--create-option) text-ink hover:bg-(--create-option-hover)")}
+            >
+              <Icon className={cn("size-6", chosen ? "text-inverse" : "text-muted")} aria-hidden />
+              <span className="text-h3">{title}</span>
+              <span className={cn("text-body", chosen ? "text-inverse/75" : "text-muted")}>{text}</span>
+            </button>
+          );
+        })}
+      </div>
+      {form.houseType === "hosted" && (
+        <div className="space-y-3">
+          <label className="block space-y-1.5">
+            <span className="block text-small font-semibold text-ink">{t("offerLabel")}</span>
+            <input value={form.offerText} maxLength={80} onChange={(e) => patch({ offerText: e.target.value })} placeholder={t("offerPlaceholder")} className={cn(formInput, "max-w-md")} />
+          </label>
+          <ErrorLine text={errorOf("offerText")} />
+          <div className="flex max-w-md items-center justify-between gap-4">
+            <span className="text-body text-ink">{t("included")}</span>
+            <Switch on={form.offerIncluded} label={t("included")} onChange={(on) => patch({ offerIncluded: on })} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -299,6 +438,8 @@ export function PlaceStep({ form, patch, errorOf }: StepProps) {
         })}
       </div>
       <ErrorLine text={errorOf("placeMode")} />
+      {/* A place already known (a start value): "Places crews loved in {place}", where the admin switched it on. */}
+      <LovedPlaces form={form} patch={patch} />
     </div>
   );
 }
@@ -458,11 +599,102 @@ export function KindStep({ form, patch, errorOf }: StepProps) {
         </Button>
       </div>
       <ErrorLine text={errorOf("accommodationType")} />
+      <RoomsLine form={form} patch={patch} />
       <Sheet open={more} onClose={() => setMore(false)} title={t("moreTitle")}>
         <div role="radiogroup" aria-label={t("moreTitle")} className="grid grid-cols-2 gap-3">
           {rest.map((tile) => tileButton(tile, () => setMore(false)))}
         </div>
       </Sheet>
+    </div>
+  );
+}
+
+/* ─────────────── Rooms and their tiers (CLAUDE.md "Preis pro Zimmer über Stufen") ─────────────── */
+
+/**
+ * Under the kinds of place, one quiet line – "Rooms · 4 rooms · all Standard" and "Set room types" – that opens a sheet: how many rooms,
+ * each room's tier (Cozy · Standard · Best · Shared) and the shares live. The step stays without scrolling.
+ */
+function RoomsLine({ form, patch }: Pick<StepProps, "form" | "patch">) {
+  const t = useTranslations("roomPrices");
+  const [open, setOpen] = useState(false);
+  const tiers = roomTiersOf(form);
+  const counts = ROOM_TIERS.flatMap((tier) => {
+    const n = tiers.filter((x) => x === tier).length;
+    return n ? [`${n} ${t(`tiers.${tier}`)}`] : [];
+  });
+  const summary = tiers.every((x) => x === "standard") ? t("create.allStandard") : counts.join(" · ");
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="text-small text-muted">
+        <span className="font-semibold text-ink">{t("create.label")}</span> · {t("create.summary", { count: tiers.length, tiers: summary })}
+      </span>
+      <Button variant="tertiary" size="sm" onClick={() => setOpen(true)}>
+        {t("create.set")}
+      </Button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={t("create.title")}>
+        <RoomPlanEditor form={form} patch={patch} onDone={() => setOpen(false)} />
+      </Sheet>
+    </div>
+  );
+}
+
+/** The rooms the form has: its tiers, else one Standard room per person of the crew. */
+const roomTiersOf = (form: Pick<FormState, "roomTiers" | "spotsTotal">): RoomTier[] => (form.roomTiers.length ? form.roomTiers : Array.from({ length: Math.max(1, form.spotsTotal) }, () => "standard" as const));
+
+function RoomPlanEditor({ form, patch, onDone }: Pick<StepProps, "form" | "patch"> & { onDone: () => void }) {
+  const t = useTranslations("roomPrices");
+  const format = useFormat();
+  const factors = useRoomFactors();
+  const tiers = roomTiersOf(form);
+  // Every change sets the tiers and the crew size with them (a shared room sleeps two) – "People" can change it later, the plan follows.
+  const set = (next: RoomTier[]) => patch({ roomTiers: next, spotsTotal: Math.max(2, placesOf(next.map((tier) => ({ tier })))) });
+  const count = (n: number) => set(n > tiers.length ? [...tiers, ...Array.from({ length: n - tiers.length }, () => "standard" as const)] : tiers.slice(0, n));
+  const weight = tiers.reduce((n, tier) => n + factors[tier] * (tier === "shared" ? SHARED_ROOM_BEDS : 1), 0) || 1;
+  // A booked place's total (typed later on "Price", or already there when editing): amounts; else the share of the rent.
+  const total = form.placeMode === "set" ? Number(form.totalPrice) : 0;
+  const currency = (form.currency || "EUR") as Currency;
+  const picking = form.placeMode === "together";
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex items-center justify-between gap-4">
+        <span className="text-body font-semibold text-ink">{t("create.count")}</span>
+        <span className="flex items-center gap-3">
+          <IconButton aria-label={t("create.fewer")} onClick={() => count(Math.max(ROOM_COUNT.min, tiers.length - 1))} disabled={tiers.length <= ROOM_COUNT.min}>
+            <Minus />
+          </IconButton>
+          <span className="w-6 text-center text-h3 tabular-nums text-ink">{tiers.length}</span>
+          <IconButton aria-label={t("create.more")} onClick={() => count(Math.min(ROOM_COUNT.max, tiers.length + 1))} disabled={tiers.length >= ROOM_COUNT.max}>
+            <Plus />
+          </IconButton>
+        </span>
+      </div>
+      <ul className="flex flex-col gap-4">
+        {tiers.map((tier, i) => {
+          const share = (factors[tier] / weight) * (picking ? 0 : 1);
+          return (
+            <li key={i} className="flex flex-col gap-2">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-body font-semibold text-ink">{t("create.room", { n: i + 1 })}</span>
+                <span className="text-small tabular-nums text-muted">
+                  {picking ? "" : total > 0 ? t("create.previewAmount", { amount: format.price(Math.round(total * share), currency), total: format.price(total, currency) }) : t("create.previewOf", { share: `${Math.round(share * 100)} %` })}
+                </span>
+              </div>
+              <div role="radiogroup" aria-label={t("create.room", { n: i + 1 })} className="flex flex-wrap gap-2">
+                {ROOM_TIERS.map((value) => (
+                  <PanelCapsule key={value} role="radio" aria-checked={tier === value} on={tier === value} onClick={() => set(tiers.map((x, j) => (j === i ? value : x)))}>
+                    {t(`tiers.${value}`)}
+                  </PanelCapsule>
+                ))}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="text-small text-muted">{picking ? t("create.pending") : t("create.places", { count: placesOf(tiers.map((tier) => ({ tier }))) })}</p>
+      <div className="flex justify-end">
+        <Button onClick={onDone}>{t("create.done")}</Button>
+      </div>
     </div>
   );
 }
@@ -509,6 +741,12 @@ export function WhereStep({ form, patch, errorOf, touch, today, editing, rentalN
           />
         )}
         {errorOf("region") && <div className="mt-2"><ErrorLine text={errorOf("region")} /></div>}
+        {/* The place picked: "Places crews loved in {place}" (where the admin switched it on) – not for a window of one's own place. */}
+        {!form.placeId && form.city.trim() && (
+          <div className="mt-5">
+            <LovedPlaces form={form} patch={patch} />
+          </div>
+        )}
       </div>}
 
       {part !== "where" && (form.region.trim() || editing || part === "when") && (
@@ -656,23 +894,23 @@ export function CrewStep({ form, patch, errorOf, touch, currency, locked, minSpo
  * "Host fee per guest (optional)" under the price: for hosts who lead the House (coaching, a program, guiding), shown to guests as its own
  * line. Live what the host keeps per guest after Simpulo's cut (FEE_MODEL.hostFeeCommissionPercent). Empty = no host fee.
  */
-function HostFeeField({ form, patch, errorOf, touch, currency }: StepProps & { currency: Currency }) {
+function HostFeeField({ form, patch, errorOf, touch, currency, label, hint }: StepProps & { currency: Currency; /** The offer's own words (OfferSwitch) */ label?: string; hint?: string }) {
   const t = useTranslations("create.flow");
   const format = useFormat();
   const fee = form.hostExperience === "program" ? Math.round(Number(form.hostFee)) || 0 : 0;
   return (
     <div id={fieldId("hostFee")} className="space-y-2">
-      <FormField label={t("hostFee")} error={errorOf("hostFee")}>
+      <FormField label={label ?? t("hostFee")} error={errorOf("hostFee")}>
         <AmountInput
           value={form.hostExperience === "program" ? form.hostFee : ""}
           onChange={(v) => patch({ hostFee: v, hostExperience: Number(v) > 0 ? "program" : "rent" })}
           currency={currency}
-          label={t("hostFee")}
+          label={label ?? t("hostFee")}
           invalid={Boolean(errorOf("hostFee"))}
           onBlur={() => touch("hostFee")}
         />
       </FormField>
-      <p className="text-small text-muted">{t("hostFeeHint")}</p>
+      <p className="text-small text-muted">{hint ?? t("hostFeeHint")}</p>
       {fee > 0 && (
         <p className="text-body font-medium text-ink" aria-live="polite">
           {t("hostFeeEarn", { amount: format.price(hostProgrammeEarning(fee), currency), percent: FEE_MODEL.hostFeeCommissionPercent })}
@@ -821,7 +1059,9 @@ export function PriceStep({ form, patch, errorOf, touch, currency, rentNote, pre
           <span className="mt-1 block text-small font-normal text-muted">{t("perPersonNote", { percent: FEE_MODEL.serviceFeePercent })}</span>
         </p>
       )}
+      <OfferSwitch form={form} patch={patch} errorOf={errorOf} touch={touch} currency={currency} />
       {hostFees &&
+        form.houseType !== "hosted" &&
         (feeOpen ? (
           <HostFeeField form={form} patch={patch} errorOf={errorOf} touch={touch} currency={currency} />
         ) : (
@@ -830,6 +1070,49 @@ export function PriceStep({ form, patch, errorOf, touch, currency, rentNote, pre
             {t("addHostFee")}
           </Button>
         ))}
+    </div>
+  );
+}
+
+const OFFER_EMOJIS = ["✨", "🏄", "🧘", "💪", "🥊", "🎨", "🎥", "💻", "📚", "🍳", "🥾", "🎵"] as const;
+
+/**
+ * "I offer something" (CLAUDE.md "Move-in-Blatt", point 7): on = a Hosted House – the offer's emoji, its name, one line "What's included",
+ * € per person (the host fee). The move-in sheet ("{emoji} {Host}'s {offer}"), the House page ("Host offers") and Payouts read them.
+ */
+function OfferSwitch({ form, patch, errorOf, touch, currency }: StepProps & { currency: Currency }) {
+  const t = useTranslations("create.offer");
+  const on = form.houseType === "hosted";
+  return (
+    <div className="space-y-4 rounded-3xl bg-(--create-option) p-5" data-offer-switch>
+      <div className="flex items-center justify-between gap-4">
+        <span>
+          <span className="block text-body font-semibold text-ink">{t("switch")}</span>
+          <span className="block text-small text-muted">{t("switchText")}</span>
+        </span>
+        <Switch on={on} label={t("switch")} onChange={(next) => patch(next ? { houseType: "hosted", hostExperience: Number(form.hostFee) > 0 ? "program" : form.hostExperience } : { houseType: "crew", hostExperience: "rent", hostFee: "" })} />
+      </div>
+      {on && (
+        <>
+          <div role="radiogroup" aria-label={t("emoji")} className="flex flex-wrap gap-1.5">
+            {OFFER_EMOJIS.map((e) => (
+              <button key={e} type="button" role="radio" aria-checked={form.offerEmoji === e} aria-label={e} onClick={() => patch({ offerEmoji: e })} className={cn("press grid size-10 place-items-center rounded-full text-h3 transition-colors", form.offerEmoji === e ? "bg-ink/12 ring-2 ring-ink" : "bg-(--fill) hover:bg-ink/8")}>
+                {e}
+              </button>
+            ))}
+          </div>
+          <label className="block space-y-1.5" id={fieldId("offerText")}>
+            <span className="block text-small font-semibold text-ink">{t("name")}</span>
+            <input value={form.offerText} maxLength={60} onChange={(e) => patch({ offerText: e.target.value })} onBlur={() => touch("offerText")} placeholder={t("namePlaceholder")} className={formInput} />
+          </label>
+          <ErrorLine text={errorOf("offerText")} />
+          <label className="block space-y-1.5">
+            <span className="block text-small font-semibold text-ink">{t("details")}</span>
+            <input value={form.offerDetails} maxLength={100} onChange={(e) => patch({ offerDetails: e.target.value })} placeholder={t("detailsPlaceholder")} className={formInput} />
+          </label>
+          <HostFeeField form={form} patch={patch} errorOf={errorOf} touch={touch} currency={currency} label={t("price")} hint={t("priceHint")} />
+        </>
+      )}
     </div>
   );
 }
@@ -1156,23 +1439,83 @@ export function CoverStep({ form, patch, errorOf, touch, suggestions }: StepProp
   });
   useEffect(() => fillTitle(), []);
 
+  const tc = useTranslations("create.coverSource");
+  const tm = useTranslations("house.model");
+  const previewAsCover = useRelease("previewImageAsCover");
+  const me = useStore().currentUserId ?? undefined;
+  const library = useImageLibrary();
+  const mode = form.coverMode || defaultCoverMode(form);
+  // Area photos: the library's for the House's place (its lifestyle first); without any there, covers of Houses nearby – both labelled.
+  const fromLibrary = librarySuggestions(library, { city: form.city, region: form.region }, form.lifestyle);
+  const areaPics: { src: string; info: PhotoInfo }[] = fromLibrary.length
+    ? fromLibrary.map((img) => ({ src: img.src, info: { source: "area_library", libraryId: img.id, license: img.license, credit: img.photographer } }))
+    : suggestions.map((src) => ({ src, info: { source: "area_library" } }));
+
   async function add(files: FileList | null) {
     const images = [...(files ?? [])].filter((file) => file.type.startsWith("image/")).slice(0, MAX_COVER_PHOTOS);
     // A file that can't be read as an image is simply left out.
     const results = await Promise.allSettled(images.map(fileToPhoto));
     const photos = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
-    patch({ photos: [...form.photos, ...photos].slice(0, MAX_COVER_PHOTOS) });
+    patch({ photos: [...form.photos, ...photos].slice(0, MAX_COVER_PHOTOS), photoSources: { ...form.photoSources, ...Object.fromEntries(photos.map((src) => [src, { source: "own" as const, uploadedBy: me }])) } });
     touch("photos");
   }
-  const pickSuggestion = (src: string) => {
-    patch({ photos: form.photos.includes(src) ? form.photos.filter((photo) => photo !== src) : [src, ...form.photos].slice(0, MAX_COVER_PHOTOS) });
+  const pickArea = ({ src, info }: { src: string; info: PhotoInfo }) => {
+    const on = form.photos.includes(src);
+    patch({ photos: on ? form.photos.filter((photo) => photo !== src) : [src, ...form.photos].slice(0, MAX_COVER_PHOTOS), photoSources: on ? form.photoSources : { ...form.photoSources, [src]: info } });
     touch("photos");
   };
 
   return (
     <div className="space-y-5">
       <div id={fieldId("photos")} className="space-y-3">
-        <div className={cn("grid gap-4", suggestions.length > 0 && "sm:grid-cols-2")}>
+        {/* Where the pictures come from (CLAUDE.md "Bildquellen für Houses"): your photos · a link to the place · area photos. */}
+        <div role="tablist" aria-label={tc("sourceLabel")} className="flex flex-wrap gap-1.5">
+          {(["own", "link", "area"] as const).map((m) => (
+            <PanelCapsule key={m} role="tab" aria-selected={mode === m} on={mode === m} onClick={() => patch({ coverMode: m })}>
+              {tc(`modes.${m}`)}
+            </PanelCapsule>
+          ))}
+        </div>
+        {mode === "link" && (
+          <div className="space-y-2">
+            <input className={formInput} value={form.listingUrl} onChange={(e) => patch({ listingUrl: e.target.value })} placeholder={tc("linkPlaceholder")} aria-label={tc("linkLabel")} inputMode="url" />
+            <input className={formInput} value={form.listingTitle} maxLength={80} onChange={(e) => patch({ listingTitle: e.target.value })} placeholder={tc("linkTitlePlaceholder")} aria-label={tc("linkTitleLabel")} />
+            <p className="text-small text-muted">{previewAsCover ? tc("linkNoteRelease") : tc("linkNote")}</p>
+            {/* The Place preview right after pasting (CLAUDE.md "Link-Vorschau"): read once, saved with the House. */}
+            {isLink(form.listingUrl.trim()) && (
+              <PlacePreview
+                url={form.listingUrl.trim()}
+                where={{ city: form.city, region: form.region }}
+                lifestyle={form.lifestyle}
+                fallbackTitle={form.listingTitle.trim() || undefined}
+                className="max-w-md"
+                onPreview={(p) => {
+                  if (form.linkPreview?.imageUrl !== p.imageUrl || form.linkPreview?.title !== p.title || form.linkPreview?.domain !== p.domain) patch({ linkPreview: { title: p.title, imageUrl: p.imageUrl, domain: p.domain, fetchedAt: new Date().toISOString() } });
+                }}
+                footer={
+                  // Release "Preview image as cover" (Admin › System › Freigaben): the listing's image may become the cover – credited.
+                  previewAsCover && form.linkPreview?.imageUrl ? (
+                    form.photos[0] === form.linkPreview.imageUrl ? (
+                      <p className="text-small text-muted">{tm("previewIsCover")}</p>
+                    ) : (
+                      <PanelCapsule
+                        on={false}
+                        onClick={() => {
+                          const src = form.linkPreview!.imageUrl;
+                          patch({ photos: [src, ...form.photos.filter((x) => x !== src)].slice(0, MAX_COVER_PHOTOS), photoSources: { ...form.photoSources, [src]: { source: "listing_preview", domain: form.linkPreview!.domain, link: form.listingUrl.trim() } } });
+                          touch("photos");
+                        }}
+                      >
+                        {tm("useAsCover")}
+                      </PanelCapsule>
+                    )
+                  ) : undefined
+                }
+              />
+            )}
+          </div>
+        )}
+        <div className={cn("grid gap-4", mode !== "own" && areaPics.length > 0 && "sm:grid-cols-2")}>
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
@@ -1186,7 +1529,7 @@ export function CoverStep({ form, patch, errorOf, touch, suggestions }: StepProp
               setDragging(false);
               void add(e.dataTransfer.files);
             }}
-            className={cn("flex min-h-48 flex-col items-center justify-center gap-2 rounded-3xl p-6 text-center transition-colors duration-150 max-md:min-h-40", dragging ? "bg-ink/10" : "bg-ink/5 hover:bg-ink/8")}
+            className={cn("flex flex-col items-center justify-center gap-2 rounded-3xl p-6 text-center transition-colors duration-150", mode === "own" ? "min-h-48 max-md:min-h-40" : "min-h-32", dragging ? "bg-ink/10" : "bg-ink/5 hover:bg-ink/8")}
           >
             <ImagePlus className="size-6 text-muted" aria-hidden />
             {/* Phones: no dragging – the photo library (accept="image/*", several at once). */}
@@ -1206,15 +1549,15 @@ export function CoverStep({ form, patch, errorOf, touch, suggestions }: StepProp
               e.target.value = "";
             }}
           />
-          {suggestions.length > 0 && (
+          {mode !== "own" && areaPics.length > 0 && (
             <div>
-              <p className="mb-2 text-small text-muted">{t("suggestions")}</p>
-              <div role="group" aria-label={t("suggestions")} className="grid grid-cols-3 gap-2">
-                {suggestions.map((src, i) => {
-                  const chosen = form.photos.includes(src);
+              <p className="mb-2 text-small text-muted">{tc("areaHint")}</p>
+              <div role="group" aria-label={tc("modes.area")} className="grid grid-cols-4 gap-2">
+                {areaPics.map((pic, i) => {
+                  const chosen = form.photos.includes(pic.src);
                   return (
-                    <button key={src} type="button" aria-pressed={chosen} aria-label={t("suggestion", { number: i + 1 })} onClick={() => pickSuggestion(src)} className="relative block aspect-4/3 overflow-hidden rounded-2xl bg-ink/5">
-                      <Img src={src} alt="" fill sizes="120px" className="object-cover" />
+                    <button key={pic.src} type="button" aria-pressed={chosen} aria-label={t("suggestion", { number: i + 1 })} onClick={() => pickArea(pic)} className="relative block aspect-4/3 overflow-hidden rounded-2xl bg-ink/5">
+                      <Img src={pic.src} alt="" fill sizes="120px" className="object-cover" />
                       {chosen && (
                         <span className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-(--select-bg)">
                           <ChipCheck />
