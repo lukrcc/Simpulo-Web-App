@@ -7,6 +7,8 @@
 // numbers from the mock records. TODO(firestore): an adapter `getStats(from, to)` in lib/data and these functions over its result.
 import { themeOf, topThemeOfStay } from "@/lib/themes";
 import { HOST_REFERRAL } from "@/config/policies";
+import type { Audience } from "@/config/audiences";
+import { roomNightOccupancy, roomsOf } from "@/lib/houses/rules";
 import { firstPaidStayOf } from "@/lib/hostReferral";
 import { PROVIDER_COST, ANALYSIS_MIN_HOUSES, ANCHOR_TARGET, CHANGE_RULES, OVERVIEW_TARGETS, WARNING_SHARE, feeModelPerFullHouse, type ChangeMetric, type ChartLevel, type ComparePeriod, COMPARE_PERIODS, HOUSE_RISK, HOUSE_LEVER_RULES, HOUSE_DONE_RECHECK_DAYS, type HouseLever, PERIOD_CHART, PERIOD_MONTHS, HOST_TIER_RULES, HOST_TIERS, LAUNCH_CRITERIA, STATUS_RULES, TAX_RESERVE_PERCENT, TOPIC_WEIGHTS, type StatusMetric } from "@/config/admin";
 import { FEE_MODEL, OVERVIEW_GOALS, PLACES_RELEASE, VALUE_CHECK } from "@/config/policies";
@@ -24,7 +26,7 @@ import { FULL_YEAR_MONTHS, GROWTH_STEPS, REPEAT_SHIFT, VALUATION_METHODS, VALUAT
 import { LOOKED_NOT_ASKED, ORIGIN_GROUPS, type OriginGroup, FALLBACK_RULES, FUNNEL_ASSUMPTIONS, LAUNCH_DATE, LAUNCH_PHASES, MARKETING_START_DATE, PROJECTION_HOUSES, STRATEGY_RINGS, STRATEGY_WEEK_BARS, STRATEGY_WEEKS, type LaunchPhaseKey, type StrategyMetric } from "@/config/marketing";
 import { READINESS, READINESS_ITEMS, VALUATION, type ReadinessKey } from "@/config/funding";
 import { answersSlowly, responseRate } from "@/lib/requests";
-import type { GrowthEvent } from "@/lib/growth";
+import { VISIT_PLATFORMS, type GrowthEvent, type VisitPlatform } from "@/lib/growth";
 import { convertApprox } from "@/lib/rates";
 import type { Currency } from "@/lib/types";
 import { TICKET_CATEGORIES, waitlistStatus, type WaitlistEntry, type Report, type ModerationNotice, type HouseInvite, type HostApplication, type HostTier, type User, type JoinRequest, type LivedWith, type Payment, type PlatformPhase, type Stay, type SupportTicket, type TicketCategory, type Vibe } from "@/lib/types";
@@ -815,7 +817,9 @@ const isLiveReal = (stay: Stay) => isReal(stay) && (stay.status === "published" 
 export const hubOf = (stay: Pick<Stay, "location" | "city">) => stay.location?.city ?? stay.city;
 /** Reservations ("Vormerkungen"): the guests in besides the host – accepted, reserved (beta) or paid. */
 export const reservationsOf = (stay: Pick<Stay, "spotsFilled">) => Math.max(0, stay.spotsFilled - 1);
-export const fillRateOf = (stay: Pick<Stay, "spotsFilled" | "spotsTotal">) => (stay.spotsTotal > 0 ? Math.min(1, stay.spotsFilled / stay.spotsTotal) : 0);
+/** The fill rate as room-nights (CLAUDE.md "Fließendes House"): occupied room-nights ÷ all room-nights. A House without rooms of its own reads
+ *  as one room per spot, its crew the whole time – the same as filled ÷ spots before; a flowing House counts each stay's own days. */
+export const fillRateOf = (stay: Stay) => (stay.spotsTotal <= 0 ? 0 : stay.startDate < stay.endDate ? roomNightOccupancy(stay, roomsOf(stay)) : Math.min(1, stay.spotsFilled / stay.spotsTotal));
 const isFull = (stay: Stay) => stay.spotsTotal > 0 && stay.spotsFilled >= stay.spotsTotal;
 const monthOf = (iso: string) => iso.slice(0, 7);
 
@@ -1438,6 +1442,8 @@ export function outcomesFromRecords({ stays, users, joinRequests, payments, toda
         startDate: s.startDate,
         guestIds: joinRequests.filter((r) => r.stayId === s.id && r.status === "accepted").map((r) => r.userId),
         guestCountries: joinRequests.filter((r) => r.stayId === s.id && r.status === "accepted").map((r) => users.find((u) => u.id === r.userId)?.country ?? null),
+        guestAudiences: joinRequests.filter((r) => r.stayId === s.id && r.status === "accepted").map((r) => users.find((u) => u.id === r.userId)?.audience ?? null),
+        hostAudience: users.find((u) => u.id === s.hostId)?.audience ?? null,
         serviceFee: Math.round(paid.reduce((n, p) => n + toEur(p.fee, stays, s.id), 0)),
         hostFeeShare: Math.round(paid.reduce((n, p) => n + toEur(((p.hostFee ?? 0) * FEE_MODEL.hostFeeCommissionPercent) / 100, stays, s.id), 0)),
         daysToFull: daysToFullOf(s, joinRequests),
@@ -2953,3 +2959,140 @@ export function valueCheck(inputs: Pick<AdminInputs, "history" | "today">) {
   return { checks, green: checks.filter((c) => c.status === "good").length, warning, revenueRising: rising };
 }
 
+
+// ── Zielgruppen ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface AudienceStat {
+  audience: Audience;
+  /** People of this group active in the year up to the range's end (at least one House as guest or host) */
+  users: number;
+  /** Houses per person per year (the 365 days up to the range's end), null without people */
+  real: number | null;
+  /** The middle of the assumed range */
+  assumed: number;
+  /** (real − assumed) / assumed; null without people */
+  deviation: number | null;
+  /** Their share of all active people, 0–1 */
+  userShare: number;
+  /** Their share of what Simpulo kept in that year (service fees of the guests, the share of the host fees of the hosts), 0–1 */
+  revenueShare: number;
+}
+
+/**
+ * Admin › Analyse › Zielgruppen (CLAUDE.md): per target group how often its people really use Simpulo – everyone with a House (as guest or
+ * host) in the 365 days up to the range's end, and how many Houses that was – next to the assumption. The group comes from the person
+ * (User.audience; the outcomes carry it, HouseOutcome.guestAudiences / hostAudience). The range only sets the year's end – a week of data
+ * would say nothing about "per year". Sorted by the real usage, most first; groups without people at the end.
+ */
+export function audienceStats(inputs: AdminInputs, audiences: readonly Audience[], range: { to: string }): { rows: AudienceStat[]; perUser: number | null; users: number } {
+  const outcomes = outcomesOf(inputs);
+  const yearFrom = isoDay(dayMs(range.to) - 364 * DAY_MS);
+  const groupOf = new Map<string, string | null>();
+  const active = new Set<string>();
+  const houses = new Map<string, number>();
+  const revenue = new Map<string, number>();
+  let revenueTotal = 0;
+  for (const o of outcomes) {
+    const people: [string, string | null | undefined, number][] = [[o.hostId, o.hostAudience, o.hostFeeShare], ...o.guestIds.map((g, i): [string, string | null | undefined, number] => [g, o.guestAudiences?.[i], o.guestIds.length ? o.serviceFee / o.guestIds.length : 0])];
+    if (o.startDate < yearFrom || o.startDate > range.to) continue;
+    for (const [id, group, kept] of people) {
+      // The outcome carries the group as it was taken from the person (outcomesFromRecords); else the person's own field.
+      if (!groupOf.get(id)) groupOf.set(id, group ?? inputs.users.find((u) => u.id === id)?.audience ?? null);
+      active.add(id);
+      revenue.set(id, (revenue.get(id) ?? 0) + kept);
+      revenueTotal += kept;
+      houses.set(id, (houses.get(id) ?? 0) + 1);
+    }
+  }
+  const per = new Map<string, { users: number; houses: number; revenue: number }>();
+  let allHouses = 0;
+  for (const id of active) {
+    const h = houses.get(id) ?? 1;
+    allHouses += h;
+    const g = groupOf.get(id);
+    if (!g) continue;
+    const now = per.get(g) ?? { users: 0, houses: 0, revenue: 0 };
+    per.set(g, { users: now.users + 1, houses: now.houses + h, revenue: now.revenue + (revenue.get(id) ?? 0) });
+  }
+  const rows = audiences.map((audience): AudienceStat => {
+    const p = per.get(audience.id);
+    const assumed = (audience.usage.min + audience.usage.max) / 2;
+    const real = p && p.users > 0 ? p.houses / p.users : null;
+    return { audience, users: p?.users ?? 0, real, assumed, deviation: real === null || assumed === 0 ? null : (real - assumed) / assumed, userShare: active.size ? (p?.users ?? 0) / active.size : 0, revenueShare: revenueTotal ? (p?.revenue ?? 0) / revenueTotal : 0 };
+  });
+  return { rows: rows.toSorted((a, b) => (b.real ?? -1) - (a.real ?? -1)), perUser: active.size ? allHouses / active.size : null, users: active.size };
+}
+
+// ── Geld › Rechner: the real values of today ────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * What the calculator's assumptions measure, from the data (CLAUDE.md "Geld › Rechner"): the fill rate (of the real Houses that started in
+ * the last 12 months, the share that was full), the average price per person and month in € (share or budget middle, per 30.4 nights), the
+ * average people per House (crew size incl. the host) and the full Houses of the last full month. null where there's nothing to measure.
+ */
+export function calculatorRealValues(inputs: Pick<AdminInputs, "stays" | "history" | "today" | "payments">) {
+  const { stays, today } = inputs;
+  const real = stays.filter(isReal);
+  const yearAgo = new Date(Date.parse(`${today}T00:00:00Z`) - 365 * 86_400_000).toISOString().slice(0, 10);
+  const started = real.filter((s) => s.startDate <= today && s.startDate > yearAgo);
+  const fillRate = started.length ? started.filter(isFull).length / started.length : null;
+  const monthly = real
+    .map((s) => {
+      const share = s.pricePerPerson ?? (s.budgetPerPerson ? (s.budgetPerPerson.min + s.budgetPerPerson.max) / 2 : null);
+      const nights = Math.max(1, Math.round((Date.parse(s.endDate) - Date.parse(s.startDate)) / 86_400_000));
+      if (!share || !isCurrency(s.currency)) return null;
+      return (convert(share, s.currency, "EUR") / nights) * (365 / 12);
+    })
+    .filter((x): x is number => x !== null);
+  const price = monthly.length ? monthly.reduce((a, b) => a + b, 0) / monthly.length : null;
+  const people = real.length ? real.reduce((n, s) => n + s.spotsTotal, 0) / real.length : null;
+  const rows = fullHousesPerMonth(inputs).rows;
+  const fullLastMonth = rows.length > 1 ? rows.at(-2)!.full : null;
+  return { fillRate, price, people, fullLastMonth };
+}
+
+// ── Wachstum › Plattformen ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Per platform (CLAUDE.md "Wachstum › Plattformen"): the share of visits (anonymous – every visit counts, no ids), the funnel visit → request
+ * → paid with the drop-off, Android's install rate and push permission, iOS web's install hint taken. From the growth events of the period
+ * (own counting, no Google Analytics); events without a platform aren't counted here.
+ */
+export function platformStats(events: readonly GrowthEvent[], period: GrowthPeriod, today: string, within?: GrowthRanges) {
+  const now = inWindow(events, period, today, 0, within).filter((e) => e.platform);
+  const visits = now.filter((e) => e.name === "house_viewed");
+  const rows = VISIT_PLATFORMS.map((platform) => {
+    const of = (name: GrowthEvent["name"]) => now.filter((e) => e.platform === platform && e.name === name).length;
+    const v = of("house_viewed");
+    const requests = of("request_sent");
+    const paid = of("payment_completed");
+    return { platform, visits: v, share: visits.length ? v / visits.length : 0, requests, paid, drop: v ? 1 - paid / v : null };
+  });
+  const group = (list: readonly VisitPlatform[]) => {
+    const r = rows.filter((x) => list.includes(x.platform));
+    const v = r.reduce((n, x) => n + x.visits, 0);
+    const p = r.reduce((n, x) => n + x.paid, 0);
+    return { share: visits.length ? v / visits.length : 0, drop: v ? 1 - p / v : null, conversion: v ? p / v : null };
+  };
+  const androidVisits = visits.filter((e) => e.platform === "androidWeb" || e.platform === "androidInstalled");
+  const shown = now.filter((e) => e.name === "install_hint_shown").length;
+  const taken = now.filter((e) => e.name === "install_hint_accepted").length;
+  return {
+    rows,
+    ios: group(["iosApp", "iosWeb"]),
+    android: group(["androidWeb", "androidInstalled"]),
+    desktop: group(["desktopWeb"]),
+    androidInstallRate: androidVisits.length ? androidVisits.filter((e) => e.installed).length / androidVisits.length : null,
+    androidPushRate: androidVisits.length ? androidVisits.filter((e) => e.push).length / androidVisits.length : null,
+    iosHint: { shown, taken, rate: shown ? taken / shown : null },
+  };
+}
+
+/**
+ * "Signal Android-App": check when Android's share is at least the threshold AND Android loses at least `factor` × as many in the funnel as
+ * iOS – measured as iOS's conversion (visit → paid) ÷ Android's (the plain drop-offs sit near 95 % on both and never differ by 1.5 ×).
+ */
+export function androidAppSignal(stats: ReturnType<typeof platformStats>, minShare: number, factor: number) {
+  const ratio = stats.ios.conversion !== null && stats.android.conversion ? stats.ios.conversion / stats.android.conversion : null;
+  return { check: stats.android.share >= minShare && ratio !== null && ratio >= factor, ratio };
+}

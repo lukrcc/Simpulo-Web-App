@@ -1,10 +1,17 @@
 "use client";
 import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
+import { MarketingStairs, stairCardPool } from "./MarketingStairs";
+import { useStairs } from "./useStairs";
 import { AdminCapsuleView } from "./AdminCapsuleView";
 import { AdminAcquisition, useAcquisitionContacts } from "./AdminAcquisition";
 import { acquisitionNumbers, callsBetween } from "@/lib/acquisition";
 import { FOUNDING_GOAL } from "@/config/acquisition";
 import { useAdminPeriod } from "@/lib/admin/period";
+import { ContentPlan, ContentPlanTabs, useContentPlanView } from "./ContentPlan";
+import { contentPlanNumbers, mondayOf as mondayOfPlan } from "@/lib/contentPlan";
+import { channelWeekNumbers } from "@/lib/channels";
+import { currentPhase, launchPhasesOf } from "@/lib/launchCockpit";
+import { Channels } from "./Channels";
 import { AdminButton } from "./AdminButton";
 import { FounderFormat, FoundingOffer, LeversView, MomentsProgram, NeedCalc, PrelaunchPlan, StageTargets, needRows, stageNumbers, useFoundingSeats, usePlanState } from "./MarketingPlan";
 import { LEVER_LABELS, marketingLevers, PLAN_LABELS, VIDEOS_PER_WEEK } from "@/config/admin/marketing-plan";
@@ -66,9 +73,9 @@ import { useMemorySrc } from "@/lib/memoryMedia";
 import type { HouseMemory } from "@/lib/types";
 import { copyText } from "@/lib/clipboard";
 
-type Tab = "overview" | "countdown" | "pipeline" | "partners" | "content" | "levers" | "akquise";
+type Tab = "overview" | "stairs" | "countdown" | "pipeline" | "partners" | "content" | "levers" | "akquise" | "channels";
 /** Überblick first and by default (CLAUDE.md "Überblick zuerst"); deep links (?tab=pipeline|partners|content) open their tab. */
-const TABS: readonly Tab[] = ["overview", "countdown", "pipeline", "partners", "content", "levers", "akquise"];
+const TABS: readonly Tab[] = ["overview", "stairs", "countdown", "pipeline", "partners", "content", "levers", "akquise", "channels"];
 const STATUSES: readonly MarketingContactStatus[] = ["open", "replied", "demo", "house", "later"];
 const WAYS: readonly MarketingContactWay[] = ["email", "dm", "form"];
 const DAY_MS = 86_400_000;
@@ -83,6 +90,7 @@ export function AdminMarketing() {
   // The capsule in ?tab= (pushed – back works; old ?tab=contacts → Pipeline). A tile's ?focus=due shows only the partners whose step is due.
   const url = useAdminTab<Tab>(TABS, "overview", { contacts: "pipeline" });
   const tab = url.tab;
+  const contentView = useContentPlanView();
   const setTab = (next: Tab) => url.open(next);
   const data = useAdminData();
   const contacts = data.marketingContacts;
@@ -237,6 +245,9 @@ export function AdminMarketing() {
     <AdminShell
       title={t("title")}
       tabs={<TopicHeader page="marketing" title={t("title")} />}
+      subTabs={tab === "content" ? <ContentPlanTabs /> : undefined}
+      // The weekly plan follows the admin's one period (which weeks it shows).
+      period={tab === "content" && contentView === "week"}
       aside={controls}
     >
       {tab === "overview" && (
@@ -248,7 +259,8 @@ export function AdminMarketing() {
         />
       )}
       {/* Every capsule but Überblick: its mini tiles on top, the chosen tile's detail under them (CLAUDE.md "Kapsel-Ansicht"). */}
-      {tab !== "overview" && (
+      {tab === "stairs" && <MarketingStairs />}
+      {tab !== "overview" && tab !== "stairs" && (
         <MarketingOverview
           onOpen={(next) => {
             setTab(next);
@@ -276,6 +288,8 @@ export function AdminMarketing() {
                       <Pipeline contacts={contacts} filter={{ niche, motivation, kind }} onOpen={setContactId} />
                     </div>
                   </>
+                ) : tab === "channels" ? (
+                  <Channels />
                 ) : tab === "levers" ? (
                   <LeversView />
                 ) : tab === "partners" ? (
@@ -288,15 +302,21 @@ export function AdminMarketing() {
                     </>
                   )
                 ) : (
-                  <>
-                    <FounderFormat />
-                    <div className="mt-(--adm-section)">
-                      <MomentsProgram />
-                    </div>
-                    <div className="mt-(--adm-section)">
-                      <Content clips={data.marketingClips} />
-                    </div>
-                  </>
+                  // Content: the content plan (CLAUDE.md "Marketing › Content-Plan") – Start-Raster · Wochenplan · Quellen; what was here
+                  // before (the founder format, the moments programme, the calendar with its sprints) is its fourth view.
+                  <ContentPlan
+                    legacy={
+                      <>
+                        <FounderFormat />
+                        <div className="mt-(--adm-section)">
+                          <MomentsProgram />
+                        </div>
+                        <div className="mt-(--adm-section)">
+                          <Content clips={data.marketingClips} />
+                        </div>
+                      </>
+                    }
+                  />
                 )
               }
             />
@@ -536,7 +556,15 @@ function MarketingOverview({ onOpen, render }: { onOpen: (tab: Exclude<Tab, "ove
   const [acqPeriod] = useAdminPeriod();
   const acqRange = periodRanges(inputs.today, acqPeriod).current;
   const videos = shortsInWeek(posts, mondayOf(inputs.today));
+  const tcp = useTranslations("admin.marketing.contentPlan");
+  const tch = useTranslations("admin.marketing.channels");
+  // The goal only once the machine runs (Admin › Launch, phase 4).
+  const ch = channelWeekNumbers(data.contentPieces ?? [], mondayOfPlan(inputs.today), currentPhase(launchPhasesOf(data), inputs.today).id === "machine");
+  const cp = contentPlanNumbers(data.contentPieces ?? [], inputs.today);
+  // Treppe (CLAUDE.md "Marketing › Treppe"): the current step big, its name and „Weiter ab …“ under it.
+  const stairs = useStairs();
   const pool = numberPool(tiles, {
+    ...stairCardPool(stairs.current),
     // Akquise (lib/acquisition.ts): Founding Hosts from „Bestätigt“ on of 100, the reply rate, the calls in the chosen period. No ⓘ.
     // „23 / 100“ – the goal small like a unit, so the card's one value size keeps it on one line.
     foundingHosts: {
@@ -575,6 +603,14 @@ function MarketingOverview({ onOpen, render }: { onOpen: (tab: Exclude<Tab, "ove
     avgShare: avgShare === null ? null : { label: ts("avgShare"), value: `${num(avgShare)} %` },
     plannedWeek: { label: ts("plannedWeek"), value: num(plannedWeek) },
     postVisits: { label: ts("postVisits"), value: num(postVisits) },
+    // Content-Plan (lib/contentPlan.ts): live this week of 3, the start grid live of 12, due within 7 days without material.
+    contentLive: { label: tcp("card.live"), value: `${num(cp.liveThisWeek)}/${num(cp.weeklyTarget)}` },
+    contentGrid: { label: tcp("card.grid"), value: `${num(cp.gridLive)}/${num(cp.gridSize)}` },
+    contentDue: { label: tcp("card.due"), value: num(cp.dueWithoutMaterial) },
+    // Kanäle (lib/channels.ts): posts this week (no stories) against the goal, the founder's and Simpulo's.
+    channelsTotal: { label: tch("card.total"), value: ch.target === null ? num(ch.total) : `${num(ch.total)}/${num(ch.target)}` },
+    channelsFounder: { label: tch("card.founder"), value: num(ch.founder) },
+    channelsSimpulo: { label: tch("card.simpulo"), value: num(ch.simpulo) },
     openSteps: { label: ts("openSteps"), value: num(steps.length) },
     due: next ? { label: ts("due"), value: day(next.due) } : null,
   });

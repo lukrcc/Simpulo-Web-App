@@ -1,4 +1,8 @@
 "use client";
+import { competition } from "@/config/admin/competition";
+import { CompetitionView } from "@/components/admin/vision/Competition";
+import { FoundationView } from "./vision/Foundation";
+import { foundation } from "@/config/admin/foundation";
 import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
 import { AdminCapsuleView } from "./AdminCapsuleView";
 import { AdminButton } from "./AdminButton";
@@ -125,7 +129,13 @@ export function AdminVision() {
           <div className="mt-(--adm-section)">
             <TModelView inputs={inputs} />
           </div>
+          {/* Konkurrenz (config/admin/competition.ts): below the existing market content. */}
+          <div className="mt-(--adm-section)">
+            <CompetitionView />
+          </div>
         </>
+      ) : view === "fundament" ? (
+        <FoundationView />
       ) : view === "segments" ? (
         <>
           <SegmentsView />
@@ -283,7 +293,12 @@ function VisionOverview({ inputs, render }: { inputs: AdminInputs ; /** A capsul
     idea: { label: ts("idea"), value: num(sourcesBy("idea")) },
     leader: { label: ts("leader"), value: leader.value },
     today12: { label: ts("today12"), value: eur(revenueLast12(inputs)) },
+    // Konkurrenz (config/admin/competition.ts): the main rival as an extra line.
+    rival: { label: ts("rival"), value: competition.hauptgegner },
     segmentsNow: { label: ts("segmentsNow"), value: num(segmentsNow) },
+    // Fundament: the guiding question small, then Wer · Dauer · Wo from config/admin/foundation.ts.
+    fundament: { label: "", value: "", caption: foundation.leitfrage },
+    ...Object.fromEntries(foundation.karte.map((r) => [`f${r.label}`, { label: r.label, value: r.value }])),
     nextStage: nextPhase ? { label: ts("nextStage"), value: nextPhase.title } : null,
     candidates: { label: ts("candidates"), value: num(LOCATION.candidates.rows.length) },
     met: { label: ts("met"), value: num(ready.met) },

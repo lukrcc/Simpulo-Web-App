@@ -115,7 +115,32 @@ export type GrowthEventName =
   | "request_accepted"
   | "payment_completed"
   | "house_published"
-  | "link_shared";
+  | "link_shared"
+  /** iOS web: the install hint ("Get messages from your crew") shown, and taken (the way to the home screen opened) */
+  | "install_hint_shown"
+  | "install_hint_accepted";
+
+/** Where a visit happens (CLAUDE.md "Wachstum › Plattformen": iOS as a native app, Android and desktop through the web app). */
+export type VisitPlatform = "iosApp" | "iosWeb" | "androidWeb" | "androidInstalled" | "desktopWeb";
+export const VISIT_PLATFORMS: readonly VisitPlatform[] = ["iosApp", "iosWeb", "androidWeb", "androidInstalled", "desktopWeb"];
+
+/**
+ * This visit's platform, whether Simpulo runs installed, whether push is allowed – anonymous, no ids, measured in the browser only (no Google
+ * Analytics). The native iOS app (later) says so in its user agent ("SimpuloApp").
+ */
+export function visitContext(standalone: boolean): { platform: VisitPlatform; installed: boolean; push: boolean } {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(ua);
+  let push = false;
+  try {
+    push = typeof Notification !== "undefined" && Notification.permission === "granted";
+  } catch {
+    push = false;
+  }
+  const platform: VisitPlatform = /SimpuloApp/i.test(ua) ? "iosApp" : ios ? "iosWeb" : android ? (standalone ? "androidInstalled" : "androidWeb") : "desktopWeb";
+  return { platform, installed: standalone || platform === "iosApp", push };
+}
 
 /** One analytics event: what happened, about which House, and where the person came from. */
 export interface GrowthEvent extends Attribution {
@@ -133,6 +158,10 @@ export interface GrowthEvent extends Attribution {
   currency?: string;
   /** Generated from the mock data at startup – never persisted */
   seed?: boolean;
+  /** The visit's platform, installed, push allowed (visitContext) */
+  platform?: VisitPlatform;
+  installed?: boolean;
+  push?: boolean;
 }
 
 /** "Notify me" on an empty Explore: tell this email when a House opens there, then. */

@@ -202,6 +202,8 @@ function ThreadFrame({ embedded, head, tabs, composer, children, color }: { embe
       // From 744px the composer floats over the tab bar's room: the messages keep clear of both (CLAUDE.md "Messages – schwebende Glas-Elemente").
       const h = composerRef.current?.offsetHeight ?? 0;
       stage.style.setProperty("--chat-bottom", top ? "0px" : embedded ? `calc(${h}px + var(--tabbar-safe))` : `${h}px`);
+      // From 744px the soft 16px step over the solid surface: the last message rests 16px above it (CLAUDE.md "Messages – feste Fläche unten").
+      stage.style.setProperty("--chat-edge-step", embedded && !top ? "16px" : "0px");
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -250,9 +252,8 @@ function ThreadFrame({ embedded, head, tabs, composer, children, color }: { embe
           foot from 140px above the composer to the window's edge (to the page's tinted colour, ~90 % at the bottom, a blur rising to 12px). */}
       {embedded && (
         <>
-          {/* The top edge only once the messages are scrolled (data-scrolled on the stage); the bottom one from the composer's top edge down. */}
-          <div aria-hidden data-chat-fade="top" className="chat-fade chat-fade-top pointer-events-none absolute inset-x-0 top-0 z-10 h-3" />
-          <div aria-hidden data-chat-fade="bottom" className="chat-fade chat-fade-bottom pointer-events-none absolute inset-x-0 bottom-0 z-10 h-(--chat-bottom)" />
+          {/* The bottom surface from the composer's top edge down; at the top a hard edge – the header (its shadow once scrolled, globals.css). */}
+          <div aria-hidden data-chat-edge="bottom" className="chat-edge-bottom pointer-events-none absolute inset-x-0 bottom-0 z-10 h-(--chat-bottom)" />
         </>
       )}
       {composer && (

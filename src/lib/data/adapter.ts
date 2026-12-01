@@ -65,6 +65,8 @@ export interface AdminData {
   acquisitionTemplates?: Record<string, { subject: string | null; body: string }>;
   /** Akquise › Heute: DMs sent, by day (YYYY-MM-DD) */
   acquisitionDms?: Record<string, number>;
+  /** Admin › Analyse › Zielgruppen: the assumptions edited in Admin, by group id (config/audiences.ts holds the start values) */
+  audiences?: Record<string, Partial<Omit<import("@/config/audiences").Audience, "id">>>;
   /** Admin › Labore: a lab's status and test answers set by click (lib/admin/labs.ts ids), over the start values there */
   labStates?: Record<string, { status?: "idea" | "test" | "revenue"; test?: Partial<Record<"uniqueData" | "strengthensCore" | "littleCapital" | "littlePersonalData" | "payingBuyer", "yes" | "no" | "open">> }>;
   /** Aufgaben › Sicherheit: the kind of a safety case set by hand (task id → config/support-templates.ts SafetySubtype); else recognised */
@@ -111,6 +113,150 @@ export interface AdminData {
   contentPosts?: ContentPost[];
   /** Content › sprints: a few days of shooting and cutting, drawn as bands over the calendar */
   contentSprints?: ContentSprint[];
+  /** Content-Plan: the posts (start grid and weekly plan) – Firestore contentPieces */
+  contentPieces?: ContentPiece[];
+  /** Content-Plan › Quellen: UGC creators – Firestore ugcCreators */
+  ugcCreators?: UgcCreator[];
+  /** Content-Plan › Quellen: b-roll clips in stock, by place */
+  brollStock?: Record<string, number>;
+  /** Admin › Launch › Fahrplan: a phase's dates and the goals ticked by hand, over config/launch-cockpit.ts (Firestore launchPhases/{id}) */
+  launchPhases?: Record<string, { from?: string; to?: string | null; done?: Record<string, boolean> }>;
+  /** Admin › Launch › Fahrplan: when the machine may start (either holds) */
+  machineCondition?: { fullHouses: number; revenue: number };
+  /** Wachstum › Plattformen: the Android-app signal's thresholds (config/admin/platforms.ts) */
+  platformSignal?: { minSharePercent: number; factor: number };
+  /** Admin › Launch: the launch's targets (online, by place, by kind, occupancy %, waves, checkpoint thresholds) – over config/launch-cockpit.ts */
+  launchTargets?: { online?: number; places?: Record<string, number>; kinds?: Record<string, number>; occupied?: number; waves?: Record<string, number>; checkpoints?: Record<string, number> };
+  /** Admin › Marketing › Treppe: edits per step over config/admin/stairs.ts – Firestore marketingStairs/{no} */
+  stairs?: Record<string, StairEdit>;
+  /** Admin › Launch › Vor Ort: the founder's own House rhythm – Firestore ownStays */
+  ownStays?: OwnStay[];
+  /** Admin › Launch › Vor Ort – Firestore launchEvents */
+  launchEvents?: LaunchEvent[];
+  /** Admin › Launch › Budget – Firestore launchExpenses; the frame until the launch */
+  launchExpenses?: LaunchExpense[];
+  launchBudget?: number;
+  /** Marketing › Kanäle › Profile einrichten: points ticked by hand (config/launch-cockpit.ts PROFILE_CHECKS) */
+  profileChecks?: Record<string, boolean>;
+  /** Marketing › Kanäle: the accounts (start values config/channels.ts) – Firestore channelAccounts */
+  channelAccounts?: import("@/config/channels").ChannelAccount[];
+}
+
+/** Admin › Launch › Vor Ort: an event – visited, an own dinner, a coworking or coliving; the contacts it brought (Akquise ids). */
+/** A step of the marketing stair as edited in Admin (CLAUDE.md "Marketing › Treppe"); unset fields: the start value. */
+export interface StairEdit {
+  name?: string;
+  doing?: string;
+  metricName?: string;
+  metricSource?: string;
+  threshold?: number;
+  next?: string;
+  lesson?: string;
+  href?: string;
+  /** A manual step ticked */
+  manualDone?: boolean;
+  /** YYYY-MM-DD – when the step was first seen reached */
+  reachedAt?: string;
+}
+
+/** The founder's own stay in a hub (CLAUDE.md "Admin › Launch – eigener House-Rhythmus"): where, which House, when, as what, whom it brought. */
+export interface OwnStay {
+  id: string;
+  /** The hub ("Bangkok", "Bali · Canggu" …) */
+  hub: string;
+  /** The House on Simpulo, if it is one */
+  houseId?: string;
+  /** A name for it ("Bangkok House 1") */
+  name: string;
+  /** YYYY-MM-DD */
+  from: string;
+  to: string;
+  role: "guest" | "host";
+  /** New contacts met there – Marketing › Akquise contact ids (Founding Hosts among them count as hosts) */
+  contactIds: string[];
+  note: string;
+}
+
+export interface LaunchEvent {
+  id: string;
+  name: string;
+  place: string;
+  /** YYYY-MM-DD */
+  date: string;
+  kind: import("@/config/launch-cockpit").EventKind;
+  contactIds: string[];
+  note: string;
+  /** An own dinner: venue reserved · 10–15 yes · 5-minute pitch · laptop to open Houses */
+  dinnerChecks?: Partial<Record<(typeof import("@/config/launch-cockpit").DINNER_CHECKS)[number], boolean>>;
+}
+
+/** Admin › Launch › Budget: one expense. */
+export interface LaunchExpense {
+  id: string;
+  category: import("@/config/launch-cockpit").ExpenseCategory;
+  /** EUR */
+  amount: number;
+  /** YYYY-MM-DD */
+  date: string;
+  /** The launch phase (0–4) */
+  phase: number;
+  note: string;
+}
+
+/** Content-Plan (CLAUDE.md "Marketing › Content-Plan"): one post – in the start grid (gridPos 1–12) and/or on a day of the weekly plan. */
+export interface ContentPiece {
+  id: string;
+  title: string;
+  format: import("@/config/content-plan").ContentFormat;
+  source: import("@/config/content-plan").ContentSource;
+  /** Target group (config/audiences.ts id); null = none */
+  audience: string | null;
+  /** The first line – English */
+  hook: string;
+  /** Three content steps (what happens in it, in order) */
+  steps?: string[];
+  /** What it's made from (footage, screen recording …) */
+  material?: string;
+  /** Its length, e.g. "20–30 s" */
+  length?: string;
+  stage: import("@/config/content-plan").ContentStage;
+  pinned: boolean;
+  /** Its place in the start grid (1–12); null = not in it */
+  gridPos: number | null;
+  /** Publishing day (YYYY-MM-DD); null = not planned yet */
+  date: string | null;
+  platforms: import("@/config/content-plan").ContentPlatform[];
+  /** The link in its bio / caption, with ?src= (Wachstum counts it) */
+  trackingLink: string;
+  note: string;
+  /** A host's photos may be used (host posts; without it the stage stops at "Material") */
+  photoPermission?: boolean;
+  /** Whose account it goes out on (Kanäle); unset = the founder's */
+  account?: import("@/config/content-plan").ContentAccount;
+  /** Pinned videos: made by me or a freelancer, and what it cost (EUR) */
+  madeBy?: "self" | "freelancer";
+  cost?: number;
+  /** The tool it's made with (host cards: Canva) */
+  tool?: string;
+  /** The series "Alone vs. crew" (the machine's stock): place, the price alone, the price per person in a House (est.) */
+  series?: { name: "aloneVsCrew"; place: string; priceAlone: number; pricePerPerson: number };
+  /** A repost: permission given by the creator (without it the stage stops at "Material") and whom it's from (@handle) */
+  repostPermission?: boolean;
+  creditHandle?: string;
+  /** Made from an Akquise contact turning „Bestätigt“ */
+  contactId?: string | null;
+}
+
+/** A UGC creator delivering clips: tier A content only · B creator-host · C ambassador. */
+export interface UgcCreator {
+  id: string;
+  name: string;
+  hub: string;
+  tier: import("@/config/content-plan").UgcTier;
+  clipsPerMonth: number;
+  deliveredThisMonth: number;
+  /** YYYY-MM-DD */
+  contractUntil: string;
 }
 
 /** Geld › Kosten: what a cost is for. */
@@ -430,6 +576,10 @@ export interface HouseOutcome {
   guestIds: readonly string[];
   /** Their countries, in the same order (Admin › Analyse › Spektrum „Wer bucht“) – from their profiles; unset = unknown */
   guestCountries?: readonly (string | null)[];
+  /** Their target groups (config/audiences.ts ids), in the same order (Admin › Analyse › Zielgruppen) – from their profiles; null = none */
+  guestAudiences?: readonly (string | null)[];
+  /** The host's target group */
+  hostAudience?: string | null;
   /** EUR: the guests' service fees */
   serviceFee: number;
   /** EUR: Simpulo's share of the host fees */

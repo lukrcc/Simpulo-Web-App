@@ -6,6 +6,7 @@ import type { Depth } from "@/config/depth";
 import type { HouseOutcome } from "./data/adapter";
 import { stays as mockStays, users as mockUsers } from "./mock";
 import { mockAudienceSize, mockRunsAsPro } from "./mock-admin";
+import { withMockAudiences } from "./mock-audiences";
 import type { HostTier, Vibe } from "./types";
 
 const TODAY = Date.UTC(2026, 10, 12);
@@ -220,6 +221,6 @@ export function mockHouseOutcomes(): HouseOutcome[] {
       ...againOf(guestIds.length + 1, depth, rand2),
     });
   }
-  cache = withPlaceOrigin(out).toSorted((a, b) => a.startDate.localeCompare(b.startDate));
+  cache = withMockAudiences(withPlaceOrigin(out)).toSorted((a, b) => a.startDate.localeCompare(b.startDate));
   return cache;
 }

@@ -204,7 +204,7 @@ export function MessageList({ thread, emptyText, onReply, footer }: MessageListP
     <div className="relative min-h-0 flex-1">
       <div ref={paneRef} onScroll={onScroll} data-scroll-from-end className="scroll-pane h-full overflow-y-auto overscroll-contain">
         {/* Under the glass head and over the floating composer: the messages keep clear of them when at either end. */}
-        <div ref={innerRef} data-message-list-inner className="mx-auto max-w-[760px] px-4 pb-[calc(var(--chat-bottom,0px)+16px)] [&>:first-child]:mt-0 [&>:last-child]:mb-0 pt-[calc(var(--chat-top,0px)+16px)]">
+        <div ref={innerRef} data-message-list-inner className="mx-auto max-w-[760px] px-4 pb-[calc(var(--chat-bottom,0px)+var(--chat-edge-step,0px)+16px)] [&>:first-child]:mt-0 [&>:last-child]:mb-0 pt-[calc(var(--chat-top,0px)+16px)]">
         {count === 0 && !footer && <p className="py-16 text-center text-small text-muted">{emptyText}</p>}
         {newestFirst && footer}
         {newestFirst && typingLine}

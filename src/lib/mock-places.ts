@@ -5,7 +5,7 @@ import type { Place, Stay } from "./types";
 
 const SAVED_AT = "2026-05-02T10:00:00.000Z";
 
-const MOCK_PLACES: readonly (Place & { windows: readonly string[] })[] = [
+const MOCK_PLACES: readonly (Place & { windows: readonly string[]; /** A place over rounds with changing hosts (CLAUDE.md "Ort → Runde"): its windows link whoever hosts them */ rounds?: true })[] = [
   {
     id: "pl-u1-barceloneta",
     ownerId: "u1",
@@ -60,6 +60,26 @@ const MOCK_PLACES: readonly (Place & { windows: readonly string[] })[] = [
     createdAt: "2026-06-03T09:00:00.000Z",
     windows: ["s24", "s9", "s55"],
   },
+  {
+    // Place → Round: three rounds, two hosts – u9 hosted two, then passed the keys to u5.
+    id: "pl-chiangmai",
+    ownerId: "u9",
+    name: "Mountain house in Chiang Mai",
+    accommodationType: "house",
+    photos: ["/mock/houses/s5/1.webp", "/mock/houses/s5/2.webp", "/mock/houses/s5/3.webp"],
+    rooms: 6,
+    freeSpots: 5,
+    rules: ["Headphones in shared spaces", "Guests only with a heads-up"],
+    address: { city: "Chiang Mai", region: "Thailand" },
+    rentFrom: "2026-07-01",
+    rentTo: "2027-06-30",
+    monthlyRent: 2100,
+    currency: "EUR",
+    allowedToHost: true,
+    createdAt: "2026-06-01T07:00:00.000Z",
+    windows: ["s5a", "s5b", "s5"],
+    rounds: true,
+  },
 ];
 
 /** The mock places, and the Houses with their `placeId` – only real Houses of the place's owner, never an example. */
@@ -68,11 +88,12 @@ export function withMockPlaces(stays: Stay[]): { stays: Stay[]; places: Place[] 
   return {
     stays: stays.map((s) => {
       const place = placeOf.get(s.id);
-      return place && !s.isExample && s.hostId === place.ownerId ? { ...s, placeId: place.id } : s;
+      return place && !s.isExample && (place.rounds || s.hostId === place.ownerId) ? { ...s, placeId: place.id } : s;
     }),
     places: MOCK_PLACES.map((entry) => {
-      const { windows, ...place } = entry;
+      const { windows, rounds, ...place } = entry;
       void windows;
+      void rounds;
       return { ...place, photos: [...place.photos], rules: [...place.rules], address: { ...place.address } };
     }),
   };

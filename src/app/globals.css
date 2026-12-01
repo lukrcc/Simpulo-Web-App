@@ -580,6 +580,35 @@
   :root:not([data-theme="dark"]) header.glass-bar.glass-bar {
     border-bottom-color: transparent;
   }
+  /* Messages (CLAUDE.md "Messages – harte Kante oben"): the header opaque in the chat's ground (with the theme's tone), a hard edge – no line,
+     no blur, no fade under it. Only once the messages are scrolled (data-scrolled on the chat) a very soft shadow under it, 150ms. */
+  html:has([data-messenger][data-app-pane="desktop"]) header.glass-bar.glass-bar {
+    --messages-ground: var(--page-ground);
+    background: var(--messages-ground);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-bottom-color: transparent;
+    box-shadow: none;
+    transition: background-color 200ms ease-out, box-shadow 150ms ease-out;
+  }
+  html:has([data-messenger][data-app-pane="desktop"][data-chat-color="ocean"]) header.glass-bar.glass-bar {
+    --messages-ground: color-mix(in oklab, var(--page-ground) 92%, var(--chat-color-ocean));
+  }
+  html:has([data-messenger][data-app-pane="desktop"][data-chat-color="sage"]) header.glass-bar.glass-bar {
+    --messages-ground: color-mix(in oklab, var(--page-ground) 92%, var(--chat-color-sage));
+  }
+  html:has([data-messenger][data-app-pane="desktop"][data-chat-color="sunset"]) header.glass-bar.glass-bar {
+    --messages-ground: color-mix(in oklab, var(--page-ground) 92%, var(--chat-color-sunset));
+  }
+  html:has([data-messenger][data-app-pane="desktop"] [data-scrolled]) header.glass-bar.glass-bar {
+    box-shadow: var(--messages-head-shadow);
+  }
+}
+:root {
+  --messages-head-shadow: 0 2px 12px rgb(0 0 0 / 0.05);
+}
+:root[data-theme="dark"] {
+  --messages-head-shadow: 0 2px 12px rgb(0 0 0 / 0.35);
 }
 @media (prefers-reduced-motion: reduce) {
   .tab-bar .bar-label,
@@ -2341,7 +2370,51 @@ body:has([data-last-tone="dark"]) footer.footer-dark {
    --menu-pick-* belong to the header's menus (white there). */
 /* Capsules inside the chat's action cards (white): unchosen a neutral fill, so they read as buttons on the card. */
 [data-action-card] .panel-cap:not([data-on]) {
-  background-color: var(--fill);
+  background-color: var(--action-card-inner);
+}
+/* Simpulo cards (CLAUDE.md "Messages – harte Kante oben"): white, dark the raised surface; orange only in the dot and the word "simpulo" –
+   the accent, one step deeper in light mode so the 13px word holds 4.5 : 1 on white. */
+:root {
+  --arc-mark: var(--brand-action-fill);
+}
+:root[data-theme="dark"] {
+  --arc-mark: var(--brand-action);
+}
+/* Action cards (CLAUDE.md "Aktions-Karten eigene Fläche"): ONE faint blue surface for the whole card (light #EAF1FB, dark #1C2633), the inner
+   parts (poll options, the preview, the fields, unchosen capsules) white – dark the raised surface. Ocean (a blue chat): a faint violet instead. */
+:root {
+  --action-card-bg: #eaf1fb;
+  --action-card-inner: #ffffff;
+}
+:root[data-theme="dark"] {
+  --action-card-bg: #1c2633;
+  --action-card-inner: #1c1c1e;
+}
+[data-chat-color="ocean"] {
+  --action-card-bg: #efeafb;
+}
+:root[data-theme="dark"] [data-chat-color="ocean"] {
+  --action-card-bg: #241f33;
+}
+.action-card {
+  background-color: var(--action-card-bg);
+}
+/* The composer's "+" and send (CLAUDE.md "Messages – feste Fläche unten"): the same solid colour, no glass, no theme colour – light #2C2C2E with
+   a white symbol, dark #E5E5EA with #2C2C2E. Send without text: the arrow at 40 %, not clickable. The field white (dark the raised surface). */
+:root {
+  --composer-btn-bg: #2c2c2e;
+  --composer-btn-fg: #ffffff;
+}
+:root[data-theme="dark"] {
+  --composer-btn-bg: #e5e5ea;
+  --composer-btn-fg: #2c2c2e;
+}
+.composer-btn {
+  background-color: var(--composer-btn-bg);
+  color: var(--composer-btn-fg);
+}
+.composer-btn:disabled > svg {
+  opacity: 0.4;
 }
 :is([data-messenger], [data-your-people], [data-message-request]) .panel-cap[data-on] {
   background-color: var(--text);
@@ -2822,39 +2895,19 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   --chat-color-sage: #45765a;
   --chat-color-sunset: #b8481f;
 }
-/* Messages' calm edges (CLAUDE.md "Messages – ruhiger Rand"): two layers each – the colour (the tinted page, transparent → ~90 %) and a blur
-   that rises with a mask (0 → 12px); over the messages, under the composer and the tab bar; never takes the pointer. */
-.chat-fade::before,
-.chat-fade::after {
+/* Messages' edges (CLAUDE.md "Messages – feste Fläche unten"): behind the composer and the tab bar ONE opaque surface over the full width, from the
+   composer's top edge to the window's edge, in the chat's ground (with the theme's tone) – nothing of the messages shows between "+", the field
+   and send. Over it a short soft step (16px, transparent → opaque); at the top a hard edge (the header, CLAUDE.md "Messages – harte Kante oben"). No blur, no long fade. */
+.chat-edge-bottom {
+  background-color: var(--messenger-ground, var(--bg));
+}
+.chat-edge-bottom::before {
   content: "";
   position: absolute;
-  inset: 0;
-}
-.chat-fade::before {
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-}
-.chat-fade-bottom::before {
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000);
-  mask-image: linear-gradient(to bottom, transparent, #000);
-}
-.chat-fade-bottom::after {
-  background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--chat-tint-bg, var(--bg)) 90%, transparent));
-}
-/* The top edge only once the messages are scrolled (ThreadFrame sets data-scrolled on the stage). */
-.chat-fade-top {
-  opacity: 0;
-  transition: opacity 150ms ease-out;
-}
-[data-scrolled] > .chat-fade-top {
-  opacity: 1;
-}
-.chat-fade-top::before {
-  -webkit-mask-image: linear-gradient(to top, transparent, #000);
-  mask-image: linear-gradient(to top, transparent, #000);
-}
-.chat-fade-top::after {
-  background: linear-gradient(to top, transparent, color-mix(in oklab, var(--chat-tint-bg, var(--bg)) 90%, transparent));
+  inset-inline: 0;
+  bottom: 100%;
+  height: 16px;
+  background: linear-gradient(to bottom, transparent, var(--messenger-ground, var(--bg)));
 }
 /* The messages' rhythm (CLAUDE.md "Messages – Abstände im Verlauf"): within a group (same person, ≤ 3 min), between groups, around time and
    date lines and "New messages". */
@@ -2891,6 +2944,8 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
    behind the chat strip too – no band of its own; the chat inside lies transparent on it, the composer bar has no ground (its parts float). */
 :root [data-messenger][data-chat-color] {
   --chat-tint-bg: color-mix(in oklab, var(--bg) 92%, var(--chat-color));
+  /* The visible ground, resolved here once – the chat inside redefines --chat-tint-bg for itself. */
+  --messenger-ground: var(--chat-tint-bg);
   background-color: var(--chat-tint-bg);
   transition: background-color 200ms ease-out;
 }

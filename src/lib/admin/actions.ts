@@ -12,11 +12,16 @@ import { notify, notifyByEmail } from "@/lib/notify";
 import { tEn } from "@/lib/i18n/translate";
 import { waitlistStatus } from "@/lib/types";
 import type { ApplicationStatus, HostHelpItem, HostTier, HostApplication, PlatformPhase, Report, ReportOutcome, Stay, SupportTicket, TicketStatus } from "@/lib/types";
-import { addContentHouse, addHouseAction, addTeamMessage, markNudged, addMarketingContact, addMarketingPartner, deleteMarketingContact, deleteMarketingPartner, patchMarketingContact, patchMarketingPartner, setHouseDone, setMarketingClips, setMarketingStep, patchRoadmapTodo, setRoadmapReached, addCostEntry, deleteCostEntry, setLaunchTask, addLaunchCustomTask, deleteLaunchCustomTask, addOwnTodo, patchRoadmapMilestone, addContentPost, patchContentPost, deleteContentPost } from "./store";
+import { addContentHouse, addHouseAction, addTeamMessage, markNudged, addMarketingContact, addMarketingPartner, deleteMarketingContact, deleteMarketingPartner, patchMarketingContact, patchMarketingPartner, setHouseDone, setMarketingClips, setMarketingStep, patchRoadmapTodo, setRoadmapReached, addCostEntry, deleteCostEntry, setLaunchTask, addLaunchCustomTask, deleteLaunchCustomTask, addOwnTodo, patchRoadmapMilestone, addContentPost, patchContentPost, deleteContentPost, addContentPiece, patchContentPiece, deleteContentPiece, setGridOrder } from "./store";
+import { claimToken } from "@/lib/growth";
+import type { AcquisitionOnboarding } from "@/lib/acquisition";
+import type { ChannelAccount } from "@/config/channels";
+import { trackingLinkOf } from "@/lib/contentPlan";
 import { useAdminData } from "./store";
+import type { AdminData } from "@/lib/data/adapter";
 import { setSafetySubtype } from "./store";
-import { appendAdminLog, patchApplication, patchTaxQuestion, setBacklog, setLaunchCheck, patchLabState, addAcquisitionContact, patchAcquisitionContact, removeAcquisitionContact, setAcquisitionTemplate, bumpAcquisitionDms, setFundingDoc, setLocation, patchTicket, setReceipt, setTaskState, pushWithdrawal, setApplicationStatus } from "./store";
-import type { ContentPost, CostEntry, MarketingContact, MarketingPartner, TaxQuestion } from "@/lib/data";
+import { appendAdminLog, patchApplication, patchTaxQuestion, setBacklog, setLaunchCheck, patchLabState, patchOnboarding, ensureHostIntro, patchChannelAccount, patchLaunchPhase, setMachineCondition, setLaunchTarget, setPlatformSignal, patchStair, patchOwnStay, addOwnStay, deleteOwnStay, addLaunchEvent, patchLaunchEvent, deleteLaunchEvent, addLaunchExpense, deleteLaunchExpense, setLaunchBudget, setProfileCheck, patchAudience, addAcquisitionContact, patchAcquisitionContact, removeAcquisitionContact, setAcquisitionTemplate, bumpAcquisitionDms, setFundingDoc, setLocation, patchTicket, setReceipt, setTaskState, pushWithdrawal, setApplicationStatus } from "./store";
+import type { ContentPiece, ContentPost, CostEntry, LaunchEvent, LaunchExpense, MarketingContact, MarketingPartner, TaxQuestion } from "@/lib/data";
 
 /** Reports opened in this visit (the log line once each). */
 const viewedReports = new Set<string>();
@@ -280,6 +285,90 @@ export function useAdminActions() {
     patchAcquisitionContact(contact: AcquisitionContact, patch: Partial<Omit<AcquisitionContact, "id" | "history">>, today: string, statusLabel?: string) {
       patchAcquisitionContact(contact.id, patch, today);
       if (patch.status && patch.status !== contact.status) appendAdminLog("acq_status", `${contact.name} · ${statusLabel ?? patch.status}`, by, contact.id);
+      // Content-Plan (CLAUDE.md "Marketing › Content-Plan"): a contact turning „Bestätigt“ gets a post "Host-Vorstellung: {Name}" – an idea,
+      // source host, on the next free day of the weekly plan; once per contact. The photo permission is a tick on the post.
+      if (patch.status === "confirmed" && contact.status !== "confirmed") ensureHostIntro({ ...contact, ...patch });
+    },
+    /** Admin › Launch: phases, the machine's condition, events, expenses, budget, the profile checklist – each logged. */
+    setLaunchPhase(id: string, label: string, patch: { from?: string; to?: string | null; done?: Record<string, boolean> }) {
+      patchLaunchPhase(id, patch);
+      appendAdminLog("launch_task", `Phase ${label} · geändert`, by);
+    },
+    setMachineCondition(condition: { fullHouses: number; revenue: number }) {
+      setMachineCondition(condition);
+      appendAdminLog("launch_task", `Maschine: ${condition.fullHouses} volle Houses oder ${condition.revenue} € Umsatz`, by);
+    },
+    patchStair(no: number, patch: import("@/lib/data").StairEdit, quiet = false) {
+      patchStair(no, patch);
+      if (!quiet) appendAdminLog("launch_task", `Treppe Stufe ${no}: ${Object.keys(patch).join(", ")}`, by);
+    },
+    patchOwnStay(stay: import("@/lib/data").OwnStay, patch: Partial<Omit<import("@/lib/data").OwnStay, "id">>) {
+      patchOwnStay(stay.id, patch);
+      appendAdminLog("launch_task", `Eigener Aufenthalt ${stay.name}: ${Object.keys(patch).join(", ")}`, by);
+    },
+    addOwnStay(stay: Omit<import("@/lib/data").OwnStay, "id">) {
+      const added = addOwnStay(stay);
+      appendAdminLog("launch_task", `Eigener Aufenthalt ${stay.name} · angelegt`, by);
+      return added;
+    },
+    deleteOwnStay(stay: import("@/lib/data").OwnStay) {
+      deleteOwnStay(stay.id);
+      appendAdminLog("launch_task", `Eigener Aufenthalt ${stay.name} · gelöscht`, by);
+    },
+    setPlatformSignal(signal: { minSharePercent: number; factor: number }) {
+      setPlatformSignal(signal);
+      appendAdminLog("launch_task", `Signal Android-App: ab ${signal.minSharePercent} % Anteil und ${signal.factor} × Abbruch`, by);
+    },
+    setLaunchTarget(key: "online" | "occupied" | "places" | "kinds" | "waves" | "checkpoints", value: number, group?: string) {
+      setLaunchTarget(key, value, group);
+      appendAdminLog("launch_task", `Launch-Ziel ${group ? `${key} · ${group}` : key}: ${value}`, by);
+    },
+    addLaunchEvent(event: Omit<LaunchEvent, "id">) {
+      const added = addLaunchEvent(event);
+      appendAdminLog("launch_task", `Event ${event.name} · angelegt`, by);
+      return added;
+    },
+    patchLaunchEvent(event: LaunchEvent, patch: Partial<Omit<LaunchEvent, "id">>) {
+      patchLaunchEvent(event.id, patch);
+      appendAdminLog("launch_task", `Event ${patch.name ?? event.name} · geändert`, by);
+    },
+    deleteLaunchEvent(event: LaunchEvent) {
+      deleteLaunchEvent(event.id);
+      appendAdminLog("launch_task", `Event ${event.name} · gelöscht`, by);
+    },
+    addLaunchExpense(expense: Omit<LaunchExpense, "id">) {
+      addLaunchExpense(expense);
+      appendAdminLog("launch_task", `Ausgabe ${expense.amount} € · ${expense.note}`, by);
+    },
+    deleteLaunchExpense(expense: LaunchExpense) {
+      deleteLaunchExpense(expense.id);
+      appendAdminLog("launch_task", `Ausgabe ${expense.amount} € · gelöscht`, by);
+    },
+    setLaunchBudget(amount: number) {
+      setLaunchBudget(amount);
+      appendAdminLog("launch_task", `Budget ${amount} €`, by);
+    },
+    setProfileCheck(key: string, on: boolean, label: string) {
+      setProfileCheck(key, on);
+      appendAdminLog("launch_task", `${label} · ${on ? "erledigt" : "offen"}`, by);
+    },
+    /** Marketing › Kanäle: an account's status or "Handles sichern" – logged. */
+    setChannelAccount(account: ChannelAccount, patch: Partial<Omit<ChannelAccount, "id">>, what: string) {
+      patchChannelAccount(account.id, patch);
+      appendAdminLog("content_piece", `Kanal ${account.handle} · ${what}`, by);
+    },
+    /** Launch › Onboarding: path, status, "Wo hing er?" – logged. */
+    setOnboarding(contact: AcquisitionContact, patch: Partial<AcquisitionOnboarding>, what: string) {
+      patchOnboarding(contact.id, patch);
+      appendAdminLog("acq_contact", `${contact.name} · Onboarding · ${what}`, by, contact.id);
+    },
+    /** Launch › Onboarding: the Founding-Link's (path A) or the Quick form's (path C) token – made once, then kept. */
+    tokenFor(contact: AcquisitionContact, kind: "founding" | "quick"): string {
+      const was = kind === "founding" ? contact.onboarding?.foundingToken : contact.onboarding?.quickToken;
+      if (was) return was;
+      const token = claimToken();
+      patchOnboarding(contact.id, kind === "founding" ? { foundingToken: token } : { quickToken: token });
+      return token;
     },
     /** Akquise: remove a contact for good (data protection – the log keeps only the id). */
     removeAcquisitionContact(id: string) {
@@ -299,6 +388,11 @@ export function useAdminActions() {
     setLabStatus(id: string, name: string, status: "idea" | "test" | "revenue", statusLabel: string) {
       patchLabState(id, { status });
       appendAdminLog("lab_status", `${name} · ${statusLabel}`, by);
+    },
+    /** Analyse › Zielgruppen: a group's assumptions (never the real values – they come from the data). */
+    setAudience(id: string, name: string, patch: NonNullable<AdminData["audiences"]>[string]) {
+      patchAudience(id, patch);
+      appendAdminLog("audience_edited", name, by);
     },
     /** Labore: one answer of a lab's test; a paying buyer that is no longer "ja" takes "Einnahme" back to "Test". */
     setLabTest(id: string, name: string, key: "uniqueData" | "strengthensCore" | "littleCapital" | "littlePersonalData" | "payingBuyer", value: "yes" | "no" | "open", label: string, demote: boolean) {
@@ -374,6 +468,25 @@ export function useAdminActions() {
     updateContentPost(post: ContentPost, patch: Partial<Omit<ContentPost, "id">>, what: string) {
       patchContentPost(post.id, patch);
       appendAdminLog("content_post", `${patch.date ?? post.date} · ${post.title} · ${what}`, by);
+    },
+    /** Content-Plan: a post added (its tracking link from its id), changed, removed; the start grid reordered. */
+    addContentPiece(piece: Omit<ContentPiece, "id" | "trackingLink">) {
+      const id = `cpc-${Date.now().toString(36)}`;
+      const added = addContentPiece({ ...piece, trackingLink: trackingLinkOf(id) }, id);
+      appendAdminLog("content_piece", `${added.title} · angelegt`, by);
+      return added;
+    },
+    updateContentPiece(piece: ContentPiece, patch: Partial<Omit<ContentPiece, "id">>, what: string) {
+      patchContentPiece(piece.id, patch);
+      appendAdminLog("content_piece", `${patch.title ?? piece.title} · ${what}`, by);
+    },
+    deleteContentPiece(piece: ContentPiece) {
+      deleteContentPiece(piece.id);
+      appendAdminLog("content_piece", `${piece.title} · gelöscht`, by);
+    },
+    setGridOrder(order: Record<string, number | null>) {
+      setGridOrder(order);
+      appendAdminLog("content_piece", "Start-Raster umsortiert", by);
     },
     deleteContentPost(post: ContentPost) {
       deleteContentPost(post.id);

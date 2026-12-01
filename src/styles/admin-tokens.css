@@ -74,7 +74,7 @@ body:has(.admin-scope) {
      equally (flex), so the strip sits flush at the bottom. Too flat for 28px entries: the list folds (AdminSideList). */
   --sidebar-gap-min: 8px;
   --sidebar-strip-gap: 8px;
-  --sidebar-item-h: clamp(28px, calc((100dvh - var(--header-h) - 2 * var(--adm-page-top) - 5 * (var(--sidebar-heading-h) + 4px) - var(--sidebar-heading-h) - var(--sidebar-strip-gap) - 4 * var(--sidebar-gap-min)) / 15), 36px);
+  --sidebar-item-h: clamp(28px, calc((100dvh - var(--header-h) - 2 * var(--adm-page-top) - 5 * (var(--sidebar-heading-h) + 4px) - var(--sidebar-heading-h) - var(--sidebar-strip-gap) - 4 * var(--sidebar-gap-min)) / 16), 36px);
   --sidebar-gap: calc(var(--sidebar-item-h) * 0.5);
   --sidebar-item-font: 15px;
   --sidebar-icon: 18px;

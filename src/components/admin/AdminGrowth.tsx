@@ -13,6 +13,7 @@
 // Every number from lib/admin/metrics.ts (later from the pre-computed statistics, see there).
 import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
 import { AdminCapsuleView } from "./AdminCapsuleView";
+import { GrowthPlatforms, usePlatformStats } from "./GrowthPlatforms";
 import { Link2, MessageCircle, MousePointerClick, Search, Globe, type LucideIcon, MessageSquare, Share, Ticket, QrCode, ImageIcon, Megaphone, UserPlus, Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -39,7 +40,7 @@ import { InfoTip, MetricCard } from "./AdminNumbers";
 import { askingHostMetrics, waitlistMetrics, getChange, growthCosts, growthFunnel, growthRows, installRates, launchProgress, lookedNotAsked, missedRequests, originGroupOf, valueToCost, type GrowthRow, rangesFor, bookingTotals, alignRows, growthSignups, periodRanges } from "@/lib/admin/metrics";
 import { useAdminFocus, useAdminPeriod } from "@/lib/admin/period";
 import { useAdminInputs } from "@/lib/admin/useAdminInputs";
-import { dec, eur, num, pct } from "@/lib/i18n/adminFormat";
+import { dec, eur, num, pct, share } from "@/lib/i18n/adminFormat";
 import { shortNameOf } from "@/lib/shortName";
 import { useLiveVisitors } from "./AdminCockpit";
 import { copyText } from "@/lib/clipboard";
@@ -51,8 +52,8 @@ const HOUSES_TOP = 14;
 /** Referrers under "Weiterempfohlen". */
 const TOP_REFS = 3;
 
-type GrowthTab = "overview" | "origin" | "houses" | "usage" | "waitlist";
-const TABS: readonly GrowthTab[] = ["overview", "origin", "houses", "usage", "waitlist"];
+type GrowthTab = "overview" | "origin" | "houses" | "usage" | "platforms" | "waitlist";
+const TABS: readonly GrowthTab[] = ["overview", "origin", "houses", "usage", "platforms", "waitlist"];
 
 /** A channel's icon: the platforms' own marks (monochrome), else a line icon. */
 const CHANNEL_ICONS: Record<string, ComponentType<{ className?: string }> | LucideIcon> = {
@@ -122,7 +123,7 @@ export function AdminGrowth({ legal }: { legal?: LegalChecklist }) {
       period={tab !== "usage"}
     >
       {/* Every capsule but Überblick: its mini tiles on top, the chosen tile's detail under them (CLAUDE.md "Kapsel-Ansicht"). */}
-      {tab === "overview" ? <Overview onOpen={setTab} /> : <Overview onOpen={setTab} render={(tiles) => <AdminCapsuleView page="growth" capsule={tab} tiles={tiles} fallback={tab === "origin" ? <Origin /> : tab === "houses" ? <Houses /> : <Usage />} />} />}
+      {tab === "platforms" ? <GrowthPlatforms /> : tab === "overview" ? <Overview onOpen={setTab} /> : <Overview onOpen={setTab} render={(tiles) => <AdminCapsuleView page="growth" capsule={tab} tiles={tiles} fallback={tab === "origin" ? <Origin /> : tab === "houses" ? <Houses /> : <Usage />} />} />}
     </AdminShell>
   );
 }
@@ -297,7 +298,14 @@ function Overview({ onOpen, render }: { onOpen: (tab: GrowthTab) => void ; /** A
     ),
   ];
   // The page's numbers (CLAUDE.md "Karten-Inhalte als Konfiguration"): which of them a card shows is config/admin/cards/growth.ts.
-  const pool = numberPool(tiles);
+  // Plattformen: the iOS share big, Android and desktop under it (CLAUDE.md "Wachstum › Plattformen").
+  const tp = useTranslations("admin.growthArea.platforms");
+  const platforms = usePlatformStats().stats;
+  const pool = numberPool(tiles, {
+    platformsIos: { label: tp("card.ios"), value: share(platforms.ios.share) },
+    platformsAndroid: { label: tp("card.android"), value: share(platforms.android.share) },
+    platformsDesktop: { label: tp("card.desktop"), value: share(platforms.desktop.share) },
+  });
   if (render) return render(tiles);
   return <TopicCards page="growth" pool={pool} />;
 }

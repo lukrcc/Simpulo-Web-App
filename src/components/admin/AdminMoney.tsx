@@ -46,8 +46,10 @@ import { AdminTaxes } from "./AdminTaxes";
 import { AdminTaxJournal } from "./AdminTaxJournal";
 import { PayoutsDetail, useMoneyDetail } from "./details/MoneyDetails";
 import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
+import { MoneyCalculator } from "./MoneyCalculator";
+import { simulate, useCalculator } from "@/lib/admin/calculator";
 
-const TABS = ["overview", "history", "costs", "guests", "hosts", "payments", "taxes", "withdrawals", "forecast", "sources"] as const;
+const TABS = ["overview", "history", "costs", "guests", "hosts", "payments", "taxes", "withdrawals", "forecast", "sources", "calculator"] as const;
 type Tab = (typeof TABS)[number];
 const CATEGORIES: readonly CostCategory[] = ["tools", "creator", "marketing", "other"];
 
@@ -101,6 +103,7 @@ export function AdminMoney({ initialView = "overview" }: { initialView?: Tab }) 
       {tab === "withdrawals" && moneyDetail("withdrawals")}
       {tab === "forecast" && parts("monthForecast", "takeRate")}
       {tab === "sources" && <RevenueSources />}
+      {tab === "calculator" && <MoneyCalculator />}
     </AdminShell>
   );
 }
@@ -236,6 +239,8 @@ function OverviewTiles({ period, onOpen, render }: { period: ComparePeriod; onOp
   ];
   // The page's numbers (CLAUDE.md "Karten-Inhalte als Konfiguration"): which of them a card shows is config/admin/cards/money.ts.
   const ts = useTranslations("admin.topicCards.sub");
+  const [calcValues] = useCalculator();
+  const calc = simulate(calcValues);
   const pool = numberPool(tiles, {
     hostFeeShare: { label: ts("hostFeeShare"), value: eur(m.now.hostFeeShare) },
     proHosts: { label: ts("proHosts"), value: num(m.now.proHosts) },
@@ -247,6 +252,10 @@ function OverviewTiles({ period, onOpen, render }: { period: ComparePeriod; onOp
     // Einnahmequellen: how many, and the first three as sub numbers (the marketplace fee first).
     sources: { label: t("sources.count"), value: num(sources.length), info: t("sources.countInfo") },
     ...Object.fromEntries(sources.slice(0, 3).map((x, i) => [`source-${i}`, { label: x.name, value: x.perMonth === null ? "–" : eur(x.perMonth) }])),
+    // Rechner (a simulation, CLAUDE.md "Geld › Rechner"): Houses online needed at the assumed fill rate, the simulated revenue – no target.
+    calcNeeded: { label: t("calculator.needed"), value: num(calc.needed) },
+    calcFill: { label: t("calculator.atFill"), value: `${num(calcValues.fillRate)} %` },
+    calcRevenue: { label: t("calculator.revenueCard"), value: eur(Math.round(calc.revenue)) },
   });
   if (render) return render(tiles);
   return <TopicCards page="money" pool={pool} />;

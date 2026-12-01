@@ -27,7 +27,8 @@ import { cockpit, comingFillRate, fastestFull, hostOverview, needsHelp, type Nee
 import { useAdminData } from "@/lib/admin/store";
 import { useAdminInputs } from "@/lib/admin/useAdminInputs";
 import { VIBES } from "@/lib/catalog";
-import { day, eur, num, pct, share } from "@/lib/i18n/adminFormat";
+import { day, dec, eur, num, pct, share } from "@/lib/i18n/adminFormat";
+import { roundsPerPlace } from "@/lib/houses/rounds";
 import { convertApprox } from "@/lib/rates";
 import { findUser, useStore } from "@/lib/store";
 import type { AdminLogEntry, Currency, Stay } from "@/lib/types";
@@ -743,6 +744,11 @@ function HousesOverview({ all, help, fastest, reserved, onOpen, render }: { all:
     newThisWeek: { label: ts("newThisWeek"), value: num(newThisWeek) },
     soon: { label: ts("soon30"), value: num(soon.length) },
     cities: { label: ts("cities"), value: num(cities) },
+    // Rounds per place (CLAUDE.md "Ort → Runde → Zimmer → Aufenthalt"): every House is a round of a place; a House without a saved place is its own.
+    roundsPerPlace: (() => {
+      const r = roundsPerPlace(all.filter((s) => !s.cancelledAt));
+      return { label: ts("roundsPerPlace"), value: dec(Math.round(r.avg * 100) / 100) };
+    })(),
     within7: { label: ts("within7"), value: num(help.filter((h) => h.stay.startDate <= in7).length) },
     boosted: { label: ts("boosted"), value: `${num(boosted.length)} / ${num(HIGHLIGHT_POLICY.maxConcurrent)}` },
     medianFull: { label: ts("medianFull"), value: days(medianDays) },

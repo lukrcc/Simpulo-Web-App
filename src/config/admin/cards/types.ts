@@ -26,4 +26,8 @@ export interface CardDef {
   badge?: string;
   /** Show the main number's target bottom right (default true) */
   target?: boolean;
+  /** A topic with no card of its own (only in the topic row) – a page keeps its eight cards */
+  hideCard?: boolean;
+  /** Shown instead of another card (the pool has one of the two main numbers) – not counted twice against the eight */
+  swapsWith?: string;
 }

@@ -1,5 +1,11 @@
 "use client";
 
+import { RoomTimeline } from "@/components/stay/RoomTimeline";
+import { ThisPlace } from "@/components/stay/ThisPlace";
+import { RequestPeriod } from "@/components/stay/RequestPeriod";
+import { checkRoomStay, daysBetween, freeRoomWindows, roomFor, type FreeWindow } from "@/lib/houses/rules";
+import { useRooms } from "@/lib/houses/useRooms";
+import { HOUSE_RULES } from "@/config/houses";
 import { INVITE_POLICY } from "@/config/policies";
 import { canMessage } from "@/lib/messagePermission";
 import { WhatsPlanned } from "@/components/stay/ProgramParts";
@@ -159,6 +165,8 @@ function StayDetailContent({ stay }: { stay: Stay }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   /** The request asks for two spots ("Request with a friend") */
   const [withFriend, setWithFriend] = useState(false);
+  // The flowing House: a free window picked on the room timeline (its room and dates prefill the request).
+  const [period, setPeriod] = useState<{ roomId: string; from: string; to: string } | null>(null);
   /** The invite sheet (components/InviteSheet) – the one way to bring people in */
   const [inviting, setInviting] = useState(false);
   /** ?with=<request id>: a friend's link – confirm to request together */
@@ -255,8 +263,15 @@ function StayDetailContent({ stay }: { stay: Stay }) {
     track("house_viewed", { houseId: stay.id });
   }, [stay.id, viewedByHost, track]);
 
-  function startRequest() {
+  /** A free window of the room timeline: the request with its room and dates filled in. */
+  function startRequestFor(window: FreeWindow) {
+    setPeriod({ roomId: window.roomId, from: window.from, to: window.to });
+    startRequest(true);
+  }
+
+  function startRequest(keepPeriod = false) {
     store.track("join_started", { houseId: stay.id });
+    if (!keepPeriod) setPeriod(null);
     setWithFriend(false);
     setWaitlistSheet(false);
     setSheetOpen(true);
@@ -420,7 +435,7 @@ function StayDetailContent({ stay }: { stay: Stay }) {
       spotsLeft={spotsLeft}
       invited={invite !== undefined}
       onJoinInvite={joinWithInvite}
-      onRequest={startRequest}
+      onRequest={() => startRequest()}
       onMessageHost={messageHost}
       onRespond={respondToInvite}
       waitlist={{ can: canWaitlist, onJoin: startWaitlist, position: myPosition, offer: offer ? { pay: payToTake, onTake: takeSpot } : undefined }}
@@ -643,9 +658,19 @@ function StayDetailContent({ stay }: { stay: Stay }) {
             )}
           </div>
         </div>
+        {/* The flowing House (CLAUDE.md "Fließendes House"): its rooms with their own dates; a free window starts the request with its dates. */}
+        {stay.rooms && stay.rooms.length > 0 && (
+          <div className="mt-16">
+            <RoomTimeline stay={stay} onPick={role === "visitor" && canJoin && !myRequest ? startRequestFor : undefined} />
+          </div>
+        )}
         {/* What past crews of this host's Houses left: ratings (averages from 3), public tips, shared stories – nothing when there's none. */}
         <div className="mt-16 empty:hidden">
           <PastCrews stay={stay} />
+        </div>
+        {/* "This place" (CLAUDE.md "Ort → Runde → Zimmer → Aufenthalt"): the earlier rounds at the same place and their moments. */}
+        <div className="mt-16 empty:hidden">
+          <ThisPlace stay={stay} />
         </div>
       </div>
     </Container>
@@ -688,17 +713,18 @@ function StayDetailContent({ stay }: { stay: Stay }) {
       <HouseQrSheet stay={stay} open={qrOpen} onClose={() => setQrOpen(false)} />
       {invite && <InviteJoinSheet stay={stay} invite={invite} open={inviteSheetOpen} onClose={() => setInviteSheetOpen(false)} />}
       <RequestSheet
-        key={requestKey}
+        key={`${requestKey}-${period?.roomId ?? ""}-${period?.from ?? ""}`}
         waitlist={waitlistSheet}
         stay={stay}
         photo={photos[0]}
+        period={period}
         open={sheetOpen || (focusParam === "request" && role === "visitor" && canJoin && !myRequest)}
         hostName={hostFirstName}
         loggedIn={me !== undefined}
         blockedNote={previewing ? tPreview("hostRequestsDisabled") : undefined}
         onClose={closeRequestSheet}
         // Called with the logged-in user – right away, or after the sheet's own login step.
-        onSend={(message, userId) => {
+        onSend={(message, userId, chosen) => {
           if (userId === stay.hostId) {
             setSheetOpen(false);
             showToast(t("ownHouse"));
@@ -706,7 +732,7 @@ function StayDetailContent({ stay }: { stay: Stay }) {
           }
           if (waitlistSheet) store.requestWaitlist(stay.id, message);
           else {
-            const id = store.requestToJoin(stay.id, message, { withFriend });
+            const id = store.requestToJoin(stay.id, message, { withFriend, ...(chosen && { period: chosen }) });
             // Two spots: the friend confirms through a link – offered right away.
             if (withFriend) showToast(tInvite("withFriendSent"), undefined, undefined, { ms: 10000, action: { label: tInvite("withFriendCopy"), onClick: () => void copyFriendLink(id) } });
           }
@@ -1035,8 +1061,10 @@ interface RequestSheetProps {
   loggedIn: boolean;
   /** `sent` tells the parent whether a request went out. */
   onClose: (sent: boolean) => void;
-  /** Sends the request as `userId`; false when it can't be sent (e.g. it's the user's own House). */
-  onSend: (message: string, userId: string) => boolean;
+  /** Sends the request as `userId`; false when it can't be sent (e.g. it's the user's own House). `period`: the flowing House's room and dates. */
+  onSend: (message: string, userId: string, period?: { roomId: string; from: string; to: string }) => boolean;
+  /** The flowing House: a free window picked on the room timeline */
+  period?: { roomId: string; from: string; to: string } | null;
   /** Preview: the sheet works, but sending only shows this note (no login step, nothing sent) */
   blockedNote?: string;
 }
@@ -1051,7 +1079,7 @@ const REQUEST_STEPS: readonly RequestStep[] = ["message", "login", "code", "sent
 /** A request's note for the host: at most this many characters. */
 const NOTE_MAX = 300;
 
-function RequestSheet({ waitlist = false, stay, photo, open, hostName, loggedIn, onClose, onSend, blockedNote }: RequestSheetProps) {
+function RequestSheet({ waitlist = false, stay, photo, open, hostName, loggedIn, onClose, onSend, blockedNote, period }: RequestSheetProps) {
   const t = useTranslations("request");
   const tAge = useTranslations("age");
   const store = useStore();
@@ -1070,6 +1098,14 @@ function RequestSheet({ waitlist = false, stay, photo, open, hostName, loggedIn,
   const versions = useConsentVersions();
   const [codeFor, setCodeFor] = useState<{ userId: string; state: "none" | "outdated" } | null>(null);
   const codeTitle = useCodeTitle("guestCode", codeFor?.state ?? "none");
+  // The flowing House (CLAUDE.md "Fließendes House"): dates of one's own inside a free window, the rules checked, the price by the days.
+  const rooms = useRooms(stay);
+  const flowing = Boolean(stay.rooms && stay.rooms.length > 0);
+  const firstWindow = freeRoomWindows(stay, rooms).find((w) => daysBetween(w.from, w.to) >= HOUSE_RULES.minStayDays);
+  const [from, setFrom] = useState(period?.from ?? firstWindow?.from ?? stay.startDate);
+  const [to, setTo] = useState(period?.to ?? firstWindow?.to ?? stay.endDate);
+  const roomId = roomFor(stay, rooms, from, to) ?? period?.roomId ?? null;
+  const problems = flowing ? checkRoomStay(stay, rooms, { roomId: roomId ?? "", from, to }) : [];
 
   function send(userId: string, agreed = false) {
     const user = store.users.find((u) => u.id === userId);
@@ -1086,12 +1122,14 @@ function RequestSheet({ waitlist = false, stay, photo, open, hostName, loggedIn,
       setCodeFor({ userId, state: code });
       return setStep("code");
     }
-    if (onSend(message, userId)) setStep("sent");
+    if (onSend(message, userId, flowing && roomId ? { roomId, from, to } : undefined)) setStep("sent");
   }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (blockedNote) return setBlocked(true);
+    // The flowing House: only dates that keep the rules (a calm line says which).
+    if (flowing && problems.length > 0) return;
     if (loggedIn && currentUserId) send(currentUserId);
     else setStep("login");
   }
@@ -1144,6 +1182,7 @@ function RequestSheet({ waitlist = false, stay, photo, open, hostName, loggedIn,
             ) : (
             <form onSubmit={handleSubmit} className="space-y-5 max-md:flex max-md:flex-1 max-md:flex-col">
               <RequestSummary stay={stay} photo={photo} />
+              {flowing && <RequestPeriod stay={stay} from={from} to={to} onFrom={setFrom} onTo={setTo} roomLabel={rooms.find((r) => r.id === roomId)?.label ?? null} problems={problems} />}
               {!loggedIn && (
                 <p className="flex items-center gap-2 text-small text-muted">
                   <Lock className="size-3.5 shrink-0" aria-hidden />

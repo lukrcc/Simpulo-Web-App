@@ -176,6 +176,7 @@ export function WaitlistRows({ stay }: { stay: Stay }) {
 export function CrewRows({ stay, manage = false }: { stay: Stay; manage?: boolean }) {
   const t = useTranslations("houses.crew");
   const tDetail = useTranslations("houses.detail");
+  const tRounds = useTranslations("house.rounds");
   const f = useFormat();
   const store = useStore();
   const showToast = useToast();
@@ -210,9 +211,24 @@ export function CrewRows({ stay, manage = false }: { stay: Stay; manage?: boolea
                   <>
                     {locked && stay.status !== "completed" && (stay.paymentDueAt || paymentStatus(store, stay.id, member.id) === "paid") && <StatusBadge status={paymentStatus(store, stay.id, member.id)} />}
                     {isHost && <Badge>{t("host")}</Badge>}
+                    {/* The co-host (CLAUDE.md "Ort → Runde → Zimmer → Aufenthalt"): on site, welcomes new people – the payments stay with the host. */}
+                    {stay.coHostId === member.id && <span data-tooltip-info={tRounds("coHostNote")}><Badge>{tRounds("coHost")}</Badge></span>}
                   </>
                 }
-                action={manage && !isHost && <MoreMenu label={t("removeLabel", { name: member.name })} items={[{ label: tDetail("sections.remove"), danger: true, onSelect: () => setRemoving(member) }]} />}
+                action={
+                  manage &&
+                  !isHost && (
+                    <MoreMenu
+                      label={t("removeLabel", { name: member.name })}
+                      items={[
+                        stay.coHostId === member.id
+                          ? { label: tRounds("removeCoHost"), onSelect: () => store.setCoHost(stay.id, null) }
+                          : { label: tRounds("makeCoHost"), onSelect: () => { store.setCoHost(stay.id, member.id); showToast(tRounds("coHostNote")); } },
+                        { label: tDetail("sections.remove"), danger: true, onSelect: () => setRemoving(member) },
+                      ]}
+                    />
+                  )
+                }
               />
             </li>
           );

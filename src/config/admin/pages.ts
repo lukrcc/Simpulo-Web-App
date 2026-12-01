@@ -11,6 +11,7 @@ export type AdminColor = (typeof ADMIN_COLORS)[number];
 
 /** The side list's pages (AdminShell keys) with their colour and symbol. */
 export const ADMIN_PAGE_STYLE = {
+  launch: { color: "red", icon: "Rocket" },
   cockpit: { color: "gray", icon: "Gauge" },
   inbox: { color: "cyan", icon: "Inbox" },
   zeitplan: { color: "red", icon: "CalendarRange" },
@@ -30,6 +31,7 @@ export type AdminPageKey = keyof typeof ADMIN_PAGE_STYLE;
 
 /** The pages' hrefs (the side list's) – a card leading to another page takes that page's colour and symbol. */
 export const ADMIN_PAGE_HREF: Readonly<Record<AdminPageKey, string>> = {
+  launch: "/admin/launch",
   cockpit: "/admin",
   inbox: "/admin/aufgaben",
   zeitplan: "/admin/zeitplan",
@@ -60,6 +62,7 @@ export const TOPIC_PAGE_NAV: Readonly<Record<TopicPage, AdminPageKey>> = {
   vision: "vision",
   system: "platform",
   labs: "labs",
+  launch: "launch",
 };
 
 /** The page an admin href belongs to (the longest matching page href). */

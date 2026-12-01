@@ -20,6 +20,8 @@ import { CardStatusAction, CardStatusChip, HouseCard } from "@/components/HouseC
 import { Container } from "@/components/layout/Container";
 import { upNextOf } from "@/config/upnext";
 import { PayoutSetupSheet } from "@/components/payouts/PayoutSetup";
+import { RoundTaskSheet, type RoundTask } from "@/components/houses/RoundTaskSheet";
+import { clockIso } from "@/lib/clock";
 import { Button, buttonStyles } from "@/components/ui/ActionButton";
 import { againHref } from "@/components/create/model";
 import { TODO_GROUP, TODO_GROUPS, TODO_URGENT_HOURS, type TodoGroup, type TodoKind } from "@/config/todo";
@@ -92,7 +94,8 @@ interface Item {
 function YourHousesContent({ group }: { group?: YourRowKey }) {
   const t = useTranslations("houses.home");
   const store = useStore();
-  const [now] = useState(() => new Date().toISOString());
+  // The one clock (lib/clock.ts): in dev with the Dev menu's time shift, so the round tasks can be walked to.
+  const [now] = useState(() => clockIso());
   const today = now.slice(0, 10);
   const me = store.currentUserId;
   const meUser = getCurrentUser(store);
@@ -102,6 +105,7 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
   const viewer = usePreferredCurrency();
   const [payoutSheet, setPayoutSheet] = useState(false);
   const [picking, setPicking] = useState<[Stay, Stay][] | null>(null);
+  const [roundTask, setRoundTask] = useState<RoundTask | null>(null);
   const repo = useNotifications();
 
   // The Open a House flow's own draft (this browser), shown with the draft Houses.
@@ -223,6 +227,23 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
           photo: housePhotos(entry.stay, findUser(store, entry.stay.hostId))[0],
           href: stepHref(entry.stay, "invite"),
         };
+      case "startCheck":
+      case "handover":
+      case "nextHost": {
+        // Rounds (CLAUDE.md "Ort → Runde → Zimmer → Aufenthalt"): start anyway or cancel · keep the House going · become the next host – a sheet.
+        const kind = entry.kind;
+        return {
+          key: entry.key,
+          kind,
+          title: tDash(`todo.${kind}`),
+          sub: entry.stay.title,
+          what: tDash(`need.${kind}`, { count: 0, amount: "" }),
+          short: shortNameOf(entry.stay),
+          due: kind === "startCheck" ? entry.stay.startDate : entry.stay.endDate,
+          photo: housePhotos(entry.stay, findUser(store, entry.stay.hostId))[0],
+          onClick: () => setRoundTask({ kind, stay: entry.stay }),
+        };
+      }
       case "payouts":
         // Payouts only while no payout account is set up; the ID check is part of it ("Bank account + ID check, 5 min").
         return { key: "payouts", kind: "payouts", title: tDash("todo.payouts"), sub: tDash("setUpText"), what: tDash("need.payouts", { count: 0, amount: "" }), short: tDash("payoutsSetupSub"), icon: <Wallet aria-hidden />, onClick: () => setPayoutSheet(true) };
@@ -347,6 +368,7 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
       </div>
       <PayoutSetupSheet open={payoutSheet} onClose={() => setPayoutSheet(false)} />
       <PickOneSheet pairs={picking} onClose={() => setPicking(null)} />
+      <RoundTaskSheet task={roundTask} onClose={() => setRoundTask(null)} />
       {nextTripCards.length > 0 && <NextTripBand cards={nextTripCards} cols={cols} title={tDash("rows.nextTrip")} />}
     </>
   );

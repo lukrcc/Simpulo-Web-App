@@ -15,7 +15,7 @@ import type { ThemePref } from "./themeScript";
 import { yourPeople } from "./yourPeople";
 import { canAddInFor, type InFor, type InForDraft } from "./inFor";
 import { mockInFor } from "./mock-inFor";
-import { DEADLINES, INVITE_POLICY, MANUAL_REMINDERS, STAY_POLICY, type DeadlineFlow } from "@/config/policies";
+import { CLAIM_LINK_DAYS, DEADLINES, INVITE_POLICY, MANUAL_REMINDERS, STAY_POLICY, type DeadlineFlow } from "@/config/policies";
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import { MOCK_USER_KEY, OPEN_AS_PARAM, TAB_USER_KEY } from "./authHint";
 import { USES_MOCK_DATA } from "./appMode";
@@ -32,12 +32,16 @@ import {
   type GrowthEventName,
   type CommunityApplication as HostApplication,
   type ShareChannel,
+  visitContext,
 } from "./growth";
+import { isStandalone } from "./install";
 import { VOTE_FIELD, paymentWaitsForCrew, voteOutcome } from "./crewVotes";
 import { BOOKING_WINDOW_HOURS, PAYMENT_WINDOW_HOURS } from "./joinFlow";
 import { locationOf } from "./catalog";
 import type { ChatThemeId } from "@/config/chat-themes";
 import type { HostTier, PlatformPhase } from "./types";
+import { roomsOf as roomsOfRound, holds as holdsRoom } from "./houses/rules";
+import { crewAtEnd, nextHostAsk } from "./houses/rounds";
 import { defaultUserId, getClaimableHouses, getData, getSavedSearches, growthEventsFor, paidUsersOf, previewForUrl, readPlatformPhase, withAttribution, withChatHistory, withPlaces, type AppData } from "./data";
 import { contactsAllowed, maskContacts } from "./contactFilter";
 import { withLaunchVisibility } from "./launch";
@@ -242,6 +246,11 @@ type StoreAction =
   | { type: "setHostReferredBy"; userId: string; referrerId: string }
   | { type: "setProgram"; stayId: string; items: ProgramItem[] }
   | { type: "boostHouse"; stayId: string; until: string | null }
+  | { type: "setCoHost"; stayId: string; userId: string | null }
+  | { type: "decideStart"; stayId: string }
+  | { type: "decideHandover"; stayId: string; decision: "pass" | "end"; toId?: string; at: string }
+  | { type: "declineHandover"; stayId: string; at: string }
+  | { type: "startNextRound"; stayId: string; newId: string; endDate: string; rentPerMonth: number; keep: string[]; at: string }
   | { type: "setHostHelp"; stayId: string; items: HostHelpItem[]; at: string }
   | { type: "toggleHostHelp"; stayId: string; item: HostHelpItem }
   | { type: "setQuietHours"; quiet: QuietHours }
@@ -348,7 +357,8 @@ interface StoreActions {
    * answer. `crew.againFrom`: the completed House this one repeats ("Do it again").
    */
   /** Returns the new House's id */
-  createStay: (input: NewStayInput, accommodationIdeas?: string[], crew?: { invite: string[]; againFrom?: string; link?: boolean }) => { id: string; linkToken?: string };
+  /** `claimFor` (Admin › Launch, path B/C): the House is built for a future host – private, no host yet, claimed with its link. */
+  createStay: (input: NewStayInput, accommodationIdeas?: string[], crew?: { invite: string[]; againFrom?: string; link?: boolean; claimFor?: { name: string; photoUrl: string; contactId: string } }) => { id: string; linkToken?: string; claimToken?: string };
   /** Host only: saves the edited House (slug and crew stay as they are). */
   updateStay: (stayId: string, patch: NewStayInput) => void;
   /** Host only: a draft goes live (listed, taking requests). */
@@ -427,7 +437,8 @@ interface StoreActions {
   decideVote: (stayId: string, kind: VoteKind, optionId: string) => void;
   unlockAccommodation: (stayId: string) => Promise<void>;
   /** `withFriend`: asks for two spots (the friend confirms through a link); `pairedWith`: the friend's own request, by that link. */
-  requestToJoin: (stayId: string, message: string, extra?: { withFriend?: boolean; pairedWith?: string }) => string;
+  /** `period` (the flowing House): a room and its own dates inside a free window */
+  requestToJoin: (stayId: string, message: string, extra?: { withFriend?: boolean; pairedWith?: string; period?: { roomId: string; from: string; to: string } }) => string;
   /** Beta (config/platform.ts canReserve): hold a spot without paying – the House shows "Spot reserved", Your houses "Reserved" under Going */
   reserveSpot: (stayId: string) => void;
   acceptRequest: (requestId: string) => void;
@@ -571,6 +582,16 @@ interface StoreActions {
   setProgram: (stayId: string, items: ProgramItem[]) => void;
   /** Admin › Houses › Sichtbarkeit: higher in Explore until then (null ends it) – the admin's action decides (limits in lib/admin/actions.ts) */
   boostHouse: (stayId: string, until: string | null) => void;
+  /** Rounds (CLAUDE.md "Ort → Runde → Zimmer → Aufenthalt"): the host names a co-host from the crew (null takes it back) */
+  setCoHost: (stayId: string, userId: string | null) => void;
+  /** The start check: too few rooms a week before – start anyway, the host covers the gap (cancelling is closeStay) */
+  decideStart: (stayId: string) => void;
+  /** "Keep the House going?": pass the keys to someone of the crew (they're asked) or end it (extend is startNextRound by the host) */
+  decideHandover: (stayId: string, decision: "pass" | "end", toId?: string) => void;
+  /** The person asked says no – the host is asked again */
+  declineHandover: (stayId: string) => void;
+  /** The next round at the same place – by the host (extend) or the person the keys were passed to; the landlord agreed (the sheet asks) */
+  startNextRound: (stayId: string, next: { endDate: string; rentPerMonth: number; keep: string[] }) => string;
   /** Admin › Houses › Host helfen: Simpulo's tips for this House – the host's checklist in Manage */
   setHostHelp: (stayId: string, items: HostHelpItem[]) => void;
   /** The host ticks a tip off (or back) */
@@ -863,7 +884,7 @@ const GROWTH_KEY = "simpulo:growth";
  * The whole mock state, per data state, so a reload keeps requests, payments, messages (the login has its own key). Versioned: a new
  * MOCK_VERSION drops what an older build saved. Dev menu › "Reset mock data" clears it (resetMockData).
  */
-const MOCK_VERSION = 27;
+const MOCK_VERSION = 30;
 const MOCK_PREFIX = "simpulo:mock:";
 const mockKey = (phase: PlatformPhase) => `${MOCK_PREFIX}v${MOCK_VERSION}:${phase}`;
 /** Saved before the phases, under the data state's old name (launch → beta, full → live): moved over once. */
@@ -1462,10 +1483,16 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
     case "claimStay": {
       const stay = state.stays.find((s) => s.claim?.token === action.token);
       if (!stay?.claim || !me || stay.status !== "draft_unclaimed") return state;
+      // One use, within its days (CLAIM_LINK_DAYS).
+      if (stay.claim.expiresAt && stay.claim.expiresAt < action.at) return state;
+      // Claiming a House built for them makes them a Founding Host (the badge, numbered in the order of acceptance).
+      const nextNo = Math.max(0, ...state.users.map((u) => u.foundingHostNo ?? 0)) + 1;
+      const founding = stay.claim.contactId ? state.users.map((u) => (u.id === me ? { ...u, foundingHost: true, foundingHostNo: u.foundingHostNo ?? nextNo } : u)) : state.users;
       return {
         ...state,
         // A draft of their own now: they edit it, then publish. Their profile photo replaces the prepared one. (Its
         // thread comes with the first confirmed join, like any House's.)
+        users: founding,
         stays: state.stays.map((s) =>
           s.id === stay.id
             ? { ...s, hostId: me, status: "draft", acceptingRequests: false, claim: { ...stay.claim!, claimedAt: action.at, claimedBy: me } }
@@ -1951,9 +1978,9 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       // Blocked by the host (from a direct chat's "…"): no request to their House.
       const blockedByHost = stay ? settingsOf(state.users.find((u) => u.id === stay.hostId)).blockedUserIds.includes(me) : false;
       if (!stay || stay.hostId === me || alreadyAsked || !stay.acceptingRequests || unverified || wrongAudience || blockedByHost) return state;
-      const { id, stayId, message, status, createdAt, withFriend, pairedWith } = action.request;
+      const { id, stayId, message, status, createdAt, withFriend, pairedWith, roomId, from, to } = action.request;
       const attribution = attributionFor(state, me, action.request);
-      const request: JoinRequest = { id, stayId, message, status, createdAt, ...attribution, userId: me, ...(withFriend && { withFriend }), ...(pairedWith && { pairedWith }) };
+      const request: JoinRequest = { id, stayId, message, status, createdAt, ...attribution, userId: me, ...(withFriend && { withFriend }), ...(pairedWith && { pairedWith }), ...(roomId && from && to && { roomId, from, to }) };
       const events = [...state.events, event(id, "request_sent", action.at, { houseId: stayId, userId: me, ...attribution })];
       // A host who blocked me declines automatically – and isn't notified.
       const host = state.users.find((u) => u.id === stay.hostId);
@@ -2662,6 +2689,100 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       return { ...state, users: state.users.map((u) => (u.id === me ? { ...u, settings: { ...settingsOf(u), quietHours: action.quiet } } : u)) };
     }
 
+    case "setCoHost": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (!stay || stay.hostId !== me || action.userId === me) return state;
+      return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, coHostId: action.userId ?? undefined } : s)) };
+    }
+
+    case "decideStart": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (!stay || stay.hostId !== me) return state;
+      return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, startDecision: "anyway" as const } : s)) };
+    }
+
+    case "decideHandover": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (!stay || stay.hostId !== me) return state;
+      if (action.decision === "pass" && (!action.toId || !crewAtEnd(stay, roomsOfRound(stay, state.joinRequests)).includes(action.toId))) return state;
+      const handover = action.decision === "pass" ? { decision: "pass" as const, toId: action.toId, askedAt: action.at } : { decision: "end" as const };
+      return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, handover } : s)) };
+    }
+
+    case "declineHandover": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (!stay || !me || !nextHostAsk(stay, me, action.at.slice(0, 10))) return state;
+      return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, handover: { ...s.handover!, declinedAt: action.at } } : s)) };
+    }
+
+    case "startNextRound": {
+      // The next round at the same place, without a gap: it starts the day the old one ends. Whoever stays keeps their room (a confirmed stay
+      // to the new end); the other rooms are free and on Explore at once. A House without a saved place gets one now (the place's first rounds).
+      const old = state.stays.find((s) => s.id === action.stayId);
+      if (!old || !me || action.endDate <= old.endDate || action.rentPerMonth <= 0) return state;
+      const extend = old.hostId === me && !(old.handover && !old.handover.declinedAt && old.handover.decision !== "end");
+      if (!extend && !nextHostAsk(old, me, action.at.slice(0, 10))) return state;
+      const rooms = roomsOfRound(old, state.joinRequests);
+      const lastDay = new Date(Date.parse(`${old.endDate}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+      const atEnd = (r: (typeof rooms)[number]) => r.stays.find((x) => holdsRoom(x) && x.personId && x.from <= lastDay && x.to > lastDay)?.personId;
+      const staying = new Set([me, ...action.keep.filter((id) => crewAtEnd(old, rooms).includes(id) || id === old.hostId)]);
+      const placeId = old.placeId ?? `pl-${old.id}`;
+      const newRooms = rooms.map((r, i) => {
+        const who = atEnd(r);
+        return { id: `${action.newId}-r${i + 1}`, label: r.label, type: r.type, stays: who && staying.has(who) ? [{ personId: who, from: old.endDate, to: action.endDate, status: "confirmed" as const }] : [] };
+      });
+      // The new host without a room at the end takes the first free one.
+      if (!newRooms.some((r) => r.stays.some((x) => x.personId === me))) newRooms.find((r) => r.stays.length === 0)?.stays.push({ personId: me, from: old.endDate, to: action.endDate, status: "confirmed" });
+      const kept = newRooms.flatMap((r) => r.stays.map((x) => ({ room: r.id, id: x.personId }))).filter((x) => x.id !== me);
+      const next: Stay = {
+        ...old,
+        id: action.newId,
+        slug: `${old.slug}-${action.newId}`,
+        hostId: me,
+        coHostId: undefined,
+        placeId,
+        previousRoundId: old.id,
+        startDate: old.endDate,
+        endDate: action.endDate,
+        rentPerMonth: action.rentPerMonth,
+        rooms: newRooms,
+        spotsTotal: newRooms.length,
+        spotsFilled: 1 + kept.length,
+        status: "published",
+        acceptingRequests: true,
+        visibility: "listed",
+        createdAt: action.at,
+        handover: undefined,
+        startDecision: undefined,
+        cancelledAt: undefined,
+        takenDownAt: undefined,
+        boostUntil: undefined,
+        priorityUntil: undefined,
+        paymentDueAt: undefined,
+        allPaidAt: undefined,
+        bookingConfirmedAt: undefined,
+        firstNightStartedAt: undefined,
+        agreement: undefined,
+        dayMoments: undefined,
+        peak: undefined,
+        crewWords: undefined,
+        isExample: undefined,
+        isFounding: undefined,
+      };
+      const place = old.placeId
+        ? []
+        : [{ id: placeId, ownerId: old.hostId, name: old.title, accommodationType: old.accommodationType ?? "house", photos: [...(old.photos ?? [])], rooms: rooms.length, freeSpots: Math.max(0, rooms.length - 1), rules: [...(old.houseRules ?? [])], address: { city: old.city, region: old.region }, rentFrom: old.startDate, rentTo: action.endDate, monthlyRent: action.rentPerMonth, currency: old.currency, allowedToHost: true, createdAt: action.at }];
+      return {
+        ...state,
+        places: [...state.places, ...place],
+        stays: [
+          ...state.stays.map((s) => (s.id === old.id ? { ...s, placeId, handover: { ...(s.handover ?? { decision: "extend" as const }), decision: extend ? ("extend" as const) : ("pass" as const), acceptedAt: action.at, nextRoundId: action.newId } } : s)),
+          next,
+        ],
+        joinRequests: [...state.joinRequests, ...kept.map((k) => ({ id: `${action.newId}-${k.id}`, stayId: action.newId, userId: k.id, message: "", status: "accepted" as const, createdAt: action.at, roomId: k.room, from: old.endDate, to: action.endDate }))],
+      };
+    }
+
     case "boostHouse":
       return { ...state, stays: state.stays.map((s) => (s.id === action.stayId ? { ...s, boostUntil: action.until ?? undefined } : s)) };
 
@@ -2999,11 +3120,38 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const updateCurrentUser = useCallback((patch: ProfilePatch) => dispatch({ type: "updateCurrentUser", patch }), []);
 
-  const createStay = useCallback((input: NewStayInput, accommodationIdeas: string[] = [], crew: { invite: string[]; againFrom?: string; link?: boolean } = { invite: [] }): { id: string; linkToken?: string } => {
+  const createStay = useCallback((input: NewStayInput, accommodationIdeas: string[] = [], crew: { invite: string[]; againFrom?: string; link?: boolean; claimFor?: { name: string; photoUrl: string; contactId: string } } = { invite: [] }): { id: string; linkToken?: string; claimToken?: string } => {
     const id = makeId("s");
     const linkToken = crew.link ? inviteToken() : undefined;
     const now = Date.now();
     const slug = `${slugify(input.title) || "house"}-${id.slice(-4)}`;
+    // Built for a future host (Admin › Launch › Onboarding, path B/C): a prepared House – no host, private (never on Explore), claimed once
+    // with its link within CLAIM_LINK_DAYS.
+    if (crew.claimFor) {
+      const token = claimToken();
+      const createdAt = new Date(now).toISOString();
+      dispatch({
+        type: "createClaimableStay",
+        stay: {
+          ...input,
+          location: locationOf(input.city, input.region),
+          id,
+          slug,
+          hostId: "",
+          lat: 0,
+          lng: 0,
+          mapPreviewUrl: "",
+          spotsFilled: 1,
+          currency: input.currency ?? "EUR",
+          status: "draft_unclaimed",
+          acceptingRequests: false,
+          featured: false,
+          createdAt,
+          claim: { token, name: crew.claimFor.name, photoUrl: crew.claimFor.photoUrl, sourceLink: "", createdAt, contactId: crew.claimFor.contactId, expiresAt: new Date(now + CLAIM_LINK_DAYS * 86_400_000).toISOString() },
+        },
+      });
+      return { id, claimToken: token };
+    }
     dispatch({
       type: "createStay",
       attribution: firstTouch(),
@@ -3152,7 +3300,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const userId = props.userId ?? currentUserId ?? undefined;
       dispatch({
         type: "track",
-        event: { id: makeId("ev"), name, at: new Date().toISOString(), ...firstTouch(), ...props, ...(userId && { userId }) },
+        event: { id: makeId("ev"), name, at: new Date().toISOString(), ...firstTouch(), ...visitContext(isStandalone()), ...props, ...(userId && { userId }) },
       });
     },
     [currentUserId],
@@ -3222,7 +3370,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const requestToJoin = useCallback((stayId: string, message: string, extra: { withFriend?: boolean; pairedWith?: string } = {}) => {
+  const requestToJoin = useCallback((stayId: string, message: string, extra: { withFriend?: boolean; pairedWith?: string; period?: { roomId: string; from: string; to: string } } = {}) => {
     const createdAt = new Date().toISOString();
     const id = makeId("r");
     dispatch({
@@ -3238,6 +3386,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ...firstTouch(),
         ...(extra.withFriend && { withFriend: true as const }),
         ...(extra.pairedWith && { pairedWith: extra.pairedWith }),
+        ...(extra.period && { roomId: extra.period.roomId, from: extra.period.from, to: extra.period.to }),
       },
     });
     return id;
@@ -3462,6 +3611,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const setQuietHours = useCallback((quiet: QuietHours) => dispatch({ type: "setQuietHours", quiet }), []);
   const setProgram = useCallback((stayId: string, items: ProgramItem[]) => dispatch({ type: "setProgram", stayId, items }), []);
   const boostHouse = useCallback((stayId: string, until: string | null) => dispatch({ type: "boostHouse", stayId, until }), []);
+  const setCoHost = useCallback((stayId: string, userId: string | null) => dispatch({ type: "setCoHost", stayId, userId }), []);
+  const decideStart = useCallback((stayId: string) => dispatch({ type: "decideStart", stayId }), []);
+  const decideHandover = useCallback((stayId: string, decision: "pass" | "end", toId?: string) => dispatch({ type: "decideHandover", stayId, decision, toId, at: clockIso() }), []);
+  const declineHandover = useCallback((stayId: string) => dispatch({ type: "declineHandover", stayId, at: clockIso() }), []);
+  const startNextRound = useCallback((stayId: string, next: { endDate: string; rentPerMonth: number; keep: string[] }) => {
+    const newId = `rd${Date.now().toString(36)}`;
+    dispatch({ type: "startNextRound", stayId, newId, at: clockIso(), ...next });
+    return newId;
+  }, []);
   const setHostHelp = useCallback((stayId: string, items: HostHelpItem[]) => dispatch({ type: "setHostHelp", stayId, items, at: new Date().toISOString() }), []);
   const toggleHostHelp = useCallback((stayId: string, item: HostHelpItem) => dispatch({ type: "toggleHostHelp", stayId, item }), []);
   const setHostReferredBy = useCallback((userId: string, referrerId: string) => dispatch({ type: "setHostReferredBy", userId, referrerId }), []);
@@ -3637,6 +3795,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setQuietHours,
       setProgram,
       boostHouse,
+      setCoHost,
+      decideStart,
+      decideHandover,
+      declineHandover,
+      startNextRound,
       setHostHelp,
       toggleHostHelp,
       setHostReferredBy,
@@ -3645,7 +3808,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       decideAppeal,
       decideReport,
     }),
-    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, setArcMuted, setIntention, setArrival, setPractical, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, toggleSavedPerson, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setProgram, boostHouse, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
+    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, setArcMuted, setIntention, setArrival, setPractical, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, toggleSavedPerson, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

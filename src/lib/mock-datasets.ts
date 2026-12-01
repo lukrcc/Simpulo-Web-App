@@ -6,6 +6,7 @@ import type { PlatformPhase } from "./types";
 import { joinRequests, stays as mockStays, threads, users as mockUsers, type JoinRequest, type Stay } from "./mock";
 import { mockAccommodationType } from "./mock-accommodation";
 import { mockDepth } from "./mock-depth";
+import { mockUserAudience } from "./mock-audiences";
 import { MOCK_FOUNDING_HOST_IDS, mockAudienceSize, mockRunsAsPro } from "./mock-admin";
 
 /** The founding hosts the admin said "Yes" to (mock-admin.ts) – in every phase, like their accounts. */
@@ -14,6 +15,8 @@ const users = mockUsers.map((u) => ({
   ...(MOCK_FOUNDING_HOST_IDS.includes(u.id) ? { foundingHost: true, foundingHostNo: MOCK_FOUNDING_HOST_IDS.indexOf(u.id) + 1 } : {}),
   // Followers only for people with social links (admin › Hosts).
   ...(u.socials?.length ? { audienceSize: mockAudienceSize(u.id) } : {}),
+  // Admin › Analyse › Zielgruppen: a target group per account (mock-audiences.ts) – hosts among the host groups.
+  audience: u.audience ?? mockUserAudience(u.id, mockStays.some((s) => s.hostId === u.id)),
   // No link twice (the same handle on two platforms reads as a duplicate), at most three per person.
   ...(u.socials ? { socials: u.socials.filter((link, i, all) => all.findIndex((other) => other.value.replace(/^@/, "").toLowerCase() === link.value.replace(/^@/, "").toLowerCase()) === i).slice(0, 3) } : {}),
 }));

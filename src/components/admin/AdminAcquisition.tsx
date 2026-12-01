@@ -7,12 +7,12 @@
 import { Check, Copy, ExternalLink, FileText, MessageCircle, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { ACQUISITION_TEMPLATE_IDS, ACQUISITION_TEMPLATES, DM_DAILY_TARGET, FOUNDING_GOAL, type AcquisitionTemplateId } from "@/config/acquisition";
+import { audienceTemplate, DM_DAILY_TARGET, FOUNDING_GOAL, WHATSAPP_TEMPLATE, WHATSAPP_TEMPLATE_ID, type AcquisitionTemplateId } from "@/config/acquisition";
+import { audiencesWith } from "@/config/audiences";
 import {
   ACQUISITION_CHAIN,
   ACQUISITION_PLATFORMS,
   ACQUISITION_STATUSES,
-  ACQUISITION_TYPES,
   acquisitionNumbers,
   callsBetween,
   isDue,
@@ -22,7 +22,6 @@ import {
   type AcquisitionContact,
   type AcquisitionPlatform,
   type AcquisitionStatus,
-  type AcquisitionType,
 } from "@/lib/acquisition";
 import { useAdminActions } from "@/lib/admin/actions";
 import { useAdminData } from "@/lib/admin/store";
@@ -59,7 +58,9 @@ export function AdminAcquisition() {
   const actions = useAdminActions();
   // Liste: the filters (status capsules, type, platform, search, „fällig“ from the head) and the open contact (a side sheet).
   const [status, setStatus] = useState<AcquisitionStatus | "all">("all");
-  const [type, setType] = useState<AcquisitionType | "all">("all");
+  // "Zielgruppe" (CLAUDE.md "Analyse › Zielgruppen"): the same list as Analyse, with the names as edited there.
+  const audiences = audiencesWith(useAdminData().audiences);
+  const [type, setType] = useState<string>("all");
   const [platform, setPlatform] = useState<AcquisitionPlatform | "all">("all");
   const [query, setQuery] = useState("");
   const [dueOnly, setDueOnly] = useState(false);
@@ -71,7 +72,7 @@ export function AdminAcquisition() {
       name: t("newName"),
       platform: "instagram",
       profileUrl: "",
-      type: "nomad",
+      audience: "fullTimeNomads",
       followers: 0,
       status: "contacted",
       nextStep: "",
@@ -89,7 +90,7 @@ export function AdminAcquisition() {
   const aside =
     view === "list" ? (
       <div className="flex flex-wrap items-center gap-2">
-        <AdminSort label={t("filter.type")} options={[{ value: "all" as const, label: t("filter.all") }, ...ACQUISITION_TYPES.map((v) => ({ value: v, label: t(`types.${v}`) }))]} value={type} onChange={setType} />
+        <AdminSort label={t("filter.type")} options={[{ value: "all" as const, label: t("filter.all") }, ...audiences.map((a) => ({ value: a.id, label: a.name }))]} value={type} onChange={setType} />
         <AdminSort label={t("filter.platform")} options={[{ value: "all" as const, label: t("filter.all") }, ...ACQUISITION_PLATFORMS.map((v) => ({ value: v, label: t(`platforms.${v}`) }))]} value={platform} onChange={setPlatform} />
         <AdminSearch label={t("filter.search")} value={query} onChange={setQuery} />
         <AdminButton onClick={add}>
@@ -188,7 +189,7 @@ function Head({ contacts, today, onDue, dueOnly, onStage }: { contacts: readonly
 
 interface ListFilter {
   status: AcquisitionStatus | "all";
-  type: AcquisitionType | "all";
+  type: string;
   platform: AcquisitionPlatform | "all";
   query: string;
   dueOnly: boolean;
@@ -199,10 +200,12 @@ function ContactList({ contacts, today, filter, onStatus, onClearDue, onOpen }: 
   const n = acquisitionNumbers(contacts);
   const q = filter.query.trim().toLowerCase();
   const shown = contacts
-    .filter((c) => (filter.status === "all" || c.status === filter.status) && (filter.type === "all" || c.type === filter.type) && (filter.platform === "all" || c.platform === filter.platform) && (!q || c.name.toLowerCase().includes(q)) && (!filter.dueOnly || isDue(c, today)))
+    .filter((c) => (filter.status === "all" || c.status === filter.status) && (filter.type === "all" || c.audience === filter.type) && (filter.platform === "all" || c.platform === filter.platform) && (!q || c.name.toLowerCase().includes(q)) && (!filter.dueOnly || isDue(c, today)))
     // Due first (oldest first), then the rest by name.
     .toSorted((a, b) => (a.dueAt ?? "9999").localeCompare(b.dueAt ?? "9999") || a.name.localeCompare(b.name));
   const th = "py-2 pr-4 text-left text-small font-medium text-(--adm-label)";
+  const groups = audiencesWith(useAdminData().audiences);
+  const audienceName = (id: string) => groups.find((a) => a.id === id)?.name ?? id;
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -246,7 +249,7 @@ function ContactList({ contacts, today, filter, onStatus, onClearDue, onOpen }: 
                     </button>
                   </td>
                   <td className="py-2.5 pr-4 text-ink">{t(`platforms.${c.platform}`)}</td>
-                  <td className="py-2.5 pr-4 text-ink">{t(`types.${c.type}`)}</td>
+                  <td className="py-2.5 pr-4 text-ink">{audienceName(c.audience)}</td>
                   <td className="py-2.5 pr-4 text-right tabular-nums text-ink">{num(c.followers)}</td>
                   <td className="py-2.5 pr-4 text-ink">{t(`statuses.${c.status}`)}</td>
                   <td className="py-2.5 pr-4">
@@ -305,6 +308,7 @@ function ContactSheet({ contact, today, onDeleted }: { contact: AcquisitionConta
   const [confirmDelete, setConfirmDelete] = useState(false);
   const patch = (p: Partial<Omit<AcquisitionContact, "id" | "history">>) => actions.patchAcquisitionContact(contact, p, today, p.status ? t(`statuses.${p.status}`) : undefined);
   const wa = waLink(contact.whatsapp);
+  const audiences = audiencesWith(useAdminData().audiences);
   return (
     // The sheet is a portal on <body>: the admin scope here, so the admin capsules, menus and tokens apply inside it.
     <div data-acquisition-sheet className="admin-scope flex flex-col gap-5 bg-transparent px-6 pb-6">
@@ -327,7 +331,7 @@ function ContactSheet({ contact, today, onDeleted }: { contact: AcquisitionConta
           <AdminSort label={t("cols.platform")} options={ACQUISITION_PLATFORMS.map((v) => ({ value: v, label: t(`platforms.${v}`) }))} value={contact.platform} onChange={(v) => patch({ platform: v })} />
         </Field>
         <Field label={t("cols.type")}>
-          <AdminSort label={t("cols.type")} options={ACQUISITION_TYPES.map((v) => ({ value: v, label: t(`types.${v}`) }))} value={contact.type} onChange={(v) => patch({ type: v })} />
+          <AdminSort label={t("cols.type")} options={audiences.map((a) => ({ value: a.id, label: a.name }))} value={contact.audience} onChange={(v) => patch({ audience: v })} />
         </Field>
       </div>
       <Field label={t("fields.profile")}>
@@ -424,18 +428,22 @@ function Marked({ text }: { text: string }) {
 
 function Templates() {
   const t = useTranslations("admin.marketing.acquisition");
-  const edited = useAdminData().acquisitionTemplates ?? {};
+  const data = useAdminData();
+  const edited = data.acquisitionTemplates ?? {};
+  // One template per target group – its pitch (Ansprache, Analyse › Zielgruppen) is the first sentence – and the one for WhatsApp.
+  const audiences = audiencesWith(data.audiences);
   return (
     <section data-acquisition-templates className="grid gap-x-10 gap-y-(--adm-section) lg:grid-cols-2">
-      {ACQUISITION_TEMPLATE_IDS.map((id) => (
-        <TemplateBlock key={id} id={id} current={edited[id] ?? ACQUISITION_TEMPLATES[id]} isEdited={Boolean(edited[id])} title={id === "whatsapp" ? t("templates.whatsapp") : t(`types.${id}`)} />
+      {audiences.map((a) => (
+        <TemplateBlock key={a.id} id={a.id} current={edited[a.id] ?? audienceTemplate(a)} isEdited={Boolean(edited[a.id])} title={a.name} />
       ))}
+      <TemplateBlock id={WHATSAPP_TEMPLATE_ID} current={edited[WHATSAPP_TEMPLATE_ID] ?? WHATSAPP_TEMPLATE} isEdited={Boolean(edited[WHATSAPP_TEMPLATE_ID])} title={t("templates.whatsapp")} />
       <p className="text-small text-muted lg:col-span-2">{t("templates.note")}</p>
     </section>
   );
 }
 
-function TemplateBlock({ id, current, isEdited, title }: { id: AcquisitionTemplateId; current: { subject: string | null; body: string }; isEdited: boolean; title: string }) {
+export function TemplateBlock({ id, current, isEdited, title }: { id: AcquisitionTemplateId; current: { subject: string | null; body: string }; isEdited: boolean; title: string }) {
   const t = useTranslations("admin.marketing.acquisition");
   const actions = useAdminActions();
   const [editing, setEditing] = useState(false);
@@ -511,7 +519,7 @@ function TemplateBlock({ id, current, isEdited, title }: { id: AcquisitionTempla
 
 const LAUNCH_CHECKS = ["kit", "story", "bio"] as const;
 
-function LaunchDay({ contacts }: { contacts: readonly AcquisitionContact[] }) {
+export function LaunchDay({ contacts }: { contacts: readonly AcquisitionContact[] }) {
   const t = useTranslations("admin.marketing.acquisition");
   const actions = useAdminActions();
   const { today } = useAdminInputs();

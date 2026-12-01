@@ -1,5 +1,11 @@
 "use client";
 
+import { AUDIENCE_OF_TYPE, chainIndex, onboardingOf, type AcquisitionOnboarding, type AcquisitionType, type QuickHouseAnswers } from "@/lib/acquisition";
+import { trackingLinkOf } from "@/lib/contentPlan";
+import { hostCardPiece } from "@/lib/contentPlan";
+import type { ChannelAccount } from "@/config/channels";
+import { channelAccountsOf } from "@/lib/channels";
+
 // The admin collections in the browser: the waitlist, the host applications and the admin log. They start from the data adapter
 // (getAdminData – the mock now, Firestore later) and this browser keeps its changes (localStorage, try/catch; "Reset mock data" clears it).
 // The waitlist and the host application write here (addWaitlistEntry, addHostApplication); admin actions only through lib/admin/actions.ts,
@@ -8,7 +14,7 @@ import type { AcquisitionContact } from "@/lib/acquisition";
 import type { PlatformPhase } from "@/lib/types";
 import type { HouseAction } from "@/lib/houseHelp";
 import { useSyncExternalStore } from "react";
-import { getAdminData, type AdminData, type ContentPost, type CostEntry, type MarketingContact, type MarketingPartner, type TaxQuestion } from "@/lib/data";
+import { getAdminData, type AdminData, type LaunchEvent, type LaunchExpense, type StairEdit, type OwnStay, type ContentPiece, type ContentPost, type CostEntry, type MarketingContact, type MarketingPartner, type TaxQuestion } from "@/lib/data";
 import type { AdminAction, AdminLogEntry, ApplicationStatus, HostApplication, SupportTicket, WaitlistEntry, Withdrawal } from "@/lib/types";
 
 /** Under the mock prefix, so "Reset mock data" (lib/store.tsx resetMockData) clears it too. */
@@ -26,7 +32,7 @@ function read(): AdminData {
       ? {
           waitlist: saved.waitlist ?? seed.waitlist,
           // Saved before followers were counted: they come from the seed.
-          applications: (saved.applications ?? seed.applications).map((a) => ({ ...a, audienceSize: a.audienceSize ?? seed.applications.find((s) => s.id === a.id)?.audienceSize ?? 0 })), log: saved.log ?? seed.log, tickets: saved.tickets ?? seed.tickets, withdrawals: saved.withdrawals ?? seed.withdrawals, taskStates: saved.taskStates ?? seed.taskStates, receipts: saved.receipts ?? seed.receipts, taxQuestions: saved.taxQuestions ?? seed.taxQuestions, fundingDocs: saved.fundingDocs ?? seed.fundingDocs, backlog: saved.backlog ?? seed.backlog, location: saved.location ?? seed.location, marketingContacts: saved.marketingContacts ?? seed.marketingContacts, marketingSteps: saved.marketingSteps ?? seed.marketingSteps, marketingClips: saved.marketingClips ?? seed.marketingClips, marketingPartners: saved.marketingPartners ?? seed.marketingPartners, houseDone: saved.houseDone ?? seed.houseDone, contentHouses: saved.contentHouses ?? seed.contentHouses, hostTax: saved.hostTax ?? seed.hostTax, launchChecks: saved.launchChecks ?? seed.launchChecks, labStates: saved.labStates ?? seed.labStates, acquisitionContacts: saved.acquisitionContacts ?? seed.acquisitionContacts, acquisitionTemplates: saved.acquisitionTemplates ?? seed.acquisitionTemplates, acquisitionDms: saved.acquisitionDms ?? seed.acquisitionDms, safetySubtypes: saved.safetySubtypes ?? seed.safetySubtypes, houseActions: saved.houseActions ?? seed.houseActions, nudged: saved.nudged ?? seed.nudged, roadmapTodos: saved.roadmapTodos ?? seed.roadmapTodos, roadmapReached: saved.roadmapReached ?? seed.roadmapReached, costEntries: saved.costEntries ?? seed.costEntries, launchTasks: saved.launchTasks ?? seed.launchTasks, launchCustomTasks: saved.launchCustomTasks ?? seed.launchCustomTasks, contentPosts: saved.contentPosts ?? seed.contentPosts, contentSprints: saved.contentSprints ?? seed.contentSprints }
+          applications: (saved.applications ?? seed.applications).map((a) => ({ ...a, audienceSize: a.audienceSize ?? seed.applications.find((s) => s.id === a.id)?.audienceSize ?? 0 })), log: saved.log ?? seed.log, tickets: saved.tickets ?? seed.tickets, withdrawals: saved.withdrawals ?? seed.withdrawals, taskStates: saved.taskStates ?? seed.taskStates, receipts: saved.receipts ?? seed.receipts, taxQuestions: saved.taxQuestions ?? seed.taxQuestions, fundingDocs: saved.fundingDocs ?? seed.fundingDocs, backlog: saved.backlog ?? seed.backlog, location: saved.location ?? seed.location, marketingContacts: saved.marketingContacts ?? seed.marketingContacts, marketingSteps: saved.marketingSteps ?? seed.marketingSteps, marketingClips: saved.marketingClips ?? seed.marketingClips, marketingPartners: saved.marketingPartners ?? seed.marketingPartners, houseDone: saved.houseDone ?? seed.houseDone, contentHouses: saved.contentHouses ?? seed.contentHouses, hostTax: saved.hostTax ?? seed.hostTax, launchChecks: saved.launchChecks ?? seed.launchChecks, labStates: saved.labStates ?? seed.labStates, audiences: saved.audiences ?? seed.audiences, acquisitionContacts: (saved.acquisitionContacts ?? seed.acquisitionContacts)?.map((c) => (c.audience ? c : { ...c, audience: AUDIENCE_OF_TYPE[(c as unknown as { type?: AcquisitionType }).type ?? "nomad"] ?? "fullTimeNomads" })), acquisitionTemplates: saved.acquisitionTemplates ?? seed.acquisitionTemplates, acquisitionDms: saved.acquisitionDms ?? seed.acquisitionDms, safetySubtypes: saved.safetySubtypes ?? seed.safetySubtypes, houseActions: saved.houseActions ?? seed.houseActions, nudged: saved.nudged ?? seed.nudged, roadmapTodos: saved.roadmapTodos ?? seed.roadmapTodos, roadmapReached: saved.roadmapReached ?? seed.roadmapReached, costEntries: saved.costEntries ?? seed.costEntries, launchTasks: saved.launchTasks ?? seed.launchTasks, launchCustomTasks: saved.launchCustomTasks ?? seed.launchCustomTasks, contentPosts: saved.contentPosts ?? seed.contentPosts, contentSprints: saved.contentSprints ?? seed.contentSprints, contentPieces: saved.contentPieces?.some((p) => p.series) ? saved.contentPieces : seed.contentPieces, channelAccounts: saved.channelAccounts ?? seed.channelAccounts, launchPhases: saved.launchPhases ?? seed.launchPhases, machineCondition: saved.machineCondition ?? seed.machineCondition, launchTargets: saved.launchTargets ?? seed.launchTargets, platformSignal: saved.platformSignal ?? seed.platformSignal, stairs: saved.stairs ?? seed.stairs, ownStays: saved.ownStays ?? seed.ownStays, launchEvents: saved.launchEvents ?? seed.launchEvents, launchExpenses: saved.launchExpenses ?? seed.launchExpenses, launchBudget: saved.launchBudget ?? seed.launchBudget, profileChecks: saved.profileChecks ?? seed.profileChecks, /* the 3 × 3 grid with content steps (Admin › Launch) replaced the 12 posts of the first content plan */ ugcCreators: saved.ugcCreators ?? seed.ugcCreators, brollStock: saved.brollStock ?? seed.brollStock }
       : seed;
   } catch {
     current = seed;
@@ -230,6 +236,49 @@ export function patchAcquisitionContact(id: string, patch: Partial<Omit<Acquisit
     ),
   });
 }
+/** Admin › Launch › Onboarding: a contact's onboarding changed (path, status, "Wo hing er?", tokens, the House built for them). */
+export function patchOnboarding(id: string, patch: Partial<AcquisitionOnboarding>) {
+  write({ ...read(), acquisitionContacts: (read().acquisitionContacts ?? []).map((c) => (c.id !== id ? c : { ...c, onboarding: { ...onboardingOf(c), ...patch } })) });
+}
+
+/** The contact a Founding-Link or Quick-form token belongs to (the public pages /founding/{token}, /quick/{token} read it). */
+export function contactByToken(kind: "founding" | "quick", token: string): AcquisitionContact | null {
+  return (read().acquisitionContacts ?? []).find((c) => (kind === "founding" ? c.onboarding?.foundingToken : c.onboarding?.quickToken) === token) ?? null;
+}
+
+/**
+ * A contact turns „Bestätigt“ from outside the admin (TODO(backend): a Function – here the mock writes the admin data directly): a House
+ * opened through their Founding-Link, or the House built for them claimed. The history gets the step, onboarding "confirmed", and the
+ * content plan its "Host-Vorstellung" (once).
+ */
+export function confirmContact(id: string, today: string) {
+  const contact = (read().acquisitionContacts ?? []).find((c) => c.id === id);
+  if (!contact) return;
+  if (chainIndex(contact.status) < chainIndex("confirmed")) patchAcquisitionContact(id, { status: "confirmed" }, today);
+  patchOnboarding(id, { status: "confirmed" });
+  ensureHostIntro({ ...contact, status: "confirmed" });
+  appendAdminLog("acq_status", `${contact.name} · Bestätigt (selbst)`, "system", id);
+}
+
+/** Admin › Launch › Beiträge: a host card "Founding Host #{n}: {Name}" for a confirmed contact – an image (Canva) for Simpulo's account; once
+ *  per contact, numbered in order. */
+export function ensureHostIntro(contact: AcquisitionContact) {
+  const pieces = read().contentPieces ?? [];
+  if (pieces.some((p) => p.contactId === contact.id)) return;
+  const no = pieces.filter((p) => p.contactId).length + 1;
+  const id = newId("cpc");
+  addContentPiece({ ...hostCardPiece(no, contact.name, contact.id, contact.audience), trackingLink: trackingLinkOf(id) }, id);
+}
+
+/** Path C: the Quick House form's answers land at the contact. */
+export function saveQuickForm(token: string, answers: QuickHouseAnswers) {
+  const contact = contactByToken("quick", token);
+  if (!contact) return false;
+  patchOnboarding(contact.id, { quickForm: answers });
+  appendAdminLog("acq_contact", `${contact.name} · Quick House form`, "system", contact.id);
+  return true;
+}
+
 export function removeAcquisitionContact(id: string) {
   write({ ...read(), acquisitionContacts: (read().acquisitionContacts ?? []).filter((c) => c.id !== id) });
 }
@@ -242,6 +291,12 @@ export function setAcquisitionTemplate(id: string, template: { subject: string |
 export function bumpAcquisitionDms(day: string, by: number) {
   const all = read().acquisitionDms ?? {};
   write({ ...read(), acquisitionDms: { ...all, [day]: Math.max(0, (all[day] ?? 0) + by) } });
+}
+
+/** Internal – lib/admin/actions.ts edits a target group's assumptions (Admin › Analyse › Zielgruppen) and logs it. */
+export function patchAudience(id: string, patch: NonNullable<AdminData["audiences"]>[string]) {
+  const all = read().audiences ?? {};
+  write({ ...read(), audiences: { ...all, [id]: { ...all[id], ...patch } } });
 }
 
 /** Internal – lib/admin/actions.ts sets a lab's status or one test answer (Admin › Labore) and logs it. */
@@ -420,6 +475,87 @@ export function patchContentPost(id: string, patch: Partial<Omit<ContentPost, "i
 
 export function deleteContentPost(id: string) {
   write({ ...read(), contentPosts: (read().contentPosts ?? []).filter((p) => p.id !== id) });
+}
+
+/** Admin › Launch: a phase's dates or a goal ticked; the machine's condition; events; expenses and the budget; the profile checklist. */
+export function patchLaunchPhase(id: string, patch: { from?: string; to?: string | null; done?: Record<string, boolean> }) {
+  const all = read().launchPhases ?? {};
+  write({ ...read(), launchPhases: { ...all, [id]: { ...all[id], ...patch, done: { ...all[id]?.done, ...patch.done } } } });
+}
+export function setMachineCondition(condition: { fullHouses: number; revenue: number }) {
+  write({ ...read(), machineCondition: condition });
+}
+/** Admin › Marketing › Treppe: a step's edit (merged). */
+export function patchStair(no: number, patch: StairEdit) {
+  const all = read().stairs ?? {};
+  write({ ...read(), stairs: { ...all, [String(no)]: { ...all[String(no)], ...patch } } });
+}
+/** Admin › Launch › Vor Ort: the founder's own stays. */
+export function patchOwnStay(id: string, patch: Partial<Omit<OwnStay, "id">>) {
+  write({ ...read(), ownStays: (read().ownStays ?? []).map((x) => (x.id === id ? { ...x, ...patch } : x)) });
+}
+export function addOwnStay(stay: Omit<OwnStay, "id">): OwnStay {
+  const added = { ...stay, id: newId("os") };
+  write({ ...read(), ownStays: [...(read().ownStays ?? []), added] });
+  return added;
+}
+export function deleteOwnStay(id: string) {
+  write({ ...read(), ownStays: (read().ownStays ?? []).filter((x) => x.id !== id) });
+}
+export function setPlatformSignal(signal: { minSharePercent: number; factor: number }) {
+  write({ ...read(), platformSignal: signal });
+}
+/** One launch target: a top-level number (online, occupied) or a group's (places, kinds, waves, checkpoints). */
+export function setLaunchTarget(key: "online" | "occupied" | "places" | "kinds" | "waves" | "checkpoints", value: number, group?: string) {
+  const now = read().launchTargets ?? {};
+  const next = group && key !== "online" && key !== "occupied" ? { ...now, [key]: { ...(now[key] as Record<string, number> | undefined), [group]: value } } : { ...now, [key]: value };
+  write({ ...read(), launchTargets: next });
+}
+export function addLaunchEvent(event: Omit<LaunchEvent, "id">): LaunchEvent {
+  const added = { ...event, id: newId("ev") };
+  write({ ...read(), launchEvents: [...(read().launchEvents ?? []), added] });
+  return added;
+}
+export function patchLaunchEvent(id: string, patch: Partial<Omit<LaunchEvent, "id">>) {
+  write({ ...read(), launchEvents: (read().launchEvents ?? []).map((e) => (e.id === id ? { ...e, ...patch } : e)) });
+}
+export function deleteLaunchEvent(id: string) {
+  write({ ...read(), launchEvents: (read().launchEvents ?? []).filter((e) => e.id !== id) });
+}
+export function addLaunchExpense(expense: Omit<LaunchExpense, "id">) {
+  write({ ...read(), launchExpenses: [...(read().launchExpenses ?? []), { ...expense, id: newId("ex") }] });
+}
+export function deleteLaunchExpense(id: string) {
+  write({ ...read(), launchExpenses: (read().launchExpenses ?? []).filter((e) => e.id !== id) });
+}
+export function setLaunchBudget(amount: number) {
+  write({ ...read(), launchBudget: Math.max(0, amount) });
+}
+export function setProfileCheck(key: string, on: boolean) {
+  write({ ...read(), profileChecks: { ...read().profileChecks, [key]: on } });
+}
+
+/** Marketing › Kanäle: an account changed (status, handle, "Handles sichern"). */
+export function patchChannelAccount(id: string, patch: Partial<Omit<ChannelAccount, "id">>) {
+  // The accounts as they stand (a saved list of the first concept is replaced by the current start values).
+  const all = channelAccountsOf(read());
+  write({ ...read(), channelAccounts: all.map((a) => (a.id === id ? { ...a, ...patch } : a)) });
+}
+
+/** Content-Plan: a post added, changed, removed – and the start grid's order (piece id → place). */
+export function addContentPiece(piece: Omit<ContentPiece, "id">, id = newId("cpc")): ContentPiece {
+  const added: ContentPiece = { ...piece, id };
+  write({ ...read(), contentPieces: [...(read().contentPieces ?? []), added] });
+  return added;
+}
+export function patchContentPiece(id: string, patch: Partial<Omit<ContentPiece, "id">>) {
+  write({ ...read(), contentPieces: (read().contentPieces ?? []).map((p) => (p.id === id ? { ...p, ...patch } : p)) });
+}
+export function deleteContentPiece(id: string) {
+  write({ ...read(), contentPieces: (read().contentPieces ?? []).filter((p) => p.id !== id) });
+}
+export function setGridOrder(order: Record<string, number | null>) {
+  write({ ...read(), contentPieces: (read().contentPieces ?? []).map((p) => (p.id in order ? { ...p, gridPos: order[p.id] } : p)) });
 }
 
 export function setMarketingClips(count: number) {

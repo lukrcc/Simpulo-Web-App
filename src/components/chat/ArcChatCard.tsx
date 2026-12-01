@@ -77,10 +77,11 @@ export function ArcChatCard({ stay, stepId, at, now }: { stay: Stay; stepId: str
     ) : null;
   const href = `/h/${stay.id}?tab=${step.tab}&arc=${stepId}`;
   return (
-    // A Simpulo card (CLAUDE.md "Messages – final"): centred, the whole card a faint Simpulo orange (~8 %), on top a small orange dot and
-    // "simpulo" in lower case (the wordmark's spelling); the primary button stays graphite.
-    <div data-arc-card={stepId} className="mx-auto my-3 w-full max-w-[420px] rounded-[20px] p-4 text-center" style={{ backgroundColor: "color-mix(in oklab, var(--brand-action) 8%, var(--glass-float-solid))" }}>
-      <p className="flex items-center justify-center gap-1.5 text-small font-semibold text-ink">
+    // A Simpulo card (CLAUDE.md "Messages – harte Kante oben"): centred, white (dark the raised surface) – orange only in the dot and the word
+    // "simpulo" (lower case, the wordmark's spelling, 13px semibold); the title in the primary colour, the text grey, the primary button
+    // graphite, "Skip" a text button.
+    <div data-arc-card={stepId} className="mx-auto my-3 w-full max-w-[420px] rounded-[20px] bg-(--action-card-inner) p-4 text-center">
+      <p className="flex items-center justify-center gap-1.5 text-small font-semibold text-(--arc-mark)">
         <span aria-hidden className="size-1.5 rounded-full bg-(--brand-action)" />
         simpulo
       </p>

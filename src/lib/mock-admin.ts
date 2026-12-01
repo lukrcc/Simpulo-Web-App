@@ -2,6 +2,17 @@
 // same entries every time. Only the data adapter reads this file (lib/data/mockAdapter.ts); the real source is Firestore (phase 4).
 import { mockAcquisitionContacts } from "./mock-acquisition";
 import { mockMarketingContacts, mockMarketingPartners, mockContentPosts, mockContentSprints, mockCostEntries } from "./mock-marketing";
+import { CHANNEL_ACCOUNTS } from "@/config/channels";
+import { hostCardPiece, trackingLinkOf } from "./contentPlan";
+import { mockBrollStock, mockContentPieces, mockUgcCreators } from "./mock-content";
+import { isFounding } from "./acquisition";
+
+/** A host card per confirmed demo Founding Host (Admin › Launch › Beiträge) – the first few already made, with the photo permission. */
+function mockHostCards() {
+  return mockAcquisitionContacts()
+    .filter(isFounding)
+    .map((c, i) => ({ ...hostCardPiece(i + 1, c.name, c.id, c.audience, i < 4 ? { stage: "live" as const, photoPermission: true } : i < 8 ? { stage: "material" as const, photoPermission: i % 2 === 0 } : {}), id: `cpc-host-${c.id}`, trackingLink: trackingLinkOf(`cpc-host-${c.id}`) }));
+}
 import { MOCK_TAX_QUESTIONS } from "./mock-ledger";
 import type { AdminLogEntry, HostApplication, SupportTicket, Vibe, WaitlistEntry, Withdrawal } from "./types";
 
@@ -160,7 +171,7 @@ export const MOCK_FOUNDING_HOST_IDS: readonly string[] = applications()
 
 export function mockAdminData() {
   const apps = applications();
-  return { waitlist: waitlist(), applications: apps, log: adminLog(apps), tickets: tickets(), withdrawals: WITHDRAWALS, taskStates: {}, receipts: {}, taxQuestions: MOCK_TAX_QUESTIONS.map((q) => ({ ...q })), fundingDocs: {}, backlog: {}, location: { country: null, reason: "" }, marketingContacts: mockMarketingContacts(), marketingSteps: {}, marketingClips: 2, marketingPartners: mockMarketingPartners(), houseDone: {}, contentHouses: [], launchTasks: {}, launchCustomTasks: [], contentPosts: mockContentPosts(), contentSprints: mockContentSprints(), costEntries: mockCostEntries(), acquisitionContacts: mockAcquisitionContacts(), acquisitionTemplates: {}, acquisitionDms: { "2026-11-27": 12 } };
+  return { waitlist: waitlist(), applications: apps, log: adminLog(apps), tickets: tickets(), withdrawals: WITHDRAWALS, taskStates: {}, receipts: {}, taxQuestions: MOCK_TAX_QUESTIONS.map((q) => ({ ...q })), fundingDocs: {}, backlog: {}, location: { country: null, reason: "" }, marketingContacts: mockMarketingContacts(), marketingSteps: {}, marketingClips: 2, marketingPartners: mockMarketingPartners(), houseDone: {}, contentHouses: [], launchTasks: {}, launchCustomTasks: [], contentPosts: mockContentPosts(), contentSprints: mockContentSprints(), contentPieces: [...mockContentPieces(), ...mockHostCards()], ugcCreators: mockUgcCreators(), brollStock: mockBrollStock(), channelAccounts: CHANNEL_ACCOUNTS.map((a) => ({ ...a })), costEntries: mockCostEntries(), acquisitionContacts: mockAcquisitionContacts(), acquisitionTemplates: {}, acquisitionDms: { "2026-11-27": 12 }, ownStays: mockOwnStays() };
 }
 
 /** ⚠ DEMO DATA: what Google Analytics will report from phase 4 – visitors per week, countries, sources, the way to the sign-up. */
@@ -400,3 +411,17 @@ export const MOCK_PAYMENT_ISSUES = [
   { id: "pi-1", stayId: "s2", userId: "u14", amount: 6_800_000, reason: "card_declined", at: iso(TODAY - 1 * DAY) },
   { id: "pi-2", stayId: "s16", userId: "u21", amount: 15_400, reason: "insufficient_funds", at: iso(TODAY - 2 * DAY + 5 * 3_600_000) },
 ] as const;
+
+/**
+ * The founder's own House rhythm (CLAUDE.md "Admin › Launch – eigener House-Rhythmus"): four weeks per House – Bangkok twice, then Bali
+ * (Canggu, Ubud). Demo: a few Akquise contacts met there (some became Founding Hosts).
+ */
+function mockOwnStays(): import("@/lib/data").OwnStay[] {
+  const ids = (from: number, n: number) => Array.from({ length: n }, (_, i) => `acq-${String(from + i).padStart(2, "0")}`);
+  return [
+    { id: "os-bkk1", hub: "Bangkok", name: "Bangkok House 1", from: "2027-01-15", to: "2027-02-14", role: "guest", contactIds: ids(18, 6), note: "" },
+    { id: "os-bkk2", hub: "Bangkok", name: "Bangkok House 2", from: "2027-02-14", to: "2027-03-14", role: "host", contactIds: ids(24, 4), note: "" },
+    { id: "os-canggu", hub: "Bali · Canggu", name: "Bali Canggu", from: "2027-03-14", to: "2027-04-11", role: "guest", contactIds: [], note: "" },
+    { id: "os-ubud", hub: "Bali · Ubud", name: "Bali Ubud", from: "2027-04-11", to: "2027-05-09", role: "guest", contactIds: [], note: "" },
+  ];
+}

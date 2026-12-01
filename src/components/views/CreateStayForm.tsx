@@ -1,6 +1,7 @@
 "use client";
 
 
+import { confirmContact, patchOnboarding } from "@/lib/admin/store";
 import { cleanSpace } from "@/config/space";
 import { useDepthChoice } from "@/config/platform";
 import { depthLocked } from "@/lib/depth";
@@ -124,11 +125,16 @@ import { useCodeGate } from "@/components/consent/Agreements";
 
 const noSubscribe = () => () => {};
 
-export function CreateStayForm() {
+/**
+ * `claimFor` (Admin › Launch › Onboarding, paths B/C): an admin builds the House for an Akquise contact – on "Open" it becomes a private
+ * prepared House (no host, never on Explore) with a claim link, and the admin goes back to the onboarding list. `founding` (path A, their
+ * Founding-Link): the House is theirs; opening it makes them a Founding Host and confirms the contact in Akquise.
+ */
+export function CreateStayForm({ claimFor, founding }: { claimFor?: { contactId: string; name: string }; founding?: { contactId: string } } = {}) {
   // The page is prerendered with an empty form. After hydration the flow remounts once and reads the saved draft
   // and templates – reading them during hydration itself would mismatch the server HTML.
   const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
-  return <CreateWizard key={hydrated ? "restored" : "initial"} restore={hydrated} />;
+  return <CreateWizard key={hydrated ? "restored" : "initial"} restore={hydrated} claimFor={claimFor} founding={founding} />;
 }
 
 /** The same flow, filled with an existing House; it opens on the list of details and "Save" updates it. Host only. */
@@ -146,7 +152,7 @@ function focusField(id: string) {
   control?.focus({ preventScroll: true });
 }
 
-function CreateWizard({ restore, editing }: { restore: boolean; editing?: Stay }) {
+function CreateWizard({ restore, editing, claimFor, founding }: { restore: boolean; editing?: Stay; claimFor?: { contactId: string; name: string }; founding?: { contactId: string } }) {
   const store = useStore();
   const requireAuth = useRequireAuth();
   const router = useRouter();
@@ -258,7 +264,8 @@ function CreateWizard({ restore, editing }: { restore: boolean; editing?: Stay }
   const invitePeople: PersonEntry[] = yours.map((p) => ({ user: p.user, houses: [p.house] }));
   // "Host from your place": the host's saved places, and how many windows each has had.
   const placeRecords = { places: store.places, stays: store.stays };
-  const myPlaces = editing ? [] : placesOf(placeRecords, me?.id);
+  // Built for someone else (admin mode): never the admin's own places.
+  const myPlaces = editing || claimFor ? [] : placesOf(placeRecords, me?.id);
   const hasSource = myPlaces.length > 0;
   const windowCounts = Object.fromEntries(myPlaces.map((p) => [p.id, windowsOf(placeRecords, p.id).length]));
   /** The newest window of a place – "Open a window" starts from its theme, title and texts. */
@@ -413,10 +420,24 @@ function CreateWizard({ restore, editing }: { restore: boolean; editing?: Stay }
   function publish() {
     if (!profileReady || !validateAll()) return;
     // Logged out: log in first, then publish – the draft is still in state, nothing is lost.
+    // Built for someone else (admin mode): a prepared House with a claim link, assigned to the contact – not the admin's.
+    if (claimFor) {
+      const { id } = store.createStay(input(), [], { invite: [], claimFor: { name: claimFor.name, photoUrl: "", contactId: claimFor.contactId } });
+      patchOnboarding(claimFor.contactId, { status: "draftBuilt", stayId: id });
+      clearDraft();
+      showToast(t("builtFor", { name: claimFor.name }));
+      router.push("/admin/launch?topic=onboarding&tab=onboarding");
+      return;
+    }
     requireAuth((userId) => hostCode.gate(userId, () => {
       // "I live here": the place is saved to Your places first (only with the host's statement), and this House is its first window.
       const savedPlaceId = form.placeMode === "set" && form.savePlace && !form.placeId && form.allowedToHost ? savePlace() : null;
       const { id, linkToken } = store.createStay({ ...input(), ...(savedPlaceId && { placeId: savedPlaceId }) }, [], { invite: [], againFrom: form.againFrom || undefined, link: false });
+      // Their Founding-Link (path A): the badge, and the contact „Bestätigt“ in Akquise.
+      if (founding) {
+        store.setFoundingHost(userId, true);
+        confirmContact(founding.contactId, todayString());
+      }
       setLinkToken(linkToken ?? null);
       clearDraft();
       setNotified(demand.count);

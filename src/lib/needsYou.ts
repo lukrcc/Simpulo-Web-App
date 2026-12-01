@@ -15,11 +15,16 @@ import { usePayoutAccount } from "@/lib/payments/hooks";
 import { getCurrentUser, useStore } from "@/lib/store";
 import type { Stay } from "@/lib/types";
 import { useHydrated } from "@/lib/useHydrated";
+import { roomsOf } from "@/lib/houses/rules";
+import { handoverDue, nextHostAsk, startCheckDue } from "@/lib/houses/rounds";
 
 export type NeedsYouTask =
   | { key: string; kind: CardTask["kind"]; stay: Stay; task: CardTask }
   | { key: "overlaps"; kind: "overlap"; overlaps: [Stay, Stay][] }
   | { key: string; kind: "fill"; stay: Stay }
+  // Rounds (CLAUDE.md "Ort → Runde → Zimmer → Aufenthalt"): too few rooms a week before the start · "Keep the House going?" four weeks before
+  // the end · the invitation "Become the next host".
+  | { key: string; kind: "startCheck" | "handover" | "nextHost"; stay: Stay }
   | { key: "payouts"; kind: "payouts" }
   | { key: "verify"; kind: "verify" }
   | { key: "profile"; kind: "profile" };
@@ -74,6 +79,9 @@ export function useNeedsYou(now: string | null, localDraft?: boolean): NeedsYouT
       return task ? [{ key: stay.id, kind: task.kind, stay, task }] : [];
     }),
     ...(overlaps.length > 0 ? [{ key: "overlaps" as const, kind: "overlap" as const, overlaps }] : []),
+    ...hosting.filter((stay) => startCheckDue(stay, roomsOf(stay, store.joinRequests), today)).map((stay) => ({ key: `${stay.id}-start`, kind: "startCheck" as const, stay })),
+    ...hosting.filter((stay) => handoverDue(stay, today)).map((stay) => ({ key: `${stay.id}-handover`, kind: "handover" as const, stay })),
+    ...store.stays.filter((stay) => nextHostAsk(stay, me, today)).map((stay) => ({ key: `${stay.id}-nexthost`, kind: "nextHost" as const, stay })),
     ...hosting.filter((stay) => needsFill(stay, today)).map((stay) => ({ key: `${stay.id}-fill`, kind: "fill" as const, stay })),
     ...(payoutSetup ? [{ key: "payouts" as const, kind: "payouts" as const }] : []),
     ...(meUser && !meUser.verified && !hasHosted ? [{ key: "verify" as const, kind: "verify" as const }] : []),

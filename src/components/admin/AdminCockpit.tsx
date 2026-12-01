@@ -7,6 +7,9 @@
 import { acquisitionNumbers } from "@/lib/acquisition";
 import { FOUNDING_GOAL } from "@/config/acquisition";
 import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
+import { stairCardPool } from "./MarketingStairs";
+import { useStairs } from "./useStairs";
+import { currentPhase, launchPhasesOf } from "@/lib/launchCockpit";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTallScreen } from "./useTallScreen";
@@ -331,7 +334,11 @@ export function AdminCockpit() {
   const fullNow = inputs.stays.filter((x) => !x.isExample && x.spotsTotal > 0 && x.spotsFilled >= x.spotsTotal && x.endDate >= inputs.today && x.status !== "closed").length;
   // The numbers (CLAUDE.md "Karten-Inhalte als Konfiguration"): which of them a card shows is config/admin/cards/overview.ts.
   const tiles = allRows.flatMap((r) => r.tiles);
+  // Treppe (Marketing): the same card as on Marketing, only until the launch phase has passed (CLAUDE.md "Marketing › Treppe").
+  const stairs = useStairs();
+  const beforeMachine = currentPhase(launchPhasesOf(inputs.admin), inputs.today).id !== "machine";
   const pool = numberPool(tiles, {
+    ...(beforeMachine ? stairCardPool(stairs.current) : {}),
     sweetSpot: spot ? { label: ts("sweetSpot"), value: fmt.vibe(spot.topic) } : null,
     fullNow: { label: ts("fullNow"), value: num(fullNow) },
     activeHosts: { label: ts("activeHosts"), info: ts("hostsInfo"), value: num(hostList.filter((r) => hostActivity(r, inputs.today) === "active").length) },

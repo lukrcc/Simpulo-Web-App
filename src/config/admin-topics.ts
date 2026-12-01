@@ -10,6 +10,10 @@ export const TOPIC_PALETTE = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 export interface TopicDef {
   key: string;
+  /** In the topic row only, no card (CardDef.hideCard) */
+  hideCard?: boolean;
+  /** Takes another card's place (CardDef.swapsWith) */
+  swapsWith?: string;
   /** The page's content view that shows it (?tab=) */
   tab: string;
   /** What it opens with (?focus=) */
@@ -18,11 +22,11 @@ export interface TopicDef {
   href?: string;
 }
 
-export type TopicPage = "overview" | "money" | "growth" | "analysis" | "houses" | "hosts" | "marketing" | "data" | "funding" | "vision" | "system" | "labs";
+export type TopicPage = "overview" | "money" | "growth" | "analysis" | "houses" | "hosts" | "marketing" | "data" | "funding" | "vision" | "system" | "labs" | "launch";
 
 /** Every page's topics – derived from its cards (config/admin/cards: order, routes); nothing to keep in step by hand. */
 export const ADMIN_TOPICS: Readonly<Record<TopicPage, readonly TopicDef[]>> = Object.fromEntries(
-  Object.entries(ADMIN_CARDS).map(([page, cards]) => [page, cards.map((c) => ({ key: c.topic, tab: c.tab, focus: c.focus, href: c.href }))]),
+  Object.entries(ADMIN_CARDS).map(([page, cards]) => [page, cards.map((c) => ({ key: c.topic, tab: c.tab, focus: c.focus, href: c.href, hideCard: c.hideCard, swapsWith: c.swapsWith }))]),
 ) as unknown as Record<TopicPage, readonly TopicDef[]>;
 
 /** The topic an old link (?tab=…&focus=…) lands on: the one with that tab and focus, else the first with that tab. */
@@ -34,7 +38,7 @@ export function topicOfTab(page: TopicPage, tab: string, focus: string | null): 
 /** Pages with more than eight topics (CLAUDE.md "Acht Karten") – empty when fine. */
 export function topicClashes(): string[] {
   return Object.entries(ADMIN_TOPICS)
-    // Labore (its 3 × 3 board of labs) and Geld (with Einnahmequellen) have nine.
-    .filter(([page, list]) => list.length > (page === "labs" || page === "money" ? 9 : TOPIC_PALETTE.length))
+    // Labore (its 3 × 3 board of labs), Wachstum (with Plattformen), Marketing (with Treppe) and Übersicht (with Treppe until the launch) have nine; Geld (with Einnahmequellen and Rechner) ten, 4 + 4 + 2.
+    .filter(([page, list]) => list.filter((x) => !x.hideCard && !x.swapsWith).length > (page === "money" ? 10 : page === "labs" || page === "growth" || page === "marketing" || page === "overview" ? 9 : TOPIC_PALETTE.length))
     .map(([page, list]) => `${page}: ${list.length} Themen, höchstens ${TOPIC_PALETTE.length}`);
 }

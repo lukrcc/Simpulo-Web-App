@@ -6,7 +6,8 @@ import { APP_MODE } from "@/lib/appMode";
 import { adminNumberMismatches } from "@/lib/admin/consistency";
 import { unitClashes } from "@/config/admin-tiles";
 import { topicClashes } from "@/config/admin-topics";
-import { Compass, Megaphone, Menu, X, FlaskConical, Gauge, Home, Inbox, Landmark, Network, SlidersHorizontal, Tags, TrendingUp, Users, Wallet, type LucideIcon, CalendarRange } from "lucide-react";
+import { Compass, Megaphone, Menu, X, FlaskConical, Gauge, Home, Inbox, Landmark, Network, SlidersHorizontal, Tags, TrendingUp, Users, Wallet, type LucideIcon, CalendarRange, Rocket } from "lucide-react";
+import { launchCockpitFirst, usePlatformPhase } from "@/config/platform";
 import Link from "next/link";
 import { notFound, usePathname } from "next/navigation";
 import { NextIntlClientProvider, useMessages, useTranslations } from "next-intl";
@@ -32,14 +33,19 @@ import { ADMIN_ICONS } from "./adminIcons";
 import { TopicHeader } from "./AdminTopics";
 import { cn } from "@/lib/utils";
 
-type AreaKey = "cockpit" | "inbox" | "zeitplan" | "money" | "growth" | "topics" | "houses" | "hosts" | "marketing" | "data" | "labs" | "vision" | "funding" | "platform";
+type AreaKey = "launch" | "cockpit" | "inbox" | "zeitplan" | "money" | "growth" | "topics" | "houses" | "hosts" | "marketing" | "data" | "labs" | "vision" | "funding" | "platform";
 interface Area {
   key: AreaKey;
   href: string;
   icon: LucideIcon;
   /** Pages without their own entry that belong here (they mark this entry): Traffic under Wachstum, Log under System */
   also?: readonly string[];
+  /** Launch: first under HEUTE before the launch, under PLANEN after it (config/platform.ts launchCockpitFirst) */
+  phase?: "prelaunch" | "after";
 }
+
+/** The group's entries for the platform phase (Launch moves from HEUTE to PLANEN once Simpulo is open). */
+const areasFor = (areas: readonly Area[], prelaunch: boolean) => areas.filter((a) => !a.phase || (a.phase === "prelaunch") === prelaunch);
 
 /**
  * The side list by question (CLAUDE.md "Admin-Gliederung"): HEUTE – what to do now (Übersicht · Aufgaben with its count · Zeitplan) ·
@@ -51,6 +57,7 @@ const GROUPS: readonly { key: "today" | "numbers" | "platform" | "plan"; areas: 
   {
     key: "today",
     areas: [
+      { key: "launch", href: "/admin/launch", icon: Rocket, phase: "prelaunch" },
       { key: "cockpit", href: "/admin", icon: Gauge },
       { key: "inbox", href: "/admin/aufgaben", icon: Inbox },
       { key: "zeitplan", href: "/admin/zeitplan", icon: CalendarRange },
@@ -79,6 +86,7 @@ const GROUPS: readonly { key: "today" | "numbers" | "platform" | "plan"; areas: 
       { key: "labs", href: "/admin/labore", icon: FlaskConical },
       { key: "vision", href: "/admin/vision", icon: Compass },
       { key: "funding", href: "/admin/funding", icon: Landmark, also: ["/admin/market-cap"] },
+      { key: "launch", href: "/admin/launch", icon: Rocket, phase: "after" },
     ],
   },
 ];
@@ -292,7 +300,8 @@ function AdminFrameInner({ children }: { children: ReactNode }) {
  */
 function AdminSideList({ active, item, needs, fit = false }: { active: string | undefined; item: (a: Area) => SideNavItem; needs: Partial<Record<AreaKey, number>>; fit?: boolean }) {
   const t = useTranslations("admin");
-  const current = GROUPS.find((g) => g.areas.some((a) => a.href === active))?.key ?? GROUPS[0].key;
+  const prelaunch = launchCockpitFirst(usePlatformPhase());
+  const current = GROUPS.find((g) => areasFor(g.areas, prelaunch).some((a) => a.href === active))?.key ?? GROUPS[0].key;
   const [folded, setFolded] = useState(false);
   const [open, setOpen] = useState<string>(current);
   const [openFor, setOpenFor] = useState(current);
@@ -324,7 +333,7 @@ function AdminSideList({ active, item, needs, fit = false }: { active: string | 
     GROUPS.flatMap((group, i) => {
       const shown = !fold || group.key === open;
       const heading = cn("mb-1 flex h-(--sidebar-heading-h) w-full items-center gap-2 rounded-lg px-3 text-nav-group uppercase", AREA_CHIP[group.key]);
-      const waiting = group.areas.reduce((sum, a) => sum + (needs[a.key] ?? 0), 0);
+      const waiting = areasFor(group.areas, prelaunch).reduce((sum, a) => sum + (needs[a.key] ?? 0), 0);
       const block = (
         <div key={group.key} className={cn(!fit && i > 0 && "mt-(--sidebar-gap)")}>
           {fold && !shown ? (
@@ -335,7 +344,7 @@ function AdminSideList({ active, item, needs, fit = false }: { active: string | 
           ) : (
             <p className={heading}>{t(`navGroup.${group.key}`)}</p>
           )}
-          {shown && <SideNav compact label={t(`navGroup.${group.key}`)} items={group.areas.map(item)} />}
+          {shown && <SideNav compact label={t(`navGroup.${group.key}`)} items={areasFor(group.areas, prelaunch).map(item)} />}
         </div>
       );
       return fit ? [block, spacer(`gap-${group.key}`)] : [block];
@@ -579,7 +588,8 @@ export function StatRow({
 /** Phones: the areas as capsules (ScrollRow), the current area's pages as tabs under it (.tab-scroll – one line, the chosen one in view). */
 function PhoneNav({ active, item }: { active: string | undefined; item: (a: Area) => { key: string; href: string; label: string; badge?: ReactNode } }) {
   const t = useTranslations("admin");
-  const group = GROUPS.find((g) => g.areas.some((a) => a.href === active)) ?? GROUPS[0];
+  const prelaunch = launchCockpitFirst(usePlatformPhase());
+  const group = GROUPS.find((g) => areasFor(g.areas, prelaunch).some((a) => a.href === active)) ?? GROUPS[0];
   const tabs = useRef<HTMLDivElement>(null);
   useTabScroll(tabs, active);
   return (
@@ -588,7 +598,7 @@ function PhoneNav({ active, item }: { active: string | undefined; item: (a: Area
         {GROUPS.map((g) => (
           <Link
             key={g.key}
-            href={g.areas[0].href}
+            href={areasFor(g.areas, prelaunch)[0].href}
             data-active={g.key === group.key || undefined}
             aria-current={g.key === group.key ? "true" : undefined}
             className={cn(
@@ -601,7 +611,7 @@ function PhoneNav({ active, item }: { active: string | undefined; item: (a: Area
         ))}
       </ScrollRow>
       <div ref={tabs} data-bleed className="tab-scroll mt-2 flex items-center gap-4">
-        {group.areas.map((a) => {
+        {areasFor(group.areas, prelaunch).map((a) => {
           const it = item(a);
           const on = a.href === active;
           return (

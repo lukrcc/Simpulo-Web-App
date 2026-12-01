@@ -305,6 +305,8 @@ export const NEUTRAL_UNIT = "var(--adm-page-color)";
 /** The capsule a tab belongs to when sub-tabs sit under it (Analyse: Ort-Typ, Ort-Herkunft, Hub → "place"; Stufe, Tiefe → "host"). */
 export const CAPSULE_OF: Partial<Record<AdminPageKey, Readonly<Record<string, string>>>> = {
   analysis: { category: "place", origin: "place", hub: "place", tier: "host", depth: "host" },
+  // Kanäle belongs to Content (its posts) – six hues at most per page.
+  marketing: { channels: "content", stairs: "countdown" },
 };
 
 /** Every page whose capsules repeat a hue or have more units than hues (CLAUDE.md "Jeder Farbton nur einmal pro Seite") – empty when fine. */

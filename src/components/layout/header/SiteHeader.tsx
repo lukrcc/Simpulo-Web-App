@@ -5,7 +5,7 @@ import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
 import { CompactSearch } from "./CompactSearch";
 import { HeaderCenterNav } from "./HeaderCenter";
 import { HeaderPanelShell } from "./HeaderPanel";
-import { setHeaderSlot, setPageSlot } from "@/lib/headerSlot";
+import { setHeaderSlot, setPageSlot, setRightSlot } from "@/lib/headerSlot";
 
 import { HousePlus } from "lucide-react";
 import Link from "next/link";
@@ -116,6 +116,8 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
         {/* Right only "＋ Open a House" (CLAUDE.md "Persönliche Navigation als schwebende Leiste unten"): Your houses, Messages and the avatar
             live in the floating bar at the bottom (BottomTabBar). */}
         <div data-header-right className="ml-6 flex shrink-0 items-center max-split:hidden split:justify-self-end">
+          {/* A page's own tools before "Open a House" (Messages: the open chat's "···", CLAUDE.md "Chat-Leiste in der Kopfleiste"). */}
+          {!adminPage && <span ref={setRightSlot} data-right-slot className="mr-2 flex items-center empty:hidden" />}
           <Link href={openEntry.href} className={headerActionStyles}>
             {/* A house with a plus, 16px, in the words' colour (CLAUDE.md "Symbol bei Open a House"). */}
             <HousePlus aria-hidden strokeWidth={1.75} />

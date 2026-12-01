@@ -245,6 +245,8 @@ export type AdminAction =
   | "backlog_status"
   | "launch_check"
   | "lab_status"
+  | "audience_edited"
+  | "content_piece"
   | "lab_test"
   | "acq_contact"
   | "acq_status"

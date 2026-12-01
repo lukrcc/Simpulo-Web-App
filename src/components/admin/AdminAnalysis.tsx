@@ -11,6 +11,7 @@
 // Groups under 10 Houses grey at the end ("zu wenig Daten"). Every number from lib/admin/metrics.ts (analysisRows, rankByMeasure, sweetSpot).
 import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
 import { AdminCapsuleView } from "./AdminCapsuleView";
+import { AudiencesView, useAudienceStats } from "./AdminAudiences";
 import { useDepthChoice } from "@/config/platform";
 import { useTranslations } from "next-intl";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -35,7 +36,7 @@ import { InfoTip } from "./AdminNumbers";
 /** Analyse's one window: the Houses that began in the last 12 months. */
 const WINDOW: AnalysisPeriod = "12m";
 
-type Tab = "overview" | "value" | AnalysisDimension;
+type Tab = "overview" | "value" | "audiences" | AnalysisDimension;
 
 /** „Wen es anspricht“ per group, for the angles the spectrum describes (Länge · Crew · Host-Stufe). */
 const AUDIENCE: Partial<Record<AnalysisDimension, Record<string, string>>> = Object.fromEntries(
@@ -44,7 +45,7 @@ const AUDIENCE: Partial<Record<AnalysisDimension, Record<string, string>>> = Obj
 
 /** The capsules that hold several angles (as sub-tabs). */
 const GROUPS = { place: ["category", "origin", "hub"], host: ["tier", "depth"] } as const satisfies Record<string, readonly AnalysisDimension[]>;
-type Capsule = "overview" | "value" | "place" | "host" | Exclude<AnalysisDimension, (typeof GROUPS)[keyof typeof GROUPS][number]>;
+type Capsule = "overview" | "value" | "audiences" | "place" | "host" | Exclude<AnalysisDimension, (typeof GROUPS)[keyof typeof GROUPS][number]>;
 
 export function AdminAnalysis() {
   const t = useTranslations("admin.analysis");
@@ -52,7 +53,7 @@ export function AdminAnalysis() {
   const depthOn = useDepthChoice();
   const dims = analysisDimensions(depthOn).filter((d) => d !== "origin");
   // The capsule in ?tab= (pushed – back works); a tile's ?focus= that names a measure sets "Bewerten nach" (config/admin-tiles.ts).
-  const { tab, focus, open: setTab } = useAdminTab<Tab>(["overview", "value", ...ANALYSIS_DIMENSIONS] as Tab[], "overview");
+  const { tab, focus, open: setTab } = useAdminTab<Tab>(["overview", "value", "audiences", ...ANALYSIS_DIMENSIONS] as Tab[], "overview");
   const [chosenMeasure, setChosenMeasure] = useState<AnalysisMeasure>("value");
   const focusMeasure = (ANALYSIS_MEASURES as readonly string[]).includes(focus ?? "") ? (focus as AnalysisMeasure) : null;
   const measure = focusMeasure ?? chosenMeasure;
@@ -60,20 +61,22 @@ export function AdminAnalysis() {
     setChosenMeasure(next);
     if (focusMeasure) setAdminSearch({ focus: null }, { replace: true });
   };
-  const shown: Tab = tab === "overview" || tab === "value" || (dims as readonly string[]).includes(tab) ? tab : "overview";
+  const shown: Tab = tab === "overview" || tab === "value" || tab === "audiences" || (dims as readonly string[]).includes(tab) ? tab : "overview";
   const tv = useTranslations("admin.analysis.value");
   // Six units at most (CLAUDE.md "Jeder Farbton nur einmal pro Seite"): Ort-Typ and Hub under "Ort", Stufe and Tiefe under "Host".
   const groupOf = (d: AnalysisDimension): Capsule => (Object.entries(GROUPS).find(([, list]) => (list as readonly string[]).includes(d))?.[0] as Capsule | undefined) ?? (d as Capsule);
   const capsules = [...new Set(dims.map(groupOf))];
-  const capsule: Capsule = shown === "overview" || shown === "value" ? shown : groupOf(shown);
+  const capsule: Capsule = shown === "overview" || shown === "value" || shown === "audiences" ? shown : groupOf(shown);
   const inDims = (d: AnalysisDimension) => (dims as readonly AnalysisDimension[]).includes(d);
   const subs: AnalysisDimension[] = capsule === "place" || capsule === "host" ? (GROUPS[capsule] as readonly AnalysisDimension[]).filter(inDims) : [];
   return (
     <AdminShell
       title={tTopics("title")}
       tabs={<TopicHeader page="analysis" title={tTopics("title")} />}
+      // Zielgruppen follows the admin's one period (it sets the end of the year counted); the other views count the last 12 months.
+      period={shown === "audiences"}
       aside={
-        shown === "value" ? undefined : (
+        shown === "value" || shown === "audiences" ? undefined : (
         <>
           <span data-tooltip-info={t("windowInfo")} className="mr-2 text-small text-muted">
             {t("window")}
@@ -89,7 +92,7 @@ export function AdminAnalysis() {
       {shown === "overview" ? (
         <Overview dims={dims} measure={measure} onOpen={setTab} />
       ) : (
-        <Overview dims={dims} measure={measure} onOpen={setTab} render={(tiles) => <AdminCapsuleView page="analysis" capsule={capsule} tiles={tiles} fallback={shown === "value" ? <ValueCheckView /> : <Detail key={shown} dimension={shown} measure={measure} />} />} />
+        <Overview dims={dims} measure={measure} onOpen={setTab} render={(tiles) => <AdminCapsuleView page="analysis" capsule={capsule} tiles={tiles} fallback={shown === "value" ? <ValueCheckView /> : shown === "audiences" ? <AudiencesView /> : <Detail key={shown} dimension={shown} measure={measure} />} />} />
       )}
     </AdminShell>
   );
@@ -247,7 +250,18 @@ function Overview({ dims, measure, onOpen, render }: { dims: readonly AnalysisDi
       ];
     }),
   );
-  const pool = numberPool(tiles, angleNumbers);
+  // Zielgruppen: Houses per person per year (everyone), the strongest group (most real usage, with at least 5 people) and the biggest.
+  const ta = useTranslations("admin.analysis.audiences");
+  const aud = useAudienceStats();
+  const counted = aud.rows.filter((r) => r.real !== null && r.users >= 5);
+  const strongest = counted[0];
+  const largest = aud.rows.filter((r) => r.users > 0).toSorted((a, b) => b.users - a.users)[0];
+  const audienceNumbers = {
+    audiences: { label: ta("card"), value: aud.perUser === null ? ta("none") : dec(Math.round(aud.perUser * 10) / 10) },
+    "audiences.strongest": strongest ? { label: ta("strongest"), value: ta("strongestValue", { name: strongest.audience.name, value: dec(Math.round(strongest.real! * 10) / 10) }) } : null,
+    "audiences.largest": largest ? { label: ta("largest"), value: ta("largestValue", { name: largest.audience.name, share: share(largest.userShare) }) } : null,
+  };
+  const pool = numberPool(tiles, { ...angleNumbers, ...audienceNumbers });
   if (render) return render(tiles);
   return <TopicCards page="analysis" pool={pool} />;
 }

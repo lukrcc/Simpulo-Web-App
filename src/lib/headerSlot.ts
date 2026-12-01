@@ -43,3 +43,23 @@ function subscribePage(listener: () => void) {
 export function usePageSlot(): HTMLElement | null {
   return useSyncExternalStore(subscribePage, () => pageSlot, () => null);
 }
+
+// The bar's right side before "Open a House" (Messages: the open chat's "···"). One element, outside React, like the page slot.
+let rightSlot: HTMLElement | null = null;
+const rightListeners = new Set<() => void>();
+
+export function setRightSlot(element: HTMLElement | null) {
+  if (element === rightSlot) return;
+  rightSlot = element;
+  for (const listener of rightListeners) listener();
+}
+
+function subscribeRight(listener: () => void) {
+  rightListeners.add(listener);
+  return () => rightListeners.delete(listener);
+}
+
+/** The bar's right slot before "Open a House" (null on the server). */
+export function useRightSlot(): HTMLElement | null {
+  return useSyncExternalStore(subscribeRight, () => rightSlot, () => null);
+}

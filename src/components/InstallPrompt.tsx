@@ -58,6 +58,11 @@ function offerFor(browser: Browser, hasPrompt: boolean): Offer | null {
 export function InstallPromptProvider({ children }: { children: ReactNode }) {
   const browser = useBrowser();
   const prompt = useInstallPrompt();
+  const { track } = useStore();
+  const trackRef = useRef(track);
+  useEffect(() => {
+    trackRef.current = track;
+  });
   const [open, setOpen] = useState<Open | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const device = useRef({ browser, hasPrompt: !!prompt, open: false });
@@ -82,6 +87,8 @@ export function InstallPromptProvider({ children }: { children: ReactNode }) {
     // Let the sheet that caused it close and its confirmation show first.
     timer.current = setTimeout(() => {
       if (show.sheet === "install") noteInstallPromptShown(show.trigger);
+      // Wachstum › Plattformen: how many on iOS take the hint (anonymous, no Google Analytics).
+      if (show.sheet === "install" && show.offer === "ios") trackRef.current("install_hint_shown");
       else notePushAsked(show.trigger);
       setOpen(show);
     }, SHOW_DELAY_MS);
@@ -156,6 +163,7 @@ function InstallTriggers() {
 
 function InstallSheet({ offer, trigger, onClose }: { offer: Offer; trigger: InstallTrigger; hostName?: string; onClose: (dismissed: boolean) => void }) {
   const t = useTranslations("install");
+  const { track } = useStore();
   const title = t(`${trigger}Title`);
   const benefit = t(`${trigger}Benefit`);
   return (
@@ -165,7 +173,7 @@ function InstallSheet({ offer, trigger, onClose }: { offer: Offer; trigger: Inst
           {/* iOS notifies only an app on the home screen: say so, with the way there. */}
           <p className="mb-4 text-body text-ink">
             {t("installToNotify")}{" "}
-            <Link href="/get?ref=notify" className="font-semibold underline-offset-4 hover:underline">
+            <Link href="/get?ref=notify" onClick={() => track("install_hint_accepted")} className="font-semibold underline-offset-4 hover:underline">
               {t("installHowLink")}
             </Link>
           </p>

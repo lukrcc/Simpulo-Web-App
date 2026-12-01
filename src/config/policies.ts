@@ -4,6 +4,9 @@
  * The clocks of joining (lib/joinFlow.ts uses these): a member whose share is due has this many hours to pay; after everyone paid, the
  * host confirms the booking within this many hours, otherwise everything is refunded.
  */
+/** A claim link (a House built for a future host, Admin › Launch › Onboarding) works this many days, once. */
+export const CLAIM_LINK_DAYS = 14;
+
 export const PAYMENT_POLICY = {
   /** The hours to pay once the crew is complete – DEADLINES.payment's lapse step reads it */
   paymentWindowHours: 48,

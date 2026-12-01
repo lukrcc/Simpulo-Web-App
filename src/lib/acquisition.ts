@@ -6,8 +6,9 @@
 export type AcquisitionPlatform = "instagram" | "tiktok" | "linkedin" | "email" | "group" | "reddit" | "personal";
 export const ACQUISITION_PLATFORMS: readonly AcquisitionPlatform[] = ["instagram", "tiktok", "linkedin", "email", "group", "reddit", "personal"];
 
+/** The old "Typ" of a contact – replaced by the target group (config/audiences.ts); only to carry saved contacts over. */
 export type AcquisitionType = "nomad" | "smallCreator" | "bigCreator" | "earningHost" | "group";
-export const ACQUISITION_TYPES: readonly AcquisitionType[] = ["nomad", "smallCreator", "bigCreator", "earningHost", "group"];
+export const AUDIENCE_OF_TYPE: Readonly<Record<AcquisitionType, string>> = { nomad: "fullTimeNomads", smallCreator: "creators", bigCreator: "creators", earningHost: "proHosts", group: "friendGroups" };
 
 /** The chain, in order – „Abgesagt“ stands beside it and never counts in it. */
 export const ACQUISITION_CHAIN = ["contacted", "replied", "call", "draft", "confirmed", "friendsInvited", "launchKit", "posted"] as const;
@@ -21,7 +22,8 @@ export interface AcquisitionContact {
   platform: AcquisitionPlatform;
   /** Their profile (Instagram, TikTok …) or a mailto: link – opened, never called */
   profileUrl: string;
-  type: AcquisitionType;
+  /** Their target group (config/audiences.ts id – the same list as Analyse › Zielgruppen) */
+  audience: string;
   followers: number;
   status: AcquisitionStatus;
   nextStep: string;
@@ -36,6 +38,56 @@ export interface AcquisitionContact {
   history: { status: AcquisitionStatus; at: string }[];
   /** Launch-Tag: the three checks */
   launch: { kit: boolean; story: boolean; bio: boolean };
+  /** Admin › Launch › Onboarding: the contact who recommended them (their Empfehlungen count) */
+  referredBy?: string | null;
+  /** Admin › Launch › Onboarding: how they get their first House (unset = not started; path A by default) */
+  onboarding?: AcquisitionOnboarding;
+}
+
+/** A – opens the House himself (Founding-Link, the standard) · B – we build it for him (claim link) · C – fallback: the Quick House form. */
+export type OnboardingPath = "A" | "B" | "C";
+export const ONBOARDING_PATHS: readonly OnboardingPath[] = ["A", "B", "C"];
+/** Link gesendet → Entwurf gebaut → Claim gesendet → Bestätigt */
+export const ONBOARDING_STATUSES = ["linkSent", "draftBuilt", "claimSent", "confirmed"] as const;
+export type OnboardingStatus = (typeof ONBOARDING_STATUSES)[number];
+/** The steps of Open a House someone can get stuck at ("Wo hing er?") – the ids of config/open-house-steps.ts, in the flow's order. */
+export const STUCK_STEPS = ["vibe", "place", "where", "when", "kind", "people", "price", "cover", "check"] as const;
+export type StuckStep = (typeof STUCK_STEPS)[number];
+
+/** The answers of the Quick House form (/quick/{token}) – the fallback path C. */
+export interface QuickHouseAnswers {
+  theme: string;
+  place: string;
+  when: string;
+  people: number;
+  /** Photos uploaded (the mock keeps only how many) */
+  photos: number;
+  instagram: string;
+  /** ISO */
+  at: string;
+}
+
+export interface AcquisitionOnboarding {
+  path: OnboardingPath;
+  status: OnboardingStatus;
+  /** "Wo hing er?": the steps of Open a House that caused trouble, and a free text */
+  stuckAt: StuckStep[];
+  stuckNote: string;
+  /** Path A: the Founding-Link's token (/founding/{token}) – made on first copy */
+  foundingToken?: string;
+  /** Path C: the Quick House form's token (/quick/{token}) */
+  quickToken?: string;
+  quickForm?: QuickHouseAnswers;
+  /** Path B/C: the House we built for them (a prepared House, status draft_unclaimed, claimed via its claim link) */
+  stayId?: string;
+}
+
+/** Someone who said yes in the call: from „Entwurf“ on (and not „Abgesagt“) – the Onboarding list. */
+export const isCommitted = (c: Pick<AcquisitionContact, "status">) => c.status !== "declined" && chainIndex(c.status) >= chainIndex("draft");
+
+/** A contact's onboarding with its defaults: path A, status from the contact (confirmed and later → "confirmed"). */
+export function onboardingOf(c: Pick<AcquisitionContact, "status" | "onboarding">): AcquisitionOnboarding {
+  return c.onboarding ?? { path: "A", status: isFounding(c) ? "confirmed" : "linkSent", stuckAt: [], stuckNote: "" };
 }
 
 /** A status's place in the chain; -1 for „Abgesagt“. */

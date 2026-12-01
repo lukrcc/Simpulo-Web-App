@@ -7,9 +7,11 @@
 //   · the cap (variable only): `priceCap` + fee – "You never pay more than €X"; without one in the data, no cap.
 import { guestFee } from "./fees";
 import { convertApprox } from "./rates";
+import { priceForStay, quoteStayOf, type PricedRound } from "./houses/pricing";
 import type { Currency, Stay } from "./types";
 
-export type PricedStay = Pick<Stay, "accommodationStatus" | "pricePerPerson" | "budgetPerPerson" | "currency"> & Partial<Pick<Stay, "priceCap">>;
+export type PricedStay = Pick<Stay, "accommodationStatus" | "pricePerPerson" | "budgetPerPerson" | "currency"> &
+  Partial<Pick<Stay, "priceCap" | "rooms" | "id" | "hostId" | "startDate" | "endDate" | "spotsTotal" | "spotsFilled" | "rentPerMonth" | "priceCapPerPersonMonth">>;
 
 export interface GuestPrice {
   /** Per person including the service fee, in the currency asked for */
@@ -38,6 +40,13 @@ function roundEstimate(amount: number): number {
 export function guestPrice(stay: PricedStay, to?: Currency | string | null): GuestPrice | null {
   const code = to ?? stay.currency;
   const convert = (amount: number) => (code === stay.currency ? amount : convertApprox(amount, stay.currency, code as Currency));
+  // A round with its own rooms (CLAUDE.md "Ort → Runde → Zimmer → Aufenthalt"): the price of the first free window – the day rent shared by
+  // those there, capped (lib/houses/pricing.ts) – always an estimate, and "never more than" the cap over those days.
+  if (stay.rooms?.length && stay.startDate && stay.endDate && stay.id && stay.hostId) {
+    const round = stay as PricedRound;
+    const quote = priceForStay(round, quoteStayOf(round));
+    return { amount: roundEstimate(convert(withFee(quote.amount, stay.currency))), estimated: true, cap: roundEstimate(convert(withFee(quote.cap, stay.currency))), currency: code };
+  }
   if (stay.accommodationStatus === "locked" && stay.pricePerPerson)
     return { amount: Math.round(convert(withFee(stay.pricePerPerson, stay.currency))), estimated: false, cap: null, currency: code };
   if (stay.budgetPerPerson) {
@@ -46,4 +55,15 @@ export function guestPrice(stay: PricedStay, to?: Currency | string | null): Gue
     return { amount: roundEstimate(convert(withFee(planned, stay.currency))), estimated: true, cap, currency: code };
   }
   return null;
+}
+
+/**
+ * A round's price for one stay (arrive–leave), as a guest sees it: the estimate and "never more than", both with the service fee, rounded to
+ * tens, in the viewer's currency – the request's line (CLAUDE.md "Ort → Runde → Zimmer → Aufenthalt"). Mock: the payment is unchanged.
+ */
+export function stayPeriodPrice(stay: Stay, period: { from: string; to: string }, to?: Currency | string | null): { amount: number; cap: number; currency: string } {
+  const code = to ?? stay.currency;
+  const convert = (amount: number) => (code === stay.currency ? amount : convertApprox(amount, stay.currency, code as Currency));
+  const quote = priceForStay(stay, period);
+  return { amount: roundEstimate(convert(withFee(quote.amount, stay.currency))), cap: roundEstimate(convert(withFee(quote.cap, stay.currency))), currency: code };
 }

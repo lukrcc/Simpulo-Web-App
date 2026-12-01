@@ -5,13 +5,15 @@ import { ChevronRight, LifeBuoy, MessageCircle, Search } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { usePageSlot, useRightSlot } from "@/lib/headerSlot";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { MasterDetail } from "@/components/layout/MasterDetail";
 import { Button } from "@/components/ui/ActionButton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Sheet } from "@/components/ui/Sheet";
-import { nameColorOf, OwnChatColorContext, useChatColor } from "@/lib/chatColors";
+import { useChatColor } from "@/lib/chatColors";
 import { Img } from "@/components/ui/Img";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { ThreadPanel } from "@/components/views/ThreadView";
@@ -34,6 +36,8 @@ interface ThreadRow {
   title: string;
   /** House chats: "Dec 2–16 · 2 of 4 in"; questions: "About {shortName}" – searchable too */
   subtitle?: string;
+  /** House chats: "Dec 2–16" – the strip's tooltip */
+  dates?: string;
   /** Questions: the other person, in a circle */
   avatar?: User;
   /** House chats: the cover in a rounded square; questions: the House's small badge on the face */
@@ -88,7 +92,7 @@ function InboxContent() {
     const over = stay.endDate !== "" && stay.endDate < today;
     const cover = housePhotos(stay, findUser(store, stay.hostId))[0];
     if (thread.type === "house") {
-      return [{ thread, title: stay.title, cover, subtitle: t("houseLine", { dates: f.shortRange(stay.startDate, stay.endDate), filled: crewInOf(store, stay), total: stay.spotsTotal }), past: over }];
+      return [{ thread, title: stay.title, cover, dates: f.shortRange(stay.startDate, stay.endDate), subtitle: t("houseLine", { dates: f.shortRange(stay.startDate, stay.endDate), filled: crewInOf(store, stay), total: stay.spotsTotal }), past: over }];
     }
     const other = findUser(store, thread.participantIds.find((id) => id !== me) ?? "");
     // Blocked: the chat is gone (crew chats stay – their messages collapse instead).
@@ -212,26 +216,38 @@ function InboxContent() {
 }
 
 /**
- * The chat strip on top (from 744px, CLAUDE.md "Messages – final"): it doesn't scroll – as many chats as fit the width (by their newest
- * activity; the open one always among them), then a circle "+{n}" that opens the search window (the full list, search, Past). People a round
- * face 40px with a fine 2px ring in their name colour; Houses a small upright House card (36 × 46, radius 10) with the Explore card's notch and
- * the host's face 14px in it; the open chat a grey capsule with its picture and full title. At its right end "···" (theme, search, …).
+ * The chat strip (CLAUDE.md "Chat-Leiste in der Kopfleiste"): from 1100px in the middle of the header bar (the page slot, like Explore's views),
+ * the open chat's "···" right before "Open a House" (the right slot); 744–1099px its own row as before. It doesn't scroll – as many chats as
+ * fit (by their newest activity; the open one always among them), then a circle "+{n}" that opens the search window. Every entry a circle
+ * 36px (the House's picture or the person's face – no badges, no rings), only the unread dot; the open chat a grey capsule with its circle
+ * (28px) and full title. Hover: the name (Houses with their dates).
  */
 function ChatStrip({ rows, activeId, label, onSearch }: { rows: ThreadRow[]; activeId: string | null; label: string; onSearch: () => void }) {
   const t = useTranslations("messages.inbox");
+  const wide = useMediaQuery(MEDIA.desktop);
+  const pageSlot = usePageSlot();
+  const rightSlot = useRightSlot();
+  const inBar = wide && pageSlot !== null && rightSlot !== null;
   const rowRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState(rows.length);
-  // Measure every entry once (an invisible copy) and fit as many as the row holds, keeping room for "+{n}".
+  // Measure every entry once (an invisible copy) and fit as many as the room holds, keeping room for "+{n}". In the bar the room is the
+  // window's middle: the row less twice the wider side (logo or the right group), so the strip stays exactly centred.
   useLayoutEffect(() => {
     const row = rowRef.current;
     const measure = measureRef.current;
     if (!row || !measure) return;
+    const bar = inBar ? row.closest<HTMLElement>("[data-header-row]") : null;
     const update = () => {
       const widths = [...measure.children].map((c) => (c as HTMLElement).offsetWidth);
       const gap = 8;
-      const plus = 40 + gap;
-      const room = row.clientWidth;
+      const plus = 36 + gap;
+      let room = row.clientWidth;
+      if (bar) {
+        const left = bar.querySelector<HTMLElement>("[data-header-left]")?.offsetWidth ?? 0;
+        const right = bar.querySelector<HTMLElement>("[data-header-right]")?.offsetWidth ?? 0;
+        room = bar.clientWidth - 2 * (Math.max(left, right) + 32);
+      }
       let used = 0;
       let k = 0;
       for (const w of widths) {
@@ -244,32 +260,45 @@ function ChatStrip({ rows, activeId, label, onSearch }: { rows: ThreadRow[]; act
     };
     update();
     const ro = new ResizeObserver(update);
-    ro.observe(row);
+    ro.observe(bar ?? row);
+    const right = bar?.querySelector("[data-header-right]");
+    if (right) ro.observe(right);
     return () => ro.disconnect();
-  }, [rows, activeId]);
+  }, [rows, activeId, inBar]);
   // The open chat always shows: when it would fall behind "+{n}", it takes the last visible place.
   const activeIndex = rows.findIndex((r) => r.thread.id === activeId);
   const shown = activeIndex >= fit && fit > 0 ? [...rows.slice(0, fit - 1), rows[activeIndex]] : rows.slice(0, fit);
   const hidden = rows.length - shown.length;
-  return (
-    <div data-chat-strip className="flex shrink-0 items-center gap-4 py-2 pl-(--page-margin) pr-(--page-margin)">
-      <div ref={rowRef} role="list" aria-label={label} className="relative flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
-        {shown.map((row) => (
-          <StripLink key={row.thread.id} row={row} active={row.thread.id === activeId} />
+  const strip = (
+    <div ref={rowRef} role="list" aria-label={label} data-chat-strip className={cn("relative flex items-center gap-2", inBar ? "shrink-0" : "min-w-0 flex-1 overflow-hidden")}>
+      {shown.map((row) => (
+        <StripLink key={row.thread.id} row={row} active={row.thread.id === activeId} />
+      ))}
+      {hidden > 0 && (
+        <button type="button" onClick={onSearch} aria-label={t("moreChats", { count: hidden })} data-tooltip={t("moreChats", { count: hidden })} className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-(--strip-active) text-small font-semibold text-ink transition-opacity hover:opacity-80">
+          +{hidden}
+        </button>
+      )}
+      {/* The measuring copy: every entry at its real width, invisible. */}
+      <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex gap-2">
+        {rows.map((row) => (
+          <StripLink key={row.thread.id} row={row} active={row.thread.id === activeId} measuring />
         ))}
-        {hidden > 0 && (
-          <button type="button" onClick={onSearch} aria-label={t("moreChats", { count: hidden })} data-tooltip={t("moreChats", { count: hidden })} className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-(--strip-active) text-small font-semibold text-ink transition-opacity hover:opacity-80">
-            +{hidden}
-          </button>
-        )}
-        {/* The measuring copy: every entry at its real width, invisible. */}
-        <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex gap-2">
-          {rows.map((row) => (
-            <StripLink key={row.thread.id} row={row} active={row.thread.id === activeId} measuring />
-          ))}
-        </div>
       </div>
-      {activeId && <ChatTools threadId={activeId} onSearch={onSearch} />}
+    </div>
+  );
+  const tools = activeId && <ChatTools threadId={activeId} onSearch={onSearch} />;
+  if (inBar)
+    return (
+      <>
+        {createPortal(strip, pageSlot)}
+        {tools && createPortal(tools, rightSlot)}
+      </>
+    );
+  return (
+    <div className="flex shrink-0 items-center gap-4 py-2 pl-(--page-margin) pr-(--page-margin)">
+      {strip}
+      {tools}
     </div>
   );
 }
@@ -279,21 +308,21 @@ function StripLink({ row, active, measuring = false }: { row: ThreadRow; active:
   const { unread } = useRowInfo(row.thread);
   // The chosen entry again: the House's overview (a House chat) or the person's profile (a question); Simpulo Support stays.
   const href = active && !row.support ? (row.thread.type === "house" ? `/houses/${row.thread.houseId}` : row.avatar ? profileHref(row.avatar.id) : `/messages?id=${row.thread.id}`) : `/messages?id=${row.thread.id}`;
-  const dot = unread && <span role="img" aria-label={t("unread")} className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-(--brand-action) ring-2 ring-(--chat-tint-bg,var(--bg))" />;
-  const picture = <StripPicture row={row} />;
-  const activeClass = "flex h-12 items-center gap-2.5 rounded-full bg-(--strip-active) pl-1.5 pr-5 outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-(--focus-ring)";
-  const plainClass = "relative flex h-12 items-center justify-center outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-(--focus-ring)";
+  const dot = unread && <span role="img" aria-label={t("unread")} className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-(--brand-action) ring-2 ring-(--page-ground,var(--bg))" />;
+  const tip = row.dates ? `${row.title} · ${row.dates}` : row.title;
+  const activeClass = "flex h-9 items-center gap-2 rounded-full bg-(--strip-active) pl-1 pr-4 outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-(--focus-ring)";
+  const plainClass = "relative flex size-9 items-center justify-center rounded-full outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-(--focus-ring)";
   const content = active ? (
     <>
       <span className="relative flex shrink-0">
-        {picture}
+        <StripPicture row={row} size={28} />
         {dot}
       </span>
-      <span className="whitespace-nowrap text-body font-medium text-ink">{row.title}</span>
+      <span className="whitespace-nowrap text-nav text-ink">{row.title}</span>
     </>
   ) : (
     <>
-      {picture}
+      <StripPicture row={row} size={36} />
       {dot}
     </>
   );
@@ -301,11 +330,11 @@ function StripLink({ row, active, measuring = false }: { row: ThreadRow; active:
   return (
     <span role="listitem" className="shrink-0">
       {active ? (
-        <Link href={href} scroll={false} draggable={false} aria-current="page" data-active className={activeClass}>
+        <Link href={href} scroll={false} draggable={false} aria-current="page" data-active data-tooltip={tip} className={activeClass}>
           {content}
         </Link>
       ) : (
-        <Link href={href} scroll={false} draggable={false} aria-label={row.title} data-tooltip={row.title} className={plainClass}>
+        <Link href={href} scroll={false} draggable={false} aria-label={tip} data-tooltip={tip} className={plainClass}>
           {content}
         </Link>
       )}
@@ -313,33 +342,17 @@ function StripLink({ row, active, measuring = false }: { row: ThreadRow; active:
   );
 }
 
-/**
- * The strip's pictures (CLAUDE.md "Messages – final"): a person round 40px with a fine 2px ring in their name colour (no House badge); a House
- * as a small upright card (36 × 46, radius 10) with the Explore card's notch top left and the host's face 14px in it; Simpulo Support its mark.
- */
-function StripPicture({ row }: { row: ThreadRow }) {
-  const store = useStore();
-  const own = useContext(OwnChatColorContext);
-  if (row.support || (!row.avatar && !row.cover)) return <RowPicture row={row} size={40} />;
-  if (row.avatar)
+/** The strip's pictures: every entry a plain circle – the House's picture, the person's face, Simpulo Support's mark. No badges, no rings. */
+function StripPicture({ row, size }: { row: ThreadRow; size: 28 | 36 }) {
+  const box = size === 28 ? "size-7" : "size-9";
+  if (row.support)
     return (
-      <span className="block rounded-full" style={{ boxShadow: `0 0 0 2px ${nameColorOf(row.avatar.id, own)}` }}>
-        <PersonPhoto src={row.avatar.photos[0]} alt={row.avatar.name} size={40} className="size-10" />
+      <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-ink text-(--text-inverse)", box)}>
+        <LifeBuoy className={size === 28 ? "size-3.5" : "size-4"} aria-hidden />
       </span>
     );
-  const stay = store.stays.find((s) => s.id === row.thread.houseId);
-  const host = stay ? findUser(store, stay.hostId) : undefined;
-  return (
-    <span data-mini-house className="relative block h-[46px] w-9 shrink-0">
-      <span className="absolute inset-0 overflow-hidden rounded-[10px] bg-line">{row.cover && <Img src={row.cover} alt="" fill sizes="36px" className="object-cover" />}</span>
-      {/* The notch: a small corner in the strip's own ground with the host's face – the Explore card's tab, in miniature. */}
-      {host && (
-        <span className="absolute left-0 top-0 flex rounded-br-[8px] bg-(--chat-tint-bg,var(--bg)) pb-[3px] pr-[3px]">
-          <PersonPhoto src={host.photos[0]} alt="" size={14} className="size-3.5" />
-        </span>
-      )}
-    </span>
-  );
+  if (row.avatar) return <PersonPhoto src={row.avatar.photos[0]} alt="" size={size} className={box} />;
+  return <span className={cn("relative block shrink-0 overflow-hidden rounded-full bg-line", box)}>{row.cover && <Img src={row.cover} alt="" fill sizes={`${size}px`} className="object-cover" />}</span>;
 }
 
 /** A row's last message as a preview line, its time (today) or day, and whether it's unread – shared by the full list and the narrow rail. */

@@ -33,6 +33,8 @@ const en = {
       "welcome": "Complete your profile",
       "host": "Host a House",
       "claim": "Claim your House",
+      "founding": "Open your House",
+      "quick": "Quick House form",
       "adminGrowth": "Growth",
       "adminHouses": "Prepared Houses",
       "adminNewHouse": "Prepare a House",
@@ -252,6 +254,7 @@ const en = {
         "justOpened": "Just opened · {count, plural, one {# spot} other {# spots}}",
         "partial": "{filled} of {total} in",
         "left": "{count, plural, one {# spot left} other {# spots left}}",
+        "roomFrom": "{count, plural, one {# room} other {# rooms}} from {date}",
         "complete": "Crew complete"
       },
       "rows": {
@@ -1244,6 +1247,73 @@ const en = {
     }
   },
   "house": {
+    "rooms": {
+      "title": "Rooms",
+      "intro": "People come and go – each room has its own dates. A free window can be yours, for at least {days} days.",
+      "free": "Free",
+      "pick": "Request this room from {from} to {to}",
+      "someone": "Someone",
+      "requested": "requested",
+      "period": "Your dates",
+      "from": "Arrive",
+      "to": "Leave",
+      "room": "Room",
+      "periodPrice": "est. {price} for {days, plural, one {# day} other {# days}} · never more than {cap}",
+      "problems": {
+        "outside": "Pick dates inside the House's time.",
+        "tooShort": "Stay at least {days} days.",
+        "taken": "That room isn't free on these dates – pick a free window.",
+        "overlap": "Overlap at least {days} days with {people} others in the House."
+      }
+    },
+    "rounds": {
+      "startCheck": {
+        "title": "Start or cancel?",
+        "text": "{count, plural, one {Only # room is} other {Only # rooms are}} confirmed for {date} – this House needs {min} to start.",
+        "gap": "If you start anyway, you cover what's empty: about {amount}.",
+        "anyway": "Start anyway (you cover the gap)",
+        "cancel": "Cancel and refund everyone"
+      },
+      "handover": {
+        "title": "Keep the House going?",
+        "text": "Your time here ends soon. Choose what happens to the place next.",
+        "ways": { "extend": "Extend myself", "pass": "Pass the keys", "end": "End" },
+        "hint": {
+          "extend": "You host the next round at the same place.",
+          "pass": "Pick someone from the crew. They're asked to become the next host.",
+          "end": "The House ends on its last day. Nothing else changes."
+        },
+        "confirm": "Confirm",
+        "asked": "{name} is asked to become the next host"
+      },
+      "next": {
+        "title": "Become the next host",
+        "text": "The next round starts the day this one ends – no gap.",
+        "askedText": "{name} wants to pass you the keys. The next round starts the day this one ends.",
+        "landlord": "The landlord agreed to extend",
+        "until": "Until",
+        "rent": "Rent per month ({currency})",
+        "staying": "Who stays on",
+        "stayingHint": "They keep their room. Free rooms show on Explore right away.",
+        "accept": "Become the host",
+        "decline": "Not this time",
+        "open": "Open the next round",
+        "opened": "The next round is open"
+      },
+      "coHost": "Co-host",
+      "makeCoHost": "Make co-host",
+      "removeCoHost": "Remove as co-host",
+      "coHostNote": "On site, welcomes new people. Payments stay with you.",
+      "place": {
+        "title": "This place",
+        "intro": "{count, plural, one {# round} other {# rounds}} here so far.",
+        "round": "Hosted by {name} · {month}",
+        "people": "{count, plural, one {# person} other {# people}}",
+        "now": "This round",
+        "moments": "{count, plural, one {# moment} other {# moments}} collected",
+        "momentsSeen": "Moments from your rounds here"
+      }
+    },
     "arc": {
       "sender": "Simpulo",
       "label": "Arc",
@@ -2161,6 +2231,7 @@ const en = {
     "notePlaceholder": "Anything {name} should know, or a question?"
   },
   "create": {
+    "builtFor": "House built for {name} – copy the claim link in Admin › Launch",
     "title": {
       "create": "Open a House",
       "edit": "Edit House"
@@ -2911,7 +2982,10 @@ const en = {
           "overlap": "{count, plural, one {Pick one} other {Sort # overlaps}}",
           "verify": "Verify your ID",
           "profile": "Finish profile",
-          "fill": "{count, plural, one {Fill # spot} other {Fill # spots}}"
+          "fill": "{count, plural, one {Fill # spot} other {Fill # spots}}",
+          "startCheck": "Start or cancel",
+          "handover": "Keep it going?",
+          "nextHost": "Next host?"
         },
         "whatsNew": "What's new",
         "what": {
@@ -2948,7 +3022,10 @@ const en = {
           "overlap": "{count, plural, one {Pick one} other {Sort # overlaps}}",
           "verify": "Verify your ID",
           "profile": "Complete your profile",
-          "fill": "{count, plural, one {Fill # spot} other {Fill # spots}}"
+          "fill": "{count, plural, one {Fill # spot} other {Fill # spots}}",
+          "startCheck": "Too few rooms to start",
+          "handover": "Keep the House going?",
+          "nextHost": "Become the next host"
         },
         "payoutsTitle": "Payouts",
         "receivedYear": "received this year",
@@ -5258,13 +5335,45 @@ const en = {
       "saveDraft": "Save draft",
       "savedToast": "Draft saved"
     },
+    "foundingInvite": {
+      "eyebrow": "Founding Host invite",
+      "title": "Open your House, {name}",
+      "intro": "You're one of the first 100 hosts on Simpulo. Open your House now – it takes about three minutes – and you're a Founding Host.",
+      "points": ["12 months without a host fee", "The Founding Host badge on your profile and House", "A direct line to us"],
+      "open": "Open your House",
+      "invalidTitle": "This invite link doesn't work",
+      "invalidText": "It may be mistyped. Write to us and we'll send you a new one.",
+      "contact": "Contact us"
+    },
+    "quickForm": {
+      "eyebrow": "Quick House form",
+      "title": "Five questions, and we build your House",
+      "intro": "Answer what you know – we set up your House and send you a link to claim it.",
+      "theme": "What's your House about?",
+      "themePlaceholder": "e.g. surf, founders, yoga",
+      "place": "Where?",
+      "placePlaceholder": "City or region",
+      "when": "When?",
+      "whenPlaceholder": "e.g. March 2027",
+      "people": "How many people, including you?",
+      "photos": "Photos of the place",
+      "photosCount": "{count, plural, =0 {No photos chosen} one {# photo chosen} other {# photos chosen}}",
+      "instagram": "…or an Instagram link",
+      "instagramPlaceholder": "https://instagram.com/…",
+      "send": "Send",
+      "sentTitle": "Thanks – we're on it",
+      "sentText": "We'll build your House and send you a link to claim it.",
+      "invalidTitle": "This link doesn't work",
+      "invalidText": "Write to us and we'll send you a new one.",
+      "contact": "Contact us"
+    },
     "claim": {
       "eyebrow": "Prepared for {name}",
-      "title": "This is yours – claim it",
-      "intro": "We turned your post into a House on Simpulo. Claim it, make it yours, then publish it to your people.",
+      "title": "Your House is ready",
+      "intro": "We set up a House for you on Simpulo. Claim it, make it yours, then open it to your people.",
       "preparedFrom": "Prepared from your post",
       "viewPost": "View the original post",
-      "claim": "This is yours – claim it",
+      "claim": "Claim your House",
       "loginContext": "Log in to claim your House",
       "claimedToast": "It's yours – check the details, then publish",
       "steps": [
@@ -5288,6 +5397,8 @@ const en = {
       "mineTitle": "You claimed this House",
       "mineText": "It's a draft until you publish it.",
       "openDraft": "Open your draft",
+      "expiredTitle": "This claim link has run out",
+      "expiredText": "Claim links work for {days} days. Write to us and we'll send you a new one.",
       "explore": "Explore Houses"
     },
     "host": {

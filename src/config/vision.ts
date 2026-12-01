@@ -736,6 +736,7 @@ export const VISION_VIEWS = [
   { key: "continuum", label: "Kontinuum" },
   { key: "market", label: "Markt" },
   { key: "segments", label: "Zielgruppen" },
+  { key: "fundament", label: "Fundament" },
   { key: "roadmap", label: "Roadmap" },
   { key: "location", label: "Standort" },
 ] as const;

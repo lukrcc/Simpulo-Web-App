@@ -223,7 +223,7 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
             e.preventDefault();
             send();
           }}
-          className="composer-field glass-float flex min-h-12 min-w-0 flex-1 items-end rounded-[24px] py-1 pl-4 pr-3 transition-shadow focus-within:shadow-[0_0_0_1.5px_var(--text)]"
+          className="composer-field flex min-h-12 bg-(--composer-fill) min-w-0 flex-1 items-end rounded-[24px] py-1 pl-4 pr-3 transition-shadow focus-within:shadow-[0_0_0_1.5px_var(--text)]"
         >
           <textarea
             ref={textareaRef}
@@ -244,7 +244,7 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
           onClick={send}
           disabled={!canSend}
           aria-label={t("send")}
-          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-(--send-bg) text-on-signal transition-[background-color,color,transform] duration-200 hover:opacity-90 active:scale-95 disabled:pointer-events-none disabled:bg-(--fill) disabled:text-muted"
+          className="composer-btn flex size-12 shrink-0 items-center justify-center rounded-full transition-transform duration-200 hover:opacity-90 active:scale-95 disabled:pointer-events-none"
         >
           <ArrowUp className="size-5" strokeWidth={2.25} />
         </button>
@@ -282,7 +282,7 @@ function PlusMenu({ onFiles, onEmoji, cards = [], onCard }: { onFiles: () => voi
         onClick={() => setOpen((o) => (o ? null : "menu"))}
         aria-label={t("addMore")}
         aria-expanded={open !== null}
-        className={cn("glass-float flex size-12 items-center justify-center rounded-full text-ink transition-transform hover:opacity-80 active:scale-95", open && "opacity-80")}
+        className={cn("composer-btn flex size-12 items-center justify-center rounded-full transition-transform hover:opacity-80 active:scale-95", open && "opacity-80")}
       >
         <Plus className={cn("size-5 transition-transform duration-150", open && "rotate-45")} aria-hidden />
       </button>

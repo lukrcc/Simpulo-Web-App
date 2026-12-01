@@ -110,6 +110,8 @@ export function TopicCards({ page, pool }: { page: TopicPage; /** The page's num
   const list = ADMIN_TOPICS[page];
   // The cards' contents from their config (config/admin/cards/<page>.ts): main number, sub numbers, target – a key the pool lacks is left out.
   const cards = ADMIN_CARDS[page].flatMap((c): TopicCardSpec[] => {
+    // A topic without a card of its own (CardDef.hideCard) stands only in the topic row.
+    if (c.hideCard) return [];
     const main = pool[c.main];
     if (!main) return [];
     const subs = (c.subs ?? []).map((k) => pool[k]).filter((x): x is NumberEntry => Boolean(x)).map((x) => ({ label: x.label, value: x.value, oneLine: x.oneLine }));

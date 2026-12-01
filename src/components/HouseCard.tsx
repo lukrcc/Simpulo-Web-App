@@ -1,5 +1,6 @@
 "use client";
 
+import { useRoomHint } from "@/lib/houses/useRooms";
 import { hostLivesHere } from "@/lib/ownPlaces";
 import { DEPTH_CAPSULE, depthOf } from "@/config/depth";
 import { usePeopleSignal, useYourPeople } from "@/lib/useYourPeople";
@@ -460,7 +461,10 @@ function CompactCrew({ stay, crew, urgent }: { stay: Stay; crew: User[]; /** fal
   const open = openSpots(stay);
   // One hint, not two (CLAUDE.md "Explore – breite Karte nur für echten letzten Platz"): a last spot shows "Last spot" on the photo and the
   // usual "3 of 4 in" here; two spots left say so ("2 spots left") – both in the line's normal colour, never orange.
-  const text = filled >= stay.spotsTotal ? t("complete") : open === 2 && urgent && filled > 1 ? t("left", { count: open }) : filled <= 1 ? t("justOpened", { count: open }) : t("partial", { filled, total: stay.spotsTotal });
+  // The flowing House (CLAUDE.md "Fließendes House"): no whole room from the start, but a room later – "1 room from Feb 10".
+  const roomHint = useRoomHint(stay);
+  const f = useFormat();
+  const text = roomHint ? t("roomFrom", { count: roomHint.count, date: f.day(roomHint.from) }) : filled >= stay.spotsTotal ? t("complete") : open === 2 && urgent && filled > 1 ? t("left", { count: open }) : filled <= 1 ? t("justOpened", { count: open }) : t("partial", { filled, total: stay.spotsTotal });
   return (
     <span className="flex min-w-0 items-center gap-2">
       <CrewFaces stay={stay} crew={crew} />

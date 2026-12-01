@@ -1,7 +1,7 @@
 // Mock growth data: where the seeded requests came from, a plausible analytics history for /admin/growth, and two
 // Houses prepared for creators who haven't claimed them yet (/claim/demo-run-club, /claim/demo-sound-bath).
 // Deterministic – the same ids always get the same channel – so server and client agree and reloads look the same.
-import type { GrowthEvent, ShareChannel } from "./growth";
+import type { GrowthEvent, ShareChannel, VisitPlatform } from "./growth";
 import type { Attribution, JoinRequest, Payment, Stay } from "./mock";
 
 /** Seeded traffic mix; undefined = came direct (no tags). */
@@ -51,6 +51,29 @@ const DEMO_CHANNELS: ReadonlyArray<{ source: ShareChannel | "google" | "youtube"
   { source: "twitch", share: 0.04, ask: 0.09, pay: 0.4 },
 ];
 
+/**
+ * The demo's platforms (Wachstum › Plattformen): share of the visits, push allowed – no native iOS app yet. Android web visitors ask less
+ * often (a request's platform is drawn with ANDROID_WEB_ASK for Android web; a payment keeps its request's), so its funnel drops more – the signal the Android-app card watches.
+ */
+const DEMO_PLATFORMS: ReadonlyArray<{ platform: VisitPlatform; share: number; push: number }> = [
+  { platform: "iosWeb", share: 0.47, push: 0 },
+  { platform: "androidWeb", share: 0.23, push: 0.12 },
+  { platform: "androidInstalled", share: 0.06, push: 0.6 },
+  { platform: "desktopWeb", share: 0.24, push: 0.08 },
+];
+/** Android web visitors ask this much as often as the others (a request's platform is drawn with this weight). */
+const ANDROID_WEB_ASK = 0.6;
+function platformOf(h: number, asking = false): { platform: VisitPlatform; installed: boolean; push: boolean } {
+  const weights = DEMO_PLATFORMS.map((x) => x.share * (asking && x.platform === "androidWeb" ? ANDROID_WEB_ASK : 1));
+  const sum = weights.reduce((a, b) => a + b, 0);
+  let pick = (((h >>> 7) % 1000) / 1000) * sum;
+  const p = DEMO_PLATFORMS.find((_, i) => (pick -= weights[i]) < 0) ?? DEMO_PLATFORMS[0];
+  return { platform: p.platform, installed: p.platform === "androidInstalled", push: ((h >>> 11) % 100) / 100 < p.push };
+}
+/** Of the iOS web visits, one in six sees the install hint; one in four of those takes it. */
+const IOS_HINT_EVERY = 6;
+const IOS_HINT_TAKEN_EVERY = 4;
+
 /** The demo's traffic runs from here and grows ~3.5 % a month (visits a day at the start); the end leaves room for the dev clock. */
 const DEMO_FROM = "2025-01-01";
 const DEMO_TO = "2027-06-30";
@@ -78,7 +101,7 @@ export function mockGrowthEvents({ stays }: { stays: Stay[]; joinRequests: JoinR
   const credit: Record<Stage, number[]> = { visits: DEMO_CHANNELS.map(() => 0), requests: DEMO_CHANNELS.map(() => 0), paid: DEMO_CHANNELS.map(() => 0) };
   // Each request comes from an earlier visit of its channel, each payment from an earlier request (same House and ref) – so per House and per
   // referrer, too, paid ≤ requests ≤ visits.
-  const pool: Record<"visits" | "requests", Array<Array<{ houseId: string; refUserId?: string; at: number }>>> = { visits: DEMO_CHANNELS.map(() => []), requests: DEMO_CHANNELS.map(() => []) };
+  const pool: Record<"visits" | "requests", Array<Array<{ houseId: string; refUserId?: string; at: number; device: { platform: VisitPlatform; installed: boolean; push: boolean } }>>> = { visits: DEMO_CHANNELS.map(() => []), requests: DEMO_CHANNELS.map(() => []) };
   let n = 0;
   const from = Date.parse(`${DEMO_FROM}T00:00:00Z`);
   const to = Date.parse(`${DEMO_TO}T00:00:00Z`);
@@ -114,7 +137,7 @@ export function mockGrowthEvents({ stays }: { stays: Stay[]; joinRequests: JoinR
         const prior = before && recent.length > 0 ? before.splice(recent[Math.max(0, recent.length - 1 - (h % Math.min(recent.length, 3)))], 1)[0] : undefined;
         const stay = weighted[h % weighted.length];
         const at = prior ? prior.at + (1 + (h % 4)) * 30 * 60 * 1000 : t + (1 + ((h >>> 4) % 22)) * 60 * 60 * 1000;
-        const origin = prior ? { ...prior, at } : { houseId: stay.id, at, ...(c.source !== undefined && h % 3 !== 0 && { refUserId: stay.hostId }) };
+        const origin = prior ? { ...prior, at, ...(stage === "requests" && { device: platformOf(h, true) }) } : { houseId: stay.id, at, device: platformOf(h), ...(c.source !== undefined && h % 3 !== 0 && { refUserId: stay.hostId }) };
         if (stage !== "paid") {
           const mine = pool[stage][ci];
           mine.push(origin);
@@ -127,10 +150,16 @@ export function mockGrowthEvents({ stays }: { stays: Stay[]; joinRequests: JoinR
           houseId: origin.houseId,
           ...(c.source && { utmSource: c.source }),
           ...(origin.refUserId && { refUserId: origin.refUserId }),
+          ...origin.device,
           // Simpulo's part of a paid share: the guest fee, here 26–47 €.
           ...(stage === "paid" && { revenue: 26 + (h % 22), currency: "EUR" }),
           seed: true,
         });
+        if (stage === "visits" && origin.device.platform === "iosWeb" && h % IOS_HINT_EVERY === 0) {
+          const hint = { at: new Date(at + 5 * 60 * 1000).toISOString(), ...origin.device, seed: true as const };
+          events.push({ id: `${id}-hint`, name: "install_hint_shown", ...hint });
+          if ((h >>> 3) % IOS_HINT_TAKEN_EVERY === 0) events.push({ id: `${id}-hint-ok`, name: "install_hint_accepted", ...hint });
+        }
       }
     }
   }

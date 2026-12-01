@@ -121,6 +121,8 @@ export interface User extends Attribution {
   hostTier?: HostTier;
   /** Followers across their social links (mock values; later from the platforms' APIs) – admin only */
   audienceSize?: number;
+  /** Admin only: the target group (config/audiences.ts id) – mock distribution now, captured later */
+  audience?: string;
   /** Private or business host (Settings › Payments & payouts) – none: not asked yet, counts as private */
   hostBusiness?: HostBusiness;
 }
@@ -414,6 +416,23 @@ export interface Stay {
   lat: number;
   lng: number;
   mapPreviewUrl: string;    // static map placeholder
+  /** The flowing House (lib/houses/rules.ts): rooms with their own stays; unset = read from the crew (one room per spot, everyone the whole time) */
+  rooms?: import("./houses/rules").Room[];
+  // A House is a ROUND of a place (CLAUDE.md "Ort → Runde → Zimmer → Aufenthalt", lib/houses/rounds.ts): its own fixed time and host.
+  /** Someone of the crew the host named (Manage › Crew): on site, welcomes the new ones – the payments stay with the host */
+  coHostId?: string;
+  /** The rent of the whole place per month, in `currency` – the base of the round's price (lib/houses/pricing.ts); unset = derived */
+  rentPerMonth?: number;
+  /** The most a person pays per month (pro rata by days) – above it the host carries the gap; unset = derived */
+  priceCapPerPersonMonth?: number;
+  /** Confirmed rooms needed to start; unset = HOUSE_RULES.minRoomsToStart */
+  minRoomsToStart?: number;
+  /** The host's answer to the start check (too few rooms a week before): start anyway (they cover the gap) – cancelling closes the round */
+  startDecision?: 'anyway';
+  /** "Keep the House going?" (lib/houses/rounds.ts): the host's way – and with "pass", who's asked, their answer and the next round */
+  handover?: { decision: 'extend' | 'pass' | 'end'; toId?: string; askedAt?: string; declinedAt?: string; acceptedAt?: string; nextRoundId?: string };
+  /** The round before this one at the same place (a handover or an extension) */
+  previousRoundId?: string;
   startDate: string;        // ISO
   endDate: string;
   spotsTotal: number;
@@ -576,6 +595,10 @@ export interface StayClaim {
   createdAt: string;
   claimedAt?: string;
   claimedBy?: string;
+  /** Admin › Launch › Onboarding: the Akquise contact it was built for (path B/C) */
+  contactId?: string;
+  /** One use, CLAIM_LINK_DAYS (14) days from createdAt; unset = no limit (older prepared Houses) */
+  expiresAt?: string;
 }
 
 export type PaymentRecordStatus = 'pending' | 'paid' | 'refunded';
@@ -663,6 +686,10 @@ export interface JoinRequest extends Attribution {
    * guest still sees their House area with its own note in "Me" – and a line in Messages (the direct chat with the host).
    */
   endedReason?: "removed" | "paymentLapsed" | "moderation";
+  /** The flowing House (lib/houses/rules.ts): the room asked for and its own dates (arrival, departure); unset = the whole House, any room */
+  roomId?: string;
+  from?: string;
+  to?: string;
   /** Removed by the host: the reason they gave (optional) – the guest sees it in the notification and the Me tab */
   endedNote?: string;
   endedAt?: string;
@@ -1158,6 +1185,8 @@ const coreStays: Stay[] = [
   {
     id: 's5', slug: 'mountain-coliving-chiang-mai', title: 'Mountain Coliving Chiang Mai', hostId: 'u5', vibe: 'remote-work', language: 'en',
     city: 'Chiang Mai', region: 'Thailand', location: { city: 'Chiang Mai', country: 'Thailand' }, lat: 18.79, lng: 98.98, mapPreviewUrl: map('chiangmai'),
+    // The flowing House (lib/houses/rules.ts): rooms with staggered stays.
+    rooms: [{ id: 's5-r1', label: 'Room 1', type: 'private', stays: [{ personId: 'u5', from: '2027-01-05', to: '2027-03-05', status: 'confirmed' }] }, { id: 's5-r2', label: 'Room 2', type: 'private', stays: [{ personId: 'u12', from: '2027-01-05', to: '2027-02-05', status: 'confirmed' }] }, { id: 's5-r3', label: 'Room 3', type: 'private', stays: [{ personId: 'u14', from: '2027-01-05', to: '2027-03-05', status: 'confirmed' }] }, { id: 's5-r4', label: 'Room 4', type: 'private', stays: [{ personId: 'u18', from: '2027-01-20', to: '2027-03-05', status: 'confirmed' }] }, { id: 's5-r5', label: 'Room 5', type: 'private', stays: [{ personId: 'u21', from: '2027-02-05', to: '2027-03-05', status: 'confirmed' }] }, { id: 's5-r6', label: 'Room 6', type: 'private', stays: [{ personId: 'u9', from: '2027-01-05', to: '2027-02-10', status: 'confirmed' }] }], 
     startDate: '2027-01-05', endDate: '2027-03-05', spotsTotal: 6, spotsFilled: 2,
     budgetPerPerson: { min: 350, max: 450 }, currency: 'EUR', accommodationStatus: 'open',
     description: 'Two months in a house near Doi Suthep. Cheap, quiet, fast wifi, weekend hikes.',
@@ -1496,6 +1525,8 @@ const coreStays: Stay[] = [
     hostNote: 'Every session filmed, one fix at a time', acceptingRequests: true, status: 'published', featured: false, createdAt: '2026-10-19T14:00:00Z' },
   { id: 's32', slug: 'dive-house-gili-air', title: 'Dive House Gili Air', hostId: 'u27', vibe: 'holiday', language: 'en',
     city: 'Gili Air', region: 'Lombok, Indonesia', location: { city: 'Gili Air', country: 'Indonesia' }, lat: -8.358, lng: 116.081, mapPreviewUrl: map('gili-air'),
+    // The flowing House (lib/houses/rules.ts): rooms with staggered stays.
+    rooms: [{ id: 's32-r1', label: 'Room 1', type: 'private', stays: [{ personId: 'u27', from: '2027-03-01', to: '2027-04-12', status: 'confirmed' }] }, { id: 's32-r2', label: 'Room 2', type: 'private', stays: [{ personId: 'u3', from: '2027-03-01', to: '2027-04-12', status: 'confirmed' }] }, { id: 's32-r3', label: 'Room 3', type: 'private', stays: [{ personId: 'u8', from: '2027-03-01', to: '2027-03-29', status: 'confirmed' }] }, { id: 's32-r4', label: 'Room 4', type: 'private', stays: [{ personId: 'u16', from: '2027-03-01', to: '2027-04-12', status: 'confirmed' }] }, { id: 's32-r5', label: 'Room 5', type: 'private', stays: [{ personId: 'u22', from: '2027-03-15', to: '2027-04-12', status: 'confirmed' }] }, { id: 's32-r6', label: 'Room 6', type: 'private', stays: [{ personId: 'u25', from: '2027-03-01', to: '2027-03-22', status: 'confirmed' }] }], 
     startDate: '2027-03-01', endDate: '2027-04-12', spotsTotal: 6, spotsFilled: 4,
     pricePerPerson: 690, currency: 'EUR', accommodationStatus: 'locked',
     accommodationLink: 'https://www.booking.com/example-gili-air-bungalows',
@@ -1575,6 +1606,8 @@ const coreStays: Stay[] = [
     hostNote: 'Peak aurora weeks, rorbu booked', acceptingRequests: true, status: 'published', featured: false, createdAt: '2026-10-01T10:00:00Z' },
   { id: 's39', slug: 'med-students-elective-house-cape-town', title: 'Med Students Elective House Cape Town', hostId: 'u34', vibe: 'social', language: 'en',
     city: 'Observatory', region: 'Western Cape, South Africa', location: { city: 'Cape Town', country: 'South Africa', area: 'Observatory' }, lat: -33.938, lng: 18.47, mapPreviewUrl: map('observatory'),
+    // The flowing House (lib/houses/rules.ts): rooms with staggered stays.
+    rooms: [{ id: 's39-r1', label: 'Room 1', type: 'private', stays: [{ personId: 'u34', from: '2027-01-11', to: '2027-03-05', status: 'confirmed' }] }, { id: 's39-r2', label: 'Room 2', type: 'private', stays: [{ personId: 'u11', from: '2027-01-11', to: '2027-02-08', status: 'confirmed' }] }, { id: 's39-r3', label: 'Room 3', type: 'private', stays: [{ personId: 'u13', from: '2027-01-11', to: '2027-03-05', status: 'confirmed' }] }, { id: 's39-r4', label: 'Room 4', type: 'private', stays: [{ personId: 'u19', from: '2027-01-25', to: '2027-03-05', status: 'confirmed' }] }, { id: 's39-r5', label: 'Room 5', type: 'private', stays: [{ personId: 'u23', from: '2027-01-11', to: '2027-02-01', status: 'confirmed' }, { personId: 'u26', from: '2027-02-01', to: '2027-03-05', status: 'confirmed' }] }, { id: 's39-r6', label: 'Room 6', type: 'private', stays: [] }], 
     startDate: '2027-01-11', endDate: '2027-03-05', spotsTotal: 6, spotsFilled: 2,
     budgetPerPerson: { min: 500, max: 650 }, currency: 'EUR', accommodationStatus: 'open',
     description: 'A house in Observatory, ten minutes from Groote Schuur, for medical and nursing students on their clinical electives.',
@@ -1641,6 +1674,8 @@ const coreStays: Stay[] = [
     hostNote: 'Weekend 1 – real beds, 20 min to Boom', acceptingRequests: true, status: 'published', featured: false, createdAt: '2026-10-21T19:00:00Z' },
   { id: 's45', slug: 'ski-season-house-chamonix', title: 'Ski Season House Chamonix', hostId: 'u40', vibe: 'holiday', language: 'en',
     city: 'Chamonix', region: 'Haute-Savoie, France', location: { city: 'Chamonix', country: 'France' }, lat: 45.924, lng: 6.869, mapPreviewUrl: map('chamonix'),
+    // The flowing House (lib/houses/rules.ts): rooms with staggered stays.
+    rooms: [{ id: 's45-r1', label: 'Room 1', type: 'private', stays: [{ personId: 'u40', from: '2027-01-04', to: '2027-03-29', status: 'confirmed' }] }, { id: 's45-r2', label: 'Room 2', type: 'private', stays: [{ personId: 'u6', from: '2027-01-04', to: '2027-02-15', status: 'confirmed' }] }, { id: 's45-r3', label: 'Room 3', type: 'private', stays: [{ personId: 'u7', from: '2027-01-04', to: '2027-03-29', status: 'confirmed' }] }, { id: 's45-r4', label: 'Room 4', type: 'private', stays: [{ personId: 'u15', from: '2027-02-01', to: '2027-03-29', status: 'confirmed' }] }, { id: 's45-r5', label: 'Room 5', type: 'private', stays: [{ personId: 'u24', from: '2027-01-04', to: '2027-02-28', status: 'confirmed' }] }], 
     startDate: '2027-01-04', endDate: '2027-03-29', spotsTotal: 5, spotsFilled: 2,
     pricePerPerson: 2100, currency: 'EUR', accommodationStatus: 'locked',
     accommodationLink: 'https://www.airbnb.com/rooms/example-chamonix-chalet',
@@ -1848,6 +1883,33 @@ function inLocalCurrency(stay: Stay): Stay {
 // Every mock House gets its short name ("IRL Bangkok", "Fitness Canggu"), from shortNameOf's rules.
 // A variable price's cap (priceCap): the top of the host's budget – what a guest pays at the smallest crew the host would go with.
 const withPriceCap = (stay: Stay): Stay => (stay.accommodationStatus !== 'locked' && stay.budgetPerPerson && stay.priceCap === undefined ? { ...stay, priceCap: stay.budgetPerPerson.max } : stay);
+/*
+ * Place → Round (CLAUDE.md "Ort → Runde → Zimmer → Aufenthalt"): the Chiang Mai house lives over three rounds at one place (lib/mock-places.ts
+ * "pl-chiangmai") – u9 hosted the first two, then passed the keys to u5, who hosts the third (s5); s5 needs 5 rooms to start (the start check). Staggered stays, one room
+ * empty for a while in the running round.
+ */
+{
+  const base = coreStays.find((s) => s.id === 's5')!;
+  const room = (id: string, label: string, ...stays: [string, string, string][]) => ({ id, label, type: 'private' as const, stays: stays.map(([personId, from, to]) => ({ personId, from, to, status: 'confirmed' as const })) });
+  const round = (id: string, from: string, to: string, extra: Partial<Stay>): Stay => ({
+    ...base, id, slug: `mountain-coliving-chiang-mai-${id}`, hostId: 'u9', startDate: from, endDate: to, spotsTotal: 6, spotsFilled: 1, acceptingRequests: false, ...extra,
+  });
+  coreStays.push(
+    round('s5a', '2026-07-05', '2026-09-05', {
+      status: 'completed', createdAt: '2026-06-01T07:00:00Z',
+      rooms: [room('s5a-r1', 'Room 1', ['u9', '2026-07-05', '2026-09-05']), room('s5a-r2', 'Room 2', ['u11', '2026-07-05', '2026-08-10']), room('s5a-r3', 'Room 3', ['u13', '2026-07-05', '2026-09-05']), room('s5a-r4', 'Room 4', ['u15', '2026-07-20', '2026-09-05']), room('s5a-r5', 'Room 5'), room('s5a-r6', 'Room 6', ['u17', '2026-08-01', '2026-09-05'])],
+      handover: { decision: 'extend', acceptedAt: '2026-08-10T09:00:00Z', nextRoundId: 's5b' },
+    }),
+    round('s5b', '2026-09-05', '2027-01-05', {
+      status: 'published', acceptingRequests: true, previousRoundId: 's5a', coHostId: 'u5', createdAt: '2026-08-10T09:00:00Z',
+      rooms: [room('s5b-r1', 'Room 1', ['u9', '2026-09-05', '2027-01-05']), room('s5b-r2', 'Room 2', ['u5', '2026-09-20', '2027-01-05']), room('s5b-r3', 'Room 3', ['u13', '2026-09-05', '2026-11-01']), room('s5b-r4', 'Room 4', ['u15', '2026-09-05', '2027-01-05']), room('s5b-r5', 'Room 5', ['u19', '2026-11-10', '2027-01-05']), room('s5b-r6', 'Room 6', ['u20', '2026-09-05', '2026-10-15'], ['u12', '2026-10-25', '2027-01-05'])],
+      handover: { decision: 'pass', toId: 'u5', askedAt: '2026-11-20T09:00:00Z', acceptedAt: '2026-11-22T09:00:00Z', nextRoundId: 's5' },
+    }),
+  );
+  base.previousRoundId = 's5b';
+  base.minRoomsToStart = 5;
+}
+
 export const stays: Stay[] = [...coreStays, ...extraHouses.map(houseToStay)].map(withPriceCap).map(inLocalCurrency).map((stay) => ({ ...stay, shortName: stay.shortName ?? shortNameOf(stay) }));
 
 export const joinRequests: JoinRequest[] = [
@@ -1989,6 +2051,15 @@ const womenOnly = (house: { who?: string; title: string; slug: string }) => hous
   }
 }
 
+/** The rounds with rooms of their own (Chiang Mai): everyone in a room is in the crew – an accepted request with their room and dates. */
+for (const stay of coreStays.filter((s) => ['s5a', 's5b', 's5'].includes(s.id))) {
+  const people = (stay.rooms ?? []).flatMap((r) => r.stays.filter((x) => x.personId && x.personId !== stay.hostId).map((x) => ({ room: r.id, ...x })));
+  for (const p of people)
+    if (!joinRequests.some((r) => r.stayId === stay.id && r.userId === p.personId))
+      joinRequests.push({ id: `rr-${stay.id}-${p.personId}`, stayId: stay.id, userId: p.personId, message: '', status: 'accepted', createdAt: stay.createdAt, roomId: p.room, from: p.from, to: p.to });
+  stay.spotsFilled = Math.min(stay.spotsTotal, 1 + new Set(people.map((p) => p.personId)).size);
+}
+
 /**
  * The crew count includes the host: spotsTotal = everyone in the House, spotsFilled = the host + accepted members. The hand-written
  * Houses are brought in line here – a missing member is added from the pool, a count below the crew raised to it, never above the total.
@@ -2112,7 +2183,7 @@ export const START_FILTERS = [
 // host (or else the first one they're in), so profiles show the world they travel in.
 // Extra Houses: imageQueries[0] is the cover, [1..3] the gallery; extra hosts keep their portrait + lifestyle photos.
 // Houses added after the image fetch borrow the photos of a similar House.
-const BORROWED_PHOTOS: Record<string, string> = { s54: 's34', s55: 's24' };
+const BORROWED_PHOTOS: Record<string, string> = { s54: 's34', s55: 's24', s5a: 's5', s5b: 's5' };
 /** The cover is the place or the activity, not a person: where the first photo shows someone up front, this one of the House's photos leads. */
 const COVER_PHOTO: Record<string, number> = {
   s1: 3, s2: 3, x2: 3, s3: 2, x5: 2, s6: 3, s8: 2, s10: 2, x10: 2, s12: 3, x13: 2, s14: 2, x16: 2, s20: 2, s22: 3, x22: 2, s25: 2, x25: 3,

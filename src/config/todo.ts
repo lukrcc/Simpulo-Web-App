@@ -23,7 +23,11 @@ export type TodoTask =
   | "confirm_booking"
   | "setup_payouts"
   | "verify_id"
-  | "complete_profile";
+  | "complete_profile"
+  // Rounds: start anyway or cancel · keep the House going · become the next host
+  | "start_check"
+  | "keep_going"
+  | "next_host";
 
 /**
  * The fixed assignment:
@@ -46,10 +50,13 @@ export const TODO_TASK_GROUP: Record<TodoTask, TodoGroup> = {
   setup_payouts: "setup",
   verify_id: "setup",
   complete_profile: "setup",
+  start_check: "setup",
+  keep_going: "reply",
+  next_host: "reply",
 };
 
 /** The kinds the app produces today (lib/houseTasks.ts and the account's own), each one of the tasks above. */
-export type TodoKind = "pay" | "offer" | "requests" | "invite" | "overlap" | "fill" | "book" | "choosePlace" | "payouts" | "profile" | "verify";
+export type TodoKind = "pay" | "offer" | "requests" | "invite" | "overlap" | "fill" | "book" | "choosePlace" | "payouts" | "profile" | "verify" | "startCheck" | "handover" | "nextHost";
 
 export const TODO_TASK_OF: Record<TodoKind, TodoTask> = {
   pay: "pay_share",
@@ -65,6 +72,9 @@ export const TODO_TASK_OF: Record<TodoKind, TodoTask> = {
   payouts: "setup_payouts",
   profile: "complete_profile",
   verify: "verify_id",
+  startCheck: "start_check",
+  handover: "keep_going",
+  nextHost: "next_host",
 };
 
 /** A kind's column, from the fixed assignment. */

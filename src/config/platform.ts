@@ -95,6 +95,8 @@ export const canApplyAsHost = (phase: PlatformPhase) => phaseRules[phase].applyA
  */
 export const canOpenHouseAs = (phase: PlatformPhase, user: { foundingHost?: boolean } | null | undefined) => canOpenHouse(phase) || (canApplyAsHost(phase) && Boolean(user?.foundingHost));
 export const showsWaitlist = (phase: PlatformPhase) => phaseRules[phase].waitlist;
+/** Admin › Launch (the pre-launch cockpit) stands first under HEUTE while Simpulo hasn't opened; afterwards under PLANEN. */
+export const launchCockpitFirst = (phase: PlatformPhase) => phase === "prelaunch";
 export const showsFoundingHosts = (phase: PlatformPhase) => phaseRules[phase].foundingHosts;
 
 /** The current phase; "live" on the server and in the first render (useHydrated), then the browser's choice – never localStorage in the first

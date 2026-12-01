@@ -1,6 +1,6 @@
 // Mock (dev and demo only): 60 Founding-Host contacts for Admin › Marketing › Akquise – invented people, fixed (the same on every load),
 // spread over the chain so every view has something to show: 23 from „Bestätigt“ on, some steps overdue around late November 2026.
-import { ACQUISITION_CHAIN, type AcquisitionContact, type AcquisitionPlatform, type AcquisitionStatus, type AcquisitionType } from "./acquisition";
+import { ACQUISITION_CHAIN, AUDIENCE_OF_TYPE, type StuckStep, type AcquisitionContact, type AcquisitionPlatform, type AcquisitionStatus, type AcquisitionType } from "./acquisition";
 
 const NAMES = [
   "Mara", "Jonas", "Lea", "Tomás", "Priya", "Noah", "Sofia", "Kenji", "Amira", "Luca", "Hanna", "Diego", "Yara", "Felix", "Ines", "Omar",
@@ -45,6 +45,9 @@ const NEXT: Record<AcquisitionStatus, string> = {
   declined: "",
 };
 
+/** "Wo hing er?" – the Open a House steps someone got stuck at (demo): price and the cover most often. */
+const STUCK_DEMO: StuckStep[][] = [["price"], ["cover", "price"], [], ["where"], ["price", "people"], ["cover"], [], ["kind"], ["price"], ["check", "cover"]];
+
 const DAY = 86_400_000;
 const shift = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 const START = "2026-10-12";
@@ -76,7 +79,7 @@ export function mockAcquisitionContacts(): AcquisitionContact[] {
         name,
         platform,
         profileUrl,
-        type,
+        audience: AUDIENCE_OF_TYPE[type],
         followers: FOLLOWERS[type][i % FOLLOWERS[type].length],
         status,
         nextStep: NEXT[status],
@@ -87,6 +90,18 @@ export function mockAcquisitionContacts(): AcquisitionContact[] {
         note: i % 4 === 0 ? `${THEMES[i % THEMES.length]} in ${PLACES[i % PLACES.length]}` : "",
         history,
         launch: { kit: status === "launchKit" || status === "posted", story: status === "posted", bio: status === "posted" && i % 2 === 0 },
+        // Onboarding (Admin › Launch): A the standard, every fifth B, every seventh C; where they got stuck in Open a House (a few each).
+        ...(ACQUISITION_CHAIN.indexOf(status as (typeof ACQUISITION_CHAIN)[number]) >= ACQUISITION_CHAIN.indexOf("draft") && {
+          onboarding: {
+            path: i % 7 === 5 ? ("C" as const) : i % 5 === 3 ? ("B" as const) : ("A" as const),
+            status: founding ? ("confirmed" as const) : ("linkSent" as const),
+            stuckAt: STUCK_DEMO[i % STUCK_DEMO.length],
+            stuckNote: i % 6 === 0 ? "Wusste nicht, welchen Preis er nehmen soll" : "",
+            // The example links of the width test (src/config/test-routes.ts): /founding/demo-founding, /quick/demo-quick.
+            ...(i === 24 && { foundingToken: "demo-founding" }),
+            ...(i === 26 && { quickToken: "demo-quick" }),
+          },
+        }),
       });
     }
   }

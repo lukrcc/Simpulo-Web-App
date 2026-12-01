@@ -53,6 +53,9 @@ function allOf(data: AlbumData, stay: Stay): HouseMemory[] {
   return [...demoMemories(data, stay).filter((m) => !known.has(m.id)), ...own];
 }
 
+/** How many moments a House's album holds at `now` (not removed) – a number anyone may see, never the photos (CLAUDE.md "This place"). */
+export const memoryCountOf = (data: AlbumData, stay: Stay, now: number) => allOf(data, stay).filter((m) => !m.removedAt && Date.parse(m.at) <= now).length;
+
 /** The album as the crew sees it at `now`: added by now, not removed, newest last. Outside the crew: nothing. */
 export function albumOf(data: AlbumData, stay: Stay, now: number, viewerId = data.currentUserId): HouseMemory[] {
   if (!viewerId || !getCrew(data, stay).some((u) => u.id === viewerId)) return [];

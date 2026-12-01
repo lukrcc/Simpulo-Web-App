@@ -2,7 +2,7 @@ import type { CardDef } from "./types";
 
 /** Houses: Alle · Braucht Hilfe · Läuft gut · Gerade voll · 2+ Vormerkungen · Themen · Wartet auf Antwort · Abgesagt. */
 export const HOUSES_CARDS: readonly CardDef[] = [
-  { topic: "all", icon: "LayoutGrid", tab: "all", main: "all", subs: ["coming", "soon", "cities"] },
+  { topic: "all", icon: "LayoutGrid", tab: "all", main: "all", subs: ["coming", "roundsPerPlace", "cities"] },
   { topic: "atRisk", icon: "AlertTriangle", tab: "atRisk", main: "atRisk", subs: ["within7", "boosted"] },
   { topic: "goingWell", icon: "ThumbsUp", tab: "goingWell", main: "goingWell", subs: ["medianFull", "fastest"] },
   { topic: "full", icon: "CircleCheck", tab: "all", focus: "full", main: "full", subs: ["shareComing", "spots"] },
