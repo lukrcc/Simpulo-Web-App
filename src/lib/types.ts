@@ -3,6 +3,8 @@ import type { HouseSpace } from "@/config/space";
 import type { Currency, HostTier, Stay, Thread, Vibe } from "./mock";
 
 export type {
+  Verification,
+  VerificationLevel,
   AccommodationStatus,
   ArcArrival,
   ArcAfter,
@@ -253,6 +255,7 @@ export type AdminAction =
   | "host_types_edited"
   | "room_factor"
   | "principles"
+  | "payment_flow"
   | "content_piece"
   | "lab_test"
   | "acq_contact"

@@ -8,7 +8,7 @@ import { CalendarDays, Check, KeyRound, Users, Vote, Wallet, type LucideIcon } f
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
-import { HostPayouts } from "@/components/checkout/HostPayouts";
+import { HostMoneyPanel } from "@/components/payments/HostMoney";
 import { RoundTaskSheet } from "@/components/houses/RoundTaskSheet";
 import { HostKit } from "@/components/share/HostKit";
 import { CardArrow, CardIcon, type CardTone } from "@/components/ui/CardIcon";
@@ -370,7 +370,7 @@ export function ManageTab({ stay, extra }: { stay: Stay; /** The host's further 
       {isHost && (
         <section id="manage-payout" className="flex flex-col gap-3">
           <h2 className="text-subhead text-ink">{t("manage.payout")}</h2>
-          <HostPayouts stay={stay} />
+          <HostMoneyPanel stay={stay} />
         </section>
       )}
       {isHost && (stay.status === "published" || stay.status === "booked") && (

@@ -1347,6 +1347,22 @@ export const ADMIN_DE = {
     guard: "Schutz",
   },
   /** Vision › Grundsätze: die Bedienung (die Inhalte in config/admin/principles.ts, bearbeitbar). */
+  /** Geld › Zahlungsfluss: die Bedienung (die Inhalte in config/admin/paymentFlow.ts, bearbeitbar). */
+  paymentFlow: {
+    edit: "Bearbeiten",
+    save: "Speichern",
+    title: "Titel",
+    listHint: "Eine Zeile je Eintrag – Spalten mit „ · “ trennen.",
+    open: "{open} von {total} offen",
+    done: "erledigt",
+    simulatorHint: "nur im Dev-Modus",
+    fields: {
+      guests: "Gäste", pool: "Pool", poolNote: "Pool – Zusatz", host: "Host", place: "Unterkunft", placeNote: "Unterkunft – Zusatz", fee: "Abzweig Simpulo",
+      motto: "Merksatz", what: "Spalte: Was passiert", where: "Spalte: Wo liegt das Geld", leave: "Spalte: Wer darf aussteigen", rows: "Zeilen", who: "Spalte: Wer",
+      when: "Spalte: Wann", need: "Spalte: Braucht", left: "Linke Spalte", right: "Rechte Spalte", items: "Punkte", cases: "Fälle (Titel · Text)", block: "Spalte: Baustein", state: "Spalte: Stand",
+      roadmap: "Fahrplan", questions: "Offene Fragen (Gruppe · Frage)", file: "Ablage", simulator: "Link Money simulator",
+    },
+  },
   visionPrinciples: {
     label: "Grundsätze",
     edit: "Bearbeiten",
@@ -1978,7 +1994,8 @@ export const ADMIN_DE = {
   platform: {
     /** System › Einstellungen › Zimmer-Stufen: Preisfaktor je Stufe. */
     roomFactors: {
-      title: "Zimmer-Stufen",
+      title: "Zimmer-Stufen und Anzahlung",
+      deposit: "Anzahlung in %",
       text: "Anteil je Person = Miete × (Faktor × Tage) ÷ Σ(Faktor × Tage aller belegten Plätze) – die Anteile ergeben immer die Gesamtmiete. Shared gilt pro Person (zwei Betten). Erlaubt 0,30–2,00.",
       tiers: { cozy: "Cozy", standard: "Standard", best: "Best", shared: "Shared (pro Person)" },
     },
@@ -2309,6 +2326,7 @@ export const ADMIN_DE = {
       host_types_edited: "Hosts (Analyse) bearbeitet",
       room_factor: "Zimmer-Stufe: Faktor geändert",
       principles: "Grundsätze bearbeitet",
+      payment_flow: "Zahlungsfluss bearbeitet",
       content_piece: "Content-Plan",
       lab_test: "Labor-Test geändert",
       acq_contact: "Akquise-Kontakt geändert",

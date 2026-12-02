@@ -7,6 +7,7 @@ import { clearOutbox, useOutbox } from "@/lib/email/outbox";
 import { livedWithPeople } from "@/lib/yourPeople";
 import { profileHref } from "@/lib/privacy";
 import { CapsuleGroup } from "@/components/ui/CapsuleGroup";
+import { verificationOf } from "@/lib/verification";
 import { useTranslations } from "next-intl";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -64,6 +65,7 @@ function DevSwitcherInner() {
   const t = useTranslations("auth.dev");
   const store = useStore();
   const { users, currentUserId, login, logout } = store;
+  const me = users.find((u) => u.id === currentUserId);
   const stay = useRouteStay();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -168,6 +170,18 @@ function DevSwitcherInner() {
                 <DevRow label={t("houseRole")}>
                   <CapsuleGroup size="sm" label={t("houseRole")} value={houseRole} onChange={(value) => setDevSetting("houseRole", value)} options={HOUSE_ROLE_OVERRIDES.map((value) => ({ value, content: t(`houseRole_${value}`) }))} />
                 </DevRow>
+                {/* "Verified" in two steps (CLAUDE.md "Verifizierung in zwei Stufen"): the signed-in person's level, set by hand. */}
+                {me && (
+                  <DevRow label={t("verification")}>
+                    <CapsuleGroup
+                      size="sm"
+                      label={t("verification")}
+                      value={verificationOf(me).level}
+                      onChange={(level) => store.updateCurrentUser({ verified: level !== "none", verification: level === "none" ? { level } : { ...verificationOf(me), level, verifiedAt: verificationOf(me).verifiedAt ?? new Date().toISOString(), ...(level === "payouts_ready" ? { payoutStatus: "verified" as const } : { payoutStatus: undefined }) } })}
+                      options={(["none", "verified", "payouts_ready"] as const).map((value) => ({ value, content: t(`verification_${value}`) }))}
+                    />
+                  </DevRow>
+                )}
                 <DevRow label={t("paymentFails")}>
                   <DevSwitch label={t("paymentFails")} on={paymentFails} onChange={(on) => setFeatureFlag("simulatePaymentFailure", on)} />
                 </DevRow>
@@ -219,6 +233,12 @@ function DevSwitcherInner() {
                 <DevRow label={t("checkoutTest")}>
                   <a href="/dev/checkout" className="text-small font-semibold text-ink underline-offset-4 hover:underline">
                     {t("checkoutTestOpen")}
+                  </a>
+                </DevRow>
+                {/* The money system (CLAUDE.md "Geldsystem"): one House through every state, the ledger as a table, failures simulated. */}
+                <DevRow label={t("moneySim")}>
+                  <a href="/dev/money" className="text-small font-semibold text-ink underline-offset-4 hover:underline">
+                    {t("moneySimOpen")}
                   </a>
                 </DevRow>
                 {/* The light page ground (config/theme.ts): a · b · c · d to compare; Auto = the configured one. */}

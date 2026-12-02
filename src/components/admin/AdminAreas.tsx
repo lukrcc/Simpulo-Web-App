@@ -1,6 +1,7 @@
 "use client";
 
 import { ROOM_TIERS } from "@/config/houses";
+import { CHECKOUT_POLICY } from "@/config/checkout";
 import { useRoomFactors } from "@/lib/houses/useRoomFactors";
 import { RELEASES } from "@/config/releases";
 import { Switch } from "@/components/ui/Switch";import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
@@ -1142,8 +1143,24 @@ function RoomFactors() {
   const t = useTranslations("admin.platform.roomFactors");
   const factors = useRoomFactors();
   const actions = useAdminActions();
+  const deposit = useAdminData().depositPercent ?? CHECKOUT_POLICY.depositPercent;
   return (
     <div className="flex flex-wrap gap-4">
+      {/* The money system's deposit rule (CLAUDE.md "Geldsystem"): this share of the estimated price when the host says yes. */}
+      <label className="flex w-36 flex-col gap-1.5">
+        <span className="text-small text-(--adm-label)">{t("deposit")}</span>
+        <input
+          key={deposit}
+          inputMode="numeric"
+          defaultValue={String(deposit)}
+          onBlur={(e) => {
+            const value = Math.round(Number(e.target.value.replace(",", ".")));
+            if (!Number.isFinite(value) || value < 0 || value > 100 || value === deposit) return;
+            actions.setDepositPercent(value);
+          }}
+          className={cn(inputStyles, "h-(--adm-capsule-h)")}
+        />
+      </label>
       {ROOM_TIERS.map((tier) => (
         <label key={tier} className="flex w-36 flex-col gap-1.5">
           <span className="text-small text-(--adm-label)">{t(`tiers.${tier}`)}</span>

@@ -21,7 +21,7 @@ import { trackingLinkOf } from "@/lib/contentPlan";
 import { useAdminData } from "./store";
 import type { AdminData } from "@/lib/data/adapter";
 import { setSafetySubtype } from "./store";
-import { appendAdminLog, patchApplication, patchTaxQuestion, setBacklog, setLaunchCheck, patchLabState, patchOnboarding, ensureHostIntro, patchChannelAccount, patchLaunchPhase, setMachineCondition, setLaunchTarget, patchPlaces, setPlatformSignal, patchStair, setRelease, setEmailTemplate, markLaunchMailSent, addLibraryImage, removeLibraryImage, patchPyramid, patchMotor, patchOwnStay, addOwnStay, deleteOwnStay, addLaunchEvent, patchLaunchEvent, deleteLaunchEvent, addLaunchExpense, deleteLaunchExpense, setLaunchBudget, setProfileCheck, patchAudience, patchHostTypes, setRoomFactor, setPrinciples,
+import { appendAdminLog, patchApplication, patchTaxQuestion, setBacklog, setLaunchCheck, patchLabState, patchOnboarding, ensureHostIntro, patchChannelAccount, patchLaunchPhase, setMachineCondition, setLaunchTarget, patchPlaces, setPlatformSignal, patchStair, setRelease, setEmailTemplate, markLaunchMailSent, addLibraryImage, removeLibraryImage, patchPyramid, patchMotor, patchOwnStay, addOwnStay, deleteOwnStay, addLaunchEvent, patchLaunchEvent, deleteLaunchEvent, addLaunchExpense, deleteLaunchExpense, setLaunchBudget, setProfileCheck, patchAudience, patchHostTypes, setRoomFactor, setPrinciples, setDepositPercent, setPaymentFlowCard, setPaymentFlowCheck,
   addAcquisitionContact, patchAcquisitionContact, removeAcquisitionContact, setAcquisitionTemplate, bumpAcquisitionDms, setFundingDoc, setLocation, patchTicket, setReceipt, setTaskState, pushWithdrawal, setApplicationStatus } from "./store";
 import { sendTemplate } from "@/lib/email/send";
 import { waitlistUnsubscribeHref } from "@/lib/waitlistSignup";
@@ -462,6 +462,20 @@ export function useAdminActions() {
     setLabStatus(id: string, name: string, status: "idea" | "test" | "revenue", statusLabel: string) {
       patchLabState(id, { status });
       appendAdminLog("lab_status", `${name} · ${statusLabel}`, by);
+    },
+    /** Geld › Zahlungsfluss: a card's texts edited / an open question ticked. */
+    setPaymentFlowCard(id: import("@/config/admin/paymentFlow").FlowCardId, card: import("@/config/admin/paymentFlow").FlowCard) {
+      setPaymentFlowCard(id, card);
+      appendAdminLog("payment_flow", card.title, by);
+    },
+    setPaymentFlowCheck(key: string, done: boolean) {
+      setPaymentFlowCheck(key, done);
+      appendAdminLog("payment_flow", `${done ? "✓" : "○"} ${key}`, by);
+    },
+    /** System › Einstellungen: the deposit rule in % (the money system). */
+    setDepositPercent(value: number) {
+      setDepositPercent(value);
+      appendAdminLog("room_factor", `Anzahlung: ${value} %`, by);
     },
     /** Vision › Grundsätze: the whole list after an edit or a new principle. */
     setPrinciples(list: import("@/config/admin/principles").Principle[], what: string) {

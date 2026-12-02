@@ -1,6 +1,11 @@
 "use client";
 
 
+import { rentStatus } from "@/lib/payments/money";
+import { useHouseMoneyCtx } from "@/lib/payments/money/useHouseMoney";
+import { tierOf } from "@/lib/payments/money/client";
+import { useRoomFactors } from "@/lib/houses/useRoomFactors";
+import { clockNow } from "@/lib/clock";
 import { SecondRow } from "@/components/yourhouses/SecondRow";
 import { profileHref } from "@/lib/privacy";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
@@ -103,6 +108,8 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
   const earnings = earningsFor(store, me, today);
   const tDash = useTranslations("houses.home.dash");
   const f = useFormat();
+  const moneyCtx = useHouseMoneyCtx();
+  const factors = useRoomFactors();
   const viewer = usePreferredCurrency();
   const [payoutSheet, setPayoutSheet] = useState(false);
   const [picking, setPicking] = useState<[Stay, Stay][] | null>(null);
@@ -288,9 +295,11 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
         const amount = f.price(part.amount, c.currency);
         todo.push({ key: `cost-${m.id}`, kind: "pay", title: tDash("costTitle", { what: c.title }), sub: stay.title, what: tDash("need.pay", { count: 0, amount }), short: shortNameOf(stay), photo: housePhotos(stay, findUser(store, stay.hostId))[0], href: `/messages?id=${thread.id}` });
       }
-      if (c?.kind === "payment" && stay.hostId !== me && thread.participantIds.includes(me) && !(c.paidIds ?? []).includes(me) && !store.payments.some((p) => p.stayId === stay.id && p.userId === me)) {
-        const amount = f.price(c.amountPerPerson, c.currency);
-        todo.push({ key: `rent-${m.id}`, kind: "pay", title: tDash("rentTitle"), sub: stay.title, what: tDash("need.pay", { count: 0, amount }), short: shortNameOf(stay), due: c.deadline, photo: housePhotos(stay, findUser(store, stay.hostId))[0], href: checkoutHref(stay) });
+      // Rent from the ledger (CLAUDE.md "Geld im House-Chat"): what's due now, the rest by link after the start check.
+      const rent = c?.kind === "payment" ? rentStatus(moneyCtx.ready ? moneyCtx.of(stay) : null, me, c.amountPerPerson, tierOf(stay, me, store.joinRequests, factors), new Date(clockNow()).toISOString().slice(0, 10)) : null;
+      if (c?.kind === "payment" && rent && stay.hostId !== me && thread.participantIds.includes(me) && !(c.paidIds ?? []).includes(me) && !rent.paid && (rent.rest || !store.payments.some((p) => p.stayId === stay.id && p.userId === me))) {
+        const amount = f.price(rent.due || c.amountPerPerson, moneyCtx.ready ? moneyCtx.of(stay).state.plan.currency : c.currency);
+        todo.push({ key: `rent-${m.id}`, kind: "pay", title: tDash("rentTitle"), sub: stay.title, what: tDash("need.pay", { count: 0, amount }), short: shortNameOf(stay), due: c.deadline, photo: housePhotos(stay, findUser(store, stay.hostId))[0], href: checkoutHref(stay, rent.rest) });
       }
     }
   }

@@ -16,4 +16,6 @@ export const MONEY_CARDS: readonly CardDef[] = [
   { topic: "sources", icon: "Coins", tab: "sources", main: "sources", subs: ["source-0", "source-1", "source-2"], target: false },
   // Rechner: a simulation (CLAUDE.md "Geld › Rechner") – Houses online needed, at which fill rate, the simulated revenue; never a target.
   { topic: "calculator", title: "calculatorCard", icon: "Calculator", tab: "calculator", main: "calcNeeded", subs: ["calcFill", "calcRevenue"], target: false },
+  // Zahlungsfluss: a page to look things up (CLAUDE.md "Geld › Zahlungsfluss") – only in the topic row, next to Rechner; no numbers.
+  { topic: "flow", icon: "GitBranch", tab: "flow", main: "calcNeeded", hideCard: true, target: false },
 ];

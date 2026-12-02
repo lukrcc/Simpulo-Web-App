@@ -2,16 +2,15 @@
 
 import { hidesPhotoUntilAccepted, hostPageInSearch, hostsPublicly } from "@/lib/privacy";
 import { useMyApplication } from "@/components/platform/HostApply";
-import { Bell, Check, HelpCircle, Info, Languages, LayoutDashboard, ChevronLeft, CreditCard, Lock, Plus, Search, Settings2, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Bell, Check, HelpCircle, Info, Languages, LayoutDashboard, ChevronLeft, CreditCard, Lock, Plus, Search, Settings2, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { Input } from "@/components/ui/Input";
 import { Container } from "@/components/layout/Container";
 import { currencyLabel, useSetViewerCurrency } from "@/components/layout/CurrencyPicker";
-import { PayoutSetupSheet, useStartOnboarding } from "@/components/payouts/PayoutSetup";
 import { RefundLine } from "@/components/payments/Refund";
 import { IconTile, RowSelect, SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import { Button } from "@/components/ui/ActionButton";
@@ -34,11 +33,11 @@ import { setInstallHintsOff, useInstallHintsOff, useIsStandalone } from "@/lib/i
 import { useIsAdmin } from "@/lib/admin/access";
 import { SHOW_LANGUAGE_SETTING } from "@/i18n/config";
 import { openGetHelp, openShareIdea } from "@/lib/support/feedback";
-import { payments } from "@/lib/payments";
-import { useIdentity, usePayoutAccount } from "@/lib/payments/hooks";
+import { HostPayoutsCard } from "@/components/payments/HostMoney";
+import { VerificationArea } from "@/components/settings/VerificationArea";
+import { verificationOf } from "@/lib/verification";
 import { findUser, getCurrentUser, settingsOf, useStore } from "@/lib/store";
 import type { User } from "@/lib/types";
-import { cn } from "@/lib/utils";
 import { SETTINGS_ALIASES, SETTINGS_ENTRIES, SETTINGS_SECTIONS, SETTINGS_SUBPAGES, type SettingsIcon, type SettingsSection, type SettingsSubpage } from "@/config/settings";
 
 /** The rows' small symbols (config/settings.ts names them). */
@@ -51,6 +50,7 @@ const ENTRY_ICONS: Record<SettingsIcon, LucideIcon> = {
   help: HelpCircle,
   admin: LayoutDashboard,
   info: Info,
+  badge: BadgeCheck,
 };
 
 /** ⚠ MOCK: saved cards and wallets (no payment provider yet). */
@@ -127,6 +127,7 @@ function SettingsContent({ me, path }: { me: User; path: string }) {
               {subpage ? tu(`nav.${section}`) : tu("back")}
             </Link>
             {section === "account" && <AccountArea me={me} />}
+            {section === "verification" && <VerificationArea me={me} />}
             {section === "payments" && (subpage === "payments/history" ? <PaymentHistory me={me} /> : <PaymentsArea me={me} />)}
             {section === "notifications" && <NotificationsArea me={me} />}
             {section === "language" && <LanguageArea />}
@@ -296,52 +297,11 @@ function PaymentsArea({ me }: { me: User }) {
   const tu = useTranslations("settings.ui.payments");
   const tNav = useTranslations("settings.ui.nav");
   const showToast = useToast();
-  const payout = usePayoutAccount();
-  const identity = useIdentity();
+  const hosts = useStore().stays.some((s) => s.hostId === me.id && !s.isExample);
   const saved = useSaved();
-  const { start: startOnboarding } = useStartOnboarding();
-  const router = useRouter();
-  const [setupOpen, setSetupOpen] = useState(false);
-  const [verifying, setVerifying] = useState(false);
-
-  async function verify() {
-    if (verifying) return;
-    setVerifying(true);
-    router.push(await payments.startIdentityCheck(me.id, "/settings/payments"));
-  }
-
-  const payoutRow = (() => {
-    const base = { icon: <IconTile><Wallet aria-hidden /></IconTile>, title: tu("payoutAccount"), subtitle: tu("payoutSub") };
-    switch (payout.status) {
-      case null:
-        return <SettingsRow {...base} value="…" />;
-      case "none":
-        return (
-          <SettingsRow
-            {...base}
-            control={
-              <Button variant="secondary" size="sm" onClick={() => setSetupOpen(true)}>
-                {tu("setUp")}
-              </Button>
-            }
-          />
-        );
-      case "pending":
-        return <SettingsRow {...base} value={tu("payoutPending")} />;
-      case "action_required":
-        return <SettingsRow {...base} value={tu("payoutAction")} chevron onClick={() => void startOnboarding()} />;
-      case "active":
-        return <SettingsRow {...base} value={<CheckedValue>{tu("bank", { last4: payout.last4 ?? "0000" })}</CheckedValue>} />;
-    }
-  })();
-
-  const identityRow = (() => {
-    const base = { icon: <IconTile><ShieldCheck aria-hidden /></IconTile>, title: tu("identity"), subtitle: tu("identitySub") };
-    if (identity.status === null) return <SettingsRow {...base} value="…" />;
-    if (identity.status === "verified") return <SettingsRow {...base} value={<CheckedValue accent>{tu("verified")}</CheckedValue>} />;
-    if (identity.status === "processing") return <SettingsRow {...base} value={tu("checking")} />;
-    return <SettingsRow {...base} value={tu("verify")} chevron onClick={verify} />;
-  })();
+  const tv = useTranslations("verify.settings");
+  // The ID check lives in Settings › Verification now (CLAUDE.md "Verifizierung in zwei Stufen").
+  const identityRow = <SettingsRow icon={<IconTile><BadgeCheck aria-hidden /></IconTile>} title={tv("title")} value={tv(`levels.${verificationOf(me).level}`)} chevron href="/settings/verification" />;
 
   return (
     <div className="space-y-7">
@@ -353,8 +313,9 @@ function PaymentsArea({ me }: { me: User }) {
         <SettingsRow icon={<IconTile><AppleMark /></IconTile>} title={tu("applePay")} />
         <SettingsRow icon={<IconTile><Plus aria-hidden /></IconTile>} title={tu("add")} onClick={() => showToast(t("addSoon"))} />
       </SettingsGroup>
+      {/* The payout account and the money across every House (CLAUDE.md "Geld-Oberflächen") – only for hosts. */}
+      {hosts && <HostPayoutsCard hostId={me.id} />}
       <SettingsGroup title={tu("groupGettingPaid")}>
-        {payoutRow}
         {identityRow}
         <SettingsRow title={tu("payoutHistory")} chevron href="/your-houses/payouts" />
       </SettingsGroup>
@@ -363,18 +324,7 @@ function PaymentsArea({ me }: { me: User }) {
       <SettingsGroup title={tu("groupHistory")}>
         <SettingsRow title={tu("paymentHistory")} chevron href="/settings/payments/history" />
       </SettingsGroup>
-      <PayoutSetupSheet open={setupOpen} onClose={() => setSetupOpen(false)} />
     </div>
-  );
-}
-
-/** "Verified ✓", "Bank ••1234 ✓": the value with its check (accent only for the identity check – the Verified mark). */
-function CheckedValue({ children, accent = false }: { children: ReactNode; accent?: boolean }) {
-  return (
-    <span className="inline-flex items-center gap-1">
-      {children}
-      <Check aria-hidden className={cn("size-4", accent ? "text-accent" : "text-ink")} strokeWidth={2.5} />
-    </span>
   );
 }
 

@@ -18,6 +18,7 @@ import { PlacePreview } from "@/components/ui/PlacePreview";
 import { useViewerPrice } from "@/components/ui/PriceLine";
 import { useCrewFaceOf } from "@/components/ui/useCrewFaces";
 import { VerifiedBadge } from "@/components/ui/VerifiedBadge";
+import { isVerified } from "@/lib/verification";
 import { showsAge } from "@/config/privacy";
 import { useFormat } from "@/i18n/format";
 import { plainAmount } from "@/lib/currency";
@@ -177,6 +178,13 @@ function CrewCard({ stay, crew, onRequestWithFriend }: { stay: Stay; crew: User[
       <p className="text-h2 text-ink">
         {left > 0 ? tTiles("spotsLeft", { count: left }) : tTiles("full")} <span className="text-body font-normal text-ink/75">· {tTiles("of", { total: stay.spotsTotal })}</span>
       </p>
+      {/* "Verified ✓" for the crew too (CLAUDE.md "Verifizierung in zwei Stufen") – a count, never an ID. */}
+      {shown.some(isVerified) && (
+        <p className="flex items-center gap-1.5 text-small text-ink">
+          <VerifiedBadge size={14} />
+          {t("crewVerified", { count: shown.filter(isVerified).length })}
+        </p>
+      )}
       <div className="mt-auto flex flex-wrap items-end justify-between gap-3">
         <CrewRow stay={stay} crew={shown} size="sm" max={5} hiddenCount={crew.length - shown.length} className="min-w-0 flex-nowrap" />
         {onRequestWithFriend && left >= 2 && (

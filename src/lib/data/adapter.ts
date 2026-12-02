@@ -76,8 +76,14 @@ export interface AdminData {
   acquisitionDms?: Record<string, number>;
   /** Admin › Analyse › Zielgruppen: the assumptions edited in Admin, by group id (config/audiences.ts holds the start values) */
   audiences?: Record<string, Partial<Omit<import("@/config/audiences").Audience, "id">>>;
+  /** The money system (CLAUDE.md "Geldsystem"): the deposit rule in % (System › Einstellungen); unset = CHECKOUT_POLICY.depositPercent (20) */
+  depositPercent?: number;
   /** Admin › Vision › Grundsätze: the principles as edited (config/admin/principles.ts holds the start values); set = the whole list */
   principles?: import("@/config/admin/principles").Principle[];
+  /** Admin › Geld › Zahlungsfluss: the page's texts as edited (config/admin/paymentFlow.ts holds the start values), per card */
+  paymentFlow?: Partial<import("@/config/admin/paymentFlow").PaymentFlowContent>;
+  /** Zahlungsfluss › Offene Fragen: ticked (question text → true) */
+  paymentFlowChecks?: Record<string, boolean>;
   /** Price per room by tier: the factors set in Admin › System › Einstellungen (config/houses.ts ROOM_FACTORS holds the defaults) */
   roomFactors?: Partial<Record<import("@/config/houses").RoomTier, number>>;
   /** Admin › Analyse › Hosts: the edited profile texts, assumptions, pool ranks and the reasons from conversations (config/admin/hostTypes.ts holds the start values) */

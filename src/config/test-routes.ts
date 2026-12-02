@@ -126,6 +126,7 @@ export const TEST_ROUTES: readonly TestRoute[] = [
   { route: "/dev/emails", key: "dev-emails", label: "Dev E-Mails", skip: "nur im Dev-Modus" },
   { route: "/dev/link-preview", key: "dev-link-preview", label: "Dev Link-Vorschau", skip: "nur im Dev-Modus" },
   { route: "/dev/checkout", key: "dev-checkout", label: "Dev Checkout-Test", skip: "nur im Dev-Modus" },
+  { route: "/dev/money", key: "dev-money", label: "Dev Geld-Simulator", skip: "nur im Dev-Modus" },
   { route: "/dev/crash", key: "dev-crash", label: "Dev Fehlerseite", skip: "nur im Dev-Modus – wirft absichtlich einen Fehler" },
   { route: "/dev/identity-check", key: "dev-identity", label: "Dev Identity-Check", skip: "nur im Dev-Modus" },
   { route: "/dev/stripe-onboarding", key: "dev-stripe", label: "Dev Stripe-Onboarding", skip: "nur im Dev-Modus" },

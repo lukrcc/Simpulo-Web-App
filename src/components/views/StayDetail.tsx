@@ -32,6 +32,7 @@ import { openWaitlist } from "@/lib/waitlistSignup";
 import { hasOffer, waitlistOpen, waitlistPosition, waitlistReason } from "@/lib/waitlist";
 import { AuthOptions } from "@/components/auth/AuthSheet";
 import { CodeAgreement, codeNeeded, useCodeGate, useCodeTitle } from "@/components/consent/Agreements";
+import { isVerified, openVerify, useRequireVerified } from "@/lib/verification";
 import { useConsentVersions } from "@/lib/consent";
 import { FormField, formInput, formTextarea } from "@/components/form/FormLayout";
 import { PreviewBanner, PreviewProvider } from "@/components/PreviewMode";
@@ -167,6 +168,8 @@ function StayDetailContent({ stay }: { stay: Stay }) {
   const tPreview = useTranslations("common.ui.preview");
   const tCommon = useTranslations("common");
   const showToast = useToast();
+  const requireVerified = useRequireVerified();
+  const tCheck = useTranslations("verify");
   const requireAuth = useRequireAuth();
   const [sheetOpen, setSheetOpen] = useState(false);
   /** The request asks for two spots ("Request with a friend") */
@@ -282,7 +285,8 @@ function StayDetailContent({ stay }: { stay: Stay }) {
     if (!keepPeriod) setPeriod(null);
     setWithFriend(false);
     setWaitlistSheet(false);
-    setSheetOpen(true);
+    // "Verified" step 1 before the first request (CLAUDE.md "Verifizierung in zwei Stufen"); signed out, the sheet asks after its login.
+    requireVerified(() => setSheetOpen(true));
   }
 
   /** "Request with a friend": the same request, for two spots; the friend confirms through a link afterwards. */
@@ -290,7 +294,7 @@ function StayDetailContent({ stay }: { stay: Stay }) {
     store.track("join_started", { houseId: stay.id });
     setWithFriend(true);
     setWaitlistSheet(false);
-    setSheetOpen(true);
+    requireVerified(() => setSheetOpen(true));
   }
 
   /** The friend's link: /h/[id]?with=<request id>. */
@@ -309,11 +313,11 @@ function StayDetailContent({ stay }: { stay: Stay }) {
     requireAuth((userId) => {
       if (userId === stay.hostId) return showToast(t("ownHouse"));
       // A request like any other: the guidelines first when this is the first one.
-      codeGate.gate(userId, () => {
+      codeGate.gate(userId, () => requireVerified(() => {
         store.requestToJoin(stay.id, "", { pairedWith });
         setFriendParam(null);
         showToast(tInvite("friendDone", { name: friendName }));
-      });
+      }, userId));
     }, { reason: "join", hostName: host?.name.split(" ")[0] });
   }
 
@@ -412,7 +416,7 @@ function StayDetailContent({ stay }: { stay: Stay }) {
   const ctaNote = withdrawNote ?? (blockedByHost
     ? t("page.notForYou")
     : verifiedOnly && spotsLeft > 0
-    ? tVerify.rich("verifiedOnlyHint", { link: (chunks) => <Link href="/settings/payments" className="font-semibold text-ink underline-offset-4 hover:underline">{chunks}</Link> })
+    ? tVerify.rich("verifiedOnlyHint", { link: (chunks) => <Link href="/settings/verification" className="font-semibold text-ink underline-offset-4 hover:underline">{chunks}</Link> })
     : offer?.offerExpiresAt
     ? t("page.offerUntil", { time: `${format.day(offer.offerExpiresAt)} ${format.time(offer.offerExpiresAt)}` })
     : canWaitlist && waitlistWhy === "covered" && canJoin
@@ -829,12 +833,24 @@ function StayDetailContent({ stay }: { stay: Stay }) {
             showToast(t("ownHouse"));
             return false;
           }
-          if (waitlistSheet) store.requestWaitlist(stay.id, message);
-          else {
-            const id = store.requestToJoin(stay.id, message, { withFriend, ...(chosen && { period: chosen }) });
-            // Two spots: the friend confirms through a link – offered right away.
-            if (withFriend) showToast(tInvite("withFriendSent"), undefined, undefined, { ms: 10000, action: { label: tInvite("withFriendCopy"), onClick: () => void copyFriendLink(id) } });
+          const send = () => {
+            if (waitlistSheet) store.requestWaitlist(stay.id, message);
+            else {
+              const id = store.requestToJoin(stay.id, message, { withFriend, ...(chosen && { period: chosen }) });
+              // Two spots: the friend confirms through a link – offered right away.
+              if (withFriend) showToast(tInvite("withFriendSent"), undefined, undefined, { ms: 10000, action: { label: tInvite("withFriendCopy"), onClick: () => void copyFriendLink(id) } });
+            }
+          };
+          // Signed in inside the sheet and not verified yet: the check first, then the request goes out.
+          if (!isVerified(store.users.find((u) => u.id === userId))) {
+            setSheetOpen(false);
+            openVerify(() => {
+              send();
+              showToast(tCheck("requestSent", { host: hostFirstName }));
+            });
+            return false;
           }
+          send();
           return true;
         }}
       />

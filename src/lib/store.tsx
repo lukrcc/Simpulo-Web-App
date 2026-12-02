@@ -353,6 +353,7 @@ export type ProfilePatch = Partial<
     | "photoCaptions"
     | "socials"
     | "verified"
+    | "verification"
     | "preferredCurrency"
     | "privacy"
     | "houseVibe"
@@ -2795,7 +2796,8 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       const next = { ...state, users: state.users.map((u) => (u.id === me ? { ...u, settings: { ...settingsOf(u), onboarding: { ...settingsOf(u).onboarding, ...action.patch } } } : u)) };
       // The guest onboarding finished: one tip for what's still missing (catalogue "profileTips") – a face photo first, else the ID check.
       if (action.patch.guest !== "done" || settingsOf(user).onboarding?.guest === "done" || !user) return next;
-      const tip = user.photos.length < 2 ? "systemPhoto" : !user.verified ? "systemVerify" : null;
+      // Never a call to verify while just looking around (CLAUDE.md "Verifizierung in zwei Stufen") – the photo tip only.
+      const tip = user.photos.length < 2 ? "systemPhoto" : null;
       return tip ? { ...next, notifications: notifyInApp(next, [me], tip, {}, `tip-${tip}-${me}`, undefined, undefined, { href: tip === "systemPhoto" ? "/settings/profile?section=photos" : "/settings/payments" }) } : next;
     }
 

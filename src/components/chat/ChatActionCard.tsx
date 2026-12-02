@@ -16,6 +16,11 @@ import type { ChatCard, Message, Thread } from "@/lib/types";
 import { cn, firstName } from "@/lib/utils";
 import { ChatCardSheet } from "./ChatCardSheet";
 import { checkoutHref } from "@/lib/checkout";
+import { rentStatus } from "@/lib/payments/money";
+import { useHouseMoney } from "@/lib/payments/money/useHouseMoney";
+import { tierOf } from "@/lib/payments/money/client";
+import { useRoomFactors } from "@/lib/houses/useRoomFactors";
+import { clockNow } from "@/lib/clock";
 
 const KIND: Record<ChatCard["kind"], { icon: LucideIcon; tone: CardTone }> = {
   place: { icon: Home, tone: "orange" },
@@ -49,6 +54,8 @@ export function ChatActionCard({ thread, message, mine, nested = false }: { thre
   const t = useTranslations("messages.thread.cards");
   const store = useStore();
   const card = message.card!;
+  const f = useFormat();
+  const stay = store.stays.find((s) => s.id === thread.houseId);
   const sender = message.senderId === "system" ? null : findUser(store, message.senderId);
   const { icon, tone } = KIND[card.kind];
   const counters = card.kind === "place" && !nested ? thread.messages.filter((m) => m.card?.kind === "place" && m.card.parentId === message.id) : [];
@@ -59,8 +66,8 @@ export function ChatActionCard({ thread, message, mine, nested = false }: { thre
       <section className={cn("action-card overflow-hidden rounded-2xl text-ink", card.kind === "place" && card.notPicked && "opacity-60")}>
         <header className="flex items-center gap-2.5 px-4 pb-1 pt-3">
           <CardIcon icon={icon} tone={tone} />
-          {/* Rent says which month: "Rent · December". */}
-          <span className="text-body font-semibold">{card.kind === "payment" ? t("payment.title", { month: monthName(card.month ?? card.deadline.slice(0, 7)) }) : t(`kind.${card.kind}`)}</span>
+          {/* Rent says which time: "Rent · Mar 1–31" (the House's dates; without a House the month). */}
+          <span className="text-body font-semibold">{card.kind === "payment" ? t("payment.title", { period: stay ? f.stayDates(stay) : monthName(card.month ?? card.deadline.slice(0, 7)) }) : t(`kind.${card.kind}`)}</span>
           <span className="truncate text-small text-ink">{sender ? t("by", { name: firstName(sender) }) : t("bySimpulo")}</span>
         </header>
         <div className="flex flex-col gap-3 p-4">
@@ -252,12 +259,18 @@ function RentBody({ thread, message, card }: { thread: Thread; message: Message;
   const stay = useStayOf(thread);
   const me = store.currentUserId ?? "";
   const isHost = stay?.hostId === me;
-  // Who pays rent: everyone in the House but the host (who passes it on).
+  // Who pays rent: everyone in the House but the host (who passes it on). Paid or open from the House's ledger (HouseMoney, CLAUDE.md
+  // "Geld im House-Chat"); the mock's fixed states (paidIds) count as paid too.
+  const money = useHouseMoney(stay);
   const people = thread.participantIds.filter((id) => id !== stay?.hostId);
-  const isPaid = (id: string) => (card.paidIds ?? []).includes(id) || store.payments.some((p) => p.stayId === thread.houseId && p.userId === id && p.status === "paid");
+  const factors = useRoomFactors();
+  const statusOf = (id: string) => rentStatus(money, id, card.amountPerPerson, stay ? tierOf(stay, id, store.joinRequests, factors) : undefined, new Date(clockNow()).toISOString().slice(0, 10));
+  const isPaid = (id: string) => (card.paidIds ?? []).includes(id) || statusOf(id).paid;
   const paid = people.filter(isPaid);
   const open = people.filter((id) => !isPaid(id));
-  const amount = f.price(card.amountPerPerson, card.currency);
+  const mine = statusOf(me);
+  const currency = money?.state.plan.currency ?? card.currency;
+  const amount = f.price(mine.due || card.amountPerPerson, currency);
   const nudged = nudgedRecently(card.nudgedAt);
   return (
     <>
@@ -276,7 +289,7 @@ function RentBody({ thread, message, card }: { thread: Thread; message: Message;
               type="button"
               className="panel-cap"
               onClick={() => {
-                store.nudgeCard(thread.id, message.id, Object.fromEntries(open.map((id) => [id, amount])));
+                store.nudgeCard(thread.id, message.id, Object.fromEntries(open.map((id) => [id, f.price(statusOf(id).due || card.amountPerPerson, currency)])));
                 showToast(t("payment.nudgedToast", { count: open.length }));
               }}
             >
@@ -284,7 +297,7 @@ function RentBody({ thread, message, card }: { thread: Thread; message: Message;
             </button>
           ))
         ) : people.includes(me) && !isPaid(me) && stay ? (
-          <Link href={checkoutHref(stay)} className="panel-cap" data-on="">
+          <Link href={checkoutHref(stay, mine.rest)} className="panel-cap" data-on="">
             {t("payment.pay", { amount })}
           </Link>
         ) : people.includes(me) ? (

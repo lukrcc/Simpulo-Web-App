@@ -54,6 +54,19 @@ export interface HostBusiness {
   updatedAt: string;
 }
 
+export type VerificationLevel = 'none' | 'verified' | 'payouts_ready';
+export interface Verification {
+  level: VerificationLevel;
+  /** ISO – the ID check went through */
+  verifiedAt?: string;
+  /** The payout account's state (HostPayoutAccount) */
+  payoutStatus?: 'not_started' | 'pending' | 'verified' | 'restricted';
+  /** The consent to compare the ID photo and a selfie (biometric data), ISO */
+  biometricConsentAt?: string;
+  /** Hosted hosts: the tax ID given in the payout setup (only the provider and Simpulo's admin see it) */
+  taxId?: string;
+}
+
 export interface User extends Attribution {
   /** Stripe Connect account of a host (acct_…) – set by the backend; Admin › Hosts links to it („Stripe-Konto“, config/tools.ts) */
   stripeAccountId?: string;
@@ -75,6 +88,12 @@ export interface User extends Attribution {
   facePhotoQuery?: string;  // Pixabay search for the face photo (mock only)
   imageQueries?: string[];  // Pixabay searches (mock only): [0] portrait (= facePhotoQuery), [1..2] lifestyle photos
   verified: boolean;
+  /**
+   * "Verified" in two steps (CLAUDE.md "Verifizierung in zwei Stufen"): verified = the ID check is done (the first request, move-in or
+   * House opened asks for it); payouts_ready = the payout account is set up too (asked once the first deposit reaches the host). Unset:
+   * from `verified` (lib/verification.ts). `verified` stays in step with it – the badges read it.
+   */
+  verification?: Verification;
   /** From the profile – only used for audience Houses (women only); unset = not given */
   gender?: 'woman' | 'man' | 'other';
   /** Professional host: runs hosted experiences ("Pro host" label – feature flag hostPremium) */
@@ -438,6 +457,8 @@ export interface Stay {
   priceCapPerPersonMonth?: number;
   /** Confirmed rooms needed to start; unset = HOUSE_RULES.minRoomsToStart */
   minRoomsToStart?: number;
+  /** The money system (CLAUDE.md "Geldsystem"): the start check this many days before the start; unset = CHECKOUT_POLICY.restDaysBefore (7) */
+  startCheckDays?: number;
   /** The host's answer to the start check (too few rooms a week before): start anyway (they cover the gap) – cancelling closes the round */
   startDecision?: 'anyway';
   /** "Keep the House going?" (lib/houses/rounds.ts): the host's way – and with "pass", who's asked, their answer and the next round */
@@ -886,7 +907,7 @@ const coreUsers: Omit<User, 'isPro' | 'canChargeHostFee'>[] = [
     languages: ['German', 'English'],
     bio: 'Remote app-dev teacher. Train every morning, work German hours, free before 3 pm.',
     photos: [userFace('u1')],
-    verified: true, socials: [{ platform: 'instagram', value: 'lukas.moves' }, { platform: 'website', value: 'https://simpulo.app' }], savedStayIds: ['s2', 's13', 's19'], hostAlerts: ['u18'],
+    verified: true, verification: { level: 'payouts_ready', verifiedAt: '2026-08-20T10:00:00Z', payoutStatus: 'verified' }, socials: [{ platform: 'instagram', value: 'lukas.moves' }, { platform: 'website', value: 'https://simpulo.app' }], savedStayIds: ['s2', 's13', 's19'], hostAlerts: ['u18'],
     email: 'lukas@simpulo.app', signInMethod: 'apple',
     settings: {
       notifications: { messages: { push: true, email: false, inApp: true }, arc: { push: false, email: true, inApp: true }, people: { push: true, email: false, inApp: true }, nearby: { push: true, email: true, inApp: true }, news: { push: false, email: false, inApp: false } },
@@ -907,7 +928,7 @@ const coreUsers: Omit<User, 'isPro' | 'canChargeHostFee'>[] = [
     languages: ['English', 'Portuguese'],
     bio: 'Building a fintech side project. Surf before standup.',
     photos: [userFace('u3')],
-    verified: true, socials: [{ platform: 'x', value: 'tomellis' }, { platform: 'website', value: 'https://tomellis.dev' }],
+    verified: true, verification: { level: 'payouts_ready', verifiedAt: '2026-08-20T10:00:00Z', payoutStatus: 'verified' }, socials: [{ platform: 'x', value: 'tomellis' }, { platform: 'website', value: 'https://tomellis.dev' }],
   },
   {
     id: 'u4', name: 'Aisha', age: 29, country: 'Australia', 

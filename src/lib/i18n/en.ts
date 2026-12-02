@@ -238,7 +238,7 @@ const en = {
       "verified": "ID verified",
       "verifyId": {
         "title": "Verify your ID",
-        "intro": "We use Stripe to check your ID and a selfie. Takes 2 minutes.",
+        "intro": "A quick check of your ID and a selfie. Takes about 2 minutes.",
         "stepId": "A photo of your passport or ID card",
         "stepSelfie": "A quick selfie to match it",
         "start": "Start verification",
@@ -524,6 +524,10 @@ const en = {
       "houseRole_member": "Member",
       "houseRole_host": "Host",
       "paymentFails": "Payment fails",
+      "verification": "Verified",
+      "verification_none": "None",
+      "verification_verified": "ID",
+      "verification_payouts_ready": "Payouts",
       "installedApp": "Simulate installed app",
       "houseDay": "House day",
       "clock": "Clock",
@@ -534,6 +538,8 @@ const en = {
       "linkPreview": "Link preview test",
       "linkPreviewOpen": "Test a link",
       "checkoutTest": "Checkout test",
+      "moneySim": "Money simulator",
+      "moneySimOpen": "Open",
       "checkoutTestOpen": "Open",
       "simOffline": "Simulate offline",
       "pageTone": "Page tone",
@@ -664,7 +670,7 @@ const en = {
         "welcome": { "title": "You're in", "text": "You're one of the hosts on Simpulo – your profile shows it." },
         "welcomeFounding": { "title": "You're in", "text": "You're one of the first hosts on Simpulo – your profile carries the Founding Host badge." },
         "place": { "title": "Save your place", "text": "Hosting where you live? Save it once and open windows from it. Optional.", "action": "Do it in Open a House", "skip": "Skip" },
-        "payouts": { "title": "Set up payouts", "text": "Needed before your first payout – not to open a House. Stripe checks your details.", "action": "Set up payouts", "later": "You can do this later" },
+        "payouts": { "title": "Set up payouts", "text": "Needed before your first payout – not to open a House. Our payment partner checks your details.", "action": "Set up payouts", "later": "You can do this later" },
         "house": { "title": "Open your first House", "text": "A theme, a place, a month, your crew size – then share it.", "action": "Open a House" }
       },
       "done": "Done",
@@ -677,6 +683,48 @@ const en = {
       "yes": "Turn on notifications",
       "no": "Not now"
     }
+  },
+  "devMoney": {
+    "title": "Money simulator",
+    "intro": "One House through every state of the money system (lib/payments/money) – mock engine, nothing is charged. The clock is yours.",
+    "house": "House",
+    "clock": "Clock",
+    "plus1h": "+1 h",
+    "plus2d": "+2 days",
+    "toStartCheck": "To the start check",
+    "toStart": "To the start",
+    "status": "State",
+    "plan": "Plan",
+    "planLine": "Rent {rent} · {days} nights · deposit {deposit} % · start check {startCheck} days before · min. crew {minCrew} · host fee {hostFee}",
+    "actions": "Actions",
+    "accept": "Host says yes",
+    "lateHalf": "only the second half",
+    "bookPlace": "Book the place",
+    "startCheck": "Start check",
+    "moveIn": "Move in",
+    "release": "Release (+24 h)",
+    "end": "End",
+    "hostCancel": "Host cancels",
+    "reset": "Start over",
+    "failures": "Next call fails",
+    "fail": {
+      "createGuestPayment": "Payment",
+      "chargeSavedMethod": "Saved card",
+      "refund": "Refund",
+      "releaseToHostBank": "Release"
+    },
+    "members": "Crew",
+    "withdraw": "Leaves",
+    "payRest": "Pay by link",
+    "actionNeeded": "action needed",
+    "ledger": "Ledger",
+    "col": { "at": "Time", "type": "Type", "person": "Person", "amount": "Amount", "status": "Status", "ref": "Reference" },
+    "balances": "Held {held} · released {released} · Simpulo {fees}",
+    "personLine": "rent {rent} · host fee {hostFee} · fees {fees}",
+    "last": "Last step: {note}",
+    "empty": "Nothing yet.",
+    "cancelled": "cancelled by the host",
+    "failArmed": "The next {op} call fails"
   },
   "devCheckout": {
     "title": "Checkout test",
@@ -727,8 +775,8 @@ const en = {
     "agree": "By moving in you agree to the cancellation rules.",
     "rules": "Cancellation rules",
     "rule48h": "Within {hours} hours of your deposit: everything back.",
-    "ruleKept": "After that, the deposit stays with the House.",
-    "ruleStartCheck": "After the start check ({date}): money back only if someone takes your spot over.",
+    "ruleKept": "After that, your deposit stays and lowers everyone else's share.",
+    "ruleStartCheck": "After the start check ({date}): only through Pass the keys – someone takes your spot.",
     "ruleHost": "The host cancels: everything back.",
     "back": "‹ Back",
     "or": "or",
@@ -755,14 +803,82 @@ const en = {
     "youreIn": "🎉 You're in!",
     "paidInFull": "🎉 All paid!",
     "cantWait": "{names} can't wait 👋",
-    "safe": "🛡 We've got you – your money stays safe with us until you move in. If the host cancels, you get it all back.",
-    "sayHi": "Say hi in chat"
+    "safe": "🛡 Your money goes to the host and is paid out after you move in. If the host cancels, you get it all back.",
+    "sayHi": "Say hi in chat",
+    "moveInPay": "Move in · {amount}"
+  },
+  "money": {
+    "slots": {
+      "mock": "Mock",
+      "notConnected": "Payments aren't connected yet.",
+      "applePay": "Pay with Apple Pay",
+      "or": "or",
+      "method": "Payment method",
+      "tab": { "card": "Card", "sepa_debit": "SEPA" },
+      "cardNumber": "Card number",
+      "expiry": "MM/YY",
+      "expiryPlaceholder": "MM / YY",
+      "cvc": "CVC",
+      "iban": "IBAN",
+      "holder": "Account holder",
+      "sepaNote": "Your bank pays the amount by SEPA Direct Debit.",
+      "onboarding": {
+        "notConnected": "Payouts aren't connected yet.",
+        "step": "Step {n} of {of}",
+        "kept": "Only used to check who you are.",
+        "id": { "title": "A photo of your ID", "text": "Passport, ID card or driving licence – the front.", "pick": "Take or choose a photo" },
+        "selfie": { "title": "A selfie", "text": "So we know the ID is yours.", "pick": "Take a selfie" },
+        "bank": { "title": "Your bank account", "text": "Where your payouts go.", "holder": "Account holder", "iban": "IBAN" },
+        "back": "‹ Back",
+        "next": "Next",
+        "finish": "Done"
+      },
+      "banner": { "text": "One more thing is needed so your payouts keep going.", "fix": "Add it" },
+      "identity": { "notConnected": "ID checks aren't connected yet.", "frame": "Hold your ID up to the camera, then look into it for a selfie.", "take": "Take photo", "checking": "Checking…" },
+      "details": { "title": "Your details", "text": "Check they match your ID.", "name": "Full name", "birthDate": "Date of birth", "country": "Country", "taxId": "Tax ID", "taxIdHint": "You earn a host fee, so we need it for the tax report." }
+    },
+    "payouts": {
+      "title": "Payouts",
+      "state": { "setUp": "Set up", "inReview": "In review", "ready": "Ready", "needsInfo": "Needs info" },
+      "setUp": "Set up payouts once – takes 5 minutes, works for every House you host",
+      "firstDeposit": "Add your bank account so your crew's rent can reach you. Once, for every House you host.",
+      "later": "You'll set up payouts once the first deposit comes in.",
+      "crewNote": "You're just collecting the rent from your crew. Your ID is checked so everyone's money is safe.",
+      "inReviewText": "We're checking your details – usually a few minutes.",
+      "readyText": "Payouts go to your bank after your crew moves in.",
+      "paidOut": "Paid out to your bank",
+      "waiting": "Waiting until move-in",
+      "next": "Next payout",
+      "history": "Payouts",
+      "setupTitle": "Set up payouts",
+      "fixTitle": "One more thing"
+    },
+    "house": {
+      "title": "This House's money",
+      "paidIn": "Paid in",
+      "paidOut": "Paid out to your bank",
+      "waiting": "Waiting until move-in",
+      "fee": "Simpulo fee",
+      "hostFee": "Host fee",
+      "how": "Deposits go to you once the place is booked, the rest 24 hours after move-in."
+    },
+    "book": {
+      "title": "Book the place",
+      "minCrew": "Minimum crew · {n} of {min}",
+      "deposits": "Everyone accepted paid their deposit",
+      "upload": "Upload your booking proof",
+      "action": "Book the place",
+      "text": "Upload the booking confirmation – then the deposits go to you, so you can pay for the place.",
+      "released": "Deposits released – book your place now",
+      "releasedText": "{amount} is on its way to your bank.",
+      "error": { "min_crew": "Not enough people in yet.", "no_proof": "Upload the booking proof first.", "other": "That didn't work – try again." }
+    }
   },
   "checkout": {
     "payouts": {
       "none": "No payout account yet.",
-      "pending": "Stripe is checking your details.",
-      "action": "Stripe needs one more thing.",
+      "pending": "We're checking your details.",
+      "action": "One more thing is needed.",
       "ready": "Payouts ready · ····{last4}",
       "setup": "Set up payouts (test mode)",
       "how": "Each guest's payment goes to you 24 hours after move-in, minus Simpulo's service fee.",
@@ -2285,6 +2401,7 @@ const en = {
         "joinLabel": "Join this House",
         "hostTitle": "Your host",
         "crewTitle": "The crew",
+        "crewVerified": "{count, plural, one {# in the crew is verified} other {# in the crew are verified}}",
         "placeTitle": "The place",
         "together": "We'll pick the place together in the House chat.",
         "proposed": "{count, plural, one {# option proposed} other {# options proposed}}",
@@ -3637,7 +3754,7 @@ const en = {
           "action": "Set up"
         },
         "payoutsAction": {
-          "title": "Stripe needs one more thing",
+          "title": "One more thing is needed",
           "sub": "Finish it to receive your crew's payments",
           "action": "Continue"
         },
@@ -3877,7 +3994,7 @@ const en = {
         "leadQuestion": "Lead your next House?",
         "leadLink": "Add a host fee",
         "verify": "Verify identity",
-        "checking": "Stripe is checking your details",
+        "checking": "We're checking your details",
         "best": "Best House: {name} · {amount}"
       }
     },
@@ -4516,7 +4633,7 @@ const en = {
           "pay": "Pay {amount}",
           "paid": "{paid} of {total} paid",
           "open": "{count} still to pay",
-          "title": "Rent · {month}",
+          "title": "Rent · {period}",
           "status": "{paid} of {total} paid · {deadline}",
           "dueOn": "due {date}",
           "you": "You",
@@ -5145,6 +5262,7 @@ const en = {
       "nav": {
         "account": "Account",
         "payments": "Payments & payouts",
+        "verification": "Verification",
         "notifications": "Notifications",
         "privacy": "Privacy & safety",
         "general": "General",
@@ -5196,7 +5314,7 @@ const en = {
         "applePay": "Apple Pay",
         "add": "Add payment method",
         "payoutAccount": "Payout account",
-        "payoutSub": "Stripe Connect",
+        "payoutSub": "Your bank account",
         "bank": "Bank ••{last4}",
         "setUp": "Set up",
         "payoutPending": "Being checked",
@@ -5495,16 +5613,16 @@ const en = {
     "setupTitle": "Set up payouts",
     "point1": "Your crew pays through Simpulo",
     "point2": "We send the money to your bank after everyone paid",
-    "point3": "Stripe verifies your identity – takes ~5 minutes",
-    "continue": "Continue to Stripe",
+    "point3": "Our payment partner checks your identity – takes ~5 minutes",
+    "continue": "Continue",
     "noneTitle": "Payouts not set up",
     "noneText": "Set up where your crew's money goes – you need it before payments start.",
     "setupAction": "Set up payouts",
-    "pendingTitle": "Stripe is checking your details",
+    "pendingTitle": "We're checking your details",
     "pendingText": "Usually a few minutes. You can close this page.",
-    "actionTitle": "Stripe needs one more thing",
+    "actionTitle": "One more thing is needed",
     "actionText": "Add the missing detail and payouts are ready.",
-    "actionAction": "Continue to Stripe",
+    "actionAction": "Continue",
     "activeTitle": "Payouts ready · Bank ****{last4}",
     "activeText": "Paid out the day after check-in, once everyone paid.",
     "returnTitle": "Payouts",
@@ -5518,7 +5636,7 @@ const en = {
     "noneTitle": "Not verified",
     "noneText": "Verify with an ID and a selfie – it takes about 2 minutes.",
     "action": "Verify with ID",
-    "processingTitle": "Stripe Identity is checking your ID",
+    "processingTitle": "We're checking your ID",
     "processingText": "Usually under a minute. The check mark appears once it's done.",
     "verifiedTitle": "ID verified",
     "verifiedText": "Your profile shows the check mark.",
@@ -5528,14 +5646,36 @@ const en = {
     "why1": "Hosts accept verified guests more often.",
     "why2": "Verified hosts get more requests.",
     "why3": "Some Houses only take verified guests.",
-    "voluntary": "Voluntary. Your ID goes to Stripe Identity, Simpulo never sees it.",
-    "tooltip": "ID verified by Stripe Identity",
+    "voluntary": "Your ID goes to our payment partner – Simpulo never sees it.",
+    "tooltip": "ID verified",
     "profileHint": "<link>Get verified</link> – hosts accept verified guests more often",
     "createHint": "Verified hosts get more requests – <link>verify now</link>",
     "verifiedOnlyCta": "Verified guests only",
     "verifiedOnlyHint": "This host takes requests from verified guests – <link>verify with ID</link>",
     "verifiedOnly": "Only verified guests can request",
-    "verifiedOnlyText": "Guests verify with an ID through Stripe Identity. Fewer requests, more trust."
+    "verifiedOnlyText": "Guests verify with an ID. Fewer requests, more trust."
+  },
+  "verify": {
+    "title": "One quick check, then you're set",
+    "tick": { "time": "Takes about 2 minutes", "once": "Only once, works for every House", "private": "Your ID is never shown to anyone" },
+    "consent": "I agree that a photo of my ID and a selfie are compared to check it's me (biometric data). They're deleted after the check.",
+    "action": "Verify me",
+    "secured": "Secured by our payment partner, Stripe. <link>Privacy</link>",
+    "requestSent": "You're verified – your request is on its way to {host}.",
+    "settings": {
+      "title": "Verification",
+      "level": "Level",
+      "levels": { "none": "Not verified yet", "verified": "Verified", "payouts_ready": "Verified · payouts ready" },
+      "since": "Since",
+      "payouts": "Payouts",
+      "payout": { "not_started": "Not set up", "pending": "In review", "verified": "Ready", "restricted": "Needs info" },
+      "verifyNow": "Verify me",
+      "noneText": "You'll be asked once – when you first request a House, move in or open one.",
+      "updateBank": "Update bank account",
+      "bankTitle": "Your bank account",
+      "bankSaved": "Bank account updated",
+      "fine": "Checks and payouts are handled by our payment partner, Stripe. Simpulo never sees your ID."
+    }
   },
   "policy": {
     "short": `Cancellation: free until the crew is complete. After paying, only by handing your spot to the waitlist (everything back but the Simpulo fee). Full refund if the host cancels or doesn't confirm the booking in ${H.booking}h.`,
@@ -6122,7 +6262,7 @@ const en = {
       },
       "verify": {
         "question": "Do I need to verify?",
-        "answer": "No, it's voluntary. An ID check with Stripe Identity gives you the Verified badge – verified hosts get more requests, and you can choose to accept only verified guests."
+        "answer": "Once, when you first request a House, move in or open one – a quick check of your ID and a selfie, about 2 minutes, and it works for every House. Just looking around never asks for it. Your ID is never shown to anyone."
       },
       "how-to-join": {
         "question": "How do I join a House?",
@@ -6166,7 +6306,7 @@ const en = {
       },
       "verified-people": {
         "question": "What does the Verified badge mean?",
-        "answer": "The person checked their ID with Stripe Identity. It's voluntary – hosts can choose to accept only verified guests."
+        "answer": "The person checked their ID and a selfie – everyone does once, before their first request or House. Nobody ever sees the ID itself."
       },
       "who-sees-me": {
         "question": "Who sees my profile?",
@@ -6926,7 +7066,7 @@ const en = {
       "eyebrow": "Trust",
       "title": "Living with new people, safely",
       "items": {
-        "verified": { "title": "Verified hosts", "text": "Hosts can verify their ID with Stripe – you see the check on their profile." },
+        "verified": { "title": "Verified hosts", "text": "Every host checks their ID before their first House – you see the check on their profile." },
         "payAfterYes": { "title": "Pay only after the host says yes", "text": "Asking is free. Nothing is charged until you're accepted and the crew is complete." },
         "helpOnSite": { "title": "Help on site", "text": "Something wrong during your stay? Get help right from the House." },
         "report": { "title": "Report in one tap", "text": `Report a person, a message or a photo – we look at it within ${H.reportReview} hours.` }

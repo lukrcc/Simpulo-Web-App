@@ -1,6 +1,6 @@
 "use client";
 
-import { HostPayouts } from "@/components/checkout/HostPayouts";
+import { HostMoneyPanel } from "@/components/payments/HostMoney";
 import { AreaHead, areaStatusOf, CrewRooms, managesHouse, ManageTab, OverviewCards, PlaceTab, PlanDates } from "./AreaPanels";
 import { usePageView } from "@/lib/pageViews";
 import { FrameStrip } from "@/components/PageFrame";
@@ -907,7 +907,7 @@ function HostMoneyParts({ stay }: { stay: Stay }) {
         <PaymentsSection stay={stay} onLock={open && full ? () => setLocking(true) : undefined} />
       </Part>
       <Part id="manage-payouts" title={t("payouts")}>
-        <HostPayouts stay={stay} />
+        <HostMoneyPanel stay={stay} />
       </Part>
       {locking && <LockSheet stay={stay} onClose={() => setLocking(false)} />}
     </div>

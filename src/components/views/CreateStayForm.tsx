@@ -125,6 +125,7 @@ import { useMonthName } from "@/components/explore/SearchFields";
 import { MenuLayer } from "@/components/ui/MenuLayer";
 import { useVisualViewport } from "@/lib/useVisualViewport";
 import { useCodeGate } from "@/components/consent/Agreements";
+import { useRequireVerified } from "@/lib/verification";
 
 const noSubscribe = () => () => {};
 
@@ -439,10 +440,12 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
 
   // The hosts' community guidelines before the first House goes live (and after a new version).
   const hostCode = useCodeGate("hostCode");
+  // "Verified" step 1 before a House goes live (CLAUDE.md "Verifizierung in zwei Stufen").
+  const requireVerified = useRequireVerified();
 
   function publishDraft() {
     if (!editing || !profileReady || !validateAll()) return;
-    if (store.currentUserId) return hostCode.gate(store.currentUserId, publishDraftNow);
+    if (store.currentUserId) return hostCode.gate(store.currentUserId, () => requireVerified(publishDraftNow));
   }
 
   function publishDraftNow() {
@@ -465,7 +468,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       router.push("/admin/launch?topic=onboarding&tab=onboarding");
       return;
     }
-    requireAuth((userId) => hostCode.gate(userId, () => {
+    requireAuth((userId) => hostCode.gate(userId, () => requireVerified(() => {
       // "I live here": the place is saved to Your places first (only with the host's statement), and this House is its first window.
       const savedPlaceId = form.placeMode === "set" && form.savePlace && !form.placeId && form.allowedToHost ? savePlace() : null;
       const { id, linkToken } = store.createStay({ ...input(), ...(savedPlaceId && { placeId: savedPlaceId }) }, [], { invite: [], againFrom: form.againFrom || undefined, link: false, ...(entry && { entry }) });
@@ -479,7 +482,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       setNotified(demand.count);
       setOpenedId(id);
       window.scrollTo({ top: 0 });
-    }), { reason: "open" });
+    }, userId)), { reason: "open" });
   }
 
   /** The place found for this House, saved as the host's own: kind, photos, rooms (free spots + the host's), rules, city, rental, rent. */
@@ -798,7 +801,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
             {/* Voluntary: never a lock on publishing, only why it helps. */}
             {me && !me.verified && (
               <p className="text-small text-muted">
-                {tVerify.rich("createHint", { link: (chunks) => <Link href="/settings/payments" className="font-semibold text-ink underline-offset-4 hover:underline">{chunks}</Link> })}
+                {tVerify.rich("createHint", { link: (chunks) => <Link href="/settings/verification" className="font-semibold text-ink underline-offset-4 hover:underline">{chunks}</Link> })}
               </p>
             )}
           </div>

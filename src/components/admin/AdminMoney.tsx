@@ -48,9 +48,10 @@ import { AdminTaxJournal } from "./AdminTaxJournal";
 import { PayoutsDetail, useMoneyDetail } from "./details/MoneyDetails";
 import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
 import { MoneyCalculator } from "./MoneyCalculator";
+import { PaymentFlow } from "./PaymentFlow";
 import { simulate, useCalculator } from "@/lib/admin/calculator";
 
-const TABS = ["overview", "history", "costs", "guests", "hosts", "payments", "taxes", "withdrawals", "forecast", "sources", "calculator"] as const;
+const TABS = ["overview", "history", "costs", "guests", "hosts", "payments", "taxes", "withdrawals", "forecast", "sources", "calculator", "flow"] as const;
 type Tab = (typeof TABS)[number];
 const CATEGORIES: readonly CostCategory[] = ["tools", "creator", "marketing", "other"];
 
@@ -77,7 +78,8 @@ export function AdminMoney({ initialView = "overview" }: { initialView?: Tab }) 
       title={t("title")}
       tabs={<TopicHeader page="money" title={t("title")} />}
       subTabs={tab === "taxes" ? <AdminSubTabs label={t("taxViews.label")} value={taxView} onChange={setTaxView} tabs={(["journal", "overview"] as const).map((value) => ({ value, label: t(`taxViews.${value}`) }))} /> : undefined}
-      period
+      // Zahlungsfluss and Rechner have no time – no period row there.
+      period={tab !== "flow" && tab !== "calculator"}
     >
       {tab === "overview" && <OverviewTiles period={period} onOpen={setTab} />}
       {tab === "history" && (
@@ -110,6 +112,7 @@ export function AdminMoney({ initialView = "overview" }: { initialView?: Tab }) 
       {tab === "forecast" && parts("monthForecast", "takeRate")}
       {tab === "sources" && <RevenueSources />}
       {tab === "calculator" && <MoneyCalculator />}
+      {tab === "flow" && <PaymentFlow />}
     </AdminShell>
   );
 }

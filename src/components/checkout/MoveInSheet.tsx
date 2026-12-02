@@ -5,60 +5,62 @@ import type { RoomTier } from "@/config/houses";
 import { roomPriceFor } from "@/lib/houses/pricing";
 import { useRooms } from "@/lib/houses/useRooms";
 import { useRoomFactors } from "@/lib/houses/useRoomFactors";
-import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
-import { loadStripe, type Appearance, type Stripe } from "@stripe/stripe-js";
-import { ChevronDown, Loader2 } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { PaymentFieldSlot, type PaidWith } from "@/components/payments/Slots";
 import { Button } from "@/components/ui/ActionButton";
-import { inputStyles } from "@/components/ui/Input";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { Sheet } from "@/components/ui/Sheet";
-import { CHECKOUT_POLICY, TEST_CARDS } from "@/config/checkout";
+import { CHECKOUT_POLICY } from "@/config/checkout";
 import { FEE_MODEL } from "@/config/policies";
 import { useFormat } from "@/i18n/format";
-import { checkoutQuote, type CheckoutQuote, type RoomShare } from "@/lib/checkout";
+import type { CheckoutQuote, RoomShare } from "@/lib/checkout";
 import { clockNow } from "@/lib/clock";
-import { offerOf } from "@/lib/houseModel";
+import { readFeatureFlag } from "@/lib/featureFlags";
+import { houseTypeOf, offerOf } from "@/lib/houseModel";
 import { crewThreadId } from "@/lib/links";
-import { createIntent, isReusable, mockConfirm, publishableKey, readIntent, useCheckoutMode, type CheckoutMode, type MockMethod } from "@/lib/payments/checkout";
-import { stripeAppearance } from "@/lib/payments/stripeAppearance";
+import { balanceOf, capFor, feeOf, moveInQuote, type HouseMoney } from "@/lib/payments/money";
+import { mockEngine, moneyAct, tierOf } from "@/lib/payments/money/client";
+import { useHouseMoney } from "@/lib/payments/money/useHouseMoney";
+import { useRequireVerified } from "@/lib/verification";
 import { findUser, getMyPayment, useStore } from "@/lib/store";
 import type { CheckoutRecord, Payment, Stay, User } from "@/lib/types";
 import { cn, firstName } from "@/lib/utils";
-import { ApplePayButton, GooglePayButton } from "./WalletButtons";
 
-const todayOf = () => new Date(clockNow()).toISOString().slice(0, 10);
-let stripePromise: Promise<Stripe | null> | null = null;
-const getStripe = () => (stripePromise ??= loadStripe(publishableKey() ?? ""));
+const nowIso = () => new Date(clockNow()).toISOString();
 
 type Step = "intro" | "pay" | "done";
-type PaidInfo = { intentId: string; customerId?: string; methodId?: string; method: CheckoutRecord["method"]; reusable: boolean; failsLater?: boolean };
+type Quote = CheckoutQuote & { depositPercent: number };
 
 /**
- * The move-in sheet (CLAUDE.md "Move-in-Blatt"): the one place to pay – a 440px window on desktop, a sheet from below on phones, over the
- * House page. Three steps in the same sheet: what it costs (crew faces, "Move in with …", your share, "How it adds up", today's deposit) →
- * the payment (wallets on top, then card, SEPA, more – Stripe's Payment Element in test mode, the mock without keys) → "You're in!".
- * `rest`: the start check's rest, same sheet. `returnedIntent`: back from a redirecting payment method (Stripe test mode).
+ * The move-in sheet (CLAUDE.md "Move-in-Blatt", "Geld-Oberflächen"): the one place to pay – a 440px window on desktop, a sheet from below on
+ * phones, over the House page. Three steps in the same sheet: what it costs (crew faces, "Move in with …", your share, "How it adds up",
+ * today's deposit) → the payment (<PaymentFieldSlot/>) → "You're in!". Every number comes from the House's money (HouseMoney), every
+ * payment goes through it. `rest`: the start check's rest, same sheet.
  */
-export function MoveInSheet({ stay, open, onClose, rest = false, returnedIntent = null, prefillCard = null }: { stay: Stay; open: boolean; onClose: () => void; rest?: boolean; returnedIntent?: string | null; prefillCard?: string | null }) {
+export function MoveInSheet({ stay, open, onClose, rest = false }: { stay: Stay; open: boolean; onClose: () => void; rest?: boolean; returnedIntent?: string | null; prefillCard?: string | null }) {
   const t = useTranslations("moveIn");
   return (
     <Sheet open={open} onClose={onClose} title={rest ? t("restTitle") : t("title")} narrow>
-      {open && <MoveInFlow stay={stay} rest={rest} onClose={onClose} returnedIntent={returnedIntent} prefillCard={prefillCard} />}
+      {open && <MoveInFlow stay={stay} rest={rest} onClose={onClose} />}
     </Sheet>
   );
 }
 
-function MoveInFlow({ stay, rest, onClose, returnedIntent, prefillCard }: { stay: Stay; rest: boolean; onClose: () => void; returnedIntent: string | null; prefillCard: string | null }) {
+/** Dev "Payment fails" (Dev menu › Scenario): the next charge of the mock engine is declined. */
+function armFailure(op: "createGuestPayment" | "chargeSavedMethod") {
+  if (readFeatureFlag("simulatePaymentFailure")) mockEngine()?.failNext(op, 1, "card_declined");
+}
+
+function MoveInFlow({ stay, rest, onClose }: { stay: Stay; rest: boolean; onClose: () => void }) {
   const t = useTranslations("moveIn");
   const store = useStore();
   const me = store.currentUserId ?? "";
   const payment = getMyPayment(store, stay.id);
-  const accepted = store.joinRequests.some((r) => r.stayId === stay.id && r.userId === me && r.status === "accepted");
-  const today = todayOf();
-  // Price per room by tier (CLAUDE.md "Preis pro Zimmer über Stufen"): the payer's room sets the share – until a payment holds what was agreed.
+  const myRequest = store.joinRequests.find((r) => r.stayId === stay.id && r.userId === me && r.status === "accepted");
+  const money = useHouseMoney(stay);
   const rooms = useRooms(stay);
   const factors = useRoomFactors();
   const room = useMemo((): RoomShare | undefined => {
@@ -66,49 +68,55 @@ function MoveInFlow({ stay, rest, onClose, returnedIntent, prefillCard }: { stay
     const p = roomPriceFor(stay, rooms, me, factors);
     return p && { label: p.room.label, tier: p.room.tier ?? "standard", factor: p.factor, share: p.share, cap: p.cap, estimate: p.estimate };
   }, [stay, rooms, me, factors]);
-  const agreed = payment?.checkout || !room ? payment : null;
-  const quote = useMemo(() => checkoutQuote(stay, agreed, today, room), [stay, agreed, today, room]);
-  const [step, setStep] = useState<Step>(returnedIntent ? "pay" : "intro");
-  const record = payment?.checkout;
-
-  // Back from a redirecting method: record the intent once, then "You're in!".
-  useEffect(() => {
-    if (!returnedIntent || record || !store.sessionRestored) return;
-    let live = true;
-    void readIntent(returnedIntent).then((info) => {
-      if (!live || !info || (info.status !== "succeeded" && info.status !== "processing")) return;
-      store.payDeposit(stay.id, recordOf("stripe", quote, { intentId: returnedIntent, customerId: info.customerId ?? undefined, methodId: info.methodId ?? undefined, method: info.method, reusable: info.reusable }));
-      setStep("done");
-    });
-    return () => {
-      live = false;
-    };
-  }, [returnedIntent, record, store, stay.id, quote]);
-
+  const [step, setStep] = useState<Step>("intro");
+  const f = useFormat();
+  const requireVerified = useRequireVerified();
   if (step === "done") return <Done stay={stay} rest={rest} onClose={onClose} />;
-  if (stay.hostId === me || (!payment && !accepted)) return <p className="text-body text-muted">{t("notYours")}</p>;
-  if (rest) {
-    if (!record || record.restStatus === "paid") return <p className="text-body text-muted">{t("nothingToPay")}</p>;
-    return <RestFlow stay={stay} payment={payment!} record={record} step={step} setStep={setStep} prefillCard={prefillCard} />;
-  }
-  if (payment?.status === "paid") return <p className="text-body text-muted">{t("alreadyPaid")}</p>;
+  if (!money) return null;
+  if (stay.hostId === me || (!payment && !myRequest)) return <p className="text-body text-muted">{t("notYours")}</p>;
+  const tier = tierOf(stay, me, store.joinRequests, factors);
+  const member = { tier, from: myRequest?.from ?? stay.startDate, to: myRequest?.to ?? stay.endDate };
+  const mq = moveInQuote(money.state.plan, member, nowIso().slice(0, 10));
+  const quote: Quote = {
+    currency: mq.currency,
+    rentTotal: mq.rentTotal,
+    people: mq.people,
+    share: mq.share,
+    hostFee: mq.hostFee,
+    fee: mq.fee,
+    total: mq.total,
+    max: mq.max,
+    estimated: stay.accommodationStatus !== "locked" || Boolean(stay.rooms?.length),
+    hosted: houseTypeOf(stay) === "hosted",
+    offer: offerOf(stay)?.text ?? null,
+    deposit: mq.today,
+    rest: mq.rest,
+    restOn: mq.restOn,
+    depositPercent: mq.depositPercent,
+    ...(room && { room }),
+  };
+  if (rest) return <RestFlow money={money} payment={payment} step={step} setStep={setStep} />;
+  if (payment?.status === "paid" || money.state.members.some((m) => m.userId === me && m.status === "in")) return <p className="text-body text-muted">{t("alreadyPaid")}</p>;
   if (step === "pay")
     return (
       <PayStep
-        stay={stay}
-        amount={quote.deposit}
-        currency={quote.currency}
-        kind="deposit"
-        prefillCard={prefillCard}
+        cta={t("moveInPay", { amount: f.price(quote.deposit, quote.currency) })}
         onBack={() => setStep("intro")}
-        onPaid={(mode, info) => {
-          store.payDeposit(stay.id, recordOf(mode, quote, info));
+        onSubmit={async (paidWith) => {
+          armFailure("createGuestPayment");
+          const r = await moneyAct(() => money.accept({ userId: me, ...member, acceptedAt: nowIso() }, nowIso()));
+          if (!r.ok) return t("declined");
+          const ref = money.state.ledger.findLast((e) => e.userId === me && e.type === "deposit")?.providerRef ?? "";
+          store.payDeposit(stay.id, recordOf(quote, ref, paidWith));
           setStep("done");
+          return null;
         }}
       />
     );
-  return <Intro stay={stay} quote={quote} onNext={() => setStep("pay")} />;
+  // "Verified" step 1 before the first payment (CLAUDE.md "Verifizierung in zwei Stufen"): the check opens over the sheet, then the payment.
+  return <Intro stay={stay} quote={quote} onNext={() => requireVerified(() => setStep("pay"))} />;
 }
+
 
 /** The crew's faces (host first) and "you" at the end. */
 function Faces({ people, me }: { people: User[]; me?: User }) {
@@ -152,7 +160,7 @@ function Line({ label, sub, value, strong = false, muted = false }: { label: Rea
 }
 
 /** Step 1: faces, "Move in with …", your share large, the Crew House note, "How it adds up", today's deposit, "Move in". */
-function Intro({ stay, quote, onNext }: { stay: Stay; quote: CheckoutQuote; onNext: () => void }) {
+function Intro({ stay, quote, onNext }: { stay: Stay; quote: Quote; onNext: () => void }) {
   const t = useTranslations("moveIn");
   const f = useFormat();
   const { people, names, me } = useCrew(stay);
@@ -182,7 +190,7 @@ function Intro({ stay, quote, onNext }: { stay: Stay; quote: CheckoutQuote; onNe
 }
 
 /** "How it adds up ⌄": rent ÷ people, the host's offer (Hosted), Simpulo 10 %, the sum, never more than, deposit and rest. */
-function AddsUp({ stay, quote, host }: { stay: Stay; quote: CheckoutQuote; host?: User }) {
+function AddsUp({ stay, quote, host }: { stay: Stay; quote: Quote; host?: User }) {
   const t = useTranslations("moveIn");
   const tRooms = useTranslations("roomPrices");
   const f = useFormat();
@@ -205,7 +213,7 @@ function AddsUp({ stay, quote, host }: { stay: Stay; quote: CheckoutQuote; host?
         <span aria-hidden className="h-px bg-ink/8" />
         <Line strong label={quote.estimated ? t("sumEst") : t("sum")} value={money(quote.total)} />
         {quote.max && <Line muted label={t("neverMore")} value={money(quote.max)} />}
-        <Line muted label={t("deposit", { percent: CHECKOUT_POLICY.depositPercent })} value={money(quote.deposit)} />
+        <Line muted label={t("deposit", { percent: quote.depositPercent })} value={money(quote.deposit)} />
         {quote.rest > 0 && <Line muted label={t("restOn", { date: f.day(quote.restOn) })} value={money(quote.rest)} />}
       </div>
     </details>
@@ -235,200 +243,82 @@ function Rules({ restOn }: { restOn: string }) {
   );
 }
 
-/** What a paid intent becomes on the payment record. */
-function recordOf(mode: CheckoutMode, quote: CheckoutQuote, paid: PaidInfo): CheckoutRecord {
+/** What the payment becomes on the store's record – the rest of the app (Your houses, the chat's rent card) reads it. */
+function recordOf(quote: Quote, ref: string, paidWith: PaidWith): CheckoutRecord {
   return {
-    mode,
+    mode: "mock",
     total: quote.total,
     fee: quote.fee,
     hostFee: quote.hostFee,
     max: quote.max,
     estimated: quote.estimated,
     deposit: quote.deposit,
-    depositPaidAt: new Date(clockNow()).toISOString(),
-    intentId: paid.intentId,
-    customerId: paid.customerId,
-    methodId: paid.methodId,
-    method: paid.method,
-    reusable: paid.reusable,
+    depositPaidAt: nowIso(),
+    intentId: ref,
+    method: { kind: paidWith.kind, ...(paidWith.last4 && { last4: paidWith.last4 }) },
+    reusable: true,
     restOn: quote.restOn,
     rest: quote.rest,
-    restStatus: quote.rest > 0 ? (paid.reusable ? "scheduled" : "link") : "paid",
-    ...(paid.failsLater && { failsLater: true }),
+    restStatus: quote.rest > 0 ? "scheduled" : "paid",
   };
 }
 
-/** The rest (same sheet): "Final price is in – €x, less than the max 🙌", the deposit paid, due now; then the payment. */
-function RestFlow({ stay, payment, record, step, setStep, prefillCard }: { stay: Stay; payment: Payment; record: CheckoutRecord; step: Step; setStep: (s: Step) => void; prefillCard: string | null }) {
+/** The rest (same sheet): "Final price is in – €x, less than the max 🙌", what's paid, due now; then the payment. From the ledger. */
+function RestFlow({ money, payment, step, setStep }: { money: HouseMoney; payment: Payment | undefined; step: Step; setStep: (s: Step) => void }) {
   const t = useTranslations("moveIn");
   const f = useFormat();
   const store = useStore();
-  const amount = record.rest ?? record.total - record.deposit;
-  const final = record.deposit + amount;
-  const money = (n: number) => f.price(n, stay.currency);
+  const me = store.currentUserId ?? "";
+  const member = money.state.members.find((m) => m.userId === me && m.status === "in");
+  const owed = money.owed(me);
+  if (!member || owed.total <= 0) return <p className="text-body text-muted">{t("nothingToPay")}</p>;
+  const plan = money.state.plan;
+  const b = balanceOf(money.state.ledger, me);
+  const paid = b.rent + b.hostFee + b.fees;
+  const final = paid + owed.total;
+  const cap = capFor(plan, member);
+  const max = cap + plan.hostFeePerPerson + feeOf(plan, cap);
+  const amount = (n: number) => f.price(n, plan.currency);
   if (step === "pay")
     return (
       <PayStep
-        stay={stay}
-        amount={amount}
-        currency={stay.currency}
-        kind="rest"
-        prefillCard={prefillCard}
+        cta={t("payRest", { amount: amount(owed.total) })}
         onBack={() => setStep("intro")}
-        onPaid={(_mode, info) => {
-          store.updateCheckout(payment.id, { restStatus: "paid", restPaidAt: new Date(clockNow()).toISOString(), restIntentId: info.intentId, rest: amount }, "restPaid", money(final));
+        onSubmit={async () => {
+          armFailure("createGuestPayment");
+          const r = await moneyAct(() => money.payRest(me, nowIso()));
+          if (!r.ok) return t("declined");
+          if (payment?.checkout) store.updateCheckout(payment.id, { restStatus: "paid", restPaidAt: nowIso(), restIntentId: money.state.ledger.findLast((e) => e.userId === me && e.type === "rest")?.providerRef, rest: owed.total }, "restPaid", amount(final));
           setStep("done");
+          return null;
         }}
       />
     );
   return (
     <div className="flex flex-col gap-5" data-move-in="rest">
-      <p className="text-center text-h3 text-ink">{record.max && final < record.max ? t("finalLess", { amount: money(final) }) : t("final", { amount: money(final) })}</p>
+      <p className="text-center text-h3 text-ink">{final < max ? t("finalLess", { amount: amount(final) }) : t("final", { amount: amount(final) })}</p>
       <div className="flex flex-col gap-2.5 rounded-2xl bg-(--fill) px-4 py-3">
-        <Line label={t("finalPrice")} value={money(final)} />
-        <Line muted label={t("depositPaid")} value={`− ${money(record.deposit)}`} />
+        <Line label={t("finalPrice")} value={amount(final)} />
+        <Line muted label={t("depositPaid")} value={`− ${amount(paid)}`} />
         <span aria-hidden className="h-px bg-ink/8" />
-        <Line strong label={t("dueNow")} value={money(amount)} />
+        <Line strong label={t("dueNow")} value={amount(owed.total)} />
       </div>
       <Button variant="brand" className="w-full" onClick={() => setStep("pay")} data-move-in-next>
-        {t("payRest", { amount: money(amount) })}
+        {t("payRest", { amount: amount(owed.total) })}
       </Button>
     </div>
   );
 }
 
-/** Step 2: the payment – Stripe's Payment Element (test mode) or the mock's own form; wallets on top. */
-function PayStep({ stay, amount, currency, kind, prefillCard, onBack, onPaid }: { stay: Stay; amount: number; currency: string; kind: "deposit" | "rest"; prefillCard: string | null; onBack: () => void; onPaid: (mode: CheckoutMode, info: PaidInfo) => void }) {
+/** Step 2: the payment – the slot (the mock's field now; TODO(stripe): the Payment Element in the slot). */
+function PayStep({ cta, onBack, onSubmit }: { cta: string; onBack: () => void; onSubmit: (paidWith: PaidWith) => Promise<string | null> }) {
   const t = useTranslations("moveIn");
-  const mode = useCheckoutMode();
   return (
     <div className="flex flex-col gap-4" data-move-in="pay">
       <button type="button" onClick={onBack} className="w-fit text-small font-semibold text-muted hover:text-ink">
         {t("back")}
       </button>
-      {mode === null ? <Waiting /> : mode === "stripe" ? <StripePay stay={stay} amount={amount} currency={currency} kind={kind} onPaid={(info) => onPaid("stripe", info)} /> : <MockPay amount={amount} currency={currency} showReuse={kind === "deposit"} prefillCard={prefillCard} onPaid={(info) => onPaid("mock", info)} />}
-    </div>
-  );
-}
-
-function Waiting() {
-  const t = useTranslations("moveIn");
-  return (
-    <p className="flex items-center gap-3 text-small text-muted">
-      <Loader2 aria-hidden className="size-4 animate-spin" />
-      {t("loading")}
-    </p>
-  );
-}
-
-/** Stripe's Payment Element (test mode): an intent per open, wallets first; a redirecting method comes back to the House page (?pi=). */
-function StripePay({ stay, amount, currency, kind, onPaid }: { stay: Stay; amount: number; currency: string; kind: "deposit" | "rest"; onPaid: (info: PaidInfo) => void }) {
-  const t = useTranslations("moveIn");
-  const store = useStore();
-  const me = findUser(store, store.currentUserId ?? "");
-  const [intent, setIntent] = useState<{ clientSecret: string; intentId: string; customerId: string } | null>(null);
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    let live = true;
-    void createIntent({ stayId: stay.id, userId: me?.id ?? "", amount, currency, kind, email: me?.email, metadata: { title: stay.title.slice(0, 80), from: stay.startDate, to: stay.endDate, room: stay.rooms?.length ? "room" : "house" } }).then((r) => {
-      if (!live) return;
-      if ("error" in r) setError(true);
-      else setIntent(r);
-    });
-    return () => {
-      live = false;
-    };
-  }, [stay.id, stay.title, stay.startDate, stay.endDate, stay.rooms?.length, me?.id, me?.email, amount, currency, kind]);
-  const appearance = useMemo(() => (typeof document === "undefined" ? undefined : (stripeAppearance() as unknown as Appearance)), []);
-  if (error) return <p className="text-small text-muted">{t("failed")}</p>;
-  if (!intent) return <Waiting />;
-  return (
-    <Elements stripe={getStripe()} options={{ clientSecret: intent.clientSecret, appearance }}>
-      <StripeForm stay={stay} amount={amount} currency={currency} reuse={kind === "deposit"} intent={intent} onPaid={onPaid} />
-    </Elements>
-  );
-}
-
-function StripeForm({ stay, amount, currency, reuse, intent, onPaid }: { stay: Stay; amount: number; currency: string; reuse: boolean; intent: { intentId: string; customerId: string }; onPaid: (info: PaidInfo) => void }) {
-  const t = useTranslations("moveIn");
-  const f = useFormat();
-  const stripe = useStripe();
-  const elements = useElements();
-  const [method, setMethod] = useState("card");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const submit = async () => {
-    if (!stripe || !elements) return;
-    setBusy(true);
-    setError(null);
-    const back = `${window.location.origin}/house/${stay.slug}?movein=${stay.id}${reuse ? "" : "&rest=1"}&pi=${intent.intentId}`;
-    const result = await stripe.confirmPayment({ elements, redirect: "if_required", confirmParams: { return_url: back } });
-    if (result.error) {
-      setBusy(false);
-      return setError(result.error.type === "card_error" || result.error.type === "validation_error" ? (result.error.message ?? t("declined")) : t("failed"));
-    }
-    const info = await readIntent(intent.intentId);
-    setBusy(false);
-    if (!info || (info.status !== "succeeded" && info.status !== "processing")) return setError(t("declined"));
-    onPaid({ intentId: intent.intentId, customerId: info.customerId ?? intent.customerId, methodId: info.methodId ?? undefined, method: info.method, reusable: info.reusable });
-  };
-  return (
-    <div className="flex flex-col gap-4">
-      <PaymentElement options={{ layout: "accordion", paymentMethodOrder: ["apple_pay", "google_pay", "card", "sepa_debit"] }} onChange={(e) => setMethod(e.value.type)} />
-      {reuse && !isReusable(method) && <p className="text-small text-muted">{t("notReusable")}</p>}
-      {error && <p role="alert" className="text-small text-(--danger)">{error}</p>}
-      <Button variant="brand" className="w-full" disabled={busy || !stripe} onClick={submit}>
-        {busy ? t("paying") : t("pay", { amount: f.price(amount, currency) })}
-      </Button>
-      <p className="text-center text-small text-muted">{t("testMode")}</p>
-    </div>
-  );
-}
-
-/** The mock's payment – the same order: Apple Pay / Google Pay on top, "or", then card · SEPA · more; Stripe's test numbers behave the same. */
-function MockPay({ amount, currency, showReuse, prefillCard, onPaid }: { amount: number; currency: string; showReuse: boolean; prefillCard: string | null; onPaid: (info: PaidInfo) => void }) {
-  const t = useTranslations("moveIn");
-  const f = useFormat();
-  const [kind, setKind] = useState<"card" | "sepa_debit" | "klarna">("card");
-  const [number, setNumber] = useState<string>(() => TEST_CARDS.find((c) => c.id === prefillCard)?.number ?? (process.env.NODE_ENV === "production" ? "" : TEST_CARDS[0].number));
-  const [iban, setIban] = useState<string>(TEST_CARDS.find((c) => c.id === "sepa")!.number);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const run = async (method: MockMethod) => {
-    setBusy(method.kind);
-    setError(null);
-    const result = await mockConfirm(method);
-    setBusy(null);
-    if (result.status === "declined") return setError(t("declined"));
-    onPaid({ intentId: result.intentId, customerId: "cus_mock", methodId: "pm_mock", method: result.method, reusable: result.reusable, failsLater: result.failsLater });
-  };
-  const label = t("pay", { amount: f.price(amount, currency) });
-  return (
-    <div className="flex flex-col gap-4" data-mock-pay>
-      <div className="grid grid-cols-2 gap-2">
-        <ApplePayButton label={`Apple Pay · ${label}`} busy={busy === "apple_pay"} disabled={busy !== null} onClick={() => void run({ kind: "apple_pay" })} />
-        <GooglePayButton label={`Google Pay · ${label}`} busy={busy === "google_pay"} disabled={busy !== null} onClick={() => void run({ kind: "google_pay" })} />
-      </div>
-      <div className="flex items-center gap-3 text-small text-muted">
-        <span className="h-px flex-1 bg-ink/10" />
-        {t("or")}
-        <span className="h-px flex-1 bg-ink/10" />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {(["card", "sepa_debit", "klarna"] as const).map((k) => (
-          <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={cn("press h-9 rounded-full px-4 text-small font-semibold transition-colors", kind === k ? "bg-ink text-inverse" : "bg-(--fill) text-ink hover:bg-ink/10")}>
-            {t(`method.${k}`)}
-          </button>
-        ))}
-      </div>
-      {kind === "card" && <input aria-label={t("cardNumber")} placeholder={t("cardNumber")} inputMode="numeric" autoComplete="cc-number" value={number} onChange={(e) => setNumber(e.target.value)} className={inputStyles} data-card-number />}
-      {kind === "sepa_debit" && <input aria-label={t("iban")} placeholder={t("iban")} value={iban} onChange={(e) => setIban(e.target.value)} className={inputStyles} />}
-      {showReuse && !isReusable(kind) && <p className="text-small text-muted">{t("notReusable")}</p>}
-      {error && <p role="alert" className="text-small text-(--danger)">{error}</p>}
-      <Button variant="brand" className="w-full" disabled={busy !== null} onClick={() => void run(kind === "card" ? { kind, number } : kind === "sepa_debit" ? { kind, iban } : { kind })}>
-        {busy && busy !== "apple_pay" && busy !== "google_pay" ? t("paying") : label}
-      </Button>
-      <p className="text-center text-small text-muted">{t("mockMode")}</p>
+      <PaymentFieldSlot cta={cta} onSubmit={onSubmit} />
     </div>
   );
 }

@@ -6,56 +6,73 @@
 // scheduled Cloud Functions – here the browser runs them for the signed-in person.
 import { useCallback } from "react";
 import { useFormat } from "@/i18n/format";
-import { finalTotal, refundFor, transferFor, type RefundCase } from "@/lib/checkout";
+import { refundFor, type RefundCase } from "@/lib/checkout";
 import { clockNow } from "@/lib/clock";
-import { crewInOf, useStore } from "@/lib/store";
-import { chargeRest, checkoutMode, refundPayment, transferToHost } from "./checkout";
+import { useStore } from "@/lib/store";
+import { checkoutMode, refundPayment } from "./checkout";
+import { balanceOf, startCheckDate } from "./money";
+import { moneyAct } from "./money/client";
+import { useHouseMoneyCtx } from "./money/useHouseMoney";
 
 export function useCheckoutActions() {
   const store = useStore();
   const f = useFormat();
+  const moneyCtx = useHouseMoneyCtx();
 
-  /** The start check for one payment: the final price, the rest charged (or a link). `force`: run it now, whatever the date (Dev). */
+  /**
+   * The start check for one payment – through the House's money (CLAUDE.md "Geld-Oberflächen"): HouseMoney's start check runs for the
+   * whole House once the place is booked (final price by tier × days, capped; the rest on the saved method); this guest's record follows –
+   * paid, or "action needed" with the pay link (the notification opens the move-in sheet with &rest=1). `force`: now, whatever the date (Dev).
+   */
   const startCheck = useCallback(
     async (paymentId: string, force = false): Promise<"paid" | "failed" | "link" | "skipped"> => {
       const payment = store.payments.find((p) => p.id === paymentId);
       const stay = payment && store.stays.find((s) => s.id === payment.stayId);
       const rec = payment?.checkout;
-      if (!payment || !stay || !rec || rec.restStatus !== "scheduled") return "skipped";
-      if (!force && new Date(clockNow()).toISOString().slice(0, 10) < rec.restOn) return "skipped";
-      const total = finalTotal(stay, rec, crewInOf(store, stay));
-      const rest = Math.max(0, total - rec.deposit);
-      const money = f.price(total, stay.currency);
-      if (rest === 0) {
-        store.updateCheckout(payment.id, { rest: 0, restStatus: "paid", restPaidAt: new Date(clockNow()).toISOString() }, "restPaid", money);
-        return "paid";
+      if (!payment || !stay || !rec || rec.restStatus !== "scheduled" || !moneyCtx.ready) return "skipped";
+      const now = new Date(clockNow()).toISOString();
+      const money = moneyCtx.of(stay);
+      if (!force && now.slice(0, 10) < startCheckDate(money.state.plan)) return "skipped";
+      if (money.state.status === "place_booked") await moneyAct(() => money.startCheck(now));
+      if (money.state.status !== "start_checked" && money.state.status !== "living") return "skipped";
+      const member = money.state.members.find((m) => m.userId === payment.userId);
+      const b = balanceOf(money.state.ledger, payment.userId);
+      const total = b.rent + b.hostFee + b.fees;
+      if (member?.actionNeeded) {
+        const owed = money.owed(payment.userId).total;
+        store.updateCheckout(payment.id, { rest: owed, restStatus: "failed" }, "restFailed", f.price(owed, stay.currency));
+        return "failed";
       }
-      const mode = rec.mode === "stripe" ? await checkoutMode() : "mock";
-      const result = await chargeRest({ mode, customerId: rec.customerId, methodId: rec.methodId, amount: rest, currency: stay.currency, failsLater: rec.failsLater, reusable: rec.reusable, metadata: { stayId: stay.id, userId: payment.userId, kind: "rest" } });
-      if (result.status === "paid") store.updateCheckout(payment.id, { rest, restStatus: "paid", restPaidAt: new Date(clockNow()).toISOString(), restIntentId: result.intentId }, "restPaid", money);
-      else store.updateCheckout(payment.id, { rest, restStatus: result.status }, "restFailed", f.price(rest, stay.currency));
-      return result.status;
+      store.updateCheckout(payment.id, { rest: Math.max(0, total - rec.deposit), restStatus: "paid", restPaidAt: now }, "restPaid", f.price(total, stay.currency));
+      return "paid";
     },
-    [store, f],
+    [store, f, moneyCtx],
   );
 
-  /** The host's transfer for one guest (`force`: before the 24 h, Dev). */
+  /**
+   * The host's side (24 h after move-in): HouseMoney moves the House in on its first day and releases everything still held a day later;
+   * the guest's record notes it. `force`: now (Dev).
+   */
   const transfer = useCallback(
     async (paymentId: string, force = false): Promise<string | null> => {
       const payment = store.payments.find((p) => p.id === paymentId);
       const stay = payment && store.stays.find((s) => s.id === payment.stayId);
       const rec = payment?.checkout;
-      if (!payment || !stay || !rec || rec.transfer || payment.status === "refunded") return null;
-      const due = transferFor(stay, rec);
-      if (!force && clockNow() < Date.parse(due.at)) return null;
-      if (due.amount <= 0) return null;
-      const mode = rec.mode === "stripe" ? await checkoutMode() : "mock";
-      const result = await transferToHost({ mode, hostId: stay.hostId, intentId: rec.intentId, amount: due.amount, currency: stay.currency, metadata: { stayId: stay.id, guestId: payment.userId } });
-      if ("error" in result) return result.error;
-      store.updateCheckout(payment.id, { transfer: { id: result.id, amount: due.amount, at: new Date(clockNow()).toISOString() } });
+      if (!payment || !stay || !rec || rec.transfer || payment.status === "refunded" || !moneyCtx.ready) return null;
+      const money = moneyCtx.of(stay);
+      const now = new Date(clockNow()).toISOString();
+      const movedIn = `${stay.startDate}T15:00:00.000Z`;
+      if (money.state.status === "start_checked" && (force || now >= movedIn)) money.moveIn(force ? now : movedIn);
+      if (money.state.status !== "living") return null;
+      if (!force && Date.parse(now) - Date.parse(money.state.movedInAt ?? movedIn) < 24 * 3_600_000) return null;
+      const r = await moneyAct(() => money.releaseAfterMoveIn(force ? new Date(Date.parse(money.state.movedInAt ?? now) + 24 * 3_600_000).toISOString() : now));
+      if (!r.ok) return r.reason;
+      const sent = money.state.ledger.filter((e) => e.type === "release_to_host" && e.userId === payment.userId && e.status === "succeeded");
+      const last = sent.at(-1);
+      if (last) store.updateCheckout(payment.id, { transfer: { id: last.providerRef ?? last.id, amount: sent.reduce((n, e) => n + e.amount, 0), at: last.at } });
       return null;
     },
-    [store],
+    [store, moneyCtx],
   );
 
   /** A refund by the rules – the amount and the rule, then the provider's refund (nothing when the rules give nothing back). */
