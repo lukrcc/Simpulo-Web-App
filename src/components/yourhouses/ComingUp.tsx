@@ -151,21 +151,13 @@ function ComingRow({ line, now }: { line: UpLine; now: string }) {
       <span className="min-w-0 flex-1 truncate text-body text-ink">
         {line.text} · {line.house}
       </span>
-      {/* The capsule: neutral (grey fill, dark text – all the same, Pay too); while the line is hovered or focused it turns graphite with white
-          text and shows "{action} →" (CLAUDE.md "Your houses Overview: dunkler Streifen"). */}
-      {line.action && (
-        <span className="shrink-0 rounded-full bg-(--fill) px-3.5 py-1 text-small font-semibold text-ink transition-colors duration-150 group-hover:bg-ink group-hover:text-inverse group-focus-visible:bg-ink group-focus-visible:text-inverse">
-          {line.action}
-          <span aria-hidden className="hidden group-hover:inline group-focus-visible:inline">
-            {" →"}
-          </span>
-        </span>
-      )}
+      {/* No capsules (CLAUDE.md "Geld an einem Ort"): a line with a target ends in one quiet chevron. */}
+      {(line.href || line.onClick) && <ChevronRight aria-hidden className="size-4 shrink-0 text-muted" />}
     </>
   );
   const cls = "flex h-14 items-center gap-3";
-  // The whole line is the target (the payment, the requests, the House) – no fill behind it, only the cursor and the capsule.
-  const act = "group w-full cursor-pointer text-left";
+  // The whole line is the target (the payment, the requests, the House): on hover a soft round fill over its full width (radius 14).
+  const act = "-mx-2 w-[calc(100%+16px)] cursor-pointer rounded-[14px] px-2 text-left transition-colors duration-150 hover:bg-(--fill)";
   if (line.href) {
     return (
       <Link href={line.href} className={cn(cls, act)}>

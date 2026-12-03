@@ -317,7 +317,7 @@ function PaymentsArea({ me }: { me: User }) {
       {hosts && <HostPayoutsCard hostId={me.id} />}
       <SettingsGroup title={tu("groupGettingPaid")}>
         {identityRow}
-        <SettingsRow title={tu("payoutHistory")} chevron href="/your-houses/payouts" />
+        <SettingsRow title={tu("payoutHistory")} chevron href="/money" />
       </SettingsGroup>
       {/* Hosts: private or business, and – behind its switch, past the threshold – the tax details (CLAUDE.md "Plattform-Pflichten"). */}
       <HostDuties me={me} onSaved={saved} />

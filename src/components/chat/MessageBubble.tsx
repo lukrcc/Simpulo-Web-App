@@ -75,6 +75,8 @@ export function MessageBubble(props: MessageBubbleProps) {
   // The preview of the FIRST link only (CLAUDE.md "Link-Vorschauen in beide Richtungen"), unless the sender removed it before sending.
   const firstLink = message.noPreview ? undefined : findUrls(text)[0];
   const hasCard = Boolean(firstLink);
+  // The link's own line is not said twice (CLAUDE.md "Messages: … dunkel"): with the preview right under it, the URL leaves the text.
+  const shownText = firstLink ? text.replace(firstLink, "").replace(/[ \t]+\n/g, "\n").trim() : text;
   const time = f.time(message.createdAt);
   const bigEmoji = !replyTo && isEmojiOnly(text);
 
@@ -138,7 +140,7 @@ export function MessageBubble(props: MessageBubbleProps) {
   // The time on hover beside every bubble (CLAUDE.md "Messages: ruhiger Verlauf" – a centred time line marks gaps over 30 min, chatUtils);
   // the read state (✓ sent · ✓✓ read) only under your last own message.
   const ticks = mine && props.showRead && (props.read ? <CheckCheck aria-label={t("read")} className="size-3.5" strokeWidth={2.25} /> : <Check aria-label={t("sent")} className="size-3.5" strokeWidth={2.25} />);
-  const hasBubble = !bigEmoji && Boolean(text || quote);
+  const hasBubble = !bigEmoji && Boolean(shownText || quote);
   const reactions = message.reactions ?? [];
 
   return (
@@ -197,9 +199,9 @@ export function MessageBubble(props: MessageBubbleProps) {
               )}
             >
               {quote}
-              {text && (
+              {shownText && (
                 <span className="whitespace-pre-line">
-                  <MessageText text={text} />
+                  <MessageText text={shownText} />
                 </span>
               )}
             </div>
@@ -222,9 +224,9 @@ export function MessageBubble(props: MessageBubbleProps) {
             <FileRow key={file.url} file={file} mine={mine} />
           ))}
         </div>
-        {/* The time on hover beside the bubble (touch: a tap on the bubble, or while its actions are open – long press); the read state only
-            under your last own message. */}
-        <span aria-hidden className={cn("pointer-events-none absolute bottom-1 whitespace-nowrap text-small tabular-nums text-muted opacity-0 transition-opacity duration-150 group-hover:opacity-100", (active || timeShown) && "opacity-100", mine ? "right-full mr-2" : "left-full ml-2")}>
+        {/* The time small beside the bubble: always at a run's last message (no time lines between messages – CLAUDE.md "Messages: … dunkel"),
+            the others on hover (touch: a tap, or while its actions are open); the read state only under your last own message. */}
+        <span aria-hidden className={cn("pointer-events-none absolute bottom-1 whitespace-nowrap text-small tabular-nums text-muted opacity-0 transition-opacity duration-150 group-hover:opacity-100", (active || timeShown || props.last) && "opacity-100", mine ? "right-full mr-2" : "left-full ml-2")}>
           {time}
         </span>
         {ticks && <span className={cn("mt-1 inline-flex px-1 text-muted", reactions.length > 0 && "order-last")}>{ticks}</span>}

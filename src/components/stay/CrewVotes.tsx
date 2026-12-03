@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Vote as VoteIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/ActionButton";
 import { ChipCheck } from "@/components/ui/Chip";
 import { RowHead } from "@/components/ui/CardRow";
@@ -20,20 +21,45 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
 export function CrewVotes({ stay, pinned = false }: { stay: Stay; pinned?: boolean }) {
   const kinds = (["accommodation", "dates"] as const).filter((kind) => openVote(stay, kind));
   if (kinds.length === 0) return null;
-  if (pinned) {
-    return (
-      <div className="max-h-[40vh] shrink-0 space-y-6 overflow-y-auto overscroll-contain bg-surface p-4 shadow-(--shadow-md)">
-        {kinds.map((kind) => (
-          <Vote key={kind} stay={stay} kind={kind} vote={openVote(stay, kind)!} />
-        ))}
-      </div>
-    );
-  }
+  if (pinned) return <PinnedVotes stay={stay} kinds={kinds} />;
   return (
     <>
       {kinds.map((kind) => (
         <Vote key={kind} stay={stay} kind={kind} vote={openVote(stay, kind)!} />
       ))}
+    </>
+  );
+}
+
+/**
+ * Pinned over the chat (CLAUDE.md "Messages: … dunkel"): not a large white block but a slim dark bar (48px) under the head – the symbol and
+ * "Where we'll stay · {leader} leads · {n} votes · ends {date}" (one per open vote); a click opens the full card over the chat.
+ */
+function PinnedVotes({ stay, kinds }: { stay: Stay; kinds: VoteKind[] }) {
+  const t = useTranslations("house.page");
+  const tp = useTranslations("messages.thread.pinned");
+  const format = useFormat();
+  const [open, setOpen] = useState<VoteKind | null>(null);
+  return (
+    <>
+      {kinds.map((kind) => {
+        const vote = openVote(stay, kind)!;
+        const label = (o: VoteOption) => (kind === "dates" ? format.shortRange(o.startDate ?? "", o.endDate ?? "") : linkDomain(o.link ?? ""));
+        const lead = vote.options.toSorted((a, b) => b.voterIds.length - a.voterIds.length)[0];
+        const votes = vote.options.reduce((n, o) => n + o.voterIds.length, 0);
+        const title = t(kind === "dates" ? "voteTitleDates" : "voteTitleAccommodation");
+        const parts = [title, lead && lead.voterIds.length > 0 ? tp("leads", { option: label(lead) ?? "" }) : null, tp("votes", { count: votes }), vote.deadline ? tp("ends", { date: format.day(vote.deadline) }) : null].filter(Boolean);
+        return (
+          <button key={kind} type="button" onClick={() => setOpen(kind)} data-pinned-vote={kind} className="band-dark flex h-12 w-full shrink-0 items-center gap-2.5 px-4 text-left text-small text-ink transition-[filter] duration-150 hover:brightness-110">
+            <VoteIcon aria-hidden className="size-4 shrink-0 text-(--card-icon-blue)" />
+            <span className="min-w-0 flex-1 truncate">{parts.join(" · ")}</span>
+            <ChevronDown aria-hidden className="size-4 shrink-0 text-muted" />
+          </button>
+        );
+      })}
+      <Sheet open={open !== null} onClose={() => setOpen(null)} title={open ? t(open === "dates" ? "voteTitleDates" : "voteTitleAccommodation") : ""}>
+        {open && <Vote stay={stay} kind={open} vote={openVote(stay, open)!} />}
+      </Sheet>
     </>
   );
 }

@@ -274,6 +274,7 @@
    night's question cards (full screen, [data-question-deck]) ── */
 .ember,
 .band-dark,
+.ground-dark,
 .bubble-own,
 [data-site-header],
 .themes-menu,
@@ -479,6 +480,7 @@
 :root,
 .ember,
 .band-dark,
+.ground-dark,
 .bubble-own,
 [data-site-header],
 .themes-menu,
@@ -1119,6 +1121,7 @@
 }
 .ember,
 .band-dark,
+.ground-dark,
 [data-site-header],
 .themes-menu,
 .bar-sheet,
@@ -1205,4 +1208,22 @@
 }
 :root[data-theme="dark"] .page-tokens {
   color-scheme: dark;
+}
+
+/* Dark chat cards (CLAUDE.md "Messages: Simpulo-Mitteilungen und Aktions-Karten dunkel"): Simpulo's notes and the action cards (Poll, Place,
+   Rent, Shared cost, Check-in) on the dark band's ground (.band-dark – in dark mode a step lighter than the chat); their inner parts (options,
+   the folded "Everyone paid", lists) a light veil of the text colour. */
+.chat-dark-card {
+  --action-card-inner: color-mix(in srgb, var(--text) 10%, transparent);
+  --action-card-bg: #1e1a17;
+  border-radius: 24px;
+}
+
+/* A flat graphite dark ground (CLAUDE.md "Profile: dunkler Kopf als Kapsel"): the dark grounds' tokens, one colour – no picture, no
+   gradient; in dark mode a step lighter than the page, like the dark bands there. */
+.ground-dark {
+  background-color: var(--stage-bg);
+}
+:root[data-theme="dark"] .ground-dark {
+  background-color: var(--band-dark-floor);
 }

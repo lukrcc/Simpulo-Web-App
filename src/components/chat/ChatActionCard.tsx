@@ -28,8 +28,9 @@ const KIND: Record<ChatCard["kind"], { icon: LucideIcon; tone: CardTone }> = {
   place: { icon: Home, tone: "orange" },
   poll: { icon: Vote, tone: "blue" },
   payment: { icon: CreditCard, tone: "green" },
-  cost: { icon: Receipt, tone: "teal" },
-  checkin: { icon: ClipboardList, tone: "gray" },
+  // Colour with meaning (CLAUDE.md "Messages: … dunkel"): money green, votes blue, places orange, check-in teal.
+  cost: { icon: Receipt, tone: "green" },
+  checkin: { icon: ClipboardList, tone: "teal" },
   deposit: { icon: ShieldCheck, tone: "green" },
   plan: { icon: HousePlus, tone: "orange" },
 };
@@ -63,15 +64,17 @@ export function ChatActionCard({ thread, message, mine, nested = false }: { thre
   const { icon, tone } = KIND[card.kind];
   const counters = card.kind === "place" && !nested ? thread.messages.filter((m) => m.card?.kind === "place" && m.card.parentId === message.id) : [];
   return (
-    <div data-action-card={card.kind} className={cn("flex flex-col gap-2", nested ? "mt-2 ml-6" : cn("my-(--msg-gap-group) w-[min(460px,60%)] max-md:w-[85%]", mine ? "ml-auto" : "ml-10"))}>
-      {/* ONE surface for the whole card (CLAUDE.md "Aktions-Karten eigene Fläche"): a faint blue (Ocean: a faint violet), the inner parts white;
-          only the icon square carries the kind's colour; every word in the primary text colour. */}
-      <section className={cn("action-card overflow-hidden rounded-2xl text-ink", card.kind === "place" && card.notPicked && "opacity-60")}>
+    // Left in the stream (CLAUDE.md "Messages: Simpulo-Mitteilungen und Aktions-Karten dunkel"), whoever sent it – a card, not a bubble.
+    <div data-action-card={card.kind} data-mine={mine || undefined} className={cn("flex flex-col gap-2", nested ? "mt-2 ml-6" : "my-(--msg-gap-group) ml-10 w-[min(520px,70%)] max-md:w-[85%]")}>
+      {/* The dark card (the dark band's ground, radius 24): the head with the kind's coloured square, the title, "by Simpulo" / the name and
+          the time; the words light; colour only with meaning (money green, the leading option orange). */}
+      <section className={cn("band-dark chat-dark-card overflow-hidden text-ink", card.kind === "place" && card.notPicked && "opacity-60")}>
         <header className="flex items-center gap-2.5 px-4 pb-1 pt-3">
           <CardIcon icon={icon} tone={tone} />
           {/* Rent says which time: "Rent · Mar 1–31" (the House's dates; without a House the month). */}
           <span className="text-body font-semibold">{card.kind === "payment" ? t("payment.title", { period: stay ? f.stayDates(stay) : monthName(card.month ?? card.deadline.slice(0, 7)) }) : t(`kind.${card.kind}`)}</span>
-          <span className="truncate text-small text-ink">{sender ? t("by", { name: firstName(sender) }) : t("bySimpulo")}</span>
+          <span className="truncate text-small text-muted">{sender ? t("by", { name: firstName(sender) }) : t("bySimpulo")}</span>
+          <span className="ml-auto shrink-0 text-small tabular-nums text-muted">{f.time(message.createdAt)}</span>
         </header>
         <div className="flex flex-col gap-3 p-4">
         {card.kind === "place" && <PlaceBody thread={thread} message={message} card={card} />}
@@ -143,6 +146,8 @@ function PollBody({ thread, message, card }: { thread: Thread; message: Message;
   const me = store.currentUserId ?? "";
   const voters = new Set(card.options.flatMap((o) => o.votes));
   const total = Math.max(1, ...card.options.map((o) => o.votes.length));
+  const top = Math.max(...card.options.map((o) => o.votes.length));
+  const leading = new Set(top > 0 ? card.options.filter((o) => o.votes.length === top).map((o) => o.id) : []);
   const closed = Boolean(card.deadline && card.deadline < new Date().toISOString());
   const vote = (id: string) => {
     const options = card.options.map((o) => {
@@ -167,8 +172,8 @@ function PollBody({ thread, message, card }: { thread: Thread; message: Message;
                 aria-pressed={mineVote}
                 className={cn("relative flex min-h-10 w-full items-center gap-2 overflow-hidden rounded-xl bg-(--action-card-inner) px-3 text-left text-body transition-opacity hover:opacity-85 disabled:hover:opacity-100", mineVote && "font-semibold")}
               >
-                {/* The result as a bar in the option. */}
-                <span aria-hidden className="absolute inset-y-0 left-0 bg-ink/10" style={{ width: `${(o.votes.length / total) * 100}%` }} />
+                {/* The result as a bar in the option: the leading option orange, the others light grey (colour only with meaning). */}
+                <span aria-hidden className={cn("absolute inset-y-0 left-0", leading.has(o.id) ? "bg-(--brand-action)/45" : "bg-ink/12")} style={{ width: `${(o.votes.length / total) * 100}%` }} />
                 <span className="relative flex-1 truncate">{o.label}</span>
                 {mineVote && <Check aria-hidden className="relative size-4" />}
                 <span className="relative tabular-nums text-small text-ink">{o.votes.length}</span>

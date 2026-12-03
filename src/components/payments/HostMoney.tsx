@@ -19,7 +19,9 @@ import { estimatedShare, type HouseMoney } from "@/lib/payments/money";
 import { FEE_MODEL } from "@/config/policies";
 import { useHouseMoney, useHouseMoneyCtx } from "@/lib/payments/money/useHouseMoney";
 import { findUser, useStore } from "@/lib/store";
-import type { Stay } from "@/lib/types";
+import type { Currency, Stay } from "@/lib/types";
+import { convertApprox } from "@/lib/rates";
+import { usePreferredCurrency } from "@/lib/usePreferredCurrency";
 import { cn } from "@/lib/utils";
 import { isVerified, verificationOf } from "@/lib/verification";
 import { NotificationBannerSlot, PayoutOnboardingSlot, type PayoutDetails } from "./Slots";
@@ -28,15 +30,17 @@ const HOUR = 3_600_000;
 const nowIso = () => new Date(clockNow()).toISOString();
 const sumOf = (money: HouseMoney, types: string[]) => money.state.ledger.filter((e) => types.includes(e.type) && e.status === "succeeded").reduce((n, e) => n + e.amount, 0);
 
-/** Amounts in several currencies: one per currency, side by side. */
+/** Amounts in several currencies as ONE sum in the viewer's display currency (CLAUDE.md "Geld an einem Ort": one display currency). */
 function useMoneyText() {
   const f = useFormat();
-  return (parts: { amount: number; currency: string }[]) => {
-    const by = new Map<string, number>();
-    for (const p of parts) by.set(p.currency, (by.get(p.currency) ?? 0) + p.amount);
-    const shown = [...by].filter(([, n]) => n > 0);
-    return shown.length ? shown.map(([c, n]) => f.price(n, c)).join(" · ") : f.price(0, parts[0]?.currency ?? "EUR");
-  };
+  const viewer = usePreferredCurrency();
+  return (parts: { amount: number; currency: string }[]) => f.price(Math.round(parts.reduce((n, p) => n + convertApprox(p.amount, p.currency as Currency, viewer), 0)), viewer);
+}
+/** One amount in the display currency, the House's own small behind it when it differs ("≈ IDR 1,731,959"). */
+function useShown() {
+  const f = useFormat();
+  const viewer = usePreferredCurrency();
+  return (amount: number, currency: string) => ({ main: f.price(Math.round(convertApprox(amount, currency as Currency, viewer)), viewer), original: currency === viewer ? null : f.price(amount, currency) });
 }
 
 function Card({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
@@ -67,6 +71,7 @@ export function HostPayoutsCard({ hostId }: { hostId: string }) {
   const t = useTranslations("money.payouts");
   const f = useFormat();
   const text = useMoneyText();
+  const shown = useShown();
   const store = useStore();
   const ctx = useHouseMoneyCtx();
   const needsInfoSim = useFeatureFlag("simulateOnboardingActionRequired");
@@ -134,7 +139,7 @@ export function HostPayoutsCard({ hostId }: { hostId: string }) {
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           <Figure label={t("paidOut")} value={text(paidOut)} />
           <Figure label={t("waiting")} value={text(waiting)} />
-          <Figure label={t("next")} value={next ? `${f.price(next.amount, next.currency)} · ${f.day(next.at)}` : "–"} />
+          <Figure label={t("next")} value={next ? `${shown(next.amount, next.currency).main} · ${f.day(next.at)}` : "–"} />
         </div>
         {history.length > 0 && (
           <div className="flex flex-col">
@@ -145,7 +150,10 @@ export function HostPayoutsCard({ hostId }: { hostId: string }) {
                   <span className="min-w-0 truncate text-body text-ink">
                     {e.title} <span className="text-small text-muted">· {f.day(e.at)}</span>
                   </span>
-                  <span className="shrink-0 text-body tabular-nums text-ink">{f.price(e.amount, e.currency)}</span>
+                  <span className="shrink-0 text-right">
+                    <span className="block text-body tabular-nums text-ink">{shown(e.amount, e.currency).main}</span>
+                    {shown(e.amount, e.currency).original && <span className="block text-small tabular-nums text-muted">≈ {shown(e.amount, e.currency).original}</span>}
+                  </span>
                 </li>
               ))}
             </ul>

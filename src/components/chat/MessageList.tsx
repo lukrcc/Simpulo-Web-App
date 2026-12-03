@@ -3,7 +3,6 @@
 import { ChatActionCard } from "./ChatActionCard";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useFormat } from "@/i18n/format";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ReportSheet } from "@/components/safety/ReportSheet";
 import { PhotoLightbox } from "@/components/stay/PhotoLightbox";
@@ -39,7 +38,6 @@ interface MessageListProps {
  */
 export function MessageList({ thread, emptyText, onReply, footer }: MessageListProps) {
   const t = useTranslations("messages.thread");
-  const f = useFormat();
   const messageText = useMessageText();
   const store = useStore();
   const newestFirst = useContext(NewestFirstContext);
@@ -217,7 +215,6 @@ export function MessageList({ thread, emptyText, onReply, footer }: MessageListP
                 <span className="rounded-full bg-(--chat-row-on) px-3 py-1 text-small font-semibold text-accent">{t("newMessages")}</span>
               </div>
             );
-          if (row.kind === "time") return <p key={row.key} className="my-(--msg-gap-divider) text-center text-small tabular-nums text-muted">{f.time(row.at)}</p>;
           if (row.kind === "line") return <SystemLine key={row.key} message={row.message} />;
           if (row.kind === "arc") return house && arc ? <ArcChatCard key={row.key} stay={house} stepId={row.message.arcStep!} at={Date.parse(row.message.createdAt)} now={arc.now} /> : null;
 

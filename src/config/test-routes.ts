@@ -82,7 +82,7 @@ export const TEST_ROUTES: readonly TestRoute[] = [
   { route: "/your-houses/[id]", key: "your-houses-house", label: "Your houses › House", skip: "leitet auf /h/[id] bzw. /h/[id]?tab=manage" },
   { route: "/your-houses/[id]/edit", key: "house-bearbeiten", label: "House bearbeiten", example: "/your-houses/s1/edit" },
   { route: "/your-houses/all/[group]", key: "your-houses-alle", label: "Your houses › See all", example: "/your-houses/all/hosting" },
-  { route: "/your-houses/payouts", key: "payouts", label: "Payouts" },
+  { route: "/money", key: "money", label: "Money" },
   { route: "/profile", key: "profil", label: "Profil", core: true },
   { route: "/people", key: "your-people", label: "Your people" },
   { route: "/saved", key: "saved", label: "Saved" },

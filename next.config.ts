@@ -33,8 +33,12 @@ const nextConfig: NextConfig = {
       { source: "/next", destination: "/", permanent: true },
       // Your houses: /your-houses (overview), /your-houses/[id] (one House), /your-houses/[id]/edit. Older paths keep working.
       // Earnings has its own page.
-      { source: "/your-houses", has: [{ type: "query", key: "tab", value: "earnings" }], destination: "/your-houses/payouts", permanent: true },
-      { source: "/your-houses/earnings", destination: "/your-houses/payouts", permanent: true },
+      { source: "/your-houses", has: [{ type: "query", key: "tab", value: "earnings" }], destination: "/money", permanent: true },
+      { source: "/your-houses/earnings", destination: "/money", permanent: true },
+      // Money in one place (CLAUDE.md "Geld an einem Ort"): Payouts/Earnings and Settings › Payments & payouts are the page /money now.
+      { source: "/your-houses/payouts", destination: "/money", permanent: true },
+      { source: "/settings/payments", destination: "/money", permanent: true },
+      { source: "/settings/payments/history", destination: "/money#history", permanent: true },
       // Admin: "Heute" and "Support" became the Posteingang.
       { source: "/admin/today", destination: "/admin/aufgaben", permanent: true },
       { source: "/admin/heute", destination: "/admin/aufgaben", permanent: true },

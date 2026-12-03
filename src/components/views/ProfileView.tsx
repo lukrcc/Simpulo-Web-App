@@ -2,7 +2,6 @@
 
 import { buttonStyles } from "@/components/ui/ActionButton";
 import { PeopleRow, ProfileMainCard, type PeopleFilter } from "@/components/profile/ProfileCards";
-import { DarkBand } from "@/components/ui/DarkBand";
 import { EditSectionSheet } from "@/components/views/EditProfile";
 import { canSee, hostsPublicly, locationLabel, photoHiddenFor, userByProfileId, viewAsContext, viewContextOf, visibleHostedHouses, type ViewContext } from "@/lib/privacy";
 import { useDevSetting } from "@/lib/devSettings";
@@ -254,41 +253,64 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
       }
     />
   );
+  const body = (
+    <ProfileMainCard
+      user={user}
+      isMe={isMe}
+      viewerId={viewerId}
+      today={today}
+      photo={photos[0]}
+      nowIn={nowIn}
+      ctx={ctx}
+      preview={preview}
+      onOpenPhoto={() => onOpenPhoto(0)}
+      onOpenBio={() => setBioOpen(true)}
+      onEdit={isMe && !preview ? setEditing : undefined}
+      onFilter={isMe ? setFilter : undefined}
+      part="body"
+      rowCols={2}
+      bare
+    />
+  );
+  const avatar = (
+    <ProfileMainCard user={user} isMe={isMe} viewerId={viewerId} today={today} photo={photos[0]} nowIn={nowIn} ctx={ctx} preview={preview} onOpenPhoto={() => onOpenPhoto(0)} onOpenBio={() => setBioOpen(true)} part="avatar" bare />
+  );
   return (
-    // The page grid (CLAUDE.md "Seitenraster"): the full width between --page-gutter.
-    <div data-profile-bento className={cn("page-grid flex flex-col gap-(--section-gap)", preview ? "py-6" : "pb-16")}>
+    // The page grid (CLAUDE.md "Seitenraster"). From 1100px the page is one screen: the capsule on top, the free space under it, and
+    // "Your people" with its bottom edge 24px above the tab bar (CLAUDE.md "Profilkopf als Kapsel").
+    <div
+      data-profile-bento
+      className={cn(
+        "page-grid flex flex-col gap-(--section-gap)",
+        preview ? "py-6" : "pt-(--section-gap) max-split:pb-16 split:min-h-[calc(100dvh-var(--header-total)-var(--tabbar-safe)-12px)]",
+      )}
+    >
       <h1 id="profile-name" className="sr-only">
         {publicName(user, viewerId)}
       </h1>
-      {/* The dark band on top: the head (Regel in ui/DarkBand.tsx: max. two dark bands a page – top the head/cockpit, bottom recommendations;
-          the profile has one). The preview (Edit profile) draws it as a rounded block – a full-width band would leave its frame. */}
-      {preview ? (
-        <div className="band-dark rounded-(--card-radius) p-8">{head}</div>
-      ) : (
-        <DarkBand inner="page-grid" className="mb-0 mt-0" padding="pt-10 pb-10 md:pt-16 md:pb-16">
-          <div className="mb-4 md:hidden">
-            <BackButton fallback="/" label={tBack("back")} />
-          </div>
-          {head}
-        </DarkBand>
+      {!preview && (
+        <div className="md:hidden">
+          <BackButton fallback="/" label={tBack("back")} />
+        </div>
       )}
-      <ProfileMainCard
-            user={user}
-            isMe={isMe}
-            viewerId={viewerId}
-            today={today}
-            photo={photos[0]}
-            nowIn={nowIn}
-            ctx={ctx}
-            preview={preview}
-            onOpenPhoto={() => onOpenPhoto(0)}
-            onOpenBio={() => setBioOpen(true)}
-            onEdit={isMe && !preview ? setEditing : undefined}
-            onFilter={isMe ? setFilter : undefined}
-        part="body"
-        bare
-      />
-      {!preview && (isMe || canSee(store, user, "sharedPeople", ctx)) && <PeopleRow user={user} isMe={isMe} viewerId={viewerId} filter={filter} onFilter={setFilter} />}
+      {/* The head as a capsule (CLAUDE.md "Profilkopf als Kapsel"): flat graphite, left a semicircle (radius = half its height) with the
+          avatar centred in it, from the page edge to the right window edge (square there – it runs out of the picture). Inside: left the
+          name, "Now in", the links and the numbers; right, top-aligned with the name, the bio, the living rows and "Looking for". */}
+      <section
+        data-profile-capsule
+        aria-label={tv("aboutTitle", { name: firstName(user) })}
+        className={cn(
+          "ground-dark flex flex-col gap-6 rounded-(--card-radius) p-6 md:flex-row md:items-center md:gap-10 md:rounded-l-full",
+          preview ? "md:rounded-r-(--card-radius)" : "md:rounded-r-none md:[margin-right:calc(-1*max(var(--page-gutter),(100vw-1600px)/2))] md:pr-[max(var(--page-gutter),(100vw-1600px)/2)]",
+        )}
+      >
+        {avatar}
+        <div className="grid min-w-0 flex-1 items-start gap-8 split:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] split:gap-x-12">
+          {head}
+          {body}
+        </div>
+      </section>
+      {!preview && (isMe || canSee(store, user, "sharedPeople", ctx)) && <div className="split:mt-auto"><PeopleRow user={user} isMe={isMe} viewerId={viewerId} filter={filter} onFilter={setFilter} today={today} /></div>}
       {/* The header bar's middle stays empty on Profile (CLAUDE.md "Profile: Kopfleiste leer"). Your own: Edit · Settings in the glass capsule
           beside the tab bar from 744px; phones keep them under the cards. */}
       {!preview && isMe && <ProfileActions user={user} isMe previewing={previewing} viewerId={viewerId} today={today} className="mt-4 justify-center md:hidden" />}

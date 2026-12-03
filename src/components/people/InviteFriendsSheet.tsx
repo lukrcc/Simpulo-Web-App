@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/ActionButton";
 import { Sheet } from "@/components/ui/Sheet";
+import { SimpuloQR } from "@/components/SimpuloQR";
 import { useToast } from "@/components/ui/Toast";
 import { copyText } from "@/lib/clipboard";
 import { closeInviteFriends, openInviteFriends, useInviteFriendsOpen } from "@/lib/inviteFriends";
@@ -71,6 +72,11 @@ export function InviteFriendsSheet() {
             {t("share")}
           </Button>
         )}
+      </div>
+      {/* In person: "Scan to connect" – the same link as a QR code; whoever scans and joins (or is signed in) becomes your friend. */}
+      <div className="mt-8 flex flex-col items-center gap-3">
+        <SimpuloQR url={link} size={180} />
+        <p className="text-small text-muted">{t("scan")}</p>
       </div>
     </Sheet>
   );

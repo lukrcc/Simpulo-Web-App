@@ -66,7 +66,7 @@ export const NOTIFY_CATALOG = {
   paid: money("store › payShare", "crew"),
   bookingConfirmed: money("store › confirmBooking", "crew"),
   cancelled: money("store › closeStay, leaveStay", "crew"),
-  refund: money("store › settlePayments, leaveStay", "guest", "/settings/payments"),
+  refund: money("store › settlePayments, leaveStay", "guest", "/money"),
   // In-app + email (no push): the reason, if any, and three similar Houses.
   guestRemoved: money("store › removeMember", "guest", "/explore", { push: false }),
   houseMilestone: money("store › acceptRequest, takeWaitlistSpot, redeemHouseInvite, respondToInvite (crew complete)", "crew"),

@@ -43,7 +43,7 @@ import { placeImageOf } from "@/config/place-images";
 import { getPlaceImage } from "@/lib/data/placeImage";
 import { HOST_POLICY } from "@/config/policies";
 import { CARD } from "@/components/profile/ProfileCards";
-import { CardIcon } from "@/components/ui/CardIcon";
+import { CardArrow, CardIcon } from "@/components/ui/CardIcon";
 import { ACTION_OF, ComingUp, type UpLine } from "@/components/yourhouses/ComingUp";
 import { Sheet } from "@/components/ui/Sheet";
 import { DarkBand } from "@/components/ui/DarkBand";
@@ -336,7 +336,7 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
         const stay = store.stays.find((s) => s.id === p.stayId);
         return stay ? [{ key: `check-${p.id}`, date: p.checkout?.restOn ?? startCheckDate(stay), text: tC("coming.startCheck"), house: shortNameOf(stay), kind: "money" as const, href: `/houses/${stay.id}` }] : [];
       }),
-    ...(payOk ? earnings.rows.filter((r) => r.status !== "paid").map((r) => ({ key: `po-${r.id}`, date: r.payoutDate, text: tC("coming.payout", { amount: f.price(Math.round(convertApprox(r.payout, r.currency, viewer)), viewer) }), house: r.title, kind: "money" as const, href: "/your-houses/payouts" })) : []),
+    ...(payOk ? earnings.rows.filter((r) => r.status !== "paid").map((r) => ({ key: `po-${r.id}`, date: r.payoutDate, text: tC("coming.payout", { amount: f.price(Math.round(convertApprox(r.payout, r.currency, viewer)), viewer) }), house: r.title, kind: "money" as const, href: "/money" })) : []),
   ];
   // A House inside "Pick one" doesn't also ask to be paid – you pick first (PARALLEL_POLICY).
   const inPickOne = new Set(needsYou.flatMap((e) => (e.kind === "overlap" ? e.overlaps.flat().map((st) => st.id) : [])));
@@ -842,36 +842,35 @@ function MoneyCard({ host, toPay, toPayCount, paid, paidCount, earned, earnedHou
   const f = useFormat();
   const viewer = usePreferredCurrency();
   const euro = (n: number) => f.price(Math.round(n), viewer);
-  const rows: { key: string; label: string; value: string; zero: boolean; sub: ReactNode; href: string }[] = [
-    { key: "toPay", label: td("toPay"), value: euro(toPay), zero: Math.round(toPay) === 0, sub: toPayCount > 0 ? td("payments", { count: toPayCount }) : td("nothingOpen"), href: "/settings/payments" },
+  const rows: { key: string; label: string; value: string; zero: boolean; sub: ReactNode }[] = [
+    { key: "toPay", label: td("toPay"), value: euro(toPay), zero: Math.round(toPay) === 0, sub: toPayCount > 0 ? td("payments", { count: toPayCount }) : td("nothingOpen") },
     ...(host
       ? [
-          { key: "earned", label: td("earned", { year }), value: euro(earned), zero: Math.round(earned) === 0, sub: td("houses", { count: earnedHouses }), href: "/your-houses/payouts" },
-          { key: "next", label: td("next"), value: euro(next?.amount ?? 0), zero: !next || Math.round(next.amount) === 0, sub: next ? f.day(next.date) : td("noneScheduled"), href: "/your-houses/payouts" },
+          { key: "earned", label: td("earned", { year }), value: euro(earned), zero: Math.round(earned) === 0, sub: td("houses", { count: earnedHouses }) },
+          { key: "next", label: td("next"), value: euro(next?.amount ?? 0), zero: !next || Math.round(next.amount) === 0, sub: next ? f.day(next.date) : td("noneScheduled") },
         ]
-      : [{ key: "paid", label: td("paid"), value: euro(paid), zero: Math.round(paid) === 0, sub: td("payments", { count: paidCount }), href: "/settings/payments" }]),
+      : [{ key: "paid", label: td("paid"), value: euro(paid), zero: Math.round(paid) === 0, sub: td("payments", { count: paidCount }) }]),
   ];
   const more = Math.max(0, hosting.goal - hosting.done);
   return (
-    <section aria-labelledby="money-title" data-money-card className={cn(CARD, "flex h-full min-h-0 flex-col gap-3")}>
+    // The whole card one link to /money (CLAUDE.md "Geld an einem Ort"): ↗ top right, hover scale 0.98 like other cards; inside only display.
+    <Link href="/money" aria-labelledby="money-title" data-money-card className={cn(CARD, "card-link relative flex h-full min-h-0 flex-col gap-3")}>
       <h3 id="money-title" className="flex items-center gap-2.5 text-body font-semibold text-ink">
         <CardIcon icon={Wallet} tone="green" />
-        {host ? td("titleHost") : td("title")}
+        {td("title")}
       </h3>
+      <CardArrow />
       <ul className="flex min-h-0 flex-1 flex-col justify-between">
         {rows.map((row) => (
-          <li key={row.key}>
-            <Link href={row.href} data-money-row={row.key} className="block transition-[filter] duration-150 hover:brightness-90">
-              <span className="block text-small text-muted">{row.label}</span>
-              <span className={cn("block text-h3 tabular-nums", row.zero ? "text-muted" : "text-ink")}>{row.value}</span>
-              <span className="block text-small text-muted">{row.sub}</span>
-            </Link>
+          <li key={row.key} data-money-row={row.key}>
+            <span className="block text-small text-muted">{row.label}</span>
+            <span className={cn("block text-h3 tabular-nums", row.zero ? "text-muted" : "text-ink")}>{row.value}</span>
+            <span className="block text-small text-muted">{row.sub}</span>
           </li>
         ))}
       </ul>
-      {/* Hosts: the level at the foot, set apart – the whole line to the host's page (Earnings, with Top Host). */}
       {host && (
-        <Link href="/your-houses/payouts" data-host-level className="mt-2 flex flex-col gap-1 transition-[filter] duration-150 hover:brightness-90">
+        <span data-host-level className="mt-2 flex flex-col gap-1">
           <span className="flex items-center gap-2 text-small text-muted">
             {td("hostLevel")}
             <span className="inline-flex gap-1" role="img" aria-label={td("level", { done: hosting.done, goal: hosting.goal })}>
@@ -880,10 +879,10 @@ function MoneyCard({ host, toPay, toPayCount, paid, paidCount, earned, earnedHou
               ))}
             </span>
           </span>
-          <span className="text-small text-ink">{more > 0 ? td("toTopHost", { count: more }) : td("topHost")} →</span>
-        </Link>
+          <span className="text-small text-ink">{more > 0 ? td("toTopHost", { count: more }) : td("topHost")}</span>
+        </span>
       )}
-    </section>
+    </Link>
   );
 }
 

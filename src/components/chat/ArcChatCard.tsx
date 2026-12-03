@@ -7,6 +7,7 @@ import { againHref } from "@/components/create/model";
 import Link from "next/link";
 import { withEntry } from "@/config/open-house-entries";
 import { useTranslations } from "next-intl";
+import { useFormat } from "@/i18n/format";
 import { useEffect, useState } from "react";
 import { buttonStyles } from "@/components/ui/ActionButton";
 import { ARC_STEPS } from "@/config/arc";
@@ -28,6 +29,7 @@ const seenCards = new Set<string>();
 
 export function ArcChatCard({ stay, stepId, at, now }: { stay: Stay; stepId: string; at: number; now: number }) {
   const t = useTranslations("house.arc");
+  const fmt = useFormat();
   const store = useStore();
   const step = ARC_STEPS.find((s) => s.id === stepId);
   const me = store.users.find((u) => u.id === store.currentUserId);
@@ -92,10 +94,13 @@ export function ArcChatCard({ stay, stepId, at, now }: { stay: Stay; stepId: str
     // A Simpulo card (CLAUDE.md "Messages – harte Kante oben"): centred, white (dark the raised surface) – orange only in the dot and the word
     // "simpulo" (lower case, the wordmark's spelling, 13px semibold); the title in the primary colour, the text grey, the primary button
     // graphite, "Skip" a text button.
-    <div data-arc-card={stepId} className="mx-auto my-3 w-full max-w-[420px] rounded-[20px] bg-(--action-card-inner) p-4 text-center">
-      <p className="flex items-center justify-center gap-1.5 text-small font-semibold text-(--arc-mark)">
-        <span aria-hidden className="size-1.5 rounded-full bg-(--brand-action)" />
-        simpulo
+    // CLAUDE.md "Messages: Simpulo-Mitteilungen und Aktions-Karten dunkel": the dark band's ground, radius 24, centred, at most 520px; the head
+    // the wordmark "simpulo." (white, the orange dot – like the logo); title and text light, the main button white with dark text, "Skip" a
+    // light text button, the progress ("1 of 3") in the light secondary colour.
+    <div data-arc-card={stepId} className="band-dark chat-dark-card mx-auto my-3 w-full max-w-[520px] p-5 text-center">
+      <p aria-label="Simpulo" className="text-body font-bold tracking-tight text-ink">
+        simpulo<span className="text-(--brand-action)">.</span>
+        <span className="ml-2 text-small font-normal tabular-nums text-muted">{fmt.time(new Date(at).toISOString())}</span>
       </p>
       <p className="mt-1.5 text-body font-semibold text-ink">{stepId === "chosen" && chosenTitle ? chosenTitle : t(`steps.${stepId}.title` as "steps.welcome.title", { title: stay.title })}</p>
       <p className="mt-0.5 text-small text-muted">{t(`steps.${stepId}.text` as "steps.welcome.text")}</p>

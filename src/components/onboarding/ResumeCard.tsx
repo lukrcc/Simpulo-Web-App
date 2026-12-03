@@ -19,7 +19,7 @@ import { useHostSteps } from "./HostOnboarding";
 /** Pages where the card would be in the way (the onboarding itself, flows with their own header, admin, the password page). */
 const QUIET = ["/settings/profile", "/welcome", "/create", "/admin", "/preview", "/get", "/messages/"];
 /** Where the host checklist already stands (Earnings, a House's Manage) – no second reminder there. */
-const HOST_QUIET = ["/your-houses/payouts", "/h/", "/apply"];
+const HOST_QUIET = ["/money", "/h/", "/apply"];
 
 /** Reads the URL (usePathname) – its own Suspense boundary, so it never blocks prerendering (it sits in the root layout). */
 export function ResumeCard() {

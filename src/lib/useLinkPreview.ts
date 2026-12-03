@@ -6,7 +6,7 @@
 // the title. Pure reading – nothing is stored here.
 import { useEffect, useState } from "react";
 import type { OgPreview } from "@/app/api/link-preview/route";
-import { APP_MODE } from "@/lib/appMode";
+import { APP_MODE, USES_MOCK_DATA } from "@/lib/appMode";
 import { previewForUrl } from "@/lib/data";
 import { linkDomain } from "@/lib/links";
 
@@ -66,5 +66,9 @@ export function useLinkPreview(url: string | null | undefined, fallbackTitle?: s
   }
   if (fetched?.url !== url) return null;
   const p = fetched.preview;
-  return p ? { title: p.title || fallbackTitle || linkDomain(url), imageUrl: p.imageUrl, domain: linkDomain(url), description: p.description, siteName: p.siteName } : fallbackPreview(url, fallbackTitle);
+  const read = p ? { title: p.title || fallbackTitle || linkDomain(url), imageUrl: p.imageUrl, domain: linkDomain(url), description: p.description, siteName: p.siteName } : fallbackPreview(url, fallbackTitle);
+  // Mock data (dev): the mock's links are made up, a real read finds no picture – the mock's place photo instead (CLAUDE.md "Messages: …
+  // dunkel": every link with a fitting picture; the letter only when none is given).
+  if (USES_MOCK_DATA && !read.imageUrl) return { ...read, imageUrl: previewForUrl(url, fallbackTitle).imageUrl };
+  return read;
 }

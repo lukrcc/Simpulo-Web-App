@@ -60,7 +60,7 @@ function HostingCard({ payOk, earnings, stats, hosting }: { payOk: boolean; earn
   const done = Math.min(goal, stats.fullThisYear);
   const shown = hosting.slice(0, 3);
   return (
-    <Link href="/your-houses/payouts" data-hosting-card className={cn(SHELL, "card-link")}>
+    <Link href="/money" data-hosting-card className={cn(SHELL, "card-link")}>
       <Head icon={House} tone="orange" title={t("hosting")} arrow />
       {/* Balanced (CLAUDE.md "To do als Spalten nach Art"): Earnings and Host level side by side on top, the hosted Houses as rows with a fill
           bar over the full width below – no big empty middle. */}

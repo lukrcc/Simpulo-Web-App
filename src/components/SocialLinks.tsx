@@ -42,8 +42,11 @@ export function SocialLinks({
   tone = "light",
   nested = false,
   max = MAX_SOCIAL_LINKS,
+  large = false,
   className,
 }: {
+  /** `full` at 44px with body text and a "+n" capsule for the rest (the profile's head – CLAUDE.md "Profile-Kopf: ruhiges Raster") */
+  large?: boolean;
   user: Pick<User, "socials">;
   /** At most this many (the House page's head: 2 – the rest are on the profile) */
   max?: number;
@@ -97,7 +100,7 @@ export function SocialLinks({
           : marks
           ? "press flex size-6 shrink-0 items-center justify-center rounded-md transition-opacity duration-150 hover:opacity-75"
           : full
-          ? cn("press inline-flex h-9 max-w-full items-center gap-2 rounded-full px-3.5 transition-colors duration-150", FULL[tone])
+          ? cn("press inline-flex max-w-full items-center gap-2 rounded-full transition-colors duration-150", large ? "h-11 px-4" : "h-9 px-3.5", FULL[tone])
           : cn("press flex size-8 shrink-0 items-center justify-center rounded-full transition-colors duration-150", ICONS[tone === "image" ? "dark" : tone]);
         const body = (
           <>
@@ -108,13 +111,13 @@ export function SocialLinks({
             ) : marks ? (
               <BrandMark platform={link.platform} className={circles ? "size-5.5" : "size-5"} />
             ) : full ? (
-              <span className="relative -ml-1.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-plate">
-                <BrandMark platform={link.platform} className="size-3.5" />
+              <span className={cn("relative -ml-1.5 flex shrink-0 items-center justify-center rounded-full bg-plate", large ? "size-7" : "size-6")}>
+                <BrandMark platform={link.platform} className={large ? "size-4" : "size-3.5"} />
               </span>
             ) : (
               <Icon className="size-4 shrink-0" color="currentColor" />
             )}
-            {full && <span className="truncate text-nav">{shortHandle(socialHandle(link))}</span>}
+            {full && <span className={cn("truncate", large ? "text-body" : "text-nav")}>{shortHandle(socialHandle(link))}</span>}
             {full && link.connected && <Check aria-hidden data-connected className="size-3.5 shrink-0" strokeWidth={2.5} />}
           </>
         );
@@ -144,6 +147,10 @@ export function SocialLinks({
           </a>
         );
       })}
+      {/* More than shown (`large`): one "+n" capsule of the same size. */}
+      {large && (user.socials?.length ?? 0) > links.length && (
+        <span className={cn("inline-flex h-11 items-center rounded-full px-4 text-body", FULL[tone])}>+{(user.socials?.length ?? 0) - links.length}</span>
+      )}
     </div>
   );
 }

@@ -4765,6 +4765,7 @@ const en = {
       "sayHiCrew": "Say hi – the House is here.",
       "sayHiDirect": "Say hi – {name}'s here.",
       "sayHiDirectUnknown": "Say hi – they're here.",
+      "pinned": { "leads": "{option} leads", "votes": "{count, plural, one {# vote} other {# votes}}", "ends": "ends {date}" },
       "cards": {
         "deposit": { "you": "You paid the deposit · {amount}. The rest follows on {date}.", "other": "{name} secured their spot." },
         "kind": { "place": "Place", "poll": "Poll", "payment": "Rent", "cost": "Shared cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House" },
@@ -5007,6 +5008,14 @@ const en = {
       "editAbout": "Edit About",
       "addBio": "Add a line about you",
       "addLookingFor": "Add what you're looking for",
+      "lookingLine": "Looking for {list}",
+      "more": "more",
+      "stat": {
+        "houses": "{count, plural, one {House} other {Houses}}",
+        "lived": "Lived with",
+        "friends": "{count, plural, one {Friend} other {Friends}}",
+        "countries": "{count, plural, one {Country} other {Countries}}"
+      },
       "addLivingStyle": "Add your living style",
       "addLanguages": "Add your languages",
       "lookingFor": "Looking for",
@@ -5016,6 +5025,8 @@ const en = {
       "youAnd": "You & {name}",
       "aboutLabel": "About {name}",
       "peopleEmpty": "Your people will show up here after your first House",
+      "invite": "Invite",
+      "inviteLine": "Link or QR",
       "nothingInCommon": "Nothing in common yet",
       "sharedPeople": "{count, plural, one {# person you both know} other {# people you both know}}",
       "sharedHouses": "{count, plural, one {# House together} other {# Houses together}}",
@@ -6802,14 +6813,32 @@ const en = {
       "do_it_again": "Want to do it again?"
     }
   },
+  "moneyPage": {
+    "title": "Money",
+    "loginTitle": "Log in to see your money",
+    "tiles": { "toPay": "Still to pay", "paid": "Paid {year}", "earned": "Earned {year}", "next": "Next payout", "open": "{count, plural, one {# open} other {# open}}", "nothingOpen": "Nothing open", "houses": "{count, plural, one {# House} other {# Houses}}", "noneScheduled": "None scheduled" },
+    "sections": { "toPay": "To pay", "history": "Payment history", "earnings": "Earnings", "payouts": "Payouts", "accounts": "Accounts" },
+    "toPay": { "share": "Your share · {house}", "rest": "The rest · {house}", "cost": "Pay back · {what}", "due": "Due {date}", "now": "Due now" },
+    "kinds": { "deposit": "Deposit", "rest": "Rest", "full": "Payment", "refund": "Refund", "cost": "Shared cost" },
+    "status": { "paid": "Paid", "refunded": "Refunded", "open": "Open" },
+    "hostLevel": "Host level",
+    "levelDots": "Host level: {done} of {goal}",
+    "toTopHost": "{count, plural, one {# more full House to Top Host} other {# more full Houses to Top Host}}",
+    "topHost": "You're a Top Host",
+    "fillRate": "Fill rate {percent} %",
+    "repeat": "{count, plural, one {# repeat guest} other {# repeat guests}}",
+    "taxNote": "Simpulo doesn't give tax advice.",
+    "accounts": { "payingWith": "Paying with", "payoutsTo": "Payouts to", "hostsOnly": "Once you host, your payout account lives here.", "card": "{brand} ••{last4}", "default": "Default", "applePay": "Apple Pay", "add": "Add", "addSoon": "Adding a payment method comes with real payments." }
+  },
   "inviteFriends": {
     "title": "Invite friends",
-    "text": "Simpulo is better with your people. Send them your link – they land on Simpulo, and you'll see them once you've lived together.",
+    "text": "Simpulo is better with your people. Send them your link – whoever joins through it becomes your friend.",
     "linkLabel": "Your invite link",
     "copy": "Copy link",
     "copied": "Link copied",
     "share": "Share",
     "shareText": "Come find your people on Simpulo.",
+    "scan": "Scan to connect",
     "loginTitle": "Log in to invite friends"
   },
   "people": {

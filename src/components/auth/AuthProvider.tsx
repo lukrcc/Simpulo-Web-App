@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useStore } from "@/lib/store";
 import { firstTouch } from "@/lib/growth";
 import type { AuthReason } from "@/config/auth-copy";
@@ -30,6 +30,14 @@ const AuthContext = createContext<RequireAuth | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const store = useStore();
   const { currentUserId } = store;
+  // Someone already signed in who opens a friend's link or scans their QR code (?ref={them}&src=friend): friends both ways (CLAUDE.md
+  // "Profile ohne Seiten-Scrollen"). New accounts are connected after signing up (below).
+  const addFriend = store.addFriend;
+  useEffect(() => {
+    if (!currentUserId) return;
+    const touch = firstTouch();
+    if (touch?.refUserId && touch.utmSource === "friend" && touch.refUserId !== currentUserId) addFriend(touch.refUserId);
+  }, [currentUserId, addFriend]);
   const [pending, setPending] = useState<PendingAction | null>(null);
   const router = useRouter();
 

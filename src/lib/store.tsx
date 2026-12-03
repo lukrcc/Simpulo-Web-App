@@ -2913,7 +2913,7 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       if (action.patch.guest !== "done" || settingsOf(user).onboarding?.guest === "done" || !user) return next;
       // Never a call to verify while just looking around (CLAUDE.md "Verifizierung in zwei Stufen") – the photo tip only.
       const tip = user.photos.length < 2 ? "systemPhoto" : null;
-      return tip ? { ...next, notifications: notifyInApp(next, [me], tip, {}, `tip-${tip}-${me}`, undefined, undefined, { href: tip === "systemPhoto" ? "/settings/profile?section=photos" : "/settings/payments" }) } : next;
+      return tip ? { ...next, notifications: notifyInApp(next, [me], tip, {}, `tip-${tip}-${me}`, undefined, undefined, { href: tip === "systemPhoto" ? "/settings/profile?section=photos" : "/money" }) } : next;
     }
 
     case "announceTerms": {
