@@ -1,5 +1,6 @@
 import { convert, currencyForCountry, type CurrencyCode } from './currency';
 import { withMockListing } from "./mock-listings";
+import { withFoundation } from "./mock-foundation";
 import { withRoomPlan } from "./mock-roomPlans";
 import type { HouseSpace } from "@/config/space";
 
@@ -32,6 +33,16 @@ export type Currency = CurrencyCode;
 export type StayStatus = 'draft_unclaimed' | 'draft' | 'published' | 'booked' | 'completed' | 'closed';
 // invited = the host asked them (from a past crew) – it holds a spot until they accept (→ accepted) or decline
 /** 'waitlist_requested' → 'waitlisted': the waitlist behind a full House (src/lib/waitlist.ts) */
+/** One optional extra of a House (Stay.extras) */
+export interface StayExtra {
+  id: string;
+  text: string;
+  emoji?: string;
+  details?: string;
+  /** Per person, in the House's currency */
+  price: number;
+}
+
 export type RequestStatus = 'pending' | 'accepted' | 'declined' | 'expired' | 'invited' | 'waitlist_requested' | 'waitlisted';
 
 /**
@@ -111,6 +122,12 @@ export interface User extends Attribution {
   replyMinutes?: number[];
   /** How they live in a House, each from 1 to 3 (config/houseVibe.ts): early bird ↔ night owl, quiet ↔ social, active ↔ chill, tidy ↔ relaxed */
   houseVibe?: HouseVibe;
+  /** How they live (CLAUDE.md "Profil: Wie ist es, mit dieser Person zu wohnen?", config/living.ts) – the profile's "Living with {name}" */
+  living?: Living;
+  /** Known for: positive labels from the people who lived with them, with how many gave each (config/living.ts KNOWN_FOR) */
+  knownFor?: Partial<Record<import("@/config/living").KnownForTag, number>>;
+  /** How many people gave them a label (the line "from {n} people who lived with {name}") */
+  knownForFrom?: number;
   /** Onboarding / Edit profile › Vibe: "How much community do you need?" 1 a little · 2 some · 3 a lot (config/depth.ts; Explore's order) */
   communityNeed?: 1 | 2 | 3;
   preferredCurrency?: Currency; // for approximate conversions only; unset = €
@@ -124,7 +141,7 @@ export interface User extends Attribution {
   /** `paused`: Settings › Privacy & safety › Your data › Pause account – profile and Houses invisible to others, nothing deleted (pausedAt: when) */
   /** `nearby`: Your people see when you're in the same city (lib/nearby.ts) – consent, off by default */
   /** `messages`: who can start a direct chat (lib/messagePermission.ts) – none: "Everyone after a request" */
-  privacy?: { showOnHousePages?: boolean; showAge?: boolean; hidePhotoUntilAccepted?: boolean; hostPageInSearch?: boolean; paused?: boolean; pausedAt?: string; nearby?: boolean; messages?: "crew" | "people" | "afterRequest"; /** Others see your full lists of people on your profile (Lived with, Friends) – default off: only shared acquaintances and a number */ showPeople?: boolean; /** "Show me on profiles": your face may appear on others' profiles (Lived with, Friends) – unset = yes */ showOnProfiles?: boolean };
+  privacy?: { showOnHousePages?: boolean; showAge?: boolean; hidePhotoUntilAccepted?: boolean; hostPageInSearch?: boolean; paused?: boolean; pausedAt?: string; nearby?: boolean; messages?: "crew" | "people" | "afterRequest"; /** Others see your full lists of people on your profile (Lived with, Friends) – default off: only shared acquaintances and a number */ showPeople?: boolean; /** "Show me on profiles": your face may appear on others' profiles (Lived with, Friends) – unset = yes */ showOnProfiles?: boolean; /** Show me on profiles, split (CLAUDE.md "Sichtbarkeit aller Profil-Angaben"): to people who know them as Lived with (default off) and as Friends (default on) */ onProfilesLived?: boolean; onProfilesFriends?: boolean; /** "Show where I am": city · country (default) · hidden – only to crew, Lived with, friends */ showWhere?: "city" | "country" | "hidden"; /** Hosts: "Show socials publicly" (default off) */ socialsPublic?: boolean };
   /** Friends: connected by hand through an invite (CLAUDE.md "Profil als Netzwerk-Seite") – both ways, unlike Lived with (from shared Houses) */
   friendIds?: string[];
   deletedAt?: string;       // mock "Delete account"
@@ -150,6 +167,17 @@ export interface User extends Attribution {
 
 /** Admin › Hosts: share (supply) · pro (core revenue) · anchor (a creator with reach) */
 export type HostTier = 'share' | 'pro' | 'anchor';
+
+/** The fixed living fields (config/living.ts); languages are User.languages. Each can be left out. */
+export interface Living {
+  rhythm?: "early" | "night" | "flexible";
+  order?: "tidy" | "relaxed";
+  social?: "social" | "quiet" | "balanced";
+  work?: "nineToFive" | "early" | "late" | "flexible" | "off";
+  /** The time zone the work hours are in ("CET", "WITA") */
+  workTz?: string;
+  cooking?: "cook" | "out";
+}
 
 /** 1 = the left word, 2 = in between, 3 = the right word (config/houseVibe.ts). */
 /** Each question can be skipped (onboarding): an unanswered one is simply missing. */
@@ -354,6 +382,8 @@ export type SocialPlatform = 'instagram' | 'tiktok' | 'youtube' | 'twitch' | 'ki
 export interface SocialLink {
   platform: SocialPlatform;
   value: string;
+  /** Connected (signed in with the account) – shown with ✓ on the profile; a typed handle isn't */
+  connected?: boolean;
 }
 
 export interface StayLocation {
@@ -443,6 +473,8 @@ export interface Stay {
   mapPreviewUrl: string;    // static map placeholder
   /** The flowing House (lib/houses/rules.ts): rooms with their own stays; unset = read from the crew (one room per spot, everyone the whole time) */
   rooms?: import("./houses/rules").Room[];
+  /** "Who lived here?" (the host's card on moving out, CLAUDE.md "Profile luftiger"): the people the host unticked – no Lived with from this House */
+  notLivedHere?: string[];
   /** Price per room by tier (CLAUDE.md "Preis pro Zimmer über Stufen"): the House's rooms in order – name, tier (cozy · standard · best ·
    * shared), features, photo. Unset: every room Standard (an even split). A shared room sleeps two, each paying the shared factor. */
   roomPlan?: import("./houses/rules").RoomPlanEntry[];
@@ -518,6 +550,10 @@ export interface Stay {
   photos?: string[];        // theme photos – the gallery is the host's face, then these (none for Houses opened in the app)
   /** Where the cover's crop centres, in % of the image (object-position) */
   focalPoint?: { x: number; y: number };
+  /** The work setup in one line ("Fast Wi-Fi · desk in every room") – the card's 💻 line when there's no host offer (CLAUDE.md "Mock-Houses am Fundament") */
+  workSetup?: string;
+  /** Mock: the foundation House's home photo (lib/mock-foundation.ts) – its cover */
+  homePhoto?: string;
   coverImageOverride?: string; // pins the House's cover (the first theme photo) to this image, e.g. '/mock/houses/x8/2.webp'
   createdAt: string;
   // Set when the host locks the accommodation (payments are created then):
@@ -535,6 +571,11 @@ export interface Stay {
   houseType?: import("@/config/house-model").HouseType;
   /** Hosted: what the host offers ("daily surf lessons") and whether it's in the price */
   offer?: { text: string; included: boolean; /** one emoji for the offer (the move-in sheet, the House page) */ emoji?: string; /** one line: what's included */ details?: string };
+  /**
+   * Optional extras a guest can add in the move-in sheet (CLAUDE.md "Move-in-Konfigurator"), at most 4 – each with its price per person (in
+   * the House's currency). Unset: from `offer` when it's an optional extra (lib/houseModel.ts optionalExtrasOf).
+   */
+  extras?: StayExtra[];
   /** One of five (focus · active · social · build · calm), for matching; unset: from the theme */
   lifestyle?: import("@/config/house-model").Lifestyle;
   /** Up to three free tags ("Vlogging", "Surf") */
@@ -853,7 +894,10 @@ export type ChatCard =
    *  track. `paidBy` paid the whole amount; each in `split` owes their part; `settled`: who marked theirs as paid; `nudgedAt`: the maker's
    *  last nudge. */
   | { kind: 'cost'; title: string; amount: number; currency: string; paidBy: string; split: { userId: string; amount: number }[]; settled: string[]; nudgedAt?: string }
-  | { kind: 'checkin'; address?: string; time?: string; access?: string; bring?: string; gotIt: string[] };
+  | { kind: 'checkin'; address?: string; time?: string; access?: string; bring?: string; gotIt: string[] }
+  /** "Plan a House together" (CLAUDE.md "Direktnachrichten"): in a direct chat, optional place (name) and month; the other person answers
+   *  "I'm in" (`answer: "in"` – the sender opens the House as host with them invited) or "Not now". */
+  | { kind: 'plan'; place?: string; month?: string; answer?: 'in' | 'notNow' };
 
 /**
  * App-generated line in a House thread: a translation key plus its values. Membership and the House's milestones only
@@ -907,7 +951,7 @@ const coreUsers: Omit<User, 'isPro' | 'canChargeHostFee'>[] = [
     languages: ['German', 'English'],
     bio: 'Remote app-dev teacher. Train every morning, work German hours, free before 3 pm.',
     photos: [userFace('u1')],
-    verified: true, verification: { level: 'payouts_ready', verifiedAt: '2026-08-20T10:00:00Z', payoutStatus: 'verified' }, socials: [{ platform: 'instagram', value: 'lukas.moves' }, { platform: 'website', value: 'https://simpulo.app' }], savedStayIds: ['s2', 's13', 's19'], hostAlerts: ['u18'],
+    verified: true, verification: { level: 'payouts_ready', verifiedAt: '2026-08-20T10:00:00Z', payoutStatus: 'restricted' }, socials: [{ platform: 'instagram', value: 'lukas.moves' }, { platform: 'website', value: 'https://simpulo.app' }], savedStayIds: ['s2', 's13', 's19'], hostAlerts: ['u18'],
     email: 'lukas@simpulo.app', signInMethod: 'apple',
     settings: {
       notifications: { messages: { push: true, email: false, inApp: true }, arc: { push: false, email: true, inApp: true }, people: { push: true, email: false, inApp: true }, nearby: { push: true, email: true, inApp: true }, news: { push: false, email: false, inApp: false } },
@@ -1246,7 +1290,7 @@ const coreStays: Stay[] = [
   {
     id: 's3', slug: 'founder-house-lisbon', title: 'Founder House Lisbon', hostId: 'u3', vibe: 'founder', language: 'en',
     city: 'Lisbon', region: 'Portugal', location: { city: 'Lisbon', country: 'Portugal' }, lat: 38.72, lng: -9.14, mapPreviewUrl: map('lisbon'),
-    startDate: '2027-01-10', endDate: '2027-02-07', spotsTotal: 5, spotsFilled: 1,
+    startDate: '2027-01-08', endDate: '2027-02-07', spotsTotal: 5, spotsFilled: 1,
     budgetPerPerson: { min: 700, max: 950 }, currency: 'EUR', accommodationStatus: 'open',
     accommodationVote: {
       options: [
@@ -2010,15 +2054,15 @@ const withPriceCap = (stay: Stay): Stay => (stay.accommodationStatus !== 'locked
   base.minRoomsToStart = 5;
 }
 
-export const stays: Stay[] = [...coreStays, ...extraHouses.map(houseToStay)].map(withPriceCap).map(inLocalCurrency).map((stay) => ({ ...stay, shortName: stay.shortName ?? shortNameOf(stay) })).map(withMockListing).map(withRoomPlan);
+export const stays: Stay[] = [...coreStays, ...extraHouses.map(houseToStay)].map(withFoundation).map(withPriceCap).map(inLocalCurrency).map((stay) => ({ ...stay, shortName: stay.shortName ?? shortNameOf(stay) })).map(withMockListing).map(withRoomPlan);
 
 export const joinRequests: JoinRequest[] = [
   { id: 'r1', stayId: 's1', userId: 'u4', message: 'Physio, train 6×/week, can cook for five. In if you\'ll have me.', status: 'accepted', createdAt: '2026-10-18T12:00:00Z' },
   { id: 'r2', stayId: 's1', userId: 'u8', message: 'Just started lifting, would love a house that keeps me honest. Also I bake.', status: 'accepted', createdAt: '2026-10-18T14:10:00Z' },
   { id: 'r3', stayId: 's1', userId: 'u5', message: 'Hey Lukas! Motion designer, morning training is my thing. Fine with early nights.', status: 'pending', createdAt: '2026-10-19T20:30:00Z' },
   { id: 'r4', stayId: 's1', userId: 'u7', message: 'Can I stream one session from the gym? Otherwise totally your rules.', status: 'pending', createdAt: '2026-10-20T03:15:00Z' },
-  // Two acceptances, both unpaid, that overlap (Dec 6–16 with IRL Bangkok, s22): Needs you asks to pick one (PARALLEL_POLICY).
-  { id: 'r5', stayId: 's2', userId: 'u1', message: 'Not a creator but I can hold a camera and I train. Any chance?', status: 'accepted', createdAt: '2026-10-19T10:00:00Z' },
+  // A request overlapping an accepted House (Dec 6–16 with IRL Bangkok, s22): the House page says so (PARALLEL_POLICY).
+  { id: 'r5', stayId: 's2', userId: 'u1', message: 'Not a creator but I can hold a camera and I train. Any chance?', status: 'pending', createdAt: '2026-11-28T10:00:00Z' },
   // A request overlapping a paid House (Ski Zillertal, s49, Feb 18–22): the House page says so; paying would be blocked.
   { id: 'rov1', stayId: 's29', userId: 'u1', message: 'Learning Spanish properly this time – happy to trade German lessons.', status: 'pending', createdAt: '2026-11-08T10:00:00Z' },
   { id: 'r6', stayId: 's3', userId: 'u1', message: 'Building a co-living app, 3 weeks in. Would love the Friday demos.', status: 'accepted', createdAt: '2026-10-16T09:00:00Z' },
@@ -2060,7 +2104,8 @@ export const joinRequests: JoinRequest[] = [
   { id: 'r77', stayId: 's25', userId: 'u10', message: 'Quiet coder, early sunsets, happy to cook once.', status: 'accepted', createdAt: '2026-08-19T10:00:00Z' },
   // Invites from a past crew have no message – the host asked them.
   { id: 'r73', stayId: 's55', userId: 'u13', message: '', status: 'accepted', createdAt: '2026-10-25T09:00:00Z' },
-  { id: 'r74', stayId: 's55', userId: 'u1', message: '', status: 'invited', createdAt: '2026-10-25T09:00:00Z' },
+  // An old invite Lukas said no to (Coming up shows only what's current – CLAUDE.md "Your houses: Coming up + This month").
+  { id: 'r74', stayId: 's55', userId: 'u1', message: '', status: 'declined', createdAt: '2026-10-25T09:00:00Z' },
   { id: 'r25', stayId: 's1', userId: 'u13', message: 'Run club regular, cook on Sundays. Would love a training house.', status: 'accepted', createdAt: '2026-10-19T15:00:00Z' },
   { id: 'r26', stayId: 's9', userId: 'u1', message: 'Long weekend of surf before the Lisbon month – in!', status: 'accepted', createdAt: '2026-10-08T12:00:00Z' },
   { id: 'r27', stayId: 's9', userId: 'u13', message: 'Can bring a spare board.', status: 'accepted', createdAt: '2026-10-08T15:00:00Z' },
@@ -2270,6 +2315,25 @@ export const threads: Thread[] = [
       { id: 'm10', threadId: 't-d2', senderId: 'u30', text: 'Hi Lukas – is there still room for someone who trains early? I\'d love to join in February.', createdAt: '2026-11-20T08:15:00Z' },
     ],
   },
+  // ⚠ MOCK (CLAUDE.md "Direktnachrichten"): an open message request – someone with no tie writes to Lukas, about no House.
+  {
+    id: 't-r1', type: 'direct', participantIds: ['u29', 'u1'],
+    messages: [
+      { id: 'r1m1', threadId: 't-r1', senderId: 'u29', text: 'Hey Lukas, saw your Fitness House – I run a small running club in Lisbon. Would you be up for planning something together in spring?', createdAt: '2026-12-01T10:20:00Z' },
+    ],
+  },
+  // ⚠ MOCK (CLAUDE.md "Direktnachrichten"): a direct chat with a friend (Marco, u12) – about no House – with "Plan a House together" twice:
+  // Lukas asked and Marco is in (answered), and Marco's own card still waiting for Lukas (open).
+  {
+    id: 't-f1', type: 'direct', participantIds: ['u1', 'u12'],
+    messages: [
+      { id: 'f1m1', threadId: 't-f1', senderId: 'u12', text: 'Still thinking about that week in Canggu 😄 When are you back in Europe?', createdAt: '2026-11-24T18:02:00Z' },
+      { id: 'f1m2', threadId: 't-f1', senderId: 'u1', text: 'March probably. We should do a House together – somewhere with surf and fast Wi-Fi.', createdAt: '2026-11-24T18:10:00Z' },
+      { id: 'f1m3', threadId: 't-f1', senderId: 'u1', text: '', createdAt: '2026-11-24T18:11:00Z', card: { kind: 'plan', place: 'Ericeira', month: '2027-03', answer: 'in' } },
+      { id: 'f1m4', threadId: 't-f1', senderId: 'u12', text: 'In! And if Ericeira doesn\'t work, what about Lisbon in May?', createdAt: '2026-11-25T09:30:00Z' },
+      { id: 'f1m5', threadId: 't-f1', senderId: 'u12', text: '', createdAt: '2026-11-25T09:31:00Z', card: { kind: 'plan', place: 'Lisbon', month: '2027-05' } },
+    ],
+  },
 ];
 
 export const START_FILTERS = [
@@ -2305,6 +2369,9 @@ for (const stay of stays) {
 // its street, so no photo leads two cards). Its own chess and Bali photos follow.
 const cozyStream = stays.find((s) => s.id === 's23');
 if (cozyStream) cozyStream.photos = [houseThemePath('s37', 2), houseThemePath('s23', 3), houseThemePath('s23', 2)];
+// The foundation Houses (lib/mock-foundation.ts): the house itself leads – villa with pool, kitchen, desk with a view, the table, the roof
+// terrace; their theme photos follow in the gallery (never food, coins or gear as the cover).
+for (const stay of stays) if (stay.homePhoto) stay.photos = [stay.homePhoto, ...(stay.photos ?? []).filter((p) => p !== stay.homePhoto)];
 /*
  * The state shelves need Houses in these states in every dev session, also later than the fixed dates here: the latest Houses with only
  * their host count as just opened, some with two spots left get a smaller crew and with it their last spot.
@@ -2326,6 +2393,8 @@ for (const user of users) {
   // Someone without any photo (u17, just signed up) stays that way – it's how the "no photo yet" states are tested.
   if (user.photos.length > 0) user.photos = [userFace(user.id), ...(house?.photos ?? [])];
 }
+/** A rough time zone per country for the mock's work hours. */
+const MOCK_TZ: Record<string, string> = { Germany: "CET", Austria: "CET", Switzerland: "CET", Netherlands: "CET", France: "CET", Spain: "CET", Italy: "CET", Portugal: "WET", Ireland: "GMT", "United Kingdom": "GMT", "United States": "EST", Canada: "EST", Brazil: "BRT", Mexico: "CST", Indonesia: "WITA", Thailand: "ICT", Vietnam: "ICT", Australia: "AEST", Japan: "JST", "South Africa": "SAST", India: "IST" };
 /* Interests: the categories of their own Houses, and two more per person. Reply times: a person's own pace with some spread. Both fixed per id. */
 for (const user of users) {
   const seed = [...user.id].reduce((sum, ch, i) => sum + ch.charCodeAt(0) * (i + 7), 0);
@@ -2336,4 +2405,26 @@ for (const user of users) {
   // How they live in a House (Profile › Vibe), fixed per id.
   const step = (n: number) => ((n % 3) + 1) as 1 | 2 | 3;
   user.houseVibe ??= { rhythm: step(seed), social: step(Math.floor(seed / 3)), energy: step(Math.floor(seed / 9)), tidy: step(Math.floor(seed / 27)) };
+  // How they live (CLAUDE.md "Profil: Wie ist es …"): the three vibe answers as words, work hours and cooking, fixed per id.
+  const v = user.houseVibe;
+  const work = (["nineToFive", "early", "late", "flexible", "off"] as const)[seed % 5];
+  user.living ??= {
+    rhythm: v.rhythm === 1 ? "early" : v.rhythm === 3 ? "night" : "flexible",
+    order: v.tidy === 3 ? "relaxed" : "tidy",
+    social: v.social === 1 ? "quiet" : v.social === 3 ? "social" : "balanced",
+    work,
+    workTz: MOCK_TZ[user.country] ?? "UTC",
+    cooking: seed % 3 === 0 ? "out" : "cook",
+  };
+  // Known for: those who lived with someone gave labels – none for Noah (u17, the empty state) and anyone without a past House.
+  if (!user.knownFor && user.id !== "u17" && user.photos.length > 0) {
+    const from = 3 + (seed % 9);
+    const tags = (["cook", "tidy", "fun", "quiet", "host", "helpful"] as const).filter((_, i) => (seed >> i) % 2 === 0 || i === seed % 6);
+    user.knownFor = Object.fromEntries(tags.map((tag, i) => [tag, Math.max(1, Math.round(from * (0.85 - i * 0.15)))]));
+    user.knownForFrom = from;
+  }
+  // Connected accounts: about every other person signed in with their first link (✓ on the profile).
+  if (user.socials?.length && seed % 2 === 0) user.socials = user.socials.map((l, i) => (i === 0 ? { ...l, connected: true } : l));
+  // Profile photos: 1 to 3 (CLAUDE.md "Profil: Wie ist es …") – a mix of one, two and three, the face first.
+  if (user.photos.length > 3 || (user.photos.length > 1 && seed % 3 !== 2)) user.photos = user.photos.slice(0, 1 + (seed % 3));
 }

@@ -12,7 +12,7 @@ import type { Room } from "./houses/rules";
 import type { Currency, Stay } from "./types";
 
 export type PricedStay = Pick<Stay, "accommodationStatus" | "pricePerPerson" | "budgetPerPerson" | "currency"> &
-  Partial<Pick<Stay, "priceCap" | "rooms" | "id" | "hostId" | "startDate" | "endDate" | "spotsTotal" | "spotsFilled" | "rentPerMonth" | "priceCapPerPersonMonth">>;
+  Partial<Pick<Stay, "priceCap" | "rooms" | "id" | "hostId" | "startDate" | "endDate" | "spotsTotal" | "spotsFilled" | "rentPerMonth" | "priceCapPerPersonMonth" | "roomPlan" | "totalPrice">>;
 
 export interface GuestPrice {
   /** Per person including the service fee, in the currency asked for */
@@ -22,6 +22,8 @@ export interface GuestPrice {
   /** The most anyone pays (variable prices with a cap only), same currency */
   cap: number | null;
   currency: string;
+  /** Rooms by tier (CLAUDE.md "Move-in-Konfigurator"): the cheapest free room without extras – shown "from €x pp" */
+  from?: boolean;
 }
 
 /** Share + the guest's service fee, in the House's currency (unrounded share in, whole units out). */
@@ -47,6 +49,14 @@ export function guestPrice(stay: PricedStay, to?: Currency | string | null): Gue
     const round = stay as PricedRound;
     const quote = priceForStay(round, quoteStayOf(round));
     return { amount: roundEstimate(convert(withFee(quote.amount, stay.currency))), estimated: true, cap: roundEstimate(convert(withFee(quote.cap, stay.currency))), currency: code };
+  }
+  // Rooms by tier, place booked (CLAUDE.md "Move-in-Konfigurator"): "from" the cheapest free room, without extras – when the rooms differ.
+  if (stay.accommodationStatus === "locked" && stay.roomPlan?.length && stay.id && stay.hostId && stay.startDate && stay.endDate) {
+    const prices = roomPrices(stay as PricedRound & Pick<Stay, "accommodationStatus">);
+    const free = prices.filter((p) => p.free > 0);
+    const pool = free.length ? free : prices;
+    const min = Math.min(...pool.map((p) => p.share));
+    if (pool.length && min < Math.max(...prices.map((p) => p.share))) return { amount: Math.round(convert(withFee(min, stay.currency))), estimated: false, cap: null, currency: code, from: true };
   }
   if (stay.accommodationStatus === "locked" && stay.pricePerPerson)
     return { amount: Math.round(convert(withFee(stay.pricePerPerson, stay.currency))), estimated: false, cap: null, currency: code };

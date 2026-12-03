@@ -75,7 +75,7 @@ export function PhotoUploader({ photos, onChange, slots = DEFAULT_SLOTS, labels 
 
   return (
     <div>
-      <div className={cn("grid gap-3", profile ? (slots === 1 ? "grid-cols-1" : "grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))] items-end") : cn("grid-cols-3", slots > 3 && "sm:grid-cols-5"))}>
+      <div className={cn("grid gap-3", profile ? (slots === 1 ? "grid-cols-1" : "grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(0,1fr))] items-end") : cn("grid-cols-3", slots > 3 && "sm:grid-cols-5"))}>
         {Array.from({ length: slots }, (_, slot) => {
           const src = photos[slot];
           return (
@@ -123,7 +123,9 @@ export function PhotoUploader({ photos, onChange, slots = DEFAULT_SLOTS, labels 
                     className="flex size-full flex-col items-center justify-center gap-1.5 p-2 text-center text-muted"
                   >
                     <ImagePlus className={cn("size-6", slot === 0 && !house && "text-ink")} aria-hidden />
-                    <span className="text-small font-medium">{profile || house ? t("addPhoto") : t(slotLabel(slot))}</span>
+                    {/* Profile (CLAUDE.md "Profil: Wie ist es …"): slot 1 "Your face", slots 2–3 "Show your life" (optional). */}
+                    <span className="text-small font-medium">{profile ? t(slot === 0 ? "slotFace" : "slotLife") : house ? t("addPhoto") : t(slotLabel(slot))}</span>
+                    {profile && slot > 0 && <span className="text-small text-muted">{t("optional")}</span>}
                     {slot === 0 && !profile && !house && <span className="text-eyebrow uppercase text-ink/55">{t("required")}</span>}
                   </button>
                 )}

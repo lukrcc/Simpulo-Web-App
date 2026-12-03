@@ -19,7 +19,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import { stays, users } from "../src/lib/mock";
-import { houseThemePath, PLACE_COVER_QUERIES, placeCoverPath, userFacePath, userPhotoPath } from "../src/lib/mock-images";
+import { GOOD_HOME_PHOTOS, HOME_PHOTO_QUERIES, homePhotoPath, houseThemePath, PLACE_COVER_QUERIES, placeCoverPath, userFacePath, userPhotoPath, type HomePhotoKind } from "../src/lib/mock-images";
 
 const ROOT = path.resolve(__dirname, "..");
 const PUBLIC = path.join(ROOT, "public");
@@ -234,6 +234,8 @@ async function main() {
     ...users.flatMap((u) => (u.imageQueries ?? []).slice(1).map((query, i) => ({ file: userPhotoPath(u.id, i + 2), query, people: false, seed: `${u.id}-${i + 2}` }))),
     ...stays.flatMap((s) => (s.themeQueries ?? []).map((query, i) => ({ file: houseThemePath(s.id, i + 1), query, people: false, seed: `${s.id}-${i + 1}` }))),
     ...Object.entries(PLACE_COVER_QUERIES).map(([name, query]) => ({ file: placeCoverPath(name), query, people: false, seed: `place-${name}`, orientation: "horizontal" })),
+    // The foundation Houses' home photos (src/lib/mock-foundation.ts).
+    ...(Object.entries(HOME_PHOTO_QUERIES) as [HomePhotoKind, string[]][]).flatMap(([kind, queries]) => queries.flatMap((query, i) => (GOOD_HOME_PHOTOS[kind].includes(i + 1) ? [{ file: homePhotoPath(kind, i + 1), query, people: false, seed: `home-${kind}-${i + 1}` }] : []))),
   ].filter((job) => !only || job.file.startsWith(only) || redo.includes(job.file));
 
   let downloaded = 0;

@@ -1,8 +1,8 @@
 // The House model's readers (CLAUDE.md "House-Modell für Nutzer") – one place, so card, House page, filters and Open a House agree.
-import { DEFAULT_LIVING, LIFESTYLE_OF_VIBE, MAX_TAGS, type HouseType, type Lifestyle, type LivingDuration, type LivingRoom } from "@/config/house-model";
-import type { Stay } from "@/lib/mock";
+import { DEFAULT_LIVING, LIFESTYLE_OF_VIBE, MAX_EXTRAS, MAX_TAGS, type HouseType, type Lifestyle, type LivingDuration, type LivingRoom } from "@/config/house-model";
+import type { Stay, StayExtra } from "@/lib/mock";
 
-type ModelStay = Pick<Stay, "houseType" | "hostFeePerPerson" | "lifestyle" | "vibe" | "tags" | "offer" | "livingForm" | "startDate" | "endDate">;
+type ModelStay = Pick<Stay, "houseType" | "hostFeePerPerson" | "lifestyle" | "vibe" | "tags" | "offer" | "livingForm" | "startDate" | "endDate"> & Partial<Pick<Stay, "extras">>;
 
 /** Crew or Hosted: its own, else hosted when it has a host fee or an offer. */
 export const houseTypeOf = (s: ModelStay): HouseType => s.houseType ?? ((s.hostFeePerPerson ?? 0) > 0 || s.offer ? "hosted" : "crew");
@@ -19,3 +19,20 @@ export function livingOf(s: ModelStay): { duration: LivingDuration; room: Living
   const nights = Math.round((Date.parse(s.endDate) - Date.parse(s.startDate)) / 86_400_000);
   return { duration: nights >= 28 ? "month" : nights >= 21 ? "threeWeeks" : nights > 0 ? "short" : DEFAULT_LIVING.duration, room: DEFAULT_LIVING.room };
 }
+
+/**
+ * The optional extras a guest can add in the move-in sheet (CLAUDE.md "Move-in-Konfigurator"), at most MAX_EXTRAS: the House's own list,
+ * else its offer when that's an optional extra (its price = the host fee). Included offers are never here – they're "Included: …".
+ */
+export function optionalExtrasOf(s: ModelStay): StayExtra[] {
+  if (houseTypeOf(s) !== "hosted") return [];
+  if (s.extras?.length) return s.extras.slice(0, MAX_EXTRAS);
+  const offer = offerOf(s);
+  return offer && !offer.included && (s.hostFeePerPerson ?? 0) > 0 ? [{ id: "offer", text: offer.text, emoji: offer.emoji, details: offer.details, price: s.hostFeePerPerson ?? 0 }] : [];
+}
+
+/** What everyone gets: the offer when it's included for everyone (its price is part of each share's host fee). */
+export const includedOfferOf = (s: ModelStay) => {
+  const offer = offerOf(s);
+  return offer?.included ? offer : null;
+};

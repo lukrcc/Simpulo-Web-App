@@ -21,7 +21,8 @@ interface FullBleedSectionProps {
 export function FullBleedSection({ children, padding, className, inner, lastTone }: FullBleedSectionProps) {
   return (
     <div data-glow-section data-last-tone={lastTone} className={cn("relative w-[calc(100vw-var(--scrollbar-w,0px))]", "mx-[calc(50%_-_(100vw_-_var(--scrollbar-w,0px))/2)]", padding, className)}>
-      <Container className={inner}>{children}</Container>
+      {/* "page-grid": the page grid's width and gutters (Your houses' Overview lines up with the rows below); otherwise the Container. */}
+      {inner === "page-grid" ? <div className="page-grid">{children}</div> : <Container className={inner}>{children}</Container>}
     </div>
   );
 }

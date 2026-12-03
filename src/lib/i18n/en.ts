@@ -55,6 +55,7 @@ const en = {
     "datesTbd": "Dates TBD",
     "budgetTbd": "Price set with crew",
     "pricePerPersonShort": "{price} pp",
+    "pricePerPersonFrom": "from {price} pp",
     "estimated": "est.",
     "pp": "pp",
     "budgetPerPersonShort": "{range} pp",
@@ -158,6 +159,8 @@ const en = {
       "photoUploader": {
         "slotFace": "Your face",
         "slotActivity": "What you're up to",
+        "slotLife": "Show your life",
+        "optional": "Optional",
         "replace": "Replace photo {index}",
         "remove": "Remove photo {index}",
         "required": "Required",
@@ -457,7 +460,9 @@ const en = {
       "personas": {
         "new": "New",
         "guest": "Guest",
-        "host": "Host"
+        "host": "Host",
+        "inHouse": "In a House",
+        "soon": "Soon"
       },
       "label": "Dev",
       "labelShort": "D",
@@ -521,6 +526,13 @@ const en = {
       "houseRole": "House role",
       "houseRole_auto": "Auto",
       "houseRole_visitor": "Visitor",
+      "viewAs": "View as",
+      "viewAs_off": "Auto",
+      "viewAs_anonymous": "Anon",
+      "viewAs_signedIn": "Signed in",
+      "viewAs_host": "Host",
+      "viewAs_crew": "Crew",
+      "viewAs_friend": "Friend",
       "houseRole_member": "Member",
       "houseRole_host": "Host",
       "paymentFails": "Payment fails",
@@ -751,6 +763,10 @@ const en = {
     "card": { "success": "Succeeds", "declined": "Declined", "insufficient": "Insufficient funds", "authRequired": "Needs authentication (3D Secure)", "failsLater": "Saves, later charges fail", "sepa": "SEPA Direct Debit (IBAN)" }
   },
   "moveIn": {
+    "chooseRoom": "Choose your room",
+    "makeItYours": "Make it yours",
+    "plus": "+ {amount}",
+    "included": "Included: {what}",
     "title": "Move in",
     "restTitle": "The rest",
     "you": "you",
@@ -860,6 +876,8 @@ const en = {
       "waiting": "Waiting until move-in",
       "fee": "Simpulo fee",
       "hostFee": "Host fee",
+      "fromOffer": "From what you offer",
+      "covered": "Your stay is covered 🎉",
       "how": "Deposits go to you once the place is booked, the rest 24 hours after move-in."
     },
     "book": {
@@ -946,6 +964,27 @@ const en = {
     }
   },
   "houseArea": {
+    "view": {
+      "back": "Your houses",
+      "actions": "This House",
+      "requests": "{count, plural, one {# request} other {# requests}}",
+      "manage": "Manage",
+      "manageTitle": "Manage",
+      "backToHouse": "{title}",
+      "ended": "Ended",
+      "money": "Money",
+      "paidOf": "{paid} of {total} paid",
+      "sharedCosts": "Shared costs",
+      "nudge": "Nudge {count}",
+      "nudged": "{count, plural, one {Reminded # person} other {Reminded # people}}",
+      "address": "Address",
+      "crewTitle": "The crew",
+      "votes": "Votes",
+      "votePlace": "Where we stay",
+      "voteDates": "The exact dates",
+      "decided": "Decided:",
+      "noVotes": "No votes yet – start one in the chat with “+” › Poll."
+    },
     "tabsLabel": "This House",
     "tabs": { "overview": "Overview", "chat": "Chat", "plan": "Plan", "crew": "Crew", "place": "Place", "manage": "Manage" },
     "status": { "planning": "Planning", "confirmed": "Confirmed", "living": "Living", "ended": "Ended" },
@@ -1012,11 +1051,6 @@ const en = {
     }
   },
   "openEntries": {
-    "explore": {
-      "title": "Not your dates? Open your own House.",
-      "text": "Pick the dates, the vibe and who joins.",
-      "action": "Open a House"
-    },
     "fullHouse": {
       "title": "Love this vibe? Open the next one.",
       "text": "Same place, vibe and price range – your dates, your crew.",
@@ -1672,8 +1706,8 @@ const en = {
       "hostOffers": "Host offers {offer}",
       "hostOffersTitle": "Host offers",
       "offerPrice": "{amount} per person",
-      "included": "Included in price",
-      "extra": "Extra",
+      "included": "Included",
+      "extra": "Optional · {amount} pp",
       "inLine": "{in} of {total} in",
       "summaryLabel": "About this House",
       "areaPhoto": "Area photo",
@@ -1755,6 +1789,7 @@ const en = {
       }
     },
     "arc": {
+      "whoLived": { "save": "Save", "saved": "Saved – Lived with follows by itself." },
       "sender": "Simpulo",
       "label": "Arc",
       "phases": { "before": "Before", "arrival": "Arrival", "together": "Together", "goodbye": "Goodbye", "after": "After" },
@@ -1791,6 +1826,8 @@ const en = {
         "peakVote": { "title": "The highlight", "text": "One thing to do together before the end – are you in?", "action": "Vote" },
         "closing": { "title": "Closing circle", "text": "Last evening: three questions, asked out loud. Nothing is saved.", "action": "Open the cards" },
         "again": { "title": "The day after", "text": "Who you'd live with again, how it went, one tip for the next crew. Only you see your answers.", "action": "Answer" },
+        "whoLived": { "title": "Who lived here?", "text": "Everyone's ticked – untick anyone who wasn't really there. The rest become Lived with.", "action": "Check the crew" },
+        "nod": { "title": "Give your crew a nod", "text": "Tap up to two things for each person – only good things, only if you want. They show on their profiles.", "action": "Give a nod" },
         "albumReady": { "title": "Your album is ready", "text": "Everything your crew added – only you and your crew see it.", "action": "See the album" },
         "chosen": { "title": "Chosen each other", "text": "Someone you'd live with again chose you too.", "action": "See who" },
         "doItAgain": { "title": "Do it again?", "text": "You chose each other with someone from your crew. The next House could be yours.", "action": "Open the next one together" },
@@ -2397,6 +2434,20 @@ const en = {
     "unlistedHint": "Your House is live via your link. It appears on Explore once Simpulo opens in your city.",
     "page": {
       /** The House page from 1100px in the card style (components/stay/HouseDesktop.tsx) */
+      "bar": {
+        "label": "Join this House",
+        "currency": "Change currency",
+        "max": "max {price}",
+        "rules": "Cancellation rules",
+        "spotsLeft": "{count, plural, one {# spot left} other {# spots left}}",
+        "spotsShort": "{count} left",
+        "youreIn": "You're in 🎉 · Rent: {paid} of {total} paid",
+        "openChat": "Open the House chat",
+        "waiting": "Request sent · waiting for {host}",
+        "cancel": "Cancel request",
+        "full": "Full · {total} of {total}",
+        "openNext": "Love this vibe? Open the next one"
+      },
       "desk": {
         "joinLabel": "Join this House",
         "hostTitle": "Your host",
@@ -2404,6 +2455,11 @@ const en = {
         "crewVerified": "{count, plural, one {# in the crew is verified} other {# in the crew are verified}}",
         "placeTitle": "The place",
         "together": "We'll pick the place together in the House chat.",
+        "togetherWith": "We'll pick the place together with {host}",
+        "spotsLeftOf": "{count, plural, one {# spot left} other {# spots left}} of {total}",
+        "placeOpen": "See the place on {domain}",
+        "placeClose": "Close",
+        "placeOnSite": "Open on {domain}",
         "proposed": "{count, plural, one {# option proposed} other {# options proposed}}",
         "speaksBoth": "You both speak {languages}",
         "speaks": "Speaks {languages}",
@@ -2699,7 +2755,31 @@ const en = {
       "details": "What's included",
       "detailsPlaceholder": "2 hours every morning, boards and wetsuits",
       "price": "Price per person",
-      "priceHint": "Guests see it as its own line when they move in."
+      "priceHint": "Guests see it as its own line when they move in.",
+      "examplesLabel": "For example",
+      "examples": {
+        "coaching": "Coaching",
+        "classes": "Classes",
+        "cooking": "Cooking & groceries for the crew",
+        "laundry": "Laundry",
+        "scooters": "Scooters & trips",
+        "visa": "Visa & admin help",
+        "own": "Your own"
+      },
+      "whoLabel": "Who pays for it?",
+      "includedAll": "Included for everyone",
+      "includedAllText": "Everyone in the crew pays it with their share.",
+      "optionalExtra": "Optional extra",
+      "optionalExtraText": "Each guest decides when they move in.",
+      "permits": "You're responsible for any permits and taxes for what you offer.",
+      "extrasLabel": "Optional extras",
+      "extrasText": "Guests can add these when they move in – each pays only for what they pick.",
+      "extraName": "Extra",
+      "extraNamePlaceholder": "Laundry",
+      "extraPrice": "Price per person",
+      "extraRemove": "Remove this extra",
+      "extraAdd": "Add an extra",
+      "extrasMax": "Up to {max} extras – guests choose faster with fewer."
     },
     "coverSource": {
       "sourceLabel": "Where the photos come from",
@@ -2720,7 +2800,7 @@ const en = {
       "hostedText": "A Hosted House: lessons, coaching, a programme or time with you – guests pay for what you offer.",
       "offerLabel": "What do you offer?",
       "offerPlaceholder": "daily surf lessons",
-      "included": "Included in price",
+      "included": "Included for everyone",
       "lifestyle": "Lifestyle",
       "tags": "Tags (up to {max})",
       "tagLabel": "Add a tag",
@@ -3438,6 +3518,13 @@ const en = {
     "home": {
       "unreadNews": "Unread news",
       "dash": {
+        "nextStep": {
+          "going": { "title": "Find your next House", "line": "Matched to where you go next", "titleEmpty": "Your next House is out there", "lineEmpty": "Matched to where you go next" },
+          "hosting": { "title": "Open another House", "line": "Starts with your last one", "titleEmpty": "Open your first House", "lineEmpty": "Share a place, find your people" },
+          "places": { "title": "Add a place", "line": "Save it for your next House", "titleEmpty": "Add a place", "lineEmpty": "Save it for your next House" },
+          "livedIn": { "title": "Do it again", "line": "Same vibe, same people", "titleEmpty": "Your first crew is waiting", "lineEmpty": "Find a House to live in together" },
+          "saved": { "title": "More like these", "line": "Houses with the same vibe", "titleEmpty": "Tap ♡ to save Houses", "lineEmpty": "They wait for you here" }
+        },
         "tabs": {
           "label": "Your houses",
           "joining": "Joining",
@@ -3463,9 +3550,40 @@ const en = {
         },
         "group": {
           "pay": "Pay",
-          "reply": "Reply",
+          "decide": "Decide",
           "setup": "Set up"
         },
+        "getStarted": {
+          "find": { "title": "Find a House", "line": "Live with people who share your thing" },
+          "open": { "title": "Open a House", "line": "A theme, a place, a month – about three minutes" },
+          "place": { "title": "Add a place", "line": "Host from where you live" }
+        },
+        "hero": {
+          "now": "Happening now",
+          "inDays": "In {days, plural, one {# day} other {# days}}",
+          "day": "Day {day} of {total}",
+          "tonight": "Tonight: {what} {time}",
+          "checkIn": "Check-in {date}",
+          "checkInAt": "Check-in {date}, {time}",
+          "rent": "Rent: {paid} of {total} paid",
+          "openChat": "Open chat",
+          "manage": "Manage House",
+          "view": "View House",
+          "firstTitle": "Your first House is out there",
+          "nextTitle": "Your next House is out there",
+          "find": "Find a House",
+          "open": "Open a House"
+        },
+        "hostLine": {
+          "earned": "{amount} earned",
+          "level": "Host level",
+          "dots": "{done} of {goal} full Houses to Top Host",
+          "earnings": "Earnings"
+        },
+        "setupPhoto": "Add your photo",
+        "setupLiving": "How you live",
+        "setupProfileWhere": "Your profile",
+        "columnEmpty": { "pay": "Nothing to pay", "decide": "Nothing to decide", "setup": "All set" },
         "groupDone": "{name}: nothing to do",
         "groupOpen": "{name}: {count} open",
         "showHouse": "House {index} of {count}",
@@ -3515,6 +3633,51 @@ const en = {
         "profileText": "Photos and a few words – hosts say yes more often.",
         "costTitle": "Pay back · {what}",
         "rentTitle": "Pay the rent",
+        "verifyPayouts": "Confirm your ID for payouts",
+        "verifyPayoutsWhere": "Payouts",
+        "overview": "Overview",
+        "coming": {
+          "title": "Coming up",
+          "today": "Today",
+          "tomorrow": "Tomorrow",
+          "anytime": "Anytime",
+          "seeAll": "See all",
+          "empty": "Nothing coming up – your next House is out there",
+          "explore": "Explore",
+          "stillToPay": "{amount} still to pay this month",
+          "earnings": "Earnings",
+          "checkIn": "Check-in",
+          "moveOut": "Move out",
+          "startCheck": "Start check · the rest is due",
+          "payout": "Payout {amount}",
+          "action": { "pay": "Pay", "review": "Review", "reply": "Reply", "pick": "Pick", "verify": "Verify", "upload": "Upload", "setUp": "Set up", "invite": "Invite", "vote": "Vote", "decide": "Decide", "add": "Add" }
+        },
+        "money": {
+          "title": "Money",
+          "titleHost": "Money & Hosting",
+          "hostLevel": "Host level",
+          "toTopHost": "{count, plural, one {# more full House to Top Host} other {# more full Houses to Top Host}}",
+          "topHost": "You're a Top Host",
+          "toPay": "Still to pay",
+          "paid": "Paid this month",
+          "earned": "Earned {year}",
+          "next": "Next payout",
+          "hosting": "Hosting",
+          "full": "{full} of {total} full",
+          "level": "Host level: {done} of {goal}",
+          "payments": "{count, plural, one {# payment} other {# payments}}",
+          "houses": "{count, plural, one {# House} other {# Houses}}",
+          "nothingOpen": "Nothing open",
+          "noneScheduled": "None scheduled"
+        },
+        "month": {
+          "title": "This month",
+          "paid": "You paid",
+          "toPay": "Still to pay",
+          "earned": "Earned",
+          "earnings": "Earnings",
+          "payments": "Payments"
+        },
         "todo": {
           "pay": "Pay your share",
           "offer": "Take your spot",
@@ -3581,7 +3744,8 @@ const en = {
           "nextTrip": "For your next trip",
           "back": "Your houses",
           "saved": "Saved",
-          "places": "Your places"
+          "places": "Your places",
+          "getStarted": "Get started"
         },
         "filterAll": "All",
         "allSet": "You're all set",
@@ -4218,6 +4382,12 @@ const en = {
       "decline": "Decline",
       "reply": "Reply",
       "knownThrough": "{others, plural, =0 {Lived with {name}, who you know} other {Lived with {name} and # more you know}}",
+      "track": {
+        "livedIn": "{count, plural, =0 {No House yet} one {Lived in # House} other {Lived in # Houses}}",
+        "noCancellations": "no cancellations",
+        "cancellations": "{count, plural, one {# cancellation} other {# cancellations}}",
+        "livedWith": "lived with {name}"
+      },
       "message": "Message",
       "note": "Note"
     },
@@ -4554,6 +4724,9 @@ const en = {
       "attachment": "File",
       "past": "Past",
       "updates": "Simpulo",
+      "friend": "Friend",
+      "livedWithLine": "Lived with",
+      "messageRequest": "Message request",
       "about": "About {name}",
       "housesEmpty": "No chats yet.",
       "houseLine": "{dates} · {filled} of {total} in",
@@ -4594,9 +4767,24 @@ const en = {
       "sayHiDirectUnknown": "Say hi – they're here.",
       "cards": {
         "deposit": { "you": "You paid the deposit · {amount}. The rest follows on {date}.", "other": "{name} secured their spot." },
-        "kind": { "place": "Place", "poll": "Poll", "payment": "Rent", "cost": "Shared cost", "checkin": "Check-in info", "deposit": "Spot secured" },
-        "menu": { "place": "Place", "poll": "Poll", "payment": "Rent", "cost": "Split a cost", "checkin": "Check-in info", "deposit": "Spot secured" },
-        "new": { "place": "Suggest a place", "poll": "New poll", "payment": "Rent", "cost": "Split a cost", "checkin": "Check-in info", "deposit": "Spot secured" },
+        "kind": { "place": "Place", "poll": "Poll", "payment": "Rent", "cost": "Shared cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House" },
+        "menu": { "place": "Place", "poll": "Poll", "payment": "Rent", "cost": "Split a cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House together" },
+        "new": { "place": "Suggest a place", "poll": "New poll", "payment": "Rent", "cost": "Split a cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House together" },
+        "plan": {
+          "formText": "Ask if they'd live with you somewhere – you'll open the House, they're invited.",
+          "place": "Where (optional)",
+          "placePlaceholder": "Lisbon",
+          "month": "When (optional)",
+          "title": "{name} wants to plan a House with you",
+          "titleMine": "You asked {name} to plan a House together",
+          "in": "I'm in",
+          "notNow": "Not now",
+          "yes": "{name} is in 🎉",
+          "yesOther": "{name} opens the House – you'll be invited.",
+          "open": "Open the House",
+          "notNowDone": "{name} said not now.",
+          "waiting": "Waiting for {name}"
+        },
         "by": "by {name}",
         "bySimpulo": "by Simpulo",
         "send": "Send to the chat",
@@ -4680,6 +4868,8 @@ const en = {
       "requestAccept": "Accept",
       "requestDecline": "Decline",
       "requestWaiting": "Waiting for {name} to accept your message",
+      "requestLimit": "You've sent {count} message requests today – try again tomorrow.",
+      "noPhotosDirect": "Photos are shared in House chats",
       "requestDeclinedSender": "{name} didn't accept your message",
       "requestDeclinedMe": "You declined this message",
       "composerCrew": "Message the House",
@@ -4753,7 +4943,66 @@ const en = {
   },
   "profile": {
     /** The profile in Your houses' grid (components/profile/ProfileCards.tsx) */
+    "living": {
+      "rhythm": { "early": "Early bird", "night": "Night owl", "flexible": "Flexible rhythm" },
+      "order": { "tidy": "Tidy", "relaxed": "Relaxed about mess" },
+      "social": { "social": "Social", "quiet": "Quiet", "balanced": "Balanced" },
+      "work": {
+        "line": "Works {hours} {tz}",
+        "nineToFive": "9–5",
+        "early": "7–3",
+        "late": "12–8",
+        "flexible": "flexible hours",
+        "off": "Not working right now"
+      },
+      "cooking": { "cook": "Loves to cook", "out": "Eats out" },
+      "youreBoth": "You're both {list}",
+      "youBoth": "You both {list}",
+      "youreBothFirst": "You're both {list}",
+      "bothWord": "both",
+      "both": {
+        "early": "early birds",
+        "night": "night owls",
+        "tidy": "tidy",
+        "social": "social",
+        "quiet": "quiet at home",
+        "cook": "into cooking",
+        "speak": "speak {language}"
+      },
+      "fields": { "rhythm": "Rhythm", "order": "Order", "social": "At home", "work": "Work hours", "cooking": "Food", "languages": "Languages" },
+      "title": "How you live",
+      "summary": "{count, plural, one {# answer} other {# answers}}",
+      "empty": "Rhythm, order, work hours, cooking"
+    },
+    "knownFor": {
+      "tags": { "cook": "Great cook", "tidy": "Tidy", "fun": "Fun to live with", "quiet": "Quiet & respectful", "host": "Great host", "helpful": "Helpful" },
+      "from": "from {count, plural, one {# person} other {# people}} who lived with {name}",
+      "emptyMe": "After your first House, your crew can tell others what you're like to live with.",
+      "empty": "Nobody has lived with {name} on Simpulo yet.",
+      "nodTitle": "Give your crew a nod",
+      "nodText": "Tap up to two things for each person – only good things, only if you want.",
+      "nodSave": "Send",
+      "nodSent": "Sent – thanks for the nod 🙌",
+      "nodSkip": "Skip"
+    },
     "grid": {
+      "shareProfile": "Share profile",
+      "openPhoto": "Show {name}'s photo",
+      "nowIn": "Now in {place}",
+      "numHouses": "{count, plural, one {# House} other {# Houses}}",
+      "numLived": "{count} lived with",
+      "numFriends": "{count, plural, one {# friend} other {# friends}}",
+      "filter": { "all": "All", "lived": "Lived with", "friends": "Friends" },
+      "filterEmpty": {
+        "all": "Your people show up here after your first House.",
+        "lived": "Everyone you lived with shows up here.",
+        "friends": "Invite a friend – they show up once you both confirm."
+      },
+      "livingWith": "Living with {name}",
+      "editLiving": "Edit how you live",
+      "knownFor": "Known for",
+      "onTheRoad": "On the road",
+      "editLinks": "Edit your links",
       "about": "About",
       "editAbout": "Edit About",
       "addBio": "Add a line about you",
@@ -4765,6 +5014,8 @@ const en = {
       "speaks": "Speaks",
       "beenTo": "Been to",
       "youAnd": "You & {name}",
+      "aboutLabel": "About {name}",
+      "peopleEmpty": "Your people will show up here after your first House",
       "nothingInCommon": "Nothing in common yet",
       "sharedPeople": "{count, plural, one {# person you both know} other {# people you both know}}",
       "sharedHouses": "{count, plural, one {# House together} other {# Houses together}}",
@@ -4780,7 +5031,8 @@ const en = {
       "friends": "Friends",
       "trust": "Trust",
       "editTrust": "Verify your ID",
-      "verified": "ID verified",
+      "verified": "Verified",
+      "verifyYourId": "Verify your ID",
       "notVerified": "ID not verified yet",
       "memberSince": "Member since {date}",
       "noCancellations": "{count, plural, one {# House, no cancellations} other {# Houses, no cancellations}}",
@@ -4819,7 +5071,7 @@ const en = {
       "loginTitle": "Log in to edit your profile",
       "title": "Edit profile",
       "photos": "Photos",
-      "photosHint": "1–{max} photos. The first one is your face photo – drag to reorder, × to remove.",
+      "photosHint": "One photo of your face – that's your profile picture.",
       "about": "About you",
       "name": "First name",
       "birthDate": "Date of birth",
@@ -4893,9 +5145,9 @@ const en = {
           "empty": "Name, birthday, country"
         },
         "vibe": {
-          "title": "Vibe",
-          "summary": "Set",
-          "empty": "How you live in a House"
+          "title": "How you live",
+          "summary": "{count, plural, one {# answer} other {# answers}}",
+          "empty": "Rhythm, order, work hours, cooking"
         },
         "about": {
           "title": "About",
@@ -5196,8 +5448,13 @@ const en = {
       "hostsLabel": "Hosts",
       "housesCount": "{count, plural, one {# House} other {# Houses}}",
       "aboutTitle": "About {name}",
+      "planTogether": "Plan a House together",
+      "pageActions": "Your profile",
+      "edit": "Edit",
+      "settingsWord": "Settings",
       "peopleOnly": "{count, plural, one {# person} other {# people}}",
       "friendsOnly": "{count, plural, one {# friend} other {# friends}}",
+      "livedAndFriends": "{lived} lived with · {friends, plural, one {# friend} other {# friends}}",
       "peopleAndFriends": "{people, plural, one {# person} other {# people}} · {friends, plural, one {# friend} other {# friends}}",
       "livingStyle": "Living style",
       "nearbyCount": "{count} nearby",
@@ -5522,7 +5779,16 @@ const en = {
       "hostPage": "Show my host page in search engines",
       "hostPageText": "Your first name, photo, short profile and Houses can be found on Google. Guests are never shown.",
       "nearby": "Nearby",
-      "nearbyText": "Your people see when you're in the same city or going there – from your Houses, only while you both have this on."
+      "nearbyText": "Your people see when you're in the same city or going there – from your Houses, only while you both have this on.",
+      "showWhere": "Show where I am",
+      "showWhereText": "Only your crew, Lived with and friends see it",
+      "showWhereOptions": { "city": "City", "country": "Country", "hidden": "Hidden" },
+      "onProfilesLived": "Show me on profiles · Lived with",
+      "onProfilesLivedText": "Others may see you among the people someone lived with",
+      "onProfilesFriends": "Show me on profiles · Friends",
+      "onProfilesFriendsText": "Others may see you among someone's friends",
+      "socialsPublic": "Show socials publicly",
+      "socialsPublicText": "Signed-in people see your links on your host page",
     },
     "danger": {
       "delete": "Delete account",
@@ -6274,7 +6540,7 @@ const en = {
       },
       "with-friend": {
         "question": "Can I join with a friend?",
-        "answer": "Yes – “Request with a friend” asks for two spots. You get a link for your friend; they confirm with it and send their own request."
+        "answer": "Yes – “Request with friends” asks for two spots. You get a link for your friend; they confirm with it and send their own request."
       },
       "full-house": {
         "question": "What if a House is full?",
@@ -6610,10 +6876,10 @@ const en = {
     },
     "confirm": {
       "label": "Did you live together?",
-      "question": "{name} lived with you in {house}?",
+      "question": "Did you live with {name} in {house}?",
       "count": "{count} to confirm",
-      "compact": "{count} to confirm · {name}",
-      "confirm": "Confirm",
+      "compact": "Did you live with {name} in {house}?",
+      "confirm": "Yes",
       "notMe": "Not me",
       "confirmed": "{name} is confirmed"
     },
@@ -6693,7 +6959,7 @@ const en = {
     "fillTitle": "Fill your House",
     "fillLive": "Your House is live",
     "fillText": "Invite the people who'd love it – each invite holds a spot for {hours}h.",
-    "requestWithFriend": "Request with a friend",
+    "requestWithFriend": "Request with friends",
     "withFriendSent": "Request sent for two – send your friend this link to confirm",
     "withFriendCopy": "Copy friend link",
     "friendTitle": "{name} wants you along",

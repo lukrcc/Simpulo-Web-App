@@ -1,51 +1,42 @@
 "use client";
 
-import { AboutCard, EditPencil, HousesCard, ProfileSmallCards, YouAndCard } from "@/components/profile/ProfileCards";
+import { buttonStyles } from "@/components/ui/ActionButton";
+import { PeopleRow, ProfileMainCard, type PeopleFilter } from "@/components/profile/ProfileCards";
+import { DarkBand } from "@/components/ui/DarkBand";
 import { EditSectionSheet } from "@/components/views/EditProfile";
-import { getProfileVisibility, hostsPublicly, photoHiddenFor, userByProfileId, visibleHostedHouses } from "@/lib/privacy";
+import { canSee, hostsPublicly, locationLabel, photoHiddenFor, userByProfileId, viewAsContext, viewContextOf, visibleHostedHouses, type ViewContext } from "@/lib/privacy";
+import { useDevSetting } from "@/lib/devSettings";
 import { currentHouseOf } from "@/lib/metrics/profile";
 import { placeShortOf } from "@/lib/shortName";
 import { BackButton } from "@/components/ui/BackButton";
 import { publicName } from "@/config/privacy";
-import { Settings as SettingsIcon, Eye, Lock, MoreHorizontal, SearchX, UserX, Users } from "lucide-react";
+import { Settings as SettingsIcon, Eye, Lock, MoreHorizontal, Pencil, SearchX, UserX } from "lucide-react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
-import { use, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { RequireLogin } from "@/components/auth/RequireLogin";
-import { useInForLine } from "@/components/InFor";
-import { HeroPhotos } from "@/components/HeroBand";
-import { CardTab } from "@/components/ui/CardTab";
-import { ConfirmLine } from "@/components/people/ConfirmLivedWith";
-import { CardArrow, CardIcon } from "@/components/ui/CardIcon";
+import { PageActionCapsule } from "@/components/layout/PageActionCapsule";
 import { useRouter } from "next/navigation";
-import { useNotchClip } from "@/components/ui/notch";
+import { useTranslations } from "next-intl";
+import { use, useState, useSyncExternalStore, type ReactNode } from "react";
+import { RequireLogin } from "@/components/auth/RequireLogin";
 import { crewThreadId } from "@/lib/links";
 import { InviteSheet } from "@/components/InviteSheet";
 import { Container } from "@/components/layout/Container";
 import { PreviewProvider, usePreviewGuard } from "@/components/PreviewMode";
 import { SafetyMenu } from "@/components/safety/SafetyMenu";
 import { ShareSheet } from "@/components/share/ShareSheet";
-import { SocialLinks } from "@/components/SocialLinks";
-import { createPortal } from "react-dom";
-import { usePageSlot } from "@/lib/headerSlot";
 import { PhotoLightbox } from "@/components/stay/PhotoLightbox";
 import { Button } from "@/components/ui/ActionButton";
-import { grouped, MoreMenu, type MoreMenuItem } from "@/components/ui/MoreMenu";
-import { openGetHelp } from "@/lib/support/feedback";
+import { type MoreMenuItem } from "@/components/ui/MoreMenu";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { MoreList } from "@/components/views/MoreList";
 import { PROFILE_SECTIONS, sectionDone, type ProfileSectionKey } from "@/config/profile-sections";
-import { useFormat } from "@/i18n/format";
-import { visibleInForOf } from "@/lib/inFor";
 import { canInvite } from "@/lib/invites";
 import { profileViewFor, type ProfileView as ProfileVisibility } from "@/lib/profilePrivacy";
 import { getCurrentUser, isBlocked, isCrewMember, settingsOf, useStore } from "@/lib/store";
 import type { Stay, User } from "@/lib/types";
 import { cn, firstName } from "@/lib/utils";
-import { friendsOf, livedTogether, livedWithPeople, yourPeople } from "@/lib/yourPeople";
+import { yourPeople } from "@/lib/yourPeople";
 
 export function MyProfile() {
   const t = useTranslations("profile");
@@ -161,12 +152,14 @@ function ProfileBody({ user, isMe, previewing, onExitPreview }: ProfileBodyProps
   const [today] = useState(() => new Date().toISOString().slice(0, 10));
   const viewerId = previewing ? null : store.currentUserId;
   const view = profileViewFor(store, user, viewerId, today);
-  const { photos } = user;
-  // How much of the profile this viewer gets (lib/privacy.ts): private – nothing (logged out not even the first name); basic – first name,
-  // photo, interests; host and full – the profile (lists of people only as numbers for anyone but the owner).
-  const visibility = isMe ? "full" : getProfileVisibility(store, user, viewerId);
-  if (visibility === "private") return <PrivateProfile user={user} showName={viewerId !== null} />;
-  if (visibility === "basic") return <BasicProfile user={user} view={view} />;
+  // ONE profile picture (CLAUDE.md "Profile luftiger"): the face – no swiping, a click shows it large.
+  const photos = user.photos.slice(0, 1);
+  // How much of the profile this viewer gets (CLAUDE.md "Sichtbarkeit aller Profil-Angaben"): one context – self, the same House, a friend,
+  // Lived with, a host reviewing their request, signed in, logged out – and canSee per field (lib/privacy.ts). Dev: "View as" overrides it.
+  const viewAs = useDevSetting("viewAs");
+  const ctx: ViewContext = isMe ? "self" : (viewAsContext(viewAs) ?? viewContextOf(store, user.id, viewerId));
+  // No reason to see this person (a guest, no tie, no request): "This profile is private" – nobody can be browsed.
+  if (!canSee(store, user, "firstName", ctx)) return <PrivateProfile user={user} showName={false} />;
 
   return (
     <>
@@ -180,7 +173,7 @@ function ProfileBody({ user, isMe, previewing, onExitPreview }: ProfileBodyProps
           </button>
         </p>
       )}
-      <ProfileBento user={user} isMe={isMe} previewing={previewing} view={view} viewerId={viewerId} today={today} onOpenPhoto={(index) => photos.length > 0 && setPhotoIndex(index)} />
+      <ProfileBento user={user} isMe={isMe} previewing={previewing} view={view} viewerId={viewerId} today={today} ctx={ctx} onOpenPhoto={(index) => photos.length > 0 && setPhotoIndex(index)} />
       <PhotoLightbox photos={photos} index={photoIndex} onIndexChange={setPhotoIndex} onClose={() => setPhotoIndex(null)} alt={user.name} />
     </>
   );
@@ -200,6 +193,8 @@ interface BentoProps {
   preview?: boolean;
   /** Edit profile: no date of birth yet – no age */
   hideAge?: boolean;
+  /** Who looks (lib/privacy.ts canSee) */
+  ctx: ViewContext;
 }
 
 /** Edit profile, opened on one section (?section=…) – the profile page itself edits nothing (CLAUDE.md "Profil neu geordnet"). */
@@ -212,76 +207,104 @@ const editHref = (section: ProfileSectionKey) => `/settings/profile?section=${se
  * white line "Add {n} more to complete your profile ›", the bio, the vibe words grey in one line, the links as capsules, the numbers as a
  * white group and Your people as a white group of two rows. No pencils and nothing edited in place: Edit profile does it all.
  */
-function ProfileBento({ user, isMe, previewing, view, viewerId, today, onOpenPhoto, preview = false }: BentoProps) {
+function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOpenPhoto, preview = false }: BentoProps) {
   const tBack = useTranslations("common");
   const tv = useTranslations("profile.view");
   const store = useStore();
-  const photos = (!preview && photoHiddenFor(store, user, viewerId) ? [] : user.photos).slice(0, PHOTOS_SHOWN);
+  const photos = (!canSee(store, user, "photo", ctx) || (!preview && photoHiddenFor(store, user, viewerId)) ? [] : user.photos).slice(0, PHOTOS_SHOWN);
   const houses = preview ? [] : visibleHouses(view, user.id, today);
   // "Now in …": only from a House they're in right now – and only when this viewer may see that House; else their country.
   const current = currentHouseOf(store, user.id, today);
-  const nowIn = current && (isMe || houses.some((s) => s.id === current.id) || view.upcoming.some((s) => s.id === current.id)) ? placeShortOf(current) : null;
+  const cityNow = current && (isMe || houses.some((s) => s.id === current.id) || view.upcoming.some((s) => s.id === current.id)) ? placeShortOf(current) : null;
+  // Where they are: only for close ties, as the person allows (city · country · hidden); others see no place at all.
+  const nowIn = canSee(store, user, "location", ctx) ? locationLabel(user, ctx, cityNow) : null;
   const [bioOpen, setBioOpen] = useState(false);
   // Your own profile: the pencil on a card opens that part's editor in a window (CLAUDE.md "Profil im Raster von Your houses").
   const [editing, setEditing] = useState<ProfileSectionKey | null>(null);
-  const tGrid = useTranslations("profile.grid");
-  const photoFrameRef = useRef<HTMLElement>(null);
-  const photoClipRef = useRef<HTMLDivElement>(null);
-  useNotchClip(photoFrameRef, photoClipRef, user.id);
-  // The first screen (CLAUDE.md "Profil – final"): the top row and the numbers fit between the bar and the tab bar – no scrolling on desktop
-  // (the row keeps a minimum; only very small windows scroll).
-  const screen = "split:h-[calc(100dvh-var(--header-h)-var(--band-h)-var(--section-gap)-var(--tabbar-safe))]";
+  const [sharing, setSharing] = useState(false);
+  // The people list's filter (All · Lived with · Friends) – the numbers in the main card set it too.
+  const [filter, setFilter] = useState<PeopleFilter>("all");
+  // CLAUDE.md "Profile neu angeordnet": the head in the dark band on top (the same as "For your next trip", full width), under it on the page
+  // tone the bio, the living rows in 3 columns and "Looking for", then "Your people" (or "You & {Name}") as a sideways row. The page scrolls.
+  const head = (
+    <ProfileMainCard
+            user={user}
+            isMe={isMe}
+            viewerId={viewerId}
+            today={today}
+            photo={photos[0]}
+            nowIn={nowIn}
+            ctx={ctx}
+            preview={preview}
+            onOpenPhoto={() => onOpenPhoto(0)}
+            onOpenBio={() => setBioOpen(true)}
+            onEdit={isMe && !preview ? setEditing : undefined}
+            onFilter={isMe ? setFilter : undefined}
+      part="head"
+      bare
+      onShare={!preview && hostsPublicly(store, user.id) ? () => setSharing(true) : undefined}
+      actions={
+        !isMe && !preview && viewerId ? (
+          <div className="flex items-center gap-2">
+            <ProfileCardActions user={user} viewerId={viewerId} previewing={previewing} />
+            {/* Save · Invite to a House · Report · Block. */}
+            <ProfileActions user={user} isMe={false} previewing={previewing} viewerId={viewerId} today={today} />
+          </div>
+        ) : null
+      }
+    />
+  );
   return (
-    // The page grid (CLAUDE.md "Seitenraster"): the full width between --page-gutter, the same top as Your houses; no room under the first screen.
-    <div data-profile-bento className={cn("page-grid", preview ? "py-6" : "pt-(--section-gap) max-split:pb-16")}>
-      <div className="mb-4 md:hidden">
-        <BackButton fallback="/" label={tBack("back")} />
-      </div>
-      <div data-first-screen className={cn("flex flex-col gap-6 md:gap-(--card-gap)", !preview && cn(screen, "split:min-h-fit split:pb-(--card-gap)"))}>
-        {/* One layout (CLAUDE.md "Profil – final"), a 3-column grid: About (1) · the photo card upright (2) · Your people (3), all as high as the
-            row; the actions in the bar's middle; phones and tablets one column, the photo first. */}
-        {/* The row's height comes from the screen, never from the cards' content (one row of minmax(0, 1fr)): a card that's too full drops lines
-            (About: Hosts, then Speaks) instead of making the page scroll. */}
-        {/* Your houses' grid (CLAUDE.md "Profil im Raster von Your houses"): the photo card (1) · About (2) · Your people or "You & {Name}"
-            (3) · Houses (4), all as high as the row; under them four small cards. No scrolling on desktop (the row takes what's left). */}
-        <div className={cn("grid gap-6 md:grid-cols-2 md:gap-(--card-gap) split:grid-cols-4 split:grid-rows-1 split:items-stretch", preview ? "split:h-[560px]" : "split:min-h-80 split:flex-1")}>
-          <div className="group relative flex min-h-0 flex-col gap-(--card-gap)">
-            {/* The photo card: Up next's card – the notch with the face and the first name, the photos swipeable with dots; at the foot
-                "Now in {place}" and the links as capsules (the mark in its colour + the handle, three at most, the rest "+n"). */}
-            <section ref={photoFrameRef} data-notch="pending" aria-labelledby="profile-name" data-preview-part="photos" className="relative aspect-[4/5] w-full md:aspect-auto md:min-h-[420px] split:min-h-0 split:flex-1">
-              <h1 id="profile-name" className="sr-only">
-                {publicName(user, viewerId)}
-              </h1>
-              <div ref={photoClipRef} data-notch-clip className="relative h-full w-full overflow-hidden rounded-(--card-radius) rounded-tl-none bg-surface-2">
-                <HeroPhotos photos={photos} onOpen={preview ? undefined : onOpenPhoto} />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-3 bg-linear-to-t from-shade/75 via-shade/35 to-transparent px-5 pb-10 pt-20">
-                  <p data-preview-part="basics" className="truncate text-body text-on-image/90">
-                    {nowIn ? tv("nowInHouse", { place: nowIn }) : user.country}
-                  </p>
-                  {(user.socials?.length ?? 0) > 0 && (
-                    <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-                      <SocialLinks user={user} variant="full" tone="image" max={3} />
-                      {(user.socials?.length ?? 0) > 3 && <span className="text-small font-semibold text-on-image/85">+{(user.socials?.length ?? 0) - 3}</span>}
-                    </div>
-                  )}
-                </div>
-              </div>
-              <CardTab host={user} className="max-w-[calc(100%-64px)]" />
-              {isMe && !preview && <EditPencil onEdit={() => setEditing("photos")} label={tGrid("editPhotos")} />}
-            </section>
-            {/* Below 1100px the bar has no middle: the actions under the photo, centred. */}
-            {!preview && <ProfileActions user={user} isMe={isMe} previewing={previewing} viewerId={viewerId} today={today} className="justify-center split:hidden" />}
+    // The page grid (CLAUDE.md "Seitenraster"): the full width between --page-gutter.
+    <div data-profile-bento className={cn("page-grid flex flex-col gap-(--section-gap)", preview ? "py-6" : "pb-16")}>
+      <h1 id="profile-name" className="sr-only">
+        {publicName(user, viewerId)}
+      </h1>
+      {/* The dark band on top: the head (Regel in ui/DarkBand.tsx: max. two dark bands a page – top the head/cockpit, bottom recommendations;
+          the profile has one). The preview (Edit profile) draws it as a rounded block – a full-width band would leave its frame. */}
+      {preview ? (
+        <div className="band-dark rounded-(--card-radius) p-8">{head}</div>
+      ) : (
+        <DarkBand inner="page-grid" className="mb-0 mt-0" padding="pt-10 pb-10 md:pt-16 md:pb-16">
+          <div className="mb-4 md:hidden">
+            <BackButton fallback="/" label={tBack("back")} />
           </div>
-          <AboutCard user={user} isMe={isMe} viewerId={viewerId} today={today} onEdit={isMe && !preview ? setEditing : undefined} onOpenBio={() => setBioOpen(true)} />
-          <div className="flex min-h-0 flex-col">
-            {preview ? null : isMe ? <PeopleCard user={user} today={today} /> : <YouAndCard user={user} viewerId={viewerId} today={today} />}
-          </div>
-          <div className="flex min-h-0 flex-col">{!preview && <HousesCard user={user} isMe={isMe} view={view} today={today} />}</div>
-        </div>
-        {!preview && <ProfileSmallCards user={user} isMe={isMe} today={today} onEdit={isMe ? setEditing : undefined} />}
-      </div>
-      {!preview && <ProfileBarActions user={user} isMe={isMe} previewing={previewing} viewerId={viewerId} today={today} />}
+          {head}
+        </DarkBand>
+      )}
+      <ProfileMainCard
+            user={user}
+            isMe={isMe}
+            viewerId={viewerId}
+            today={today}
+            photo={photos[0]}
+            nowIn={nowIn}
+            ctx={ctx}
+            preview={preview}
+            onOpenPhoto={() => onOpenPhoto(0)}
+            onOpenBio={() => setBioOpen(true)}
+            onEdit={isMe && !preview ? setEditing : undefined}
+            onFilter={isMe ? setFilter : undefined}
+        part="body"
+        bare
+      />
+      {!preview && (isMe || canSee(store, user, "sharedPeople", ctx)) && <PeopleRow user={user} isMe={isMe} viewerId={viewerId} filter={filter} onFilter={setFilter} />}
+      {/* The header bar's middle stays empty on Profile (CLAUDE.md "Profile: Kopfleiste leer"). Your own: Edit · Settings in the glass capsule
+          beside the tab bar from 744px; phones keep them under the cards. */}
+      {!preview && isMe && <ProfileActions user={user} isMe previewing={previewing} viewerId={viewerId} today={today} className="mt-4 justify-center md:hidden" />}
+      {!preview && isMe && !previewing && (
+        <PageActionCapsule
+          path="/profile"
+          label={tv("pageActions")}
+          actions={[
+            { label: tv("edit"), icon: Pencil, href: "/settings/profile" },
+            { label: tv("settingsWord"), icon: SettingsIcon, href: "/settings" },
+          ]}
+        />
+      )}
       {isMe && !preview && <EditSectionSheet me={user} section={editing} onClose={() => setEditing(null)} />}
+      {/* "Share profile" – the share symbol beside the name (a public host page only). */}
+      {!preview && hostsPublicly(store, user.id) && <ShareSheet target={{ kind: "profile", user }} open={sharing} onClose={() => setSharing(false)} />}
       <Sheet open={bioOpen} onClose={() => setBioOpen(false)} title={tv("aboutTitle", { name: firstName(user) })}>
         <p className="whitespace-pre-line text-body-lg text-ink">{user.bio}</p>
       </Sheet>
@@ -289,8 +312,49 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, onOpenPho
   );
 }
 
+/**
+ * Someone else's profile, in the main card: "Message" (the crew chat of the latest House you both were in – there are no free direct chats)
+ * and "Plan a House together" (Open a House with them picked, their "In for" place and month when they share one).
+ */
+function ProfileCardActions({ user, viewerId, previewing }: { user: User; viewerId: string; previewing: boolean }) {
+  const tv = useTranslations("profile.view");
+  const store = useStore();
+  const router = useRouter();
+  // Message: the crew chat of the latest House you both were in; else a direct chat (Lived with, Friends straight away; anyone else a request).
+  const shared = store.stays
+    .filter((stay) => (stay.hostId === viewerId || isCrewMember(store, stay, viewerId)) && (stay.hostId === user.id || isCrewMember(store, stay, user.id)))
+    .toSorted((a, b) => b.startDate.localeCompare(a.startDate))[0];
+  if (previewing) return null;
+  const message = () => {
+    if (shared) return router.push(`/messages/${crewThreadId(shared.id)}`);
+    const id = store.openPersonThread(user.id);
+    if (id) router.push(`/messages?id=${id}`);
+  };
+  // "Plan a House together" – the same as in the chat's "+": the direct chat opens with the card's form (CLAUDE.md "Direktnachrichten").
+  const plan = () => {
+    const id = store.openPersonThread(user.id);
+    if (!id) return;
+    try {
+      sessionStorage.setItem(`simpulo:plan:${id}`, "1");
+    } catch {
+      // the form simply doesn't open by itself
+    }
+    router.push(`/messages?id=${id}`);
+  };
+  return (
+    <div data-profile-card-actions className="flex flex-wrap gap-2">
+      <button type="button" onClick={message} className={buttonStyles("secondary", "sm")}>
+        {tv("message")}
+      </button>
+      <button type="button" onClick={plan} className={buttonStyles("primary", "sm")}>
+        {tv("planTogether")}
+      </button>
+    </div>
+  );
+}
+
 /** At most this many photos on the card. */
-const PHOTOS_SHOWN = 4;
+const PHOTOS_SHOWN = 1;
 
 /** The round buttons beside "Edit profile" / "Message": the same height (40px), filled with the raised surface. */
 const ROUND_PAGE = "inline-flex size-10 items-center justify-center rounded-full bg-surface text-ink transition-colors duration-150 hover:bg-surface/70";
@@ -300,15 +364,6 @@ const PILL_PAGE = "inline-flex h-10 items-center rounded-full bg-surface px-5 te
 const ROUND_BAR = "inline-flex size-8 items-center justify-center rounded-full bg-(--glass-float-solid) text-(--hdr-item-on) transition-opacity duration-150 hover:opacity-80 [&_svg]:size-4";
 const PILL_BAR = "inline-flex h-8 items-center rounded-full bg-(--glass-float-solid) px-3.5 text-nav font-medium text-(--hdr-item-on) transition-opacity duration-150 hover:opacity-80";
 
-/**
- * The profile's actions in the bar's MIDDLE (CLAUDE.md "Profil – final"), where Explore has its views – your own: "Edit profile" (with its dot),
- * "···", the gear; someone else's: "Message" and "···". 32px, filled one step above the page (white / #1C1C1E), 14px. From 1100px (the bar's
- * middle), portalled into its page slot; "Open a House" stays alone on the right.
- */
-function ProfileBarActions(props: { user: User; isMe: boolean; previewing: boolean; viewerId: string | null; today: string }) {
-  const slot = usePageSlot();
-  return slot ? createPortal(<ProfileActions {...props} bar className="justify-center" />, slot) : null;
-}
 
 /**
  * Top right of the right column. Your own: the capsule "Edit profile", "···" (Preview as others see it · Share profile – a host page only)
@@ -324,25 +379,13 @@ function ProfileActions({ user, isMe, previewing, viewerId, today, className, ba
   const store = useStore();
   const guard = usePreviewGuard();
   const showToast = useToast();
-  const tFooter = useTranslations("footer");
-  const tSettings = useTranslations("settings.ui");
   const [sharing, setSharing] = useState(false);
   const invite = useInviteToHouse(user, viewerId, previewing, today);
   const hosts = hostsPublicly(store, user.id);
   const openSections = isMe ? PROFILE_SECTIONS.filter((sec) => sec.progress !== false && !sectionDone(sec.key, user, today)) : [];
   if (isMe) {
-    // Signed in there's no footer (CLAUDE.md "Öffentliche House-Seite im Karten-Stil"): help and the legal pages in a group of their own.
-    const items: MoreMenuItem[] = grouped(
-      [{ label: tv("previewAsOthers"), href: "/profile?preview=1" }, ...(hosts ? [{ label: tv("shareProfile"), onSelect: () => setSharing(true) }] : [])],
-      [
-        { label: tSettings("general.help"), onSelect: () => openGetHelp() },
-        { label: tFooter("links.reportContent"), href: "/report-content" },
-        { label: tFooter("links.impressum"), href: "/impressum" },
-        { label: tFooter("links.privacy"), href: "/privacy" },
-        { label: tFooter("links.terms"), href: "/terms" },
-        { label: tFooter("links.cookies"), href: "/cookies" },
-      ],
-    );
+    // Phones only (from 744px the glass capsule beside the tab bar – PageActionCapsule): "Edit profile" and the gear. Help and the legal pages
+    // live in Settings › About; "Preview as others see it" is gone (CLAUDE.md "Profile: Kopfleiste leer").
     return (
       <div className={cn("flex items-center gap-2", className ?? "justify-end")}>
         {/* Not complete yet: a small dot in the accent colour at the capsule's top right; the tooltip says how much is left. */}
@@ -354,11 +397,9 @@ function ProfileActions({ user, isMe, previewing, viewerId, today, className, ba
           {t("editProfile")}
           {openSections.length > 0 && <span data-incomplete-dot className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-(--brand-action) ring-2 ring-(--bg)" />}
         </Link>
-        <MoreMenu items={items} label={tv("options")} buttonClassName={ROUND} />
         <Link href="/settings" aria-label={tv("settingsLink")} className={ROUND}>
           <SettingsIcon className="size-5" aria-hidden strokeWidth={1.75} />
         </Link>
-        {hosts && <ShareSheet target={{ kind: "profile", user }} open={sharing} onClose={() => setSharing(false)} />}
       </div>
     );
   }
@@ -368,12 +409,6 @@ function ProfileActions({ user, isMe, previewing, viewerId, today, className, ba
       store.toggleSavedPerson(user.id);
       showToast(saved ? tv("unsavedToast", { name: firstName(user) }) : tv("savedToast", { name: firstName(user) }));
     });
-  // The crew chat of the most recent House you both were in.
-  const shared = viewerId
-    ? store.stays
-        .filter((stay) => (stay.hostId === viewerId || isCrewMember(store, stay, viewerId)) && (stay.hostId === user.id || isCrewMember(store, stay, user.id)))
-        .toSorted((a, b) => b.startDate.localeCompare(a.startDate))[0]
-    : undefined;
   const extra: MoreMenuItem[] = [
     ...(viewerId ? [{ label: saved ? tv("unsave") : tv("save"), onSelect: toggleSave }] : []),
     ...(hosts ? [{ label: t("share"), onSelect: () => setSharing(true) }] : []),
@@ -381,11 +416,6 @@ function ProfileActions({ user, isMe, previewing, viewerId, today, className, ba
   ];
   return (
     <div className={cn("flex items-center gap-2", className ?? "justify-end")}>
-      {shared && !previewing && (
-        <Link href={`/messages/${crewThreadId(shared.id)}`} className={PILL}>
-          {tv("message")}
-        </Link>
-      )}
       {previewing ? (
         <button type="button" onClick={() => guard(() => undefined)} aria-label={tv("options")} className={ROUND}>
           <MoreHorizontal className="size-5" aria-hidden />
@@ -428,105 +458,15 @@ function visibleHouses(view: ProfileVisibility, userId: string, today: string): 
   return [...new Set([...visibleHostedHouses(view, userId, today), ...view.upcoming.filter((s) => s.endDate >= today)])].toSorted((a, b) => a.startDate.localeCompare(b.startDate));
 }
 
-/** Faces on the Your people card. */
-const PEOPLE_FACES = 6;
-/** Lines of people on the Your people card. */
-const PEOPLE_LINES = 4;
-
-const CARD = "rounded-(--card-radius) bg-surface p-6";
-
-
-
-/**
- * Your people, right (CLAUDE.md "Profil – final"): the whole card leads to /people (↗, the press); on top the faces and "{n} people · {m}
- * friends", the confirmation line with its own "Confirm" (it doesn't follow the card), up to 4 people – the face 28px, the name left, their
- * place right in grey ("Tbilisi", a plan "→ Barcelona · Jun"). No "See all", no Nearby here (its data stays).
- */
-function PeopleCard({ user, today }: { user: User; today: string }) {
-  const tv = useTranslations("profile.view");
-  const store = useStore();
-  const router = useRouter();
-  const line = useInForLine();
-  const people = [...new Map([...livedWithPeople(store, user.id), ...friendsOf(store, user.id)].map((u) => [u.id, u])).values()];
-  const friends = friendsOf(store, user.id).length;
-  const rows = people
-    .flatMap((person) => {
-      const current = currentHouseOf(store, person.id, today);
-      if (current) return [{ person, place: placeShortOf(current) }];
-      const wish = visibleInForOf(store.inFor, person.id, today, { isMe: false, together: livedTogether(store, user.id, person.id) })[0];
-      return wish ? [{ person, place: `→ ${line(wish)}` }] : [];
-    })
-    .slice(0, PEOPLE_LINES);
-  const go = () => router.push("/people");
-  return (
-    <section
-      role="link"
-      tabIndex={0}
-      aria-labelledby="profile-people"
-      data-people-compact
-      onClick={go}
-      onKeyDown={(e) => e.key === "Enter" && go()}
-      className={cn(CARD, "card-link flex h-full min-h-0 cursor-pointer flex-col gap-4 overflow-hidden")}
-    >
-      <CardArrow />
-      <h2 id="profile-people" className="flex items-center gap-2.5 pr-5 text-body font-semibold text-ink">
-        <CardIcon icon={Users} tone="pink" />
-        {tv("yourPeople")}
-      </h2>
-      <span className="flex items-center gap-3">
-        {people.length > 0 && (
-          <span className="flex shrink-0 -space-x-2">
-            {people.slice(0, PEOPLE_FACES).map((person) => (
-              <PersonPhoto key={person.id} src={person.photos[0]} alt="" size={28} className="size-7 ring-2 ring-surface" />
-            ))}
-          </span>
-        )}
-        <span className="truncate text-small text-muted">{people.length > 0 ? tv("peopleAndFriends", { people: people.length, friends }) : tv("peopleNone")}</span>
-      </span>
-      <ConfirmLine />
-      <ul className="flex min-h-0 flex-col gap-2.5">
-        {rows.map(({ person, place }) => (
-          <li key={person.id} className="flex min-w-0 items-center gap-3 text-body">
-            <PersonPhoto src={person.photos[0]} alt="" size={28} className="size-7 shrink-0" />
-            <span className="min-w-0 flex-1 truncate font-medium text-ink">{firstName(person)}</span>
-            <span className="min-w-0 max-w-[55%] truncate text-small text-muted">{place}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 
 
 
 
 
-/**
- * Signed in, no shared House (lib/privacy.ts "basic"): first name, photo and interests – and the numbers, never the people. No bio, no
- * links, no Houses as a guest, no last name.
- */
-function BasicProfile({ user, view }: { user: User; view: ProfileVisibility }) {
-  const tv = useTranslations("profile.view");
-  const f = useFormat();
-  return (
-    <Container page className="flex flex-col items-center pb-(--space-section) pt-8 text-center">
-      <PersonPhoto src={user.photos[0]} alt={publicName(user, null)} size={160} className="size-40 rounded-full" />
-      <h1 className="mt-6 text-name text-ink">{publicName(user, null)}</h1>
-      {(user.interests ?? []).length > 0 && (
-        <ul className="mt-4 flex flex-wrap justify-center gap-2" aria-label={tv("interestsLabel")}>
-          {(user.interests ?? []).map((v) => (
-            <li key={v} className="rounded-full border border-ink/12 px-3 py-1 text-small text-ink">
-              {f.vibe(v)}
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="mt-6 text-body text-muted">{tv("basicNumbers", { houses: view.housesCount, people: view.livedWith.length })}</p>
-      <p className="mt-2 max-w-[44ch] text-small text-muted">{tv("basicNote")}</p>
-    </Container>
-  );
-}
+
+
+
 
 /** A private profile: "This profile is private" – signed in with the first name, logged out not even that. Nothing else. */
 function PrivateProfile({ user, showName = true }: { user: User; showName?: boolean }) {
@@ -553,5 +493,6 @@ export function ProfilePreviewBody({ user, hideAge }: { user: User; hideAge: boo
   const store = useStore();
   const [today] = useState(() => new Date().toISOString().slice(0, 10));
   const view = profileViewFor(store, user, null, today);
-  return <ProfileBento user={user} isMe={false} previewing view={view} viewerId={null} today={today} onOpenPhoto={() => undefined} preview hideAge={hideAge} />;
+  // As a housemate sees it (CLAUDE.md "Sichtbarkeit aller Profil-Angaben"): the whole profile, without what's only for yourself.
+  return <ProfileBento user={user} isMe={false} previewing view={view} viewerId={null} today={today} ctx="sameHouseCrew" onOpenPhoto={() => undefined} preview hideAge={hideAge} />;
 }

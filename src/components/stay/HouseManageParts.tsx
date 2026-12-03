@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/Input";
 import { REQUEST_POLICY } from "@/config/policies";
 import { hoursLeft } from "@/lib/requests";
 import { useNow } from "@/lib/useNow";
+import { completedStaysOf } from "@/lib/metrics/profile";
 import { Button } from "@/components/ui/ActionButton";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
@@ -298,6 +299,15 @@ export function RequestRow({ request, applicant, stay }: { request: JoinRequest;
   const now = useNow();
   const left = !waitlist && now !== null ? hoursLeft(request, now) : null;
 
+  // The guest's track record (CLAUDE.md "Profile ohne Houses-Karte"): what used to stand on the profile as a Houses card belongs here, where
+  // the host decides – "Lived in {n} Houses · {cancellations} · lived with {someone you know}". Cancellations: a spot that lapsed unpaid, or
+  // a paid spot given back (a refund).
+  const today = new Date(now ?? 0).toISOString().slice(0, 10);
+  const livedCount = completedStaysOf(store, applicant.id, today).length;
+  const cancelled =
+    store.joinRequests.filter((r) => r.userId === applicant.id && r.endedReason === "paymentLapsed").length +
+    store.payments.filter((p) => p.userId === applicant.id && p.refundedAmount !== undefined).length;
+
   // "Hide my photo until I'm accepted" (lib/privacy.ts): no photo on the request until the host said yes. Last names never.
   const photoHidden = request.status !== "accepted" && hidesPhotoUntilAccepted(applicant);
   return (
@@ -315,12 +325,20 @@ export function RequestRow({ request, applicant, stay }: { request: JoinRequest;
           {applicant.photos.length === 0 && ` · ${t("noPhoto")}`}
         </p>
         <SocialLinks user={applicant} variant="icons" className="mt-1 empty:hidden" />
-        {known.length > 0 && (
-          <p className="mt-2 flex items-center gap-2 text-small font-semibold text-ink">
-            <Avatar user={known[0]} size="xs" />
-            {t("knownThrough", { name: known[0].name.split(" ")[0], others: known.length - 1 })}
-          </p>
-        )}
+        <p data-request-track className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-ink">
+          <span>{t("track.livedIn", { count: livedCount })}</span>
+          <span aria-hidden className="text-muted">·</span>
+          <span className={cn(cancelled === 0 ? "text-ink" : "text-muted")}>{cancelled === 0 ? t("track.noCancellations") : t("track.cancellations", { count: cancelled })}</span>
+          {known.length > 0 && (
+            <>
+              <span aria-hidden className="text-muted">·</span>
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <Avatar user={known[0]} size="xs" />
+                {t("track.livedWith", { name: known[0].name.split(" ")[0] })}
+              </span>
+            </>
+          )}
+        </p>
         {/* The guest's note for the host (from the request window). */}
         {request.message.trim() && (
           <div className="mt-2 max-w-[640px]">

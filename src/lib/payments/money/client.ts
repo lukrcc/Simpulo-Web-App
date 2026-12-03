@@ -10,7 +10,7 @@ import { roomsOf } from "@/lib/houses/rules";
 import type { JoinRequest, Payment, Stay } from "@/lib/types";
 import { HouseMoney } from "./houseMoney";
 import { MockPaymentProvider } from "./mockProvider";
-import type { HostPayoutAccount, HouseMoneyPlan, HouseMoneyState, LedgerEntry, Member, PayoutAccountStatus } from "./model";
+import { hostFeeFor, type HostPayoutAccount, type HouseMoneyPlan, type HouseMoneyState, type LedgerEntry, type Member, type PayoutAccountStatus } from "./model";
 import type { PaymentProvider } from "./provider";
 import { providerName } from "./providerOf";
 import { StripePaymentProvider } from "./stripeProvider";
@@ -79,13 +79,16 @@ function seed(stay: Stay, plan: HouseMoneyPlan, ctx: SeedContext): Omit<HouseMon
     const request = ctx.requests.find((r) => r.stayId === stay.id && r.userId === p.userId);
     const tier = tierOf(stay, p.userId, ctx.requests, ctx.factors);
     const at = p.checkout?.depositPaidAt ?? p.paidAt ?? request?.createdAt ?? ctx.now;
-    members.push({ userId: p.userId, tier, from: request?.from ?? plan.startDate, to: request?.to ?? plan.endDate, acceptedAt: at, status: p.status === "refunded" ? "withdrawn" : "in" });
+    // Optional extras: in the mock each guest added about every other one (fixed per person and extra).
+    const seed = [...p.userId].reduce((n, c) => n + c.charCodeAt(0), 0);
+    const addOns = (plan.extras ?? []).filter((_, i) => (seed + i) % 2 === 0).map((x) => x.id);
+    members.push({ userId: p.userId, tier, from: request?.from ?? plan.startDate, to: request?.to ?? plan.endDate, acceptedAt: at, status: p.status === "refunded" ? "withdrawn" : "in", ...(addOns.length ? { addOns } : {}) });
     const deposit = depositFor(plan, tier);
     const restPaid = !p.checkout || p.checkout.restStatus === "paid";
     const rest = restPaid ? Math.max(0, estimatedShare(plan, tier) - deposit) : 0;
     add("deposit", p.userId, deposit, at);
     if (rest > 0) add("rest", p.userId, rest, p.checkout?.restPaidAt ?? at);
-    if (restPaid) add("host_fee", p.userId, plan.hostFeePerPerson, at);
+    if (restPaid) add("host_fee", p.userId, hostFeeFor(plan, { addOns }), at);
     add("simpulo_fee", p.userId, feeOf(plan, deposit + rest), at);
     if (p.status === "refunded") for (const e of ledger.filter((x) => x.userId === p.userId)) add("refund", p.userId, e.amount, at, { refersTo: e.id, note: "seed" });
   }

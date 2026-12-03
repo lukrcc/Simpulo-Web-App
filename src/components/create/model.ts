@@ -1,5 +1,5 @@
 import { suggestedDepth, type Depth } from "@/config/depth";
-import { LIFESTYLES, type HouseType, type Lifestyle } from "@/config/house-model";
+import { LIFESTYLES, MAX_EXTRAS, type HouseType, type Lifestyle } from "@/config/house-model";
 import { houseTypeOf, lifestyleOf, tagsOf } from "@/lib/houseModel";
 import type { PhotoInfo } from "@/lib/housePhotos";
 import { cleanSpace, spaceAnswered, type HouseSpace } from "@/config/space";
@@ -15,7 +15,7 @@ import { maxHostFee } from "@/lib/fees";
 import { openVote } from "@/lib/crewVotes";
 import type { SearchPlace } from "@/lib/savedSearches";
 import type { PersonEntry } from "@/lib/store";
-import type { CrewVote, Currency, NewStayInput, Place, Stay, User, Vibe, VoteOption } from "@/lib/types";
+import type { CrewVote, Currency, NewStayInput, Place, Stay, StayExtra, User, Vibe, VoteOption } from "@/lib/types";
 import { insideRental, maxCrewOf } from "@/lib/ownPlaces";
 import { windowRent } from "@/lib/price";
 import { LANGUAGES, VIBES, addDays, currencyForCountry, findUrls, languageCode, nightsBetween } from "@/lib/utils";
@@ -224,6 +224,11 @@ export interface FormState {
   /** The offer's emoji and one line "What's included" (the move-in sheet, the House page, Payouts – CLAUDE.md "Move-in-Blatt") */
   offerEmoji: string;
   offerDetails: string;
+  /**
+   * More optional extras (CLAUDE.md "Move-in-Konfigurator"): emoji, name, price per person as typed. Together with the offer – when that's an
+   * optional extra – at most MAX_EXTRAS.
+   */
+  offerExtras: { emoji: string; text: string; price: string }[];
   /** One of five, required ("" = not picked yet) */
   lifestyle: Lifestyle | "";
   /** Up to three free tags */
@@ -300,6 +305,7 @@ export const initialForm: FormState = {
   offerIncluded: true,
   offerEmoji: "✨",
   offerDetails: "",
+  offerExtras: [],
   lifestyle: "",
   tags: [],
   coverMode: "",
@@ -346,6 +352,7 @@ export function formFromStay(stay: Stay): FormState {
     offerIncluded: stay.offer?.included ?? true,
     offerEmoji: stay.offer?.emoji ?? "✨",
     offerDetails: stay.offer?.details ?? "",
+    offerExtras: (stay.extras ?? []).filter((x) => x.id !== "offer").map((x) => ({ emoji: x.emoji ?? "✨", text: x.text, price: String(x.price) })),
     lifestyle: lifestyleOf(stay),
     tags: tagsOf(stay),
     listingUrl: stay.listing?.url ?? "",
@@ -638,6 +645,7 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
       form.houseType === "hosted" && form.offerText.trim()
         ? { text: form.offerText.trim(), included: form.offerIncluded, ...(form.offerEmoji && { emoji: form.offerEmoji }), ...(form.offerDetails.trim() && { details: form.offerDetails.trim() }) }
         : undefined,
+    extras: extrasOf(form),
     lifestyle: form.lifestyle || undefined,
     tags: form.tags.length > 0 ? form.tags : undefined,
     // Where the photos came from: own (no label) or area library ("Area photo"); a link to the place is only a link.
@@ -1086,7 +1094,10 @@ export function prefillOf(search: string, today: string): Partial<FormState> | n
   const max = Math.round(Number(params.get("max")));
   const budget = min > 0 && max >= min ? { min, max } : null;
   const currencyParam = params.get("cur") ?? "";
-  if (!region && !city && !month && !vibe && !lifestyle && !budget) return null;
+  // "Add a place" (Your houses › Your places, CLAUDE.md "Your houses – Nächster Schritt"): Open a House with "I have a place" and "I live
+  // here – save it to Your places" ticked.
+  const own = params.get("own") === "1";
+  if (!region && !city && !month && !vibe && !lifestyle && !budget && !own) return null;
   return {
     ...(region && { region }),
     ...(city && { city }),
@@ -1094,6 +1105,7 @@ export function prefillOf(search: string, today: string): Partial<FormState> | n
     ...(start && end && { datesMode: "exact" as const, startDate: start, endDate: end }),
     ...(vibe && { vibe }),
     ...(lifestyle && { lifestyle }),
+    ...(own && { placeMode: "set" as const, savePlace: true }),
     ...(budget && { placeMode: "together" as const, budgetMin: String(budget.min), budgetMax: String(budget.max), budgetTbd: false, ...(/^[A-Z]{3}$/.test(currencyParam) && { currency: currencyParam as Currency }) }),
   };
 }
@@ -1175,4 +1187,16 @@ export function roomPlanOf(form: Pick<FormState, "roomTiers" | "spotsTotal">, ed
   if (form.roomTiers.length === 0) return undefined;
   const plan = fitPlan(form.roomTiers.map((tier, i) => ({ ...editing?.roomPlan?.[i], tier })), form.spotsTotal);
   return plan.every((r) => r.tier === "standard" && !r.name && !r.features?.length) ? undefined : plan;
+}
+
+/**
+ * The House's optional extras from the form (CLAUDE.md "Move-in-Konfigurator"): the offer first when it's an optional extra (its price = the
+ * host fee), then the extra rows with a name and a price – at most MAX_EXTRAS. None: undefined (a lone optional offer is read from `offer`).
+ */
+export function extrasOf(form: FormState): StayExtra[] | undefined {
+  if (form.houseType !== "hosted") return undefined;
+  const rows = form.offerExtras.filter((x) => x.text.trim() && Number(x.price) > 0);
+  if (rows.length === 0) return undefined;
+  const main: StayExtra[] = !form.offerIncluded && form.offerText.trim() && Number(form.hostFee) > 0 ? [{ id: "offer", text: form.offerText.trim(), price: Number(form.hostFee), ...(form.offerEmoji && { emoji: form.offerEmoji }), ...(form.offerDetails.trim() && { details: form.offerDetails.trim() }) }] : [];
+  return [...main, ...rows.map((x, i) => ({ id: `x${i + 1}`, text: x.text.trim(), price: Number(x.price), ...(x.emoji && { emoji: x.emoji }) }))].slice(0, MAX_EXTRAS);
 }

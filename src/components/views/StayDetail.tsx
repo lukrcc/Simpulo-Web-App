@@ -46,7 +46,7 @@ import { MyShare } from "@/components/payments/MyShare";
 import { Container } from "@/components/layout/Container";
 import { CrewVotes } from "@/components/stay/CrewVotes";
 import { HouseHero } from "@/components/stay/HouseHero";
-import { HouseDesktop, HostOffersCard } from "@/components/stay/HouseDesktop";
+import { BAR_ROUND, HouseDesktop, HostOffersCard } from "@/components/stay/HouseDesktop";
 import { FRAME_BODY_TOP } from "@/components/PageFrame";
 import { HouseArea } from "@/components/stay/HouseArea";
 import { HouseSkeleton } from "@/components/skeletons/HouseSkeleton";
@@ -622,6 +622,14 @@ function StayDetailContent({ stay }: { stay: Stay }) {
     {/* From 1100px the card page (CLAUDE.md "Öffentliche House-Seite im Karten-Stil"): photo card, head, Host · Crew · The place, the text
         in two columns, the sticky join card in column 4; "More houses like this" as a row on the page's tone. */}
     <HouseDesktop
+      onShare={previewing ? undefined : houseShare.open}
+      barMenu={
+        previewing ? undefined : isHost ? (
+          <MoreMenu items={[{ label: tInstall("qrMenu"), onSelect: () => setQrOpen(true) }]} label={tCommon("ui.moreMenu.moreOptions")} buttonClassName={BAR_ROUND} />
+        ) : (
+          <SafetyMenu target={{ kind: "stay", id: stay.id }} extraItems={[{ label: tInstall("qrMenu"), onSelect: () => setQrOpen(true) }]} buttonClassName={BAR_ROUND} />
+        )
+      }
       stay={stay}
       host={host}
       crew={crew}
@@ -674,7 +682,10 @@ function StayDetailContent({ stay }: { stay: Stay }) {
       <div className="page-grid">
         <FullHouseEntry stay={stay} className="mt-(--section-gap)" />
       </div>
-      <HouseMore stay={stay} plain />
+      <HouseMore stay={stay} />
+      {/* Room for the glass booking bar (HouseActionBar, --house-bar-h) and its 12px over the tab bar: the dark strip ends visibly above
+          the bar (CLAUDE.md "House-Seite: Buchen als Glas-Leiste"). The page's own foot (--tabbar-safe) follows. */}
+      <div aria-hidden data-house-bar-room className="h-[calc(var(--house-bar-h,0px)+12px)]" />
     </div>
     {/* Phones and tablets: the band (HouseHero) with its booking bar, the text under it. */}
     <div className="split:hidden">
@@ -782,7 +793,7 @@ function StayDetailContent({ stay }: { stay: Stay }) {
     <Container className="explore-width">
 
       {/* The floating bar: a member sees the current step and its action instead of "Request to join". */}
-      {/* Below 1100px only – the desktop's join card is sticky. */}
+      {/* Below 1100px only – from 1100px the glass booking bar over the tab bar (HouseActionBar). */}
       <div className="split:hidden">
         <HouseJoinBar
           stay={stay}

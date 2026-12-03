@@ -27,7 +27,7 @@ export function ChatCardSheet({ kind, threadId, parentId, open, onClose }: { kin
   const t = useTranslations("messages.thread.cards");
   return (
     <Sheet open={open} onClose={onClose} title={parentId ? t("place.suggest") : t(`new.${kind}`)}>
-      {open && (kind === "place" ? <PlaceForm threadId={threadId} parentId={parentId} onDone={onClose} /> : kind === "poll" ? <PollForm threadId={threadId} onDone={onClose} /> : kind === "cost" ? <CostForm threadId={threadId} onDone={onClose} /> : <CheckinForm threadId={threadId} onDone={onClose} />)}
+      {open && (kind === "place" ? <PlaceForm threadId={threadId} parentId={parentId} onDone={onClose} /> : kind === "poll" ? <PollForm threadId={threadId} onDone={onClose} /> : kind === "cost" ? <CostForm threadId={threadId} onDone={onClose} /> : kind === "plan" ? <PlanForm threadId={threadId} onDone={onClose} /> : <CheckinForm threadId={threadId} onDone={onClose} />)}
     </Sheet>
   );
 }
@@ -290,4 +290,32 @@ function useHouseOf(threadId: string) {
   const store = useStore();
   const thread = store.threads.find((x) => x.id === threadId);
   return store.stays.find((s) => s.id === thread?.houseId);
+}
+
+/** "Plan a House together" (CLAUDE.md "Direktnachrichten"): optional place and month, then the card goes to the chat. */
+function PlanForm({ threadId, onDone }: { threadId: string; onDone: () => void }) {
+  const t = useTranslations("messages.thread.cards");
+  const store = useStore();
+  const [place, setPlace] = useState("");
+  const [month, setMonth] = useState("");
+  const send = () => {
+    store.sendChatCard(threadId, { kind: "plan", ...(place.trim() ? { place: place.trim() } : {}), ...(month ? { month } : {}) });
+    onDone();
+  };
+  return (
+    <div className="flex flex-col gap-4" data-plan-form>
+      <p className="text-body text-muted">{t("plan.formText")}</p>
+      <label className={label}>
+        {t("plan.place")}
+        <Input value={place} onChange={(e) => setPlace(e.target.value)} maxLength={60} placeholder={t("plan.placePlaceholder")} />
+      </label>
+      <label className={label}>
+        {t("plan.month")}
+        <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+      </label>
+      <Button variant="primary" onClick={send}>
+        {t("send")}
+      </Button>
+    </div>
+  );
 }

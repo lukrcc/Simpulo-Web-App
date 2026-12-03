@@ -20,6 +20,7 @@ import { devPersonas } from "@/lib/data";
 import { PLATFORM_PHASES, setPlatformPhase, usePlatformPhase } from "@/config/platform";
 import { computeReminders, type Reminder } from "@/lib/reminders";
 import { findUser, getCrew, OPEN_AS_PARAM, resetMockData, useStore } from "@/lib/store";
+import { clockNow } from "@/lib/clock";
 import { useNotifyLog } from "@/lib/notify/log";
 import type { Stay } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -62,6 +63,7 @@ const PAYOUTS: readonly PayoutsSim[] = ["ready", "missing", "action"];
  * (on a House's routes also "Open as…"). Everything is kept in this browser.
  */
 function DevSwitcherInner() {
+  const personas = usePersonas();
   const t = useTranslations("auth.dev");
   const store = useStore();
   const { users, currentUserId, login, logout } = store;
@@ -76,6 +78,7 @@ function DevSwitcherInner() {
   const paymentFails = useFeatureFlag("simulatePaymentFailure");
   const depthChoice = useFeatureFlag("depthChoice");
   const houseRole = useDevSetting("houseRole");
+  const viewAs = useDevSetting("viewAs");
   const installedApp = useDevSetting("installedApp");
   const simOffline = useDevSetting("simOffline");
   const pageToneSim = useDevSetting("pageTone");
@@ -151,13 +154,15 @@ function DevSwitcherInner() {
               </DevSection>
               <DevSection title={t("sectionScenario")}>
                 {devPersonas && (
+                  // Your houses' situations (CLAUDE.md "Your houses als Verwaltungsseite"): new · guest · host, and someone living in a House
+                  // right now or moving in within 14 days – found in the mock data on the Dev clock.
                   <DevRow label={t("yourHouses")}>
                     <CapsuleGroup
                       size="sm"
                       label={t("yourHouses")}
-                      value={(["new", "guest", "host"] as const).find((kind) => devPersonas?.[kind] === currentUserId) ?? null}
-                      onChange={(kind) => devPersonas && login(devPersonas[kind])}
-                      options={(["new", "guest", "host"] as const).map((value) => ({ value, content: t(`personas.${value}`) }))}
+                      value={PERSONA_KINDS.find((kind) => personas[kind] === currentUserId) ?? null}
+                      onChange={(kind) => personas[kind] && login(personas[kind] as string)}
+                      options={PERSONA_KINDS.filter((kind) => personas[kind]).map((value) => ({ value, content: t(`personas.${value}`) }))}
                     />
                   </DevRow>
                 )}
@@ -169,6 +174,10 @@ function DevSwitcherInner() {
                 </DevRow>
                 <DevRow label={t("houseRole")}>
                   <CapsuleGroup size="sm" label={t("houseRole")} value={houseRole} onChange={(value) => setDevSetting("houseRole", value)} options={HOUSE_ROLE_OVERRIDES.map((value) => ({ value, content: t(`houseRole_${value}`) }))} />
+                </DevRow>
+                {/* View a foreign profile as … (CLAUDE.md "Sichtbarkeit aller Profil-Angaben"): overrides the viewer's context in canSee. */}
+                <DevRow label={t("viewAs")}>
+                  <CapsuleGroup size="sm" label={t("viewAs")} value={viewAs ?? "off"} onChange={(value) => setDevSetting("viewAs", value === "off" ? null : value)} options={(["off", "anonymous", "signedIn", "host", "crew", "friend"] as const).map((value) => ({ value, content: t(`viewAs_${value}`) }))} />
                 </DevRow>
                 {/* "Verified" in two steps (CLAUDE.md "Verifizierung in zwei Stufen"): the signed-in person's level, set by hand. */}
                 {me && (
@@ -637,4 +646,26 @@ function ScheduledPanel({ reminders }: { reminders: Reminder[] }) {
       )}
     </div>
   );
+}
+
+const PERSONA_KINDS = ["new", "guest", "host", "inHouse", "soon"] as const;
+/**
+ * The Dev menu's people for Your houses: the adapter's three (new · guest · host) and two found in the data on the Dev clock – a guest living
+ * in a House right now, a guest moving in within 14 days (accepted, not the host). Read on click and render (the clock moves).
+ */
+function usePersonas(): Partial<Record<(typeof PERSONA_KINDS)[number], string>> {
+  const store = useStore();
+  if (!devPersonas) return {};
+  const today = new Date(clockNow()).toISOString().slice(0, 10);
+  const soonLimit = new Date(Date.parse(today) + 14 * 86_400_000).toISOString().slice(0, 10);
+  const guestIn = (ok: (start: string, end: string) => boolean) =>
+    store.joinRequests.find((r) => {
+      const stay = store.stays.find((s) => s.id === r.stayId);
+      return r.status === "accepted" && stay && !stay.isExample && r.userId !== stay.hostId && ok(stay.startDate, stay.endDate);
+    })?.userId;
+  return {
+    ...devPersonas,
+    inHouse: guestIn((start, end) => start <= today && end >= today),
+    soon: guestIn((start) => start > today && start <= soonLimit),
+  };
 }

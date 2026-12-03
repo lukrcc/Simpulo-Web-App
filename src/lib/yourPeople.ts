@@ -96,3 +96,14 @@ export function livedWithPeople(data: PeopleData, userId: string): User[] {
   const seen = new Set<string>();
   return livedWithFor(data, userId).flatMap((entry) => (seen.has(entry.user.id) || blockedEitherWay(data, userId, entry.user.id) ? [] : (seen.add(entry.user.id), [entry.user])));
 }
+
+/**
+ * The numbers of the Your people page's filters (CLAUDE.md "Profile: Rollen klar trennen") – Lived with and Friends, without the ones you
+ * removed and deleted accounts. The profile's card shows exactly these, so both places always agree.
+ */
+export function peopleCounts(data: PeopleData, userId: string): { lived: number; friends: number } {
+  const me = data.users.find((u) => u.id === userId);
+  const removed = new Set(me ? (settingsOf(me).removedPeopleIds ?? []) : []);
+  const keep = (u: User) => !removed.has(u.id) && !u.deletedAt;
+  return { lived: livedWithPeople(data, userId).filter(keep).length, friends: friendsOf(data, userId).filter(keep).length };
+}

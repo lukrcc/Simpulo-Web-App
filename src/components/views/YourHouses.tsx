@@ -6,19 +6,21 @@ import { useHouseMoneyCtx } from "@/lib/payments/money/useHouseMoney";
 import { tierOf } from "@/lib/payments/money/client";
 import { useRoomFactors } from "@/lib/houses/useRoomFactors";
 import { clockNow } from "@/lib/clock";
-import { SecondRow } from "@/components/yourhouses/SecondRow";
 import { profileHref } from "@/lib/privacy";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
 import { useReloadOnReturn } from "@/lib/useReloadOnReturn";
 import { BackLink } from "@/components/ui/BackButton";
-import { ArrowRight, Check, ChevronLeft, ChevronRight, CreditCard, MessageCircleReply, Plus, Settings2, ShieldCheck, UserRound, Wallet, type LucideIcon } from "lucide-react";
-import { CardIcon, type CardTone } from "@/components/ui/CardIcon";
+import { Camera, ChevronLeft, MessageCircle, Compass, Heart, HousePlus, MapPinPlus, Repeat, ShieldCheck, Sparkles, UserRound, Wallet } from "lucide-react";
+import { NextStepCard } from "@/components/yourhouses/NextStepCard";
+import { track } from "@/lib/analytics";
+import { activeInForOf } from "@/lib/inFor";
+import { lifestyleOf } from "@/lib/houseModel";
 import { Shelf } from "@/components/ui/Shelf";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { checkoutHref, checkoutQuote } from "@/lib/checkout";
-import { Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { checkoutHref, checkoutQuote, startCheckDate } from "@/lib/checkout";
+import { Fragment, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePlaceCards } from "@/components/places/YourPlaces";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { clearDraft, readDraft, toInput } from "@/components/create/model";
@@ -31,17 +33,26 @@ import { clockIso } from "@/lib/clock";
 import { Button, buttonStyles } from "@/components/ui/ActionButton";
 import { againHref, WITH_PARAM } from "@/components/create/model";
 import { withEntry } from "@/config/open-house-entries";
-import { TODO_GROUP, TODO_GROUPS, TODO_URGENT_HOURS, type TodoGroup, type TodoKind } from "@/config/todo";
+import { TODO_GROUP, type TodoKind } from "@/config/todo";
 import { activitySummary, isDiscovery } from "@/config/activity";
 import { useNotifications } from "@/components/notifications/useNotifications";
+import { livingOf } from "@/config/living";
+import { CardTab, cornerBelow, cornerRight } from "@/components/ui/CardTab";
+import { NotchedCard } from "@/components/ui/NotchedCard";
+import { placeImageOf } from "@/config/place-images";
+import { getPlaceImage } from "@/lib/data/placeImage";
+import { HOST_POLICY } from "@/config/policies";
+import { CARD } from "@/components/profile/ProfileCards";
+import { CardIcon } from "@/components/ui/CardIcon";
+import { ACTION_OF, ComingUp, type UpLine } from "@/components/yourhouses/ComingUp";
 import { Sheet } from "@/components/ui/Sheet";
 import { DarkBand } from "@/components/ui/DarkBand";
 import { canPay, usePlatformPhase } from "@/config/platform";
 import { getVisibleHouses } from "@/lib/data/visibleHouses";
 import { CardRow, RowHead } from "@/components/ui/CardRow";
-import { useMediaQuery } from "@/lib/useMediaQuery";
 import { convertApprox } from "@/lib/rates";
 import { usePreferredCurrency } from "@/lib/usePreferredCurrency";
+import type { Currency } from "@/lib/mock";
 import { ConfirmSheet } from "@/components/ui/ConfirmSheet";
 import { iconButtonStyles } from "@/components/ui/IconButton";
 import { Img } from "@/components/ui/Img";
@@ -49,12 +60,12 @@ import { MoreMenu } from "@/components/ui/MoreMenu";
 import { useToast } from "@/components/ui/Toast";
 import { EXPLORE_GRID } from "@/config/explore";
 import type { YourRowKey } from "@/config/yourHouses";
-import { shortNameOf } from "@/lib/shortName";
+import { placeShortOf, shortNameOf } from "@/lib/shortName";
 import { useFormat } from "@/i18n/format";
 import { locationOf } from "@/lib/catalog";
 import { earningsFor } from "@/lib/earnings";
 import { hostStatsFor } from "@/lib/hostStats";
-import { areaHref, focusOfTask, hostManageHref, manageHref, stepHref } from "@/lib/houseTasks";
+import { areaHref, focusOfTask, hostManageHref, stepHref } from "@/lib/houseTasks";
 import { Avatar } from "@/components/ui/Avatar";
 import { useCardTask, useNeedsYou } from "@/lib/needsYou";
 import { useGridColumns } from "@/lib/useGridColumns";
@@ -63,7 +74,6 @@ import { crewInOf, crewThreadId, findUser, getCrew, getCrewThread, getCurrentUse
 import type { JoinRequest, Stay } from "@/lib/types";
 import { cn, housePhotos, openSpots } from "@/lib/utils";
 import { waitlistPosition } from "@/lib/waitlist";
-import { MEDIA } from "@/config/breakpoints";
 
 /**
  * /your-houses – everything you're part of, as calm as Explore. On top "Up next": the House that starts next (hosted or joined) as one
@@ -131,13 +141,6 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
       return stay && !over(stay) ? [{ request: r, stay }] : [];
     });
   const past = store.stays.filter((s) => !s.isExample && over(s) && (s.hostId === me || isCrewMember(store, s, me)));
-  // Declined or expired – for the guest the same: it didn't work out. With the past ones.
-  const didntWork = store.joinRequests
-    .filter((r) => r.userId === me && didntWorkOut(r))
-    .flatMap((r) => {
-      const stay = store.stays.find((s) => s.id === r.stayId);
-      return stay && !over(stay) && !joined.some((j) => j.stay.id === stay.id) ? [{ request: r, stay }] : [];
-    });
   const hosts = hosting.length > 0 || drafts.length > 0 || Boolean(ownLocalDraft);
   const hasHosted = hosts || earnings.any || past.some((s) => s.hostId === me);
 
@@ -175,7 +178,9 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
     ...joined.map(({ request, stay }) => ({ key: stay.id, stay, waits: waits(stay), kind: "joined" as const, node: <YourHouseCard stay={stay} now={now} request={request} /> })),
   ];
   // Up next: exactly one House (config/upnext.ts) – on right now, else the next to start; no carousel.
-  const upNext = upNextOf([...hosting, ...joined.filter((j) => j.request.status === "accepted").map((j) => j.stay)], today);
+  // The hero (CLAUDE.md "Your houses: Overview"): a House on right now or starting within HERO_SOON_DAYS – else the Simpulo card.
+  const upNextAny = upNextOf([...hosting, ...joined.filter((j) => j.request.status === "accepted").map((j) => j.stay)], today);
+  const upNext = upNextAny && (upNextAny.startDate <= today || (Date.parse(upNextAny.startDate) - Date.parse(today)) / 86_400_000 <= HERO_SOON_DAYS) ? upNextAny : undefined;
   // Each House's news of the last days (config/activity.ts): for its card's line, dot and ring – and the order.
   const notifications = repo.list({ limit: Number.MAX_SAFE_INTEGER }).items;
   const activity = new Map(items.map((item) => [item.stay.id, activitySummary(notifications.filter((n) => n.stayId === item.stay.id), now)]));
@@ -196,17 +201,8 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
     .map((stay) => ({ key: stay.id, node: <SavedTile stay={stay} now={now} /> }));
   const nextTripCards = nextTrip.map((stay) => ({ key: stay.id, node: <HouseCard variant="shelf" stay={stay} host={findUser(store, stay.hostId)} crew={getCrew(store, stay)} /> }));
 
-  // Never hosted, never joined: no dashboard, no cards – one calm invitation, and Houses for the first trip.
-  if (!hasHosted && joined.length === 0 && past.length === 0 && didntWork.length === 0)
-    return (
-      <>
-        <NewHere />
-        <Container className="explore-width explore-root">{probe}</Container>
-        {nextTripCards.length > 0 && <NextTripBand cards={nextTripCards} cols={cols} title={tDash("rows.nextTrip")} />}
-      {/* No band: the last row ends --tabbar-safe above the window's foot – as far from the tab bar as the tab bar from the edge (main's own
-          bottom room, html[data-footer="none"]). */}
-      </>
-    );
+  // Never hosted, never joined: the same page (CLAUDE.md "Your houses als Verwaltungsseite") – the Simpulo hero card, To do with the
+  // set-up steps, the row "Get started" and Houses for the first trip.
   // Every open task across your Houses, the payout account and the profile to set up – from lib/needsYou.ts, the same list as the header's
   // number on "Your houses" (ordered in TodoTile, config/todo.ts).
   const todo: TodoEntry[] = needsYou.map((entry): TodoEntry => {
@@ -257,8 +253,11 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
         return { key: "payouts", kind: "payouts", title: tDash("todo.payouts"), sub: tDash("setUpText"), what: tDash("need.payouts", { count: 0, amount: "" }), short: tDash("payoutsSetupSub"), icon: <Wallet aria-hidden />, onClick: () => setPayoutSheet(true) };
       case "verify":
         // "Verify your ID" on its own only for guests who don't host – and only as an option.
-        return { key: "verify", kind: "verify", title: tDash("todo.verify"), sub: tDash("setupWhere"), what: tDash("need.verify", { count: 0, amount: "" }), short: tDash("optional"), icon: <ShieldCheck aria-hidden />, href: "/settings/payments" };
+        // A host whose payout provider asks to confirm the ID again: "Confirm your ID for payouts".
+        if (meUser?.verification?.payoutStatus === "restricted") return { key: "verify", kind: "verify", title: tDash("verifyPayouts"), sub: tDash("verifyPayoutsWhere"), what: tDash("verifyPayouts"), short: tDash("verifyPayoutsWhere"), icon: <ShieldCheck aria-hidden />, href: "/settings/verification" };
+        return { key: "verify", kind: "verify", title: tDash("todo.verify"), sub: tDash("setupWhere"), what: tDash("need.verify", { count: 0, amount: "" }), short: tDash("optional"), icon: <ShieldCheck aria-hidden />, href: "/settings/verification" };
       case "profile":
+        // Split below into "Add your photo" and "How you live" (only what's still missing).
         return { key: "profile", kind: "profile", title: tDash("todo.profile"), sub: tDash("profileText"), what: tDash("need.profile", { count: 0, amount: "" }), short: tDash("setupWhere"), icon: <UserRound aria-hidden />, href: "/settings/profile" };
       default: {
         const { stay, task } = entry;
@@ -275,12 +274,25 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
           what: tDash(`need.${task.kind}`, { count: task.count ?? 0, amount }),
           short: shortNameOf(stay),
           due: task.date,
+          money: task.kind === "pay" || task.kind === "offer" ? convertApprox(share, stay.currency, viewer) : undefined,
           photo: housePhotos(stay, findUser(store, stay.hostId))[0],
           href: task.kind === "pay" ? checkoutHref(stay, task.rest) : stepHref(stay, focusOfTask(task.kind)),
         };
       }
     }
   });
+
+  // Set up for a new account (CLAUDE.md "Your houses als Verwaltungsseite"): Add your photo · How you live · Verify your ID – each its own row.
+  {
+    const at = todo.findIndex((e) => e.key === "profile");
+    if (at >= 0 && meUser) {
+      const steps: TodoEntry[] = [
+        ...(meUser.photos.length === 0 ? [{ key: "setup-photo", kind: "profile" as const, title: tDash("setupPhoto"), sub: tDash("setupProfileWhere"), what: tDash("setupPhoto"), short: tDash("setupProfileWhere"), icon: <Camera aria-hidden />, href: "/settings/profile?section=photos" }] : []),
+        ...(!Object.values(livingOf(meUser)).some(Boolean) ? [{ key: "setup-living", kind: "profile" as const, title: tDash("setupLiving"), sub: tDash("setupProfileWhere"), what: tDash("setupLiving"), short: tDash("setupProfileWhere"), icon: <Sparkles aria-hidden />, href: "/settings/profile?section=vibe" }] : []),
+      ];
+      todo.splice(at, 1, ...steps);
+    }
+  }
 
   // What you still owe in your Houses' chats (CLAUDE.md "Payment-Karte als Status-Karte"): a shared cost you haven't marked as paid, and the
   // rent where it isn't already a payment of its own – both in the "Pay" card.
@@ -293,16 +305,54 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
         const part = c.split.find((x) => x.userId === me);
         if (!part || c.paidBy === me || c.settled.includes(me)) continue;
         const amount = f.price(part.amount, c.currency);
-        todo.push({ key: `cost-${m.id}`, kind: "pay", title: tDash("costTitle", { what: c.title }), sub: stay.title, what: tDash("need.pay", { count: 0, amount }), short: shortNameOf(stay), photo: housePhotos(stay, findUser(store, stay.hostId))[0], href: `/messages?id=${thread.id}` });
+        todo.push({ key: `cost-${m.id}`, kind: "pay", money: convertApprox(part.amount, c.currency as Currency, viewer), title: tDash("costTitle", { what: c.title }), sub: stay.title, what: tDash("need.pay", { count: 0, amount }), short: shortNameOf(stay), photo: housePhotos(stay, findUser(store, stay.hostId))[0], href: `/messages?id=${thread.id}` });
+      }
+      // A poll is a To do only with a deadline still ahead and your own vote missing (CLAUDE.md "To do als Spalten nach Art").
+      if (c?.kind === "poll" && c.deadline && Date.parse(c.deadline) > Date.parse(now) && thread.participantIds.includes(me) && !c.options.some((o) => o.votes.includes(me))) {
+        todo.push({ key: `poll-${m.id}`, kind: "poll", title: c.question, sub: stay.title, what: c.question, short: shortNameOf(stay), due: c.deadline, photo: housePhotos(stay, findUser(store, stay.hostId))[0], href: `/messages?id=${thread.id}` });
       }
       // Rent from the ledger (CLAUDE.md "Geld im House-Chat"): what's due now, the rest by link after the start check.
       const rent = c?.kind === "payment" ? rentStatus(moneyCtx.ready ? moneyCtx.of(stay) : null, me, c.amountPerPerson, tierOf(stay, me, store.joinRequests, factors), new Date(clockNow()).toISOString().slice(0, 10)) : null;
-      if (c?.kind === "payment" && rent && stay.hostId !== me && thread.participantIds.includes(me) && !(c.paidIds ?? []).includes(me) && !rent.paid && (rent.rest || !store.payments.some((p) => p.stayId === stay.id && p.userId === me))) {
+      // Never twice: a House whose share is already a Pay task of its own doesn't add its rent card. Rent is only due once the place is booked.
+      if (c?.kind === "payment" && rent && stay.accommodationStatus === "locked" && !todo.some((e) => e.kind === "pay" && e.key === stay.id) && stay.hostId !== me && thread.participantIds.includes(me) && !(c.paidIds ?? []).includes(me) && !rent.paid && (rent.rest || !store.payments.some((p) => p.stayId === stay.id && p.userId === me))) {
         const amount = f.price(rent.due || c.amountPerPerson, moneyCtx.ready ? moneyCtx.of(stay).state.plan.currency : c.currency);
-        todo.push({ key: `rent-${m.id}`, kind: "pay", title: tDash("rentTitle"), sub: stay.title, what: tDash("need.pay", { count: 0, amount }), short: shortNameOf(stay), due: c.deadline, photo: housePhotos(stay, findUser(store, stay.hostId))[0], href: checkoutHref(stay, rent.rest) });
+        todo.push({ key: `rent-${m.id}`, kind: "pay", money: convertApprox(rent.due || c.amountPerPerson, (moneyCtx.ready ? moneyCtx.of(stay).state.plan.currency : c.currency) as Currency, viewer), title: tDash("rentTitle"), sub: stay.title, what: tDash("need.pay", { count: 0, amount }), short: shortNameOf(stay), due: c.deadline, photo: housePhotos(stay, findUser(store, stay.hostId))[0], href: checkoutHref(stay, rent.rest) });
       }
     }
   }
+
+  // Coming up (CLAUDE.md "Your houses: Coming up + This month"): the tasks above (no Pay before payments exist) and the dates of your Houses –
+  // check-in, move out, the start check of a deposit's rest, a host's payouts.
+  const tC = tDash;
+  const myStays = [...hosting, ...joined.filter((j) => j.request.status === "accepted").map((j) => j.stay)];
+  const events: UpLine[] = [
+    ...myStays.flatMap((stay) => [
+      { key: `in-${stay.id}`, date: stay.startDate, text: tC("coming.checkIn"), house: shortNameOf(stay), kind: "date" as const, href: `/houses/${stay.id}` },
+      { key: `out-${stay.id}`, date: stay.endDate, text: tC("coming.moveOut"), house: shortNameOf(stay), kind: "date" as const, href: `/houses/${stay.id}` },
+    ]),
+    ...store.payments
+      .filter((p) => p.userId === me && p.status === "paid" && p.checkout?.restStatus === "scheduled")
+      .flatMap((p) => {
+        const stay = store.stays.find((s) => s.id === p.stayId);
+        return stay ? [{ key: `check-${p.id}`, date: p.checkout?.restOn ?? startCheckDate(stay), text: tC("coming.startCheck"), house: shortNameOf(stay), kind: "money" as const, href: `/houses/${stay.id}` }] : [];
+      }),
+    ...(payOk ? earnings.rows.filter((r) => r.status !== "paid").map((r) => ({ key: `po-${r.id}`, date: r.payoutDate, text: tC("coming.payout", { amount: f.price(Math.round(convertApprox(r.payout, r.currency, viewer)), viewer) }), house: r.title, kind: "money" as const, href: "/your-houses/payouts" })) : []),
+  ];
+  // A House inside "Pick one" doesn't also ask to be paid – you pick first (PARALLEL_POLICY).
+  const inPickOne = new Set(needsYou.flatMap((e) => (e.kind === "overlap" ? e.overlaps.flat().map((st) => st.id) : [])));
+  const tasks = todo.filter((e) => !((e.kind === "pay" || e.kind === "offer") && (!payOk || inPickOne.has(e.key))));
+  const coming = useComingUp(tasks, events, now);
+  // Still to pay this month: the Pay lines due this month (or without a date / overdue).
+  const month = today.slice(0, 7);
+  // Paid this month: your own payments with a date in this month.
+  const paidMine = store.payments.filter((p) => p.userId === me && p.status === "paid" && (p.paidAt ?? "").startsWith(month));
+  const paidThisMonth = paidMine.reduce((sum, p) => {
+    const stay = store.stays.find((st) => st.id === p.stayId);
+    return sum + (stay ? convertApprox(p.checkout?.deposit ?? p.total, stay.currency, viewer) : 0);
+  }, 0);
+  const paidThisMonthCount = paidMine.length;
+  const hostStats = hostStatsFor(store, earnings, me ?? "", today);
+  const toPay = tasks.filter((e) => !e.due || e.due.slice(0, 7) <= month).reduce((sum, e) => sum + (e.money ?? 0), 0);
 
   // Your houses in three groups (empty ones hidden): Hosting (yours, drafts too), Going (accepted – paid and booked as well), Waiting
   // (requested, invited, on the waitlist). In each, what asks something of you first, then by start date.
@@ -331,16 +381,55 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
   // "+ Open another House" at the end of Hosting (CLAUDE.md "Einstiege in Open a House" g): Open a House from the last hosted House (its
   // values, no crew invited) – only for whoever hosts.
   const lastHosted = hosting.toSorted((a, b) => (b.createdAt || b.startDate).localeCompare(a.createdAt || a.startDate))[0];
-  const hostingCards = [...groupCards("hosting"), ...(lastHosted ? [{ key: "open-another", node: <OpenAnotherCard stay={lastHosted} /> }] : [])];
-  // No "Open a House" card any more (it's in the bar); Your places its own section after Hosting, the same card size (CLAUDE.md "Your houses –
-  // Reihen vereinheitlicht").
-  const sections: { key: "going" | "hosting" | "places" | "livedIn" | "saved"; cards: { key: string; node: ReactNode }[] }[] = [
-    { key: "going" as const, cards: [...groupCards("going"), ...groupCards("waiting")] },
-    { key: "hosting" as const, cards: hostingCards },
-    { key: "places" as const, cards: placeCards },
-    { key: "livedIn" as const, cards: rows.find((row) => row.key === "livedIn")!.cards },
-    { key: "saved" as const, cards: savedCards },
-  ].filter((section) => section.cards.length > 0);
+  // Every row ends with its next step (CLAUDE.md "Your houses – Nächster Schritt"), alone in an empty row – it replaces "+ Open another House".
+  // Explore with a filter → the event next_step_click (the row); Open a House → ?entry= (open_house_entry).
+  const savedStays = (store.users.find((u) => u.id === me)?.savedStayIds ?? []).flatMap((id) => store.stays.filter((st) => st.id === id));
+  const goingStays = groups.find((g) => g.key === "going")!.items.map((item) => item.stay);
+  const mostOf = <T extends string>(list: T[]) => [...list.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map<T, number>())].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const next = me ? activeInForOf(store.inFor, me, today)[0] : undefined;
+  const myLifestyle = mostOf([...goingStays, ...livedIn, ...hosting].map((st) => lifestyleOf(st)));
+  const exploreHref = (params: Record<string, string | undefined>) => {
+    const q = new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => Boolean(e[1])));
+    return `/explore${q.size ? `?${q}` : ""}`;
+  };
+  const tNext = (row: string, key: "title" | "line", empty: boolean) => tDash(`nextStep.${row}.${empty ? `${key}Empty` : key}` as "nextStep.going.title");
+  const nextCard = (row: "going" | "hosting" | "places" | "livedIn" | "saved", empty: boolean): { key: string; node: ReactNode } => {
+    const tracked = (href: string) => ({ href, onClick: () => track("next_step_click", { row }) });
+    const target =
+      row === "going"
+        ? { ...tracked(exploreHref({ place: next?.placeId, month: next?.monthFrom, life: myLifestyle })), icon: Compass }
+        : row === "hosting"
+          ? { href: lastHosted ? withEntry(`${againHref(lastHosted.id)}&${WITH_PARAM}=`, "hostAnother") : withEntry("/create", "firstHouse"), icon: HousePlus }
+          : row === "places"
+            ? { href: withEntry("/create?own=1", "addPlace"), icon: MapPinPlus }
+            : row === "livedIn"
+              ? livedIn[0]
+                ? { href: withEntry(againHref(livedIn[0].id), "doItAgain"), icon: Repeat }
+                : { ...tracked("/explore"), icon: Repeat }
+              : { ...tracked(exploreHref({ vibe: mostOf(savedStays.map((st) => st.vibe)), life: mostOf(savedStays.map((st) => lifestyleOf(st))) })), icon: Heart };
+    return { key: `next-${row}`, node: <NextStepCard row={row} title={tNext(row, "title", empty)} line={tNext(row, "line", empty)} {...target} /> };
+  };
+  const withNext = (row: "going" | "hosting" | "places" | "livedIn" | "saved", cards: { key: string; node: ReactNode }[]) => [...cards, nextCard(row, cards.length === 0)];
+  // The rows only with content (CLAUDE.md "Your houses als Verwaltungsseite"); each ends with its next step. Nothing at all yet: one row
+  // "Get started" with three next steps – Find a House · Open a House · Add a place.
+  const withContent = (row: "going" | "hosting" | "places" | "livedIn" | "saved", cards: { key: string; node: ReactNode }[]) => (cards.length > 0 ? [{ key: row, cards: withNext(row, cards) }] : []);
+  const sections: { key: "going" | "hosting" | "places" | "livedIn" | "saved" | "getStarted"; cards: { key: string; node: ReactNode }[] }[] = [
+    // The hero card's House ("Happening now" / "In {n} days") isn't shown in Going a second time.
+    ...withContent("hosting", groupCards("hosting")),
+    ...withContent("going", [...groupCards("going"), ...groupCards("waiting")].filter((c) => c.key !== upNext?.id)),
+    ...withContent("places", placeCards),
+    ...withContent("livedIn", rows.find((row) => row.key === "livedIn")!.cards),
+    ...withContent("saved", savedCards),
+  ];
+  if (sections.length === 0)
+    sections.push({
+      key: "getStarted",
+      cards: [
+        { key: "find", node: <NextStepCard row="getStarted" href="/explore" icon={Compass} title={tDash("getStarted.find.title")} line={tDash("getStarted.find.line")} onClick={() => track("next_step_click", { row: "getStarted" })} /> },
+        { key: "open", node: <NextStepCard row="getStarted" href={withEntry("/create", "firstHouse")} icon={HousePlus} title={tDash("getStarted.open.title")} line={tDash("getStarted.open.line")} /> },
+        { key: "place", node: <NextStepCard row="getStarted" href={withEntry("/create?own=1", "addPlace")} icon={MapPinPlus} title={tDash("getStarted.place.title")} line={tDash("getStarted.place.line")} /> },
+      ],
+    });
 
   // "See all": one row as a grid, under the way back.
   if (group) {
@@ -370,35 +459,52 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
       {/* The column probe outside the stack – as a child it would take a --section-gap of its own. */}
       <div className="page-grid h-0 overflow-hidden">{probe}</div>
       <div data-your-houses data-yh-rows className="page-grid flex flex-col gap-(--section-gap) pt-(--section-gap)">
-        {/* The first screen (CLAUDE.md "Your houses – erster Bildschirm"): the top row and the numbers fit exactly between the bar and the tab
-            bar – the block is the window minus the header, the top gap and --tabbar-safe; --card-gap between the rows and above the tab bar;
-            the top row takes what's left (at least 320px – smaller windows scroll). */}
-        <div data-first-screen className="flex flex-col gap-(--card-gap) split:h-[calc(100dvh-var(--header-h)-var(--band-h)-var(--section-gap)-var(--tabbar-safe))] split:min-h-fit split:pb-(--card-gap)">
-        {/* The 4-column grid (CLAUDE.md "Ein 4-Spalten-Raster"): Up next = column 1, Pay · Reply · Set up = 2 · 3 · 4, all as high; the numbers
-            below one column each – every edge above the other. */}
-        <div className="grid gap-(--card-gap) split:min-h-80 split:flex-[1_0_auto] split:grid-cols-4">
-          <div data-up-next className="min-w-0 split:col-span-1 split:h-full">
-            <UpNextCard stay={upNext} lastLived={livedIn[0]} now={now} />
+        {/* Rules (CLAUDE.md "Your houses neu geordnet"): Eine Reihe hat eine Höhe. Kein leerer Kasten. Max. 6 Kästen über dem ersten Scroll.
+            The top row at the standard card height (--card-h-standard, a House card of Explore): Up next (column 1) · To do (2–4). */}
+        {/* "Coming up" over the whole row (hero card and list), at the page edge – the same heading and 16px below it as "Going". */}
+        {/* The cockpit in a dark band (CLAUDE.md "Your houses Overview: dunkler Streifen"): the same band as "For your next trip" – full width, the
+            same room inside, the heading light; on the page grid, so its columns line up with the rows below. The cards stay white
+            (.page-tokens: the page's own colours on the dark ground). It starts right under the header. */}
+        <DarkBand inner="page-grid" className="-mt-(--section-gap) mb-0" padding="pt-10 pb-10 md:pt-16 md:pb-16">
+        <section aria-labelledby="overview-title" data-overview-band className="@container">
+          <h2 id="overview-title" className="text-row text-ink">
+            {tDash("overview")}
+          </h2>
+          <div data-top-row className="mt-4 grid gap-(--card-gap) split:grid-cols-4" style={{ ["--card-h-standard" as string]: "calc((100cqw - 3 * var(--card-gap)) / 4 * 1.25)" }}>
+            <div data-up-next className="min-w-0 split:h-(--card-h-standard)">
+              <HeroCard stay={upNext} now={now} placeId={next?.placeId} fresh={livedIn.length === 0 && !hasHosted && joined.length === 0} />
+            </div>
+            {/* CLAUDE.md "Your houses: drei gleich hohe Karten (1 · 2 · 1)": Hero · Coming up (white card, 2–3) · Money (white card, 4) – the
+                same top and bottom (--card-h-standard). */}
+            {/* The white cards keep the page's own colours on the dark ground (.page-tokens); the hero keeps the band's (its notch, its cream button). */}
+            <div className="page-tokens min-h-0 min-w-0 split:col-span-2 split:h-(--card-h-standard)">
+              <ComingUp lines={coming} now={now} />
+            </div>
+            <div className="page-tokens min-h-0 min-w-0 split:h-(--card-h-standard)">
+              <MoneyCard
+                host={hasHosted && payOk}
+                toPay={toPay}
+                toPayCount={tasks.filter((e) => e.money).length}
+                paid={paidThisMonth}
+                paidCount={paidThisMonthCount}
+                earned={convertApprox(hostStats.type === "pro" ? hostStats.earningsThisYear : earnings.thisYear, "EUR", viewer)}
+                earnedHouses={earnings.housesThisYear}
+                year={today.slice(0, 4)}
+                next={earnings.next ? { amount: convertApprox(earnings.next.amount, "EUR", viewer), date: earnings.next.date } : null}
+                hosting={{ done: Math.min(HOST_POLICY.topHostFullHouses, hostStats.fullThisYear), goal: HOST_POLICY.topHostFullHouses }}
+              />
+            </div>
           </div>
-          <div className="flex min-h-0 min-w-0 split:col-span-3">
-            <TodoTile cards groups={payOk ? TODO_GROUPS : TODO_GROUPS.filter((g) => g !== "pay")} entries={todo} now={now} />
-          </div>
-        </div>
-        {/* The second row (CLAUDE.md "Your houses – zweite Kartenreihe"): a host Earnings · Hosting · Host level · Do it again; else Next trip ·
-            Saved · Lived in · Open your first House. */}
-        <SecondRow
-          host={hasHosted}
-          payOk={payOk}
-          earnings={earnings}
-          stats={hasHosted && me ? hostStatsFor(store, earnings, me, today) : null}
-          hosting={hosting}
-          going={groups.find((g) => g.key === "going")!.items.map((item) => item.stay)}
-          livedIn={livedIn}
-          saved={(store.users.find((u) => u.id === me)?.savedStayIds ?? []).flatMap((id) => store.stays.filter((st) => st.id === id))}
-        />
-        </div>
+        </section>
+        </DarkBand>
+        {/* No second row of cards (CLAUDE.md "Your houses als Verwaltungsseite"): the host's money and level are one line over Hosting. */}
         {sections.map((section) => (
-          <SectionRow key={section.key} id={section.key} title={tDash(`rows.${section.key}`)} cards={section.cards} />
+          <SectionRow
+            key={section.key}
+            id={section.key}
+            title={tDash(`rows.${section.key}`)}
+            cards={section.cards}
+          />
         ))}
         <SavedPeople />
       </div>
@@ -416,7 +522,7 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
  * when scrolled), no fade, the arrows over the cards only on hover and only where it can go, snap points on the cards; it only scrolls sideways
  * (the cards' notch has room above). No card motion here.
  */
-function SectionRow({ id, title, cards }: { id: string; title: string; cards: { key: string; node: ReactNode }[] }) {
+function SectionRow({ id, title, cards, aside }: { id: string; title: string; cards: { key: string; node: ReactNode }[]; /** Right of the heading (Hosting: "Host level ●●●○○ →") */ aside?: ReactNode }) {
   // Opened with #row-{id} (the profile's Houses → Lived in): the rows render after the data – go there once they're here.
   const sectionRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -424,9 +530,12 @@ function SectionRow({ id, title, cards }: { id: string; title: string; cards: { 
   }, [id]);
   return (
     <section ref={sectionRef} aria-labelledby={`row-${id}-title`} id={`row-${id}`} className="scroll-mt-24">
-      <h2 id={`row-${id}-title`} className="text-row text-ink">
-        {title}
-      </h2>
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id={`row-${id}-title`} className="text-row text-ink">
+          {title}
+        </h2>
+        {aside}
+      </div>
       <Shelf variant="flat" hoverArrows top="mt-4">
         {cards.map((c) => (
           <div key={c.key} className="yh-slide shrink-0">
@@ -438,45 +547,95 @@ function SectionRow({ id, title, cards }: { id: string; title: string; cards: { 
   );
 }
 
+
 /**
- * Up next as the Explore card (CLAUDE.md "Seitenraster"): the host on top, the title, "date · place", the crew and "2 of 4", the capsule
- * "Open chat"; on top left "Up next · in 5 days". Nothing next: the House you lived in last ("Do it again"), never lived anywhere: a calm card.
+ * The hero card (CLAUDE.md "Your houses als Verwaltungsseite"), always a House card's size, by the situation:
+ *   · in a House: "Happening now", "Day {x} of {y}", tonight's next item ("Tonight: {item} {time}"), "Open chat";
+ *   · a House ahead: "In {n} days", "Check-in {date}" (+ the host's check-in time), within 14 days "Rent: {x} of {y} paid", "Open chat";
+ *   · nothing: a Simpulo card – the wordmark in the notch, a place photo (the curated place images, else a House's cover there), "Your first
+ *     House is out there", "Find a House" (→ Explore) and "Open a House".
  */
-function UpNextCard({ stay, lastLived, now }: { stay?: Stay; lastLived?: Stay; now: string }) {
-  const t = useTranslations("houses.home");
+function HeroCard({ stay, now, placeId, fresh }: { stay?: Stay; now: string; placeId?: string; /** Nothing ever: "Your first House …" */ fresh: boolean }) {
   const td = useTranslations("houses.home.dash");
+  const f = useFormat();
   const store = useStore();
-  const router = useRouter();
-  const taskOf = useCardTask();
-  if (!stay && lastLived) return <LivedInCard stay={lastLived} className="split:aspect-auto split:h-full" />;
-  if (!stay)
-    return (
-      <div className="flex aspect-4/5 flex-col justify-end rounded-(--card-radius) bg-surface p-8 split:aspect-auto split:h-full">
-        <p className="text-h2 text-ink">{td("nothingPlanned")}</p>
-        <Link href="/explore" className="mt-2 text-body font-semibold text-ink underline-offset-4 hover:underline">
-          {td("findFirst")}
-        </Link>
-      </div>
-    );
+  const openEntry = useOpenHouseEntry();
   const today = now.slice(0, 10);
+  const shade = "absolute inset-0 bg-[linear-gradient(to_bottom,transparent_35%,rgba(12,10,9,0.78)_100%)]";
+  if (!stay) {
+    const photo = [placeId, "canggu", "bali", "lisbon"].flatMap((id) => (id ? [placeImageOf(id) ?? getPlaceImage(id, store.stays)] : [])).find(Boolean) ?? null;
+    return (
+      <NotchedCard
+        className="aspect-4/5 w-full split:aspect-auto split:h-full"
+        clipClassName="rounded-(--card-radius) bg-stage"
+        tab={
+          <div data-card-tab aria-hidden style={{ "--tab-bg": "var(--bg)" } as React.CSSProperties} className={cn("card-tab pointer-events-none absolute left-0 top-0 z-10 flex h-10 items-center rounded-br-[20px] bg-(--tab-bg) py-1.5 pl-4 pr-3.5", cornerRight, cornerBelow)}>
+            {/* The wordmark (brand – the one place its words stay in code). */}
+            <span className="text-nav font-bold tracking-tight text-ink">
+              simpulo<span className="text-(--brand-action)">.</span>
+            </span>
+          </div>
+        }
+      >
+        <div data-hero="empty" className="relative flex h-full flex-col justify-end">
+          {photo && <Img src={photo} alt="" fill sizes="(min-width: 1100px) 25vw, 100vw" className="object-cover" />}
+          <span aria-hidden className={shade} />
+          <div className="relative flex flex-col gap-3 p-5">
+            <p className="text-h3 text-on-image">{fresh ? td("hero.firstTitle") : td("hero.nextTitle")}</p>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/explore" className={buttonStyles("cream", "sm")}>
+                {td("hero.find")}
+              </Link>
+              {/* On the photo: a light outline (white text, white 40 % edge) – the cream outline would be dark on the light page's tokens. */}
+              <Link href={openEntry.href} className="press inline-flex h-9 items-center rounded-full border border-on-image/40 px-4 text-body font-semibold text-on-image transition-colors duration-150 hover:bg-on-image/10">
+                {openEntry.allowed ? td("hero.open") : openEntry.label}
+              </Link>
+            </div>
+          </div>
+        </div>
+      </NotchedCard>
+    );
+  }
   const days = Math.round((Date.parse(stay.startDate) - Date.parse(today)) / 86_400_000);
-  const capsule = stay.startDate <= today ? t("liveNow") : days === 0 ? td("upNextToday") : td("upNextIn", { days });
-  const task = taskOf(stay, now);
-  const chat = getCrewThread(store, stay.id) ? `/messages/${crewThreadId(stay.id)}` : null;
+  const running = stay.startDate <= today;
+  const chat = getCrewThread(store, stay.id) ? `/messages/${crewThreadId(stay.id)}` : `/houses/${stay.id}?tab=chat`;
+  const host = findUser(store, stay.hostId);
+  const photo = housePhotos(stay, host)[0];
+  // Only the label, the name, "dates · place" and "Open chat" (CLAUDE.md "Your houses: eine Liste").
+  const lines = [`${f.stayDates(stay)} · ${placeShortOf(stay)}`];
   return (
-    <HouseCard
-      variant="shelf"
-      footer="status"
-      stay={stay}
-      host={findUser(store, stay.hostId)}
-      crew={getCrew(store, stay)}
-      notch={stay.hostId === store.currentUserId ? "you" : "host"}
-      href={manageHref(stay, task ? focusOfTask(task.kind) : undefined)}
-      highlight={capsule}
-      // Fills the row's height (the photo crops, the text at the bottom stays) – the hero card next to the three to-do cards.
-      className="split:aspect-auto split:h-full"
-      status={chat ? <CardStatusAction dot={false} onClick={() => router.push(chat)}>{t("openChat")}</CardStatusAction> : undefined}
-    />
+    <NotchedCard
+      className="aspect-4/5 w-full split:aspect-auto split:h-full"
+      clipClassName="rounded-(--card-radius) bg-stage"
+      tabKey={stay.id}
+      tab={host ? <CardTab host={host} bg="var(--bg)" /> : null}
+    >
+      <Link href={`/houses/${stay.id}`} data-hero={running ? "now" : "soon"} className="relative flex h-full flex-col justify-end">
+        {photo && <Img src={photo} alt="" fill sizes="(min-width: 1100px) 25vw, 100vw" className="object-cover" />}
+        <span aria-hidden className={shade} />
+        <span className="absolute right-4 top-4 rounded-full bg-shade/45 px-3 py-1 text-small font-semibold text-on-image backdrop-blur-md">
+          {running ? td("hero.now") : days === 0 ? td("upNextToday") : td("hero.inDays", { days })}
+        </span>
+        <span className="relative flex flex-col gap-1 p-5 pb-16">
+          <span className="line-clamp-2 text-card-title text-on-image">{stay.title}</span>
+          {lines.filter(Boolean).map((line) => (
+            <span key={line} className="truncate text-small text-on-image/85">
+              {line}
+            </span>
+          ))}
+        </span>
+      </Link>
+      {/* The main button: the House's overview – "Manage House" for its host, "View House" for a guest; beside it a small round chat button
+          (the House chat in Messages). CLAUDE.md "Your houses Overview: dunkler Streifen". */}
+      <span className="absolute bottom-5 left-5 z-10 flex items-center gap-2">
+        <Link href={`/houses/${stay.id}`} className={buttonStyles("cream", "sm")}>
+          {stay.hostId === store.currentUserId ? td("hero.manage") : td("hero.view")}
+        </Link>
+        <Link href={chat} aria-label={td("hero.openChat")} className="press grid size-9 place-items-center rounded-full bg-shade/45 text-on-image backdrop-blur-md transition-colors duration-150 hover:bg-shade/60">
+          <MessageCircle aria-hidden className="size-4" />
+        </Link>
+      </span>
+    </NotchedCard>
   );
 }
 
@@ -626,25 +785,6 @@ function DraftCard({ stay, href, onDelete }: { stay: Stay; href: string; onDelet
   );
 }
 
-/** A new account: nothing hosted, nothing joined – a calm, centred invitation with the two ways in. */
-function NewHere() {
-  const t = useTranslations("houses.home.new");
-  const entry = useOpenHouseEntry();
-  return (
-    <Container className="flex min-h-[calc(100dvh-var(--header-total)-var(--space-section))] flex-col items-center justify-center py-(--space-section) text-center">
-      <h1 className="text-h1 text-ink">{t("title")}</h1>
-      <p className="mt-3 max-w-[480px] text-body-lg text-muted">{t("text")}</p>
-      <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <Link href="/" className={buttonStyles("primary", "md")}>
-          {t("find")}
-        </Link>
-        <Link href={entry.href} className={buttonStyles("secondary", "md")}>
-          {entry.allowed ? t("open") : entry.label}
-        </Link>
-      </div>
-    </Container>
-  );
-}
 
 // ─── Dashboard ───────────────────────────────────────────────────────────────────
 
@@ -664,255 +804,93 @@ interface TodoEntry {
   icon?: ReactNode;
   href?: string;
   onClick?: () => void;
+  /** Pay: what it costs, in the viewer's currency (This month › Still to pay) */
+  money?: number;
 }
 
-/** "12h left", "2 days left", "due now" – and whether it's under 24 hours. */
-function useTimeLeft() {
-  const td = useTranslations("houses.home.dash");
-  return (due: string, now: string): { text: string; urgent: boolean } => {
-    // A date alone is due at the end of that day.
-    const at = Date.parse(due.length === 10 ? `${due}T23:59:59Z` : due);
-    const hours = (at - Date.parse(now)) / 3_600_000;
-    if (hours <= 0) return { text: td("dueNow"), urgent: true };
-    if (hours < TODO_URGENT_HOURS) return { text: td("hoursLeft", { count: Math.max(1, Math.floor(hours)) }), urgent: true };
-    return { text: td("daysLeft", { count: Math.floor(hours / 24) }), urgent: false };
-  };
+
+/** The window of dates (tasks always show, whatever their deadline). */
+const COMING_DAYS = 30;
+/** The hero shows a House starting within this many days; later ones wait in Going. */
+const HERO_SOON_DAYS = 14;
+const dayOf = (date: string) => date.slice(0, 10);
+
+/** The lines in order: by date (an overdue task counts as today), tasks without a date last. */
+function useComingUp(todo: TodoEntry[], events: UpLine[], now: string): UpLine[] {
+  const td = useTranslations("houses.home.dash.coming");
+  const today = dayOf(now);
+  const until = addDaysIso(today, COMING_DAYS);
+  const tasks: UpLine[] = todo.map((e) => ({ key: e.key, date: e.due ? (dayOf(e.due) < today ? today : e.due) : undefined, text: e.what, house: e.short, action: td(`action.${ACTION_OF[e.kind]}`), kind: TODO_GROUP[e.kind] === "pay" ? "money" : TODO_GROUP[e.kind] === "decide" ? "decide" : "setup", href: e.href, onClick: e.onClick }));
+  const dates = events.filter((e) => e.date && dayOf(e.date) >= today && dayOf(e.date) <= until);
+  return [...tasks, ...dates].toSorted((a, b) => (a.date ? dayOf(a.date) : "9999").localeCompare(b.date ? dayOf(b.date) : "9999") || Number(Boolean(b.action)) - Number(Boolean(a.action)));
 }
 
-/** The three tiles' icons. */
-const GROUP_ICONS: Record<TodoGroup, LucideIcon> = { pay: CreditCard, reply: MessageCircleReply, setup: Settings2 };
-const GROUP_TONES: Record<TodoGroup, CardTone> = { pay: "green", reply: "blue", setup: "gray" };
-
-/** Every row of Needs you: 64px, and its 1px divider. */
-const NEEDS_ROW_H = 65;
-/** A column's head: icon, word and how many open (32px + 8px air). */
-const NEEDS_HEAD_H = 40;
-/** Phones: at most this many entries per column, then "+N more". */
-const NEEDS_PHONE_ROWS = 3;
-/** Coming up: at most this many events beside its label. */
-
-/** A column's order: the shortest deadline first (none last). */
-const byDeadline = (a: TodoEntry, b: TodoEntry) => (a.due ?? "9999").localeCompare(b.due ?? "9999");
+function addDaysIso(day: string, days: number): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
 
 /**
- * "Needs you · N", Ember (the global class), two thirds wide and exactly as high as Up next; Payouts its footer. Three fixed columns of the same
- * width – Pay · Reply · Set up (config/todo.ts): each headed by its icon 20px, the word and how many are open; an empty one says only "All
- * done ✓". Entries of 64px (photo 48px, what, "short name · deadline", under 24h orange) – as many as fit the column's height (measured); more:
- * the last row "+N more →", which opens a sheet "{Column} · {n}" with all of them. An entry leads to its House (/h/[id]?step=…). Under the
- * columns one line "COMING UP" (56px). Phones: the columns under each other, three entries each at most.
+ * "Money" (guests) / "Money & Hosting" (hosts) (CLAUDE.md "Your houses: drei gleich hohe Karten", "Overview: dunkler Streifen"): column 4, a
+ * white card with its title (green icon square); rows at equal distances, each a label (secondary) over a number (large) and a small line;
+ * each row a link. Guests: Still to pay · Paid this month. Hosts: Still to pay · Earned {year} · Next payout, and at the foot – set apart –
+ * "Host level ●●●○○ {n} more full House to Top Host →", the whole line to the host's page. €0 in the secondary colour.
  */
-function TodoTile({ groups: shownGroups = TODO_GROUPS, entries, now, cards = false }: { /** The columns shown (before the launch and in the beta without Pay) */ groups?: readonly TodoGroup[]; entries: TodoEntry[]; now: string; /** Three white cards (Your houses, CLAUDE.md "Seitenraster"): no lines, entries apart by space */ cards?: boolean }) {
-  const td = useTranslations("houses.home.dash");
-  const [sheet, setSheet] = useState<TodoGroup | null>(null);
-  const colsRef = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState(0);
-  // Only from 1100px the card has its fixed height (--hero-h): there the columns are measured; below, three entries each.
-  const fixed = useMediaQuery(MEDIA.desktop);
-  const total = entries.length;
-  const groups = shownGroups.map((group) => ({ group, items: entries.filter((e) => TODO_GROUP[e.kind] === group).toSorted(byDeadline) }));
-
-  // The columns' height (the card minus its head, Coming up and the footer), measured.
-  useLayoutEffect(() => {
-    const el = colsRef.current;
-    if (!el) return;
-    const measure = () => setHeight(el.clientHeight);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  // A card keeps 24px inside top and bottom; its entries 64px with 4px between them.
-  // Cards: at most three entries each (CLAUDE.md "Your houses – erster Bildschirm"), more → "+n more ›" as a fourth line.
-  const fit = fixed ? Math.max(1, Math.floor((height - NEEDS_HEAD_H) / NEEDS_ROW_H)) : NEEDS_PHONE_ROWS;
-  const sheetGroup = groups.find((g) => g.group === sheet);
-
+function MoneyCard({ host, toPay, toPayCount, paid, paidCount, earned, earnedHouses, year, next, hosting }: { host: boolean; toPay: number; toPayCount: number; paid: number; paidCount: number; earned: number; earnedHouses: number; year: string; next: { amount: number; date: string } | null; hosting: { done: number; goal: number } }) {
+  const td = useTranslations("houses.home.dash.money");
+  const f = useFormat();
+  const viewer = usePreferredCurrency();
+  const euro = (n: number) => f.price(Math.round(n), viewer);
+  const rows: { key: string; label: string; value: string; zero: boolean; sub: ReactNode; href: string }[] = [
+    { key: "toPay", label: td("toPay"), value: euro(toPay), zero: Math.round(toPay) === 0, sub: toPayCount > 0 ? td("payments", { count: toPayCount }) : td("nothingOpen"), href: "/settings/payments" },
+    ...(host
+      ? [
+          { key: "earned", label: td("earned", { year }), value: euro(earned), zero: Math.round(earned) === 0, sub: td("houses", { count: earnedHouses }), href: "/your-houses/payouts" },
+          { key: "next", label: td("next"), value: euro(next?.amount ?? 0), zero: !next || Math.round(next.amount) === 0, sub: next ? f.day(next.date) : td("noneScheduled"), href: "/your-houses/payouts" },
+        ]
+      : [{ key: "paid", label: td("paid"), value: euro(paid), zero: Math.round(paid) === 0, sub: td("payments", { count: paidCount }), href: "/settings/payments" }]),
+  ];
+  const more = Math.max(0, hosting.goal - hosting.done);
   return (
-    <section aria-labelledby="todo" className="flex h-full min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col">
-        {/* No visible label: the three columns say it. */}
-        <h2 id="todo" className="sr-only">
-          {total > 0 ? td("needsCount", { count: total }) : td("needsTitle")}
-        </h2>
-        {/* Three equal columns across the whole Ember width, 1px cream 8 % between them, 32px inside each; heads all 32px high. */}
-        <div ref={colsRef} className="flex min-h-0 flex-1 flex-col">
-        {total === 0 ? (
-          // Nothing to do anywhere: one calm state instead of three "All done" columns.
-          <div className={cn("flex flex-1 flex-col justify-center", cards && "rounded-(--card-radius) bg-surface p-8")}>
-            <p className="flex items-center gap-2 text-h2 text-ink">
-              {td("allCaughtUp")}
-              <Check aria-hidden className="size-6 text-ink/60" strokeWidth={2.25} />
-            </p>
-            <p className="mt-2 text-body text-ink/60">{td("allSetHint")}</p>
-          </div>
-        ) : (
-        <div className={cn("grid min-h-0 flex-1", cards ? "gap-(--card-gap)" : "gap-y-6 overflow-hidden sm:gap-y-0 sm:divide-x sm:divide-ink/8", groups.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3", cards && "split:grid-cols-3")}>
-          {groups.map(({ group, items }) => {
-            const Icon = GROUP_ICONS[group];
-            // Cards: three entries at most, a fourth line "+n more ›"; the band layout: as many as fit, the last line "+n more".
-            const overflow = items.length > (cards ? 3 : fit);
-            const visible = overflow ? items.slice(0, cards ? 3 : Math.max(0, fit - 1)) : items;
-            return (
-              <section key={group} aria-labelledby={`todo-${group}`} className={cn("flex min-h-0 min-w-0 flex-col", cards ? "overflow-hidden rounded-(--card-radius) bg-surface p-6" : "sm:px-8 sm:first:pl-0 sm:last:pr-0")}>
-                <h3 id={`todo-${group}`} className={cn("flex h-8 shrink-0 items-center text-ink", cards ? "gap-2.5" : "gap-2")}>
-                  {/* Cards: the symbol square (Pay green · Reply blue · Set up gray, CLAUDE.md "Karten-Baustein"); these cards only show. */}
-                  {cards ? <CardIcon icon={Icon} tone={GROUP_TONES[group]} /> : <Icon aria-hidden className="size-5 shrink-0" strokeWidth={1.75} />}
-                  <span className="text-body-lg font-semibold">{td(`group.${group}`)}</span>
-                  {items.length > 0 && <span className="text-body-lg tabular-nums text-ink/60">{items.length}</span>}
-                  {/* Pay and Reply waiting: a small dot in the action orange ("join in") beside the number. */}
-                  {items.length > 0 && (group === "pay" || group === "reply") && <span aria-hidden className="size-2 rounded-full bg-(--brand-action)" />}
-                </h3>
-                {items.length === 0 ? (
-                  cards ? (
-                    // All done: the check and the words in the card's middle; the title stays on top.
-                    <p className="flex flex-1 flex-col items-center justify-center gap-2 text-body text-ink/60">
-                      <Check aria-hidden className="size-6" strokeWidth={2.25} />
-                      {td("allDone")}
-                    </p>
-                  ) : (
-                    <p className="mt-2 flex items-center gap-1.5 text-small text-ink/60">
-                      {td("allDone")}
-                      <Check aria-hidden className="size-3.5" strokeWidth={2.5} />
-                    </p>
-                  )
-                ) : (
-                  <ul className={cn("mt-2", cards && "flex flex-col gap-1")}>
-                    {visible.map((entry) => (
-                      <li key={entry.key} className={cards ? undefined : "border-b border-ink/6"}>
-                        <NeedsRow entry={entry} now={now} />
-                      </li>
-                    ))}
-                    {overflow && (
-                      <li className={cards ? undefined : "border-b border-ink/6"}>
-                        <button type="button" onClick={() => setSheet(group)} className="flex h-16 w-full items-center gap-1 px-0 text-body font-semibold text-ink/85 transition-colors hover:text-ink">
-                          {td("moreCount", { count: items.length - visible.length })}
-                          {cards ? <ChevronRight aria-hidden className="size-4" /> : <ArrowRight aria-hidden className="size-4" />}
-                        </button>
-                      </li>
-                    )}
-                  </ul>
-                )}
-              </section>
-            );
-          })}
-        </div>
-        )}
-        </div>
-      </div>
-      <Sheet open={sheetGroup !== undefined} onClose={() => setSheet(null)} title={sheetGroup ? td("sheetTitle", { group: td(`group.${sheetGroup.group}`), count: sheetGroup.items.length }) : ""}>
-        <ul className="-mx-2">
-          {sheetGroup?.items.map((entry) => (
-            <li key={entry.key}>
-              <TodoRow entry={entry} now={now} onDone={() => setSheet(null)} />
-            </li>
-          ))}
-        </ul>
-      </Sheet>
+    <section aria-labelledby="money-title" data-money-card className={cn(CARD, "flex h-full min-h-0 flex-col gap-3")}>
+      <h3 id="money-title" className="flex items-center gap-2.5 text-body font-semibold text-ink">
+        <CardIcon icon={Wallet} tone="green" />
+        {host ? td("titleHost") : td("title")}
+      </h3>
+      <ul className="flex min-h-0 flex-1 flex-col justify-between">
+        {rows.map((row) => (
+          <li key={row.key}>
+            <Link href={row.href} data-money-row={row.key} className="block transition-[filter] duration-150 hover:brightness-90">
+              <span className="block text-small text-muted">{row.label}</span>
+              <span className={cn("block text-h3 tabular-nums", row.zero ? "text-muted" : "text-ink")}>{row.value}</span>
+              <span className="block text-small text-muted">{row.sub}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {/* Hosts: the level at the foot, set apart – the whole line to the host's page (Earnings, with Top Host). */}
+      {host && (
+        <Link href="/your-houses/payouts" data-host-level className="mt-2 flex flex-col gap-1 transition-[filter] duration-150 hover:brightness-90">
+          <span className="flex items-center gap-2 text-small text-muted">
+            {td("hostLevel")}
+            <span className="inline-flex gap-1" role="img" aria-label={td("level", { done: hosting.done, goal: hosting.goal })}>
+              {Array.from({ length: hosting.goal }, (_, i) => (
+                <span key={i} className={cn("size-2 rounded-full", i < hosting.done ? "bg-ink" : "bg-ink/15")} />
+              ))}
+            </span>
+          </span>
+          <span className="text-small text-ink">{more > 0 ? td("toTopHost", { count: more }) : td("topHost")} →</span>
+        </Link>
+      )}
     </section>
   );
 }
-
-/** A task in the list: 64px – the photo (48px, rounded square), what, "short name · deadline" (under 24h orange), a chevron on hover. */
-function NeedsRow({ entry, now }: { entry: TodoEntry; now: string }) {
-  const left = countdownOf(entry.due, now);
-  const body = (
-    <>
-      <span className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-ink/10 text-ink [&_svg]:size-5">
-        {entry.photo ? <Img src={entry.photo} alt="" fill sizes="48px" className="object-cover" /> : entry.icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-body font-semibold text-ink">{entry.what}</span>
-        <span className="block truncate text-small text-ink/60">
-          {entry.short}
-          {left && (
-            <>
-              {" · "}
-              <span className={cn("tabular-nums", left.urgent && "font-semibold text-accent")}>{left.text}</span>
-            </>
-          )}
-        </span>
-      </span>
-      <ChevronRight aria-hidden className="size-4 shrink-0 text-ink/50 opacity-0 transition-opacity duration-150 group-hover:opacity-100 pointer-coarse:opacity-100" />
-    </>
-  );
-  const row = "group -mx-2 flex h-16 w-[calc(100%+16px)] items-center gap-3 rounded-xl px-2 text-left transition-colors duration-150 hover:bg-ink/6";
-  return entry.href ? (
-    <Link href={entry.href} className={row}>
-      {body}
-    </Link>
-  ) : (
-    <button type="button" onClick={entry.onClick} className={row}>
-      {body}
-    </button>
-  );
-}
-
-/** The countdown chip's text: "48h" under three days, else "5d"; under 24h urgent (orange). */
-function countdownOf(due: string | undefined, now: string): { text: string; urgent: boolean } | null {
-  if (!due) return null;
-  const at = Date.parse(due.length === 10 ? `${due}T23:59:59Z` : due);
-  const hours = Math.max(0, (at - Date.parse(now)) / 3_600_000);
-  return { text: hours < 72 ? `${Math.max(1, Math.floor(hours))}h` : `${Math.floor(hours / 24)}d`, urgent: hours < TODO_URGENT_HOURS };
-}
-
-/** A task as a row: House photo (36px on Ember, else 40px), what, short name, deadline. `dark`: inside Needs you (Ember), no chevron. */
-function TodoRow({ entry, now, onDone, dark = false }: { entry: TodoEntry; now: string; onDone?: () => void; dark?: boolean }) {
-  const timeLeft = useTimeLeft();
-  const left = entry.due ? timeLeft(entry.due, now) : null;
-  const body = (
-    <>
-      <span className={cn("relative flex shrink-0 items-center justify-center overflow-hidden [&_svg]:size-4", dark ? "size-9 rounded-[9px] bg-ink/10 text-ink" : "size-10 rounded-[10px] bg-ink/6 text-ink")}>
-        {entry.photo ? <Img src={entry.photo} alt="" fill sizes="40px" className="object-cover" /> : entry.icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className={cn("block truncate text-body", dark ? "font-semibold text-ink" : "text-ink")}>{entry.what}</span>
-        <span className={cn("block truncate text-small", dark ? "text-ink/60" : "text-muted")}>{entry.short}</span>
-      </span>
-      {left && <span className={cn("shrink-0 text-small tabular-nums", left.urgent ? "font-semibold text-accent" : dark ? "text-ink/60" : "text-muted")}>{left.text}</span>}
-      {!dark && <ChevronRight aria-hidden className="size-4 shrink-0 text-ink/30" />}
-    </>
-  );
-  const row = cn("flex items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors duration-150", dark ? "-mx-2 w-[calc(100%+16px)] hover:bg-ink/8" : "w-full hover:bg-ink/4");
-  return entry.href ? (
-    <Link href={entry.href} onClick={onDone} className={row}>
-      {body}
-    </Link>
-  ) : (
-    <button
-      type="button"
-      onClick={() => {
-        onDone?.();
-        entry.onClick?.();
-      }}
-      className={row}
-    >
-      {body}
-    </button>
-  );
-}
-
 
 /**
  * Lived in: the one HouseCard (the host's tab, or "You"), footer "memory": left the crew's faces and "Lived with · Nov 2026", right the light
  * glass "Do it again" (Open a House filled in from it, the crew of then invited). Same size as the grid's cards, on a shelf.
  */
-/** "+ Open another House": a small light card at the end of Hosting – Open a House with the last hosted House's values, no crew invited. */
-function OpenAnotherCard({ stay }: { stay: Stay }) {
-  const t = useTranslations("openEntries.hostAnother");
-  return (
-    <Link
-      href={withEntry(`${againHref(stay.id)}&${WITH_PARAM}=`, "hostAnother")}
-      data-open-entry="hostAnother"
-      className="flex aspect-4/5 w-full flex-col items-start justify-end gap-1 rounded-(--card-radius) bg-surface p-5 transition-colors duration-150 hover:bg-surface-2"
-    >
-      <span className="mb-auto flex size-10 items-center justify-center rounded-full bg-(--fill) text-ink">
-        <Plus className="size-5" aria-hidden />
-      </span>
-      <span className="text-body font-semibold text-ink">{t("title")}</span>
-      <span className="text-small text-muted">{t("text")}</span>
-    </Link>
-  );
-}
-
 function LivedInCard({ stay, className }: { stay: Stay; className?: string }) {
   const td = useTranslations("houses.home.dash");
   const router = useRouter();

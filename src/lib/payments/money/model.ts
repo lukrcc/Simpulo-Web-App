@@ -26,6 +26,8 @@ export interface HouseMoneyPlan {
   minCrew: number;
   /** Hosted Houses: the host fee per person; Crew Houses 0 */
   hostFeePerPerson: number;
+  /** Optional extras (CLAUDE.md "Move-in-Konfigurator"): each guest adds what they want – its price per person goes to the host fee */
+  extras?: { id: string; price: number }[];
   /** Simpulo's fee on every payment (default 10 %) */
   feePercent: number;
   hostId: string;
@@ -45,6 +47,17 @@ export interface Member {
   withdrawnAt?: string;
   /** The rest couldn't be charged: pay by link */
   actionNeeded?: boolean;
+  /** The optional extras this member added in the move-in sheet (ids of plan.extras) */
+  addOns?: string[];
+}
+
+/**
+ * What a member owes the host: the fee everyone pays (an included offer) plus the extras they chose (CLAUDE.md "Move-in-Konfigurator") –
+ * the one place for it, so the ledger's host_fee only ever holds what was chosen.
+ */
+export function hostFeeFor(plan: HouseMoneyPlan, member: Pick<Member, "addOns"> | undefined): number {
+  const chosen = new Set(member?.addOns ?? []);
+  return Math.max(0, plan.hostFeePerPerson) + (plan.extras ?? []).filter((x) => chosen.has(x.id)).reduce((n, x) => n + x.price, 0);
 }
 
 export const LEDGER_TYPES = ["deposit", "rest", "host_fee", "simpulo_fee", "refund", "release_to_host", "late_join_credit"] as const;

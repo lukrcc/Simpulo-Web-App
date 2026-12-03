@@ -27,6 +27,8 @@ export const LIFESTYLE_OF_VIBE: Readonly<Record<string, Lifestyle>> = {
 
 /** Up to this many free tags. */
 export const MAX_TAGS = 3;
+/** A House offers at most this many optional extras (CLAUDE.md "Move-in-Konfigurator") – guests choose faster. */
+export const MAX_EXTRAS = 4;
 /** A tag's length. */
 export const TAG_MAX_LENGTH = 24;
 /** Tags offered as a start (free tags are allowed). */

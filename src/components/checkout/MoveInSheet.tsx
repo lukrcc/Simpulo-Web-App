@@ -1,9 +1,6 @@
 "use client";
 
-import { hasRoomTiers } from "@/components/stay/useRoomPrices";
 import type { RoomTier } from "@/config/houses";
-import { roomPriceFor } from "@/lib/houses/pricing";
-import { useRooms } from "@/lib/houses/useRooms";
 import { useRoomFactors } from "@/lib/houses/useRoomFactors";
 import { ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -13,20 +10,24 @@ import { PaymentFieldSlot, type PaidWith } from "@/components/payments/Slots";
 import { Button } from "@/components/ui/ActionButton";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { Sheet } from "@/components/ui/Sheet";
+import { Switch } from "@/components/ui/Switch";
 import { CHECKOUT_POLICY } from "@/config/checkout";
 import { FEE_MODEL } from "@/config/policies";
 import { useFormat } from "@/i18n/format";
 import type { CheckoutQuote, RoomShare } from "@/lib/checkout";
 import { clockNow } from "@/lib/clock";
 import { readFeatureFlag } from "@/lib/featureFlags";
-import { houseTypeOf, offerOf } from "@/lib/houseModel";
+import { houseTypeOf, includedOfferOf, offerOf, optionalExtrasOf } from "@/lib/houseModel";
+import { useAnimatedNumber } from "@/lib/useAnimatedNumber";
+import { useRoomPrices } from "@/components/stay/useRoomPrices";
 import { crewThreadId } from "@/lib/links";
 import { balanceOf, capFor, feeOf, moveInQuote, type HouseMoney } from "@/lib/payments/money";
 import { mockEngine, moneyAct, tierOf } from "@/lib/payments/money/client";
+import { hostFeeFor } from "@/lib/payments/money/model";
 import { useHouseMoney } from "@/lib/payments/money/useHouseMoney";
 import { useRequireVerified } from "@/lib/verification";
 import { findUser, getMyPayment, useStore } from "@/lib/store";
-import type { CheckoutRecord, Payment, Stay, User } from "@/lib/types";
+import type { CheckoutRecord, Payment, Stay, StayExtra, User } from "@/lib/types";
 import { cn, firstName } from "@/lib/utils";
 
 const nowIso = () => new Date(clockNow()).toISOString();
@@ -61,22 +62,35 @@ function MoveInFlow({ stay, rest, onClose }: { stay: Stay; rest: boolean; onClos
   const payment = getMyPayment(store, stay.id);
   const myRequest = store.joinRequests.find((r) => r.stayId === stay.id && r.userId === me && r.status === "accepted");
   const money = useHouseMoney(stay);
-  const rooms = useRooms(stay);
+  const roomPrices = useRoomPrices(stay);
   const factors = useRoomFactors();
-  const room = useMemo((): RoomShare | undefined => {
-    if (!hasRoomTiers(stay)) return undefined;
-    const p = roomPriceFor(stay, rooms, me, factors);
-    return p && { label: p.room.label, tier: p.room.tier ?? "standard", factor: p.factor, share: p.share, cap: p.cap, estimate: p.estimate };
-  }, [stay, rooms, me, factors]);
   const [step, setStep] = useState<Step>("intro");
+  // The configurator (CLAUDE.md "Move-in-Konfigurator"): the room you pick (null = the cheapest free one) and the extras you add (all off).
+  const [roomId, setRoomId] = useState<string | null>(null);
+  const [addOns, setAddOns] = useState<string[]>([]);
   const f = useFormat();
   const requireVerified = useRequireVerified();
   if (step === "done") return <Done stay={stay} rest={rest} onClose={onClose} />;
   if (!money) return null;
   if (stay.hostId === me || (!payment && !myRequest)) return <p className="text-body text-muted">{t("notYours")}</p>;
-  const tier = tierOf(stay, me, store.joinRequests, factors);
-  const member = { tier, from: myRequest?.from ?? stay.startDate, to: myRequest?.to ?? stay.endDate };
-  const mq = moveInQuote(money.state.plan, member, nowIso().slice(0, 10));
+  const plan = money.state.plan;
+  const today = nowIso().slice(0, 10);
+  const span = { from: myRequest?.from ?? stay.startDate, to: myRequest?.to ?? stay.endDate };
+  // Every free room with its price for you (rent share by tier + Simpulo's fee, no extras) – in the House's currency, like the sum below.
+  const roomOptions = (roomPrices?.list ?? [])
+    // Free rooms – and the one you already hold, so you can keep it (never the host's).
+    .filter((p) => (p.free > 0 || p.mine) && !p.host)
+    .map((p) => {
+      const tier = (p.room.tier ?? "standard") as RoomTier;
+      return { id: p.room.id, label: p.room.label, tier, features: p.room.features ?? [], factor: factors[tier] ?? 1, total: moveInQuote(plan, { tier, ...span }, today).total };
+    })
+    .toSorted((x, y) => x.total - y.total);
+  const chosenRoom = roomOptions.find((r) => r.id === roomId) ?? roomOptions[0];
+  const tier = chosenRoom?.tier ?? tierOf(stay, me, store.joinRequests, factors);
+  const extras = optionalExtrasOf(stay);
+  const member = { tier, ...span, ...(addOns.length ? { addOns } : {}) };
+  const mq = moveInQuote(plan, member, today);
+  const room: RoomShare | undefined = chosenRoom && { label: chosenRoom.label, tier: chosenRoom.tier, factor: chosenRoom.factor, share: mq.share, cap: null, estimate: stay.accommodationStatus !== "locked" };
   const quote: Quote = {
     currency: mq.currency,
     rentTotal: mq.rentTotal,
@@ -104,6 +118,7 @@ function MoveInFlow({ stay, rest, onClose }: { stay: Stay; rest: boolean; onClos
         onBack={() => setStep("intro")}
         onSubmit={async (paidWith) => {
           armFailure("createGuestPayment");
+          // The ledger: the rent by the chosen room's tier, the host fee later only for the chosen extras (hostFeeFor).
           const r = await moneyAct(() => money.accept({ userId: me, ...member, acceptedAt: nowIso() }, nowIso()));
           if (!r.ok) return t("declined");
           const ref = money.state.ledger.findLast((e) => e.userId === me && e.type === "deposit")?.providerRef ?? "";
@@ -114,9 +129,16 @@ function MoveInFlow({ stay, rest, onClose }: { stay: Stay; rest: boolean; onClos
       />
     );
   // "Verified" step 1 before the first payment (CLAUDE.md "Verifizierung in zwei Stufen"): the check opens over the sheet, then the payment.
-  return <Intro stay={stay} quote={quote} onNext={() => requireVerified(() => setStep("pay"))} />;
+  return (
+    <Intro
+      stay={stay}
+      quote={quote}
+      rooms={roomOptions.length > 1 ? { options: roomOptions, chosen: chosenRoom?.id ?? null, pick: setRoomId } : undefined}
+      extras={extras.length ? { list: extras, chosen: addOns, toggle: (id, on) => setAddOns((list) => (on ? [...list, id] : list.filter((x) => x !== id))) } : undefined}
+      onNext={() => requireVerified(() => setStep("pay"))}
+    />
+  );
 }
-
 
 /** The crew's faces (host first) and "you" at the end. */
 function Faces({ people, me }: { people: User[]; me?: User }) {
@@ -160,26 +182,46 @@ function Line({ label, sub, value, strong = false, muted = false }: { label: Rea
 }
 
 /** Step 1: faces, "Move in with …", your share large, the Crew House note, "How it adds up", today's deposit, "Move in". */
-function Intro({ stay, quote, onNext }: { stay: Stay; quote: Quote; onNext: () => void }) {
+type RoomOption = { id: string; label: string; tier: RoomTier; features: readonly string[]; total: number };
+type ExtrasChoice = { list: StayExtra[]; chosen: readonly string[]; toggle: (id: string, on: boolean) => void };
+
+/**
+ * Step 1 – the configurator (CLAUDE.md "Move-in-Konfigurator"): faces and "Move in with …", "Choose your room" (only with room tiers, one
+ * pick, the cheapest free room first), "Make it yours" (the House's optional extras, all off), "Included: …", then "Your share" counting
+ * along, "How it adds up", today's deposit, "Move in".
+ */
+function Intro({ stay, quote, rooms, extras, onNext }: { stay: Stay; quote: Quote; rooms?: { options: RoomOption[]; chosen: string | null; pick: (id: string) => void }; extras?: ExtrasChoice; onNext: () => void }) {
   const t = useTranslations("moveIn");
   const f = useFormat();
   const { people, names, me } = useCrew(stay);
   const host = people[0];
   const money = (n: number) => f.price(n, quote.currency);
   const pronoun = host?.gender === "woman" ? "she" : host?.gender === "man" ? "he" : "other";
+  const included = includedOfferOf(stay);
+  const shown = useAnimatedNumber(quote.total);
   return (
     <div className="flex flex-col gap-5" data-move-in="intro">
       <Faces people={people} me={me} />
       <p className="text-center text-body text-ink">{t("with", { names })}</p>
-      <div className="text-center">
+      {!quote.hosted && host && <p className="mx-auto w-fit rounded-full bg-(--fill) px-4 py-2 text-center text-small text-ink">{t("earnsNothing", { host: firstName(host), pronoun })}</p>}
+      {rooms && <ChooseRoom currency={quote.currency} {...rooms} />}
+      {extras && <MakeItYours currency={quote.currency} {...extras} />}
+      {included && (
+        <p data-move-in-included className="text-small text-muted">
+          {t("included", { what: `${included.emoji ? `${included.emoji} ` : ""}${included.text}` })}
+        </p>
+      )}
+      <div className="text-center" data-move-in-share>
         <p className="text-small text-muted">{t("yourShare")}</p>
         <p className="flex items-baseline justify-center gap-1.5">
-          <span className="text-display tabular-nums text-ink">{money(quote.total)}</span>
+          {/* Long amounts (IDR, KRW) one step smaller, so the number never wraps. */}
+          <span className={cn("tabular-nums text-ink", money(quote.total).length > 10 ? "text-h1" : "text-display")} aria-live="polite">
+            {money(shown)}
+          </span>
           <span className="text-body text-muted">{quote.estimated ? t("perStayEst") : t("perStay")}</span>
         </p>
       </div>
-      {!quote.hosted && host && <p className="mx-auto w-fit rounded-full bg-(--fill) px-4 py-2 text-center text-small text-ink">{t("earnsNothing", { host: firstName(host), pronoun })}</p>}
-      <AddsUp stay={stay} quote={quote} host={host} />
+      <AddsUp stay={stay} quote={quote} host={host} extras={extras ? extras.list.filter((x) => extras.chosen.includes(x.id)) : []} />
       <p className="text-center text-body text-ink">{quote.rest > 0 ? t("todayOnly", { amount: money(quote.deposit), date: f.day(quote.restOn) }) : t("todayAll", { amount: money(quote.deposit) })}</p>
       <Button variant="brand" className="w-full" onClick={onNext} data-move-in-next>
         {t("moveIn")}
@@ -189,8 +231,75 @@ function Intro({ stay, quote, onNext }: { stay: Stay; quote: Quote; onNext: () =
   );
 }
 
+/** "Choose your room": a capsule card per free room – name, price for you, what makes it different (Saver, own bath, balcony). One pick. */
+function ChooseRoom({ options, chosen, pick, currency }: { options: RoomOption[]; chosen: string | null; pick: (id: string) => void; currency: string }) {
+  const t = useTranslations("moveIn");
+  const tRooms = useTranslations("roomPrices");
+  const f = useFormat();
+  return (
+    <section aria-labelledby="move-in-room" data-move-in-rooms className="flex flex-col gap-2.5">
+      <h3 id="move-in-room" className="text-body font-semibold text-ink">
+        {t("chooseRoom")}
+      </h3>
+      <div role="radiogroup" aria-labelledby="move-in-room" className="grid grid-cols-2 gap-2">
+        {options.map((o) => {
+          const on = o.id === chosen;
+          const marks = [o.tier === "cozy" ? tRooms("saver") : null, ...o.features.map((x) => tRooms(`features.${x as "bath" | "balcony" | "ac"}`))].filter(Boolean);
+          return (
+            <button
+              key={o.id}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => pick(o.id)}
+              className={cn("press flex min-h-20 flex-col items-start gap-0.5 rounded-2xl px-4 py-3 text-left transition-colors duration-150", on ? "bg-ink text-inverse" : "bg-(--fill) text-ink hover:bg-ink/8")}
+            >
+              <span className="w-full truncate text-body font-semibold">{o.label}</span>
+              <span className={cn("text-small tabular-nums", on ? "text-inverse/80" : "text-muted")}>{f.price(o.total, currency)}</span>
+              {marks.length > 0 && <span className={cn("w-full truncate text-small", on ? "text-inverse/80" : "text-muted")}>{marks.join(" · ")}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** "Make it yours": the House's optional extras (at most 4) – emoji, name, "+ €x", a switch each; all off to start. */
+function MakeItYours({ list, chosen, toggle, currency }: ExtrasChoice & { currency: string }) {
+  const t = useTranslations("moveIn");
+  const f = useFormat();
+  return (
+    <section aria-labelledby="move-in-extras" data-move-in-extras className="flex flex-col gap-2">
+      <h3 id="move-in-extras" className="text-body font-semibold text-ink">
+        {t("makeItYours")}
+      </h3>
+      <ul className="flex flex-col gap-1.5">
+        {list.map((x) => {
+          const on = chosen.includes(x.id);
+          const label = `${x.text} · ${t("plus", { amount: f.price(x.price, currency) })}`;
+          return (
+            <li key={x.id} className="flex items-center justify-between gap-4 rounded-2xl bg-(--fill) px-4 py-2.5">
+              <span className="min-w-0">
+                <span className="block truncate text-body text-ink">
+                  {x.emoji ?? "✨"} {x.text}
+                </span>
+                {x.details && <span className="block truncate text-small text-muted">{x.details}</span>}
+              </span>
+              <span className="flex shrink-0 items-center gap-3">
+                <span className="text-small tabular-nums text-muted">{t("plus", { amount: f.price(x.price, currency) })}</span>
+                <Switch on={on} label={label} onChange={(next) => toggle(x.id, next)} />
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 /** "How it adds up ⌄": rent ÷ people, the host's offer (Hosted), Simpulo 10 %, the sum, never more than, deposit and rest. */
-function AddsUp({ stay, quote, host }: { stay: Stay; quote: Quote; host?: User }) {
+function AddsUp({ stay, quote, host, extras = [] }: { stay: Stay; quote: Quote; host?: User; /** The extras chosen – each its own line */ extras?: StayExtra[] }) {
   const t = useTranslations("moveIn");
   const tRooms = useTranslations("roomPrices");
   const f = useFormat();
@@ -203,12 +312,18 @@ function AddsUp({ stay, quote, host }: { stay: Stay; quote: Quote; host?: User }
         <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" />
       </summary>
       <div className="mt-3 flex flex-col gap-2.5">
-        {quote.room && !quote.room.estimate ? (
+        {quote.room ? (
           <Line label={tRooms("addsUpRoom", { room: quote.room.label, tier: tRooms(`tiers.${quote.room.tier as RoomTier}`), factor: quote.room.factor.toFixed(2) })} sub={tRooms("addsUpRoomText")} value={money(quote.share)} />
         ) : (
           <Line label={t("rent", { total: money(quote.rentTotal), people: quote.people })} value={money(quote.share)} />
         )}
-        {quote.hosted && quote.hostFee > 0 && <Line label={`${offer?.emoji ?? "✨"} ${t("hostOffer", { host: host ? firstName(host) : "", offer: offer?.text ?? t("offerFallback") })}`} sub={offer?.details} value={money(quote.hostFee)} />}
+        {/* The included offer (everyone pays it), then each chosen extra – unchosen ones never appear. */}
+        {offer?.included && quote.hostFee - extras.reduce((n, x) => n + x.price, 0) > 0 && (
+          <Line label={`${offer.emoji ?? "✨"} ${t("hostOffer", { host: host ? firstName(host) : "", offer: offer.text })}`} sub={offer.details} value={money(quote.hostFee - extras.reduce((n, x) => n + x.price, 0))} />
+        )}
+        {extras.map((x) => (
+          <Line key={x.id} label={`${x.emoji ?? "✨"} ${x.text}`} value={money(x.price)} />
+        ))}
         <Line label={t("simpulo", { percent: FEE_MODEL.serviceFeePercent })} value={money(quote.fee)} />
         <span aria-hidden className="h-px bg-ink/8" />
         <Line strong label={quote.estimated ? t("sumEst") : t("sum")} value={money(quote.total)} />
@@ -277,7 +392,7 @@ function RestFlow({ money, payment, step, setStep }: { money: HouseMoney; paymen
   const paid = b.rent + b.hostFee + b.fees;
   const final = paid + owed.total;
   const cap = capFor(plan, member);
-  const max = cap + plan.hostFeePerPerson + feeOf(plan, cap);
+  const max = cap + hostFeeFor(plan, member) + feeOf(plan, cap);
   const amount = (n: number) => f.price(n, plan.currency);
   if (step === "pay")
     return (

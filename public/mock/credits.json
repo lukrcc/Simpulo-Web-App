@@ -4726,5 +4726,239 @@
     "user": "Matthias_Groeneveld",
     "query": "madeira",
     "matched": "madeira"
+  },
+  {
+    "file": "/mock/homes/villa-1.webp",
+    "source": "pixabay",
+    "pixabayId": 3804129,
+    "pageURL": "https://pixabay.com/photos/interior-villa-living-room-luxury-3804129/",
+    "user": "tpavati",
+    "query": "villa pool tropical",
+    "matched": "villa"
+  },
+  {
+    "file": "/mock/homes/villa-2.webp",
+    "source": "pixabay",
+    "pixabayId": 2446876,
+    "pageURL": "https://pixabay.com/photos/sunbeds-pool-swim-relax-luxury-2446876/",
+    "user": "Engin_Akyurt",
+    "query": "house swimming pool garden",
+    "matched": "house swimming pool"
+  },
+  {
+    "file": "/mock/homes/villa-4.webp",
+    "source": "pixabay",
+    "pixabayId": 3804175,
+    "pageURL": "https://pixabay.com/photos/villa-resort-vacation-travels-3804175/",
+    "user": "tpavati",
+    "query": "tropical villa pool",
+    "matched": "tropical villa"
+  },
+  {
+    "file": "/mock/homes/villa-5.webp",
+    "source": "pixabay",
+    "pixabayId": 3804121,
+    "pageURL": "https://pixabay.com/photos/interior-villa-living-room-luxury-3804121/",
+    "user": "tpavati",
+    "query": "luxury villa pool",
+    "matched": "luxury villa"
+  },
+  {
+    "file": "/mock/homes/villa-8.webp",
+    "source": "pixabay",
+    "pixabayId": 4792356,
+    "pageURL": "https://pixabay.com/photos/santorini-greece-island-4792356/",
+    "user": "morviduk",
+    "query": "villa terrace pool",
+    "matched": "villa terrace pool"
+  },
+  {
+    "file": "/mock/homes/kitchen-1.webp",
+    "source": "pixabay",
+    "pixabayId": 2174577,
+    "pageURL": "https://pixabay.com/photos/kitchen-counter-stove-oven-2174577/",
+    "user": "ErikaWittlieb",
+    "query": "modern kitchen interior",
+    "matched": "modern kitchen interior"
+  },
+  {
+    "file": "/mock/homes/kitchen-2.webp",
+    "source": "pixabay",
+    "pixabayId": 744300,
+    "pageURL": "https://pixabay.com/photos/old-wood-stove-wood-stove-pioneer-744300/",
+    "user": "alluregraphicdesign",
+    "query": "kitchen interior wood",
+    "matched": "kitchen interior wood"
+  },
+  {
+    "file": "/mock/homes/kitchen-4.webp",
+    "source": "pixabay",
+    "pixabayId": 2490416,
+    "pageURL": "https://pixabay.com/photos/food-modern-kitchen-nordic-cuisine-2490416/",
+    "user": "Ridoe",
+    "query": "open plan kitchen",
+    "matched": "open plan kitchen"
+  },
+  {
+    "file": "/mock/homes/kitchen-5.webp",
+    "source": "pixabay",
+    "pixabayId": 7121425,
+    "pageURL": "https://pixabay.com/photos/living-room-sitting-room-7121425/",
+    "user": "Javaistan",
+    "query": "scandinavian kitchen",
+    "matched": "scandinavian"
+  },
+  {
+    "file": "/mock/homes/kitchen-7.webp",
+    "source": "pixabay",
+    "pixabayId": 8539771,
+    "pageURL": "https://pixabay.com/photos/couch-rusty-floor-loft-window-8539771/",
+    "user": "Mylene2401",
+    "query": "loft kitchen",
+    "matched": "loft"
+  },
+  {
+    "file": "/mock/homes/desk-1.webp",
+    "source": "pixabay",
+    "pixabayId": 409653,
+    "pageURL": "https://pixabay.com/photos/interior-windows-desk-rooms-home-409653/",
+    "user": "yyilmaz",
+    "query": "desk window view",
+    "matched": "desk window"
+  },
+  {
+    "file": "/mock/homes/desk-2.webp",
+    "source": "pixabay",
+    "pixabayId": 7444398,
+    "pageURL": "https://pixabay.com/photos/house-home-office-interior-design-7444398/",
+    "user": "mrohit19122013",
+    "query": "home office interior",
+    "matched": "home office interior"
+  },
+  {
+    "file": "/mock/homes/desk-3.webp",
+    "source": "pixabay",
+    "pixabayId": 2604260,
+    "pageURL": "https://pixabay.com/photos/wall-light-bulb-work-desk-table-2604260/",
+    "user": "StockSnap",
+    "query": "laptop desk window",
+    "matched": "laptop desk"
+  },
+  {
+    "file": "/mock/homes/desk-4.webp",
+    "source": "pixabay",
+    "pixabayId": 4837230,
+    "pageURL": "https://pixabay.com/photos/furniture-interior-corporate-4837230/",
+    "user": "Photosbychalo",
+    "query": "workspace interior window",
+    "matched": "workspace interior"
+  },
+  {
+    "file": "/mock/homes/desk-5.webp",
+    "source": "pixabay",
+    "pixabayId": 791184,
+    "pageURL": "https://pixabay.com/photos/working-place-desk-work-laptop-791184/",
+    "user": "kaboompics",
+    "query": "desk interior plants",
+    "matched": "desk interior"
+  },
+  {
+    "file": "/mock/homes/desk-8.webp",
+    "source": "pixabay",
+    "pixabayId": 8236497,
+    "pageURL": "https://pixabay.com/photos/laptop-business-office-desk-job-8236497/",
+    "user": "u_forabl72pp",
+    "query": "work desk interior",
+    "matched": "work desk"
+  },
+  {
+    "file": "/mock/homes/table-1.webp",
+    "source": "pixabay",
+    "pixabayId": 2485946,
+    "pageURL": "https://pixabay.com/photos/dining-room-table-chairs-windows-2485946/",
+    "user": "ErikaWittlieb",
+    "query": "dining table interior",
+    "matched": "dining table interior"
+  },
+  {
+    "file": "/mock/homes/table-2.webp",
+    "source": "pixabay",
+    "pixabayId": 1872888,
+    "pageURL": "https://pixabay.com/photos/cafe-restaurant-chairs-tables-1872888/",
+    "user": "3888952",
+    "query": "outdoor dining table",
+    "matched": "outdoor dining table"
+  },
+  {
+    "file": "/mock/homes/table-3.webp",
+    "source": "pixabay",
+    "pixabayId": 3804146,
+    "pageURL": "https://pixabay.com/photos/interior-villa-living-room-luxury-3804146/",
+    "user": "tpavati",
+    "query": "dining room interior",
+    "matched": "dining room interior"
+  },
+  {
+    "file": "/mock/homes/table-6.webp",
+    "source": "pixabay",
+    "pixabayId": 8949009,
+    "pageURL": "https://pixabay.com/photos/wine-wedding-party-vinery-8949009/",
+    "user": "Max_Dormann",
+    "query": "dinner party friends",
+    "matched": "dinner party"
+  },
+  {
+    "file": "/mock/homes/table-7.webp",
+    "source": "pixabay",
+    "pixabayId": 7706053,
+    "pageURL": "https://pixabay.com/photos/terrace-people-tourists-restaurant-7706053/",
+    "user": "Surprising_Media",
+    "query": "terrace dining table",
+    "matched": "terrace dining table"
+  },
+  {
+    "file": "/mock/homes/rooftop-1.webp",
+    "source": "pixabay",
+    "pixabayId": 6922425,
+    "pageURL": "https://pixabay.com/photos/rooftop-cafe-evening-6922425/",
+    "user": "drakcode",
+    "query": "rooftop terrace",
+    "matched": "rooftop"
+  },
+  {
+    "file": "/mock/homes/rooftop-2.webp",
+    "source": "pixabay",
+    "pixabayId": 330473,
+    "pageURL": "https://pixabay.com/photos/rooftop-restaurant-florence-rooftop-330473/",
+    "user": "Michelle-Maria",
+    "query": "rooftop terrace furniture",
+    "matched": "rooftop terrace"
+  },
+  {
+    "file": "/mock/homes/rooftop-6.webp",
+    "source": "pixabay",
+    "pixabayId": 246909,
+    "pageURL": "https://pixabay.com/photos/mallorca-spain-europe-terrace-246909/",
+    "user": "projectmgmt",
+    "query": "terrace furniture",
+    "matched": "terrace furniture"
+  },
+  {
+    "file": "/mock/homes/rooftop-7.webp",
+    "source": "pixabay",
+    "pixabayId": 734809,
+    "pageURL": "https://pixabay.com/photos/view-city-view-terrace-734809/",
+    "user": "uroburos",
+    "query": "rooftop chairs",
+    "matched": "rooftop chairs"
+  },
+  {
+    "file": "/mock/homes/rooftop-8.webp",
+    "source": "pixabay",
+    "pixabayId": 7853377,
+    "pageURL": "https://pixabay.com/photos/darling-terrace-buildings-people-7853377/",
+    "user": "imperioame",
+    "query": "terrace lounge chairs",
+    "matched": "terrace"
   }
 ]

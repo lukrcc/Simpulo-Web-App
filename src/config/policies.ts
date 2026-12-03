@@ -218,6 +218,10 @@ export const PARALLEL_POLICY = {
  */
 export const DIRECT_MESSAGE_POLICY = {
   archiveAfterDays: 30,
+  /** New message requests to strangers a day (CLAUDE.md "Direktnachrichten") */
+  requestsPerDay: 5,
+  /** Photos in House chats are scaled down to this longest edge (px) */
+  photoMaxEdge: 1600,
 } as const;
 
 /**
@@ -335,3 +339,9 @@ export const VALUE_CHECK = {
  * a night (Day House, Nearby, City Circle are parked). Open a House, editing and the store check it (create/model.ts, lib/store.tsx).
  */
 export const STAY_POLICY = { minNights: 1 } as const;
+
+/**
+ * Lived with (CLAUDE.md "Profile luftiger"): comes by itself after at least this many days together in the same House (overlapping stays in
+ * it) – no confirmation. On moving out only the host gets the Simpulo card "Who lived here?" (everyone ticked, untick to leave someone out).
+ */
+export const LIVED_WITH_MIN_DAYS = 7;

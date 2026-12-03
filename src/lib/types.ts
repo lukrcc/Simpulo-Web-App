@@ -48,6 +48,8 @@ export type {
   SystemEventKey,
   RequestStatus as JoinRequestStatus,
   Stay,
+  StayExtra,
+  Living,
   StayClaim,
   StayStatus,
   Thread,
@@ -87,7 +89,7 @@ export type NewStayInput = Pick<
   | "interests"
   | "houseRules"
   | "hostNote"
-> & Partial<Pick<Stay, "waitlistMax" | "friendSpotsMax" | "verifiedGuestsOnly" | "accommodationPhoto" | "currency" | "customVibe" | "hostFeePerPerson" | "accommodationVote" | "datesVote" | "datesOpen" | "languages" | "photos" | "totalPrice" | "who" | "audience" | "ageRange" | "accommodationType" | "space" | "depth" | "placeId" | "houseType" | "offer" | "lifestyle" | "tags" | "livingForm" | "photoInfo" | "listing" | "linkPreview" | "roomPlan" | "listingRef">>;
+> & Partial<Pick<Stay, "waitlistMax" | "friendSpotsMax" | "verifiedGuestsOnly" | "accommodationPhoto" | "currency" | "customVibe" | "hostFeePerPerson" | "accommodationVote" | "datesVote" | "datesOpen" | "languages" | "photos" | "totalPrice" | "who" | "audience" | "ageRange" | "accommodationType" | "space" | "depth" | "placeId" | "houseType" | "offer" | "extras" | "lifestyle" | "tags" | "livingForm" | "photoInfo" | "listing" | "linkPreview" | "roomPlan" | "listingRef">>;
 
 /**
  * "Host from your place": a place the host lives in and saved (Your houses › Your places). Each House opened from it is a "window" in

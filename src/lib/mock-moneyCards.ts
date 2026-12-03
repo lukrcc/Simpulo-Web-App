@@ -19,10 +19,12 @@ export function withMoneyCards(threads: Thread[], stays: readonly Stay[]): Threa
     const guests = thread.participantIds.filter((id) => id !== stay.hostId);
     if (guests.length === 0) return thread;
     // Three states by the House: everyone paid · about half · nobody yet.
-    const state = n % 3;
+    // A rent whose deadline has passed is paid by everyone (an open rent is a near deadline, not an old one – CLAUDE.md "Your houses: Coming up").
+    const start = Date.parse(`${stay.startDate}T12:00:00Z`);
+    const deadline = start - 7 * 86_400_000;
+    const state = deadline < Date.now() ? 0 : n % 3;
     const paidIds = state === 0 ? guests : state === 1 ? guests.filter((_, i) => i % 2 === 0) : [];
     const share = Math.round((stay.pricePerPerson ?? stay.budgetPerPerson?.min ?? 500) / 10) * 10;
-    const start = Date.parse(`${stay.startDate}T12:00:00Z`);
     const sentAt = new Date(start - 10 * 86_400_000).toISOString();
     const rent: Message = {
       id: `rent-${stay.id}`,
@@ -30,7 +32,7 @@ export function withMoneyCards(threads: Thread[], stays: readonly Stay[]): Threa
       senderId: "system",
       text: "",
       createdAt: sentAt,
-      card: { kind: "payment", amountPerPerson: share, currency: stay.currency, deadline: new Date(start - 7 * 86_400_000).toISOString(), month: stay.startDate.slice(0, 7), paidIds },
+      card: { kind: "payment", amountPerPerson: share, currency: stay.currency, deadline: new Date(deadline).toISOString(), month: stay.startDate.slice(0, 7), paidIds },
     };
     const payer = thread.participantIds[n % thread.participantIds.length];
     // 60–180 € in the House's own currency, rounded to two significant steps.
@@ -52,11 +54,14 @@ export function withMoneyCards(threads: Thread[], stays: readonly Stay[]): Threa
         currency: stay.currency,
         paidBy: payer,
         split: thread.participantIds.map((userId) => ({ userId, amount: each })),
-        settled: state === 0 ? thread.participantIds : thread.participantIds.filter((_, i) => i % 3 === 1),
+        // Older than ten days: everyone has paid it back.
+        settled: state === 0 || start - 2 * 86_400_000 < Date.now() - 10 * 86_400_000 ? thread.participantIds : thread.participantIds.filter((_, i) => i % 3 === 1),
       },
     };
     // In time order among the chat's messages.
-    const messages = [...thread.messages, ...(hasRent ? [] : [rent]), ...(hasCost ? [] : [cost])].toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
+    // A shared cost only once it happened (two days before the start) – never one dated in the future.
+    const costHappened = Date.parse(cost.createdAt) <= Date.now();
+    const messages = [...thread.messages, ...(hasRent ? [] : [rent]), ...(hasCost || !costHappened ? [] : [cost])].toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
     return { ...thread, messages };
   });
 }

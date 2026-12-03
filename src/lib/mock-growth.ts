@@ -299,7 +299,6 @@ const NO_RESULTS: readonly (readonly [string, number, readonly string[]])[] = [
  * publishes a House – demo values, so Admin › Analyse › Einstiege has something to compare.
  */
 const ENTRY_RATES: readonly [OpenEntry, number, number][] = [
-  ["explore", 40, 0.06],
   ["emptySearch", 22, 0.12],
   ["fullHouse", 14, 0.18],
   ["declined", 9, 0.14],

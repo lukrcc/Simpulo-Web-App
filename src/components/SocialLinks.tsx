@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Check } from "lucide-react";
 import type { MouseEvent } from "react";
 import { BrandApp, BrandMark, SOCIAL_ICONS } from "@/components/ui/socialIcons";
 import { MAX_SOCIAL_LINKS, platformOfLink, socialHandle, socialUrl } from "@/lib/socialLinks";
@@ -115,6 +115,7 @@ export function SocialLinks({
               <Icon className="size-4 shrink-0" color="currentColor" />
             )}
             {full && <span className="truncate text-nav">{shortHandle(socialHandle(link))}</span>}
+            {full && link.connected && <Check aria-hidden data-connected className="size-3.5 shrink-0" strokeWidth={2.5} />}
           </>
         );
         const key = `${link.platform}-${link.value}`;

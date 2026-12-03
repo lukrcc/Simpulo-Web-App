@@ -2,9 +2,11 @@
 // the same Houses every time. Lives in the data layer: a real backend simply returns what exists, and the UI reacts to the
 // counts, never to the state's name. Theme shelves: lower their thresholds in src/config/explore.ts to see them.
 import { withMockListing } from "./mock-listings";
+import { mockKindOf } from "./mock-foundation";
 import type { AppData } from "./data/adapter";
 import type { PlatformPhase } from "./types";
-import { joinRequests, stays as mockStays, threads, users as mockUsers, type JoinRequest, type Stay } from "./mock";
+import { joinRequests, stays as mockStays, threads, users as mockUsers, type Currency, type JoinRequest, type Stay, type StayExtra } from "./mock";
+import { convert } from "./currency";
 import { mockAccommodationType } from "./mock-accommodation";
 import { mockDepth } from "./mock-depth";
 import { mockUserAudience } from "./mock-audiences";
@@ -35,6 +37,32 @@ const OFFER_OF_VIBE: Partial<Record<Stay["vibe"], string>> = {
   adventure: "guided trips on weekends",
   culture: "local tours and cooking classes",
 };
+/**
+ * Two fixed examples (CLAUDE.md "I offer something – Alltag und Wahl"): everyday offers next to the programmes – Coaching included for
+ * everyone in Fitness House Canggu, "Cooking & groceries for the crew" as an optional extra in Creator House Uluwatu.
+ */
+/**
+ * Optional extras next to the included coaching (CLAUDE.md "Move-in-Konfigurator") – Fitness House Canggu shows the whole configurator:
+ * rooms by tier, two extras to add, "Included: Coaching". Prices per person in EUR, turned into the House's currency.
+ */
+const EXTRAS_OF_ID: Record<string, StayExtra[]> = {
+  s1: [
+    { id: "laundry", text: "Laundry", emoji: "🧺", details: "Washed and folded twice a week", price: 40 },
+    { id: "scooters", text: "Scooters & trips", emoji: "🛵", details: "A scooter for the month, one island trip", price: 120 },
+  ],
+};
+/** EUR into the House's currency, rounded to two significant digits. */
+function localPrice(eur: number, currency: string): number {
+  const v = convert(eur, "EUR", currency as Currency);
+  const step = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1);
+  return Math.round(v / step) * step;
+}
+
+const OFFER_OF_ID: Record<string, NonNullable<Stay["offer"]>> = {
+  s1: { text: "Coaching", included: true, emoji: "💪", details: "Strength coaching three mornings a week" },
+  s2: { text: "Cooking & groceries for the crew", included: false, emoji: "🍳", details: "Groceries bought and dinner cooked five nights a week" },
+};
+
 /** The offer's emoji and one line "What's included" (CLAUDE.md "Move-in-Blatt"), from its words – mock text, the host's own words. */
 function offerExtras(text: string): { emoji: string; details: string } {
   const t = text.toLowerCase();
@@ -72,15 +100,17 @@ const stays: Stay[] = mockStays
     ...s,
     accommodationType: s.accommodationType ?? mockAccommodationType(s.id),
     // A few more pro hosts: a host fee of about 15 % of the share (admin's host mix; mock-admin.ts mockRunsAsPro).
-    ...(!s.hostFeePerPerson && mockRunsAsPro(s.hostId) ? { hostFeePerPerson: Math.max(10, Math.round(((s.pricePerPerson ?? s.budgetPerPerson?.min ?? 400) * 0.15) / 10) * 10) } : {}),
+    // Only the special tenth is hosted (CLAUDE.md "Mock-Houses am Fundament"): the foundation and light themes stay Crew Houses.
+    ...(!s.hostFeePerPerson && mockRunsAsPro(s.hostId) && mockKindOf(s.id) === "hosted" ? { hostFeePerPerson: Math.max(10, Math.round(((s.pricePerPerson ?? s.budgetPerPerson?.min ?? 400) * 0.15) / 10) * 10) } : {}),
   }))
   // The social depth (mock-depth.ts) – after the host fees, which lean Deep.
   .map((s) => ({ ...s, depth: s.depth ?? mockDepth(s) }))
   // The House model (CLAUDE.md "House-Modell für Nutzer"): a House with a host fee says what its host offers; tags from its theme.
   .map((s) => ({
     ...s,
-    ...(s.hostFeePerPerson && !s.offer ? { offer: { text: OFFER_OF_VIBE[s.vibe] ?? "a daily programme", included: false, ...offerExtras(OFFER_OF_VIBE[s.vibe] ?? "") } } : {}),
-    tags: s.tags ?? TAGS_OF_VIBE[s.vibe]?.slice(0, 2),
+    ...(EXTRAS_OF_ID[s.id] && !s.extras ? { extras: EXTRAS_OF_ID[s.id].map((x) => ({ ...x, price: localPrice(x.price, s.currency) })) } : {}),
+    ...(s.hostFeePerPerson && !s.offer ? { offer: OFFER_OF_ID[s.id] ?? { text: OFFER_OF_VIBE[s.vibe] ?? "a daily programme", included: true, ...offerExtras(OFFER_OF_VIBE[s.vibe] ?? "") } } : {}),
+    tags: s.tags ?? TAGS_OF_VIBE[s.vibe]?.slice(0, 1),
   }));
 
 const published = stays.filter((s) => s.status === "published");

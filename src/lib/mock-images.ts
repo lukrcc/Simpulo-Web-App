@@ -6,6 +6,19 @@ export const userFacePath = (userId: string) => `/mock/users/${userId}/face.webp
 /** Further photos of a person (n ≥ 2; 1 is the face): the lifestyle shots of the extra hosts. */
 export const userPhotoPath = (userId: string, n: number) => `/mock/users/${userId}/${n}.webp`;
 export const houseThemePath = (stayId: string, n: number) => `/mock/houses/${stayId}/${n}.webp`;
+/** The foundation Houses' home photos (CLAUDE.md "Mock-Houses am Fundament"): the house itself – villa with pool, shared kitchen, desk with a
+ * view, people at the table, roof terrace –, a shared pool by kind (lib/mock-foundation.ts picks one per House). */
+export const homePhotoPath = (kind: HomePhotoKind, n: number) => `/mock/homes/${kind}-${n}.webp`;
+export type HomePhotoKind = "villa" | "kitchen" | "desk" | "table" | "rooftop";
+export const HOME_PHOTO_QUERIES: Record<HomePhotoKind, string[]> = {
+  villa: ["villa pool tropical", "house swimming pool garden", "villa swimming pool garden", "tropical villa pool", "luxury villa pool", "bali villa", "tropical house pool", "villa terrace pool"],
+  kitchen: ["modern kitchen interior", "kitchen interior wood", "kitchen dining room interior", "open plan kitchen", "scandinavian kitchen", "kitchen interior plants", "loft kitchen", "kitchen interior bright"],
+  desk: ["desk window view", "home office interior", "laptop desk window", "workspace interior window", "desk interior plants", "home office desk plants", "study room interior", "work desk interior"],
+  table: ["dining table interior", "outdoor dining table", "dining room interior", "garden dinner table", "friends dinner outdoor", "dinner party friends", "terrace dining table", "long dinner table outdoor"],
+  rooftop: ["rooftop terrace", "rooftop terrace furniture", "rooftop lounge", "rooftop garden", "balcony furniture view", "terrace furniture", "rooftop chairs", "terrace lounge chairs"],
+};
+/** The home photos that fit, checked by eye (the others were off-topic and are gone) – the only ones used and fetched. */
+export const GOOD_HOME_PHOTOS: Record<HomePhotoKind, number[]> = { villa: [1, 2, 4, 5, 8], kitchen: [1, 2, 4, 5, 7], desk: [1, 2, 3, 4, 5, 8], table: [1, 2, 3, 6, 7], rooftop: [1, 2, 6, 7, 8] };
 export const placeCoverPath = (placeName: string) => `/mock/places/${placeName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.webp`;
 
 /** One landscape photo per destination in the demand mock ("Where do you want to go next?"), by place name. Canggu has too few photos of its own: Bali's rice fields. */

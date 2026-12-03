@@ -88,7 +88,18 @@ function InboxContent() {
 
   const rows: ThreadRow[] = mine.flatMap((thread): ThreadRow[] => {
     const stay = store.stays.find((s) => s.id === thread.houseId);
-    if (!stay) return [];
+    // A direct chat between two people, about no House (CLAUDE.md "Direktnachrichten"): the person, "Lived with" or "Friend" under the name.
+    if (!stay) {
+      if (thread.type !== "direct") return [];
+      const person = findUser(store, thread.participantIds.find((id) => id !== me) ?? "");
+      if (!person || isBlocked(store, person.id)) return [];
+      const req = messageRequestOf(store, thread);
+      if (req?.state === "declined" && req.toId === me) return [];
+      const friend = Boolean(me && findUser(store, me)?.friendIds?.includes(person.id));
+      const last = thread.messages.at(-1)?.createdAt;
+      const quiet = last !== undefined && now - Date.parse(last) > DIRECT_MESSAGE_POLICY.archiveAfterDays * DAY_MS;
+      return [{ thread, title: person.name.split(" ")[0], subtitle: req ? t("messageRequest") : friend ? t("friend") : t("livedWithLine"), avatar: person, past: quiet }];
+    }
     const over = stay.endDate !== "" && stay.endDate < today;
     const cover = housePhotos(stay, findUser(store, stay.hostId))[0];
     if (thread.type === "house") {

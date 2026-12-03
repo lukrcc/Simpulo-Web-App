@@ -7,19 +7,21 @@ import { againHref } from "@/components/create/model";
 import Link from "next/link";
 import { withEntry } from "@/config/open-house-entries";
 import { useTranslations } from "next-intl";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { buttonStyles } from "@/components/ui/ActionButton";
 import { ARC_STEPS } from "@/config/arc";
 import { track } from "@/lib/analytics";
 import { agreementOf, arcStateOf, crewDoneCount } from "@/lib/arc";
-import { useStore } from "@/lib/store";
+import { getCrew, useStore } from "@/lib/store";
+import { KNOWN_FOR, KNOWN_FOR_PER_PERSON, type KnownForTag } from "@/config/living";
+import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import type { Stay } from "@/lib/types";
 import { AgreementPanel, ArrivedPanel, FirstNightPanel } from "@/components/stay/ArcArrival";
 import { DayMomentPanel, PeakPanel } from "@/components/stay/ArcMiddle";
 import { ChosenLink, ClosingPanel, useChosenTitle } from "@/components/stay/ArcGoodbye";
 import { AlbumAsk, AlbumReady } from "@/components/stay/Album";
 import { DoItAgainPanel } from "@/components/stay/ArcAfterwards";
-import { cn } from "@/lib/utils";
+import { cn, firstName } from "@/lib/utils";
 
 /** Cards already counted as seen in this page load (memory only). */
 const seenCards = new Set<string>();
@@ -63,6 +65,10 @@ export function ArcChatCard({ stay, stepId, at, now }: { stay: Stay; stepId: str
       <ChosenLink />
     ) : stepId === "albumReady" ? (
       <AlbumReady stay={stay} />
+    ) : stepId === "whoLived" ? (
+      <WhoLivedPanel stay={stay} done={state === "done"} />
+    ) : stepId === "nod" ? (
+      <NodPanel stay={stay} done={state === "done"} />
     ) : stepId === "doItAgain" ? (
       <DoItAgainPanel stay={stay} compact />
     ) : stepId === "nextHouse" ? (
@@ -140,6 +146,89 @@ export function ArcChatCard({ stay, stepId, at, now }: { stay: Stay; stepId: str
           <AlbumAsk stay={stay} />
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * "Who lived here?" (CLAUDE.md "Profile luftiger"): only the host, on moving out – the crew with everyone ticked; untick who wasn't really
+ * there. "Save": Lived with comes by itself for everyone ticked (and at least LIVED_WITH_MIN_DAYS together), never for the unticked.
+ */
+function WhoLivedPanel({ stay, done }: { stay: Stay; done: boolean }) {
+  const t = useTranslations("house.arc.whoLived");
+  const store = useStore();
+  const me = store.currentUserId;
+  const crew = getCrew(store, stay).filter((u) => u.id !== me);
+  const [left, setLeft] = useState<string[]>(stay.notLivedHere ?? []);
+  if (done) return <p className="text-small font-semibold text-ink">{t("saved")}</p>;
+  return (
+    <div data-who-lived className="flex flex-col gap-1 text-left">
+      {crew.map((u) => {
+        const on = !left.includes(u.id);
+        return (
+          <label key={u.id} className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-(--fill)">
+            <input type="checkbox" checked={on} onChange={() => setLeft((l) => (on ? [...l, u.id] : l.filter((x) => x !== u.id)))} className="size-4 accent-(--text)" />
+            <PersonPhoto src={u.photos[0]} alt="" size={28} className="size-7" />
+            <span className="text-body text-ink">{firstName(u)}</span>
+          </label>
+        );
+      })}
+      <button type="button" onClick={() => store.setWhoLived(stay.id, left)} className={cn(buttonStyles("primary", "sm"), "mt-2 self-center")}>
+        {t("save")}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * "Give your crew a nod" (CLAUDE.md "Profil: Wie ist es, mit dieser Person zu wohnen?"): each housemate with up to two positive labels to
+ * tap – nothing negative, nothing required; "Send" adds them to their Known for. Once sent, a thank-you line.
+ */
+function NodPanel({ stay, done }: { stay: Stay; done: boolean }) {
+  const tk = useTranslations("profile.knownFor");
+  const store = useStore();
+  const me = store.currentUserId;
+  const crew = getCrew(store, stay).filter((u) => u.id !== me);
+  const [picked, setPicked] = useState<Record<string, KnownForTag[]>>({});
+  if (done) return <p className="text-small font-semibold text-ink">{tk("nodSent")}</p>;
+  const toggle = (id: string, tag: KnownForTag) =>
+    setPicked((p) => {
+      const now = p[id] ?? [];
+      const next = now.includes(tag) ? now.filter((x) => x !== tag) : now.length < KNOWN_FOR_PER_PERSON ? [...now, tag] : now;
+      return { ...p, [id]: next };
+    });
+  const any = Object.values(picked).some((x) => x.length > 0);
+  return (
+    <div data-nod-panel className="flex flex-col gap-3 text-left">
+      {crew.map((u) => (
+        <div key={u.id} className="flex flex-col gap-1.5">
+          <p className="flex items-center gap-2 text-small font-semibold text-ink">
+            <PersonPhoto src={u.photos[0]} alt="" size={24} className="size-6" />
+            {firstName(u)}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {KNOWN_FOR.map((tag) => {
+              const on = (picked[u.id] ?? []).includes(tag);
+              const full = !on && (picked[u.id]?.length ?? 0) >= KNOWN_FOR_PER_PERSON;
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={full}
+                  onClick={() => toggle(u.id, tag)}
+                  className={cn("press rounded-full px-3 py-1 text-small transition-colors duration-150 disabled:opacity-40", on ? "bg-ink text-inverse" : "bg-(--fill) text-ink hover:bg-ink/8")}
+                >
+                  {tk(`tags.${tag}`)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      <button type="button" disabled={!any} onClick={() => store.giveNods(stay.id, picked)} className={cn(buttonStyles("primary", "sm"), "self-center")}>
+        {tk("nodSave")}
+      </button>
     </div>
   );
 }

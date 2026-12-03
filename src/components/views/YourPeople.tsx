@@ -16,7 +16,6 @@ import { Img } from "@/components/ui/Img";
 import { MoreMenu, type MoreMenuItem } from "@/components/ui/MoreMenu";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { CapsuleGroup } from "@/components/ui/CapsuleGroup";
-import { ConfirmRow } from "@/components/people/ConfirmLivedWith";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { useToast } from "@/components/ui/Toast";
 import { useFormat } from "@/i18n/format";
@@ -204,7 +203,6 @@ function PeopleContent() {
         </label>
       </div>
       {/* Housemates waiting for your confirmation – one white line on top, no window (CLAUDE.md "Netzwerk – Navigation vereinfacht"). */}
-      <ConfirmRow className="mt-6" />
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label={t("tabsLabel")} className="tab-scroll flex gap-2">
           {TABS.map((value) => (

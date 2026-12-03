@@ -120,14 +120,14 @@ export function CrewChatMenu({ stay, threadId, extraItems = [], top }: { stay: S
  * A question (1:1 thread): the person's avatar, their first name and muted "about {shortName}" (a link to the House – every direct chat has
  * one); right "…" (Report, Block). The host also gets "View request" when this person asked to join.
  */
-export function DirectHeader({ stay, other, embedded }: { stay: Stay; other?: User; embedded: boolean; threadId: string }) {
+export function DirectHeader({ stay, other, embedded }: { /** Unset: a chat between two people, about no House (CLAUDE.md "Direktnachrichten") */ stay?: Stay; other?: User; embedded: boolean; threadId: string }) {
   const t = useTranslations("messages.thread");
   const { dark } = useChatMenu();
   const router = useRouter();
   const store = useStore();
-  const hosting = stay.hostId === store.currentUserId;
-  const request = hosting && other ? store.joinRequests.find((r) => r.stayId === stay.id && r.userId === other.id) : undefined;
-  const cover = housePhotos(stay, findUser(store, stay.hostId))[0];
+  const hosting = Boolean(stay && stay.hostId === store.currentUserId);
+  const request = stay && hosting && other ? store.joinRequests.find((r) => r.stayId === stay.id && r.userId === other.id) : undefined;
+  const cover = stay ? housePhotos(stay, findUser(store, stay.hostId))[0] : undefined;
   return (
     <header className={headerClass(embedded)}>
       <BackToInbox embedded={embedded} />
@@ -151,11 +151,13 @@ export function DirectHeader({ stay, other, embedded }: { stay: Stay; other?: Us
         ) : (
           <p className="truncate text-body font-semibold leading-5">{t("unknown")}</p>
         )}
-        <Link href={`/h/${stay.id}`} className="block truncate text-small text-muted hover:underline">
-          {t("aboutShort", { name: shortNameOf(stay) })}
-        </Link>
+        {stay && (
+          <Link href={`/h/${stay.id}`} className="block truncate text-small text-muted hover:underline">
+            {t("aboutShort", { name: shortNameOf(stay) })}
+          </Link>
+        )}
       </div>
-      {request && (
+      {request && stay && (
         <Button variant="secondary" size="sm" href={`/h/${stay.id}?tab=manage&focus=requests`}>
           {t("viewRequest")}
         </Button>

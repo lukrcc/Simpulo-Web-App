@@ -6,6 +6,7 @@
 //   · one "Pick one" while two acceptances overlap (lib/overlap) · "Fill N spots" for each of your Houses starting soon and under half full
 //   · "Set up payouts" while a host has no payout account (or Stripe needs a step) · "Verify your ID" for guests who don't host
 //   · "Finish your profile" while the bio is empty or there are fewer than two photos.
+import { livingOf } from "@/config/living";
 import { readDraft } from "@/components/create/model";
 import { canPay, usePlatformPhase } from "@/config/platform";
 import { earningsFor } from "@/lib/earnings";
@@ -71,7 +72,8 @@ export function useNeedsYou(now: string | null, localDraft?: boolean): NeedsYouT
   const past = store.stays.filter((s) => !s.isExample && over(s) && s.hostId === me);
   const hasHosted = hosting.length > 0 || drafts.length > 0 || ownDraft || earningsFor(store, me, today).any || past.length > 0;
   const payoutSetup = payOk && hasHosted && (payout.status === "none" || payout.status === "action_required");
-  const profileSetup = meUser !== undefined && (!meUser.bio.trim() || meUser.photos.length < 2);
+  // Set up (CLAUDE.md "Your houses als Verwaltungsseite"): no photo yet, or "How you live" unanswered – Your houses lists each on its own.
+  const profileSetup = meUser !== undefined && (meUser.photos.length === 0 || !Object.values(livingOf(meUser)).some(Boolean));
   const overlaps = acceptedOverlaps(store);
   return [
     ...[...hosting, ...joined].flatMap((stay): NeedsYouTask[] => {
@@ -84,7 +86,8 @@ export function useNeedsYou(now: string | null, localDraft?: boolean): NeedsYouT
     ...store.stays.filter((stay) => nextHostAsk(stay, me, today)).map((stay) => ({ key: `${stay.id}-nexthost`, kind: "nextHost" as const, stay })),
     ...hosting.filter((stay) => needsFill(stay, today)).map((stay) => ({ key: `${stay.id}-fill`, kind: "fill" as const, stay })),
     ...(payoutSetup ? [{ key: "payouts" as const, kind: "payouts" as const }] : []),
-    ...(meUser && !meUser.verified && !hasHosted ? [{ key: "verify" as const, kind: "verify" as const }] : []),
+    // Verify: not verified yet – or the payout provider asks to confirm the ID again (verification.payoutStatus "restricted", Needs info).
+    ...(meUser && (!meUser.verified || meUser.verification?.payoutStatus === "restricted") ? [{ key: "verify" as const, kind: "verify" as const }] : []),
     ...(profileSetup ? [{ key: "profile" as const, kind: "profile" as const }] : []),
   ];
 }

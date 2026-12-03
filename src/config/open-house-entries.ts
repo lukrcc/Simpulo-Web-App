@@ -4,8 +4,6 @@
 // `openEntries.*`.
 
 export const OPEN_ENTRIES = [
-  /** a) Explore: after 12 cards, once per list – "Not your dates? Open your own House." */
-  "explore",
   /** b) A search that found nothing (PlaceWaiting) – starts with the place */
   "emptySearch",
   /** c) A full House page – "Love this vibe? Open the next one." (a copy: place, lifestyle, theme, price range) */
@@ -22,12 +20,15 @@ export const OPEN_ENTRIES = [
   "profileNext",
   /** i) Your people › a person – "Plan a House with {name}" */
   "planWith",
+  /** j) Your houses › Hosting without a House yet – the row's next-step card "Open your first House" */
+  "firstHouse",
+  /** k) Your houses › Your places – the row's next-step card "Add a place" (Open a House with "I live here" ticked) */
+  "addPlace",
 ] as const;
 export type OpenEntry = (typeof OPEN_ENTRIES)[number];
 
 /** The letters of the prompt, for the admin's table. */
 export const ENTRY_LETTER: Record<OpenEntry, string> = {
-  explore: "a",
   emptySearch: "b",
   fullHouse: "c",
   declined: "d",
@@ -36,13 +37,13 @@ export const ENTRY_LETTER: Record<OpenEntry, string> = {
   hostAnother: "g",
   profileNext: "h",
   planWith: "i",
+  firstHouse: "j",
+  addPlace: "k",
 };
 
 export const ENTRY_PARAM = "entry";
 export const isOpenEntry = (value: string | null): value is OpenEntry => (OPEN_ENTRIES as readonly string[]).includes(value ?? "");
 
-/** a) Explore: the card after this many House cards (once per list). */
-export const EXPLORE_ENTRY_AFTER = 12;
 /** e) The chat card this many days before a House ends. */
 export const CHAT_NEXT_DAYS_BEFORE_END = 28;
 

@@ -103,6 +103,12 @@ export const ARC_STEPS: readonly ArcStep[] = [
   // A day later: whoever chose each other – "You and Ana chose each other", both become Your people. Only when there is a mutual choice; a
   // one-sided choice never leaves a trace (lib/arc.ts mutualChoices).
   // A day after the day after: "Your album is ready" – six photos as a preview (only when the album has any); Me links to it for good.
+  // After moving out: "Give your crew a nod" – up to two positive labels per housemate (Known for on their profiles), voluntary, nothing
+  // negative; criticism stays with the anonymous notes to the host (CLAUDE.md "Profil: Wie ist es, mit dieser Person zu wohnen?").
+  // On moving out, only the host: "Who lived here?" – everyone of the crew ticked, untick who wasn't really there; Lived with comes by itself
+  // for the rest (≥ LIVED_WITH_MIN_DAYS together – CLAUDE.md "Profile luftiger").
+  { id: "whoLived", phase: "after", when: { at: "after", days: 0, hour: 12 }, audience: ["hostShare", "hostPro"], channels: ["card", "area"], tab: "crew", action: "open", visibility: "private", priority: 93 },
+  { id: "nod", phase: "after", when: { at: "after", days: 1, hour: 18 }, audience: ALL, channels: ["card", "area"], tab: "crew", action: "write", visibility: "crew", priority: 89 },
   { id: "albumReady", phase: "after", when: { at: "after", days: 2, hour: 12 }, audience: ALL, channels: ["card", "area"], tab: "moments", action: "open", visibility: "crew", priority: 86 },
   { id: "chosen", phase: "after", when: { at: "after", days: 2, hour: 10 }, audience: ALL, channels: ["card", "area"], tab: "me", action: "open", visibility: "private", priority: 92 },
   // A week after: "Do it again" – only when you and someone of the crew chose each other: open the next House together (Open a House with

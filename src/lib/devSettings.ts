@@ -26,9 +26,11 @@ export interface DevSettings {
   consentBump: "terms" | "code" | null;
   /** "Page tone" (config/theme.ts): compare the light page grounds a · b · c · d; null = the configured one */
   pageTone: "a" | "b" | "c" | "d" | null;
+  /** "View as" (lib/privacy.ts canSee): someone else's profile seen from this context; null = the real one */
+  viewAs: "anonymous" | "signedIn" | "host" | "crew" | "friend" | null;
 }
 
-const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, pageTone: null };
+const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, pageTone: null, viewAs: null };
 export const DEV_SETTINGS_KEY = "simpulo:dev";
 const DEV = APP_MODE === "dev";
 

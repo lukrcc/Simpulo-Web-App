@@ -20,13 +20,13 @@ import { hidesTabBar, isNavActive, NAV_ITEMS, type NavItem } from "./nav";
 const item = (href: NavItem["href"]) => NAV_ITEMS.find((i) => i.href === href)!;
 
 /** Phones: one cell, the icon over its word (13px), centred. From 744px: a capsule entry, the icon beside its word. */
-const CELL =
+export const CELL =
   "press bar-cell flex h-full w-full flex-col items-center justify-center gap-1 text-small transition-colors duration-200 md:h-9 md:w-auto md:flex-row md:gap-2 md:rounded-full md:px-3.5 md:text-nav focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)";
 /** The page you're on: the primary text colour with a soft surface (from 744px); the others grey. */
 /** The page you're on: only the primary text colour and the filled icon – no surface (CLAUDE.md "Tab-Leiste im iOS-Glas-Stil"). */
 const ON = "font-semibold text-ink";
 // (From 1100px the words sit on the glass: inactive the secondary grey, the one you're on the primary colour – no surface.)
-const OFF = "font-medium text-muted hover:text-ink";
+export const OFF = "font-medium text-muted hover:text-ink";
 
 /**
  * "Your Simpulo" – the personal navigation, ONE component for every width (CLAUDE.md "Persönliche Navigation als schwebende Leiste unten"):

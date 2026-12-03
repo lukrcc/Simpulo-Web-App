@@ -25,7 +25,9 @@ export type AnalyticsEvent =
   | "report_sent"
   | "consent_given"
   | "memory_removed"
-  | "arc_step_skipped";
+  | "arc_step_skipped"
+  /** Your houses: a row's next-step card to Explore (CLAUDE.md "Your houses – Nächster Schritt") – only the row */
+  | "next_step_click";
 
 const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? "";
 

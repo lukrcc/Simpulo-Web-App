@@ -31,9 +31,9 @@ interface CardTabProps {
 // Inverted corners: page colour everywhere except a 20px quarter circle at the bottom-right, which lets the
 // card show through – a continuous concave curve next to the tab. Written out twice because Tailwind only
 // generates classes it can find literally in the source.
-const cornerRight =
+export const cornerRight =
   "before:absolute before:left-full before:top-0 before:size-5 before:content-[''] before:bg-[radial-gradient(circle_at_100%_100%,transparent_19.5px,var(--tab-bg)_20px)]";
-const cornerBelow =
+export const cornerBelow =
   "after:absolute after:left-0 after:top-full after:size-5 after:content-[''] after:bg-[radial-gradient(circle_at_100%_100%,transparent_19.5px,var(--tab-bg)_20px)]";
 
 /**

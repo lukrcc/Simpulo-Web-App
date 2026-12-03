@@ -94,3 +94,72 @@ export function publicProfileMeta(user: Pick<User, "id" | "privacy" | "hostTier"
 export function visibleHostedHouses(view: { hostingNow: readonly Stay[] }, userId: string, today: string): Stay[] {
   return view.hostingNow.filter((s) => s.hostId === userId && (s.status === "published" || s.status === "booked") && s.visibility !== "unlisted" && s.endDate >= today);
 }
+
+/**
+ * Private until a decision needs it (CLAUDE.md "Sichtbarkeit aller Profil-Angaben"). Who looks at a profile, the closest tie first:
+ * self · sameHouseCrew (a House together, host or crew) · friend · livedWith · hostReviewingRequest (they asked to join your House) ·
+ * signedIn · anonymous. Every profile, card and list asks `canSee` – nothing else decides.
+ */
+export type ViewContext = "anonymous" | "signedIn" | "hostReviewingRequest" | "livedWith" | "friend" | "sameHouseCrew" | "self";
+export type ProfileField = "firstName" | "photo" | "bio" | "living" | "numbers" | "verified" | "sharedPeople" | "socials" | "location" | "beenTo" | "peopleList" | "lastName" | "exactAge";
+
+const livedWithEachOther = (data: StoreData & { livedWith?: Array<{ userId: string; otherUserId: string }> }, a: string, b: string) => (data.livedWith ?? []).some((l) => (l.userId === a && l.otherUserId === b) || (l.userId === b && l.otherUserId === a));
+const friendsWith = (data: StoreData, a: string, b: string) => Boolean(data.users.find((u) => u.id === a)?.friendIds?.includes(b) || data.users.find((u) => u.id === b)?.friendIds?.includes(a));
+
+export function viewContextOf(data: StoreData & { livedWith?: Array<{ userId: string; otherUserId: string }> }, subjectId: string, viewerId: string | null): ViewContext {
+  if (!viewerId) return "anonymous";
+  if (viewerId === subjectId) return "self";
+  if (sharesCrew(data, subjectId, viewerId)) return "sameHouseCrew";
+  if (friendsWith(data, subjectId, viewerId)) return "friend";
+  if (livedWithEachOther(data, subjectId, viewerId)) return "livedWith";
+  if (askedHost(data, subjectId, viewerId)) return "hostReviewingRequest";
+  return "signedIn";
+}
+
+/** The Dev menu's "View as" as a context (host = a host reviewing their request, crew = the same House). */
+export const viewAsContext = (viewAs: "anonymous" | "signedIn" | "host" | "crew" | "friend" | null): ViewContext | null =>
+  viewAs === "host" ? "hostReviewingRequest" : viewAs === "crew" ? "sameHouseCrew" : viewAs;
+
+const CLOSE: readonly ViewContext[] = ["self", "sameHouseCrew", "livedWith", "friend"];
+
+export function canSee(data: Pick<StoreData, "stays">, subject: Pick<User, "id" | "privacy" | "hostTier">, field: ProfileField, ctx: ViewContext): boolean {
+  if (subject.privacy?.paused && ctx !== "self") return field === "verified";
+  const publicHost = hostsPublicly(data, subject.id);
+  switch (field) {
+    case "verified":
+      return true;
+    case "firstName":
+    case "photo":
+    case "bio":
+    case "living":
+    case "numbers":
+      // A public host: signed-in people see the profile (logged out only with "Show my host page in search engines"); else from a request on.
+      if (ctx === "anonymous") return publicHost && hostPageInSearch(subject);
+      if (ctx === "signedIn") return publicHost;
+      return true;
+    case "sharedPeople":
+      return ctx !== "anonymous";
+    case "socials":
+      return CLOSE.includes(ctx) || (publicHost && Boolean(subject.privacy?.socialsPublic) && ctx !== "anonymous");
+    case "location":
+      return CLOSE.includes(ctx) && (ctx === "self" || subject.privacy?.showWhere !== "hidden");
+    case "beenTo":
+    case "peopleList":
+      return ctx === "self";
+    case "lastName":
+    case "exactAge":
+      return false;
+  }
+}
+
+/** "Now in …" as the person allows it: the city, the country (default) or nothing – only for close ties (canSee "location"). */
+export function locationLabel(subject: Pick<User, "privacy" | "country">, ctx: ViewContext, city: string | null): string | null {
+  const mode = subject.privacy?.showWhere ?? "country";
+  if (ctx !== "self" && mode === "hidden") return null;
+  return mode === "city" || ctx === "self" ? (city ?? subject.country) : subject.country;
+}
+
+/** Whether a person may appear on someone else's profile (their face in "people you both know"): as Lived with only if they allow it (default
+ *  off), as a friend unless they turned it off (default on). */
+export const appearsOnProfiles = (person: Pick<User, "privacy">, tie: "livedWith" | "friend") =>
+  tie === "friend" ? (person.privacy?.onProfilesFriends ?? person.privacy?.showOnProfiles ?? true) : (person.privacy?.onProfilesLived ?? false);

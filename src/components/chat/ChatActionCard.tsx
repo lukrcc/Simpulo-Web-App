@@ -2,8 +2,10 @@
 
 import { PlacePreview } from "@/components/ui/PlacePreview";
 import { lifestyleOf } from "@/lib/houseModel";
-import { Check, ClipboardList, CreditCard, Home, Receipt, ShieldCheck, Vote, type LucideIcon } from "lucide-react";
+import { Check, ClipboardList, CreditCard, Home, HousePlus, Receipt, ShieldCheck, Vote, type LucideIcon } from "lucide-react";
 import Link from "next/link";
+import { inviteHref } from "@/components/create/model";
+import { withEntry } from "@/config/open-house-entries";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import { useToast } from "@/components/ui/Toast";
@@ -29,6 +31,7 @@ const KIND: Record<ChatCard["kind"], { icon: LucideIcon; tone: CardTone }> = {
   cost: { icon: Receipt, tone: "teal" },
   checkin: { icon: ClipboardList, tone: "gray" },
   deposit: { icon: ShieldCheck, tone: "green" },
+  plan: { icon: HousePlus, tone: "orange" },
 };
 
 /** A few faces in a row – who agreed, voted, paid. */
@@ -77,6 +80,7 @@ export function ChatActionCard({ thread, message, mine, nested = false }: { thre
         {card.kind === "cost" && <CostBody thread={thread} message={message} card={card} />}
         {card.kind === "checkin" && <CheckinBody thread={thread} message={message} card={card} />}
         {card.kind === "deposit" && <DepositBody card={card} />}
+        {card.kind === "plan" && <PlanBody thread={thread} message={message} card={card} />}
         </div>
       </section>
       {counters.map((m) => (
@@ -400,3 +404,50 @@ function CheckinBody({ thread, message, card }: { thread: Thread; message: Messa
   );
 }
 
+
+/**
+ * "Plan a House together" (CLAUDE.md "Direktnachrichten"): "{Name} wants to plan a House with you", the place and month if given; the other
+ * person answers "I'm in" or "Not now". After "I'm in" the sender opens the House – Open a House with them invited (Fill your House) and the
+ * place and month; the sender is the host.
+ */
+function PlanBody({ thread, message, card }: { thread: Thread; message: Message; card: Extract<ChatCard, { kind: "plan" }> }) {
+  const t = useTranslations("messages.thread.cards");
+  const store = useStore();
+  const me = store.currentUserId ?? "";
+  const sender = findUser(store, message.senderId);
+  const otherId = thread.participantIds.find((id) => id !== message.senderId) ?? "";
+  const other = findUser(store, otherId);
+  const mineToAnswer = me === otherId && !card.answer;
+  const where = [card.place, card.month ? monthName(card.month) : null].filter(Boolean).join(" · ");
+  const openHref = withEntry(`${inviteHref(otherId)}${card.place ? `&city=${encodeURIComponent(card.place)}` : ""}${card.month ? `&month=${card.month}` : ""}`, "planWith");
+  return (
+    <div data-plan-card={card.answer ?? "open"} className="flex flex-col gap-3">
+      <p className="text-body font-semibold">{me === message.senderId ? t("plan.titleMine", { name: other ? firstName(other) : "" }) : t("plan.title", { name: sender ? firstName(sender) : "" })}</p>
+      {where && <p className="text-small text-ink">{where}</p>}
+      {mineToAnswer ? (
+        <div className="flex gap-2">
+          <button type="button" onClick={() => store.updateChatCard(thread.id, message.id, { ...card, answer: "in" })} className="press h-9 rounded-full bg-ink px-4 text-body font-semibold text-inverse">
+            {t("plan.in")}
+          </button>
+          <button type="button" onClick={() => store.updateChatCard(thread.id, message.id, { ...card, answer: "notNow" })} className="press h-9 rounded-full bg-(--action-card-inner) px-4 text-body font-semibold text-ink">
+            {t("plan.notNow")}
+          </button>
+        </div>
+      ) : card.answer === "in" ? (
+        <>
+          <p className="text-small font-semibold text-ink">{t("plan.yes", { name: other ? firstName(other) : "" })}</p>
+          {me === message.senderId && (
+            <Link href={openHref} className="press inline-flex h-9 w-fit items-center rounded-full bg-ink px-4 text-body font-semibold text-inverse">
+              {t("plan.open")}
+            </Link>
+          )}
+          {me === otherId && <p className="text-small text-ink">{t("plan.yesOther", { name: sender ? firstName(sender) : "" })}</p>}
+        </>
+      ) : card.answer === "notNow" ? (
+        <p className="text-small text-ink">{t("plan.notNowDone", { name: other ? firstName(other) : "" })}</p>
+      ) : (
+        <p className="text-small text-ink">{t("plan.waiting", { name: other ? firstName(other) : "" })}</p>
+      )}
+    </div>
+  );
+}

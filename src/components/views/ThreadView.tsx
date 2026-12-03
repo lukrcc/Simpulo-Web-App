@@ -1,6 +1,7 @@
 "use client";
 
-import { messageRequestOf } from "@/lib/messageRequest";
+import { messageRequestOf, requestsSentToday, wouldBeRequest } from "@/lib/messageRequest";
+import { DIRECT_MESSAGE_POLICY } from "@/config/policies";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { cn } from "@/lib/utils";
 import { SearchX } from "lucide-react";
@@ -118,7 +119,8 @@ function ChatGate({ threadId, embedded, inline = false }: { threadId: string; em
   if (thread?.type === "updates" && store.currentUserId && thread.participantIds.includes(store.currentUserId)) return <UpdatesContent key={thread.id} thread={thread} embedded={embedded} />;
 
   // Crew threads open up only after acceptance (participants), direct threads only to the two people in them.
-  if (!thread || !stay || !store.currentUserId || !thread.participantIds.includes(store.currentUserId)) {
+  // A direct chat between two people needs no House (CLAUDE.md "Direktnachrichten": Lived with, Friends, a message request).
+  if (!thread || (!stay && thread.type !== "direct") || !store.currentUserId || !thread.participantIds.includes(store.currentUserId)) {
     const empty = (
       <EmptyState
         icon={SearchX}
@@ -291,7 +293,7 @@ function ThreadFrame({ embedded, head, tabs, composer, children, color }: { embe
   );
 }
 
-function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; stay: Stay; embedded: boolean; inline: boolean }) {
+function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /** Unset: a direct chat about no House */ stay?: Stay; embedded: boolean; inline: boolean }) {
   const t = useTranslations("messages.thread");
   const store = useStore();
   const { markThreadRead } = store;
@@ -310,17 +312,17 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; sta
     if (houseChat) offerInstall("chat");
   }, [houseChat, thread.id, offerInstall]);
 
-  const isHost = stay.hostId === store.currentUserId;
+  const isHost = stay?.hostId === store.currentUserId;
   const other =
     thread.type === "direct"
       ? findUser(store, thread.participantIds.find((id) => id !== store.currentUserId) ?? "")
       : undefined;
   const otherName = other?.name.split(" ")[0];
   // Over (or completed): the crew chat ends with "Do it again?". Read on the client only – this view never prerenders.
-  const ended = !inline && thread.type === "house" && stay.status !== "closed" && (stay.status === "completed" || (stay.endDate !== "" && stay.endDate < new Date().toISOString().slice(0, 10)));
+  const ended = Boolean(stay) && !inline && thread.type === "house" && stay?.status !== "closed" && (stay?.status === "completed" || (stay?.endDate !== "" && (stay?.endDate ?? "") < new Date().toISOString().slice(0, 10)));
   // A direct chat whose guest is in the House now: it points to the House chat and stays readable (DIRECT_MESSAGE_POLICY).
-  const guestId = thread.type === "direct" ? thread.participantIds.find((id) => id !== stay.hostId) : undefined;
-  const guestIn = guestId !== undefined && isCrewMember(store, stay, guestId);
+  const guestId = thread.type === "direct" && stay ? thread.participantIds.find((id) => id !== stay.hostId) : undefined;
+  const guestIn = guestId !== undefined && stay !== undefined && isCrewMember(store, stay, guestId);
   const guestName = guestId ? findUser(store, guestId)?.name.split(" ")[0] : undefined;
 
   // The chat colour of this person for this chat (lib/chatColors.ts, CLAUDE.md "Chat-Farben pro Chat").
@@ -342,8 +344,12 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; sta
         </span>
       </div>
     ) : null;
+  // A new message request to a stranger: at most DIRECT_MESSAGE_POLICY.requestsPerDay a day (lib/messageRequest.ts).
+  const overLimit = Boolean(me && other && thread.type === "direct" && thread.messages.length === 0 && wouldBeRequest(store, thread, me, other.id) && requestsSentToday(store, me, new Date().toISOString().slice(0, 10)) >= DIRECT_MESSAGE_POLICY.requestsPerDay);
   // No composer while a request is open for me, or once I (the sender) have written and wait – or it was declined.
-  const lockedLine = !request
+  const lockedLine = overLimit
+    ? t("requestLimit", { count: DIRECT_MESSAGE_POLICY.requestsPerDay })
+    : !request
     ? null
     : request.toId === me
       ? request.state === "declined"
@@ -362,8 +368,8 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; sta
         <>
           {/* From 744px no head (CLAUDE.md "Messages breiter und ruhiger"): the chosen chat is marked in the strip, its colours and "···"
               sit at the strip's right end (ChatTools). Phones keep their own head. */}
-          {embedded ? null : thread.type === "house" ? <CrewHeader stay={stay} embedded={embedded} threadId={thread.id} /> : <DirectHeader stay={stay} other={other} embedded={embedded} threadId={thread.id} />}
-          {thread.type === "house" && <CrewVotes stay={stay} pinned />}
+          {embedded ? null : thread.type === "house" && stay ? <CrewHeader stay={stay} embedded={embedded} threadId={thread.id} /> : <DirectHeader stay={stay} other={other} embedded={embedded} threadId={thread.id} />}
+          {thread.type === "house" && stay && <CrewVotes stay={stay} pinned />}
           {requestBar}
         </>
       }
@@ -374,9 +380,9 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; sta
         emptyText={thread.type === "house" ? t("sayHiCrew") : otherName ? t("sayHiDirect", { name: otherName }) : t("sayHiDirectUnknown")}
         onReply={setReplyTo}
         footer={
-          ended ? (
+          ended && stay ? (
             <DoItAgainCard stay={stay} isHost={isHost} />
-          ) : guestIn ? (
+          ) : guestIn && stay ? (
             <div className="mx-auto mt-6 flex max-w-[480px] flex-col items-center gap-3 rounded-[20px] bg-(--bubble-other) px-5 py-4 text-center">
               <p className="text-body text-ink">{isHost ? t("theyreIn", { name: guestName ?? "" }) : t("youreIn")}</p>
               <Link href={`/messages?id=${crewThreadId(stay.id)}`} className="press inline-flex h-9 items-center rounded-full bg-ink px-4 text-nav-main font-semibold text-inverse transition-opacity hover:opacity-90">

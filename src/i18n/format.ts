@@ -146,14 +146,14 @@ export function useFormat() {
         if (!price) return { amount: null, label: t("budgetTbd"), estimated: false, cap: null };
         const money = new Intl.NumberFormat(numberLocale, { style: "currency", currency: code, maximumFractionDigits: 0 });
         const amount = clean(money.format(price.amount));
-        return { amount, label: t("pricePerPersonShort", { price: amount }), estimated: price.estimated, cap: price.cap === null ? null : clean(money.format(price.cap)) };
+        return { amount, label: t(price.from ? "pricePerPersonFrom" : "pricePerPersonShort", { price: amount }), estimated: price.estimated, cap: price.cap === null ? null : clean(money.format(price.cap)) };
       },
       /** The same as one string ("€560 pp est.") – for lines of text (the request's summary, the floating bar). */
       viewerPriceLabel: (stay: PricedStay, code: string, numberLocale: string) => {
         const price = guestPrice(stay, code);
         if (!price) return t("budgetTbd");
         const money = new Intl.NumberFormat(numberLocale, { style: "currency", currency: code, maximumFractionDigits: 0 });
-        const label = t("pricePerPersonShort", { price: clean(money.format(price.amount)) });
+        const label = t(price.from ? "pricePerPersonFrom" : "pricePerPersonShort", { price: clean(money.format(price.amount)) });
         return price.estimated ? `${label} ${t("estimated")}` : label;
       },
     };

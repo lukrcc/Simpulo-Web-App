@@ -117,6 +117,16 @@ describe("HouseMoney – the flow with the mock engine", () => {
     assert.equal((await money.payRest("a", "2027-02-23T09:00:00Z")).ok, true);
     assert.equal(money.state.members.find((x) => x.userId === "a")?.actionNeeded, false);
   });
+  it("optional extras: the host fee only for what each guest chose", async () => {
+    const money = new HouseMoney({ ...plan, extras: [{ id: "cook", price: 150 }, { id: "laundry", price: 50 }] }, new MockPaymentProvider());
+    await money.accept({ userId: "a", tier: "standard", ...whole, addOns: ["cook", "laundry"] }, "2027-01-10T10:00:00Z");
+    for (const id of ["b", "c"]) await money.accept({ userId: id, tier: "standard", ...whole }, "2027-01-10T10:00:00Z");
+    await money.bookPlace("proof.jpg", "2027-01-15T10:00:00Z");
+    await money.startCheck("2027-02-22T09:00:00Z");
+    assert.deepEqual(["a", "b", "c"].map((id) => balanceOf(money.state.ledger, id).hostFee), [200, 0, 0]);
+    assert.equal(money.state.members.find((x) => x.userId === "a")?.tier, "standard");
+    assert.equal(money.state.ledger.filter((e) => e.type === "host_fee").length, 1);
+  });
   it("refuses 'Book the place' below the minimum crew", async () => {
     const money = new HouseMoney(plan, new MockPaymentProvider());
     await money.accept({ userId: "a", tier: "standard", ...whole }, "2027-01-10T10:00:00Z");

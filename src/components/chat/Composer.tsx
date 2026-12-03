@@ -1,10 +1,11 @@
 "use client";
 
 import { useFormatLocale } from "@/i18n/formatLocale";
-import { Receipt, ArrowUp, ShieldCheck, ClipboardList, CreditCard, FileText, Home, Paperclip, Plus, Reply, Smile, Vote, X, type LucideIcon } from "lucide-react";
+import { DIRECT_MESSAGE_POLICY } from "@/config/policies";
+import { Receipt, ArrowUp, ShieldCheck, ClipboardList, CreditCard, FileText, Home, HousePlus, Paperclip, Plus, Reply, Smile, Vote, X, type LucideIcon } from "lucide-react";
 import { ChatCardSheet, type ChatCardKind } from "./ChatCardSheet";
 
-const CARD_ICONS: Record<ChatCardKind, LucideIcon> = { place: Home, poll: Vote, payment: CreditCard, cost: Receipt, checkin: ClipboardList, deposit: ShieldCheck };
+const CARD_ICONS: Record<ChatCardKind, LucideIcon> = { place: Home, poll: Vote, payment: CreditCard, cost: Receipt, checkin: ClipboardList, deposit: ShieldCheck, plan: HousePlus };
 import { useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { LinkPreview } from "@/components/ui/PlacePreview";
@@ -54,7 +55,10 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
   const thread = store.threads.find((x) => x.id === threadId);
   const stay = thread && store.stays.find((s) => s.id === thread.houseId);
   const isHost = Boolean(stay && stay.hostId === store.currentUserId);
-  const cardKinds: ChatCardKind[] = thread?.type === "house" ? ["place", "poll", "cost", ...(isHost ? (["checkin"] as const) : [])] : thread?.type === "direct" ? ["poll"] : [];
+  // Direct chats (CLAUDE.md "Direktnachrichten"): text, links (with their preview), Simpulo cards – "Plan a House together", a poll; no photos
+  // or videos ("Photos are shared in House chats"). House chats: photos, scaled down to DIRECT_MESSAGE_POLICY.photoMaxEdge.
+  const direct = thread?.type === "direct";
+  const cardKinds: ChatCardKind[] = thread?.type === "house" ? ["place", "poll", "cost", ...(isHost ? (["checkin"] as const) : [])] : direct ? ["plan", "poll"] : [];
   const [cardForm, setCardForm] = useState<ChatCardKind | null>(null);
   const [text, setText] = useState("");
   const [files, setFiles] = useState<PendingFile[]>([]);
@@ -73,6 +77,19 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
   useEffect(() => {
     if (replyTo) textareaRef.current?.focus();
   }, [replyTo]);
+
+  // "Plan a House together" from a profile (CLAUDE.md "Direktnachrichten"): the card's form opens once.
+  useEffect(() => {
+    const key = `simpulo:plan:${threadId}`;
+    let ask = false;
+    try {
+      ask = sessionStorage.getItem(key) === "1";
+      if (ask) sessionStorage.removeItem(key);
+    } catch {
+      // nothing asked
+    }
+    if (ask) queueMicrotask(() => setCardForm("plan"));
+  }, [threadId]);
 
   // A draft left for this chat (the Crew page's "Say hi": "Hi, I'm Lukas – "): taken once, the field focused at its end.
   useEffect(() => {
@@ -127,11 +144,16 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
     if (e.key === "Escape" && replyTo) onCancelReply();
   }
 
-  function onFiles(e: ChangeEvent<HTMLInputElement>) {
-    const picked = Array.from(e.target.files ?? []).map((file) => ({ file, url: URL.createObjectURL(file) }));
-    setFiles((current) => [...current, ...picked]);
+  async function onFiles(e: ChangeEvent<HTMLInputElement>) {
+    const chosen = Array.from(e.target.files ?? []);
     // Same file again → change fires again.
     e.target.value = "";
+    // Photos are scaled down (longest edge DIRECT_MESSAGE_POLICY.photoMaxEdge) before they go – other files as they are.
+    const picked = await Promise.all(chosen.map(async (file) => {
+      const small = file.type.startsWith("image/") ? await scaleImage(file, DIRECT_MESSAGE_POLICY.photoMaxEdge) : file;
+      return { file: small, url: URL.createObjectURL(small) };
+    }));
+    setFiles((current) => [...current, ...picked]);
   }
 
   function removeFile(url: string) {
@@ -213,7 +235,7 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
           capsule (no edge, a fine graphite ring on focus), send a round button right outside it – both circles as high as the field. */}
       <div className="flex items-end gap-(--card-gap)">
         <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple hidden onChange={onFiles} />
-        <PlusMenu onFiles={() => fileRef.current?.click()} onEmoji={insertEmoji} cards={cardKinds} onCard={setCardForm} />
+        <PlusMenu onFiles={direct ? undefined : () => fileRef.current?.click()} onEmoji={insertEmoji} cards={cardKinds} onCard={setCardForm} />
         {cardForm && <ChatCardSheet kind={cardForm} threadId={threadId} open onClose={() => setCardForm(null)} />}
         <form
           onSubmit={(e) => {
@@ -250,7 +272,7 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
 }
 
 /** The round "+" left of the field: a small menu above it – Photo or file (the file picker) · Emoji (the emoji grid in the same menu). */
-function PlusMenu({ onFiles, onEmoji, cards = [], onCard }: { onFiles: () => void; onEmoji: (emoji: string) => void; /** The action cards this chat offers */ cards?: ChatCardKind[]; onCard?: (kind: ChatCardKind) => void }) {
+function PlusMenu({ onFiles, onEmoji, cards = [], onCard }: { /** Unset: no photos here (a direct chat) – the hint instead */ onFiles?: () => void; onEmoji: (emoji: string) => void; /** The action cards this chat offers */ cards?: ChatCardKind[]; onCard?: (kind: ChatCardKind) => void }) {
   const tCards = useTranslations("messages.thread.cards");
   const t = useTranslations("messages.thread");
   const [open, setOpen] = useState<null | "menu" | "emoji">(null);
@@ -284,10 +306,16 @@ function PlusMenu({ onFiles, onEmoji, cards = [], onCard }: { onFiles: () => voi
       </button>
       {open === "menu" && (
         <div role="menu" aria-label={t("addMore")} className="glass-panel absolute bottom-full left-0 z-40 mb-2 w-56 rounded-[20px]! p-1.5">
-          <button type="button" role="menuitem" onClick={() => (setOpen(null), onFiles())} className={row}>
-            <Paperclip className="size-[18px] text-muted" aria-hidden />
-            {t("attach")}
-          </button>
+          {onFiles ? (
+            <button type="button" role="menuitem" onClick={() => (setOpen(null), onFiles())} className={row}>
+              <Paperclip className="size-[18px] text-muted" aria-hidden />
+              {t("attach")}
+            </button>
+          ) : (
+            <p data-no-photos className="px-3 pb-1 pt-2 text-small text-muted">
+              {t("noPhotosDirect")}
+            </p>
+          )}
           {cards.map((kind) => {
             const Icon = CARD_ICONS[kind];
             return (
@@ -321,4 +349,21 @@ function PlusMenu({ onFiles, onEmoji, cards = [], onCard }: { onFiles: () => voi
       )}
     </div>
   );
+}
+
+/** A photo scaled down to `maxEdge` on its longest side (a JPEG); smaller ones and anything that can't be read stay as they are. */
+async function scaleImage(file: File, maxEdge: number): Promise<File> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+    if (scale >= 1) return file;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.86));
+    return blob ? new File([blob], file.name.replace(/\.\w+$/, ".jpg"), { type: "image/jpeg" }) : file;
+  } catch {
+    return file;
+  }
 }

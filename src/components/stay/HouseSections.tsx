@@ -4,7 +4,6 @@ import { profileHref } from "@/lib/privacy";
 import { ArrowRight, ArrowUpRight, Check, Lightbulb, MapPin, Plus, UserPlus, Vote } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { EXPLORE_SPACING } from "@/config/explore";
 import { Fragment, useEffect, useState, type ReactNode, type RefObject } from "react";
 import { Shelf } from "@/components/ui/Shelf";
 import { HouseCard } from "@/components/HouseCard";
@@ -12,7 +11,7 @@ import { Avatar, AvatarStack } from "@/components/ui/Avatar";
 import { useCrewFaceOf } from "@/components/ui/useCrewFaces";
 import { Img } from "@/components/ui/Img";
 import { useViewerAmount, useViewerPriceLabel } from "@/components/ui/PriceLine";
-import { RowHead } from "@/components/ui/CardRow";
+import { CardRow, RowHead } from "@/components/ui/CardRow";
 import { useFormat } from "@/i18n/format";
 import { isListedStay } from "@/lib/launch";
 import { convertApprox } from "@/lib/rates";
@@ -500,19 +499,18 @@ export function HouseMore({ stay, plain = false }: { stay: Stay; /** Desktop car
       </section>
     );
   return (
-    // The last section: a dark band like Explore's and Your houses' (ui/DarkBand – hard edges, 64px inside, the words cream), the same shelf
-    // (Shelf flat, a card exactly one grid column wide – .explore-slide), arrows as there.
+    // The last section (CLAUDE.md "House-Seite Desktop ruhiger"): the dark band of Your houses' "For your next trip" – the same building block
+    // (ui/DarkBand + ui/CardRow), full width, at the very end of the page.
     <DarkBand className="mb-0 mt-16" pageEnd>
-      <section aria-labelledby="house-more" className="explore-root">
-        {/* "See all →": Explore filtered to this category. */}
-        <RowHead id="house-more" title={t("more")} seeAll={`/explore?vibe=${stay.vibe}`} />
-        <Shelf variant="flat" top={EXPLORE_SPACING.headContent}>
-          {more.map((s) => (
-            <div key={s.id} className="explore-slide shrink-0">
-              <HouseCard variant="shelf" stay={s} host={findUser(store, s.hostId)} crew={getCrew(store, s)} />
-            </div>
-          ))}
-        </Shelf>
+      <section className="explore-root">
+        <CardRow
+          id="house-more"
+          title={t("more")}
+          cols={4}
+          showCount={false}
+          seeAll={`/explore?vibe=${stay.vibe}`}
+          cards={more.map((s) => ({ key: s.id, node: <HouseCard variant="shelf" stay={s} host={findUser(store, s.hostId)} crew={getCrew(store, s)} /> }))}
+        />
       </section>
     </DarkBand>
   );

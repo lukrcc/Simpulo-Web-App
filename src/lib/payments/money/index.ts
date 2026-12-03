@@ -2,6 +2,7 @@
 import { ROOM_FACTORS, type RoomTier } from "@/config/houses";
 import { CHECKOUT_POLICY } from "@/config/checkout";
 import { FEE_MODEL } from "@/config/policies";
+import { includedOfferOf, optionalExtrasOf } from "@/lib/houseModel";
 import { bedsOf, roomsOf } from "@/lib/houses/rules";
 import type { Stay } from "@/lib/types";
 import { HouseMoney } from "./houseMoney";
@@ -34,7 +35,9 @@ export function moneyPlanOf(stay: Stay, opts: { factors?: Record<RoomTier, numbe
     depositPercent: opts.depositPercent ?? CHECKOUT_POLICY.depositPercent,
     startCheckDays: stay.startCheckDays ?? CHECKOUT_POLICY.restDaysBefore,
     minCrew: stay.minRoomsToStart ?? Math.min(3, stay.spotsTotal),
-    hostFeePerPerson: stay.hostFeePerPerson ?? 0,
+    // The host fee everyone pays: an included offer only; optional extras are each guest's choice (CLAUDE.md "Move-in-Konfigurator").
+    hostFeePerPerson: includedOfferOf(stay) ? (stay.hostFeePerPerson ?? 0) : 0,
+    ...(optionalExtrasOf(stay).length ? { extras: optionalExtrasOf(stay).map((x) => ({ id: x.id, price: x.price })) } : {}),
     feePercent: FEE_MODEL.serviceFeePercent,
     freeWithdrawHours: CHECKOUT_POLICY.fullRefundHours,
   };

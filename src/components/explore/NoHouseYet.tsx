@@ -1,7 +1,6 @@
 "use client";
 
-import { Check, MapPin, Plus } from "lucide-react";
-import Link from "next/link";
+import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { HOST_APPLY_HREF, useJoinWaitlist } from "@/components/platform/useJoinWaitlist";
 import { useMemo, useState } from "react";
@@ -118,26 +117,6 @@ export function BeFirstHere({ draft, onClear }: { /** The search that found noth
   );
 }
 
-/** Exactly a HouseCard's size (4:5, the grid's height cap), a dashed edge: "Open a House here" with this search filled in. */
-export function OpenHereTile({ draft }: { draft: SearchDraft }) {
-  const t = useTranslations("explore.search");
-  const place = placeNameOf(draft);
-  return (
-    <Link
-      href={createHrefOf(draft)}
-      data-house-card="open"
-      data-preview-action
-      className="flex aspect-4/5 w-full flex-col items-center justify-center gap-3 rounded-3xl border-[1.5px] border-dashed border-ink/15 p-6 text-center transition-colors duration-150 hover:border-ink/30 hover:bg-ink/3"
-    >
-      <span className="flex size-12 items-center justify-center rounded-full bg-ink/6 text-ink">
-        <Plus className="size-5" aria-hidden />
-      </span>
-      <span className="text-body font-semibold text-ink">{t("openHere")}</span>
-      <span className="text-small text-muted">{place ? t("openHereIn", { place }) : t("openHereText")}</span>
-    </Link>
-  );
-}
-
 /** "I'm in for …" from a search: log in if needed, then the sheet with the search's place and month already in. */
 function useInForSheet(draft: SearchDraft) {
   const requireAuth = useRequireAuth();
@@ -161,28 +140,6 @@ function InForLink({ draft, className }: { draft: SearchDraft; className?: strin
   );
 }
 
-/** Few results: after "Open a House here" one more tile of the same size – "Nothing fits? Tell hosts where you'd go" (I'm in for). */
-export function InForTile({ draft }: { draft: SearchDraft }) {
-  const t = useTranslations("inFor");
-  const { start, sheet } = useInForSheet(draft);
-  return (
-    <>
-      <button
-        type="button"
-        onClick={start}
-        data-house-card="in-for"
-        className="flex aspect-4/5 w-full flex-col items-center justify-center gap-3 rounded-3xl border-[1.5px] border-dashed border-ink/15 p-6 text-center transition-colors duration-150 hover:border-ink/30 hover:bg-ink/3"
-      >
-        <span className="flex size-12 items-center justify-center rounded-full bg-ink/6 text-ink">
-          <MapPin className="size-5" aria-hidden />
-        </span>
-        <span className="text-body font-semibold text-ink">{t("cardTitle")}</span>
-        <span className="text-small text-muted">{t("cardText")}</span>
-      </button>
-      {sheet}
-    </>
-  );
-}
 
 /** Fewer results than the grid has columns: under them a shelf "Nearby" – a similar place or time, without the results themselves. */
 export function NearbyShelf({ draft, stays, results }: { draft: SearchDraft; stays: readonly Stay[]; results: readonly Stay[] }) {

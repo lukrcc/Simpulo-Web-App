@@ -79,6 +79,10 @@ interface HouseCardProps {
   eager?: boolean;
   /** Mounted on the House page: 3:4, every photo by swipe or drag, no text, nothing opens */
   gallery?: boolean;
+  /** The House page: its own photos (the place, or a Hosted House's activity – never the host's portrait) instead of housePhotos */
+  photos?: string[];
+  /** The host tab links to the host's profile (the House page) */
+  tabLinked?: boolean;
   /** Mounted in Open a House's live preview: no links */
   preview?: boolean;
   /** preview: without photos, a neutral avatar placeholder with this text */
@@ -108,7 +112,7 @@ function shadeOf(src: string): string {
   return `linear-gradient(to bottom, transparent ${SHADE_FROM}%, rgb(${rgb} / ${(0.35 + lum * 0.25).toFixed(3)}) ${SHADE_MID}%, rgb(${rgb} / ${(0.7 + lum * 0.2).toFixed(3)}) 100%)`;
 }
 
-export function HouseCard({ stay, host, crew = [], notch = "host", footer = "explore", status, live, liveDot = false, menu, href, eager = false, gallery = false, preview = false, photoPlaceholder, variant = "grid", wide = false, highlight, context: contextProp, className }: HouseCardProps) {
+export function HouseCard({ stay, host, crew = [], notch = "host", footer = "explore", status, live, liveDot = false, menu, href, eager = false, gallery = false, photos: photosProp, tabLinked = false, preview = false, photoPlaceholder, variant = "grid", wide = false, highlight, context: contextProp, className }: HouseCardProps) {
   const tLightbox = useTranslations("house.lightbox");
   // Your own cards (footer="status", Your houses): calm – no heart, no photo arrows or dots, no hover zoom.
   const calm = footer !== "explore";
@@ -154,7 +158,7 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
   const capsule = example ? tPlatform("example.capsule") : stay.isFounding ? tPlatform("founding.capsule") : ((urgent ? (highlight ?? lastSpotLabel) : undefined) ?? homeCapsule ?? depthCapsule);
   const capsuleDot = !example && !stay.isFounding && capsule !== depthCapsule && capsule !== homeCapsule;
   const capsuleCalm = capsule === tHighlight("lastSpot");
-  const photos = host ? housePhotos(stay, host).slice(0, gallery ? undefined : single ? 1 : MAX_PHOTOS) : single ? housePhotos(stay).slice(0, 1) : housePhotos(stay).slice(0, MAX_PHOTOS);
+  const photos = photosProp?.length ? photosProp : host ? housePhotos(stay, host).slice(0, gallery ? undefined : single ? 1 : MAX_PHOTOS) : single ? housePhotos(stay).slice(0, 1) : housePhotos(stay).slice(0, MAX_PHOTOS);
   const { ref, active, onScroll, scrollTo, step } = useSnapCarousel<HTMLDivElement>(photos.length);
   const drag = usePhotoDrag(ref, active, scrollTo, gallery && photos.length > 1);
   // The House page's card: ← → page through the photos (not while typing or in a dialog).
@@ -321,7 +325,13 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
                   (a last spot is the "Last spot" label on the photo, no orange line). Spotlight: the host's note only. */}
               {context === "grid" && signal ? (
                 <SignalLine signal={signal} size={16} className="mt-1" />
-              ) : (context === "shelf" && signal) || offer ? null : (
+              ) : (context === "shelf" && signal) || offer ? null : stay.workSetup ? (
+                // The work setup (CLAUDE.md "Mock-Houses am Fundament"): instead of the host's note when there's no host offer.
+                <p className="mt-1 flex items-center gap-1.5 text-small text-on-image/75">
+                  <span aria-hidden className="shrink-0">💻</span>
+                  <span className="truncate">{stay.workSetup}</span>
+                </p>
+              ) : (
                 stay.hostNote && (
                   <p className="mt-1 flex items-center gap-1.5 text-small text-on-image/75">
                     <MessageCircle className="size-3.5 shrink-0" aria-hidden />
@@ -388,7 +398,7 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
       </div>
       </div>
       {/* The heart's 40px hit area top right takes 48px; the tab stops 16px short of it. */}
-      {tabPerson && <CardTab host={tabPerson} label={example ? tPlatform("example.house") : notch === "you" ? tHome("you") : undefined} anonymous={example} className="max-w-[calc(100%-64px)]" />}
+      {tabPerson && <CardTab host={tabPerson} label={example ? tPlatform("example.house") : notch === "you" ? tHome("you") : undefined} anonymous={example} linked={tabLinked} className="max-w-[calc(100%-64px)]" />}
       {/* The light on the ground under the card, on hover (behind the card, 8px under its edge). */}
     </article>
   );

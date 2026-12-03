@@ -9,7 +9,7 @@ import { HeaderCenter } from "@/components/layout/header/HeaderCenter";
 import { useHeaderPanel } from "@/components/layout/header/HeaderPanel";
 import { ActiveFilterChips, ResultsBar, ResultsHead } from "@/components/explore/ActiveFilters";
 import { useTranslations } from "next-intl";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { SpotlightCoverflow } from "@/components/SpotlightCoverflow";
 import { LoadMore } from "@/components/ui/LoadMore";
 import { usePagedList } from "@/lib/usePagedList";
@@ -20,7 +20,7 @@ import { EXPLORE_COUNTS, EXPLORE_GRID, EXPLORE_RHYTHM, EXPLORE_SPACING, exploreP
 import { Container } from "@/components/layout/Container";
 import { scrollUnderHeader } from "@/lib/scrollUnderHeader";
 import { ExplorePrelaunch } from "@/components/explore/ExplorePrelaunch";
-import { BeFirstHere, InForTile, NearbyShelf, NoHouseYet, NotifyLine, OpenHereTile } from "@/components/explore/NoHouseYet";
+import { BeFirstHere, NearbyShelf, NoHouseYet, NotifyLine } from "@/components/explore/NoHouseYet";
 import { getVisibleHouses } from "@/lib/data/visibleHouses";
 import { canPay, launch, showsExamples, showsPersonalRows, useDepthChoice, usePlatformPhase } from "@/config/platform";
 import { HOST_APPLY_HREF, useJoinWaitlist } from "@/components/platform/useJoinWaitlist";
@@ -32,9 +32,6 @@ import { registerFeed } from "@/lib/exploreBridge";
 import { FilterSheets } from "@/components/explore/FilterSheets";
 import { SpotlightHero } from "@/components/SpotlightHero";
 import { HouseCard } from "@/components/HouseCard";
-import { OpenEntryCard } from "@/components/OpenEntryCard";
-import { createHrefOf } from "@/components/create/model";
-import { EXPLORE_ENTRY_AFTER } from "@/config/open-house-entries";
 import { useFeatureFlag } from "@/lib/featureFlags";
 import { FullBleedSection } from "@/components/ui/FullBleedSection";
 import { RowTile } from "@/components/ui/RowTile";
@@ -366,18 +363,6 @@ export function ExploreFeed({ scope, headless = false }: ExploreFeedProps = {}) 
         })
       : [cards.map((stay) => ({ stay, wide: false }))];
   const shownCount = chunks.reduce((n, part) => n + part.length, 0);
-  // "Not your dates? Open your own House." after the 12th card, once per list (CLAUDE.md "Einstiege in Open a House") – with the search's
-  // place, month and theme; not before the launch (the waitlist leads there).
-  const entryChunk = (() => {
-    if (showsExamples(phase) || shownCount <= EXPLORE_ENTRY_AFTER) return null;
-    let before = 0;
-    for (const [i, part] of chunks.entries()) {
-      if (before + part.length > EXPLORE_ENTRY_AFTER) return { chunk: i, at: EXPLORE_ENTRY_AFTER - before };
-      before += part.length;
-    }
-    return null;
-  })();
-  const entryIn = (chunk: number) => (entryChunk?.chunk === chunk ? { at: entryChunk.at, node: <OpenEntryCard key="open-entry" entry="explore" variant="tile" href={createHrefOf(draft)} /> } : undefined);
   // The list's end (the header's tab closes here) and, 48px under it, how far you are and "Show 24 more".
   const gridEnd = () => (
     <>
@@ -570,15 +555,8 @@ export function ExploreFeed({ scope, headless = false }: ExploreFeedProps = {}) 
                 showsExamples(phase) ? <BeFirstHere draft={draft} onClear={filtered ? clearFilters : undefined} /> : <NoHouseYet draft={draft} stays={base} title={searched ? undefined : t("noResults.title")} onClear={filtered ? clearFilters : undefined} />
               ) : (
                 <>
-                  <FeedGrid items={chunks[0] ?? []} fresh={paging.fresh} entry={entryIn(0)} after={
-                      few && (
-                        <>
-                          <OpenHereTile draft={draft} />
-                          <InForTile draft={draft} />
-                        </>
-                      )
-                    } />
-                  {/* Fewer than a row: the dashed "Open a House here" closes it, a shelf "Nearby" follows. */}
+                  <FeedGrid items={chunks[0] ?? []} fresh={paging.fresh} />
+                  {/* Fewer than a row: a shelf "Nearby" follows (Houses only – no action tiles in the grid). */}
                   {few && <NearbyShelf draft={draft} stays={base} results={results} />}
                 </>
               )}
@@ -591,7 +569,7 @@ export function ExploreFeed({ scope, headless = false }: ExploreFeedProps = {}) 
               <Fragment key={part[0]?.stay.id ?? i}>
                 {bands[i] && <BandRow band={bands[i]} />}
                 <FullBleedSection inner="explore-width" padding={cn(bands[i] ? "pt-0" : "pt-6", i === chunks.length - 2 && EXPLORE_SPACING.feedEnd)}>
-                  <FeedGrid items={part} fresh={paging.fresh} entry={entryIn(i + 1)} />
+                  <FeedGrid items={part} fresh={paging.fresh} />
                   {i === chunks.length - 2 && gridEnd()}
                 </FullBleedSection>
               </Fragment>
@@ -663,18 +641,21 @@ function glideToHead(headRef: RefObject<HTMLElement | null>, delay: number): () 
   };
 }
 
-function FeedGrid({ items, fresh, after, entry }: { items: readonly FeedItem[]; /** The page that just came: it fades in */ fresh?: ReadonlySet<string>; /** One more tile after the cards */ after?: ReactNode; /** A tile after this many of the cards (the entry into Open a House) */ entry?: { at: number; node: ReactNode } }) {
+/**
+ * The feed's grid. Regel: Im Explore-Feed nur Houses, keine eingestreuten Aktionskarten (CLAUDE.md "Explore-Feed nur Houses") – no "Open your
+ * own House", no "Open a House here", no "Tell hosts where you'd go" between the cards; those live outside the feed (the empty result, the
+ * header's "Open a House").
+ */
+function FeedGrid({ items, fresh }: { items: readonly FeedItem[]; /** The page that just came: it fades in */ fresh?: ReadonlySet<string> }) {
   const store = useStore();
   // Laid out in advance (lib/highlight.ts feedLayout): a wide card spans two columns where it stands – never in the last one, no gaps.
   return (
     <div className={EXPLORE_GRID}>
-      {items.map(({ stay, wide }, i) => (
+      {items.map(({ stay, wide }) => (
         <Fragment key={stay.id}>
-          {entry?.at === i && entry.node}
           <HouseCard stay={stay} host={findUser(store, stay.hostId)} crew={getCrew(store, stay)} wide={wide} className={cn(wide && "col-span-2", fresh?.has(stay.id) && "animate-page-in")} />
         </Fragment>
       ))}
-      {after}
     </div>
   );
 }

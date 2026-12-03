@@ -2,7 +2,7 @@
 
 import { useFeatureFlag } from "@/lib/featureFlags";
 import { Check, ChevronRight, Home, ImagePlus, KeyRound, MapPin, Minus, Plus, Sparkles, Users, X } from "lucide-react";
-import { LIFESTYLES, MAX_TAGS, SUGGESTED_TAGS, TAG_MAX_LENGTH } from "@/config/house-model";
+import { LIFESTYLES, MAX_EXTRAS, MAX_TAGS, SUGGESTED_TAGS, TAG_MAX_LENGTH } from "@/config/house-model";
 import { librarySuggestions, useImageLibrary } from "@/lib/imageLibrary";
 import { useRelease } from "@/lib/releases";
 import { PlacePreview } from "@/components/ui/PlacePreview";
@@ -1074,7 +1074,19 @@ export function PriceStep({ form, patch, errorOf, touch, currency, rentNote, pre
   );
 }
 
-const OFFER_EMOJIS = ["✨", "🏄", "🧘", "💪", "🥊", "🎨", "🎥", "💻", "📚", "🍳", "🥾", "🎵"] as const;
+const OFFER_EMOJIS = ["✨", "🏄", "🧘", "💪", "🥊", "🎨", "🎥", "💻", "📚", "🍳", "🥾", "🎵", "🧺", "🛵", "🛂"] as const;
+/**
+ * Examples to tap (CLAUDE.md "I offer something – Alltag und Wahl"): everyday things count too – each fills in emoji + name; "Your own"
+ * clears the name for a free text. The words live in en.ts create.offer.examples.
+ */
+const OFFER_EXAMPLES = [
+  { id: "coaching", emoji: "💪" },
+  { id: "classes", emoji: "📚" },
+  { id: "cooking", emoji: "🍳" },
+  { id: "laundry", emoji: "🧺" },
+  { id: "scooters", emoji: "🛵" },
+  { id: "visa", emoji: "🛂" },
+] as const;
 
 /**
  * "I offer something" (CLAUDE.md "Move-in-Blatt", point 7): on = a Hosted House – the offer's emoji, its name, one line "What's included",
@@ -1094,6 +1106,22 @@ function OfferSwitch({ form, patch, errorOf, touch, currency }: StepProps & { cu
       </div>
       {on && (
         <>
+          <div className="space-y-2">
+            <span className="block text-small font-semibold text-ink">{t("examplesLabel")}</span>
+            <div className="flex flex-wrap gap-2" data-offer-examples>
+              {OFFER_EXAMPLES.map((ex) => {
+                const name = t(`examples.${ex.id}`);
+                return (
+                  <PanelCapsule key={ex.id} on={form.offerText === name} onClick={() => patch({ offerEmoji: ex.emoji, offerText: name })}>
+                    {ex.emoji} {name}
+                  </PanelCapsule>
+                );
+              })}
+              <PanelCapsule on={false} onClick={() => patch({ offerEmoji: "✨", offerText: "" })}>
+                {t("examples.own")}
+              </PanelCapsule>
+            </div>
+          </div>
           <div role="radiogroup" aria-label={t("emoji")} className="flex flex-wrap gap-1.5">
             {OFFER_EMOJIS.map((e) => (
               <button key={e} type="button" role="radio" aria-checked={form.offerEmoji === e} aria-label={e} onClick={() => patch({ offerEmoji: e })} className={cn("press grid size-10 place-items-center rounded-full text-h3 transition-colors", form.offerEmoji === e ? "bg-ink/12 ring-2 ring-ink" : "bg-(--fill) hover:bg-ink/8")}>
@@ -1110,8 +1138,66 @@ function OfferSwitch({ form, patch, errorOf, touch, currency }: StepProps & { cu
             <span className="block text-small font-semibold text-ink">{t("details")}</span>
             <input value={form.offerDetails} maxLength={100} onChange={(e) => patch({ offerDetails: e.target.value })} placeholder={t("detailsPlaceholder")} className={formInput} />
           </label>
+          <div className="space-y-2">
+            <span className="block text-small font-semibold text-ink">{t("whoLabel")}</span>
+            <CapsuleChoice
+              label={t("whoLabel")}
+              value={form.offerIncluded ? "all" : "optional"}
+              onChange={(v) => patch({ offerIncluded: v === "all" })}
+              options={[
+                { value: "all", label: t("includedAll") },
+                { value: "optional", label: t("optionalExtra") },
+              ]}
+            />
+            <p className="text-small text-muted">{form.offerIncluded ? t("includedAllText") : t("optionalExtraText")}</p>
+          </div>
           <HostFeeField form={form} patch={patch} errorOf={errorOf} touch={touch} currency={currency} label={t("price")} hint={t("priceHint")} />
+          <ExtrasEditor form={form} patch={patch} currency={currency} />
+          <p data-offer-permits className="text-small text-muted">{t("permits")}</p>
         </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * More optional extras (CLAUDE.md "Move-in-Konfigurator"): rows of emoji · name · price per person, "+ Add an extra"; together with the offer
+ * (when that's an optional extra) at most MAX_EXTRAS – then a hint instead of the button. Guests switch each on in the move-in sheet.
+ */
+function ExtrasEditor({ form, patch, currency }: Pick<StepProps, "form" | "patch"> & { currency: Currency }) {
+  const t = useTranslations("create.offer");
+  const rows = form.offerExtras;
+  const used = rows.length + (form.offerIncluded ? 0 : 1);
+  const set = (i: number, part: Partial<(typeof rows)[number]>) => patch({ offerExtras: rows.map((r, j) => (j === i ? { ...r, ...part } : r)) });
+  return (
+    <div className="space-y-2" data-offer-extras>
+      <span className="block text-small font-semibold text-ink">{t("extrasLabel")}</span>
+      <p className="text-small text-muted">{t("extrasText")}</p>
+      {rows.map((row, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <select aria-label={t("emoji")} value={row.emoji} onChange={(e) => set(i, { emoji: e.target.value })} className={cn(formInput, "w-16 shrink-0 px-2 text-center")}>
+            {OFFER_EMOJIS.map((e) => (
+              <option key={e} value={e}>
+                {e}
+              </option>
+            ))}
+          </select>
+          <input aria-label={t("extraName")} value={row.text} maxLength={60} onChange={(e) => set(i, { text: e.target.value })} placeholder={t("extraNamePlaceholder")} className={cn(formInput, "min-w-0 flex-1")} />
+          <span className="w-32 shrink-0">
+            <AmountInput value={row.price} onChange={(v) => set(i, { price: v })} currency={currency} label={t("extraPrice")} />
+          </span>
+          <button type="button" aria-label={t("extraRemove")} onClick={() => patch({ offerExtras: rows.filter((_, j) => j !== i) })} className="press grid size-10 shrink-0 place-items-center rounded-full text-muted hover:bg-ink/6 hover:text-ink">
+            <X aria-hidden className="size-4" />
+          </button>
+        </div>
+      ))}
+      {used < MAX_EXTRAS ? (
+        <button type="button" onClick={() => patch({ offerExtras: [...rows, { emoji: "✨", text: "", price: "" }] })} className="flex h-10 items-center gap-1.5 text-body font-semibold text-ink/85 hover:text-ink">
+          <Plus aria-hidden className="size-4" />
+          {t("extraAdd")}
+        </button>
+      ) : (
+        <p data-extras-max className="text-small text-muted">{t("extrasMax", { max: MAX_EXTRAS })}</p>
       )}
     </div>
   );

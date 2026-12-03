@@ -1,6 +1,6 @@
 "use client";
 
-import { houseTypeOf, lifestyleOf, livingOf, offerOf, tagsOf } from "@/lib/houseModel";
+import { houseTypeOf, includedOfferOf, lifestyleOf, livingOf, optionalExtrasOf, tagsOf } from "@/lib/houseModel";
 import { coverListing } from "@/lib/housePhotos";
 import { CardPrice } from "@/components/ui/PriceLine";
 import { PageFrame } from "@/components/PageFrame";
@@ -606,8 +606,10 @@ function BookingBarHeight() {
 function HouseModelSummary({ stay }: { stay: Stay }) {
   const t = useTranslations("house.model");
   const store = useStore();
+  const format = useFormat();
   const living = livingOf(stay);
-  const offer = offerOf(stay);
+  const included = includedOfferOf(stay);
+  const extras = optionalExtrasOf(stay);
   const tags = tagsOf(stay);
   return (
     <div data-house-model className="mt-4 flex flex-wrap gap-3">
@@ -628,15 +630,27 @@ function HouseModelSummary({ stay }: { stay: Stay }) {
           <span>· {t("inLine", { in: crewInOf(store, stay), total: stay.spotsTotal })}</span>
         </p>
       </section>
-      {offer && (
+      {(included || extras.length > 0) && (
         <section aria-label={t("hostOffersTitle")} data-host-offers className="flex min-w-0 max-w-80 flex-col gap-1.5 rounded-2xl bg-(--surface) px-4 py-3">
           <p className="text-small text-muted">{t("hostOffersTitle")}</p>
-          <p className="text-body font-semibold text-ink">
-            {offer.emoji && <span aria-hidden>{offer.emoji} </span>}
-            {offer.text}
-          </p>
-          {offer.details && <p className="text-small text-ink">{offer.details}</p>}
-          <p className="text-small text-muted">{offer.included ? t("included") : t("extra")}</p>
+          {included && (
+            <p className="text-body text-ink">
+              <span className="font-semibold">
+                {included.emoji && <span aria-hidden>{included.emoji} </span>}
+                {included.text}
+              </span>
+              <span className="text-small text-muted"> · {t("included")}</span>
+            </p>
+          )}
+          {extras.map((x) => (
+            <p key={x.id} className="text-body text-ink">
+              <span className="font-semibold">
+                {x.emoji && <span aria-hidden>{x.emoji} </span>}
+                {x.text}
+              </span>
+              <span className="text-small text-muted"> · {t("extra", { amount: format.price(x.price, stay.currency) })}</span>
+            </p>
+          ))}
         </section>
       )}
     </div>

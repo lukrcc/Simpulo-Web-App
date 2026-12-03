@@ -12,7 +12,7 @@
 //     the days left, everyone else gets the difference back
 //   · leaving after 48 h (before the start check): the deposit stays and is credited to the rent
 //   · the host cancels: every payment back in full
-import type { HostPayoutAccount, HouseMoneyPlan, HouseMoneyState, HouseMoneyStatus, LedgerEntry, LedgerType, Member } from "./model";
+import { hostFeeFor, type HostPayoutAccount, type HouseMoneyPlan, type HouseMoneyState, type HouseMoneyStatus, type LedgerEntry, type LedgerType, type Member } from "./model";
 import type { PaymentProvider } from "./provider";
 import { balanceOf, depositFor, feeOf, houseBalance, inFreeWindow, lateJoinAfterStart, startCheckOf, totalDays, withdrawalOf } from "./rules";
 
@@ -106,7 +106,7 @@ export class HouseMoney {
   private async release(userId: string, amount: number, now: string, note: string) {
     if (amount <= 0) return;
     const plan = this.state.plan;
-    const account = this.accounts.get(plan.hostId) ?? (await this.ensureHostAccount({ userId: plan.hostId, country: "", currency: plan.currency, kind: plan.hostFeePerPerson > 0 ? "hosted" : "crew" }));
+    const account = this.accounts.get(plan.hostId) ?? (await this.ensureHostAccount({ userId: plan.hostId, country: "", currency: plan.currency, kind: plan.hostFeePerPerson > 0 || (plan.extras?.length ?? 0) > 0 ? "hosted" : "crew" }));
     const r = await this.provider.releaseToHostBank({ hostRef: account.providerRef ?? "", amount, currency: plan.currency, houseId: plan.houseId });
     this.entry("release_to_host", userId, amount, now, { status: r.ok ? "succeeded" : "failed", providerRef: r.ref, note });
   }
@@ -129,7 +129,7 @@ export class HouseMoney {
       // After the start check: they pay their share for their days now; everyone else gets the difference back.
       const { charge, credits } = lateJoinAfterStart(s.plan, s.members, member, s.ledger);
       s.members = [...s.members, member];
-      const paid = await this.charge(member.userId, [{ type: "rest", amount: charge }, { type: "host_fee", amount: s.plan.hostFeePerPerson }], now, { description: "Late join" });
+      const paid = await this.charge(member.userId, [{ type: "rest", amount: charge }, { type: "host_fee", amount: hostFeeFor(s.plan, member) }], now, { description: "Late join" });
       if (!paid) {
         s.members = s.members.filter((x) => x.userId !== member.userId);
         return { ok: false, reason: "payment_failed" };
@@ -186,10 +186,10 @@ export class HouseMoney {
     const check = startCheckOf(s.plan, s.members, s.ledger);
     for (const row of check.rows) {
       if (row.rest > 0) {
-        const paid = await this.charge(row.userId, [{ type: "rest", amount: row.rest }, { type: "host_fee", amount: s.plan.hostFeePerPerson }], now, { saved: true, description: "Rest" });
+        const paid = await this.charge(row.userId, [{ type: "rest", amount: row.rest }, { type: "host_fee", amount: hostFeeFor(s.plan, this.member(row.userId)) }], now, { saved: true, description: "Rest" });
         if (!paid) s.members = s.members.map((m) => (m.userId === row.userId ? { ...m, actionNeeded: true } : m));
       } else {
-        if (s.plan.hostFeePerPerson > 0) await this.charge(row.userId, [{ type: "host_fee", amount: s.plan.hostFeePerPerson }], now, { saved: true, description: "Host fee" });
+        if (hostFeeFor(s.plan, this.member(row.userId)) > 0) await this.charge(row.userId, [{ type: "host_fee", amount: hostFeeFor(s.plan, this.member(row.userId)) }], now, { saved: true, description: "Host fee" });
         // The deposit was more than the final share: the difference back.
         if (row.rest < 0) {
           const deposit = s.ledger.findLast((e) => e.userId === row.userId && e.type === "deposit" && e.status === "succeeded");
@@ -207,7 +207,7 @@ export class HouseMoney {
     const s = this.state;
     const row = startCheckOf(s.plan, s.members, s.ledger).rows.find((r) => r.userId === userId);
     const rest = Math.max(0, row?.rest ?? 0);
-    const hostFee = Math.max(0, s.plan.hostFeePerPerson - balanceOf(s.ledger, userId).hostFee);
+    const hostFee = Math.max(0, hostFeeFor(s.plan, this.member(userId)) - balanceOf(s.ledger, userId).hostFee);
     return { rest, hostFee, fee: rest + hostFee > 0 ? feeOf(s.plan, rest) : 0, share: row?.share ?? 0, total: rest + hostFee + (rest + hostFee > 0 ? feeOf(s.plan, rest) : 0) };
   }
 
@@ -219,7 +219,7 @@ export class HouseMoney {
     if (this.owed(userId).rest + this.owed(userId).hostFee <= 0) return { ok: false, reason: "nothing_due" };
     const row = startCheckOf(s.plan, s.members, s.ledger).rows.find((r) => r.userId === userId);
     const owed = Math.max(0, row?.rest ?? 0);
-    const hostFeeDue = s.plan.hostFeePerPerson - balanceOf(s.ledger, userId).hostFee;
+    const hostFeeDue = hostFeeFor(s.plan, this.member(userId)) - balanceOf(s.ledger, userId).hostFee;
     const ok = await this.charge(userId, [{ type: "rest", amount: owed }, { type: "host_fee", amount: Math.max(0, hostFeeDue) }], now, { description: "Rest by link" });
     if (ok) s.members = s.members.map((x) => (x.userId === userId ? { ...x, actionNeeded: false } : x));
     return ok ? { ok: true, note: "paid" } : { ok: false, reason: "payment_failed" };

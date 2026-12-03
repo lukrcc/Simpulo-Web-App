@@ -524,6 +524,11 @@ function PrivacyArea({ me }: { me: User }) {
     saved();
   }
 
+  function setOwn(patch: Partial<NonNullable<User["privacy"]>>) {
+    store.updateCurrentUser({ privacy: { ...me.privacy, ...patch } });
+    saved();
+  }
+
   const f = useFormat();
   const paused = Boolean(me.privacy?.paused);
   const [pausing, setPausing] = useState(false);
@@ -570,6 +575,15 @@ function PrivacyArea({ me }: { me: User }) {
         {/* Your lists of people on your profile (CLAUDE.md "Profil als Netzwerk-Seite"): private by default. */}
         <SettingsRow title={t("showPeople")} subtitle={t("showPeopleText")} control={<Switch on={privacy.showPeople} label={t("showPeople")} onChange={(on) => setPrivacy({ showPeople: on })} />} />
         {hosts && <SettingsRow title={t("hostPage")} subtitle={t("hostPageText")} control={<Switch on={privacy.hostPageInSearch} label={t("hostPage")} onChange={(on) => setPrivacy({ hostPageInSearch: on })} />} />}
+        {/* Who sees what (CLAUDE.md "Sichtbarkeit aller Profil-Angaben", lib/privacy.ts canSee): where you are, on others' profiles, socials. */}
+        <SettingsRow
+          title={t("showWhere")}
+          subtitle={t("showWhereText")}
+          control={<RowSelect label={t("showWhere")} value={me.privacy?.showWhere ?? "country"} onChange={(v) => setOwn({ showWhere: v === "country" ? undefined : (v as "city" | "hidden") })} options={(["city", "country", "hidden"] as const).map((value) => ({ value, label: t(`showWhereOptions.${value}`) }))} />}
+        />
+        <SettingsRow title={t("onProfilesLived")} subtitle={t("onProfilesLivedText")} control={<Switch on={me.privacy?.onProfilesLived ?? false} label={t("onProfilesLived")} onChange={(on) => setOwn({ onProfilesLived: on })} />} />
+        <SettingsRow title={t("onProfilesFriends")} subtitle={t("onProfilesFriendsText")} control={<Switch on={me.privacy?.onProfilesFriends ?? me.privacy?.showOnProfiles ?? true} label={t("onProfilesFriends")} onChange={(on) => setOwn({ onProfilesFriends: on })} />} />
+        {hosts && <SettingsRow title={t("socialsPublic")} subtitle={t("socialsPublicText")} control={<Switch on={Boolean(me.privacy?.socialsPublic)} label={t("socialsPublic")} onChange={(on) => setOwn({ socialsPublic: on })} />} />}
         {/* Nearby (lib/nearby.ts): consent, off by default – only Your people, only when they turned it on too. */}
         <SettingsRow title={t("nearby")} subtitle={t("nearbyText")} control={<Switch on={privacy.nearby} label={t("nearby")} onChange={(on) => setPrivacy({ nearby: on })} />} />
       </SettingsGroup>

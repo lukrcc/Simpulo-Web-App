@@ -2,6 +2,7 @@
 
 import type { OpenEntry } from "@/config/open-house-entries";
 import type { EmptyWay } from "@/config/search-empty";
+import { KNOWN_FOR_PER_PERSON, type KnownForTag } from "@/config/living";
 import { DEFAULT_EMAIL_CONSENT, type EmailConsent } from "@/config/email";
 import { withMoneyCards } from "./mock-moneyCards";
 import { deletionBlockers } from "./accountDeletion";
@@ -19,7 +20,7 @@ import type { ThemePref } from "./themeScript";
 import { yourPeople } from "./yourPeople";
 import { canAddInFor, type InFor, type InForDraft } from "./inFor";
 import { mockInFor } from "./mock-inFor";
-import { CLAIM_LINK_DAYS, DEADLINES, INVITE_POLICY, MANUAL_REMINDERS, STAY_POLICY, type DeadlineFlow } from "@/config/policies";
+import { CLAIM_LINK_DAYS, DEADLINES, INVITE_POLICY, LIVED_WITH_MIN_DAYS, MANUAL_REMINDERS, STAY_POLICY, type DeadlineFlow } from "@/config/policies";
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import { MOCK_USER_KEY, OPEN_AS_PARAM, TAB_USER_KEY } from "./authHint";
 import { APP_MODE, USES_MOCK_DATA } from "./appMode";
@@ -94,6 +95,7 @@ import type {
 } from "./types";
 import { findUrls, makeId, openSpots, slugify } from "./utils";
 import { bindPaymentsMock } from "./payments/mock";
+import { startCheckDate } from "./checkout";
 import { audienceFit, didntWorkOut } from "./requests";
 import { earningsFor } from "./earnings";
 import { payments } from "./payments";
@@ -270,6 +272,8 @@ type StoreAction =
   | { type: "decideAppeal"; noticeId: string; outcome: "upheld" | "reversed"; at: string }
   | { type: "resetConsents" }
   | { type: "setArcStep"; houseId: string; stepId: string; state: "done" | "skipped" | "open"; note?: string }
+  | { type: "giveNods"; houseId: string; nods: Record<string, KnownForTag[]> }
+  | { type: "setWhoLived"; houseId: string; notLivedHere: string[] }
   | { type: "setArcMuted"; muted: boolean }
   | { type: "toggleMuteThread"; threadId: string }
   | { type: "answerMessageRequest"; threadId: string; accept: boolean; at: string }
@@ -357,6 +361,7 @@ export type ProfilePatch = Partial<
     | "preferredCurrency"
     | "privacy"
     | "houseVibe"
+    | "living"
     | "communityNeed"
     | "hostBusiness"
   >
@@ -468,6 +473,12 @@ interface StoreActions {
    * Pass `asUserId` when calling right after login (e.g. from a requireAuth callback), before the new user is in state.
    */
   openDirectThread: (stayId: string, userId: string, asUserId?: string) => string;
+  /**
+   * A direct chat between two people, about no House (CLAUDE.md "Direktnachrichten"): Lived with and Friends write straight away; anyone
+   * else's first message is a request (lib/messageRequest.ts, at most DIRECT_MESSAGE_POLICY.requestsPerDay a day). Returns its id ("" when
+   * blocked either way).
+   */
+  openPersonThread: (userId: string) => string;
   markThreadRead: (threadId: string, at?: string) => void;
   /** The chat background (config/chat-themes.ts): `threadId` null – for all chats; a chat's own; `theme` null – that chat follows the one for all */
   setChatTheme: (threadId: string | null, theme: ChatThemeId | null) => void;
@@ -481,6 +492,10 @@ interface StoreActions {
   resetConsents: () => void;
   /** The arc (config/arc.ts): a step done, skipped or open again – `note`: a private text ("write" steps with visibility private) */
   setArcStep: (houseId: string, stepId: string, state: "done" | "skipped" | "open", note?: string) => void;
+  /** "Give your crew a nod" (CLAUDE.md "Profil: Wie ist es …"): up to two positive labels per housemate – their Known for counts go up. */
+  giveNods: (houseId: string, nods: Record<string, KnownForTag[]>) => void;
+  /** "Who lived here?" – the host leaves out who wasn't really there (no Lived with from this House); the step is done */
+  setWhoLived: (houseId: string, notLivedHere: string[]) => void;
   /** "Mute Simpulo tips": no arc cards in any House chat */
   setArcMuted: (muted: boolean) => void;
   /** Mute a chat or unmute it ("…" › Mute): a muted chat doesn't count as unread in the badge */
@@ -758,6 +773,41 @@ function seedPayments(stays: Stay[], requests: JoinRequest[], users: User[]): Pa
 }
 
 /**
+ * ⚠ MOCK (CLAUDE.md "Your houses: Coming up + This month"): a guest accepted for a House that starts more than 30 days from now has paid
+ * the deposit already (the host's yes = the deposit, CLAUDE.md "Geldsystem"); the rest is due at the start check. Acceptances that overlap
+ * stay unpaid ("Pick one"), Houses within 30 days keep their open "Pay". So "Coming up" shows a realistic handful, not every House.
+ */
+function mockDeposits(stays: Stay[], requests: JoinRequest[], seeded: Payment[]): Payment[] {
+  const soon = new Date(Date.now() + 30 * DAY_MS).toISOString().slice(0, 10);
+  const accepted = requests.filter((r) => r.status === "accepted");
+  const stayOf = (id: string) => stays.find((s) => s.id === id);
+  const overlapping = (a: Stay, b: Stay) => a.startDate <= b.endDate && b.startDate <= a.endDate;
+  return accepted.flatMap((r): Payment[] => {
+    const stay = stayOf(r.stayId);
+    if (!stay || stay.isExample || stay.hostId === r.userId || !stay.startDate || stay.startDate <= soon || stay.status === "completed") return [];
+    if (seeded.some((p) => p.stayId === stay.id && p.userId === r.userId)) return [];
+    const mine = accepted.filter((o) => o.userId === r.userId && o.stayId !== stay.id).map((o) => stayOf(o.stayId)).filter((s): s is Stay => Boolean(s?.startDate) && s!.hostId !== r.userId);
+    if (mine.some((o) => overlapping(o, stay))) return [];
+    const share = stay.pricePerPerson ?? stay.budgetPerPerson?.min ?? 600;
+    const fee = Math.max(5, Math.round(share * 0.1));
+    const total = share + fee;
+    const deposit = Math.round(total * 0.2);
+    const paidAt = r.createdAt;
+    return [{
+      id: `pay-${stay.id}-${r.userId}`,
+      stayId: stay.id,
+      userId: r.userId,
+      share,
+      fee,
+      total,
+      status: "paid",
+      paidAt,
+      checkout: { mode: "mock", total, fee, hostFee: 0, max: null, estimated: false, deposit, depositPaidAt: paidAt, intentId: `pi_mock_${stay.id}_${r.userId}`, method: { kind: "card", brand: "visa", last4: "4242" }, reusable: true, restOn: startCheckDate(stay), restStatus: "scheduled" },
+    }];
+  });
+}
+
+/**
  * ⚠ MOCK: about 40 notifications for the default mock user across every type and the last two months, so the bell,
  * the bell's dropdown has something to show. Built from Houses and chats that exist in
  * the dataset – a type without a fitting House is skipped. Anything older than two days is read.
@@ -864,7 +914,8 @@ function buildInitialState({ stays: unplaced, users, joinRequests: rawRequests, 
   const { stays: rawStays, places } = withPlaces(unplaced);
   const joinRequests = withAttribution(rawRequests, rawStays);
   const stays = seedLockedStays(rawStays);
-  const payments = seedPayments(stays, joinRequests, users);
+  const seeded = seedPayments(stays, joinRequests, users);
+  const payments = [...seeded, ...(USES_MOCK_DATA ? mockDeposits(stays, joinRequests, seeded) : [])];
   // The payment cards in every House chat (mock only – CLAUDE.md "Payment-Karte als Status-Karte").
   const chat = withChatHistory(USES_MOCK_DATA ? withMoneyCards(withCrewThreads(stays, threads, joinRequests), stays) : withCrewThreads(stays, threads, joinRequests), { stays, users, joinRequests });
   const crews = stays.filter((s) => s.status === "completed").map((s) => crewRecord(s, joinRequests, s.endDate));
@@ -919,7 +970,7 @@ const GROWTH_KEY = "simpulo:growth";
  * The whole mock state, per data state, so a reload keeps requests, payments, messages (the login has its own key). Versioned: a new
  * MOCK_VERSION drops what an older build saved. Dev menu › "Reset mock data" clears it (resetMockData).
  */
-const MOCK_VERSION = 41;
+const MOCK_VERSION = 49;
 const MOCK_PREFIX = "simpulo:mock:";
 const mockKey = (phase: PlatformPhase) => `${MOCK_PREFIX}v${MOCK_VERSION}:${phase}`;
 /** Saved before the phases, under the data state's old name (launch → beta, full → live): moved over once. */
@@ -1410,7 +1461,33 @@ function hasMinNights(start: string, end: string): boolean {
   return Number.isFinite(nights) && nights >= STAY_POLICY.minNights;
 }
 
+/**
+ * Friends without requests (CLAUDE.md "Friends ohne Anfragen"): there are no friend requests – Friends come by themselves when someone joins
+ * a House through another person's invitation (an invite link, "Bring a friend", "Request with friends"). After each join, whoever invited the
+ * newcomer and the newcomer become friends (both ways). Lived with comes from a shared House (completeStay) as before.
+ */
 function reducer(state: StoreState, action: StoreAction): StoreState {
+  const next = baseReducer(state, action);
+  if (next === state || !state.currentUserId) return next;
+  const befriend = (s: StoreState, a: string, b: string | undefined): StoreState => {
+    if (!b || a === b) return s;
+    const add = (list: string[] | undefined, id: string) => (list?.includes(id) ? list : [...(list ?? []), id]);
+    return { ...s, users: s.users.map((u) => (u.id === a ? { ...u, friendIds: add(u.friendIds, b) } : u.id === b ? { ...u, friendIds: add(u.friendIds, a) } : u)) };
+  };
+  const me = state.currentUserId;
+  // An invite link redeemed: its maker. An invite answered with yes: whoever invited.
+  if (action.type === "redeemHouseInvite") return befriend(next, me, state.houseInvites.find((i) => i.token === action.token)?.invitedBy);
+  if (action.type === "respondToInvite" && action.accept) return befriend(next, me, state.joinRequests.find((r) => r.stayId === action.stayId && r.userId === me && r.status === "invited")?.invitedBy);
+  // "Request with friends": once the friend's request is accepted, the one who asked them along.
+  if (action.type === "acceptRequest") {
+    const request = state.joinRequests.find((r) => r.id === action.requestId);
+    const accepted = next.joinRequests.find((r) => r.id === action.requestId)?.status === "accepted";
+    if (request?.pairedWith && accepted) return befriend(next, request.userId, state.joinRequests.find((r) => r.id === request.pairedWith)?.userId);
+  }
+  return next;
+}
+
+function baseReducer(state: StoreState, action: StoreAction): StoreState {
   const next = reduce(state, action);
   return next.threads === state.threads ? next : { ...next, threads: withChatMeta(next.threads) };
 }
@@ -2139,6 +2216,44 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
     case "createThread":
       return { ...state, threads: [...state.threads, action.thread] };
 
+    case "setWhoLived": {
+      // Only the House's host; the step is done once.
+      const stay = state.stays.find((s) => s.id === action.houseId);
+      if (!me || !stay || stay.hostId !== me) return state;
+      return {
+        ...state,
+        stays: state.stays.map((s) => (s.id === stay.id ? { ...s, notLivedHere: action.notLivedHere.filter((id) => id !== me) } : s)),
+        users: state.users.map((u) => {
+          if (u.id !== me) return u;
+          const settings = settingsOf(u);
+          return { ...u, settings: { ...settings, arc: { ...settings.arc, [stay.id]: { ...(settings.arc?.[stay.id] ?? {}), whoLived: "done" } } } };
+        }),
+      };
+    }
+
+    case "giveNods": {
+      // Up to KNOWN_FOR_PER_PERSON labels per person, only people of this House (not yourself); then the step is done – once per House.
+      if (!me) return state;
+      const meUser = state.users.find((u) => u.id === me);
+      if (settingsOf(meUser).arc?.[action.houseId]?.nod === "done") return state;
+      const stay = state.stays.find((s) => s.id === action.houseId);
+      if (!stay) return state;
+      const crew = new Set(getCrew(state, stay).map((u) => u.id));
+      return {
+        ...state,
+        users: state.users.map((u) => {
+          if (u.id === me) {
+            const settings = settingsOf(u);
+            return { ...u, settings: { ...settings, arc: { ...settings.arc, [action.houseId]: { ...(settings.arc?.[action.houseId] ?? {}), nod: "done" } } } };
+          }
+          const tags = (action.nods[u.id] ?? []).slice(0, KNOWN_FOR_PER_PERSON);
+          if (!crew.has(u.id) || tags.length === 0) return u;
+          const knownFor = { ...u.knownFor };
+          for (const tag of tags) knownFor[tag] = (knownFor[tag] ?? 0) + 1;
+          return { ...u, knownFor, knownForFrom: (u.knownForFrom ?? 0) + 1 };
+        }),
+      };
+    }
     case "setArcStep": {
       if (!me) return state;
       return {
@@ -3617,6 +3732,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [threads, stays, state, currentUserId],
   );
 
+  const openPersonThread = useCallback(
+    (userId: string): string => {
+      const me = currentUserId;
+      if (!me || me === userId) return "";
+      const blocks = (a: string, b: string) => settingsOf(state.users.find((u) => u.id === a)).blockedUserIds.includes(b);
+      if (blocks(me, userId) || blocks(userId, me)) return "";
+      const existing = threads.find((t) => t.type === "direct" && !t.houseId && t.participantIds.includes(me) && t.participantIds.includes(userId));
+      if (existing) return existing.id;
+      const thread: Thread = { id: makeId("direct"), type: "direct", participantIds: [me, userId], messages: [] };
+      dispatch({ type: "createThread", thread });
+      return thread.id;
+    },
+    [threads, state, currentUserId],
+  );
+
   const acceptRequest = useCallback(
     (requestId: string) =>
       dispatch({
@@ -3641,6 +3771,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const resetConsents = useCallback(() => dispatch({ type: "resetConsents" }), []);
   const setArcStep = useCallback((houseId: string, stepId: string, state: "done" | "skipped" | "open", note?: string) => dispatch({ type: "setArcStep", houseId, stepId, state, note }), []);
   const setArcMuted = useCallback((muted: boolean) => dispatch({ type: "setArcMuted", muted }), []);
+  const giveNods = useCallback((houseId: string, nods: Record<string, KnownForTag[]>) => dispatch({ type: "giveNods", houseId, nods }), []);
+  const setWhoLived = useCallback((houseId: string, notLivedHere: string[]) => dispatch({ type: "setWhoLived", houseId, notLivedHere }), []);
   const toggleMuteThread = useCallback((threadId: string) => dispatch({ type: "toggleMuteThread", threadId }), []);
   const sendChatCard = useCallback((threadId: string, card: ChatCard) => dispatch({ type: "sendChatCard", threadId, card, id: `card-${Date.now().toString(36)}`, at: new Date().toISOString() }), []);
   const updateChatCard = useCallback((threadId: string, messageId: string, card: ChatCard) => dispatch({ type: "updateChatCard", threadId, messageId, card }), []);
@@ -3895,6 +4027,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       declineRequest,
       sendMessage,
       openDirectThread,
+      openPersonThread,
       markThreadRead,
       setChatTheme,
       markHintSeen,
@@ -3902,6 +4035,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       agree,
       resetConsents,
       setArcStep,
+      giveNods,
+      setWhoLived,
       setArcMuted,
       toggleMuteThread,
       answerMessageRequest,
@@ -3982,7 +4117,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       decideAppeal,
       decideReport,
     }),
-    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, setArcMuted, setIntention, setArrival, setPractical, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, toggleSavedPerson, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
+    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, toggleSavedPerson, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
@@ -4299,6 +4434,18 @@ export interface LivedWithEntry {
  * Everyone `userId` lived with (from LivedWith), each person once with the most recent House they shared, most recent
  * first. Deleted accounts are left out.
  */
+/** The days two people were in the same House at the same time: their room stays when it has rooms, else the whole House. */
+export function daysTogether(house: Stay, a: string, b: string): number {
+  const periods = (id: string) => {
+    const own = (house.rooms ?? []).flatMap((r) => r.stays.filter((st) => st.personId === id && st.status !== "requested"));
+    return own.length ? own.map((st) => [st.from, st.to] as const) : [[house.startDate, house.endDate] as const];
+  };
+  const day = (d: string) => Date.parse(`${d.slice(0, 10)}T00:00:00Z`) / 86_400_000;
+  let days = 0;
+  for (const [af, at] of periods(a)) for (const [bf, bt] of periods(b)) days += Math.max(0, Math.min(day(at), day(bt)) - Math.max(day(af), day(bf)));
+  return days;
+}
+
 export function livedWithFor(store: Pick<StoreState, "livedWith" | "stays" | "users">, userId: string): LivedWithEntry[] {
   const latest = new Map<string, LivedWith>();
   for (const entry of store.livedWith) {
@@ -4311,7 +4458,12 @@ export function livedWithFor(store: Pick<StoreState, "livedWith" | "stays" | "us
     .flatMap((entry) => {
       const user = store.users.find((u) => u.id === entry.otherUserId);
       const house = store.stays.find((s) => s.id === entry.houseId);
-      return user && house && !user.deletedAt ? [{ user, house, endedAt: entry.endedAt }] : [];
+      // Lived with comes by itself (CLAUDE.md "Profile luftiger"): at least LIVED_WITH_MIN_DAYS together in this House, and not left out by its
+      // host's "Who lived here?".
+      if (!user || !house || user.deletedAt) return [];
+      if (house.notLivedHere?.some((id) => id === userId || id === user.id)) return [];
+      if (daysTogether(house, userId, user.id) < LIVED_WITH_MIN_DAYS) return [];
+      return [{ user, house, endedAt: entry.endedAt }];
     });
 }
 

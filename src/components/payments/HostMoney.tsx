@@ -15,7 +15,8 @@ import { useFormat } from "@/i18n/format";
 import { clockNow } from "@/lib/clock";
 import { useFeatureFlag } from "@/lib/featureFlags";
 import { finishHostOnboarding, hostAccountOf, moneyAct, resolveHostAccount } from "@/lib/payments/money/client";
-import type { HouseMoney } from "@/lib/payments/money";
+import { estimatedShare, type HouseMoney } from "@/lib/payments/money";
+import { FEE_MODEL } from "@/config/policies";
 import { useHouseMoney, useHouseMoneyCtx } from "@/lib/payments/money/useHouseMoney";
 import { findUser, useStore } from "@/lib/store";
 import type { Stay } from "@/lib/types";
@@ -174,6 +175,10 @@ export function HouseMoneyOverview({ stay }: { stay: Stay }) {
   const paidIn = sumOf(money, ["deposit", "rest", "host_fee", "simpulo_fee"]) - refunds;
   const { held, released, fees } = money.summary();
   const hostFee = sumOf(money, ["host_fee"]);
+  // What the host earns from what they offer (CLAUDE.md "I offer something – Alltag und Wahl"): the host fees after Simpulo's share; when
+  // that reaches the host's own share of the rent: "Your stay is covered 🎉".
+  const earned = Math.round(hostFee * (1 - FEE_MODEL.hostFeeCommissionPercent / 100));
+  const ownShare = estimatedShare(money.state.plan, money.state.plan.places[0] ?? "standard");
   return (
     <Card title={t("title")}>
       <div data-house-money className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -181,8 +186,13 @@ export function HouseMoneyOverview({ stay }: { stay: Stay }) {
         <Figure label={t("paidOut")} value={f.price(released, c)} />
         <Figure label={t("waiting")} value={f.price(held, c)} />
         <Figure label={t("fee")} value={f.price(fees, c)} />
-        {money.state.plan.hostFeePerPerson > 0 && <Figure label={t("hostFee")} value={f.price(hostFee, c)} />}
+        {(money.state.plan.hostFeePerPerson > 0 || (money.state.plan.extras?.length ?? 0) > 0) && <Figure label={t("fromOffer")} value={f.price(earned, c)} />}
       </div>
+      {(money.state.plan.hostFeePerPerson > 0 || (money.state.plan.extras?.length ?? 0) > 0) && earned > 0 && earned >= ownShare && (
+        <p data-stay-covered className="text-body font-semibold text-ink">
+          {t("covered")}
+        </p>
+      )}
       <p className="text-small text-muted">{t("how")}</p>
     </Card>
   );

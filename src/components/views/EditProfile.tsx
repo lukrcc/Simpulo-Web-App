@@ -28,7 +28,8 @@ import { SOCIAL_ICONS } from "@/components/ui/socialIcons";
 import { ProfilePreviewBody } from "@/components/views/ProfileView";
 import { InForEditor, useInForLine } from "@/components/InFor";
 import { activeInForOf } from "@/lib/inFor";
-import { HOUSE_VIBE_SCALES, HOUSE_VIBE_STEPS, hasVibe } from "@/config/houseVibe";
+import { LIVING_EMOJI, LIVING_FIELDS, LIVING_OPTIONS, livingOf, livingToVibe } from "@/config/living";
+import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { PROFILE_SECTIONS, sectionStatus, type ProfileSectionKey, type ProfileSectionStatus } from "@/config/profile-sections";
 import { MIN_AGE, ageOn, isoOf, partsOf, useTodayIso, type DateParts } from "@/lib/birthDate";
 import { useIdentity } from "@/lib/payments/hooks";
@@ -37,11 +38,13 @@ import { HANDLE_PREFIX, MAX_SOCIAL_LINKS, SOCIAL_PLATFORMS, isValidHandle, isVal
 import { getCurrentUser, useStore, type ProfilePatch } from "@/lib/store";
 import { Switch } from "@/components/ui/Switch";
 import { PRIVACY_DEFAULTS } from "@/config/privacy";
-import type { HouseVibe, JoinRequest, SocialLink, SocialPlatform, User } from "@/lib/types";
+import type { HouseVibe, JoinRequest, Living, SocialLink, SocialPlatform, User } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** The profile's stage shows 2–4 photos. */
-const MAX_PHOTOS = 4;
+/** Profile photos: 1 required (the face, it becomes the avatar), at most 3 (CLAUDE.md "Profil: Wie ist es …"). */
+// ONE profile picture (CLAUDE.md "Profile luftiger"): one photo place, no captions.
+const MAX_PHOTOS = 1;
 /** The short text on the profile's stage. */
 const BIO_MAX = 160;
 /** One line per photo, at the bottom of it on the profile. */
@@ -78,8 +81,10 @@ interface FormState {
   lookingFor: string[];
   /** Public links as typed, in the order they were added (at most MAX_SOCIAL_LINKS) */
   socials: SocialLink[];
-  /** How they live in a House (config/houseVibe.ts); unset until chosen */
+  /** How they live in a House (config/houseVibe.ts); unset until chosen – follows `living` (livingToVibe) */
   houseVibe?: HouseVibe;
+  /** "How you live" (config/living.ts): rhythm · order · social · work hours · cooking (languages are `languages`) */
+  living: Living;
   /** "How much community do you need?" (config/depth.ts); unset until chosen */
   communityNeed?: CommunityNeed;
 }
@@ -96,6 +101,7 @@ function formOf(me: User): FormState {
     lookingFor: me.lookingFor ?? [],
     socials: me.socials ?? [],
     houseVibe: me.houseVibe,
+    living: livingOf(me),
     communityNeed: me.communityNeed,
   };
 }
@@ -112,7 +118,9 @@ function draftOf(me: User, form: FormState, today: string | null): User {
     birthDate: birthDate ?? undefined,
     age: birthDate && today ? ageOn(birthDate, today) : me.age,
     country: form.country.trim(),
-    houseVibe: form.houseVibe,
+    living: form.living,
+    // The Crew fit model keeps reading houseVibe: its rhythm, social and tidiness follow "How you live".
+    houseVibe: livingToVibe(form.living, form.houseVibe),
     communityNeed: form.communityNeed,
     languages: form.languages,
     lookingFor: form.lookingFor.map((w) => w.trim()).filter(Boolean).slice(0, LOOKING_FOR_MAX),
@@ -164,6 +172,7 @@ const patchOf = (user: User): ProfilePatch => ({
   lookingFor: user.lookingFor ?? [],
   socials: user.socials ?? [],
   houseVibe: user.houseVibe,
+  living: user.living,
   communityNeed: user.communityNeed,
 });
 
@@ -189,7 +198,7 @@ function useSectionParam(): ProfileSectionKey | null {
  */
 function EditProfileForm({ me, only, onDone }: { me: User; /** One section alone, in a window (the profile's pencils) */ only?: ProfileSectionKey; onDone?: () => void }) {
   const t = useTranslations("profile.edit");
-  const tVibe = useTranslations("profile.vibe");
+  const tLiving = useTranslations("profile.living");
   const tSettings = useTranslations("settings.ui");
   const store = useStore();
   const [form, setForm] = useState<FormState>(() => formOf(me));
@@ -293,21 +302,6 @@ function EditProfileForm({ me, only, onDone }: { me: User; /** One section alone
               labels="profile"
             />
             <p className={cn("text-small", errorText("photo") ? "text-danger" : "text-muted")}>{errorText("photo") ?? t("photosHint", { max: MAX_PHOTOS })}</p>
-            {/* One short line per photo, shown at the bottom of it on the profile (optional, 40 characters). */}
-            {form.photos.length > 0 && (
-              <div className="flex flex-col gap-3">
-                {form.photos.map((src, i) => (
-                  <FormField key={src} label={t("captionLabel", { number: i + 1 })} optional>
-                    <Input
-                      value={form.photoCaptions[i] ?? ""}
-                      maxLength={CAPTION_MAX}
-                      placeholder={t("captionPlaceholder")}
-                      onChange={(e) => update("photoCaptions", form.photos.map((_, j) => (j === i ? e.target.value : (form.photoCaptions[j] ?? ""))))}
-                    />
-                  </FormField>
-                ))}
-              </div>
-            )}
           </>
         );
       case "basics":
@@ -315,7 +309,7 @@ function EditProfileForm({ me, only, onDone }: { me: User; /** One section alone
       case "vibe":
         return (
           <>
-            <VibeSection value={form.houseVibe} onChange={(houseVibe) => update("houseVibe", houseVibe)} />
+            <LivingSection living={form.living} languages={form.languages} onLiving={(living) => update("living", living)} onLanguages={(languages) => update("languages", languages)} />
             {/* Onboarding's "How much community do you need?" – it moves Houses of the fitting depth up on Explore (config/depth.ts); only
                 while the depth choice is on. */}
             {depthOn && <CommunityNeedField value={form.communityNeed} onChange={(need) => update("communityNeed", need)} />}
@@ -387,8 +381,11 @@ function EditProfileForm({ me, only, onDone }: { me: User; /** One section alone
                   <span className="block text-body font-semibold text-ink">{t(`sections.${key}.title`)}</span>
                   {!isOpen && (
                     <span className="block truncate text-small text-muted">
-                      {key === "vibe" && hasVibe(draft.houseVibe)
-                        ? HOUSE_VIBE_SCALES.flatMap(({ key: k }) => (draft.houseVibe?.[k] ? [tVibe(`${k}.${draft.houseVibe[k]}`)] : [])).join(" · ")
+                      {key === "vibe" && LIVING_FIELDS.some((f) => livingOf(draft)[f])
+                        ? LIVING_FIELDS.flatMap((f) => {
+                            const v = livingOf(draft)[f];
+                            return v ? [tLiving((f === "work" && v !== "off" ? `work.${v}` : `${f}.${v}`) as Parameters<typeof tLiving>[0])] : [];
+                          }).join(" · ")
                         : key === "inFor"
                           ? myInFor.length > 0
                             ? myInFor.map(inForLine).join(", ")
@@ -516,8 +513,10 @@ function summaryOf(key: ProfileSectionKey, user: User, t: ReturnType<typeof useT
       return user.photos.length > 0 ? t("sections.photos.summary", { count: user.photos.length }) : t("sections.photos.empty");
     case "basics":
       return [user.name.split(" ")[0], ageKnown ? String(user.age) : null, user.country || null].filter(Boolean).join(" · ") || t("sections.basics.empty");
-    case "vibe":
-      return hasVibe(user.houseVibe) ? t("sections.vibe.summary") : t("sections.vibe.empty");
+    case "vibe": {
+      const answered = Object.values(livingOf(user)).filter(Boolean).length;
+      return answered > 0 ? t("sections.vibe.summary", { count: answered }) : t("sections.vibe.empty");
+    }
     case "about":
       return user.bio.trim() || (user.languages.length > 0 ? user.languages.join(", ") : t("sections.about.empty"));
     case "links":
@@ -580,45 +579,57 @@ function BirthField({ value, onChange, invalid }: { value: DateParts; onChange: 
   return <Input value={text} onChange={(e) => change(e.target.value)} inputMode="numeric" autoComplete="bday" placeholder={t("birthPlaceholder")} aria-invalid={invalid || undefined} />;
 }
 
-/** Vibe: four scales of three steps – the left word, three dots (the chosen one orange), the right word. */
-function VibeSection({ value, onChange }: { value?: HouseVibe; onChange: (value: HouseVibe | undefined) => void }) {
-  const tVibe = useTranslations("profile.vibe");
-  const t = useTranslations("profile.edit.vibeQuestions");
-  // Four questions, three tiles each; a tile chosen again is taken back – every question can be skipped.
+/**
+ * "How you live" (CLAUDE.md "Profil: Wie ist es, mit dieser Person zu wohnen?"): the six fixed living fields as capsules – rhythm, order,
+ * at home, work hours, food, languages; a capsule chosen again is taken back (each can be skipped). Work hours keep the device's time zone.
+ */
+const COMMON_LANGUAGES = ["English", "German", "Spanish", "French", "Portuguese", "Italian", "Dutch", "Indonesian"];
+function LivingSection({ living, languages, onLiving, onLanguages }: { living: Living; languages: string[]; onLiving: (living: Living) => void; onLanguages: (languages: string[]) => void }) {
+  const tl = useTranslations("profile.living");
+  const word = (key: string) => tl(key as Parameters<typeof tl>[0]);
+  const deviceTz = () => {
+    try {
+      return new Intl.DateTimeFormat("en", { timeZoneName: "short" }).formatToParts(new Date()).find((p) => p.type === "timeZoneName")?.value ?? "";
+    } catch {
+      return "";
+    }
+  };
   return (
-    <div className="flex flex-col gap-5">
-      <p className="text-small text-muted">{t("hint")}</p>
-      {HOUSE_VIBE_SCALES.map(({ key, icon: Icon }) => (
-        <fieldset key={key} className="min-w-0">
-          <legend className="mb-2 flex items-center gap-2 text-body font-semibold text-ink">
-            <Icon aria-hidden className="size-4 shrink-0 text-ink/60" />
-            {t(key)}
-          </legend>
-          <div role="radiogroup" aria-label={t(key)} className="grid grid-cols-3 gap-2">
-            {HOUSE_VIBE_STEPS.map((step) => {
-              const on = value?.[key] === step;
+    <div className="flex flex-col gap-5" data-living-editor>
+      {LIVING_FIELDS.map((field) => (
+        <fieldset key={field} className="min-w-0">
+          <legend className="mb-2 text-body font-semibold text-ink">{word(`fields.${field}`)}</legend>
+          <div role="radiogroup" aria-label={word(`fields.${field}`)} className="flex flex-wrap gap-2">
+            {LIVING_OPTIONS[field].map((value: string) => {
+              const on = living[field] === value;
               return (
-                <button
-                  key={step}
-                  type="button"
+                <PanelCapsule
+                  key={value}
                   role="radio"
                   aria-checked={on}
-                  onClick={() => {
-                    const next: HouseVibe = { ...value, [key]: on ? undefined : step };
-                    onChange(hasVibe(next) ? next : undefined);
-                  }}
-                  className={cn(
-                    "flex min-h-14 items-center justify-center rounded-2xl px-3 py-2 text-center text-body transition-colors duration-150",
-                    on ? "bg-ink font-semibold text-inverse" : "border border-ink/10 text-ink/80 hover:bg-ink/5",
-                  )}
+                  on={on}
+                  onClick={() => onLiving({ ...living, [field]: on ? undefined : value, ...(field === "work" && !on && !living.workTz ? { workTz: deviceTz() } : {}) })}
                 >
-                  {tVibe(`${key}.${step}`)}
-                </button>
+                  {(LIVING_EMOJI[field] as Record<string, string>)[value]} {word(field === "work" && value !== "off" ? `work.${value}` : `${field}.${value}`)}
+                </PanelCapsule>
               );
             })}
           </div>
         </fieldset>
       ))}
+      <fieldset className="min-w-0">
+        <legend className="mb-2 text-body font-semibold text-ink">{tl("fields.languages")}</legend>
+        <div className="flex flex-wrap gap-2">
+          {[...new Set([...COMMON_LANGUAGES, ...languages])].map((language) => {
+            const on = languages.includes(language);
+            return (
+              <PanelCapsule key={language} role="checkbox" aria-checked={on} on={on} onClick={() => onLanguages(on ? languages.filter((l) => l !== language) : [...languages, language])}>
+                {language}
+              </PanelCapsule>
+            );
+          })}
+        </div>
+      </fieldset>
     </div>
   );
 }

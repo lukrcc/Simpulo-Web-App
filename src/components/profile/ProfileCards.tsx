@@ -1,33 +1,26 @@
 "use client";
 
-// The profile in Your houses' grid (CLAUDE.md "Profil im Raster von Your houses"): the cards beside the photo card and the small cards
-// under them – About (2), Your people / "You & {Name}" (3, in ProfileView), Houses (4); Lived with · Friends · Trust · Next. Your own profile:
-// a small pencil top right on hover where a card isn't a link – it opens that part's editor in a window (EditSectionSheet).
-import { BadgeCheck, CalendarDays, Compass, Home, Languages, Pencil, Plus, ShieldCheck, UserPlus, Users } from "lucide-react";
+// The profile around one question (CLAUDE.md "Profil: Wie ist es, mit dieser Person zu wohnen?"): beside the photo card "Living with {name}"
+// (2–3) and Your people / "You & {Name}" (4, in ProfileView); the second row "Known for" (1–2) and "On the road" (3–4). Your own profile:
+// a small pencil top right on hover – it opens that part's editor in a window (EditSectionSheet).
+import { BadgeCheck, Pencil, Plus, Share } from "lucide-react";
 import Link from "next/link";
+import { appearsOnProfiles, canSee, profileHref, type ProfileField, type ViewContext } from "@/lib/privacy";
+import { settingsOf } from "@/lib/store";
+import { SocialLinks } from "@/components/SocialLinks";
+import { LANGUAGES_EMOJI, LIVING_EMOJI, LIVING_FIELDS, livingOf } from "@/config/living";
+import { isVerified } from "@/lib/verification";
 import { useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
-import { InForSheet, useInForLine } from "@/components/InFor";
-import { CardArrow, CardIcon } from "@/components/ui/CardIcon";
-import { Img } from "@/components/ui/Img";
+import { type ReactNode } from "react";
+import { Shelf } from "@/components/ui/Shelf";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
-import { Sheet } from "@/components/ui/Sheet";
 import type { ProfileSectionKey } from "@/config/profile-sections";
-import { HOUSE_VIBE_SCALES, hasVibe } from "@/config/houseVibe";
 import { consentsOf } from "@/lib/consent";
-import { activeInForOf, inForPlaceName, visibleInForOf, type InFor } from "@/lib/inFor";
-import { createHrefOf } from "@/components/create/model";
-import { useMonthName } from "@/components/explore/SearchFields";
-import { withEntry } from "@/config/open-house-entries";
-import { placeById } from "@/lib/data/places";
 import { completedStaysOf } from "@/lib/metrics/profile";
-import { inCommonWith, type ProfileView as ProfileVisibility } from "@/lib/profilePrivacy";
-import { visibleHostedHouses } from "@/lib/privacy";
-import { placeShortOf } from "@/lib/shortName";
 import { findUser, useStore } from "@/lib/store";
-import type { Stay, User } from "@/lib/types";
-import { friendsOf, livedTogether, livedWithPeople } from "@/lib/yourPeople";
-import { cn, countryFlag, firstName, housePhotos } from "@/lib/utils";
+import type { User } from "@/lib/types";
+import { friendsOf, livedWithPeople, peopleCounts } from "@/lib/yourPeople";
+import { cn, countryFlag, firstName } from "@/lib/utils";
 
 export const CARD = "relative rounded-(--card-radius) bg-surface p-6";
 
@@ -54,304 +47,216 @@ function AddLine({ label, onClick }: { label: string; onClick: () => void }) {
     </button>
   );
 }
-
-function Label({ children }: { children: ReactNode }) {
-  return <span className="text-small text-muted">{children}</span>;
-}
-
-/** About (column 2): bio, Looking for, Living style, Speaks, Been to (flags). Empty parts: "Add … +" on your own, hidden on others'. */
-export function AboutCard({ user, isMe, viewerId, today, onEdit, onOpenBio }: { user: User; isMe: boolean; viewerId: string | null; today: string; onEdit?: (s: ProfileSectionKey) => void; onOpenBio: () => void }) {
+/**
+ * The person in ONE card (columns 1–3, CLAUDE.md "Profil: Kreis-Avatar und eine Karte"): the head – the face as a 120px circle (a click
+ * opens it large), name + Verified, "Now in {place}", "{a} Houses · {b} lived with · {c} friends" (your own: lived with / friends filter the
+ * list on the right) –, the bio, the living rows with their symbols in two columns, "Looking for" as capsules, and the foot: Been to (flags
+ * from the Houses, not editable) · the links (mark + handle, three at most) · "Member since {month year}". Someone else's: what you share
+ * ("You both speak German · both night owls") and "Message" / "Plan a House together" (`actions`).
+ */
+export type PeopleFilter = "all" | "lived" | "friends";
+export function ProfileMainCard({ user, isMe, viewerId, today, photo, nowIn, ctx, bare = false, part, preview = false, onOpenPhoto, onOpenBio, onEdit, onFilter, onShare, actions }: { user: User; isMe: boolean; viewerId: string | null; today: string; photo?: string; nowIn: string | null; /** Who looks – each part asks canSee (lib/privacy.ts) */ ctx: ViewContext; /** No card: free on the page's tone, top-aligned – the head, 40px, the bio, 24px the living rows, 24px "Looking for" (CLAUDE.md "Profile Feinschliff") */ bare?: boolean; /** Only the head (avatar, name, numbers, socials, actions – the dark band) or only the body (shared, bio, living rows in 3 columns, Looking for) – CLAUDE.md "Profile neu angeordnet" */ part?: "head" | "body"; preview?: boolean; onOpenPhoto: () => void; onOpenBio: () => void; onEdit?: (s: ProfileSectionKey) => void; onFilter?: (f: PeopleFilter) => void; /** A public host page: the share symbol beside the name */ onShare?: () => void; actions?: ReactNode }) {
   const t = useTranslations("profile.grid");
-  const tVibe = useTranslations("profile.vibe");
+  const tl = useTranslations("profile.living");
   const store = useStore();
-  const vibe = hasVibe(user.houseVibe) ? user.houseVibe : undefined;
-  const mine = !isMe && viewerId ? findUser(store, viewerId)?.houseVibe : undefined;
-  const living = vibe ? HOUSE_VIBE_SCALES.flatMap(({ key }) => (vibe[key] ? [{ key, word: tVibe(`${key}.${vibe[key]}`), strong: mine?.[key] === vibe[key] }] : [])) : [];
-  const looking = user.lookingFor ?? [];
-  const countries = [...new Set(completedStaysOf(store, user.id, today).map((s) => s.location.country).filter(Boolean))] as string[];
-  const edit = (s: ProfileSectionKey) => onEdit?.(s);
+  const word = (key: string) => tl(key as Parameters<typeof tl>[0]);
+  const living = livingOf(user);
+  const viewer = !isMe && viewerId ? findUser(store, viewerId) : undefined;
+  const mine = viewer ? livingOf(viewer) : undefined;
+  const houses = completedStaysOf(store, user.id, today);
+  const counts = peopleCounts(store, user.id);
+  const countries = canSee(store, user, "beenTo", ctx) ? ([...new Set(houses.map((s) => s.location.country).filter(Boolean))] as string[]) : [];
+  const since = consentsOf(user).findLast((c) => c.kind === "terms")?.at;
+  // Private until a decision needs it (CLAUDE.md "Sichtbarkeit aller Profil-Angaben"): every part asks canSee.
+  const see = (field: ProfileField) => canSee(store, user, field, ctx);
+  const socials = see("socials") ? (user.socials ?? []) : [];
   const own = Boolean(isMe && onEdit);
-  const caps = (words: { key: string; word: string; strong?: boolean }[]) => (
-    <ul className="mt-1.5 flex flex-wrap gap-1.5">
-      {words.slice(0, 3).map((w) => (
-        <li key={w.key} className={cn("rounded-full bg-(--fill) px-3 py-1 text-small text-muted", w.strong && "font-semibold text-ink")}>
-          {w.word}
-        </li>
-      ))}
-    </ul>
+  const rows: { key: string; emoji: string; text: string }[] = !canSee(store, user, "living", ctx) ? [] : [
+    ...LIVING_FIELDS.flatMap((field) => {
+      const value = living[field];
+      if (!value) return [];
+      const emoji = (LIVING_EMOJI[field] as Record<string, string>)[value];
+      const text = field === "work" && value !== "off" ? tl("work.line", { hours: word(`work.${value}`), tz: living.workTz ?? "" }).trim() : word(`${field}.${value}`);
+      return [{ key: field, emoji, text }];
+    }),
+    ...(user.languages.length ? [{ key: "languages", emoji: LANGUAGES_EMOJI, text: user.languages.join(", ") }] : []),
+  ];
+  // What you share – a shared language first (English aside), then the answers that say something.
+  const shared = mine
+    ? [
+        ...user.languages.filter((l) => viewer?.languages.includes(l) && l !== "English").slice(0, 1).map((l) => tl("both.speak", { language: l })),
+        living.rhythm && living.rhythm !== "flexible" && living.rhythm === mine.rhythm ? tl(`both.${living.rhythm}`) : null,
+        living.order === "tidy" && mine.order === "tidy" ? tl("both.tidy") : null,
+        living.social && living.social !== "balanced" && living.social === mine.social ? tl(`both.${living.social}`) : null,
+        living.cooking === "cook" && mine.cooking === "cook" ? tl("both.cook") : null,
+      ].filter((x): x is string => Boolean(x))
+    : [];
+  const sharedSpeaks = Boolean(shared[0] && user.languages.some((l) => shared[0] === tl("both.speak", { language: l })));
+  const looking = user.lookingFor ?? [];
+  const number = (text: string, f?: PeopleFilter) =>
+    onFilter && f ? (
+      <button type="button" onClick={() => onFilter(f)} className="font-semibold text-ink underline-offset-4 hover:underline">
+        {text}
+      </button>
+    ) : (
+      <span className="text-ink">{text}</span>
+    );
+  const headPart = (
+      <div className={cn("flex flex-col gap-6 md:flex-row", bare ? "md:items-center md:gap-10" : "md:items-start")}>
+        <button type="button" onClick={onOpenPhoto} disabled={!photo || preview} aria-label={t("openPhoto", { name: firstName(user) })} data-preview-part="photos" className="shrink-0 self-start rounded-full transition-transform duration-150 enabled:hover:scale-[0.98] md:self-auto">
+          <PersonPhoto src={photo} alt="" size={240} className={bare ? "size-40 md:size-60" : "size-[120px]"} />
+        </button>
+        <div className={cn("flex min-w-0 flex-col", bare ? "gap-2.5" : "gap-1.5")}>
+          <p className="flex items-center gap-2 text-h1 text-ink">
+            <span className="truncate">{firstName(user)}</span>
+            {isVerified(user) && <BadgeCheck aria-label={t("verified")} className="size-6 shrink-0 text-accent" />}
+            {onShare && (
+              <button type="button" onClick={onShare} aria-label={t("shareProfile")} className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink">
+                <Share aria-hidden className="size-[18px]" />
+              </button>
+            )}
+          </p>
+          {/* "Now in {place} · Been to {flags}" – the flags from the Houses, not editable. */}
+          <p className="flex flex-wrap items-center gap-x-2 text-body text-muted">
+            {nowIn && <span>{t("nowIn", { place: nowIn })}</span>}
+            {nowIn && countries.length > 0 && <span aria-hidden>·</span>}
+            {countries.length > 0 && (
+              <>
+                <span className="inline-flex items-center gap-1.5">
+                  {t("beenTo")}
+                  <span className="text-body" aria-label={countries.join(", ")} title={countries.join(", ")}>
+                    {countries.map(countryFlag).join(" ")}
+                  </span>
+                </span>
+              </>
+            )}
+          </p>
+          {see("numbers") && <p data-profile-numbers className="flex flex-wrap items-center gap-x-2 text-body text-muted">
+            {number(t("numHouses", { count: houses.length }))}
+            <span aria-hidden>·</span>
+            {number(t("numLived", { count: counts.lived }), "lived")}
+            <span aria-hidden>·</span>
+            {number(t("numFriends", { count: counts.friends }), "friends")}
+          </p>}
+          {since && <p className="text-small text-muted">{t("memberSince", { date: new Date(since).toLocaleDateString("en", { month: "short", year: "numeric" }) })}</p>}
+          {socials.length > 0 && <SocialLinks user={user} variant="full" max={3} tone={part === "head" ? "image" : "light"} className="mt-1 flex-nowrap" />}
+          {/* Someone else's: Message · Plan a House together · "···" under the details (never squeezing the name). */}
+          {actions && <div className="mt-2">{actions}</div>}
+        </div>
+      </div>
   );
-  return (
-    <section aria-label={t("about")} data-about-card className={cn(CARD, "group flex min-h-0 flex-col gap-4 overflow-hidden")}>
-      {own && <EditPencil onEdit={() => edit("about")} label={t("editAbout")} />}
-      <Label>{t("about")}</Label>
-      {user.bio ? (
-        <button type="button" onClick={onOpenBio} className="block text-left">
-          <span data-bio className="line-clamp-4 whitespace-pre-line text-body text-ink">{user.bio}</span>
+  const bodyPart = (
+    <>
+      {/* "You both speak German · both night owls" – a language reads with "You both", the rest with "You're both" when it comes first. */}
+      {shared.length > 0 && (
+        <p data-living-shared className="text-body font-semibold text-ink">
+          {sharedSpeaks ? tl("youBoth", { list: [shared[0], ...shared.slice(1).map((x) => `${tl("bothWord")} ${x}`)].join(" · ") }) : tl("youreBothFirst", { list: [shared[0], ...shared.slice(1).map((x) => `${tl("bothWord")} ${x}`)].join(" · ") })}
+        </p>
+      )}
+      {user.bio && see("bio") ? (
+        <button type="button" onClick={onOpenBio} className="block max-w-[680px] text-left">
+          <span data-bio className="line-clamp-3 whitespace-pre-line text-body-lg text-ink">{user.bio}</span>
         </button>
       ) : (
-        own && <AddLine label={t("addBio")} onClick={() => edit("about")} />
+        own && <AddLine label={t("addBio")} onClick={() => onEdit?.("about")} />
+      )}
+      {rows.length > 0 ? (
+        <ul data-living-rows className={cn("grid gap-x-8 gap-y-2.5", part === "body" ? "grid-cols-2 md:grid-cols-3" : "max-w-[720px] grid-cols-2")}>
+          {rows.map((r) => (
+            <li key={r.key} className="flex min-w-0 items-center gap-2.5 text-body text-ink">
+              <span aria-hidden className="w-5 shrink-0 text-center">
+                {r.emoji}
+              </span>
+              <span className="truncate">{r.text}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        own && <AddLine label={t("addLivingStyle")} onClick={() => onEdit?.("vibe")} />
       )}
       {looking.length > 0 ? (
-        <div>
-          <Label>{t("lookingFor")}</Label>
-          {caps(looking.map((word) => ({ key: word, word })))}
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-small text-muted">{t("lookingFor")}</span>
+          {looking.slice(0, 5).map((w) => (
+            <span key={w} className="rounded-full bg-(--fill) px-3 py-1 text-small text-ink">
+              {w}
+            </span>
+          ))}
         </div>
       ) : (
-        own && <AddLine label={t("addLookingFor")} onClick={() => edit("about")} />
+        own && <AddLine label={t("addLookingFor")} onClick={() => onEdit?.("about")} />
       )}
-      {living.length > 0 ? (
-        <div>
-          <Label>{t("livingStyle")}</Label>
-          {caps(living)}
-        </div>
-      ) : (
-        own && <AddLine label={t("addLivingStyle")} onClick={() => edit("vibe")} />
-      )}
-      {user.languages.length > 0 ? (
-        <p className="flex items-baseline gap-3 text-body text-ink">
-          <span className="w-16 shrink-0 text-small text-muted">{t("speaks")}</span>
-          <span className="min-w-0">{user.languages.join(", ")}</span>
-        </p>
-      ) : (
-        own && <AddLine label={t("addLanguages")} onClick={() => edit("about")} />
-      )}
-      {countries.length > 0 && (
-        <p className="flex items-baseline gap-3 text-body text-ink">
-          <span className="w-16 shrink-0 text-small text-muted">{t("beenTo")}</span>
-          <span className="min-w-0 text-body-lg tracking-normal" title={countries.join(", ")} aria-label={countries.join(", ")}>
-            {countries.map(countryFlag).join(" ")}
-          </span>
-        </p>
-      )}
-    </section>
+    </>
   );
-}
-
-/** "You & {Name}" (someone else's profile, column 3): people you share, Houses you shared, languages you share – or "Nothing in common yet". */
-export function YouAndCard({ user, viewerId, today }: { user: User; viewerId: string | null; today: string }) {
-  const t = useTranslations("profile.grid");
-  const store = useStore();
-  const theirs = new Set([...livedWithPeople(store, user.id), ...friendsOf(store, user.id)].map((u) => u.id));
-  const people = viewerId ? [...livedWithPeople(store, viewerId), ...friendsOf(store, viewerId)].filter((u, i, all) => u.id !== user.id && theirs.has(u.id) && all.findIndex((x) => x.id === u.id) === i) : [];
-  const inIt = (s: Stay, id: string) => s.hostId === id || store.joinRequests.some((r) => r.stayId === s.id && r.userId === id && r.status === "accepted");
-  const houses = viewerId ? store.stays.filter((s) => !s.isExample && inIt(s, user.id) && inIt(s, viewerId)) : [];
-  const languages = inCommonWith(store, user, viewerId, today).languages;
-  const nothing = people.length === 0 && houses.length === 0 && languages.length === 0;
+  if (part === "head")
+    return (
+      <div aria-labelledby="profile-name" data-profile-card data-preview-part="basics" className="group">
+        {headPart}
+      </div>
+    );
+  if (part === "body") return <section aria-label={t("aboutLabel", { name: firstName(user) })} data-profile-body className="flex flex-col gap-6">{bodyPart}</section>;
   return (
-    <section aria-label={t("youAnd", { name: firstName(user) })} className={cn(CARD, "flex h-full min-h-0 flex-col gap-4 overflow-hidden")}>
-      <h2 className="flex items-center gap-2.5 text-body font-semibold text-ink">
-        <CardIcon icon={Users} tone="pink" />
-        {t("youAnd", { name: firstName(user) })}
-      </h2>
-      {nothing && <p className="text-body text-muted">{t("nothingInCommon")}</p>}
-      {people.length > 0 && (
-        <div>
-          <Label>{t("sharedPeople", { count: people.length })}</Label>
-          <span className="mt-2 flex -space-x-2">
-            {people.slice(0, 6).map((p) => (
-              <PersonPhoto key={p.id} src={p.photos[0]} alt={firstName(p)} size={32} className="size-8 ring-2 ring-surface" />
-            ))}
-          </span>
-        </div>
-      )}
-      {houses.length > 0 && (
-        <div>
-          <Label>{t("sharedHouses", { count: houses.length })}</Label>
-          <ul className="mt-1.5 flex flex-col gap-1 text-body text-ink">
-            {houses.slice(0, 3).map((s) => (
-              <li key={s.id} className="truncate">
-                {s.shortName ?? s.title}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {languages.length > 0 && (
-        <div>
-          <Label>{t("sharedLanguages")}</Label>
-          <p className="mt-1 flex items-center gap-1.5 text-body text-ink">
-            <Languages aria-hidden className="size-4 text-muted" />
-            {languages.join(", ")}
-          </p>
-        </div>
-      )}
+    <section aria-labelledby="profile-name" data-profile-card data-preview-part="basics" className={cn(bare ? "flex min-h-0 flex-col gap-6 [&>*:nth-child(2)]:mt-4" : cn(CARD, "flex min-h-0 flex-col gap-5 p-8"), "group")}>
+      {headPart}
+      {bodyPart}
     </section>
   );
 }
 
 /**
- * Houses (column 4): up to 4 House photos with a label (lived in / hosted), the head "{n} lived in · {m} hosted"; a click: the list of this
- * person's Houses (public – never Your houses). Past Houses show no dates to others (CLAUDE.md "Privatsphäre Profil").
+ * "Your people" as a sideways row (CLAUDE.md "Profile neu angeordnet"): a heading like "Going", the filter capsules All · Lived with · Friends
+ * beside it, under it the people as a row to swipe (the House rows' carousel – ui/Shelf): a circle 96px, the name, the country; a click opens
+ * their profile. No card around it. Someone else's profile: "You & {Name}" – only the people you both know (as each of them allows).
  */
-export function HousesCard({ user, isMe, view, today }: { user: User; isMe: boolean; view: ProfileVisibility; today: string }) {
+export function PeopleRow({ user, isMe, viewerId, filter, onFilter }: { user: User; isMe: boolean; viewerId: string | null; filter: PeopleFilter; onFilter: (f: PeopleFilter) => void }) {
   const t = useTranslations("profile.grid");
+  const tv = useTranslations("profile.view");
   const store = useStore();
-  const [open, setOpen] = useState(false);
-  const lived = completedStaysOf(store, user.id, today);
-  const hosted = [...new Map([...visibleHostedHouses(view, user.id, today), ...lived.filter((s) => s.hostId === user.id)].map((s) => [s.id, s])).values()];
-  const livedIn = lived.filter((s) => s.hostId !== user.id);
-  const items = [...hosted.map((s) => ({ s, kind: "hosted" as const })), ...livedIn.map((s) => ({ s, kind: "livedIn" as const }))];
+  const removed = new Set(settingsOf(user).removedPeopleIds ?? []);
+  const keep = (u: User) => !removed.has(u.id) && !u.deletedAt;
+  let people: User[];
+  if (isMe) {
+    const lived = livedWithPeople(store, user.id).filter(keep);
+    const friends = friendsOf(store, user.id).filter(keep);
+    people = filter === "lived" ? lived : filter === "friends" ? friends : [...new Map([...lived, ...friends].map((u) => [u.id, u])).values()];
+  } else {
+    const theirs = new Set([...livedWithPeople(store, user.id), ...friendsOf(store, user.id)].map((u) => u.id));
+    const friendIds = new Set(friendsOf(store, user.id).map((u) => u.id));
+    people = viewerId ? [...livedWithPeople(store, viewerId), ...friendsOf(store, viewerId)].filter((u, i, all) => u.id !== user.id && theirs.has(u.id) && all.findIndex((x) => x.id === u.id) === i && appearsOnProfiles(u, friendIds.has(u.id) ? "friend" : "livedWith")) : [];
+  }
+  const title = isMe ? tv("yourPeople") : t("youAnd", { name: firstName(user) });
   return (
-    <>
-      <button type="button" onClick={() => setOpen(true)} disabled={items.length === 0} className={cn(CARD, "card-link flex h-full min-h-0 flex-col gap-4 overflow-hidden text-left disabled:cursor-default")}>
-        {items.length > 0 && <CardArrow />}
-        <span className="flex items-center gap-2.5 pr-5 text-body font-semibold text-ink">
-          <CardIcon icon={Home} tone="orange" />
-          {t("houses")}
-        </span>
-        <span className="text-small text-muted">{t("housesHead", { lived: livedIn.length, hosted: hosted.length })}</span>
-        {items.length > 0 ? (
-          <span className="grid min-h-0 flex-1 grid-cols-2 gap-2">
-            {items.slice(0, 4).map(({ s, kind }) => {
-              const photo = housePhotos(s)[0];
-              return (
-                <span key={s.id} className="relative min-h-20 overflow-hidden rounded-xl bg-ink/6">
-                  {photo && <Img src={photo} alt="" fill sizes="160px" className="object-cover" />}
-                  <span className="absolute bottom-1.5 left-1.5 rounded-full bg-shade/45 px-2 py-0.5 text-small text-on-image backdrop-blur-md">{t(kind)}</span>
-                </span>
-              );
-            })}
-          </span>
-        ) : (
-          <span className="text-body text-muted">{isMe ? t("housesNoneMe") : t("housesNone")}</span>
+    <section aria-labelledby="people-row-title" data-people-row>
+      <div className="flex flex-wrap items-baseline justify-between gap-4">
+        <h2 id="people-row-title" className="text-row text-ink">
+          {title}
+        </h2>
+        {isMe && (
+          <div role="tablist" aria-label={title} className="flex flex-wrap gap-1.5">
+            {(["all", "lived", "friends"] as const).map((f) => (
+              <button key={f} type="button" role="tab" aria-selected={filter === f} onClick={() => onFilter(f)} className={cn("press h-9 rounded-full px-4 text-body font-medium transition-colors duration-150", filter === f ? "bg-ink text-inverse" : "bg-(--fill) text-ink hover:bg-ink/8")}>
+                {t(`filter.${f}`)}
+              </button>
+            ))}
+          </div>
         )}
-      </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title={t("housesOf", { name: firstName(user) })}>
-        <ul className="flex flex-col gap-3 pb-2">
-          {items.map(({ s, kind }) => {
-            const photo = housePhotos(s)[0];
-            return (
-              <li key={s.id}>
-                <Link href={`/house/${s.slug}`} className="flex items-center gap-3 rounded-xl p-1 hover:bg-ink/4">
-                  <span className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-ink/6">{photo && <Img src={photo} alt="" fill sizes="48px" className="object-cover" />}</span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-body font-semibold text-ink">{s.title}</span>
-                    <span className="block truncate text-small text-muted">
-                      {t(kind)} · {placeShortOf(s)}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </Sheet>
-    </>
-  );
-}
-
-const SMALL = "relative flex min-w-0 flex-col rounded-(--card-radius) bg-surface px-5 py-4";
-
-/** A small card: a link when it leads somewhere (↗), else a plain card. */
-function SmallCard({ href, children }: { href?: string; children: ReactNode }) {
-  return href ? (
-    <Link href={href} className={cn(SMALL, "card-link")}>
-      {children}
-      <CardArrow />
-    </Link>
-  ) : (
-    <div className={cn(SMALL, "group")}>{children}</div>
-  );
-}
-
-/** Faces only of people who allow it ("Show me on profiles", User.privacy.showOnProfiles). */
-const shownOnProfiles = (u: User) => u.privacy?.showOnProfiles !== false;
-
-/** The small cards under the top row: Lived with · Friends · Trust · Next. */
-export function ProfileSmallCards({ user, isMe, today, onEdit }: { user: User; isMe: boolean; today: string; onEdit?: (s: ProfileSectionKey) => void }) {
-  const t = useTranslations("profile.grid");
-  const store = useStore();
-  const line = useInForLine();
-  const [adding, setAdding] = useState(false);
-  const lived = livedWithPeople(store, user.id);
-  const friends = friendsOf(store, user.id);
-  const houses = completedStaysOf(store, user.id, today);
-  const cancelled = store.stays.filter((s) => s.hostId === user.id && s.cancelledAt).length;
-  const since = consentsOf(user).findLast((c) => c.kind === "terms")?.at;
-  const together = Boolean(store.currentUserId && livedTogether(store, store.currentUserId, user.id));
-  const next = (isMe ? activeInForOf(store.inFor, user.id, today) : visibleInForOf(store.inFor, user.id, today, { isMe, together }))[0];
-  const faces = (people: User[]) => (
-    <span className="mt-2 flex -space-x-2">
-      {people.filter(shownOnProfiles).slice(0, 5).map((p) => (
-        <PersonPhoto key={p.id} src={p.photos[0]} alt={firstName(p)} size={24} className="size-6 ring-2 ring-surface" />
-      ))}
-    </span>
-  );
-  const head = (icon: typeof Users, tone: "pink" | "blue" | "green" | "indigo", title: string) => (
-    <span className="flex min-w-0 items-center gap-2.5 pr-6">
-      <CardIcon icon={icon} tone={tone} />
-      <span className="truncate text-body font-medium text-ink">{title}</span>
-    </span>
-  );
-  return (
-    <div data-profile-small className="grid grid-cols-2 gap-(--card-gap) md:grid-cols-4">
-      <SmallCard href={isMe ? "/people" : undefined}>
-        {head(Users, "pink", t("livedWith"))}
-        <span className="mt-2 flex items-center gap-3">
-          <span className="text-h2 tabular-nums text-ink">{lived.length}</span>
-          {faces(lived)}
-        </span>
-      </SmallCard>
-      <SmallCard href={isMe ? "/people?tab=friends" : undefined}>
-        {head(UserPlus, "blue", t("friends"))}
-        <span className="mt-2 flex items-center gap-3">
-          <span className="text-h2 tabular-nums text-ink">{friends.length}</span>
-          {faces(friends)}
-        </span>
-      </SmallCard>
-      <div className={cn(SMALL, "group")}>
-        {isMe && onEdit && <EditPencil onEdit={() => onEdit("verify")} label={t("editTrust")} />}
-        {head(ShieldCheck, "green", t("trust"))}
-        <ul className="mt-2 flex flex-col gap-1 text-small text-ink">
-          <li className="flex items-center gap-1.5">
-            <BadgeCheck aria-hidden className={cn("size-3.5", user.verified ? "text-accent" : "text-muted")} />
-            {user.verified ? t("verified") : t("notVerified")}
-          </li>
-          {since && (
-            <li className="flex items-center gap-1.5 text-muted">
-              <CalendarDays aria-hidden className="size-3.5" />
-              {t("memberSince", { date: new Date(since).toLocaleDateString("en", { month: "short", year: "numeric" }) })}
-            </li>
-          )}
-          {houses.length > 0 && <li className="text-muted">{cancelled === 0 ? t("noCancellations", { count: houses.length }) : t("housesDone", { count: houses.length })}</li>}
-        </ul>
       </div>
-      <div className={cn(SMALL, "group")}>
-        {isMe && onEdit && <EditPencil onEdit={() => setAdding(true)} label={t("editNext")} />}
-        {head(Compass, "indigo", t("next"))}
-        {next ? (
-          <>
-            <span className="mt-2 truncate text-body text-ink">{line(next)}</span>
-            {/* Own profile with a place and a month: "Open a House in {place} for {month}?" (CLAUDE.md "Einstiege in Open a House" h). */}
-            {isMe && <NextHouseLine next={next} today={today} />}
-          </>
-        ) : isMe ? (
-          <span className="mt-2">
-            <AddLine label={t("addNext")} onClick={() => setAdding(true)} />
-          </span>
-        ) : (
-          <span className="mt-2 text-body text-muted">{t("nextNone")}</span>
-        )}
-        {isMe && <InForSheet open={adding} onClose={() => setAdding(false)} />}
-      </div>
-    </div>
+      {people.length === 0 ? (
+        <p className="mt-4 text-body text-muted">{isMe ? t("peopleEmpty") : t("nothingInCommon")}</p>
+      ) : (
+        <Shelf variant="flat" hoverArrows top="mt-4">
+          {people.map((person) => (
+            <div key={person.id} className="w-28 shrink-0">
+              <Link href={profileHref(person.id)} className="flex flex-col items-start gap-2 text-left transition-[filter] duration-150 hover:brightness-90">
+                <PersonPhoto src={person.photos[0]} alt="" size={96} className="size-24" />
+                <span className="w-full truncate text-body font-medium text-ink">{firstName(person)}</span>
+                <span className="-mt-1.5 w-full truncate text-small text-muted">{person.country}</span>
+              </Link>
+            </div>
+          ))}
+        </Shelf>
+      )}
+    </section>
   );
 }
 
-/** Profile › Next with a place and a month: one quiet line into Open a House with both filled in. */
-function NextHouseLine({ next, today }: { next: InFor; today: string }) {
-  const t = useTranslations("openEntries");
-  const monthName = useMonthName();
-  const place = placeById(next.placeId);
-  const month = next.monthTo >= today.slice(0, 7) ? (next.monthFrom >= today.slice(0, 7) ? next.monthFrom : today.slice(0, 7)) : null;
-  if (!place || !month) return null;
-  return (
-    <Link
-      href={withEntry(createHrefOf({ place, month, category: next.categories[0] ?? null }), "profileNext")}
-      data-open-entry="profileNext"
-      className="mt-1 truncate text-small font-semibold text-ink underline-offset-4 hover:underline"
-    >
-      {t("profileNext", { place: inForPlaceName(next), month: monthName(month, "bare") })}
-    </Link>
-  );
-}

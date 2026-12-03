@@ -95,6 +95,13 @@
 :root[data-page-tone="c"] {
   --surface-page: #f3f1ed;
 }
+/* Your houses' next-step cards (CLAUDE.md "Your houses – Nächster Schritt"): the page tone a little darker (dark: a little lighter). */
+:root {
+  --next-step-bg: color-mix(in srgb, var(--surface-page) 93%, #000);
+}
+:root[data-theme="dark"] {
+  --next-step-bg: color-mix(in srgb, var(--bg) 88%, #fff);
+}
 /* Settings (CLAUDE.md "Settings wie iOS-Einstellungen"): the groups white on the page (dark: a raised graphite), Log out the system's red (the
    higher-contrast step: 5.3 : 1 on white), switches on in a neutral graphite instead of green. */
 :root {
@@ -1122,4 +1129,80 @@
 :root[data-theme="dark"] {
   --switch-on: #6aa97a;
   --switch-off: rgba(255, 255, 255, 0.18);
+}
+
+/* A light island on a dark ground (CLAUDE.md "Your houses Overview: dunkler Streifen"): the white cards inside the dark band keep the page's
+   own colours. The page's tokens are captured once at the root (a custom property's var() resolves where it is declared – so these hold the
+   root's values, light or dark), and .page-tokens sets them back. */
+:root {
+  --root-bg: var(--bg);
+  --root-surface: var(--surface);
+  --root-surface-2: var(--surface-2);
+  --root-text: var(--text);
+  --root-text-muted: var(--text-muted);
+  --root-text-faint: var(--text-faint);
+  --root-line: var(--line);
+  --root-input-border: var(--input-border);
+  --root-text-inverse: var(--text-inverse);
+  --root-danger: var(--danger);
+  --root-success: var(--success);
+  --root-action-hover: var(--action-hover);
+  --root-secondary-bg: var(--secondary-bg);
+  --root-secondary-edge: var(--secondary-edge);
+  --root-secondary-hover: var(--secondary-hover);
+  --root-secondary-shadow: var(--secondary-shadow);
+  --root-chip-bg: var(--chip-bg);
+  --root-chip-bg-hover: var(--chip-bg-hover);
+  --root-card-soft: var(--card-soft);
+  --root-card-soft-edge: var(--card-soft-edge);
+  --root-card-soft-shadow: var(--card-soft-shadow);
+  --root-select-bg: var(--select-bg);
+  --root-select-shadow: var(--select-shadow);
+  --root-focus-ring: var(--focus-ring);
+  --root-action-bg: var(--action-bg);
+  --root-action-text: var(--action-text);
+  --root-sel-bg: var(--sel-bg);
+  --root-sel-border: var(--sel-border);
+  --root-pick-bg: var(--pick-bg);
+  --root-pick-text: var(--pick-text);
+  --root-warn-bg: var(--warn-bg);
+  --root-warn-text: var(--warn-text);
+}
+.page-tokens {
+  color-scheme: light;
+  --bg: var(--root-bg);
+  --surface: var(--root-surface);
+  --surface-2: var(--root-surface-2);
+  --text: var(--root-text);
+  --text-muted: var(--root-text-muted);
+  --text-faint: var(--root-text-faint);
+  --line: var(--root-line);
+  --input-border: var(--root-input-border);
+  --text-inverse: var(--root-text-inverse);
+  --danger: var(--root-danger);
+  --success: var(--root-success);
+  --action-hover: var(--root-action-hover);
+  --secondary-bg: var(--root-secondary-bg);
+  --secondary-edge: var(--root-secondary-edge);
+  --secondary-hover: var(--root-secondary-hover);
+  --secondary-shadow: var(--root-secondary-shadow);
+  --chip-bg: var(--root-chip-bg);
+  --chip-bg-hover: var(--root-chip-bg-hover);
+  --card-soft: var(--root-card-soft);
+  --card-soft-edge: var(--root-card-soft-edge);
+  --card-soft-shadow: var(--root-card-soft-shadow);
+  --select-bg: var(--root-select-bg);
+  --select-shadow: var(--root-select-shadow);
+  --focus-ring: var(--root-focus-ring);
+  --action-bg: var(--root-action-bg);
+  --action-text: var(--root-action-text);
+  --sel-bg: var(--root-sel-bg);
+  --sel-border: var(--root-sel-border);
+  --pick-bg: var(--root-pick-bg);
+  --pick-text: var(--root-pick-text);
+  --warn-bg: var(--root-warn-bg);
+  --warn-text: var(--root-warn-text);
+}
+:root[data-theme="dark"] .page-tokens {
+  color-scheme: dark;
 }
