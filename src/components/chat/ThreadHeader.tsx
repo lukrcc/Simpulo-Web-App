@@ -2,7 +2,7 @@
 
 import { profileHref } from "@/lib/privacy";
 import { useBack } from "@/components/ui/BackButton";
-import { ArrowLeft, BellOff } from "lucide-react";
+import { ArrowLeft, BellOff, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { iconButtonStyles } from "@/components/ui/IconButton";
@@ -44,7 +44,7 @@ function BackToInbox({ embedded }: { embedded: boolean }) {
  * head (but the "…") is ONE link into the House's area (/h/[id]); no "View House" button. Right the "…" by role: the host Manage House · Edit
  * House · Stop taking requests | Mute · Get help · Report | Cancel this House (red); a guest Mute · Get help · Report | Leave House (red).
  */
-export function CrewHeader({ stay, embedded, threadId }: { stay: Stay; embedded: boolean; threadId: string }) {
+export function CrewHeader({ stay, embedded, threadId, menu, onInfo, infoOpen = false }: { stay: Stay; embedded: boolean; threadId: string; /** From 744px: the chat's "···" with the chat theme (ChatTools) */ menu?: React.ReactNode; /** From 744px: the whole row opens and closes the info column (CLAUDE.md "Messages Desktop korrigiert") */ onInfo?: () => void; infoOpen?: boolean }) {
   const t = useTranslations("messages.thread");
   const f = useFormat();
   const store = useStore();
@@ -55,17 +55,20 @@ export function CrewHeader({ stay, embedded, threadId }: { stay: Stay; embedded:
 
   return (
     <>
-      <header className={headerClass(embedded)}>
+      <header data-chat-head className={headerClass(embedded)}>
         <BackToInbox embedded={embedded} />
-        <Link
+        <HeadTarget
           href={`/houses/${stay.id}`}
-          aria-label={t("openHouseArea", { house: stay.title })}
-          className="-my-2 flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-2 transition-colors duration-150 hover:bg-ink/4 focus-visible:outline-2 focus-visible:outline-(--focus-ring)"
+          onInfo={onInfo}
+          infoOpen={infoOpen}
+          label={onInfo ? t("info.open") : t("openHouseArea", { house: stay.title })}
+          className={cn("-my-2 flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors duration-150 hover:bg-ink/6 focus-visible:outline-2 focus-visible:outline-(--focus-ring)", infoOpen && "bg-ink/6")}
         >
           <span className="relative size-10 shrink-0 overflow-hidden rounded-xl bg-line">{cover && <Img src={cover} alt="" fill sizes="40px" className="object-cover" />}</span>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
               <span className="truncate text-body font-semibold leading-5 text-ink">{stay.title}</span>
+              {onInfo && <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted transition-transform duration-150", infoOpen && "rotate-90")} />}
               {muted && <BellOff aria-label={t("mutedLabel")} className="size-3.5 shrink-0 text-muted" />}
             </span>
             <span className="block truncate text-small text-muted">{meta}</span>
@@ -73,8 +76,8 @@ export function CrewHeader({ stay, embedded, threadId }: { stay: Stay; embedded:
           <span className="shrink-0 max-sm:hidden">
             <AvatarStack users={crew} size="xs" max={embedded ? 4 : 3} />
           </span>
-        </Link>
-        <CrewChatMenu stay={stay} threadId={threadId} />
+        </HeadTarget>
+        {!onInfo && (menu ?? <CrewChatMenu stay={stay} threadId={threadId} />)}
       </header>
 
       {stay.status === "closed" && <p className="shrink-0 px-4 pb-2 text-small text-muted">{t("closed")}</p>}
@@ -120,8 +123,9 @@ export function CrewChatMenu({ stay, threadId, extraItems = [], top }: { stay: S
  * A question (1:1 thread): the person's avatar, their first name and muted "about {shortName}" (a link to the House – every direct chat has
  * one); right "…" (Report, Block). The host also gets "View request" when this person asked to join.
  */
-export function DirectHeader({ stay, other, embedded }: { /** Unset: a chat between two people, about no House (CLAUDE.md "Direktnachrichten") */ stay?: Stay; other?: User; embedded: boolean; threadId: string }) {
+export function DirectHeader({ stay, other, embedded, menu, onInfo, infoOpen = false }: { /** Unset: a chat between two people, about no House (CLAUDE.md "Direktnachrichten") */ stay?: Stay; other?: User; embedded: boolean; threadId: string; /** From 744px: the chat's "···" with the chat theme (ChatTools) */ menu?: React.ReactNode; /** From 744px: the whole row opens and closes the info column */ onInfo?: () => void; infoOpen?: boolean }) {
   const t = useTranslations("messages.thread");
+  const f = useFormat();
   const { dark } = useChatMenu();
   const router = useRouter();
   const store = useStore();
@@ -129,8 +133,35 @@ export function DirectHeader({ stay, other, embedded }: { /** Unset: a chat betw
   const request = stay && hosting && other ? store.joinRequests.find((r) => r.stayId === stay.id && r.userId === other.id) : undefined;
   const cover = stay ? housePhotos(stay, findUser(store, stay.hostId))[0] : undefined;
   return (
-    <header className={headerClass(embedded)}>
+    <header data-chat-head className={headerClass(embedded)}>
       <BackToInbox embedded={embedded} />
+      {onInfo ? (
+        // From 744px the whole row is one button (CLAUDE.md "Messages Desktop korrigiert"): picture, name ›, the House it's about.
+        <button type="button" onClick={onInfo} aria-expanded={infoOpen} aria-label={t("info.open")} className={cn("-my-2 flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors duration-150 hover:bg-ink/6 focus-visible:outline-2 focus-visible:outline-(--focus-ring)", infoOpen && "bg-ink/6")}>
+          {other && (
+            <span className="relative shrink-0">
+              <Avatar user={other} size="md" />
+              {cover && (
+                <span className="pointer-events-none absolute -bottom-0.5 -right-0.5 block size-4 overflow-hidden rounded-[4px]">
+                  <Img src={cover} alt="" fill sizes="16px" className="object-cover" />
+                </span>
+              )}
+            </span>
+          )}
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-1.5">
+              <span className="truncate text-body font-semibold leading-5 text-ink">{other ? other.name.split(" ")[0] : t("unknown")}</span>
+              <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted transition-transform duration-150", infoOpen && "rotate-90")} />
+            </span>
+            {stay && (
+              <span className="block truncate text-small text-muted">
+                {t("aboutShort", { name: shortNameOf(stay) })} · {f.shortRange(stay.startDate, stay.endDate)}
+              </span>
+            )}
+          </span>
+        </button>
+      ) : (
+        <>
       {/* A person: always round; the House it's about as a small badge (16px, radius 4) at the bottom right – no rings (CLAUDE.md
           "Messages – Person und House"). */}
       {other && (
@@ -145,15 +176,21 @@ export function DirectHeader({ stay, other, embedded }: { /** Unset: a chat betw
       )}
       <div className="min-w-0 flex-1">
         {other ? (
-          <Link href={profileHref(other.id)} className="block truncate text-body font-semibold leading-5 hover:underline">
-            {other.name.split(" ")[0]}
-          </Link>
+          onInfo ? (
+            <button type="button" onClick={onInfo} aria-label={t("info.open")} className="block max-w-full truncate text-left text-body font-semibold leading-5 hover:underline">
+              {other.name.split(" ")[0]}
+            </button>
+          ) : (
+            <Link href={profileHref(other.id)} className="block truncate text-body font-semibold leading-5 hover:underline">
+              {other.name.split(" ")[0]}
+            </Link>
+          )
         ) : (
           <p className="truncate text-body font-semibold leading-5">{t("unknown")}</p>
         )}
         {stay && (
           <Link href={`/h/${stay.id}`} className="block truncate text-small text-muted hover:underline">
-            {t("aboutShort", { name: shortNameOf(stay) })}
+            {t("aboutShort", { name: shortNameOf(stay) })} · {f.shortRange(stay.startDate, stay.endDate)}
           </Link>
         )}
       </div>
@@ -163,10 +200,12 @@ export function DirectHeader({ stay, other, embedded }: { /** Unset: a chat betw
         </Button>
       )}
       {/* Blocking ends the chat – it's gone from the inbox, so go back there. */}
-      {other && (
+      {menu ?? (other && (
         <span className="relative flex shrink-0">
           <SafetyMenu target={{ kind: "user", id: other.id }} user={other} onBlocked={() => router.push("/messages")} dark={dark} />
         </span>
+      ))}
+        </>
       )}
     </header>
   );
@@ -176,3 +215,19 @@ export function DirectHeader({ stay, other, embedded }: { /** Unset: a chat betw
 function useChatMenu() {
   return { dark: useResolvedTheme() === "dark" };
 }
+
+/** The House's title area: a button opening the info column (from 744px), else the link into the House's area. */
+function HeadTarget({ href, onInfo, infoOpen, label, className, children }: { href: string; onInfo?: () => void; infoOpen?: boolean; label: string; className: string; children: React.ReactNode }) {
+  if (onInfo)
+    return (
+      <button type="button" onClick={onInfo} aria-expanded={infoOpen} aria-label={label} className={className}>
+        {children}
+      </button>
+    );
+  return (
+    <Link href={href} aria-label={label} className={className}>
+      {children}
+    </Link>
+  );
+}
+

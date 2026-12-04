@@ -17,7 +17,6 @@ import { DayDivider, SystemLine } from "./ChatCards";
 import { BOTTOM_THRESHOLD, buildRows, offsetIn } from "./chatUtils";
 import type { ReplyDraft } from "./Composer";
 import { BlockedMessageRow, MessageBubble, quoteText } from "./MessageBubble";
-import { MEDIA } from "@/config/breakpoints";
 import { cn } from "@/lib/utils";
 
 /** The chat's order (config/messenger.ts composerPosition 'top'): the newest message first, right under the input line. Set by ThreadFrame. */
@@ -49,6 +48,18 @@ export function MessageList({ thread, emptyText, onReply, footer }: MessageListP
   const atBottomRef = useRef(true);
   const countRef = useRef(thread.messages.length);
   const [showPill, setShowPill] = useState(false);
+  // "↓ n new" (CLAUDE.md "Messages Desktop als App-Layout"): others' unread messages not seen yet – the ones unread at opening and the ones
+  // arriving while you're scrolled up; each leaves the list once it's been in view. A click jumps to the first.
+  const [readMark] = useState(() => store.lastReadAt[thread.id] ?? null);
+  /** The newest message's time when you were last at the end – what came after it is new to you. */
+  const [endMark, setEndMark] = useState<string | null>(null);
+  const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
+  // Unread when it opened (after your read mark) – or arrived later, after you were last at the end.
+  const [openedAt] = useState(() => thread.messages.at(-1)?.createdAt ?? "");
+  const later = [openedAt, endMark ?? ""].sort().at(-1) ?? "";
+  const isNew = (at: string) => (readMark !== null && at > readMark && at <= openedAt) || at > later;
+  const unseen = newestFirst ? [] : thread.messages.filter((m) => isNew(m.createdAt) && m.senderId !== me && m.senderId !== "system" && !seen.has(m.id)).map((m) => m.id);
+  const unseenKey = unseen.join(",");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [pickerId, setPickerId] = useState<string | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
@@ -127,6 +138,24 @@ export function MessageList({ thread, emptyText, onReply, footer }: MessageListP
     else setShowPill(true);
   }, [count, lastFromMe, scrollToBottom]);
 
+  // Each unseen message leaves the list once it has been in view (above the floating composer).
+  useEffect(() => {
+    const pane = paneRef.current;
+    if (!pane || !unseenKey) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const inView = entries.filter((e) => e.isIntersecting).map((e) => e.target.id.slice(4));
+        if (inView.length) setSeen((ids) => new Set([...ids, ...inView]));
+      },
+      { root: pane, rootMargin: "0px 0px -140px 0px", threshold: 0.5 },
+    );
+    for (const id of unseenKey.split(",")) {
+      const el = document.getElementById(`msg-${id}`);
+      if (el) observer.observe(el);
+    }
+    return () => observer.disconnect();
+  }, [unseenKey]);
+
   // The composer growing, or the head's height arriving: whoever was at the end stays there.
   useEffect(() => {
     const inner = innerRef.current;
@@ -155,7 +184,11 @@ export function MessageList({ thread, emptyText, onReply, footer }: MessageListP
     const pane = paneRef.current;
     if (!pane) return;
     atBottomRef.current = newestFirst ? pane.scrollTop < BOTTOM_THRESHOLD : pane.scrollHeight - pane.scrollTop - pane.clientHeight < BOTTOM_THRESHOLD;
-    if (atBottomRef.current) setShowPill(false);
+    if (atBottomRef.current) {
+      setShowPill(false);
+      const newest = thread.messages.at(-1)?.createdAt ?? null;
+      if (newest !== endMark) setEndMark(newest);
+    }
   }
 
   const jumpTo = useCallback((messageId: string) => {
@@ -216,14 +249,23 @@ export function MessageList({ thread, emptyText, onReply, footer }: MessageListP
               </div>
             );
           if (row.kind === "line") return <SystemLine key={row.key} message={row.message} />;
-          if (row.kind === "arc") return house && arc ? <ArcChatCard key={row.key} stay={house} stepId={row.message.arcStep!} at={Date.parse(row.message.createdAt)} now={arc.now} /> : null;
+          if (row.kind === "arc")
+            return house && arc ? (
+              <div key={row.key} id={`msg-${row.message.id}`}>
+                <ArcChatCard stay={house} stepId={row.message.arcStep!} at={Date.parse(row.message.createdAt)} now={arc.now} />
+              </div>
+            ) : null;
 
           const { message } = row;
           const original = message.replyToId ? byId.get(message.replyToId) : undefined;
           // An action card (CLAUDE.md "Chat-Karten"): its own white card; a counter-proposal sits under its original, not in the flow.
           if (message.card) {
             if (message.card.kind === "place" && message.card.parentId) return null;
-            return <ChatActionCard key={row.key} thread={thread} message={message} mine={message.senderId === me} />;
+            return (
+              <div key={row.key} id={`msg-${message.id}`}>
+                <ChatActionCard thread={thread} message={message} mine={message.senderId === me} />
+              </div>
+            );
           }
           const fromOther = message.senderId !== me && message.senderId !== "system";
           if (fromOther && isBlocked(store, message.senderId) && !shownIds.has(message.id))
@@ -276,7 +318,17 @@ export function MessageList({ thread, emptyText, onReply, footer }: MessageListP
         {!newestFirst && footer}
         </div>
       </div>
-      {showPill && (
+      {unseen.length > 0 && !newestFirst ? (
+        <button
+          type="button"
+          onClick={() => jumpTo(unseen[0])}
+          data-new-pill
+          className="absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-small font-semibold text-inverse shadow-(--shadow-md) bottom-[calc(var(--chat-bottom,0px)+16px)]"
+        >
+          <ArrowDown aria-hidden className="size-3.5" />
+          {t("newCount", { count: unseen.length })}
+        </button>
+      ) : showPill && (
         <button
           type="button"
           onClick={() => scrollToBottom(true)}

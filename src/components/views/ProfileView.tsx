@@ -1,19 +1,23 @@
 "use client";
 
 import { buttonStyles } from "@/components/ui/ActionButton";
-import { PeopleRow, ProfileMainCard } from "@/components/profile/ProfileCards";
-import { EditSectionSheet } from "@/components/views/EditProfile";
+import { HousesRow, ProfileMainCard } from "@/components/profile/ProfileCards";
+import { ProfileSocials } from "@/components/profile/ProfileSocials";
+import { SpotlightRow } from "@/components/people/Suggestions";
+import { PeopleContent } from "@/components/views/YourPeople";
+import { CapsuleEditor, EditProgress } from "@/components/profile/ProfileEditor";
+import { setProfileEditing, useProfileEditing, useProfileJustSaved } from "@/lib/profileEdit";
 import { canSee, hostsPublicly, locationLabel, photoHiddenFor, userByProfileId, viewAsContext, viewContextOf, visibleHostedHouses, type ViewContext } from "@/lib/privacy";
 import { useDevSetting } from "@/lib/devSettings";
 import { currentHouseOf } from "@/lib/metrics/profile";
 import { placeShortOf } from "@/lib/shortName";
 import { BackButton } from "@/components/ui/BackButton";
 import { publicName } from "@/config/privacy";
-import { Settings as SettingsIcon, Eye, Lock, MoreHorizontal, SearchX, UserX } from "lucide-react";
+import { Check, Settings as SettingsIcon, Eye, Lock, MoreHorizontal, Pencil, SearchX, UserX } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { use, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { use, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { crewThreadId } from "@/lib/links";
 import { InviteSheet } from "@/components/InviteSheet";
@@ -28,12 +32,10 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { MoreList } from "@/components/views/MoreList";
-import { PROFILE_SECTIONS, sectionDone, type ProfileSectionKey } from "@/config/profile-sections";
 import { canInvite } from "@/lib/invites";
 import { profileViewFor, type ProfileView as ProfileVisibility } from "@/lib/profilePrivacy";
 import { getCurrentUser, isBlocked, isCrewMember, settingsOf, useStore } from "@/lib/store";
 import type { Stay, User } from "@/lib/types";
-import { consentsOf } from "@/lib/consent";
 import { cn, firstName } from "@/lib/utils";
 import { yourPeople } from "@/lib/yourPeople";
 
@@ -196,8 +198,6 @@ interface BentoProps {
   ctx: ViewContext;
 }
 
-/** Edit profile, opened on one section (?section=…) – the profile page itself edits nothing (CLAUDE.md "Profil neu geordnet"). */
-const editHref = (section: ProfileSectionKey) => `/settings/profile?section=${section}`;
 
 /**
  * A person's page (CLAUDE.md "Profil neu geordnet"): one centred column, at most 1100px, two columns from 744px – left the photo card (~40 %,
@@ -218,9 +218,26 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
   // Where they are: only for close ties, as the person allows (city · country · hidden); others see no place at all.
   const nowIn = canSee(store, user, "location", ctx) ? locationLabel(user, ctx, cityNow) : null;
   const [bioOpen, setBioOpen] = useState(false);
-  // Your own profile: the pencil on a card opens that part's editor in a window (CLAUDE.md "Profil im Raster von Your houses").
-  const [editing, setEditing] = useState<ProfileSectionKey | null>(null);
-  const [sharing, setSharing] = useState(false);
+  // Your own profile: edit mode in place (CLAUDE.md "Profil final") – /profile?edit=1, switched by the capsule "Edit" / "Done".
+  const editMode = useProfileEditing();
+  const editing = isMe && !preview && editMode;
+  useEffect(() => {
+    if (!isMe || preview) return;
+    if (new URLSearchParams(window.location.search).get("edit") === "1") setProfileEditing(true);
+    return () => setProfileEditing(false);
+  }, [isMe, preview]);
+  const startEditing = () => setProfileEditing(true);
+  // CLAUDE.md "Profil ohne Header": from 744px no page header on a profile (own and someone else's) – html[data-app-layout] (globals.css).
+  useEffect(() => {
+    if (preview) return;
+    const root = document.documentElement;
+    root.dataset.appLayout = "profile";
+    return () => {
+      if (root.dataset.appLayout === "profile") delete root.dataset.appLayout;
+    };
+  }, [preview]);
+  const justSaved = useProfileJustSaved();
+  const tInline = useTranslations("profile.inline");
   // CLAUDE.md "Profile neu angeordnet": the head in the dark band on top (the same as "For your next trip", full width), under it on the page
   // tone the bio, the living rows in 3 columns and "Looking for", then "Your people" (or "You & {Name}") as a sideways row. The page scrolls.
   const head = (
@@ -235,10 +252,10 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
             preview={preview}
             onOpenPhoto={() => onOpenPhoto(0)}
             onOpenBio={() => setBioOpen(true)}
-            onEdit={isMe && !preview ? setEditing : undefined}
+            onEdit={isMe && !preview ? startEditing : undefined}
       part="head"
+      split
       bare
-      onShare={!preview && hostsPublicly(store, user.id) ? () => setSharing(true) : undefined}
       actions={
         !isMe && !preview && viewerId ? (
           <div className="flex items-center gap-2">
@@ -262,15 +279,15 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
       preview={preview}
       onOpenPhoto={() => onOpenPhoto(0)}
       onOpenBio={() => setBioOpen(true)}
-      onEdit={isMe && !preview ? setEditing : undefined}
+      onEdit={isMe && !preview ? startEditing : undefined}
       part="body"
+      split
       rowCols={2}
       bare
     />
   );
-  const since = consentsOf(user).findLast((c) => c.kind === "terms")?.at;
   const avatar = (
-    <ProfileMainCard user={user} isMe={isMe} viewerId={viewerId} today={today} photo={photos[0]} nowIn={nowIn} ctx={ctx} preview={preview} onOpenPhoto={() => onOpenPhoto(0)} onOpenBio={() => setBioOpen(true)} part="avatar" bare />
+    <ProfileMainCard user={user} isMe={isMe} viewerId={viewerId} today={today} photo={photos[0]} nowIn={nowIn} ctx={ctx} preview={preview} onOpenPhoto={() => onOpenPhoto(0)} onOpenBio={() => setBioOpen(true)} part="avatar" split bare />
   );
   return (
     // The page grid (CLAUDE.md "Seitenraster"). From 1100px the page is one screen: the capsule on top, the free space under it, and
@@ -290,45 +307,78 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
           <BackButton fallback="/" label={tBack("back")} />
         </div>
       )}
-      {/* The head as a capsule (CLAUDE.md "Profilkopf als Kapsel"): flat graphite, left a semicircle (radius = half its height) with the
-          avatar centred in it, from the page edge to the right window edge (square there – it runs out of the picture). Inside: left the
-          name, "Now in", the links and the numbers; right, top-aligned with the name, the bio, the living rows and "Looking for". */}
-      {/* From 1100px one screen (CLAUDE.md "Profile: Kopfleiste im Seitenton"): the capsule's top = the page margin from the window's top
-          (the header bar wears the page tone, the logo is hidden here – it stands on the capsule's arc); capsule → "Your people" and the row →
-          tab bar share the rest equally, at least 32px (two growing spacers – the first 12px larger, the tab bar floats 12px above --tabbar-safe). */}
-      <div
-        data-profile-page={preview ? undefined : ""}
-        className={cn("flex flex-col gap-(--section-gap)", !preview && "pt-(--section-gap) split:min-h-[calc(100dvh-var(--header-total)-var(--tabbar-safe))] split:gap-0 split:pt-[calc(var(--page-gutter)-var(--header-total))]")}
-      >
-      <section
-        data-profile-capsule
-        aria-label={tv("aboutTitle", { name: firstName(user) })}
-        className={cn(
-          // Avatar 280px + 2 × 24px = 328px high; the avatar's centre = the left semicircle's centre (24 + 140 = 328 / 2).
-          "ground-dark relative flex flex-col gap-6 rounded-(--card-radius) p-6 md:min-h-[328px] md:pl-[calc(var(--cap-h,328px)/2-140px)] md:flex-row md:items-center md:gap-10 md:rounded-l-full",
-          // Column B ends --page-gutter before the window edge.
-          preview ? "md:rounded-r-(--card-radius)" : "md:rounded-r-none md:[margin-right:calc(-1*max(var(--page-gutter),(100vw-1600px)/2))] md:pr-(--page-gutter)",
-        )}
-      >
-        {/* "simpulo. · member since {year}" along the capsule's upper left arc – between the avatar and the edge (only here). */}
-        {!preview && <ArcLettering year={since ? new Date(since).getFullYear() : null} />}
-        {avatar}
-        {/* Two columns, 64px apart, no line: A (name … numbers) and B (bio, living rows, Looking for) – top edges and bottom edges level. */}
-        <div className="grid min-w-0 flex-1 gap-8 md:self-stretch split:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] split:gap-x-16">
-          {head}
-          {body}
-        </div>
-      </section>
-      {!preview && <div aria-hidden className="hidden split:block split:min-h-11 split:shrink-0 split:grow split:basis-3" />}
-      {!preview && (isMe || canSee(store, user, "sharedPeople", ctx)) && <PeopleRow user={user} isMe={isMe} viewerId={viewerId} today={today} />}
-      {!preview && <div aria-hidden className="hidden split:block split:min-h-8 split:shrink-0 split:grow split:basis-0" />}
+      {/* CLAUDE.md "Profile ohne vertikales Scrollen": between --page-gutter, 32px under the header bar – left the avatar 120px and beside it
+          (24px) name ✓ ⇪, the bio, the links (someone else's: Message · Plan a House together · "···", "✦ You're both …"); right (about 40 %,
+          top-aligned with the avatar) the white box "Good to know". Under it over the full width Your people (own) or their Houses. From
+          1100px one screen from 800px of height: the row's foot 24px over the tab bar. */}
+      {/* CLAUDE.md "Profil final": the page scrolls (the no-scroll rule is lifted) – the head, then Your people (own) or their Houses. */}
+      <div data-profile-page={preview ? undefined : ""} data-editing={editing || undefined} className={cn("flex flex-col gap-(--section-gap)", !preview && "pt-8 md:pt-12")}>
+        {editing && <EditProgress me={user} />}
+        {/* CLAUDE.md "Eigenes Profil als scrollbare Seite": the head as ONE card over the content's full width – left the avatar 120px, name ✓
+            and the About line, right in the same card "Good to know"; the links under it; own: Spotlight and Your people, others: Houses. */}
+        {/* CLAUDE.md "Profilkopf als dunkle Kapsel": the head as a dark capsule (the graphite of Your houses' dark band) over the content's
+            width, about 240px high, its radius half the height; the avatar (height − 2 × padding) sits exactly in the left rounding. Beside
+            it name ✓ and About (3 lines), the right half "Good to know" without a heading; the right padding keeps the rounding off the
+            text. Own: a pencil top right – it switches the capsule into editing ("Done", autosave with "Saved ✓"). Phones: a rounded card. */}
+        <section
+          data-profile-capsule
+          aria-label={tv("aboutTitle", { name: firstName(user) })}
+          className={cn(
+            "ground-dark relative text-ink",
+            editing
+              ? // Editing (CLAUDE.md "Profilkopf – Stift auf der Kante"): a card, radius 32, the full width – everything without scrolling.
+                "rounded-[32px] p-6 md:p-8"
+              : // The capsule: as wide as its content (at most the content's width), the radius half its height; the right padding just
+                // keeps the rounding off the text.
+                "grid gap-6 rounded-(--card-radius) p-6 md:min-h-60 md:w-fit md:max-w-full md:self-center md:grid-cols-[192px_minmax(0,max-content)] md:items-start md:gap-x-10 md:rounded-[120px] md:pr-12 split:grid-cols-[192px_minmax(0,max-content)_minmax(0,max-content)]",
+          )}
+        >
+          {editing ? (
+            <CapsuleEditor me={user} />
+          ) : (
+            <>
+              <div className="self-start">{avatar}</div>
+              <div className="min-w-0 md:max-w-[440px]">{head}</div>
+              <div className="min-w-0 md:col-start-2 md:max-w-[460px] split:col-start-3 split:row-start-1">{body}</div>
+            </>
+          )}
+          {/* The pencil on the capsule's top edge (its centre on the edge), right just before the rounding starts: a light round button 44px
+              with a shadow; editing it becomes the ✓ (Done) in the same place, "Saved" beside it for a moment. */}
+          {isMe && !preview && (
+            <div className="absolute right-6 top-0 flex -translate-y-1/2 items-center gap-2 md:right-[120px]">
+              {editing && justSaved && (
+                <span role="status" className="rounded-full bg-(--stage-bg) px-2.5 py-1 text-small text-muted">
+                  {tInline("savedShort")}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={editing ? () => setProfileEditing(false) : startEditing}
+                aria-label={editing ? tInline("done") : tInline("editProfile")}
+                data-profile-pencil
+                className="grid size-11 place-items-center rounded-full bg-plate text-(--stage-bg) shadow-(--shadow-md) transition-[transform,box-shadow] duration-150 ease-out hover:scale-[1.08] hover:shadow-(--shadow-float) motion-reduce:transition-none motion-reduce:hover:scale-100"
+              >
+                {editing ? <Check aria-hidden className="size-5" strokeWidth={2.5} /> : <Pencil aria-hidden className="size-[18px]" />}
+              </button>
+            </div>
+          )}
+        </section>
+        {!preview && <ProfileSocials user={user} isMe={isMe} editing={editing} />}
+        {!preview &&
+          (isMe ? (
+            today && (
+              <>
+                <SpotlightRow me={user.id} today={today} />
+                <PeopleContent />
+              </>
+            )
+          ) : (
+            canSee(store, user, "numbers", ctx) && <HousesRow user={user} today={today} />
+          ))}
       </div>
       {/* The header bar's middle stays empty on Profile (CLAUDE.md "Profile: Kopfleiste leer"). Your own: Edit · Settings in the glass capsule
           beside the tab bar from 744px; phones keep them under the cards. */}
       {!preview && isMe && <ProfileActions user={user} isMe previewing={previewing} viewerId={viewerId} today={today} className="mt-4 justify-center md:hidden" />}
-      {isMe && !preview && <EditSectionSheet me={user} section={editing} onClose={() => setEditing(null)} />}
-      {/* "Share profile" – the share symbol beside the name (a public host page only). */}
-      {!preview && hostsPublicly(store, user.id) && <ShareSheet target={{ kind: "profile", user }} open={sharing} onClose={() => setSharing(false)} />}
       <Sheet open={bioOpen} onClose={() => setBioOpen(false)} title={tv("aboutTitle", { name: firstName(user) })}>
         <p className="whitespace-pre-line text-body-lg text-ink">{user.bio}</p>
       </Sheet>
@@ -382,11 +432,9 @@ const PHOTOS_SHOWN = 1;
 
 /** The round buttons beside "Edit profile" / "Message": the same height (40px), filled with the raised surface. */
 const ROUND_PAGE = "inline-flex size-10 items-center justify-center rounded-full bg-surface text-ink transition-colors duration-150 hover:bg-surface/70";
-const PILL_PAGE = "inline-flex h-10 items-center rounded-full bg-surface px-5 text-body font-semibold text-ink transition-colors duration-150 hover:bg-surface/70";
 /** The same in the header bar: 36px (--header-pill-h), filled with the raised surface. */
 // In the bar --surface means the dark grounds' cream 6 % (the header scope): the raised surface of the page instead (white / #1C1C1E).
 const ROUND_BAR = "inline-flex size-8 items-center justify-center rounded-full bg-(--glass-float-solid) text-(--hdr-item-on) transition-opacity duration-150 hover:opacity-80 [&_svg]:size-4";
-const PILL_BAR = "inline-flex h-8 items-center rounded-full bg-(--glass-float-solid) px-3.5 text-nav font-medium text-(--hdr-item-on) transition-opacity duration-150 hover:opacity-80";
 
 
 /**
@@ -396,7 +444,6 @@ const PILL_BAR = "inline-flex h-8 items-center rounded-full bg-(--glass-float-so
  * Block).
  */
 function ProfileActions({ user, isMe, previewing, viewerId, today, className, bar = false }: { user: User; isMe: boolean; previewing: boolean; viewerId: string | null; today: string; /** "Center": the row centred under the photo */ className?: string; /** In the header bar: 36px, like the bar's capsules */ bar?: boolean }) {
-  const PILL = bar ? PILL_BAR : PILL_PAGE;
   const ROUND = bar ? ROUND_BAR : ROUND_PAGE;
   const t = useTranslations("profile");
   const tv = useTranslations("profile.view");
@@ -406,21 +453,10 @@ function ProfileActions({ user, isMe, previewing, viewerId, today, className, ba
   const [sharing, setSharing] = useState(false);
   const invite = useInviteToHouse(user, viewerId, previewing, today);
   const hosts = hostsPublicly(store, user.id);
-  const openSections = isMe ? PROFILE_SECTIONS.filter((sec) => sec.progress !== false && !sectionDone(sec.key, user, today)) : [];
   if (isMe) {
-    // Phones only (from 744px the glass capsule beside the tab bar – PageActionCapsule): "Edit profile" and the gear. Help and the legal pages
-    // live in Settings › About; "Preview as others see it" is gone (CLAUDE.md "Profile: Kopfleiste leer").
+    // Phones only (from 744px the glass capsule beside the tab bar – PageActionCapsule): the gear. Editing is the pencil in the capsule.
     return (
       <div className={cn("flex items-center gap-2", className ?? "justify-end")}>
-        {/* Not complete yet: a small dot in the accent colour at the capsule's top right; the tooltip says how much is left. */}
-        <Link
-          href={openSections[0] ? editHref(openSections[0].key) : "/settings/profile"}
-          className={cn(PILL, "relative")}
-          data-tooltip-info={openSections.length > 0 ? tv("completeMore", { count: openSections.length }) : undefined}
-        >
-          {t("editProfile")}
-          {openSections.length > 0 && <span data-incomplete-dot className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-(--brand-action) ring-2 ring-(--bg)" />}
-        </Link>
         <Link href="/settings" aria-label={tv("settingsLink")} className={ROUND}>
           <SettingsIcon className="size-5" aria-hidden strokeWidth={1.75} />
         </Link>
@@ -521,46 +557,3 @@ export function ProfilePreviewBody({ user, hideAge }: { user: User; hideAge: boo
   return <ProfileBento user={user} isMe={false} previewing view={view} viewerId={null} today={today} ctx="sameHouseCrew" onOpenPhoto={() => undefined} preview hideAge={hideAge} />;
 }
 
-/**
- * The lettering on the capsule's upper left arc (CLAUDE.md "Profilkopf als Kapsel"): "simpulo" + the orange dot + " · member since {year}",
- * 12px, letter-spaced, light secondary – an SVG textPath on a circle with the semicircle's centre (164, 164), between avatar (r 140) and edge
- * (r 164). From 744px only (the phone card has no semicircle).
- */
-function ArcLettering({ year }: { year: number | null }) {
-  const t = useTranslations("profile.grid");
-  const ref = useRef<SVGSVGElement>(null);
-  // The capsule's real height (taller content makes it taller): it sets --cap-h, the capsule's left padding follows, so the avatar's
-  // centre stays the semicircle's centre (left padding = height / 2 − 140).
-  const [h, setH] = useState(328);
-  useEffect(() => {
-    const cap = ref.current?.parentElement;
-    if (!cap) return;
-    const ro = new ResizeObserver(() => {
-      const next = Math.round(cap.getBoundingClientRect().height);
-      cap.style.setProperty("--cap-h", `${next}px`);
-      setH(next);
-    });
-    ro.observe(cap);
-    return () => ro.disconnect();
-  }, []);
-  const c = h / 2;
-  // In the middle of the ring between avatar (r 140) and edge (r h/2), a little inward – the letters stand outward of the baseline.
-  const r = (140 + c) / 2 - 4;
-  const at = (deg: number) => {
-    const a = (deg * Math.PI) / 180;
-    return `${(c - r * Math.cos(a)).toFixed(1)} ${(c - r * Math.sin(a)).toFixed(1)}`;
-  };
-  return (
-    <svg ref={ref} aria-hidden viewBox={`0 0 ${h} ${h}`} style={{ width: h, height: h }} className="pointer-events-none absolute left-0 top-0 hidden md:block">
-      <defs>
-        <path id="profile-arc" d={`M ${at(-28)} A ${r} ${r} 0 0 1 ${at(112)}`} fill="none" />
-      </defs>
-      <text className="fill-(--text-muted) text-eyebrow">
-        <textPath href="#profile-arc">
-          simpulo<tspan className="fill-(--signal)">.</tspan>
-          {year ? ` · ${t("memberSinceYear", { year })}` : ""}
-        </textPath>
-      </text>
-    </svg>
-  );
-}

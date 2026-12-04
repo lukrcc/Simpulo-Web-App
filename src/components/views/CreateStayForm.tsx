@@ -851,7 +851,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
             <div className={CARD_BOX}>{card}</div>
             {!editing && me && (me.socials ?? []).length === 0 && (
               <p className={cn(CARD_BOX, "mt-3 text-small text-muted")}>
-                {t.rich("socialsHint", { link: (chunks) => <a href="/settings/profile" target="_blank" rel="noopener noreferrer" className="text-ink underline underline-offset-4">{chunks}</a> })}
+                {t.rich("socialsHint", { link: (chunks) => <a href="/profile?edit=1" target="_blank" rel="noopener noreferrer" className="text-ink underline underline-offset-4">{chunks}</a> })}
               </p>
             )}
           </>

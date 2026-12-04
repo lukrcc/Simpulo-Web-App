@@ -76,7 +76,7 @@ export const NOTIFY_CATALOG = {
   albumReady: tip("stay/ArcParts › useArcEmails (albumReady)", "arc"),
   doItAgain: tip("stay/ArcParts › useArcEmails (doItAgain)", "arc"),
   thirtyDays: tip("stay/ArcParts › useArcEmails (thirtyDays)", "arc"),
-  yourPeople: tip("stay/ArcParts › useArcEmails (chosen)", "people", "/people"),
+  yourPeople: tip("stay/ArcParts › useArcEmails (chosen)", "people", "/profile"),
   anniversary: tip("stay/ArcParts › useArcEmails (anniversary)", "arc"),
   // ── Chat, searches, news ──
   chatMessage: { trigger: "store › sendMessage", to: "crew", category: "messages", mandatory: false, email: "unreadAfter", push: true, inApp: true, path: "/messages" },

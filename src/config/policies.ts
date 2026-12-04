@@ -263,6 +263,21 @@ export const IN_FOR_POLICY = {
  * Every deadline a text names, in hours – the one place texts read them from (lib/i18n/en.ts fills them in; nothing writes "48h" by hand).
  * Each one is the value its rule above decides.
  */
+/**
+ * Your houses' Overview list (CLAUDE.md "Logik der Overview-Liste", lib/upcoming.ts): the deadlines of its actions (mock) and its window.
+ * Pay the deposit = the yes + 48 h · review requests = the request + 48 h · pick one = 24 h · "Keep it going?" = move out − 7 days.
+ */
+export const UPCOMING_POLICY = {
+  payDepositHours: 48,
+  reviewHours: 48,
+  pickOneHours: 24,
+  keepGoingDaysBefore: 7,
+  /** Opened: only what's due within these days */
+  windowDays: 30,
+  /** Closed: at most this many rows (+ Money) */
+  shown: 6,
+} as const;
+
 export const DEADLINE_HOURS = {
   /** A request runs out (DEADLINES.request "expire") */
   request: DEADLINES.request.find((s) => s.id === "expire")!.afterHours,

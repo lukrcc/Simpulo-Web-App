@@ -1,24 +1,19 @@
 "use client";
 
 import { useReloadOnReturn } from "@/lib/useReloadOnReturn";
-import { ChevronRight, LifeBuoy, MessageCircle, Search } from "lucide-react";
+import { ChevronRight, LifeBuoy, MessageCircle, PanelLeft, Search } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { usePageSlot, useRightSlot } from "@/lib/headerSlot";
+import { useEffect, useRef, useState } from "react";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { MasterDetail } from "@/components/layout/MasterDetail";
 import { Button } from "@/components/ui/ActionButton";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Sheet } from "@/components/ui/Sheet";
 import { useChatColor } from "@/lib/chatColors";
 import { Img } from "@/components/ui/Img";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { ThreadPanel } from "@/components/views/ThreadView";
-import { ChatTools } from "@/components/chat/ChatInfoBar";
-import { profileHref } from "@/lib/privacy";
 import { useMessageText } from "@/i18n/events";
 import { useFormat } from "@/i18n/format";
 import { crewInOf, findUser, isBlocked, isThreadUnread, lastMessageAtOf, useStore } from "@/lib/store";
@@ -30,6 +25,7 @@ import { DIRECT_MESSAGE_POLICY } from "@/config/policies";
 import { shortNameOf } from "@/lib/shortName";
 import { messageRequestOf } from "@/lib/messageRequest";
 import { cn, housePhotos } from "@/lib/utils";
+import { SIDEBAR_W, setSidebarOpen, useSidebarOpen } from "@/lib/messengerLayout";
 
 interface ThreadRow {
   thread: Thread;
@@ -74,7 +70,6 @@ function InboxContent() {
   const me = store.currentUserId;
   // List and chat side by side from 744px (Tablet and Desktop); phones: the list, a chat opens as its own page.
   const isDesktop = useMediaQuery(MEDIA.tabletUp);
-  const [searchOpen, setSearchOpen] = useState(false);
   const params = useSearchParams();
   const selectedId = params.get("id");
   const f = useFormat();
@@ -163,7 +158,7 @@ function InboxContent() {
         {current.length === 0 && past.length === 0 && q === "" && <p className="mt-6 text-small text-muted">{t("housesEmpty")}</p>}
         {past.length > 0 && (
           <section className="mt-5">
-            <button type="button" onClick={() => setPastOpen((open) => !open)} aria-expanded={showPast} className="flex min-h-8 items-center gap-1 text-small text-muted hover:text-ink">
+            <button type="button" onClick={() => setPastOpen((open) => !open)} aria-expanded={showPast} className="flex min-h-8 items-center gap-1 px-3 text-small text-muted hover:text-ink">
               <ChevronRight className={cn("size-4 transition-transform duration-200 motion-reduce:transition-none", showPast && "rotate-90")} aria-hidden />
               {t("past")}
             </button>
@@ -174,196 +169,78 @@ function InboxContent() {
       </>
     );
 
-  // From 744px (CLAUDE.md "Messages – schwebende Glas-Elemente"): the bar's middle stays empty; on top a sideways strip of every chat by
-  // its newest activity (pictures only; the open one a capsule with its full title), under it the chat over the full height – its messages
-  // scroll under the floating composer and the tab bar. A chat is always open – the newest one unless one is chosen (?id=). The search: in
-  // "···" ("Search chats") and with ⌘K – the window with the full list and Past.
-  const strip = rows.toSorted(newestFirst);
+  // From 744px (CLAUDE.md "Messages als Seitenleiste + Chat"): left the sidebar (340px – the search on top, the list under it, scrolling on
+  // its own), right the chat. With no chat chosen, the one with the newest activity opens. The header bar is the same as on every page.
   const newest = rows.filter((r) => !r.past).toSorted(newestFirst)[0] ?? ordered[0];
   const deskActive = rows.some((r) => r.thread.id === selectedId) ? selectedId : (newest?.thread.id ?? null);
-  // The open chat's colour tints the whole area (behind the strip too).
+  // The open chat's colour tints the chat area.
   const [chatColor] = useChatColor(me, deskActive);
+  const searchRef = useRef<HTMLInputElement>(null);
+  // CLAUDE.md "Messages Desktop als App-Layout": from 744px no page header (html[data-app-layout], globals.css) – list and chat reach the
+  // window's top; the tab bar centres over the chat area (--msg-left, and --msg-right while the info column is open – ThreadView).
+  const sidebarOpen = useSidebarOpen();
   useEffect(() => {
     if (!isDesktop) return;
+    const root = document.documentElement;
+    root.dataset.appLayout = "messages";
+    root.style.setProperty("--msg-left", sidebarOpen ? `${SIDEBAR_W}px` : "0px");
+    return () => {
+      delete root.dataset.appLayout;
+      root.style.removeProperty("--msg-left");
+    };
+  }, [isDesktop, sidebarOpen]);
+  useEffect(() => {
+    if (!isDesktop) return;
+    // ⌘K / Ctrl+K: into the sidebar's search.
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setSearchOpen(true);
+        if (!sidebarOpen) setSidebarOpen(true);
+        requestAnimationFrame(() => searchRef.current?.focus());
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isDesktop]);
+  }, [isDesktop, sidebarOpen]);
+  const toggle = (
+    <button
+      type="button"
+      onClick={() => setSidebarOpen(!sidebarOpen)}
+      aria-label={sidebarOpen ? t("collapseList") : t("expandList")}
+      aria-expanded={sidebarOpen}
+      data-tooltip={sidebarOpen ? t("collapseList") : t("expandList")}
+      className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink"
+    >
+      <PanelLeft aria-hidden className="size-5" />
+    </button>
+  );
 
   return (
     <>
-      {/* Phones: the list as before (a chat opens as its own page). */}
+      {/* Phones: the list alone; a chat opens as its own page, full screen with the back arrow (/messages/[id]). */}
       <div className="md:hidden">
         <MasterDetail title={t("title")} fullHeight list={<div className="[--bleed-l:var(--page-margin)] [--bleed-r:var(--page-margin)]">{chats}</div>} detail={null} />
       </div>
-      <div data-messenger data-app-pane="desktop" data-chat-color={chatColor} className="hidden h-[calc(100dvh-var(--header-h)-var(--band-h))] min-h-0 flex-col md:flex">
-        {rows.length === 0 ? (
-          <div className="mx-auto mt-16 max-w-[760px] px-6">{chats}</div>
-        ) : (
-          <>
-            <ChatStrip rows={strip} activeId={deskActive} label={t("title")} onSearch={() => setSearchOpen(true)} />
-            {/* Mounted from 744px only: on phones it would mark the chat as read without anyone seeing it. */}
-            <div className="min-h-0 flex-1">{isDesktop && deskActive && <ThreadPanel threadId={deskActive} />}</div>
-          </>
-        )}
+      <div data-messenger data-app-pane="desktop" data-chat-color={chatColor} data-sidebar-closed={sidebarOpen ? undefined : ""} className="relative hidden h-[calc(100dvh-var(--header-h)-var(--band-h))] min-h-0 md:flex">
+        {/* Hidden list: the toggle stays at the chat head's left (its head makes room – globals.css [data-sidebar-closed]). */}
+        {!sidebarOpen && <div className="absolute left-3 top-3.5 z-30">{toggle}</div>}
+        <aside aria-label={t("title")} data-chat-sidebar className={cn("w-[340px] shrink-0 flex-col border-r border-line", sidebarOpen ? "flex" : "hidden")}>
+          {/* The toggle and the search on one line, as high as the chat's head (64px). */}
+          <div className="flex h-16 shrink-0 items-center gap-2 border-b border-ink/8 px-3">
+            {toggle}
+            <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-(--fill) px-4 transition-shadow focus-within:shadow-[0_0_0_1.5px_var(--text)]">
+              <Search className="size-4 shrink-0 text-muted" aria-hidden />
+              <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchPlaceholder")} aria-label={t("searchLabel")} className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted" />
+            </label>
+          </div>
+          {/* The list scrolls on its own; it ends above the tab bar. */}
+          <div className="scroll-pane min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(var(--tabbar-safe)+8px)] pt-2 [--bleed-l:0px] [--bleed-r:0px]">{chats}</div>
+        </aside>
+        {/* Mounted from 744px only: on phones it would mark the chat as read without anyone seeing it. */}
+        <div className="min-h-0 min-w-0 flex-1">{isDesktop && deskActive && <ThreadPanel threadId={deskActive} />}</div>
       </div>
-      <Sheet open={searchOpen} onClose={() => setSearchOpen(false)} title={t("searchTitle")}>
-        <label className="flex h-11 items-center gap-2 rounded-full bg-(--fill) px-4 transition-shadow focus-within:shadow-[0_0_0_1.5px_var(--text)]">
-          <Search className="size-4 shrink-0 text-muted" aria-hidden />
-          <input type="search" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchPlaceholder")} aria-label={t("searchLabel")} className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted" />
-        </label>
-        {/* A choice closes the window (the row is a link; the click bubbles here). */}
-        <div className="mt-3 [--bleed-l:8px] [--bleed-r:8px]" onClick={(e) => (e.target as Element).closest("a") && setSearchOpen(false)}>
-          {chats}
-        </div>
-      </Sheet>
     </>
   );
-}
-
-/**
- * The chat strip (CLAUDE.md "Chat-Leiste in der Kopfleiste"): from 1100px in the middle of the header bar (the page slot, like Explore's views),
- * the open chat's "···" right before "Open a House" (the right slot); 744–1099px its own row as before. It doesn't scroll – as many chats as
- * fit (by their newest activity; the open one always among them), then a circle "+{n}" that opens the search window. Every entry a circle
- * 36px (the House's picture or the person's face – no badges, no rings), only the unread dot; the open chat a grey capsule with its circle
- * (28px) and full title. Hover: the name (Houses with their dates).
- */
-function ChatStrip({ rows, activeId, label, onSearch }: { rows: ThreadRow[]; activeId: string | null; label: string; onSearch: () => void }) {
-  const t = useTranslations("messages.inbox");
-  const wide = useMediaQuery(MEDIA.desktop);
-  const pageSlot = usePageSlot();
-  const rightSlot = useRightSlot();
-  const inBar = wide && pageSlot !== null && rightSlot !== null;
-  const rowRef = useRef<HTMLDivElement>(null);
-  const measureRef = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState(rows.length);
-  // Measure every entry once (an invisible copy) and fit as many as the room holds, keeping room for "+{n}". In the bar the room is the
-  // window's middle: the row less twice the wider side (logo or the right group), so the strip stays exactly centred.
-  useLayoutEffect(() => {
-    const row = rowRef.current;
-    const measure = measureRef.current;
-    if (!row || !measure) return;
-    const bar = inBar ? row.closest<HTMLElement>("[data-header-row]") : null;
-    const update = () => {
-      const widths = [...measure.children].map((c) => (c as HTMLElement).offsetWidth);
-      const gap = 8;
-      const plus = 36 + gap;
-      let room = row.clientWidth;
-      if (bar) {
-        const left = bar.querySelector<HTMLElement>("[data-header-left]")?.offsetWidth ?? 0;
-        const right = bar.querySelector<HTMLElement>("[data-header-right]")?.offsetWidth ?? 0;
-        room = bar.clientWidth - 2 * (Math.max(left, right) + 32);
-      }
-      let used = 0;
-      let k = 0;
-      for (const w of widths) {
-        const next = used + (k > 0 ? gap : 0) + w;
-        if (next + (k + 1 < widths.length ? plus : 0) > room) break;
-        used = next;
-        k++;
-      }
-      setFit((now) => (now === k ? now : k));
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(bar ?? row);
-    const right = bar?.querySelector("[data-header-right]");
-    if (right) ro.observe(right);
-    return () => ro.disconnect();
-  }, [rows, activeId, inBar]);
-  // The open chat always shows: when it would fall behind "+{n}", it takes the last visible place.
-  const activeIndex = rows.findIndex((r) => r.thread.id === activeId);
-  const shown = activeIndex >= fit && fit > 0 ? [...rows.slice(0, fit - 1), rows[activeIndex]] : rows.slice(0, fit);
-  const hidden = rows.length - shown.length;
-  const strip = (
-    <div ref={rowRef} role="list" aria-label={label} data-chat-strip className={cn("relative flex items-center gap-2", inBar ? "shrink-0" : "min-w-0 flex-1 overflow-hidden")}>
-      {shown.map((row) => (
-        <StripLink key={row.thread.id} row={row} active={row.thread.id === activeId} />
-      ))}
-      {hidden > 0 && (
-        <button type="button" onClick={onSearch} aria-label={t("moreChats", { count: hidden })} data-tooltip={t("moreChats", { count: hidden })} className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-(--strip-active) text-small font-semibold text-ink transition-opacity hover:opacity-80">
-          +{hidden}
-        </button>
-      )}
-      {/* The measuring copy: every entry at its real width, invisible. */}
-      <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex gap-2">
-        {rows.map((row) => (
-          <StripLink key={row.thread.id} row={row} active={row.thread.id === activeId} measuring />
-        ))}
-      </div>
-    </div>
-  );
-  const tools = activeId && <ChatTools threadId={activeId} onSearch={onSearch} />;
-  if (inBar)
-    return (
-      <>
-        {createPortal(strip, pageSlot)}
-        {tools && createPortal(tools, rightSlot)}
-      </>
-    );
-  return (
-    <div className="flex shrink-0 items-center gap-4 py-2 pl-(--page-margin) pr-(--page-margin)">
-      {strip}
-      {tools}
-    </div>
-  );
-}
-
-function StripLink({ row, active, measuring = false }: { row: ThreadRow; active: boolean; measuring?: boolean }) {
-  const t = useTranslations("messages.inbox");
-  const { unread } = useRowInfo(row.thread);
-  // The chosen entry again: the House's overview (a House chat) or the person's profile (a question); Simpulo Support stays.
-  const href = active && !row.support ? (row.thread.type === "house" ? `/houses/${row.thread.houseId}` : row.avatar ? profileHref(row.avatar.id) : `/messages?id=${row.thread.id}`) : `/messages?id=${row.thread.id}`;
-  const dot = unread && <span role="img" aria-label={t("unread")} className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-(--brand-action) ring-2 ring-(--page-ground,var(--bg))" />;
-  const tip = row.dates ? `${row.title} · ${row.dates}` : row.title;
-  const activeClass = "flex h-9 items-center gap-2 rounded-full bg-(--strip-active) pl-1 pr-4 outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-(--focus-ring)";
-  const plainClass = "relative flex size-9 items-center justify-center rounded-full outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-(--focus-ring)";
-  const content = active ? (
-    <>
-      <span className="relative flex shrink-0">
-        <StripPicture row={row} size={28} />
-        {dot}
-      </span>
-      <span className="whitespace-nowrap text-nav text-ink">{row.title}</span>
-    </>
-  ) : (
-    <>
-      <StripPicture row={row} size={36} />
-      {dot}
-    </>
-  );
-  if (measuring) return <span className={cn("shrink-0", active ? activeClass : plainClass)}>{content}</span>;
-  return (
-    <span role="listitem" className="shrink-0">
-      {active ? (
-        <Link href={href} scroll={false} draggable={false} aria-current="page" data-active data-tooltip={tip} className={activeClass}>
-          {content}
-        </Link>
-      ) : (
-        <Link href={href} scroll={false} draggable={false} aria-label={tip} data-tooltip={tip} className={plainClass}>
-          {content}
-        </Link>
-      )}
-    </span>
-  );
-}
-
-/** The strip's pictures: every entry a plain circle – the House's picture, the person's face, Simpulo Support's mark. No badges, no rings. */
-function StripPicture({ row, size }: { row: ThreadRow; size: 28 | 36 }) {
-  const box = size === 28 ? "size-7" : "size-9";
-  if (row.support)
-    return (
-      <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-ink text-(--text-inverse)", box)}>
-        <LifeBuoy className={size === 28 ? "size-3.5" : "size-4"} aria-hidden />
-      </span>
-    );
-  if (row.avatar) return <PersonPhoto src={row.avatar.photos[0]} alt="" size={size} className={box} />;
-  return <span className={cn("relative block shrink-0 overflow-hidden rounded-full bg-line", box)}>{row.cover && <Img src={row.cover} alt="" fill sizes={`${size}px`} className="object-cover" />}</span>;
 }
 
 /** A row's last message as a preview line, its time (today) or day, and whether it's unread – shared by the full list and the narrow rail. */
@@ -379,21 +256,36 @@ function useRowInfo(thread: Thread) {
     const images = message.attachments?.filter((a) => a.kind === "image").length ?? 0;
     const file = message.attachments?.find((a) => a.kind === "file");
     if (images > 0) return text ? `📷 ${text}` : t("photos", { count: images });
+    if (!text && message.attachments?.length) return t("photos", { count: 1 });
     if (file) return text ? `📎 ${text}` : t("file", { name: file.name ?? t("attachment") });
     return text;
   }
+  const tCards = useTranslations("messages.thread.cards");
   const last = thread.messages.at(-1);
   const unread = isThreadUnread(store, thread);
+  // A card (rent, poll, shared cost …): "Simpulo: Rent", or "{name}: {title}" when a person made it – never an empty line.
+  const cardTitle = (m: Message) => {
+    const card = m.card!;
+    return card.kind === "poll" ? card.question : card.kind === "cost" || card.kind === "place" ? card.title : tCards(`kind.${card.kind}`);
+  };
+  // How many came in since you last read (others' messages after lastReadAt) – at least 1 when unread.
+  const me = store.currentUserId;
+  const readAt = me ? thread.lastReadAt?.[me] : undefined;
+  const unreadCount = !unread ? 0 : Math.max(1, thread.messages.filter((m) => m.senderId !== me && (!readAt || m.createdAt > readAt)).length);
   const author = last?.senderId === store.currentUserId ? t("you") : last?.senderId && findUser(store, last.senderId)?.name.split(" ")[0];
   const preview = !last
     ? t("noMessages")
+    : last.card
+      ? last.senderId === "system" || !author
+        ? t("cardPreview", { title: cardTitle(last) })
+        : t("cardPreviewBy", { author, title: cardTitle(last) })
     : // App lines (system, payments, lock cards) already name who did it.
       last.senderId === "system" || last.event || !author
       ? previewText(last)
       : t("preview", { author, text: previewText(last) });
   // Today (UTC calendar day, like the formatters): the time; older: the day.
   const time = last && (last.createdAt.slice(0, 10) === new Date().toISOString().slice(0, 10) ? f.time(last.createdAt) : f.day(last.createdAt));
-  return { preview, time, unread };
+  return { preview, time, unread, unreadCount };
 }
 
 /** The row's picture: Simpulo Support's mark, a person in a circle (with the House's badge), or the House in a rounded square – 48px. */
@@ -432,7 +324,7 @@ function RowPicture({ row, size = 48 }: { row: ThreadRow; /** 48px in the lists,
 function ThreadRowLink({ row, active, isDesktop }: { row: ThreadRow; active: boolean; isDesktop: boolean }) {
   const t = useTranslations("messages.inbox");
   const { thread, title } = row;
-  const { preview, time, unread } = useRowInfo(thread);
+  const { preview, time, unread, unreadCount } = useRowInfo(thread);
 
   return (
     <Link
@@ -443,17 +335,24 @@ function ThreadRowLink({ row, active, isDesktop }: { row: ThreadRow; active: boo
       // [data-messenger] .chat-row; CLAUDE.md "Messages: ruhige Liste").
       className="chat-row -ml-(--bleed-l) -mr-(--bleed-r) block pl-(--bleed-l) pr-(--bleed-r)"
     >
-      <span className="flex items-center gap-3 py-2.5">
-        {/* Unread: a dot in the accent colour left of the picture – its slot stays, so every row lines up. */}
-        <span className="flex w-2 shrink-0 justify-center">{unread && <span className="size-2 rounded-full bg-(--brand-action)" role="img" aria-label={t("unread")} />}</span>
+      <span className="flex items-center gap-3 px-3 py-2.5">
         <RowPicture row={row} />
-        {/* Two lines: title left and the day grey right; the preview one line grey (unread: only the title bold). */}
+        {/* Two lines: name left and the time grey right; the last message one line grey, the unread count as a badge beside it
+            (CLAUDE.md "Messages als Seitenleiste + Chat": unread = name bold + count). */}
         <span className="block min-w-0 flex-1">
-          <span className="flex items-baseline justify-between gap-2 text-body text-ink">
-            <span className={cn("min-w-0 truncate", unread ? "font-semibold" : "font-medium")}>{title}</span>
-            {time && <span className="shrink-0 text-small text-muted">{time}</span>}
-          </span>
+          <span className={cn("block truncate text-body text-ink", unread ? "font-semibold" : "font-medium")}>{title}</span>
           <span className="block truncate text-small text-muted">{preview}</span>
+        </span>
+        {/* The right column, the same in every row: the time on top, the unread badge under it (its place kept when read). */}
+        <span className="flex shrink-0 flex-col items-end gap-1 self-stretch justify-center">
+          <span className="text-small tabular-nums text-muted">{time ?? ""}</span>
+          <span className="flex h-5 items-center">
+            {unread && (
+              <span role="img" aria-label={t("unreadCount", { count: unreadCount })} data-unread-badge className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-(--brand-action-fill) px-1.5 text-badge font-semibold tabular-nums text-on-signal">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
+          </span>
         </span>
       </span>
     </Link>

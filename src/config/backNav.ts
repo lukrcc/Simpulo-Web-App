@@ -12,7 +12,6 @@ const OWN_BACK = ["/house/", "/h/", "/u/", "/profile", "/me", "/settings/profile
 
 /** Where the arrow leads when there's no page of ours to go back to (a freshly launched app): the sensible parent. */
 const PARENTS: [prefix: string, parent: string][] = [
-  ["/people", "/profile"],
   ["/saved", "/profile"],
   ["/settings", "/profile"],
   ["/invite/", "/your-houses"],

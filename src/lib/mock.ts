@@ -141,7 +141,7 @@ export interface User extends Attribution {
   /** `paused`: Settings › Privacy & safety › Your data › Pause account – profile and Houses invisible to others, nothing deleted (pausedAt: when) */
   /** `nearby`: Your people see when you're in the same city (lib/nearby.ts) – consent, off by default */
   /** `messages`: who can start a direct chat (lib/messagePermission.ts) – none: "Everyone after a request" */
-  privacy?: { showOnHousePages?: boolean; showAge?: boolean; hidePhotoUntilAccepted?: boolean; hostPageInSearch?: boolean; paused?: boolean; pausedAt?: string; nearby?: boolean; messages?: "crew" | "people" | "afterRequest"; /** Others see your full lists of people on your profile (Lived with, Friends) – default off: only shared acquaintances and a number */ showPeople?: boolean; /** "Show me on profiles": your face may appear on others' profiles (Lived with, Friends) – unset = yes */ showOnProfiles?: boolean; /** Show me on profiles, split (CLAUDE.md "Sichtbarkeit aller Profil-Angaben"): to people who know them as Lived with (default off) and as Friends (default on) */ onProfilesLived?: boolean; onProfilesFriends?: boolean; /** "Show where I am": city · country (default) · hidden – only to crew, Lived with, friends */ showWhere?: "city" | "country" | "hidden"; /** Hosts: "Show socials publicly" (default off) */ socialsPublic?: boolean };
+  privacy?: { showOnHousePages?: boolean; showAge?: boolean; hidePhotoUntilAccepted?: boolean; hostPageInSearch?: boolean; paused?: boolean; pausedAt?: string; nearby?: boolean; messages?: "crew" | "people" | "afterRequest"; /** Others see your full lists of people on your profile (Lived with, Friends) – default off: only shared acquaintances and a number */ showPeople?: boolean; /** "Show me on profiles": your face may appear on others' profiles (Lived with, Friends) – unset = yes */ showOnProfiles?: boolean; /** Show me on profiles, split (CLAUDE.md "Sichtbarkeit aller Profil-Angaben"): to people who know them as Lived with (default off) and as Friends (default on) */ onProfilesLived?: boolean; onProfilesFriends?: boolean; /** "Show where I am": city · country (default) · hidden – only to crew, Lived with, friends */ showWhere?: "city" | "country" | "hidden"; /** Hosts: "Show socials publicly" (default off) */ socialsPublic?: boolean; /** "Open to new crews" (CLAUDE.md "Your people: vier Kreise"): be suggested to people through your people (default on) and to people with the same plans (default off) */ openToNewCrews?: { through?: boolean; plans?: boolean }; /** Edit profile › Your Houses: Houses hidden from your profile's cover row (CLAUDE.md "Profil: gestapelte House-Cover") – they don't count either */ hiddenHouses?: string[] };
   /** Friends: connected by hand through an invite (CLAUDE.md "Profil als Netzwerk-Seite") – both ways, unlike Lived with (from shared Houses) */
   friendIds?: string[];
   deletedAt?: string;       // mock "Delete account"
@@ -272,6 +272,8 @@ export interface UserSettings {
   savedPeopleIds?: string[];
   /** "Don't invite me again": invites from these people don't reach me */
   noInvitesFrom?: string[];
+  /** "Not interested" on an invite from someone new, counted per sender – the second time hides them for good (noInvitesFrom) */
+  declinedInvitesFrom?: Record<string, number>;
   /** Chat background for every chat (config/chat-themes.ts; none: "house") – this person's only, on every device */
   chatTheme?: ChatThemeId;
   /** …and per chat ({ [threadId]: theme }), over the one for all */
@@ -376,7 +378,8 @@ export interface ArcArrival {
 }
 
 /** The platforms a profile can link to. */
-export type SocialPlatform = 'instagram' | 'tiktok' | 'youtube' | 'twitch' | 'kick' | 'x' | 'linkedin' | 'website';
+export type SocialPlatform = 'instagram' | 'tiktok' | 'youtube' | 'twitch' | 'kick' | 'x' | 'linkedin' | 'website'
+  | 'threads' | 'github' | 'behance' | 'dribbble' | 'vimeo' | 'substack' | 'soundcloud' | 'spotify' | 'polarsteps' | 'strava';
 
 /** One public link: the handle as typed (without "@") – or, for a website, the full https URL. */
 export interface SocialLink {
@@ -1261,7 +1264,7 @@ const coreUsers: Omit<User, 'isPro' | 'canChargeHostFee'>[] = [
 
 const coreStays: Stay[] = [
   {
-    id: 's1', hostFeePerPerson: 100, slug: 'fitness-house-canggu-feb', title: 'Fitness House Canggu', hostId: 'u1', vibe: 'fitness', language: 'en',
+    id: 's1', shortName: 'Fitness Canggu', hostFeePerPerson: 100, slug: 'fitness-house-canggu-feb', title: 'Fitness House Canggu', hostId: 'u1', vibe: 'fitness', language: 'en',
     city: 'Canggu', region: 'Bali, Indonesia', location: { city: 'Bali', country: 'Indonesia', area: 'Canggu' }, lat: -8.65, lng: 115.14, mapPreviewUrl: map('canggu'),
     startDate: '2027-02-12', endDate: '2027-02-26', spotsTotal: 5, spotsFilled: 5,
     pricePerPerson: 480, currency: 'EUR', accommodationStatus: 'locked',
@@ -1288,7 +1291,7 @@ const coreStays: Stay[] = [
     hostNote: 'Two spots left, filming starts Dec 3', acceptingRequests: true, status: 'published', featured: true, createdAt: '2026-10-15T11:00:00Z',
   },
   {
-    id: 's3', slug: 'founder-house-lisbon', title: 'Founder House Lisbon', hostId: 'u3', vibe: 'founder', language: 'en',
+    id: 's3', shortName: 'Founder Lisbon', slug: 'founder-house-lisbon', title: 'Founder House Lisbon', hostId: 'u3', vibe: 'founder', language: 'en',
     city: 'Lisbon', region: 'Portugal', location: { city: 'Lisbon', country: 'Portugal' }, lat: 38.72, lng: -9.14, mapPreviewUrl: map('lisbon'),
     startDate: '2027-01-08', endDate: '2027-02-07', spotsTotal: 5, spotsFilled: 1,
     budgetPerPerson: { min: 700, max: 950 }, currency: 'EUR', accommodationStatus: 'open',
@@ -1519,7 +1522,7 @@ const coreStays: Stay[] = [
     houseRules: ['Stream rooms are booked in the shared calendar', 'No background noise in the hallway while someone is live', 'Ask before putting anyone on stream'],
     interests: ['streaming', 'gaming', 'editing', 'food'],
     hostNote: 'Fiber + 2 stream rooms, I checked', acceptingRequests: true, status: 'published', featured: true, createdAt: '2026-10-21T08:00:00Z' },
-  { id: 's22', slug: 'irl-house-bangkok', title: 'IRL House Bangkok', hostId: 'u19', vibe: 'creator', language: 'en',
+  { id: 's22', shortName: 'IRL Bangkok', slug: 'irl-house-bangkok', title: 'IRL House Bangkok', hostId: 'u19', vibe: 'creator', language: 'en',
     city: 'Ekkamai', region: 'Bangkok, Thailand', location: { city: 'Bangkok', country: 'Thailand', area: 'Ekkamai' }, lat: 13.72, lng: 100.59, mapPreviewUrl: map('ekkamai'),
     startDate: '2026-12-06', endDate: '2026-12-20', spotsTotal: 4, spotsFilled: 4,
     pricePerPerson: 480, currency: 'EUR', accommodationStatus: 'locked',
@@ -1973,8 +1976,10 @@ const mockPrivacy = (user: User): User => {
   // Instagram handle from their name, so the photo card's capsules show on most profiles.
   const handle = user.name.split(" ")[0].toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
   const socials = user.socials?.length || n % 3 === 0 || !handle ? user.socials : [{ platform: "instagram" as const, value: `${handle}.${n}` }];
-  return { ...user, ...(socials && { socials }), privacy: { showAge: user.id !== "u1" && n % 3 !== 0, showOnProfiles: n % 4 !== 1, ...(user.id === "u4" && { showOnHousePages: false }) }, ...(friends.length > 0 && { friendIds: friends }) };
+  return { ...user, ...(socials && { socials }), privacy: { showAge: user.id !== "u1" && n % 3 !== 0, showOnProfiles: n % 4 !== 1, ...(user.id === "u4" && { showOnHousePages: false }), ...(MOCK_OPEN_PLANS.includes(user.id) && { openToNewCrews: { plans: true } }), ...(n % 5 === 0 && user.id !== "u1" && { showWhere: "city" as const }) }, ...(friends.length > 0 && { friendIds: friends }) };
 };
+/** ⚠ MOCK: people open to being suggested to others with the same plans (CLAUDE.md "Your people: vier Kreise" – default off). */
+const MOCK_OPEN_PLANS = ["u25", "u31", "u33", "u38"];
 /** ⚠ MOCK friends (both ways): people Lukas (u1) connected with through his invite link. */
 const MOCK_FRIENDS: [string, string][] = [
   ["u1", "u12"],

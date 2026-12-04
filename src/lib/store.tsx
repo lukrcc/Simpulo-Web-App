@@ -329,6 +329,7 @@ type StoreAction =
   | { type: "addPlace"; place: Place }
   | { type: "toggleSavedPerson"; userId: string }
   | { type: "stopInvitesFrom"; userId: string }
+  | { type: "countDeclinedInvite"; userId: string }
   | { type: "report"; report: Omit<Report, "reporterId"> }
   | { type: "decideReport"; reportId: string; outcome: ReportOutcome; at: string }
   | { type: "deleteAccount"; at: string }
@@ -605,6 +606,8 @@ interface StoreActions {
   toggleSavedPerson: (userId: string) => void;
   /** "Don't invite me again": no more invites from this person (an open one from them is declined). */
   stopInvitesFrom: (userId: string) => void;
+  /** "Not interested" on an invite (CLAUDE.md "Your people: vier Kreise"): the invite goes; from someone new the second time hides them for good. */
+  declineInvite: (stayId: string) => void;
   /** Mock: queued in `reports` for review. */
   /**
    * Report a person, a House, a message or an album photo (CLAUDE.md "Melden und Moderation"). The record keeps only what the admin may see:
@@ -841,7 +844,7 @@ function mockInbox(stays: Stay[], requests: JoinRequest[], users: User[], thread
     (i) => { const s = pick(locked, i + 1); return s ? { key: "locked", values: { title: s.title, price: s.pricePerPerson!, payBy: s.payByDate ?? s.startDate }, stayId: s.id } : null; },
     (i) => { const g = i < gone.length ? gone[i] : undefined; return g ? { key: g.key, values: { title: g.stay.title }, stayId: g.stay.id, href: "/your-houses?tab=past" } : null; },
     (i) => { const s = pick(hosted, i + 1); return s ? { key: "crewFull", values: { title: s.title }, stayId: s.id } : null; },
-    (i) => ({ key: (["systemVerify", "systemPhoto", "systemWelcome"] as const)[i % 3], values: {}, href: (["/settings", "/settings/profile", "/help"] as const)[i % 3] }),
+    (i) => ({ key: (["systemVerify", "systemPhoto", "systemWelcome"] as const)[i % 3], values: {}, href: (["/settings", "/profile?edit=1", "/help"] as const)[i % 3] }),
   ];
 
   return MOCK_DAYS.flatMap((days, i) => {
@@ -970,7 +973,7 @@ const GROWTH_KEY = "simpulo:growth";
  * The whole mock state, per data state, so a reload keeps requests, payments, messages (the login has its own key). Versioned: a new
  * MOCK_VERSION drops what an older build saved. Dev menu › "Reset mock data" clears it (resetMockData).
  */
-const MOCK_VERSION = 49;
+const MOCK_VERSION = 50;
 const MOCK_PREFIX = "simpulo:mock:";
 const mockKey = (phase: PlatformPhase) => `${MOCK_PREFIX}v${MOCK_VERSION}:${phase}`;
 /** Saved before the phases, under the data state's old name (launch → beta, full → live): moved over once. */
@@ -1695,6 +1698,26 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       };
     }
 
+    case "countDeclinedInvite": {
+      if (!me || action.userId === me) return state;
+      return {
+        ...state,
+        users: state.users.map((u) => {
+          if (u.id !== me) return u;
+          const settings = settingsOf(u);
+          const count = (settings.declinedInvitesFrom?.[action.userId] ?? 0) + 1;
+          const stopped = settings.noInvitesFrom ?? [];
+          return {
+            ...u,
+            settings: {
+              ...settings,
+              declinedInvitesFrom: { ...settings.declinedInvitesFrom, [action.userId]: count },
+              ...(count >= 2 && !stopped.includes(action.userId) && { noInvitesFrom: [...stopped, action.userId] }),
+            },
+          };
+        }),
+      };
+    }
     case "stopInvitesFrom": {
       if (!me || action.userId === me) return state;
       // Their open invites to me are declined – the spot opens up again.
@@ -3879,6 +3902,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
   const toggleSavedPerson = useCallback((userId: string) => dispatch({ type: "toggleSavedPerson", userId }), []);
   const stopInvitesFrom = useCallback((userId: string) => dispatch({ type: "stopInvitesFrom", userId }), []);
+  const declineInvite = useCallback(
+    (stayId: string) => {
+      const invite = state.joinRequests.find((r) => r.stayId === stayId && r.userId === state.currentUserId && r.status === "invited");
+      respondToInvite(stayId, false);
+      if (invite?.invitedBy) dispatch({ type: "countDeclinedInvite", userId: invite.invitedBy });
+    },
+    [state.joinRequests, state.currentUserId, respondToInvite],
+  );
   const report = useCallback(
     (target: Report["target"], reason: ReportReason, options?: { text?: string; block?: boolean; extra?: Pick<Report, "subjectId" | "stayId" | "memorySrc"> }) =>
       dispatch({ type: "report", report: { id: makeId("rep"), target, reason, text: options?.text?.trim() || undefined, createdAt: new Date().toISOString(), ...(options?.block && { blocked: true }), ...options?.extra } }),
@@ -4084,6 +4115,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addPlace,
       toggleSavedPerson,
       stopInvitesFrom,
+      declineInvite,
       report,
       deleteAccount,
       fireReminder,

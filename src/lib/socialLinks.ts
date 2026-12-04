@@ -3,7 +3,16 @@
 import type { SocialLink, SocialPlatform } from "./types";
 
 /** The platforms, in the order the "add a link" choice lists them. */
-export const SOCIAL_PLATFORMS: readonly SocialPlatform[] = ["instagram", "tiktok", "youtube", "twitch", "kick", "x", "linkedin", "website"];
+export const SOCIAL_PLATFORMS: readonly SocialPlatform[] = ["instagram", "tiktok", "youtube", "twitch", "kick", "x", "linkedin", "website", "threads", "github", "behance", "dribbble", "vimeo", "substack", "soundcloud", "spotify", "polarsteps", "strava"];
+
+/** "+ Add social" in groups (CLAUDE.md "Social-Links mit Original-Logos"); "website" is the custom link. */
+export const SOCIAL_GROUPS: readonly { key: "social" | "work" | "creative" | "travel" | "other"; platforms: readonly SocialPlatform[] }[] = [
+  { key: "social", platforms: ["instagram", "tiktok", "youtube", "x", "threads"] },
+  { key: "work", platforms: ["linkedin", "github"] },
+  { key: "creative", platforms: ["behance", "dribbble", "vimeo", "substack", "soundcloud", "spotify"] },
+  { key: "travel", platforms: ["polarsteps", "strava"] },
+  { key: "other", platforms: ["website"] },
+];
 
 /** At most this many links per profile. */
 export const MAX_SOCIAL_LINKS = 4;
@@ -17,6 +26,16 @@ const PROFILE_URL: Record<Exclude<SocialPlatform, "website">, (handle: string) =
   kick: (h) => `https://kick.com/${h}`,
   x: (h) => `https://x.com/${h}`,
   linkedin: (h) => `https://www.linkedin.com/in/${h}`,
+  threads: (h) => `https://www.threads.net/@${h}`,
+  github: (h) => `https://github.com/${h}`,
+  behance: (h) => `https://www.behance.net/${h}`,
+  dribbble: (h) => `https://dribbble.com/${h}`,
+  vimeo: (h) => `https://vimeo.com/${h}`,
+  substack: (h) => `https://substack.com/@${h}`,
+  soundcloud: (h) => `https://soundcloud.com/${h}`,
+  spotify: (h) => `https://open.spotify.com/user/${h}`,
+  polarsteps: (h) => `https://www.polarsteps.com/${h}`,
+  strava: (h) => `https://www.strava.com/athletes/${h}`,
 };
 
 /** Shown in front of the handle field ("instagram.com/") – the URL the handle completes. */
@@ -28,6 +47,16 @@ export const HANDLE_PREFIX: Record<Exclude<SocialPlatform, "website">, string> =
   kick: "kick.com/",
   x: "x.com/",
   linkedin: "linkedin.com/in/",
+  threads: "threads.net/@",
+  github: "github.com/",
+  behance: "behance.net/",
+  dribbble: "dribbble.com/",
+  vimeo: "vimeo.com/",
+  substack: "substack.com/@",
+  soundcloud: "soundcloud.com/",
+  spotify: "open.spotify.com/user/",
+  polarsteps: "polarsteps.com/",
+  strava: "strava.com/athletes/",
 };
 
 /** A pasted profile URL → its handle. */
@@ -39,6 +68,16 @@ const URL_HANDLE: Record<Exclude<SocialPlatform, "website">, RegExp> = {
   kick: /^(?:https?:\/\/)?(?:www\.)?kick\.com\/([^/?#]+)/i,
   x: /^(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\/@?([^/?#]+)/i,
   linkedin: /^(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\/in\/([^/?#]+)/i,
+  threads: /^(?:https?:\/\/)?(?:www\.)?threads\.(?:net|com)\/@?([^/?#]+)/i,
+  github: /^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/?#]+)/i,
+  behance: /^(?:https?:\/\/)?(?:www\.)?behance\.net\/([^/?#]+)/i,
+  dribbble: /^(?:https?:\/\/)?(?:www\.)?dribbble\.com\/([^/?#]+)/i,
+  vimeo: /^(?:https?:\/\/)?(?:www\.)?vimeo\.com\/([^/?#]+)/i,
+  substack: /^(?:https?:\/\/)?(?:([^./]+)\.substack\.com|(?:www\.)?substack\.com\/@?([^/?#]+))/i,
+  soundcloud: /^(?:https?:\/\/)?(?:www\.)?soundcloud\.com\/([^/?#]+)/i,
+  spotify: /^(?:https?:\/\/)?open\.spotify\.com\/(?:user|artist)\/([^/?#]+)/i,
+  polarsteps: /^(?:https?:\/\/)?(?:www\.)?polarsteps\.com\/([^/?#]+)/i,
+  strava: /^(?:https?:\/\/)?(?:www\.)?strava\.com\/athletes\/([^/?#]+)/i,
 };
 
 /** The link's URL – what profiles open in a new tab. */
@@ -63,7 +102,7 @@ export function normalizeSocialValue(platform: SocialPlatform, raw: string): str
   if (!value) return "";
   if (platform === "website") return /^https?:\/\//i.test(value) ? value : `https://${value}`;
   const match = URL_HANDLE[platform].exec(value);
-  return (match ? match[1] : value).replace(/^@/, "").replace(/\/+$/, "");
+  return (match ? (match[1] ?? match[2] ?? value) : value).replace(/^@/, "").replace(/\/+$/, "");
 }
 
 /** A website link must be a real http(s) URL with a domain (a dot in the host name). */

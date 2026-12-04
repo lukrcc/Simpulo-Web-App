@@ -94,5 +94,7 @@ export function Button({ variant = "primary", size = "md", icon = false, classNa
  * (fade 150ms, HeaderOpenIcon). No underline. Product and admin.
  */
 export const headerActionStyles = cn(
-  "group/open inline-flex h-(--header-pill-h) shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-nav font-medium text-(--open-house-text) no-underline [text-shadow:none] transition-colors duration-150 hover:bg-(--fill) focus-visible:bg-(--fill) focus-visible:outline-none [&_svg]:size-4 [&_svg]:shrink-0",
+  // A small capsule in the Settings capsule's style (CLAUDE.md "Open a House als kleine Capsule"): the floating glass, its soft shadow, fully
+  // round, 40px; icon + words in the text colour (no accent); hover scale 0.98 (.header-open-capsule, globals.css).
+  "header-open-capsule group/open inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-nav font-medium text-(--open-house-text) no-underline [text-shadow:none] transition-transform duration-150 ease-out hover:scale-[0.98] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) motion-reduce:transition-none motion-reduce:hover:scale-100 [&_svg]:size-4 [&_svg]:shrink-0",
 );

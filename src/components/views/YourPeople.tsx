@@ -1,11 +1,10 @@
 "use client";
 
-import { ChevronLeft, MessageCircle, Search } from "lucide-react";
+import { MessageCircle, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
-import { RequireLogin } from "@/components/auth/RequireLogin";
 import { useInForLine } from "@/components/InFor";
 import { Button } from "@/components/ui/ActionButton";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -23,6 +22,10 @@ import type { Stay, User } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 import { firstName } from "@/lib/utils";
 import { friendsOf } from "@/lib/yourPeople";
+import { PeopleInvites, SuggestionSections } from "@/components/people/Suggestions";
+import { suggestionsFor } from "@/lib/suggestions";
+import { inviteHref } from "@/components/create/model";
+import { withEntry } from "@/config/open-house-entries";
 
 /** One person in Your people: how you're connected and what's ahead for them. */
 interface Person {
@@ -38,16 +41,12 @@ interface Person {
  * right (name or House). Every person exactly once, no grouping by House: first the people with plans (a running "In for"), then the most
  * recently together, then the ones met in person. Compact cards, three a row from 1100px.
  */
-export function YourPeople() {
-  const t = useTranslations("people.page");
-  return (
-    <RequireLogin title={t("loginTitle")} description={t("loginDescription")}>
-      <PeopleContent />
-    </RequireLogin>
-  );
-}
-
-function PeopleContent() {
+/**
+ * The People page's content, on your own profile under the Spotlight (CLAUDE.md "Eigenes Profil als scrollbare Seite") – the same components
+ * in the same order: "Your people · {n}" with the search, the invites, the people's cards, the suggestions' rows. No page of its own (/people
+ * leads to /profile#spotlight).
+ */
+export function PeopleContent() {
   const t = useTranslations("people.page");
   const store = useStore();
   // The one clock (lib/useNow.ts – in dev with the Clock's time travel).
@@ -99,13 +98,9 @@ function PeopleContent() {
   };
 
   return (
-    <div data-your-people className="page-grid pb-16 pt-(--section-gap)">
-      <Link href="/profile" className="-ml-1.5 inline-flex min-h-11 items-center gap-0.5 text-body text-ink">
-        <ChevronLeft aria-hidden className="size-5" />
-        {t("backProfile")}
-      </Link>
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-h1 text-ink">{t("titleCount", { count: people.length })}</h1>
+    <section data-your-people aria-labelledby="your-people-title">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h2 id="your-people-title" className="text-row text-ink">{t("titleCount", { count: people.length })}</h2>
         {/* The search: a filled capsule field, no border – name or House name. */}
         <label className="relative w-full md:w-80">
           <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted" />
@@ -119,6 +114,8 @@ function PeopleContent() {
           />
         </label>
       </div>
+      {/* Invites from people beyond Your people (CLAUDE.md "Your people: vier Kreise", 6). */}
+      <PeopleInvites />
       {people.length === 0 ? (
         <div className="mt-10">
           <EmptyState
@@ -140,7 +137,9 @@ function PeopleContent() {
           ))}
         </ul>
       )}
-    </div>
+      {/* Circles 2–4 and the suggestions: rows by the strongest source, only with people in them. */}
+      {me && today && <SuggestionSections suggestions={suggestionsFor(store, me, today)} today={today} />}
+    </section>
   );
 }
 
@@ -151,6 +150,7 @@ function PeopleContent() {
  */
 function PersonCard({ person, today, onRemove }: { person: Person; today: string | null; onRemove: () => void }) {
   const t = useTranslations("people.page");
+  const tEntries = useTranslations("openEntries");
   const store = useStore();
   const router = useRouter();
   const line = useInForLine();
@@ -177,7 +177,7 @@ function PersonCard({ person, today, onRemove }: { person: Person; today: string
       </div>
       <div className="relative z-10 flex shrink-0 items-center gap-1">
         <div className="opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
-          <MoreMenu items={[{ label: t("remove"), onSelect: onRemove, danger: true }]} label={t("options", { name })} />
+          <MoreMenu items={[{ label: tEntries("planWith", { name }), onSelect: () => router.push(withEntry(inviteHref(user.id), "planWith")) }, { label: t("remove"), onSelect: onRemove, danger: true }]} label={t("options", { name })} />
         </div>
         <button type="button" onClick={message} aria-label={t("messageTo", { name })} className="grid size-10 place-items-center rounded-full bg-(--fill) text-ink transition-colors duration-150 hover:bg-ink/10">
           <MessageCircle aria-hidden className="size-[18px]" strokeWidth={1.75} />

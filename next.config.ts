@@ -59,8 +59,9 @@ const nextConfig: NextConfig = {
       { source: "/notifications", destination: "/your-houses", permanent: true },
       // The own profile, short: /me.
       { source: "/me", destination: "/profile", permanent: false },
-      // Edit profile moved into Settings.
-      { source: "/profile/edit", destination: "/settings/profile", permanent: true },
+      // Editing happens on the profile itself (CLAUDE.md "Profil final"): edit mode at /profile?edit=1; Your people is on the profile too.
+      { source: "/profile/edit", destination: "/profile?edit=1", permanent: true },
+      { source: "/people", destination: "/profile#spotlight", permanent: true },
       // Messages was "Chats · Updates": the updates are Your houses' Activity now.
       { source: "/messages", has: [{ type: "query", key: "tab", value: "updates" }], destination: "/your-houses", permanent: true },
       { source: "/houses", destination: "/your-houses", permanent: true },

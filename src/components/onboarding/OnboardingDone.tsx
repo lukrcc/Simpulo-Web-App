@@ -41,7 +41,7 @@ function DoneContent() {
       <p className="mt-3 max-w-[60ch] text-body-lg text-muted">
         {p.done < p.total ? t("progress", { done: p.done, total: p.total }) : t("complete")}{" "}
         {p.done < p.total && (
-          <Link href="/settings/profile" className="font-semibold text-ink underline underline-offset-4">
+          <Link href="/profile?edit=1" className="font-semibold text-ink underline underline-offset-4">
             {t("finish")}
           </Link>
         )}

@@ -2,7 +2,7 @@
 
 // Dev-only switches that aren't feature flags (Dev menu › Scenario / Data & look), kept in this browser (localStorage, try/catch). Outside
 // APP_MODE "dev" every reader gets the defaults – nothing here ever changes what users see.
-import { pageTone } from "@/config/theme";
+import { bottomBarStyle, pageTone } from "@/config/theme";
 import { useSyncExternalStore } from "react";
 import { APP_MODE } from "./appMode";
 
@@ -28,9 +28,11 @@ export interface DevSettings {
   pageTone: "a" | "b" | "c" | "d" | null;
   /** "View as" (lib/privacy.ts canSee): someone else's profile seen from this context; null = the real one */
   viewAs: "anonymous" | "signedIn" | "host" | "crew" | "friend" | null;
+  /** "Bottom bar": the bottom bars always dark or the earlier look; null = config/theme.ts bottomBarStyle */
+  bottomBar: "dark" | "auto" | null;
 }
 
-const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, pageTone: null, viewAs: null };
+const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, pageTone: null, viewAs: null, bottomBar: null };
 export const DEV_SETTINGS_KEY = "simpulo:dev";
 const DEV = APP_MODE === "dev";
 
@@ -69,6 +71,7 @@ export function setDevSetting<K extends keyof DevSettings>(key: K, value: DevSet
   }
   if (key === "installedApp") applyInstalledApp(value as boolean);
   if (key === "pageTone") document.documentElement.setAttribute("data-page-tone", (value as DevSettings["pageTone"]) ?? pageTone);
+  if (key === "bottomBar") document.documentElement.setAttribute("data-bottom-bar", (value as DevSettings["bottomBar"]) ?? bottomBarStyle);
   for (const listener of listeners) listener();
 }
 

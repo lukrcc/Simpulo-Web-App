@@ -2,6 +2,7 @@
 // or House opened, never while just looking around); 2 – payouts (asked once the first deposit reaches the host). One place to read it,
 // one gate that runs the interrupted action afterwards. The sheet is components/verification/VerifySheet.tsx (once, in AppShell).
 import { useStore, getCurrentUser } from "@/lib/store";
+import { hasMinimumProfile, openQuickIntro } from "@/lib/quickIntro";
 import type { User, Verification } from "@/lib/types";
 
 /** The user's verification – from `verified` when the field isn't set (older data). */
@@ -36,7 +37,10 @@ export function useRequireVerified() {
   const store = useStore();
   return (then: () => void, userId?: string) => {
     const user = userId ? store.users.find((u) => u.id === userId) : getCurrentUser(store);
-    if (!user || isVerified(user)) return then();
-    openVerify(then);
+    if (!user) return then();
+    const verify = () => (isVerified(user) ? then() : openVerify(then));
+    // First the minimum profile (CLAUDE.md "Profil final", 7: "Quick intro · 30 sec"), then the ID check, then the action.
+    if (!hasMinimumProfile(user)) return openQuickIntro(verify);
+    verify();
   };
 }

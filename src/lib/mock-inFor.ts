@@ -16,10 +16,19 @@ function lengthOf(stay: Stay): InForLength {
   return nights <= 5 ? "short" : nights <= 40 ? "month" : "long";
 }
 
+/** ⚠ MOCK (CLAUDE.md "Your people: vier Kreise"): Lukas and three people beyond his circle head to Lisbon in April 2027 – "Heading to Lisbon too". */
+const LISBON_APRIL = ["u1", "u25", "u31", "u33"];
+
 export function mockInFor(stays: readonly Stay[], users: readonly User[]): InFor[] {
   const open = stays.filter((s) => (s.status === "published" || s.status === "booked") && cityPlaceIdOf(s.city));
   if (open.length === 0) return [];
-  return users.flatMap((user, i) => {
+  const lisbon = cityPlaceIdOf("Lisbon");
+  const heading: InFor[] = lisbon
+    ? users
+        .filter((u) => LISBON_APRIL.includes(u.id))
+        .map((u) => ({ id: `in-${u.id}-lisbon`, userId: u.id, placeId: lisbon, monthFrom: "2027-04", monthTo: u.id === "u31" ? "2027-05" : "2027-04", length: "month" as const, categories: [], createdAt: SEEDED_AT }))
+    : [];
+  return [...heading, ...users.flatMap((user, i) => {
     if (user.id === "u1" || i % 2 === 1) return [];
     const picks = i % 5 === 0 ? [open[(i * 7) % open.length], open[(i * 11 + 3) % open.length]] : [open[(i * 7) % open.length]];
     return picks
@@ -37,5 +46,5 @@ export function mockInFor(stays: readonly Stay[], users: readonly User[]): InFor
           createdAt: SEEDED_AT,
         };
       });
-  });
+  })];
 }

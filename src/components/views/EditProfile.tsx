@@ -7,7 +7,7 @@ import { COMMUNITY_NEEDS, type CommunityNeed } from "@/config/depth";
 import { useDepthChoice } from "@/config/platform";
 import { CapsuleGroup } from "@/components/ui/CapsuleGroup";
 import { BackLink } from "@/components/ui/BackButton";
-import { ArrowUpRight, Check, ChevronDown, ChevronLeft, Eye, Plus, X } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, ChevronLeft, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -15,17 +15,13 @@ import { VerifyIdSheet } from "@/components/account/VerifyIdSheet";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { FormField } from "@/components/form/FormLayout";
 import { Container } from "@/components/layout/Container";
-import { RequestRow } from "@/components/stay/HouseManageParts";
 import { Button, buttonStyles } from "@/components/ui/ActionButton";
-import { Avatar } from "@/components/ui/Avatar";
 import { Combobox, type ComboOption } from "@/components/ui/Combobox";
 import { Input, Textarea, inputStyles } from "@/components/ui/Input";
 import { LanguageInput } from "@/components/ui/LanguageInput";
-import { listItemStyles } from "@/components/ui/listSelection";
 import { PhotoUploader } from "@/components/ui/PhotoUploader";
 import { Sheet } from "@/components/ui/Sheet";
 import { SOCIAL_ICONS } from "@/components/ui/socialIcons";
-import { ProfilePreviewBody } from "@/components/views/ProfileView";
 import { InForEditor, useInForLine } from "@/components/InFor";
 import { activeInForOf } from "@/lib/inFor";
 import { LIVING_EMOJI, LIVING_FIELDS, LIVING_OPTIONS, livingOf, livingToVibe } from "@/config/living";
@@ -37,8 +33,10 @@ import { COUNTRIES } from "@/lib/places";
 import { HANDLE_PREFIX, MAX_SOCIAL_LINKS, SOCIAL_PLATFORMS, isValidHandle, isValidWebsite, normalizeSocialValue, socialHandle } from "@/lib/socialLinks";
 import { getCurrentUser, useStore, type ProfilePatch } from "@/lib/store";
 import { Switch } from "@/components/ui/Switch";
+import { completedStaysOf } from "@/lib/metrics/profile";
+import { shortNameOf } from "@/lib/shortName";
 import { PRIVACY_DEFAULTS } from "@/config/privacy";
-import type { HouseVibe, JoinRequest, Living, SocialLink, SocialPlatform, User } from "@/lib/types";
+import type { HouseVibe, Living, SocialLink, SocialPlatform, User } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** The profile's stage shows 2–4 photos. */
@@ -49,9 +47,6 @@ const MAX_PHOTOS = 1;
 const BIO_MAX = 160;
 /** One line per photo, at the bottom of it on the profile. */
 export const CAPTION_MAX = 40;
-/** The preview renders the real profile at this width, then scales it to its column. */
-const PREVIEW_DESIGN_W = 1100;
-
 
 export function EditProfile() {
   const t = useTranslations("profile.edit");
@@ -64,8 +59,14 @@ export function EditProfile() {
 
 function EditProfileGate() {
   const me = getCurrentUser(useStore());
+  const setup = useSetupParam();
+  const router = useRouter();
+  // CLAUDE.md "Profil final": the profile is edited on the profile itself – this page stays only for the onboarding (?setup=1).
+  useEffect(() => {
+    if (!setup) router.replace("/profile?edit=1");
+  }, [setup, router]);
   // Keyed by user: switching the dev user starts a fresh form.
-  return me ? <EditProfileForm key={me.id} me={me} /> : null;
+  return me && setup ? <EditProfileForm key={me.id} me={me} /> : null;
 }
 
 interface FormState {
@@ -202,7 +203,6 @@ function EditProfileForm({ me, only, onDone }: { me: User; /** One section alone
   const tSettings = useTranslations("settings.ui");
   const store = useStore();
   const [form, setForm] = useState<FormState>(() => formOf(me));
-  const [previewOpen, setPreviewOpen] = useState(false);
   const today = useTodayIso();
   const setupParam = useSetupParam();
 
@@ -231,8 +231,6 @@ function EditProfileForm({ me, only, onDone }: { me: User; /** One section alone
   const statuses = Object.fromEntries(
     PROFILE_SECTIONS.map(({ key }) => [key, key === "inFor" ? (myInFor.length > 0 ? "complete" : "optional") : sectionStatus(key, draft, today)]),
   ) as Record<ProfileSectionKey, ProfileSectionStatus>;
-  const counted = PROFILE_SECTIONS.filter((s) => s.progress !== false);
-  const doneCount = counted.filter(({ key }) => statuses[key] === "complete").length;
   // Onboarding: asked for (?setup=1), or a new account (no photo yet). Its own order (config/onboarding.ts): name → photos → a sentence → vibe →
   // socials → "I'm in for"; each step skippable; at the end three Houses (/welcome/done).
   const [setup] = useState(() => setupParam || me.photos.length === 0);
@@ -325,6 +323,7 @@ function EditProfileForm({ me, only, onDone }: { me: User; /** One section alone
             <FormField label={t("languages")} optional group>
               <LanguageInput languages={form.languages} onChange={(languages) => update("languages", languages)} />
             </FormField>
+            <ProfileHousesSwitches />
           </>
         );
       case "links":
@@ -361,7 +360,6 @@ function EditProfileForm({ me, only, onDone }: { me: User; /** One section alone
           </div>
         </div>
       )}
-      <Progress done={doneCount} total={counted.length} />
       <ul className="overflow-hidden rounded-[20px] bg-(--surface)">
         {sections.map(({ key, icon: Icon }, i) => {
           const isOpen = open === key;
@@ -438,67 +436,19 @@ function EditProfileForm({ me, only, onDone }: { me: User; /** One section alone
           <h1 className="text-h1 text-ink">{t("title")}</h1>
           <div className="flex items-center gap-5">
             {statusLine}
-            {/* The profile as others see it (the same page in its preview, /profile?preview=1). */}
-            <Link href="/profile?preview=1" className="text-body font-semibold text-muted underline-offset-4 transition-colors hover:text-ink hover:underline">
-              {t("previewAsOthers")}
-            </Link>
             <Link href="/profile" className="inline-flex items-center gap-1 text-body font-semibold text-ink underline-offset-4 hover:underline">
               {t("viewProfile")}
               <ArrowUpRight aria-hidden className="size-4" />
             </Link>
           </div>
         </div>
-        <div className="lg:grid lg:grid-cols-[440px_minmax(0,1fr)] lg:items-start lg:gap-12">
-          <div className="min-w-0">{list}</div>
-          <aside className="hidden lg:sticky lg:top-24 lg:block">
-            <ProfilePreview user={draft} ageKnown={Boolean(isoOf(form.birth))} focus={open} />
-          </aside>
-        </div>
+        {/* The onboarding only: the list of steps, one column – no preview, no ring (CLAUDE.md "Profil final"). */}
+        <div className="max-w-[560px]">{list}</div>
       </div>
-      {/* Phones: the list alone; the preview behind a fixed button at the bottom. */}
-      <div className="fixed inset-x-(--page-margin) bottom-[calc(var(--bottom-clear)+1rem)] z-30 flex justify-center lg:hidden">
-        <Button variant="secondary" onClick={() => setPreviewOpen(true)} className="shadow-(--shadow-lift-soft)">
-          <Eye />
-          {t("previewButton")}
-        </Button>
-      </div>
-      <Sheet open={previewOpen} onClose={() => setPreviewOpen(false)} title={t("howOthersSeeYou")}>
-        <ProfilePreview user={draft} ageKnown={Boolean(isoOf(form.birth))} focus={open} />
-      </Sheet>
     </Container>
   );
 }
 
-/** "4 of 6 · Hosts see this first" with an orange ring (40px); all done: "Profile complete" with a check, no ring. */
-function Progress({ done, total }: { done: number; total: number }) {
-  const t = useTranslations("profile.edit");
-  if (done === total) {
-    return (
-      <p className="flex items-center gap-2 text-body font-semibold text-ink">
-        <span className="flex size-10 items-center justify-center rounded-full bg-ink/6">
-          <Check aria-hidden className="size-5" strokeWidth={2.5} />
-        </span>
-        {t("progressComplete")}
-      </p>
-    );
-  }
-  const r = 17;
-  const c = 2 * Math.PI * r;
-  return (
-    <p className="flex items-center gap-3 text-body text-ink">
-      <svg aria-hidden viewBox="0 0 40 40" className="size-10 shrink-0 -rotate-90">
-        <circle cx="20" cy="20" r={r} fill="none" className="stroke-ink/10" strokeWidth="4" />
-        <circle cx="20" cy="20" r={r} fill="none" strokeWidth="4" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - done / total)} className="stroke-accent transition-[stroke-dashoffset] duration-300 motion-reduce:transition-none" />
-      </svg>
-      <span>
-        <span className="font-semibold">{t("progressOf", { done, total })}</span>
-        <span className="text-muted"> · {t("progressHint")}</span>
-      </span>
-    </p>
-  );
-}
-
-/** A row's status on its right: a check (ink 40 %), an orange dot (required and missing), or "Optional". */
 function StatusMark({ status }: { status: ProfileSectionStatus }) {
   const t = useTranslations("profile.edit");
   if (status === "complete") return <Check aria-label={t("statusComplete")} className="size-4 shrink-0 text-ink/40" strokeWidth={2.5} />;
@@ -563,7 +513,7 @@ function BasicsSection({ form, update, today, errorText }: { form: FormState; up
 }
 
 /** "DD / MM / YYYY" as one field: digits only, the slashes come by themselves; a full, real date sets the parts, anything less clears them. */
-function BirthField({ value, onChange, invalid }: { value: DateParts; onChange: (value: DateParts) => void; invalid: boolean }) {
+export function BirthField({ value, onChange, invalid }: { value: DateParts; onChange: (value: DateParts) => void; invalid: boolean }) {
   const t = useTranslations("profile.edit");
   const pad = (n: string) => (n ? n.padStart(2, "0") : "");
   const [text, setText] = useState(() => (value.day && value.month && value.year ? `${pad(value.day)} / ${pad(value.month)} / ${value.year}` : ""));
@@ -687,108 +637,6 @@ function BioField({ value, onChange }: { value: string; onChange: (value: string
   );
 }
 
-/**
- * The live preview, sticky: "Profile | On a House" as a capsule segment (the chosen one an outline capsule). Profile renders the public
- * profile's own head and Vibe row (ProfilePreviewBody) at 1100px and scales it to the column – not clickable. On a House: how you show in a
- * crew and in a host's requests (the same components as there). The open section's part is ringed (2px orange) and scrolled into view.
- */
-function ProfilePreview({ user, ageKnown, focus }: { user: User; ageKnown: boolean; focus: ProfileSectionKey | null }) {
-  const t = useTranslations("profile.edit");
-  const [tab, setTab] = useState<"profile" | "house">("profile");
-  const boxRef = useRef<HTMLDivElement>(null);
-  const frameRef = useRef<HTMLDivElement>(null);
-  const innerRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.6);
-  const [height, setHeight] = useState(0);
-
-  // Scale the 1100px profile to the column; the frame takes its scaled height.
-  useLayoutEffect(() => {
-    const frame = frameRef.current;
-    const inner = innerRef.current;
-    if (!frame || !inner) return;
-    const measure = () => {
-      const s = frame.clientWidth / PREVIEW_DESIGN_W;
-      setScale(s);
-      setHeight(inner.offsetHeight * s);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(frame);
-    observer.observe(inner);
-    return () => observer.disconnect();
-  }, [tab]);
-
-  // The open section: its part ringed and brought into view inside the preview.
-  useEffect(() => {
-    const box = boxRef.current;
-    if (!box) return;
-    box.querySelectorAll<HTMLElement>("[data-preview-focus]").forEach((el) => {
-      el.removeAttribute("data-preview-focus");
-    });
-    if (!focus) return;
-    const part = box.querySelector<HTMLElement>(`[data-preview-part="${focus}"]`);
-    if (!part) return;
-    part.setAttribute("data-preview-focus", "");
-    const top = part.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 24;
-    box.scrollTo({ top: Math.max(0, top), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  }, [focus, tab, user]);
-
-  return (
-    <div>
-      <div role="tablist" aria-label={t("howOthersSeeYou")} className="mb-4 flex items-center gap-1">
-        {(["profile", "house"] as const).map((key) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={cn(listItemStyles(tab === key), "h-9 px-4 text-body", tab === key ? "font-semibold text-ink" : "text-ink/70")}>
-            {t(key === "profile" ? "previewProfile" : "previewHouse")}
-          </button>
-        ))}
-      </div>
-      <div ref={boxRef} className="profile-preview no-scrollbar max-h-[calc(100dvh-96px-120px)] overflow-y-auto overscroll-contain rounded-3xl">
-        {tab === "profile" ? (
-          <div ref={frameRef} inert className="relative w-full overflow-hidden" style={{ height }}>
-            <div ref={innerRef} data-preview-scaled className="absolute left-0 top-0 origin-top-left p-4" style={{ width: PREVIEW_DESIGN_W, transform: `scale(${scale})` }}>
-              <ProfilePreviewBody user={user} hideAge={!ageKnown} />
-            </div>
-          </div>
-        ) : (
-          <HousePreview user={user} />
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** "On a House": you in a crew (the face 72px and your first name, as THE CREW shows it) and your request as the host sees it (RequestRow). */
-function HousePreview({ user }: { user: User }) {
-  const t = useTranslations("profile.edit");
-  const store = useStore();
-  const [now] = useState(() => new Date().toISOString());
-  const house = store.stays.find((s) => s.status === "published" && s.hostId !== user.id);
-  const request: JoinRequest | null = house ? { id: "preview-request", stayId: house.id, userId: user.id, status: "pending", message: t("previewRequestMessage"), createdAt: now } as JoinRequest : null;
-  return (
-    <div inert className="flex flex-col gap-8 rounded-3xl bg-(--surface) p-6">
-      <section data-preview-part="photos">
-        <p className="mb-3 text-eyebrow uppercase text-ink/55">{t("previewInCrew")}</p>
-        <div className="flex w-[88px] flex-col items-center text-center">
-          <Avatar user={user} size="crew" />
-          <span data-preview-part="basics" className="mt-2.5 max-w-full truncate text-body font-semibold text-ink">{user.name.split(" ")[0]}</span>
-        </div>
-      </section>
-      {house && request && (
-        <section data-preview-part="about">
-          <p className="mb-3 text-eyebrow uppercase text-ink/55">{t("previewInRequests")}</p>
-          <ul>
-            <RequestRow request={request} applicant={user} stay={house} />
-          </ul>
-        </section>
-      )}
-    </div>
-  );
-}
-
-/**
- * Public links in the order they were added, at most MAX_SOCIAL_LINKS: each row the platform's mark, the start of its URL ("instagram.com/",
- * grey) and the handle – or a full URL for a website – and × to remove it. "+ Add link" offers the platforms not used yet.
- */
 function SocialLinksEditor({ links, onChange, showErrors }: { links: SocialLink[]; onChange: (links: SocialLink[]) => void; showErrors: boolean }) {
   const t = useTranslations("profile.edit");
   const tWebsite = useTranslations("common.ui.socialRow");
@@ -878,6 +726,33 @@ function ShowAgeRow() {
         <span className="block text-small text-muted">{t("showAgeText")}</span>
       </span>
       <Switch on={on} label={t("showAge")} onChange={(next) => store.updateCurrentUser({ privacy: { ...me.privacy, showAge: next } })} />
+    </div>
+  );
+}
+
+/** Each completed House with "Show on my profile" (default on) – hidden ones neither show nor count (CLAUDE.md "Profil: gestapelte House-Cover"). */
+function ProfileHousesSwitches() {
+  const t = useTranslations("settings.privacy");
+  const store = useStore();
+  const me = getCurrentUser(store);
+  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  if (!me) return null;
+  const houses = completedStaysOf(store, me.id, today).filter((s) => !s.isExample);
+  if (houses.length === 0) return null;
+  const hidden = me.privacy?.hiddenHouses ?? [];
+  const set = (id: string, show: boolean) => store.updateCurrentUser({ privacy: { ...me.privacy, hiddenHouses: show ? hidden.filter((x) => x !== id) : [...hidden, id] } });
+  return (
+    <div className="flex flex-col gap-2" data-profile-houses-switches>
+      <span className="text-body font-semibold text-ink">{t("housesOnProfile")}</span>
+      <span className="text-small text-muted">{t("housesOnProfileText")}</span>
+      <ul className="flex flex-col">
+        {houses.map((stay) => (
+          <li key={stay.id} className="flex min-h-12 items-center justify-between gap-4">
+            <span className="min-w-0 truncate text-body text-ink">{shortNameOf(stay)}</span>
+            <Switch on={!hidden.includes(stay.id)} label={`${t("showOnProfile")} · ${shortNameOf(stay)}`} onChange={(on) => set(stay.id, on)} />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -58,7 +58,7 @@ export const EMAIL_TEMPLATES = [
   { id: "newMessages", kind: "transactional", catalog: ["chatMessage"], offsetHours: MESSAGES_EVERY_HOURS, path: "/messages" },
   // ── Lifecycle ──
   { id: "welcome", kind: "lifecycle", catalog: ["welcome"], path: "/explore" },
-  { id: "finishProfile", kind: "lifecycle", offsetDays: 2, path: "/settings/profile" },
+  { id: "finishProfile", kind: "lifecycle", offsetDays: 2, path: "/profile?edit=1" },
   { id: "requestUnfinished", kind: "lifecycle", offsetHours: 24, path: "/explore" },
   { id: "stayEnding", kind: "lifecycle", offsetDays: -7, path: "/create" },
   { id: "keepGoing", kind: "lifecycle", offsetDays: -28, path: "/your-houses" },
@@ -67,7 +67,7 @@ export const EMAIL_TEMPLATES = [
   { id: "waitlistNoAccount", kind: "lifecycle", winback: true, offsetDays: 14, path: "/explore" },
   { id: "formerGuests", kind: "lifecycle", winback: true, offsetDays: 28, path: "/explore" },
   { id: "formerHosts", kind: "lifecycle", winback: true, offsetDays: 14, path: "/create" },
-  { id: "networkNews", kind: "lifecycle", winback: true, consent: "people", offsetDays: 7, path: "/people" },
+  { id: "networkNews", kind: "lifecycle", winback: true, consent: "people", offsetDays: 7, path: "/profile" },
   { id: "season", kind: "lifecycle", winback: true, offsetDays: -42, path: "/explore" },
   { id: "inactive90", kind: "lifecycle", winback: true, offsetDays: 90, path: "/explore" },
   // ── News ──

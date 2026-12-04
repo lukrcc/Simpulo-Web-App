@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { RequireLogin } from "@/components/auth/RequireLogin";
-import { HostPayoutsCard } from "@/components/payments/HostMoney";
+import { HostPayoutsCard, HostPayoutTotals } from "@/components/payments/HostMoney";
 import { PayoutSetupSheet } from "@/components/payouts/PayoutSetup";
 import { CARD } from "@/components/profile/ProfileCards";
 import { HostDuties } from "@/components/settings/HostDuties";
@@ -223,7 +223,7 @@ function MoneyContent() {
       )}
 
       {host && earnings.rows.length > 0 && (
-        <Section id="payouts" title={t("sections.payouts")}>
+        <Section id="payouts" title={t("sections.payouts")} aside={<HostPayoutTotals hostId={me.id} />}>
           <div className={CARD}>
             <PayoutsTable earnings={earnings} pro={pro} />
           </div>
@@ -232,14 +232,15 @@ function MoneyContent() {
       )}
 
       <Section id="accounts" title={t("sections.accounts")}>
-        <div className="grid gap-(--card-gap) md:grid-cols-2">
+        {/* Two compact groups of rows side by side, no card (CLAUDE.md "/money ohne Doppelungen") – the payouts themselves only in "Payouts". */}
+        <div className="grid gap-x-16 gap-y-8 md:grid-cols-2">
           <PayingWith />
           {host ? (
-            <HostPayoutsCard hostId={me.id} />
+            <HostPayoutsCard hostId={me.id} compact />
           ) : (
-            <div className={cn(CARD, "flex flex-col gap-2")}>
+            <div className="flex flex-col">
               <span className="text-small text-muted">{t("accounts.payoutsTo")}</span>
-              <span className="text-body text-muted">{t("accounts.hostsOnly")}</span>
+              <span className="flex min-h-12 items-center text-body text-muted">{t("accounts.hostsOnly")}</span>
             </div>
           )}
         </div>
@@ -255,12 +256,15 @@ function MoneyContent() {
 }
 
 /** A section: the heading like "Going", 16px below it the content. */
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function Section({ id, title, children, aside }: { id: string; title: string; children: ReactNode; /** Right of the heading, on its line (Payouts: the totals) */ aside?: ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24">
-      <h2 id={`${id}-title`} className="text-row text-ink">
-        {title}
-      </h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2 id={`${id}-title`} className="text-row text-ink">
+          {title}
+        </h2>
+        {aside}
+      </div>
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -286,18 +290,18 @@ function PayingWith() {
   const t = useTranslations("moneyPage.accounts");
   const showToast = useToast();
   return (
-    <div className={cn(CARD, "flex flex-col gap-3")}>
+    <div className="flex min-w-0 flex-col">
       <span className="text-small text-muted">{t("payingWith")}</span>
-      <p className="flex items-center gap-2.5 text-body text-ink">
+      <p className="flex min-h-12 items-center gap-2.5 text-body text-ink">
         <CreditCard aria-hidden className="size-4 text-muted" />
         {t("card", { brand: "Visa", last4: "4242" })}
         <span className="text-small text-muted">· {t("default")}</span>
       </p>
-      <p className="flex items-center gap-2.5 text-body text-ink">
+      <p className="flex min-h-12 items-center gap-2.5 border-t border-ink/6 text-body text-ink">
         <Wallet aria-hidden className="size-4 text-muted" />
         {t("applePay")}
       </p>
-      <button type="button" onClick={() => showToast(t("addSoon"))} className="flex w-fit items-center gap-2 text-body font-semibold text-ink underline-offset-4 hover:underline">
+      <button type="button" onClick={() => showToast(t("addSoon"))} className="flex min-h-12 w-full items-center gap-2 border-t border-ink/6 text-body font-semibold text-ink underline-offset-4 hover:underline">
         <Plus aria-hidden className="size-4" />
         {t("add")}
       </button>

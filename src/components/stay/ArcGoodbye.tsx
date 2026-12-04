@@ -343,7 +343,7 @@ export function ChosenPanel({ stay }: { stay: Stay }) {
       </div>
       <p className="text-body-lg font-semibold text-ink">{t("chosenTitle", { names: names(mutual) })}</p>
       <p className="text-body text-muted">{t("chosenText")}</p>
-      <Link href="/people" className="text-body font-semibold text-ink underline-offset-4 hover:underline">
+      <Link href="/profile" className="text-body font-semibold text-ink underline-offset-4 hover:underline">
         {t("chosenPeople")} →
       </Link>
     </div>
@@ -356,7 +356,7 @@ export function ChosenLink() {
   return (
     <p className="text-body text-muted">
       {t("chosenText")}{" "}
-      <Link href="/people" className="font-semibold text-ink underline-offset-4 hover:underline">
+      <Link href="/profile" className="font-semibold text-ink underline-offset-4 hover:underline">
         {t("chosenPeople")} →
       </Link>
     </p>

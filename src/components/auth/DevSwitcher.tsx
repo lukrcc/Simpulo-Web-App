@@ -12,6 +12,7 @@ import { useTranslations } from "next-intl";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button } from "@/components/ui/ActionButton";
+import { bottomBarStyle } from "@/config/theme";
 import { HOUSE_ROLE_OVERRIDES, setDevSetting, useDevSetting } from "@/lib/devSettings";
 import { useFormat } from "@/i18n/format";
 import { setFeatureFlag, setHostTypeSim, setPayoutsSim, useFeatureFlag, useHostTypeSim, usePayoutsSim, type HostTypeSim, type PayoutsSim } from "@/lib/featureFlags";
@@ -82,6 +83,7 @@ function DevSwitcherInner() {
   const installedApp = useDevSetting("installedApp");
   const simOffline = useDevSetting("simOffline");
   const pageToneSim = useDevSetting("pageTone");
+  const bottomBarSim = useDevSetting("bottomBar");
   const consentBump = useDevSetting("consentBump");
   const adminRole = useDevSetting("adminRole");
   const phase = usePlatformPhase();
@@ -251,6 +253,9 @@ function DevSwitcherInner() {
                   </a>
                 </DevRow>
                 {/* The light page ground (config/theme.ts): a · b · c · d to compare; Auto = the configured one. */}
+                <DevRow label={t("bottomBar")}>
+                  <CapsuleGroup size="sm" label={t("bottomBar")} value={bottomBarSim ?? bottomBarStyle} onChange={(value) => setDevSetting("bottomBar", value)} options={(["dark", "auto"] as const).map((value) => ({ value, content: t(value === "dark" ? "bottomBarDark" : "bottomBarAuto") }))} />
+                </DevRow>
                 <DevRow label={t("pageTone")}>
                   <CapsuleGroup size="sm" label={t("pageTone")} value={pageToneSim ?? "auto"} onChange={(value) => setDevSetting("pageTone", value === "auto" ? null : value)} options={(["auto", "a", "b", "c", "d"] as const).map((value) => ({ value, content: value === "auto" ? t("pageToneAuto") : value }))} />
                 </DevRow>

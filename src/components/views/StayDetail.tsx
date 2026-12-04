@@ -33,6 +33,7 @@ import { hasOffer, waitlistOpen, waitlistPosition, waitlistReason } from "@/lib/
 import { AuthOptions } from "@/components/auth/AuthSheet";
 import { CodeAgreement, codeNeeded, useCodeGate, useCodeTitle } from "@/components/consent/Agreements";
 import { isVerified, openVerify, useRequireVerified } from "@/lib/verification";
+import type { RequestPanelSend } from "@/components/stay/RequestPanel";
 import { useConsentVersions } from "@/lib/consent";
 import { FormField, formInput, formTextarea } from "@/components/form/FormLayout";
 import { PreviewBanner, PreviewProvider } from "@/components/PreviewMode";
@@ -456,6 +457,26 @@ function StayDetailContent({ stay }: { stay: Stay }) {
     />
   );
   const cta = ctaFor(true);
+  // The header's booking capsule (CLAUDE.md "Buchen in der Kopfleisten-Mitte"): the plain "Request to join" opens the panel under it – the
+  // sign-in, the quick intro and the ID check first (useRequireVerified), like the sheet before. Every other state keeps its own action.
+  const panelRequest = !previewing && canJoin && requestsOpen && !example && !invite && !phaseAction && !(audience === "blocked" || blockedByHost) && !(verifiedOnly && !isVerified(me));
+  const openRequestPanel = (open: () => void) => {
+    store.track("join_started", { houseId: stay.id });
+    requireAuth((userId) => {
+      if (userId === stay.hostId) return showToast(t("ownHouse"));
+      requireVerified(open, userId);
+    }, { reason: "join", hostName: hostFirstName });
+  };
+  const sendPanelRequest: RequestPanelSend = ({ message, friends }, done) => {
+    const userId = store.currentUserId;
+    if (!userId) return;
+    // The guidelines before the first request (CLAUDE.md "Zustimmungen").
+    codeGate.gate(userId, () => {
+      store.requestToJoin(stay.id, message, { withFriend: friends.length > 0 });
+      markRequestStarted(null);
+      done();
+    });
+  };
   // Waiting (CLAUDE.md "Klare Ziele für alle House-Karten"): Your houses' Waiting cards open this page at its top – the dark strip says where
   // things stand, the button beside it is the one that fits (the request's "Request sent", an invite's Accept · Decline).
   const waitingNotice =
@@ -637,7 +658,10 @@ function StayDetailContent({ stay }: { stay: Stay }) {
       secondary={heroSecondary}
       actions={heroActions}
       note={heroNote}
-      notice={heroNotice}
+      notice={heroNotice === overlapNotice ? undefined : heroNotice}
+      conflict={heroNotice === overlapNotice ? overlapNotice : undefined}
+      onOpenRequest={panelRequest ? openRequestPanel : undefined}
+      onSendRequest={panelRequest ? sendPanelRequest : undefined}
       showSteps={heroShowSteps}
       onRequestWithFriend={!isHost && canJoin && !myRequest && requestsOpen && !example ? startRequestWithFriend : undefined}
       left={

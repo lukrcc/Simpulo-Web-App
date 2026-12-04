@@ -34,6 +34,12 @@ export function completedStaysOf(data: StoreData, userId: string, today: string)
   return data.stays.filter((s) => isCompleted(s, today) && isCrewMember(data, s, userId)).toSorted((a, b) => b.endDate.localeCompare(a.endDate));
 }
 
+/** The Houses on someone's profile (CLAUDE.md "Profil: gestapelte House-Cover"): completed, newest first, without the ones they hid. */
+export function profileHousesOf(data: StoreData, user: Pick<User, "id" | "privacy">, today: string): Stay[] {
+  const hidden = new Set(user.privacy?.hiddenHouses ?? []);
+  return completedStaysOf(data, user.id, today).filter((s) => !s.isExample && !hidden.has(s.id));
+}
+
 export function profileMetrics(data: StoreData, user: User, today: string): ProfileMetrics {
   const completed = data.stays.filter((s) => isCompleted(s, today) && isCrewMember(data, s, user.id));
   const people = new Set(completed.flatMap((s) => getCrew(data, s).map((u) => u.id)).filter((id) => id !== user.id));

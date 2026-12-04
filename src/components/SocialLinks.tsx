@@ -43,8 +43,14 @@ export function SocialLinks({
   nested = false,
   max = MAX_SOCIAL_LINKS,
   large = false,
+  dense = false,
+  skip = 0,
   className,
 }: {
+  /** 40px – capsules and circles on one line (the profile's head, CLAUDE.md "Profile ohne vertikales Scrollen") */
+  dense?: boolean;
+  /** Leave out the first links (the profile: 3 capsules, the rest as circles) */
+  skip?: number;
   /** `full` at 44px with body text and a "+n" capsule for the rest (the profile's head – CLAUDE.md "Profile-Kopf: ruhiges Raster") */
   large?: boolean;
   user: Pick<User, "socials">;
@@ -57,7 +63,7 @@ export function SocialLinks({
   className?: string;
 }) {
   const t = useTranslations("common.ui.socialRow");
-  const links = (user.socials ?? []).slice(0, Math.min(max, MAX_SOCIAL_LINKS));
+  const links = (user.socials ?? []).slice(0, Math.min(max, MAX_SOCIAL_LINKS)).slice(skip);
   if (links.length === 0) return null;
   const label = (link: SocialLink) => `${SOCIAL_ICONS[link.platform].brand ?? t("website")} · ${socialHandle(link)}`;
 
@@ -96,11 +102,11 @@ export function SocialLinks({
             cn("press flex shrink-0 overflow-hidden transition-transform duration-150 hover:-translate-y-px", small ? "size-8 rounded-[9px]" : "size-11 rounded-[12px]")
           : circles
           ? // The profile's stage: well clickable – each mark in its own colour in a 44px circle (plate, 1px ink 8 %), the handle as tooltip.
-            "press flex size-11 shrink-0 items-center justify-center rounded-full border border-ink/8 bg-plate transition-colors duration-150 hover:border-ink/20"
+            cn("press flex shrink-0 items-center justify-center rounded-full border border-ink/8 bg-plate transition-colors duration-150 hover:border-ink/20", dense ? "size-10" : "size-11")
           : marks
           ? "press flex size-6 shrink-0 items-center justify-center rounded-md transition-opacity duration-150 hover:opacity-75"
           : full
-          ? cn("press inline-flex max-w-full items-center gap-2 rounded-full transition-colors duration-150", large ? "h-11 px-4" : "h-9 px-3.5", FULL[tone])
+          ? cn("press inline-flex max-w-full shrink-0 items-center gap-2 rounded-full transition-colors duration-150", large ? "h-11 px-4" : dense ? "h-10 px-4" : "h-9 px-3.5", FULL[tone])
           : cn("press flex size-8 shrink-0 items-center justify-center rounded-full transition-colors duration-150", ICONS[tone === "image" ? "dark" : tone]);
         const body = (
           <>

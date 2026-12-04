@@ -18,6 +18,8 @@ export interface PageAction {
   icon: LucideIcon;
   href?: string;
   onSelect?: () => void;
+  /** A short note beside the label for a moment ("Saved ✓" beside "Done") */
+  note?: string;
 }
 
 export function PageActionCapsule({ actions, label, path, edge = "page" }: { actions: readonly PageAction[]; /** For screen readers: the group's name */ label: string; /** Only on this page: Next keeps a left page mounted (hidden) – its portal would stay */ path: string; /** "window": right-aligned at the window's edge, as far from it as the dev button from the left (16px, left-4) – the profile. "page": the page grid's right edge. */ edge?: "page" | "window" }) {
@@ -57,7 +59,7 @@ export function PageActionCapsule({ actions, label, path, edge = "page" }: { act
         shown ? "translate-x-0 opacity-100" : "translate-x-3 opacity-0",
       )}
     >
-      {actions.map(({ label: name, icon: Icon, href, onSelect }) =>
+      {actions.map(({ label: name, icon: Icon, href, onSelect, note }) =>
         href ? (
           <Link key={name} href={href} className={item}>
             <Icon aria-hidden className="size-[18px]" strokeWidth={1.75} />
@@ -67,6 +69,11 @@ export function PageActionCapsule({ actions, label, path, edge = "page" }: { act
           <button key={name} type="button" onClick={onSelect} className={item}>
             <Icon aria-hidden className="size-[18px]" strokeWidth={1.75} />
             <span className="bar-label">{name}</span>
+            {note && (
+              <span aria-live="polite" className="bar-label text-muted" data-action-note>
+                {note}
+              </span>
+            )}
           </button>
         ),
       )}

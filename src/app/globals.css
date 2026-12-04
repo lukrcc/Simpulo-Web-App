@@ -580,10 +580,7 @@
     border-bottom-color: transparent;
     box-shadow: none;
   }
-  /* Only on the profile: no logo on the left (it stands on the capsule's arc); "Open a House" stays. */
-  html:has([data-profile-page]) header [data-header-left] {
-    visibility: hidden;
-  }
+
   header.glass-bar.glass-bar {
     transition: background-color 200ms ease-out;
   }
@@ -591,19 +588,19 @@
   :root:not([data-theme="dark"]) header.glass-bar.glass-bar {
     border-bottom-color: transparent;
   }
-  /* Messages (CLAUDE.md "Messages – harte Kante oben"): the header opaque in the chat's ground (with the theme's tone), a hard edge – no line,
-     no blur, no fade under it. Only once the messages are scrolled (data-scrolled on the chat) a very soft shadow under it, 150ms. */
-  html:has([data-messenger][data-app-pane="desktop"]) header.glass-bar.glass-bar {
-    --messages-ground: var(--page-ground);
-    background: var(--messages-ground);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    border-bottom-color: transparent;
-    box-shadow: none;
-    transition: background-color 200ms ease-out, box-shadow 150ms ease-out;
-  }
-  html:has([data-messenger][data-app-pane="desktop"] [data-scrolled]) header.glass-bar.glass-bar {
-    box-shadow: var(--messages-head-shadow);
+  /* Messages has no header of its own (CLAUDE.md "Messages als Seitenleiste + Chat"): the bar is the same as on every page. */
+}
+/* "Open a House" in the header (CLAUDE.md "Open a House als kleine Capsule"): exactly the Settings capsule's glass – the floating glass, its
+   shadow, fully round; without backdrop-filter the solid surface. */
+.header-open-capsule {
+  background: var(--glass-float-bg);
+  -webkit-backdrop-filter: var(--glass-float-filter);
+  backdrop-filter: var(--glass-float-filter);
+  box-shadow: var(--glass-float-shadow);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .header-open-capsule {
+    background: var(--glass-float-solid);
   }
 }
 :root {
@@ -1628,7 +1625,8 @@ html[data-dialog-open] :is([data-tab-bar], [data-page-actions]) {
 /* Your houses' rows (CLAUDE.md "Your houses – Reihen vereinheitlicht"): the first card on the page grid's own edge (--page-gutter, at most 1600
    wide), --card-gap between cards, each a quarter of the grid (tablet 2.4 visible, phone 85 %); no card motion; the arrows only on hover. */
 [data-yh-rows] .shelf-frame,
-[data-people-row] .shelf-frame /* the profile's people (CLAUDE.md "Profile neu angeordnet") */ {
+[data-people-row] .shelf-frame /* the profile's people (CLAUDE.md "Profile neu angeordnet") */,
+[data-suggestions] .shelf-frame /* Your people's suggestion rows (CLAUDE.md "Your people: vier Kreise") */ {
   --row-gutter: max(var(--page-gutter), calc((100vw - var(--scrollbar-w, 0px) - 1600px) / 2));
   --yh-w: min(100vw - var(--scrollbar-w, 0px) - 2 * var(--page-gutter), 1600px);
 }
@@ -3038,18 +3036,44 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   padding-right: 16px;
   border-radius: 16px;
 }
+/* The sidebar (CLAUDE.md "Messages als Seitenleiste + Chat"): the open chat a subtle background, hover half of it. */
 [data-messenger] .chat-row:hover {
-  background-color: color-mix(in oklab, var(--chat-row-on) 50%, transparent);
+  background-color: color-mix(in oklab, var(--text) 3%, transparent);
 }
 [data-messenger] .chat-row[aria-current="page"] {
-  background-color: var(--chat-row-on);
+  background-color: color-mix(in oklab, var(--text) 12%, transparent);
 }
 
 /* Messages from 744px (CLAUDE.md "Messages breiter und ruhiger"): the messages over the full width between the page's edges – the others' at the
    left edge, yours at the right; time and system lines centred. */
+/* CLAUDE.md "Messages Desktop korrigiert": no max width – the others' messages 24px from the chat area's left edge, yours 24px from its right
+   (bubbles at most 60 %), following the sidebar when it folds. */
 [data-messenger] [data-message-list-inner] {
   max-width: none;
-  padding-inline: var(--page-margin);
+  padding-inline: 24px;
+}
+
+/* Messages as an app (CLAUDE.md "Messages Desktop als App-Layout"), from 744px: no page header – list and chat reach the window's top; the
+   tab bar centres over the chat area (between the list and the info column), on the composer's axis. */
+@media (min-width: 744px) {
+  /* Also a profile (CLAUDE.md "Profil ohne Header"): html[data-app-layout="profile"]. */
+  html[data-app-layout] {
+    --header-h: 0px;
+    --header-total: var(--band-h);
+  }
+  html[data-app-layout] header[data-site-header] {
+    display: none;
+  }
+  /* The list hidden: the chat's head makes room for the toggle at its left. */
+  [data-sidebar-closed] [data-chat-head] {
+    padding-left: 56px;
+  }
+}
+/* A card jumped to from "Pinned": a soft glow for a moment. */
+[data-messenger] [id^="msg-"][data-flash] {
+  border-radius: 24px;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--text) 18%, transparent);
+  transition: box-shadow 300ms ease-out;
 }
 
 /* The page grid's wrapper (CLAUDE.md "Seitenraster"): the content between the page's edges (--page-gutter), at most 1600px wide. */
@@ -3097,4 +3121,33 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 }
 @media (prefers-reduced-motion: reduce) {
   .confetti { display: none; }
+}
+
+/* The bottom bars always dark (CLAUDE.md "Tab-Bar und untere Capsules immer dunkel", a test): from 744px the tab bar, the page action capsule
+   (Settings · Requests · Manage) and the House's booking bar wear dark glass in both modes – tokens --bottom-bar-* (tokens.css); the switch
+   html[data-bottom-bar] (config/theme.ts bottomBarStyle, Dev-Menü "Bottom bar"; "auto" = the earlier look). Phones keep their graphite bar. */
+@media (min-width: 46.5rem) {
+  html:not([data-bottom-bar="auto"]) :is([data-tab-bar], [data-page-actions], [data-house-action-bar]) {
+    --bar-text: var(--bottom-bar-text);
+    --bar-muted: var(--bottom-bar-muted);
+    --text: var(--bottom-bar-text);
+    --text-muted: var(--bottom-bar-muted);
+    --header-fg: var(--bottom-bar-text);
+    --line: var(--bottom-bar-edge);
+    --badge-bg: var(--bottom-bar-badge-bg);
+    --badge-fg: var(--bottom-bar-badge-fg);
+    background: var(--bottom-bar-bg) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+    backdrop-filter: blur(20px) saturate(160%) !important;
+    border: 1px solid var(--bottom-bar-edge) !important;
+    box-shadow: var(--bottom-bar-shadow) !important;
+    text-shadow: none !important;
+  }
+  /* The page you're on: white with a soft light pill. */
+  html:not([data-bottom-bar="auto"]) :is([data-tab-bar], [data-page-actions]) [aria-current="page"] {
+    background-color: var(--bottom-bar-pill);
+  }
+  html:not([data-bottom-bar="auto"]) :is([data-tab-bar], [data-page-actions]) :is(a, button):hover {
+    color: var(--bottom-bar-text);
+  }
 }

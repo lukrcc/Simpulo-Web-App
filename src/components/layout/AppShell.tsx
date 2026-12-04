@@ -1,5 +1,6 @@
 import { MoveInHost } from "@/components/checkout/MoveInHost";
 import { VerifySheet } from "@/components/verification/VerifySheet";
+import { QuickIntroSheet } from "@/components/profile/QuickIntroSheet";
 import { HelpFeedbackSheet } from "@/components/help/HelpFeedback";
 import { InviteFriendsSheet } from "@/components/people/InviteFriendsSheet";
 import { WaitlistSheet } from "@/components/platform/WaitlistSheet";
@@ -37,6 +38,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Suspense>
       {/* "Verified" step 1 – the ID check, opened by the first request, move-in or House opened (CLAUDE.md "Verifizierung in zwei Stufen"). */}
       <VerifySheet />
+      <QuickIntroSheet />
       <WaitlistSheet />
       <OfflineBanner />
       <GetAppDialog />

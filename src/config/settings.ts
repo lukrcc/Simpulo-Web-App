@@ -20,7 +20,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: "notifications", title: "nav.notifications", icon: "bell", href: "/settings/notifications", group: 2 },
   { id: "privacy", title: "nav.privacy", icon: "shield", href: "/settings/privacy", group: 2 },
   { id: "language", title: "nav.language", icon: "languages", href: "/settings/language", value: "general.english", group: 2 },
-  { id: "payments", title: "nav.payments", icon: "card", href: "/money", group: 3 },
+  { id: "payments", title: "nav.payments", icon: "card", href: "/money#accounts", group: 3 },
   // "Verified" in two steps (CLAUDE.md "Verifizierung in zwei Stufen"): the level, the date, the bank account.
   { id: "verification", title: "nav.verification", icon: "badge", href: "/settings/verification", group: 3 },
   { id: "general", title: "nav.general", icon: "settings", href: "/settings/general", group: 3 },

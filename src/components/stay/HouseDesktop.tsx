@@ -4,35 +4,27 @@
 // --page-gutter – columns 1–3 the content, column 4 the sticky join card. On top the photo card (the Explore card with the host in its notch,
 // the gallery with "1 / 3" and the heart) and the head beside it; then three cards Host · Crew · The place; then the text in two columns
 // (1–2 / 3). The dark strip over the full width is gone – price and actions live in the join card. Phones and tablets keep HouseHero.
-import { ArrowRight, ArrowUpRight, Heart, Languages, MapPin, Share } from "lucide-react";
-import { createPortal } from "react-dom";
-import { useRequireAuth } from "@/components/auth/AuthProvider";
-import { usePreviewGuard } from "@/components/PreviewMode";
-import { usePageSlot } from "@/lib/headerSlot";
+import { ArrowUpRight, Languages, MapPin, Share, TriangleAlert } from "lucide-react";
+import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
-import { CrewRow } from "@/components/CrewRow";
 import { HouseCard, AreaPhotoLabel } from "@/components/HouseCard";
 import { Img } from "@/components/ui/Img";
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { buttonStyles } from "@/components/ui/ActionButton";
 import { useLinkPreview } from "@/lib/useLinkPreview";
 import { HouseActionBar } from "./HouseActionBar";
+import type { RequestPanelSend } from "./RequestPanel";
 import { placeImageOf } from "@/config/place-images";
 import { USES_MOCK_DATA } from "@/lib/appMode";
 import { listingDomain } from "@/lib/housePhotos";
 import { useCrewFaceOf } from "@/components/ui/useCrewFaces";
-import { VerifiedBadge } from "@/components/ui/VerifiedBadge";
-import { isVerified } from "@/lib/verification";
 import { useFormat } from "@/i18n/format";
-import { houseTypeOf, includedOfferOf, lifestyleOf, livingOf, optionalExtrasOf, tagsOf } from "@/lib/houseModel";
+import { houseTypeOf, includedOfferOf, lifestyleOf, livingOf, optionalExtrasOf } from "@/lib/houseModel";
 import { librarySuggestions, useImageLibrary } from "@/lib/imageLibrary";
-import { crewInOf, getCurrentUser, useStore } from "@/lib/store";
+import { crewInOf, useStore } from "@/lib/store";
 import type { Stay, User } from "@/lib/types";
 import { cn, firstName, openSpots, stayNights } from "@/lib/utils";
-
-/** The card building block: white (dark: the raised surface), the card radius, no line, no shadow. */
-const CARD = "rounded-(--card-radius) bg-(--surface) p-6";
 
 /**
  * The standard card height (CLAUDE.md "House-Seite Desktop in 4 Bereichen"): a House card of Explore and Your houses – one column of the
@@ -57,6 +49,11 @@ interface HouseDesktopProps {
   /** Lines under the actions (the waitlist, a reserved spot, the women-only notice …) */
   note?: ReactNode;
   notice?: ReactNode;
+  /** The header's booking capsule (CLAUDE.md "Buchen in der Kopfleisten-Mitte"): the plain request opens the panel */
+  onOpenRequest?: (open: () => void) => void;
+  onSendRequest?: RequestPanelSend;
+  /** "You're in Founder Lisbon on these dates" – small, with a warning symbol, inside the dark card */
+  conflict?: ReactNode;
   /** "Free to request · Pay only after the host says yes · Cancellation rules" */
   showSteps: boolean;
   onRequestWithFriend?: () => void;
@@ -73,7 +70,8 @@ interface HouseDesktopProps {
  * and The place under it (4). Under it the text on the page's tone (1–3) and, once the booking card has left the window, a compact booking
  * card sticky in column 4. The dark band "More houses like this" closes the page (StayDetail).
  */
-export function HouseDesktop({ stay, host, crew, cta, secondary, note, notice, onRequestWithFriend, left, right, after, onShare, barMenu }: HouseDesktopProps) {
+export function HouseDesktop({ stay, host, crew, cta, note, onOpenRequest, onSendRequest, notice, conflict, left, right, after, onShare, barMenu }: HouseDesktopProps) {
+  const tShare = useTranslations("invite");
   const tModel = useTranslations("house.model");
   const format = useFormat();
   const library = useImageLibrary();
@@ -84,48 +82,59 @@ export function HouseDesktop({ stay, host, crew, cta, secondary, note, notice, o
   // The House card's photos: the House's own (the place, a Hosted House's activity), else the area photo – never the host's portrait.
   const area = areaPhotoOf(stay, library);
   const photos = stay.photos?.length ? stay.photos : area ? [area.src] : [];
-  const why = firstSentence(stay.whyText);
   return (
     <div data-house-desktop className="page-grid hidden pt-(--section-gap) split:block">
-      <HouseBarActions stay={stay} onShare={onShare} menu={barMenu} />
       <div className="@container">
         <div data-house-top className="grid grid-cols-4 gap-(--card-gap)" style={{ ["--card-h-standard" as string]: CARD_H_STANDARD, height: "var(--card-h-standard)" }}>
           <HouseCard stay={stay} host={host} crew={crew} gallery eager photos={photos} tabLinked />
-          <div data-house-head className={cn(CARD, "col-span-2 flex min-h-0 min-w-0 flex-col overflow-hidden")}>
-            <p className="min-w-0 truncate text-eyebrow uppercase text-muted">
-              {stay.customVibe?.trim() || format.vibe(stay.vibe)} · {tModel(`lifestyles.${lifestyleOf(stay)}.name`)}
-            </p>
-            <h1 id="house-title-desk" className="mt-2 line-clamp-2 pb-[0.1em] text-h1 text-ink [text-wrap:balance]">
-              {stay.title}
-            </h1>
-            <p className="mt-2 text-body-lg text-muted">
-              {stay.datesOpen ? `${format.stayDatesLong(stay)} · ${place}` : `${format.stayDatesLong(stay)} · ${format.nights(stayNights(stay))} · ${place}`}
-            </p>
-            <ul className="mt-4 flex flex-wrap gap-2 text-small font-medium text-ink">
-              <li className="rounded-full bg-(--fill) px-3 py-1.5">{tModel(`type.${houseTypeOf(stay)}`)}</li>
-              <li className="rounded-full bg-(--fill) px-3 py-1.5">{tModel(`duration.${living.duration}`)}</li>
-              <li className="rounded-full bg-(--fill) px-3 py-1.5">{tModel(`room.${living.room}`)}</li>
-            </ul>
-            <ul className="mt-3 flex flex-wrap items-center gap-2 text-small">
-              <li className="rounded-full bg-ink/8 px-3 py-1.5 font-semibold text-ink">{tModel(`lifestyles.${lifestyleOf(stay)}.name`)}</li>
-              {tagsOf(stay).map((tag) => (
-                <li key={tag} className="text-muted">
-                  #{tag}
-                </li>
-              ))}
-              {languages.length > 0 && (
-                <li className="ml-1 inline-flex items-center gap-1.5 text-muted">
-                  <Languages aria-hidden className="size-3.5" />
-                  {languages.join(", ")}
-                </li>
+          {/* CLAUDE.md "House-Seite Kopf neu": ONE dark card (the profile capsule's graphite) over columns 2–4, the House card's height, the
+              card radius. Left the infos (light words), a fine line (white 10 %), right (~35 %) the place: fixed – its photo with "View
+              listing ↗"; picked together – the area's map with "Place picked together" / "{Host} shortlists, crew votes". */}
+          <div data-house-head className="ground-dark col-span-3 flex min-h-0 min-w-0 overflow-hidden rounded-(--card-radius) text-ink">
+            <div className="relative flex min-w-0 flex-1 flex-col p-6">
+              {(onShare || barMenu) && (
+                <div data-house-head-actions className="absolute right-4 top-4 flex items-center gap-2">
+                  {onShare && (
+                    <button type="button" onClick={onShare} aria-label={tShare("share")} className={BAR_ROUND}>
+                      <Share aria-hidden />
+                    </button>
+                  )}
+                  {barMenu}
+                </div>
               )}
-            </ul>
-            <CrewLine stay={stay} crew={crew} onRequestWithFriend={onRequestWithFriend} />
-            {why && <p className="mt-auto line-clamp-2 pt-4 text-body-lg text-ink">“{why}”</p>}
-          </div>
-          {/* Column 4: The place over the full row height (the booking lives in the glass bar over the tab bar – HouseActionBar). */}
-          <div className="flex min-h-0 min-w-0 flex-col">
-            <PlaceCard stay={stay} host={host} />
+              <p className="min-w-0 truncate pr-20 text-eyebrow uppercase text-muted">
+                {stay.customVibe?.trim() || format.vibe(stay.vibe)} · {tModel(`lifestyles.${lifestyleOf(stay)}.name`)}
+              </p>
+              <h1 id="house-title-desk" className="mt-2 line-clamp-2 pb-[0.1em] pr-16 text-h1 text-ink [text-wrap:balance]">
+                {stay.title}
+              </h1>
+              <p className="mt-2 text-body-lg text-muted">
+                {stay.datesOpen ? `${format.stayDatesLong(stay)} · ${place}` : `${format.stayDatesLong(stay)} · ${format.nights(stayNights(stay))} · ${place}`}
+              </p>
+              {/* One chip row: type, duration, room, category, language – no #tags. */}
+              <ul className="mt-4 flex flex-wrap gap-2 text-small font-medium text-ink">
+                <li className="rounded-full bg-ink/10 px-3 py-1.5">{tModel(`type.${houseTypeOf(stay)}`)}</li>
+                <li className="rounded-full bg-ink/10 px-3 py-1.5">{tModel(`duration.${living.duration}`)}</li>
+                <li className="rounded-full bg-ink/10 px-3 py-1.5">{tModel(`room.${living.room}`)}</li>
+                <li className="rounded-full bg-ink/10 px-3 py-1.5">{stay.customVibe?.trim() || format.vibe(stay.vibe)}</li>
+                {languages.length > 0 && (
+                  <li className="inline-flex items-center gap-1.5 rounded-full bg-ink/10 px-3 py-1.5">
+                    <Languages aria-hidden className="size-3.5" />
+                    {languages.join(", ")}
+                  </li>
+                )}
+              </ul>
+              <CrewLine stay={stay} crew={crew} />
+              {conflict && (
+                <p data-house-conflict className="mt-auto flex items-center gap-2 pt-4 text-small text-muted">
+                  <TriangleAlert aria-hidden className="size-4 shrink-0 text-(--warn-text)" />
+                  {conflict}
+                </p>
+              )}
+            </div>
+            <div className="relative w-[35%] shrink-0 border-l border-line">
+              <PlaceSide stay={stay} host={host} />
+            </div>
           </div>
         </div>
       </div>
@@ -144,48 +153,13 @@ export function HouseDesktop({ stay, host, crew, cta, secondary, note, notice, o
           {after && <div className="col-span-2">{after}</div>}
         </div>
       </div>
-      <HouseActionBar stay={stay} cta={cta} secondary={secondary} />
+      <HouseActionBar stay={stay} cta={cta} onOpenRequest={onOpenRequest} onSendRequest={onSendRequest} />
     </div>
   );
 }
 
-/** The header bar's capsules (CLAUDE.md "House-Seite Desktop in 4 Bereichen"): Share · ♡ Save · "···" – in the bar's middle (page slot). */
-export const BAR_ROUND = "inline-flex size-8 items-center justify-center rounded-full bg-(--glass-float-solid) text-(--hdr-item-on) transition-opacity duration-150 hover:opacity-80 [&_svg]:size-4";
-const BAR_PILL = "inline-flex h-8 items-center gap-1.5 rounded-full bg-(--glass-float-solid) px-3.5 text-nav font-medium text-(--hdr-item-on) transition-opacity duration-150 hover:opacity-80 [&_svg]:size-4";
-
-function HouseBarActions({ stay, onShare, menu }: { stay: Stay; onShare?: () => void; menu?: ReactNode }) {
-  const slot = usePageSlot();
-  const tShare = useTranslations("invite");
-  const tSave = useTranslations("common.ui.save");
-  const store = useStore();
-  const requireAuth = useRequireAuth();
-  const guard = usePreviewGuard();
-  const saved = getCurrentUser(store)?.savedStayIds?.includes(stay.id) ?? false;
-  if (!slot) return null;
-  return createPortal(
-    <div data-house-bar className="flex items-center justify-center gap-2">
-      {onShare && (
-        <button type="button" onClick={onShare} className={BAR_PILL}>
-          <Share aria-hidden />
-          {tShare("share")}
-        </button>
-      )}
-      <button type="button" aria-pressed={saved} onClick={() => guard(() => requireAuth(() => store.toggleSaved(stay.id), { reason: "save" }))} className={BAR_PILL}>
-        <Heart aria-hidden className={cn(saved && "fill-accent text-accent")} />
-        {saved ? tSave("saved") : tSave("saveShort")}
-      </button>
-      {menu}
-    </div>,
-    slot,
-  );
-}
-
-/** The first sentence of a text (at most 150 characters), for the quote in the info card. */
-function firstSentence(text?: string): string | null {
-  const first = text?.trim().split(/(?<=[.!?])\s+/)[0]?.trim();
-  if (!first) return null;
-  return first.length > 150 ? `${first.slice(0, 147).trimEnd()}…` : first;
-}
+/** The round buttons in the dark card's top right (Share, "···"): 32px, light and see-through on the dark ground. */
+export const BAR_ROUND = "inline-flex size-8 items-center justify-center rounded-full bg-ink/10 text-ink transition-colors duration-150 hover:bg-ink/18 [&_svg]:size-4";
 
 /** The area photo of the House's place: the library's for the most precise name (area, city), else the city's curated photo. */
 function areaPhotoOf(stay: Stay, library: ReturnType<typeof useImageLibrary>): { src: string } | undefined {
@@ -196,35 +170,76 @@ function areaPhotoOf(stay: Stay, library: ReturnType<typeof useImageLibrary>): {
   return curated ? { src: curated } : undefined;
 }
 
-/** The crew in the info card: faces and open places, "{n} spots left of {y}", "{x} in the crew verified", "Bring a friend →". */
-function CrewLine({ stay, crew, onRequestWithFriend }: { stay: Stay; crew: User[]; onRequestWithFriend?: () => void }) {
+/**
+ * The crew in the dark card (CLAUDE.md "House-Seite Kopf neu"): faces 40px side by side, 8px apart, no overlap, no dots; each open place a
+ * dashed circle; beside them "{n} spots left of {m}". Someone the viewer may not see is a quiet filled circle.
+ */
+function CrewLine({ stay, crew }: { stay: Stay; crew: User[] }) {
   const t = useTranslations("house.page.desk");
   const tTiles = useTranslations("house.page.tiles");
   const store = useStore();
   const faceOf = useCrewFaceOf(stay);
-  const shown = crew.filter((member) => faceOf(member) !== "hidden");
   const left = Math.max(0, Math.min(openSpots(stay), stay.spotsTotal - crewInOf(store, stay)));
-  const verified = shown.filter(isVerified).length;
+  const people = crew.slice(0, 8);
+  const empty = Math.min(left, Math.max(0, 8 - people.length));
   return (
-    <div data-crew-line className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-      <CrewRow stay={stay} crew={shown} size="sm" max={6} hiddenCount={crew.length - shown.length} className="min-w-0 flex-nowrap" />
+    <div data-crew-line className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <ul className="flex items-center gap-2">
+        {people.map((member) => (
+          <li key={member.id}>
+            {faceOf(member) === "hidden" ? <span aria-hidden className="block size-10 rounded-full bg-ink/14" /> : <PersonPhoto src={member.photos[0]} alt={firstName(member)} size={40} className="size-10" />}
+          </li>
+        ))}
+        {Array.from({ length: empty }, (_, i) => (
+          <li key={`open-${i}`} aria-hidden className="size-10 rounded-full border border-dashed border-ink/35" />
+        ))}
+      </ul>
       <span className="text-body text-ink">{left > 0 ? t("spotsLeftOf", { count: left, total: stay.spotsTotal }) : tTiles("full")}</span>
-      {verified > 0 && (
-        <span className="inline-flex items-center gap-1 text-small text-muted">
-          <VerifiedBadge size={14} />
-          {t("crewVerified", { count: verified })}
-        </span>
-      )}
-      {onRequestWithFriend && left >= 2 && (
-        <button type="button" onClick={onRequestWithFriend} data-preview-action className="group inline-flex items-center gap-1 text-body font-semibold text-ink underline-offset-4 hover:underline">
-          {tTiles("bringFriend")}
-          <ArrowRight aria-hidden className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
-        </button>
-      )}
     </div>
   );
 }
 
+/**
+ * The place in the dark card's right part: fixed (a listing link) – its photo fills the part, at its foot "View listing ↗" (the host's link);
+ * picked together – the area's map (/api/static-map, a mock picture in dev and demo) with "Place picked together" and "{Host} shortlists,
+ * crew votes".
+ */
+function PlaceSide({ stay, host }: { stay: Stay; host?: User }) {
+  const t = useTranslations("house.page.desk");
+  const library = useImageLibrary();
+  const url = stay.listing?.url ?? stay.accommodationLink;
+  const area = areaPhotoOf(stay, library);
+  const fetched = useLinkPreview(stay.linkPreview?.imageUrl || !url ? null : url, stay.listing?.title);
+  if (url) {
+    const preview = stay.linkPreview?.imageUrl ? stay.linkPreview.imageUrl : fetched?.imageUrl;
+    const image = (USES_MOCK_DATA ? area?.src || preview : preview || area?.src) || "";
+    return (
+      <div data-place-side="fixed" className="absolute inset-0">
+        {image ? <Img src={image} alt="" fill sizes="(min-width: 1100px) 26vw, 100vw" className="object-cover" /> : <MapPin aria-hidden className="absolute inset-0 m-auto size-6 text-muted" />}
+        {/* A photo's gradient (CLAUDE.md "Farbsystem": photo gradients are the exception) so the link stays readable. */}
+        <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_45%,rgba(12,10,9,0.65)_100%)]" />
+        <a href={url} target="_blank" rel="noopener noreferrer" className="absolute bottom-4 left-4 inline-flex items-center gap-1 rounded-full bg-shade/55 px-3.5 py-2 text-small font-semibold text-on-image backdrop-blur-md transition-colors hover:bg-shade/70">
+          {t("viewListing")}
+          <ArrowUpRight aria-hidden className="size-3.5" />
+        </a>
+      </div>
+    );
+  }
+  const where = stay.location.area ? `${stay.location.area}, ${stay.location.city || stay.city}` : stay.location.city || stay.city || stay.region;
+  const map = new URLSearchParams({ q: where, zoom: "12" });
+  return (
+    <div data-place-side="together" className="absolute inset-0 flex flex-col">
+      <span className="relative min-h-0 flex-1 overflow-hidden">
+        {/* eslint-disable-next-line @next/next/no-img-element -- our own cached map route (a mock picture in dev and demo) */}
+        <img src={`/api/static-map?${map}`} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" />
+      </span>
+      <div className="shrink-0 p-4">
+        <p className="text-body font-semibold text-ink">{t("pickedTogether")}</p>
+        <p className="mt-0.5 text-small text-muted">{t("shortlists", { host: host ? firstName(host) : "" })}</p>
+      </div>
+    </div>
+  );
+}
 
 /**
  * The place (column 4 under the booking card – it fills the rest of the row): the picture edge to edge. With a link the listing's picture

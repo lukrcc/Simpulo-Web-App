@@ -1,13 +1,10 @@
 "use client";
 
-// Settings › Verification (CLAUDE.md "Verifizierung in zwei Stufen"): the level, since when, the payouts' state and "Update bank account".
+// Settings › Verification (CLAUDE.md "Verifizierung in zwei Stufen"): the level, since when, the payouts' state – the bank account itself only
+// on /money › Accounts (CLAUDE.md "/money ohne Doppelungen"), here one row "Payments & payouts →".
 // Nothing asks here by itself – "Verify me" only for who comes to look.
 import { BadgeCheck, Landmark } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
-import { PayoutOnboardingSlot } from "@/components/payments/Slots";
-import { Sheet } from "@/components/ui/Sheet";
-import { useToast } from "@/components/ui/Toast";
 import { useFormat } from "@/i18n/format";
 import { hostAccountOf } from "@/lib/payments/money/client";
 import { useMoneyVersion } from "@/lib/payments/money/client";
@@ -18,9 +15,8 @@ import { IconTile, SettingsGroup, SettingsRow } from "./SettingsList";
 export function VerificationArea({ me }: { me: User }) {
   const t = useTranslations("verify.settings");
   const f = useFormat();
-  const showToast = useToast();
+  const tNav = useTranslations("settings.ui.nav");
   useMoneyVersion();
-  const [bank, setBank] = useState(false);
   const v = verificationOf(me);
   const payout = hostAccountOf(me.id)?.status ?? v.payoutStatus;
   return (
@@ -34,22 +30,10 @@ export function VerificationArea({ me }: { me: User }) {
       {payout && (
         <SettingsGroup>
           <SettingsRow icon={<IconTile><Landmark aria-hidden /></IconTile>} title={t("payouts")} value={t(`payout.${payout}`)} />
-          {payout !== "not_started" && <SettingsRow title={t("updateBank")} chevron onClick={() => setBank(true)} />}
+          <SettingsRow title={tNav("payments")} chevron href="/money#accounts" />
         </SettingsGroup>
       )}
       <p className="text-small text-muted">{t("fine")}</p>
-      <Sheet open={bank} onClose={() => setBank(false)} title={t("bankTitle")} narrow>
-        {bank && (
-          <PayoutOnboardingSlot
-            only="bank"
-            prefill={{ name: me.name }}
-            onDone={async () => {
-              setBank(false);
-              showToast(t("bankSaved"));
-            }}
-          />
-        )}
-      </Sheet>
     </div>
   );
 }

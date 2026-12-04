@@ -1,8 +1,9 @@
 "use client";
 
-import { hidesPhotoUntilAccepted, hostPageInSearch, hostsPublicly } from "@/lib/privacy";
+import { hidesPhotoUntilAccepted, hostPageInSearch, hostsPublicly, profileHref } from "@/lib/privacy";
+import { copyText } from "@/lib/clipboard";
 import { useMyApplication } from "@/components/platform/HostApply";
-import { BadgeCheck, Bell, Check, HelpCircle, Info, Languages, LayoutDashboard, ChevronLeft, CreditCard, Lock, Plus, Search, Settings2, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Bell, Check, HelpCircle, Info, Languages, LayoutDashboard, ChevronLeft, CreditCard, Lock, Search, Settings2, ShieldCheck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -11,7 +12,6 @@ import { RequireLogin } from "@/components/auth/RequireLogin";
 import { Input } from "@/components/ui/Input";
 import { Container } from "@/components/layout/Container";
 import { currencyLabel, useSetViewerCurrency } from "@/components/layout/CurrencyPicker";
-import { RefundLine } from "@/components/payments/Refund";
 import { IconTile, RowSelect, SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import { Button } from "@/components/ui/ActionButton";
 import { Avatar } from "@/components/ui/Avatar";
@@ -26,16 +26,14 @@ import { CONSENT_DOCS, CONSENT_KINDS, type ConsentKind } from "@/config/consent"
 import { consentsOf } from "@/lib/consent";
 import { buildDataExport } from "@/lib/dataExport";
 import { DEFAULT_MESSAGE_PERMISSION, MESSAGE_PERMISSIONS, messagePermissionOf } from "@/lib/messagePermission";
-import { HostDuties } from "@/components/settings/HostDuties";
 import { useFormat } from "@/i18n/format";
 import { CURRENCY_CODES, clearViewerCurrency, currencyName, serverViewerCurrencySnapshot, subscribeViewerCurrency, viewerCurrencySnapshot, type CurrencyCode } from "@/lib/currency";
 import { setInstallHintsOff, useInstallHintsOff, useIsStandalone } from "@/lib/install";
 import { useIsAdmin } from "@/lib/admin/access";
 import { SHOW_LANGUAGE_SETTING } from "@/i18n/config";
 import { openGetHelp, openShareIdea } from "@/lib/support/feedback";
-import { HostPayoutsCard } from "@/components/payments/HostMoney";
 import { VerificationArea } from "@/components/settings/VerificationArea";
-import { verificationOf } from "@/lib/verification";
+import { openToNewCrews } from "@/lib/suggestions";
 import { findUser, getCurrentUser, settingsOf, useStore } from "@/lib/store";
 import type { User } from "@/lib/types";
 import { SETTINGS_ALIASES, SETTINGS_ENTRIES, SETTINGS_SECTIONS, SETTINGS_SUBPAGES, type SettingsIcon, type SettingsSection, type SettingsSubpage } from "@/config/settings";
@@ -52,9 +50,6 @@ const ENTRY_ICONS: Record<SettingsIcon, LucideIcon> = {
   info: Info,
   badge: BadgeCheck,
 };
-
-/** ⚠ MOCK: saved cards and wallets (no payment provider yet). */
-const MOCK_CARDS = [{ id: "pm-1", brand: "Visa", last4: "4242", isDefault: true }] as const;
 
 /** /settings (the list) and /settings/<area>[/<page>] (`path`, checked by the route). */
 export function Settings({ path = "" }: { path?: string }) {
@@ -128,7 +123,7 @@ function SettingsContent({ me, path }: { me: User; path: string }) {
             </Link>
             {section === "account" && <AccountArea me={me} />}
             {section === "verification" && <VerificationArea me={me} />}
-            {section === "payments" && (subpage === "payments/history" ? <PaymentHistory me={me} /> : <PaymentsArea me={me} />)}
+            {section === "payments" && <PaymentsLink />}
             {section === "notifications" && <NotificationsArea me={me} />}
             {section === "language" && <LanguageArea />}
             {section === "privacy" && <PrivacyArea me={me} />}
@@ -247,7 +242,14 @@ function AccountArea({ me }: { me: User }) {
       <AreaTitle title={tu("nav.account")} />
       {/* Profile first – the account card on the list promises "Profile, sign-in & security". */}
       <SettingsGroup>
-        <SettingsRow icon={<Avatar user={me} size="sm" />} inset={60} title={tu("profileSub")} chevron href="/settings/profile" />
+        <SettingsRow icon={<Avatar user={me} size="sm" />} inset={60} title={tu("profileSub")} chevron href="/profile?edit=1" />
+        {/* The profile's link (CLAUDE.md "Profil final", 1 – there's no share button beside the name any more). */}
+        <SettingsRow
+          title={tu("copyProfileLink")}
+          onClick={() => {
+            void copyText(`${window.location.origin}${profileHref(me.id)}`).then(() => showToast(tu("profileLinkCopied")));
+          }}
+        />
       </SettingsGroup>
       <SettingsGroup title={tu("account.groupSignIn")}>
         {/* Mock: no real account system to change it in yet. The address, partly masked; "No email added" only when the sign-in isn't email. */}
@@ -291,74 +293,14 @@ function AccountArea({ me }: { me: User }) {
 
 // ─── Payments & payouts ────────────────────────────────────────────────────────
 
-/** Paying (cards, Apple Pay, add one), getting paid (payout account, identity, payout history), and the way to the payment history. */
-function PaymentsArea({ me }: { me: User }) {
-  const t = useTranslations("settings.payments");
-  const tu = useTranslations("settings.ui.payments");
+/** Money lives on /money (CLAUDE.md "/money ohne Doppelungen") – Settings only points there, to its accounts. */
+function PaymentsLink() {
   const tNav = useTranslations("settings.ui.nav");
-  const showToast = useToast();
-  const hosts = useStore().stays.some((s) => s.hostId === me.id && !s.isExample);
-  const saved = useSaved();
-  const tv = useTranslations("verify.settings");
-  // The ID check lives in Settings › Verification now (CLAUDE.md "Verifizierung in zwei Stufen").
-  const identityRow = <SettingsRow icon={<IconTile><BadgeCheck aria-hidden /></IconTile>} title={tv("title")} value={tv(`levels.${verificationOf(me).level}`)} chevron href="/settings/verification" />;
-
   return (
     <div className="space-y-7">
       <AreaTitle title={tNav("payments")} />
-      <SettingsGroup title={tu("groupPaying")}>
-        {MOCK_CARDS.map((card) => (
-          <SettingsRow key={card.id} icon={<IconTile><CreditCard aria-hidden /></IconTile>} title={tu("card", { brand: card.brand, last4: card.last4 })} value={card.isDefault ? tu("default") : undefined} />
-        ))}
-        <SettingsRow icon={<IconTile><AppleMark /></IconTile>} title={tu("applePay")} />
-        <SettingsRow icon={<IconTile><Plus aria-hidden /></IconTile>} title={tu("add")} onClick={() => showToast(t("addSoon"))} />
-      </SettingsGroup>
-      {/* The payout account and the money across every House (CLAUDE.md "Geld-Oberflächen") – only for hosts. */}
-      {hosts && <HostPayoutsCard hostId={me.id} />}
-      <SettingsGroup title={tu("groupGettingPaid")}>
-        {identityRow}
-        <SettingsRow title={tu("payoutHistory")} chevron href="/money" />
-      </SettingsGroup>
-      {/* Hosts: private or business, and – behind its switch, past the threshold – the tax details (CLAUDE.md "Plattform-Pflichten"). */}
-      <HostDuties me={me} onSaved={saved} />
-      <SettingsGroup title={tu("groupHistory")}>
-        <SettingsRow title={tu("paymentHistory")} chevron href="/settings/payments/history" />
-      </SettingsGroup>
-    </div>
-  );
-}
-
-/** A plain wallet sign for Apple Pay – no Apple logo (not ours to copy). */
-function AppleMark() {
-  return <Wallet aria-hidden />;
-}
-
-/** The payment history, a page of its own behind Payments & payouts. */
-function PaymentHistory({ me }: { me: User }) {
-  const t = useTranslations("settings.payments");
-  const tu = useTranslations("settings.ui.payments");
-  const f = useFormat();
-  const store = useStore();
-  const history = store.payments.filter((p) => p.userId === me.id && p.status !== "pending").toSorted((a, b) => (b.paidAt ?? "").localeCompare(a.paidAt ?? ""));
-  return (
-    <div className="space-y-7">
-      <AreaTitle title={tu("paymentHistory")} />
       <SettingsGroup>
-        {history.length === 0 ? (
-          <SettingsRow title={<span className="text-muted">{t("noHistory")}</span>} />
-        ) : (
-          history.map((payment) => {
-            const stay = store.stays.find((s) => s.id === payment.stayId);
-            return (
-              <SettingsRow
-                key={payment.id}
-                title={stay?.title ?? t("unknownHouse")}
-                subtitle={payment.status === "refunded" ? <RefundLine payment={payment} currency={stay?.currency} /> : payment.paidAt ? `${f.day(payment.paidAt)} · ${t(`status.${payment.status}`)}` : t(`status.${payment.status}`)}
-                value={<span className="tabular-nums text-ink">{f.price(payment.total, stay?.currency)}</span>}
-              />
-            );
-          })
-        )}
+        <SettingsRow icon={<IconTile><CreditCard aria-hidden /></IconTile>} title={tNav("payments")} chevron href="/money#accounts" />
       </SettingsGroup>
     </div>
   );
@@ -586,6 +528,9 @@ function PrivacyArea({ me }: { me: User }) {
         {hosts && <SettingsRow title={t("socialsPublic")} subtitle={t("socialsPublicText")} control={<Switch on={Boolean(me.privacy?.socialsPublic)} label={t("socialsPublic")} onChange={(on) => setOwn({ socialsPublic: on })} />} />}
         {/* Nearby (lib/nearby.ts): consent, off by default – only Your people, only when they turned it on too. */}
         <SettingsRow title={t("nearby")} subtitle={t("nearbyText")} control={<Switch on={privacy.nearby} label={t("nearby")} onChange={(on) => setPrivacy({ nearby: on })} />} />
+        {/* "Open to new crews" (CLAUDE.md "Your people: vier Kreise"): suggested through your people (default on) and to the same plans (default off). */}
+        <SettingsRow title={t("openThrough")} subtitle={t("openThroughText")} control={<Switch on={openToNewCrews(me).through} label={t("openThrough")} onChange={(on) => setOwn({ openToNewCrews: { ...openToNewCrews(me), through: on } })} />} />
+        <SettingsRow title={t("openPlans")} subtitle={t("openPlansText")} control={<Switch on={openToNewCrews(me).plans} label={t("openPlans")} onChange={(on) => setOwn({ openToNewCrews: { ...openToNewCrews(me), plans: on } })} />} />
       </SettingsGroup>
       {/* Who can start a direct chat with you (lib/messagePermission.ts) – every chat belongs to a House. */}
       <SettingsGroup footer={tu(`privacy.messagesNote.${messages}`)}>
@@ -725,7 +670,6 @@ function GeneralArea({ me }: { me: User }) {
       </SettingsGroup>
       {/* Your people and – not in the installed app – Get the app, as in the avatar menu (Log out also sits in Account › Devices). */}
       <SettingsGroup>
-        <SettingsRow title={tu("general.yourPeople")} chevron href="/people" />
         {!standalone && <SettingsRow title={tu("general.getApp")} chevron href="/get" />}
         {/* The install hint after paying, joining a crew or opening the group chat – at most once a week, off here (lib/install.ts). */}
         {!standalone && (

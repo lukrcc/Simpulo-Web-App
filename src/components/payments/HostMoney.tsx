@@ -24,6 +24,7 @@ import { convertApprox } from "@/lib/rates";
 import { usePreferredCurrency } from "@/lib/usePreferredCurrency";
 import { cn } from "@/lib/utils";
 import { isVerified, verificationOf } from "@/lib/verification";
+import { usePayoutAccount } from "@/lib/payments/hooks";
 import { NotificationBannerSlot, PayoutOnboardingSlot, type PayoutDetails } from "./Slots";
 
 const HOUR = 3_600_000;
@@ -67,7 +68,26 @@ function Figure({ label, value }: { label: string; value: string }) {
 const STATE_KEY = { not_started: "setUp", pending: "inReview", verified: "ready", restricted: "needsInfo" } as const;
 
 /** The payout account and the money across every House of the host. */
-export function HostPayoutsCard({ hostId }: { hostId: string }) {
+/** "Paid out to your bank €x · Waiting until move-in €y" – the line in /money's "Payouts" heading (CLAUDE.md "/money ohne Doppelungen"). */
+export function HostPayoutTotals({ hostId }: { hostId: string }) {
+  const t = useTranslations("money.payouts");
+  const text = useMoneyText();
+  const store = useStore();
+  const ctx = useHouseMoneyCtx();
+  const stays = store.stays.filter((s) => s.hostId === hostId && !s.isExample);
+  const monies = ctx.ready ? stays.map((s) => ctx.of(s)) : [];
+  const paidOut = monies.map((money) => ({ amount: sumOf(money, ["release_to_host"]), currency: money.state.plan.currency }));
+  const waiting = monies.map((money) => ({ amount: money.summary().held, currency: money.state.plan.currency }));
+  return (
+    <p data-payout-totals className="text-body text-muted">
+      {t("paidOut")} <span className="font-semibold tabular-nums text-ink">{text(paidOut)}</span>
+      <span aria-hidden> · </span>
+      {t("waiting")} <span className="font-semibold tabular-nums text-ink">{text(waiting)}</span>
+    </p>
+  );
+}
+
+export function HostPayoutsCard({ hostId, compact = false }: { hostId: string; /** /money › Accounts: only the account – "Payouts to", the bank and its state; no figures, no list (those live in "Payouts") */ compact?: boolean }) {
   const t = useTranslations("money.payouts");
   const f = useFormat();
   const text = useMoneyText();
@@ -75,7 +95,8 @@ export function HostPayoutsCard({ hostId }: { hostId: string }) {
   const store = useStore();
   const ctx = useHouseMoneyCtx();
   const needsInfoSim = useFeatureFlag("simulateOnboardingActionRequired");
-  const [sheet, setSheet] = useState<"setup" | "fix" | null>(null);
+  const [sheet, setSheet] = useState<"setup" | "fix" | "edit" | null>(null);
+  const { last4 } = usePayoutAccount();
   const stays = store.stays.filter((s) => s.hostId === hostId && !s.isExample);
   const monies = ctx.ready ? stays.map((s) => ({ stay: s, money: ctx.of(s) })) : [];
   const account = hostAccountOf(hostId);
@@ -105,12 +126,71 @@ export function HostPayoutsCard({ hostId }: { hostId: string }) {
     .slice(0, 6);
   const finish = async (details: PayoutDetails) => {
     if (sheet === "fix") await resolveHostAccount(hostId);
-    else {
+    else if (sheet === "edit") {
+      // A new bank account – the account itself stays as it is (mock).
+    } else {
       await finishHostOnboarding({ userId: hostId, country: details.country || (me?.country ?? ""), currency: stays[0]?.currency ?? "EUR", kind }, needsInfoSim);
       if (isMe && details.taxId) updateCurrentUser({ verification: { ...verificationOf(me), taxId: details.taxId } });
     }
     setSheet(null);
   };
+  const stateCapsule = (
+    <span className={cn("rounded-full px-3 py-1 text-small font-semibold", status === "verified" ? "bg-ink text-inverse" : "bg-(--fill) text-ink")} data-payout-state={status}>
+      {t(`state.${STATE_KEY[status]}`)}
+    </span>
+  );
+  const sheetEl = (
+    <Sheet open={sheet !== null} onClose={() => setSheet(null)} title={sheet === "fix" ? t("fixTitle") : sheet === "edit" ? t("editTitle") : t("setupTitle")} narrow>
+      {sheet && (
+        <div className="flex flex-col gap-4">
+          {kind === "crew" && sheet === "setup" && <p className="rounded-2xl bg-(--fill) px-4 py-3 text-small text-ink">{t("crewNote")}</p>}
+          <PayoutOnboardingSlot onDone={finish} only={sheet === "setup" ? undefined : "bank"} skipId={isVerified(me)} taxId={kind === "hosted"} prefill={{ name: me?.name ?? "", birthDate: me?.birthDate ?? "", country: me?.country ?? "" }} />
+        </div>
+      )}
+    </Sheet>
+  );
+  // The bank account in ONE place (CLAUDE.md "/money ohne Doppelungen"): a compact group of rows – the bank ••1234 · Edit and the state; with
+  // "Needs info" a row "One more thing is needed · Add it"; not set up yet: the way to set it up (once the first deposit is in).
+  if (compact)
+    return (
+      <div data-host-payouts className="flex min-w-0 flex-col">
+        <span className="text-small text-muted">{t("payoutsTo")}</span>
+        {status === "not_started" ? (
+          <div className="flex min-h-12 items-center justify-between gap-3">
+            {firstDeposit ? (
+              <button type="button" onClick={() => setSheet("setup")} className="text-body font-semibold text-ink underline-offset-4 hover:underline">
+                {t("setUpShort")}
+              </button>
+            ) : (
+              <span className="text-body text-muted">{t("later")}</span>
+            )}
+            {stateCapsule}
+          </div>
+        ) : (
+          <div className="flex min-h-12 items-center justify-between gap-3">
+            <span className="flex items-center gap-2 text-body text-ink">
+              {t("bankLine", { last4: last4 ?? "1234" })}
+              <span aria-hidden className="text-muted">·</span>
+              <button type="button" onClick={() => setSheet("edit")} className="font-semibold underline-offset-4 hover:underline">
+                {t("edit")}
+              </button>
+            </span>
+            {stateCapsule}
+          </div>
+        )}
+        {status === "restricted" && (
+          <div className="flex min-h-12 items-center gap-2 border-t border-ink/6 text-body text-ink">
+            {t("needsMore")}
+            <span aria-hidden className="text-muted">·</span>
+            <button type="button" onClick={() => setSheet("fix")} className="font-semibold underline-offset-4 hover:underline">
+              {t("addIt")}
+            </button>
+          </div>
+        )}
+        {status === "pending" && <p className="border-t border-ink/6 pt-3 text-small text-muted">{t("inReviewText")}</p>}
+        {sheetEl}
+      </div>
+    );
   return (
     <Card
       title={t("title")}

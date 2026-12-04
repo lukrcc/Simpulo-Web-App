@@ -1,5 +1,5 @@
-import { SiInstagram, SiKick, SiTiktok, SiTwitch, SiX, SiYoutube } from "@icons-pack/react-simple-icons";
-import { Globe } from "lucide-react";
+import { SiBehance, SiBehanceHex, SiDribbble, SiDribbbleHex, SiGithub, SiGithubHex, SiInstagram, SiKick, SiSoundcloud, SiSoundcloudHex, SiSpotify, SiSpotifyHex, SiStrava, SiStravaHex, SiSubstack, SiSubstackHex, SiThreads, SiThreadsHex, SiTiktok, SiTwitch, SiVimeo, SiVimeoHex, SiX, SiYoutube } from "@icons-pack/react-simple-icons";
+import { Footprints, Globe } from "lucide-react";
 import { useId, type ComponentType } from "react";
 import type { SocialPlatform } from "@/lib/types";
 
@@ -30,6 +30,11 @@ function WebsiteMark({ className, color = "currentColor" }: IconProps) {
   return <Globe className={className} color={color} strokeWidth={2} aria-hidden />;
 }
 
+/** Polarsteps isn't in Simple Icons: a footprint in its red, drawn with lucide (no original logo). */
+function PolarstepsMark({ className, color = "currentColor" }: IconProps) {
+  return <Footprints className={className} color={color} strokeWidth={2.25} aria-hidden />;
+}
+
 /**
  * Each platform's mark, all on the same 24 × 24 box: brand marks from Simple Icons (@icons-pack/react-simple-icons), LinkedIn drawn here,
  * lucide's globe for a website – its name (null: the website, translated where shown; only for labels and tooltips, never as text beside the
@@ -44,6 +49,16 @@ export const SOCIAL_ICONS: Record<SocialPlatform, { icon: ComponentType<IconProp
   x: { icon: SiX, brand: "X", color: "#000000" },
   linkedin: { icon: LinkedInMark, brand: "LinkedIn", color: "#0A66C2" },
   website: { icon: WebsiteMark, brand: null, color: "#221E1B" },
+  threads: { icon: SiThreads, brand: "Threads", color: SiThreadsHex },
+  github: { icon: SiGithub, brand: "GitHub", color: SiGithubHex },
+  behance: { icon: SiBehance, brand: "Behance", color: SiBehanceHex },
+  dribbble: { icon: SiDribbble, brand: "Dribbble", color: SiDribbbleHex },
+  vimeo: { icon: SiVimeo, brand: "Vimeo", color: SiVimeoHex },
+  substack: { icon: SiSubstack, brand: "Substack", color: SiSubstackHex },
+  soundcloud: { icon: SiSoundcloud, brand: "SoundCloud", color: SiSoundcloudHex },
+  spotify: { icon: SiSpotify, brand: "Spotify", color: SiSpotifyHex },
+  polarsteps: { icon: PolarstepsMark, brand: "Polarsteps", color: "#F2545B" },
+  strava: { icon: SiStrava, brand: "Strava", color: SiStravaHex },
 };
 
 /**
@@ -82,6 +97,16 @@ const APP_GROUND: Record<SocialPlatform, string> = {
   x: "#000000",
   linkedin: "#0A66C2",
   website: "var(--surface-2)",
+  threads: SiThreadsHex,
+  github: SiGithubHex,
+  behance: SiBehanceHex,
+  dribbble: SiDribbbleHex,
+  vimeo: SiVimeoHex,
+  substack: SiSubstackHex,
+  soundcloud: SiSoundcloudHex,
+  spotify: SiSpotifyHex,
+  polarsteps: "#F2545B",
+  strava: SiStravaHex,
 };
 /** The glyph on it: white, but dark on Kick's light green and on the neutral website ground. */
 const APP_GLYPH: Partial<Record<SocialPlatform, string>> = { kick: "#000000", website: "var(--text)" };

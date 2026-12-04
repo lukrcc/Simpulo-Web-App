@@ -2103,7 +2103,7 @@ export function ProfileNote({ me }: { me?: User }) {
     <p role="alert" className="flex flex-wrap items-center gap-3 text-small text-danger">
       <Avatar user={me} size="sm" />
       {t("hint", { items: missing.join(" & ") })}
-      <Button variant="tertiary" href="/settings/profile">
+      <Button variant="tertiary" href="/profile?edit=1">
         {t("edit")}
       </Button>
     </p>

@@ -3,8 +3,7 @@
 // most 3 redirects, 512 KB read; the result is cached for a day – only the metadata and the image URL, the image is never copied. Only public
 // http(s) hosts: names that resolve to private, loopback or link-local addresses are refused; an invalid or blocked page gives null (the
 // caller falls back). TODO(firebase): the same as a Cloud Function (onRequest) with the cache in Firestore linkPreviews/{hash}, 24 h TTL.
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { publicUrl } from "@/lib/server/publicUrl";
 import { NextResponse, type NextRequest } from "next/server";
 
 export interface OgPreview {
@@ -21,35 +20,6 @@ const MAX_REDIRECTS = 3;
 const TTL_MS = 24 * 3_600_000;
 const MAX_ENTRIES = 500;
 const cache = new Map<string, { at: number; preview: OgPreview | null }>();
-
-function privateAddress(address: string): boolean {
-  if (isIP(address) === 6) {
-    const a = address.toLowerCase();
-    if (a.startsWith("::ffff:")) return privateAddress(a.slice(7));
-    return a === "::1" || a === "::" || a.startsWith("fc") || a.startsWith("fd") || a.startsWith("fe8") || a.startsWith("fe9") || a.startsWith("fea") || a.startsWith("feb");
-  }
-  const [a, b] = address.split(".").map(Number);
-  return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
-}
-
-async function publicUrl(raw: string): Promise<URL | null> {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return null;
-  }
-  if ((url.protocol !== "https:" && url.protocol !== "http:") || url.username || url.password) return null;
-  const host = url.hostname.replace(/^\[|\]$/g, "");
-  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return null;
-  try {
-    const addresses = isIP(host) ? [{ address: host }] : await lookup(host, { all: true });
-    if (addresses.length === 0 || addresses.some((a) => privateAddress(a.address))) return null;
-  } catch {
-    return null;
-  }
-  return url;
-}
 
 function decode(text: string): string {
   return text

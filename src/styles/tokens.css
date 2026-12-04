@@ -251,6 +251,18 @@
   --glass-bar-text-shadow: none;
   --bar-text: #1d1d1f;
   --bar-muted: rgb(29 29 31 / 0.7);
+  /* The bottom bars always dark (CLAUDE.md "Tab-Bar und untere Capsules immer dunkel", a test – config/theme.ts bottomBarStyle, Dev-Menü):
+     tab bar, page action capsule, the House's booking bar. Dark glass ~85 %, a 1px edge white 10 %, inactive white 60 %, active white with
+     a soft light pill. --bottom-bar-style only documents the choice; the switch is html[data-bottom-bar]. */
+  --bottom-bar-style: dark;
+  --bottom-bar-bg: rgb(30 27 25 / 0.85);
+  --bottom-bar-edge: rgb(255 255 255 / 0.1);
+  --bottom-bar-text: #ffffff;
+  --bottom-bar-muted: rgb(255 255 255 / 0.6);
+  --bottom-bar-pill: rgb(255 255 255 / 0.12);
+  --bottom-bar-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  --bottom-bar-badge-bg: #e5e5ea;
+  --bottom-bar-badge-fg: #1c1c1e;
   /* The header's panels (Search, Themes, Filters): almost opaque in the page's colour; the page behind them a little darker and soft. */
   --panel-solid: color-mix(in srgb, var(--surface-page) 96%, transparent);
   --panel-solid-shadow: 0 16px 40px rgb(0 0 0 / 0.08);
@@ -275,6 +287,7 @@
 .ember,
 .band-dark,
 .ground-dark,
+html:not([data-bottom-bar="auto"]) [data-house-action-bar],
 .bubble-own,
 [data-site-header],
 .themes-menu,
@@ -364,6 +377,9 @@
   --glass-bar-text-shadow: none;
   --bar-text: #ffffff;
   --bar-muted: rgb(255 255 255 / 0.75);
+  /* Dark mode: the bottom bar a step lighter than the page (#161617). */
+  --bottom-bar-bg: rgb(44 44 46 / 0.85);
+  --bottom-bar-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
   --panel-solid: rgb(28 28 30 / 0.96);
   --panel-solid-shadow: 0 16px 40px rgb(0 0 0 / 0.4);
   --panel-scrim: rgb(0 0 0 / 0.25);
@@ -1221,9 +1237,12 @@
 
 /* A flat graphite dark ground (CLAUDE.md "Profile: dunkler Kopf als Kapsel"): the dark grounds' tokens, one colour – no picture, no
    gradient; in dark mode a step lighter than the page, like the dark bands there. */
+/* The shorthand also drops a band's picture: <DarkBand className="ground-dark"> is flat graphite (Your houses' Overview). */
 .ground-dark {
-  background-color: var(--stage-bg);
+  --ground-dark-bg: var(--stage-bg);
+  background: var(--ground-dark-bg);
 }
 :root[data-theme="dark"] .ground-dark {
-  background-color: var(--band-dark-floor);
+  --ground-dark-bg: var(--band-dark-floor);
+  background: var(--ground-dark-bg);
 }

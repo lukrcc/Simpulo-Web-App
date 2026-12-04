@@ -15,7 +15,15 @@ export function useTabBarGeometry(): TabBarGeometry | null {
     let observer: ResizeObserver | null = null;
     let raf = 0;
     const measure = () => {
-      if (!bar || !bar.isConnected) return setGeo(null);
+      // The tab bar can be replaced (logged-out → logged-in after a reload restores the session): then look for the new one.
+      if (!bar || !bar.isConnected) {
+        setGeo(null);
+        observer?.disconnect();
+        tries = 0;
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(find);
+        return;
+      }
       const r = bar.getBoundingClientRect();
       if (r.width === 0) return setGeo(null);
       setGeo({ left: Math.round(r.left), width: Math.round(r.width), bottom: Math.round(window.innerHeight - r.top), top: Math.round(r.top), height: Math.round(r.height) });
@@ -32,10 +40,19 @@ export function useTabBarGeometry(): TabBarGeometry | null {
       observer.observe(bar);
       measure();
     };
+    // A replaced tab bar: a removed node fires no resize – check now and then (cheap, one query).
+    const watch = window.setInterval(() => {
+      if (bar && !bar.isConnected) measure();
+      else if (!bar && tries >= 120) {
+        tries = 0;
+        find();
+      }
+    }, 500);
     find();
     window.addEventListener("resize", measure);
     return () => {
       cancelAnimationFrame(raf);
+      window.clearInterval(watch);
       observer?.disconnect();
       window.removeEventListener("resize", measure);
     };

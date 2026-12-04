@@ -260,6 +260,18 @@ function DepositBody({ card }: { card: Extract<ChatCard, { kind: "deposit" }> })
   return <p className="text-body text-ink">{mine ? t("you", { amount: f.price(card.amount, card.currency), date: f.day(card.restOn) }) : t("other", { name })}</p>;
 }
 
+/** Rent: how many paid of everyone but the host – the same count as the card (for the chat's info column, "Pinned"). */
+export function useRentPaidCount(thread: Thread, card: Extract<ChatCard, { kind: "payment" }>) {
+  const store = useStore();
+  const stay = useStayOf(thread);
+  const money = useHouseMoney(stay);
+  const factors = useRoomFactors();
+  const people = thread.participantIds.filter((id) => id !== stay?.hostId);
+  const today = new Date(clockNow()).toISOString().slice(0, 10);
+  const paid = people.filter((id) => (card.paidIds ?? []).includes(id) || rentStatus(money, id, card.amountPerPerson, stay ? tierOf(stay, id, store.joinRequests, factors) : undefined, today).paid);
+  return { paid: paid.length, total: people.length };
+}
+
 function RentBody({ thread, message, card }: { thread: Thread; message: Message; card: Extract<ChatCard, { kind: "payment" }> }) {
   const t = useTranslations("messages.thread.cards");
   const f = useFormat();
