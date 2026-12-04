@@ -14,7 +14,7 @@ import { getCurrentUser, useStore } from "@/lib/store";
 import { useHydrated } from "@/lib/useHydrated";
 
 /**
- * "Invite friends" as a sheet (CLAUDE.md "Netzwerk im Profil"): a title, one sentence, your link to Simpulo – `/?ref={you}&src=friend`
+ * "Connect in person" (CLAUDE.md "Your people statt Friends") – formerly "Invite friends" – as a sheet (CLAUDE.md "Netzwerk im Profil"): a title, one sentence, your link to Simpulo – `/?ref={you}&src=friend`
  * (lib/links.ts) – as a filled capsule field, "Copy link" (graphite) and "Share" (the system's share sheet, where there is one). Mounted once
  * in AppShell; opened with openInviteFriends(). /profile?invite=1 (where the old page /invite leads) opens it once and drops the parameter.
  */
@@ -56,27 +56,27 @@ export function InviteFriendsSheet() {
   return (
     <Sheet open={open} onClose={closeInviteFriends} title={t("title")}>
       <p className="text-body text-muted">{t("text")}</p>
-      <input
-        readOnly
-        value={link}
-        aria-label={t("linkLabel")}
-        onFocus={(e) => e.currentTarget.select()}
-        className="mt-6 h-11 w-full truncate rounded-full bg-(--fill) px-5 text-body text-ink outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)"
-      />
-      <div className="mt-4 flex flex-wrap gap-3">
-        <Button variant="primary" onClick={copy}>
+      {/* The large QR code: whoever scans it (signed in, or after signing in) and you are connected both ways – met_in_person. */}
+      <div className="mt-6 flex justify-center">
+        <SimpuloQR url={link} size={240} />
+      </div>
+      <p className="mt-8 text-small text-muted">{t("orShare")}</p>
+      <div className="mt-2 flex items-center gap-2">
+        <input
+          readOnly
+          value={link}
+          aria-label={t("linkLabel")}
+          onFocus={(e) => e.currentTarget.select()}
+          className="h-11 min-w-0 flex-1 truncate rounded-full bg-(--fill) px-5 text-body text-ink outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)"
+        />
+        <Button variant="secondary" size="sm" onClick={copy}>
           {t("copy")}
         </Button>
         {canShare && (
-          <Button variant="secondary" onClick={share}>
+          <Button variant="tertiary" size="sm" onClick={share}>
             {t("share")}
           </Button>
         )}
-      </div>
-      {/* In person: "Scan to connect" – the same link as a QR code; whoever scans and joins (or is signed in) becomes your friend. */}
-      <div className="mt-8 flex flex-col items-center gap-3">
-        <SimpuloQR url={link} size={180} />
-        <p className="text-small text-muted">{t("scan")}</p>
       </div>
     </Sheet>
   );

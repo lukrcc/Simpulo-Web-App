@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useStore } from "@/lib/store";
 import { firstTouch } from "@/lib/growth";
 import type { AuthReason } from "@/config/auth-copy";
@@ -40,6 +40,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [currentUserId, addFriend]);
   const [pending, setPending] = useState<PendingAction | null>(null);
   const router = useRouter();
+  // Not signed in yet, came through someone's QR code or link (met_in_person): ask to sign in once – afterwards you're connected both
+  // ways (the effect above for an existing account, onSuccess below for a new one). CLAUDE.md "Your people statt Friends".
+  const askedConnect = useRef(false);
+  useEffect(() => {
+    if (!store.sessionRestored || currentUserId || askedConnect.current) return;
+    const touch = firstTouch();
+    if (!touch?.refUserId || touch.utmSource !== "friend") return;
+    askedConnect.current = true;
+    const them = store.users.find((u) => u.id === touch.refUserId);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the visit's origin is only known in the browser
+    setPending({ ask: { reason: "connect", hostName: them?.name.split(" ")[0] } });
+  }, [store.sessionRestored, currentUserId, store.users]);
 
   const requireAuth = useCallback<RequireAuth>(
     (action, ask) => {

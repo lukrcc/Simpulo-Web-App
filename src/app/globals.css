@@ -570,9 +570,19 @@
   }
   /* Fixed height and place in every state (CLAUDE.md "Your houses – Reihen vereinheitlicht"): only the ground changes – the page's own tone at
      the top, the glass once scrolled, blended in 200ms. */
+  /* CLAUDE.md "Profile: Kopfleiste im Seitenton": the header bar in the page's tone in every state – no glass, no edge, no shadow.
+     --page-ground: the root's page tone (inside the header --bg means its own dark ground). */
+  :root header.glass-bar.glass-bar,
   html[data-at-top] header.glass-bar.glass-bar {
-    /* --page-ground: the root's page tone (inside the header --bg means its own dark ground). */
     background: var(--page-ground);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-bottom-color: transparent;
+    box-shadow: none;
+  }
+  /* Only on the profile: no logo on the left (it stands on the capsule's arc); "Open a House" stays. */
+  html:has([data-profile-page]) header [data-header-left] {
+    visibility: hidden;
   }
   header.glass-bar.glass-bar {
     transition: background-color 200ms ease-out;
@@ -591,15 +601,6 @@
     border-bottom-color: transparent;
     box-shadow: none;
     transition: background-color 200ms ease-out, box-shadow 150ms ease-out;
-  }
-  html:has([data-messenger][data-app-pane="desktop"][data-chat-color="ocean"]) header.glass-bar.glass-bar {
-    --messages-ground: color-mix(in oklab, var(--page-ground) 92%, var(--chat-color-ocean));
-  }
-  html:has([data-messenger][data-app-pane="desktop"][data-chat-color="sage"]) header.glass-bar.glass-bar {
-    --messages-ground: color-mix(in oklab, var(--page-ground) 92%, var(--chat-color-sage));
-  }
-  html:has([data-messenger][data-app-pane="desktop"][data-chat-color="sunset"]) header.glass-bar.glass-bar {
-    --messages-ground: color-mix(in oklab, var(--page-ground) 92%, var(--chat-color-sunset));
   }
   html:has([data-messenger][data-app-pane="desktop"] [data-scrolled]) header.glass-bar.glass-bar {
     box-shadow: var(--messages-head-shadow);

@@ -3,7 +3,7 @@
 // The profile around one question (CLAUDE.md "Profil: Wie ist es, mit dieser Person zu wohnen?"): beside the photo card "Living with {name}"
 // (2–3) and Your people / "You & {Name}" (4, in ProfileView); the second row "Known for" (1–2) and "On the road" (3–4). Your own profile:
 // a small pencil top right on hover – it opens that part's editor in a window (EditSectionSheet).
-import { BadgeCheck, Pencil, Plus, Share } from "lucide-react";
+import { BadgeCheck, Pencil, Plus, QrCode, Share } from "lucide-react";
 import Link from "next/link";
 import { appearsOnProfiles, canSee, profileHref, type ProfileField, type ViewContext } from "@/lib/privacy";
 import { settingsOf } from "@/lib/store";
@@ -20,7 +20,7 @@ import type { ProfileSectionKey } from "@/config/profile-sections";
 import { completedStaysOf } from "@/lib/metrics/profile";
 import { findUser, livedWithFor, useStore } from "@/lib/store";
 import type { User } from "@/lib/types";
-import { friendsOf, livedWithPeople, peopleCounts } from "@/lib/yourPeople";
+import { friendsOf, livedWithPeople, yourPeopleCount } from "@/lib/yourPeople";
 import { cn, firstName } from "@/lib/utils";
 
 export const CARD = "relative rounded-(--card-radius) bg-surface p-6";
@@ -56,7 +56,7 @@ function AddLine({ label, onClick }: { label: string; onClick: () => void }) {
  * ("You both speak German · both night owls") and "Message" / "Plan a House together" (`actions`).
  */
 export type PeopleFilter = "all" | "lived" | "friends";
-export function ProfileMainCard({ user, isMe, viewerId, today, photo, nowIn, ctx, bare = false, part, rowCols = 3, preview = false, onOpenPhoto, onOpenBio, onEdit, onShare, actions }: { user: User; isMe: boolean; viewerId: string | null; today: string; photo?: string; nowIn: string | null; /** Who looks – each part asks canSee (lib/privacy.ts) */ ctx: ViewContext; /** No card: free on the page's tone, top-aligned – the head, 40px, the bio, 24px the living rows, 24px "Looking for" (CLAUDE.md "Profile Feinschliff") */ bare?: boolean; /** Only the head (avatar, name, numbers, socials, actions – the dark band) or only the body (shared, bio, living rows in 3 columns, Looking for) – CLAUDE.md "Profile neu angeordnet" */ part?: "avatar" | "head" | "body"; /** The living rows' columns in the body (the dark head's right side: 2) */ rowCols?: 2 | 3; preview?: boolean; onOpenPhoto: () => void; onOpenBio: () => void; onEdit?: (s: ProfileSectionKey) => void; onFilter?: (f: PeopleFilter) => void; /** A public host page: the share symbol beside the name */ onShare?: () => void; actions?: ReactNode }) {
+export function ProfileMainCard({ user, isMe, viewerId, today, photo, nowIn, ctx, bare = false, part, rowCols = 3, onOpenBio, onEdit, onShare, actions }: { user: User; isMe: boolean; viewerId: string | null; today: string; photo?: string; nowIn: string | null; /** Who looks – each part asks canSee (lib/privacy.ts) */ ctx: ViewContext; /** No card: free on the page's tone, top-aligned – the head, 40px, the bio, 24px the living rows, 24px "Looking for" (CLAUDE.md "Profile Feinschliff") */ bare?: boolean; /** Only the head (avatar, name, numbers, socials, actions – the dark band) or only the body (shared, bio, living rows in 3 columns, Looking for) – CLAUDE.md "Profile neu angeordnet" */ part?: "avatar" | "head" | "body"; /** The living rows' columns in the body (the dark head's right side: 2) */ rowCols?: 2 | 3; preview?: boolean; onOpenPhoto: () => void; onOpenBio: () => void; onEdit?: (s: ProfileSectionKey) => void; onFilter?: (f: PeopleFilter) => void; /** A public host page: the share symbol beside the name */ onShare?: () => void; actions?: ReactNode }) {
   const t = useTranslations("profile.grid");
   const tl = useTranslations("profile.living");
   const store = useStore();
@@ -65,7 +65,7 @@ export function ProfileMainCard({ user, isMe, viewerId, today, photo, nowIn, ctx
   const viewer = !isMe && viewerId ? findUser(store, viewerId) : undefined;
   const mine = viewer ? livingOf(viewer) : undefined;
   const houses = completedStaysOf(store, user.id, today);
-  const counts = peopleCounts(store, user.id);
+  const people = yourPeopleCount(store, user.id);
   const countries = canSee(store, user, "beenTo", ctx) ? ([...new Set(houses.map((s) => s.location.country).filter(Boolean))] as string[]) : [];
   // Private until a decision needs it (CLAUDE.md "Sichtbarkeit aller Profil-Angaben"): every part asks canSee.
   const see = (field: ProfileField) => canSee(store, user, field, ctx);
@@ -95,21 +95,22 @@ export function ProfileMainCard({ user, isMe, viewerId, today, photo, nowIn, ctx
   const looking = user.lookingFor ?? [];
   // The head's type (CLAUDE.md "Profilkopf als Kapsel"): only three text sizes – the name (text-h1), the numbers (text-row) and the body
   // text (text-body, also the living rows, "Looking for", the bio, the labels) – and ONE capsule size (the social links, 44px). Nothing else.
+  // Not clickable (CLAUDE.md "Your people statt Friends").
   const avatarPart = (
-    <button type="button" onClick={onOpenPhoto} disabled={!photo || preview} aria-label={t("openPhoto", { name: firstName(user) })} data-preview-part="photos" className="shrink-0 self-start rounded-full transition-transform duration-150 enabled:hover:scale-[0.98] md:self-center">
-      <PersonPhoto src={photo} alt="" size={240} className="size-40 md:size-[220px]" />
-    </button>
+    <div data-preview-part="photos" className="shrink-0 self-start rounded-full md:self-center">
+      <PersonPhoto src={photo} alt={t("openPhoto", { name: firstName(user) })} size={280} className="size-40 md:size-[280px]" />
+    </div>
   );
   const stats: { key: string; value: number; label: string }[] = see("numbers")
     ? [
         { key: "houses", value: houses.length, label: t("stat.houses", { count: houses.length }) },
-        { key: "lived", value: counts.lived, label: t("stat.lived") },
-        { key: "friends", value: counts.friends, label: t("stat.friends", { count: counts.friends }) },
+        // People = Your people: lived together + met in person, one number (CLAUDE.md "Your people statt Friends").
+        { key: "people", value: people, label: t("stat.people", { count: people }) },
         ...(countries.length > 0 ? [{ key: "countries", value: countries.length, label: t("stat.countries", { count: countries.length }) }] : []),
       ]
     : [];
   const headPart = (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex h-full min-w-0 flex-col gap-4">
       <p className="flex items-center gap-2 text-h1 text-ink">
         <span className="truncate">{firstName(user)}</span>
         {isVerified(user) && <BadgeCheck aria-label={t("verified")} className="size-6 shrink-0 text-accent" />}
@@ -121,9 +122,11 @@ export function ProfileMainCard({ user, isMe, viewerId, today, photo, nowIn, ctx
       </p>
       {nowIn && <p className="-mt-2 text-body text-muted">{t("nowIn", { place: nowIn })}</p>}
       {socials.length > 0 && <SocialLinks user={user} variant="full" max={3} large tone="image" />}
+      {/* Someone else's: Message · Plan a House together · "···" under the details (never squeezing the name). */}
+      {actions && <div>{actions}</div>}
       {/* The numbers as blocks: the number large, the label under it – not clickable, no hover. */}
       {stats.length > 0 && (
-        <dl data-profile-numbers className="flex flex-wrap gap-x-8 gap-y-3">
+        <dl data-profile-numbers className="mt-auto flex flex-wrap gap-x-8 gap-y-3">
           {stats.map((s) => (
             <div key={s.key} className="flex flex-col-reverse">
               <dt className="text-body text-muted">{s.label}</dt>
@@ -132,8 +135,6 @@ export function ProfileMainCard({ user, isMe, viewerId, today, photo, nowIn, ctx
           ))}
         </dl>
       )}
-      {/* Someone else's: Message · Plan a House together · "···" under the details (never squeezing the name). */}
-      {actions && <div>{actions}</div>}
     </div>
   );
   // "Looking for a, b and c" – a sentence in the living rows' style, at most 3, lowercase inside it (the data stays for recommendations).
@@ -160,7 +161,7 @@ export function ProfileMainCard({ user, isMe, viewerId, today, photo, nowIn, ctx
         own && <AddLine label={t("addBio")} onClick={() => onEdit?.("about")} />
       )}
       {rows.length > 0 || looking.length > 0 ? (
-        <ul data-living-rows className={cn("grid gap-x-8 gap-y-2.5", rowCols === 3 ? "grid-cols-2 md:grid-cols-3" : "grid-cols-2")}>
+        <ul data-living-rows className={cn("mt-auto grid gap-x-8 gap-y-2.5", rowCols === 3 ? "grid-cols-2 md:grid-cols-3" : "grid-cols-2")}>
           {rows.map((r) => (
             <li key={r.key} className="flex min-w-0 items-center gap-2.5 text-body text-ink">
               <span aria-hidden className="w-5 shrink-0 text-center">
@@ -186,11 +187,11 @@ export function ProfileMainCard({ user, isMe, viewerId, today, photo, nowIn, ctx
   if (part === "avatar") return avatarPart;
   if (part === "head")
     return (
-      <div aria-labelledby="profile-name" data-profile-card data-preview-part="basics" className="group min-w-0">
+      <div aria-labelledby="profile-name" data-profile-card data-preview-part="basics" className="group h-full min-w-0">
         {headPart}
       </div>
     );
-  if (part === "body") return <section aria-label={t("aboutLabel", { name: firstName(user) })} data-profile-body className="flex min-w-0 flex-col gap-5">{bodyPart}</section>;
+  if (part === "body") return <section aria-label={t("aboutLabel", { name: firstName(user) })} data-profile-body className="flex h-full min-w-0 flex-col gap-5">{bodyPart}</section>;
   return (
     <section aria-labelledby="profile-name" data-profile-card data-preview-part="basics" className={cn(bare ? "flex min-h-0 flex-col gap-6 [&>*:nth-child(2)]:mt-4" : cn(CARD, "flex min-h-0 flex-col gap-5 p-8"), "group")}>
       {headPart}
@@ -206,7 +207,7 @@ export function ProfileMainCard({ user, isMe, viewerId, today, photo, nowIn, ctx
  */
 /** The row shows at most this many people (then "See all"). */
 const PEOPLE_ROW_MAX = 12;
-export function PeopleRow({ user, isMe, viewerId, filter, onFilter, today }: { user: User; isMe: boolean; viewerId: string | null; filter: PeopleFilter; onFilter: (f: PeopleFilter) => void; today: string }) {
+export function PeopleRow({ user, isMe, viewerId, today }: { user: User; isMe: boolean; viewerId: string | null; today: string }) {
   const t = useTranslations("profile.grid");
   const tv = useTranslations("profile.view");
   const tr = useTranslations("common.ui.rows");
@@ -217,7 +218,8 @@ export function PeopleRow({ user, isMe, viewerId, filter, onFilter, today }: { u
   if (isMe) {
     const lived = livedWithPeople(store, user.id).filter(keep);
     const friends = friendsOf(store, user.id).filter(keep);
-    const list = filter === "lived" ? lived : filter === "friends" ? friends : [...new Map([...lived, ...friends].map((u) => [u.id, u])).values()];
+    // Your people: lived together + met in person – one group, no filter.
+    const list = [...new Map([...lived, ...friends].map((u) => [u.id, u])).values()];
     // The order (CLAUDE.md "Profile ohne Seiten-Scrollen"): the same "Next" place as you first, then the latest lived with, then friends.
     const mine = new Set(activeInForOf(store.inFor, user.id, today).map((x) => x.placeId));
     const sameNext = (u: User) => activeInForOf(store.inFor, u.id, today).some((x) => mine.has(x.placeId));
@@ -238,33 +240,25 @@ export function PeopleRow({ user, isMe, viewerId, filter, onFilter, today }: { u
           {title}
         </h2>
         {isMe && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div role="tablist" aria-label={title} className="flex flex-wrap gap-1.5">
-              {(["all", "lived", "friends"] as const).map((f) => (
-                <button key={f} type="button" role="tab" aria-selected={filter === f} onClick={() => onFilter(f)} className={cn("press h-9 rounded-full px-4 text-body font-medium transition-colors duration-150", filter === f ? "bg-ink text-inverse" : "bg-(--fill) text-ink hover:bg-ink/8")}>
-                  {t(`filter.${f}`)}
-                </button>
-              ))}
-            </div>
-            <Link href={filter === "friends" ? "/people?tab=friends" : "/people"} className="ml-3 inline-flex items-center gap-1.5 text-body font-semibold text-ink transition-colors duration-150 hover:text-ink/70">
-              {tr("seeAll")} →
-            </Link>
-          </div>
+          <Link href="/people" className="inline-flex items-center gap-1.5 text-body font-semibold text-ink transition-colors duration-150 hover:text-ink/70">
+            {tr("seeAll")} →
+          </Link>
         )}
       </div>
       {!isMe && people.length === 0 ? (
         <p className="mt-4 text-body text-muted">{t("nothingInCommon")}</p>
       ) : (
-        <Shelf variant="flat" hoverArrows top="mt-4">
+        <Shelf variant="flat" hoverArrows top="mt-4" mediaHeight="120px">
           {/* Your own: "Invite" first – the window with your link, Copy/Share and the QR code "Scan to connect". */}
           {isMe && (
             <div className="w-32 shrink-0">
+              {/* "Connect": the QR window – met in person (CLAUDE.md "Your people statt Friends"). */}
               <button type="button" onClick={openInviteFriends} data-people-invite className="flex flex-col items-start gap-2 text-left transition-[filter] duration-150 hover:brightness-90">
                 <span className="grid size-30 place-items-center rounded-full bg-(--fill) text-ink">
-                  <Plus aria-hidden className="size-7" strokeWidth={1.75} />
+                  <QrCode aria-hidden className="size-8" strokeWidth={1.75} />
                 </span>
-                <span className="w-full truncate text-body font-medium text-ink">{t("invite")}</span>
-                <span className="-mt-1.5 w-full truncate text-small text-muted">{t("inviteLine")}</span>
+                <span className="w-full truncate text-body font-medium text-ink">{t("connect")}</span>
+                <span className="-mt-1.5 w-full truncate text-small text-muted">{t("connectLine")}</span>
               </button>
             </div>
           )}

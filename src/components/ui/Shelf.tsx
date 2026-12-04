@@ -8,7 +8,9 @@ import { IconButton } from "@/components/ui/IconButton";
 import { reducedMotion } from "@/lib/shelves";
 import { cn } from "@/lib/utils";
 
-const ARROW = "absolute top-1/2 z-20 hidden -translate-y-1/2 transition-opacity duration-200 md:flex";
+// The arrows sit on the middle of the MEDIA (the picture or the circle), not of the whole entry (CLAUDE.md "Karussell-Pfeile mittig zum Bild"):
+// top = --shelf-media-mid; never on touch (swipe), only where the row can scroll that way.
+const ARROW = "absolute z-20 hidden -translate-y-1/2 transition-opacity duration-200 md:flex pointer-coarse:hidden";
 const ARROW_GONE = "pointer-events-none opacity-0";
 
 /**
@@ -32,6 +34,7 @@ export function Shelf({
   onRest,
   frameProps,
   hoverArrows = false,
+  mediaHeight,
 }: {
   children: ReactNode;
   className?: string;
@@ -53,6 +56,9 @@ export function Shelf({
   /** The arrows only while the pointer is over the row (Your houses' rows, CLAUDE.md "Your houses – Reihen vereinheitlicht") */
   hoverArrows?: boolean;
   frameProps?: Record<`data-${string}`, string | boolean | undefined>;
+  /** The height of an entry's media (a CSS length, e.g. the people's circle "120px"): the arrows centre on it. Without it the row measures its
+   *  first entry's media – `[data-shelf-media]` inside it, else the entry itself (House cards: the picture IS the card). */
+  mediaHeight?: string;
 }) {
   const t = useTranslations("explore.collections");
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -174,15 +180,36 @@ export function Shelf({
     root.scrollBy({ left: direction * distance, behavior: reducedMotion() ? "auto" : "smooth" });
   }
 
+  // Without mediaHeight: the first entry's media, measured (cards change height with the window).
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [measuredMid, setMeasuredMid] = useState<number | null>(null);
+  useEffect(() => {
+    if (mediaHeight) return;
+    const track = viewportRef.current?.querySelector<HTMLElement>(".shelf-track");
+    const first = track?.firstElementChild as HTMLElement | null;
+    if (!track || !first) return;
+    const media = first.querySelector<HTMLElement>("[data-shelf-media]") ?? first;
+    const measure = () => {
+      const t = track.getBoundingClientRect();
+      const m = media.getBoundingClientRect();
+      setMeasuredMid(Math.round(m.top - t.top + m.height / 2));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(media);
+    return () => ro.disconnect();
+  }, [mediaHeight, children]);
+  const mid = mediaHeight ? `calc(${mediaHeight} / 2)` : measuredMid !== null ? `${measuredMid}px` : "50%";
+
   return (
-    <div {...frameProps} data-hover-arrows={hoverArrows || undefined} className={cn("shelf-frame", variant === "flat" && "shelf-flat", top, className)}>
+    <div ref={frameRef} {...frameProps} data-hover-arrows={hoverArrows || undefined} className={cn("shelf-frame", variant === "flat" && "shelf-flat", top, className)}>
       <div ref={viewportRef} data-shelf data-snap={snap ? undefined : "off"} className="shelf">
         <div className="shelf-track">{children}</div>
       </div>
-      <IconButton data-shelf-arrow variant="onImage" size="lg" tabIndex={ends.prev ? undefined : -1} aria-hidden={!ends.prev} aria-label={t("scrollBack")} onClick={() => page(-1)} className={cn(ARROW, "left-4", !ends.prev && ARROW_GONE)}>
+      <IconButton data-shelf-arrow variant="onImage" size="lg" tabIndex={ends.prev ? undefined : -1} aria-hidden={!ends.prev} aria-label={t("scrollBack")} onClick={() => page(-1)} style={{ top: mid }} className={cn(ARROW, "left-4", !ends.prev && ARROW_GONE)}>
         <ChevronLeft className="size-5" aria-hidden />
       </IconButton>
-      <IconButton data-shelf-arrow variant="onImage" size="lg" tabIndex={ends.next ? undefined : -1} aria-hidden={!ends.next} aria-label={t("scrollOn")} onClick={() => page(1)} className={cn(ARROW, "right-4", !ends.next && ARROW_GONE)}>
+      <IconButton data-shelf-arrow variant="onImage" size="lg" tabIndex={ends.next ? undefined : -1} aria-hidden={!ends.next} aria-label={t("scrollOn")} onClick={() => page(1)} style={{ top: mid }} className={cn(ARROW, "right-4", !ends.next && ARROW_GONE)}>
         <ChevronRight className="size-5" aria-hidden />
       </IconButton>
     </div>

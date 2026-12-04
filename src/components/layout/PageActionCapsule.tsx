@@ -20,7 +20,7 @@ export interface PageAction {
   onSelect?: () => void;
 }
 
-export function PageActionCapsule({ actions, label, path }: { actions: readonly PageAction[]; /** For screen readers: the group's name */ label: string; /** Only on this page: Next keeps a left page mounted (hidden) – its portal would stay */ path: string }) {
+export function PageActionCapsule({ actions, label, path, edge = "page" }: { actions: readonly PageAction[]; /** For screen readers: the group's name */ label: string; /** Only on this page: Next keeps a left page mounted (hidden) – its portal would stay */ path: string; /** "window": right-aligned at the window's edge, as far from it as the dev button from the left (16px, left-4) – the profile. "page": the page grid's right edge. */ edge?: "page" | "window" }) {
   const pathname = usePathname();
   const geo = useTabBarGeometry();
   const [shown, setShown] = useState(false);
@@ -48,7 +48,7 @@ export function PageActionCapsule({ actions, label, path }: { actions: readonly 
       // Right-aligned on the page edge (CLAUDE.md "Profile Feinschliff"): the page grid's right content edge – the same as "Open a House" in the
       // header (.page-grid: 1600px + 2 × --page-gutter, centred → the edge sits max(gutter, (100vw − 1600px) / 2) from the right); the tab
       // bar's height and vertical place, the tab bar stays centred.
-      style={{ right: "max(var(--page-gutter), calc((100vw - 1600px) / 2))", top: geo.top, height: geo.height }}
+      style={{ right: edge === "window" ? "1rem" : "max(var(--page-gutter), calc((100vw - 1600px) / 2))", top: geo.top, height: geo.height }}
       className={cn(
         // The tab bar's glass (the same classes as BottomTabBar from 744px), fully round.
         "header-glass glass-bar tab-bar fixed z-40 hidden items-center gap-0.5 rounded-full px-1.5 md:flex md:shadow-(--shadow-float) split:shadow-none",

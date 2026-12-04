@@ -51,7 +51,7 @@ export function AuthSheet({ open, reason, hostName, onClose, onSuccess }: AuthSh
 
   const tReason = useTranslations("auth.reasons");
   const host = hostName || tReason("theHost");
-  const copy = { title: tReason(`${reason}.title`), subline: tReason(`${reason}.subline`, { hostName: host }) };
+  const copy = { title: tReason(`${reason}.title`, { hostName: host }), subline: tReason(`${reason}.subline`, { hostName: host }) };
   // One sheet for both steps – switching between two trees remounted AuthOptions and lost the "Complete your profile" step.
   return (
     <Sheet

@@ -42,8 +42,6 @@ import { NotchedCard } from "@/components/ui/NotchedCard";
 import { placeImageOf } from "@/config/place-images";
 import { getPlaceImage } from "@/lib/data/placeImage";
 import { HOST_POLICY } from "@/config/policies";
-import { CARD } from "@/components/profile/ProfileCards";
-import { CardArrow, CardIcon } from "@/components/ui/CardIcon";
 import { ACTION_OF, ComingUp, type UpLine } from "@/components/yourhouses/ComingUp";
 import { Sheet } from "@/components/ui/Sheet";
 import { DarkBand } from "@/components/ui/DarkBand";
@@ -352,6 +350,13 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
   }, 0);
   const paidThisMonthCount = paidMine.length;
   const hostStats = hostStatsFor(store, earnings, me ?? "", today);
+  // Refund on the way: my refunded payments for a House that isn't over yet (a refund takes 5–10 days; mock – the provider will say).
+  const refundOnTheWay = store.payments
+    .filter((p) => p.userId === me && p.status === "refunded")
+    .reduce((sum, p) => {
+      const stay = store.stays.find((st) => st.id === p.stayId);
+      return stay && stay.endDate >= today ? sum + convertApprox(p.refundedAmount ?? p.total, stay.currency, viewer) : sum;
+    }, 0);
   const toPay = tasks.filter((e) => !e.due || e.due.slice(0, 7) <= month).reduce((sum, e) => sum + (e.money ?? 0), 0);
 
   // Your houses in three groups (empty ones hidden): Hosting (yours, drafts too), Going (accepted – paid and booked as well), Waiting
@@ -474,17 +479,18 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
             <div data-up-next className="min-w-0 split:h-(--card-h-standard)">
               <HeroCard stay={upNext} now={now} placeId={next?.placeId} fresh={livedIn.length === 0 && !hasHosted && joined.length === 0} />
             </div>
-            {/* CLAUDE.md "Your houses: drei gleich hohe Karten (1 · 2 · 1)": Hero · Coming up (white card, 2–3) · Money (white card, 4) – the
-                same top and bottom (--card-h-standard). */}
-            {/* The white cards keep the page's own colours on the dark ground (.page-tokens); the hero keeps the band's (its notch, its cream button). */}
-            <div className="page-tokens min-h-0 min-w-0 split:col-span-2 split:h-(--card-h-standard)">
-              <ComingUp lines={coming} now={now} />
+            {/* CLAUDE.md "Your houses Overview ohne weiße Karten": Hero (1, the only card) · Coming up (2–3) · Money (4) straight on the dark
+                band, light text; their headings flush with the hero card's top. */}
+            <div className="min-h-0 min-w-0 split:col-span-2 split:h-(--card-h-standard)">
+              <ComingUp lines={coming} now={now} bare />
             </div>
-            <div className="page-tokens min-h-0 min-w-0 split:h-(--card-h-standard)">
+            <div className="min-h-0 min-w-0 split:h-(--card-h-standard)">
               <MoneyCard
                 host={hasHosted && payOk}
                 toPay={toPay}
                 toPayCount={tasks.filter((e) => e.money).length}
+                toPayDue={tasks.filter((e) => e.money && e.due).map((e) => e.due!.slice(0, 10)).toSorted()[0] ?? null}
+                refund={refundOnTheWay}
                 paid={paidThisMonth}
                 paidCount={paidThisMonthCount}
                 earned={convertApprox(hostStats.type === "pro" ? hostStats.earningsThisYear : earnings.thisYear, "EUR", viewer)}
@@ -832,57 +838,57 @@ function addDaysIso(day: string, days: number): string {
 }
 
 /**
- * "Money" (guests) / "Money & Hosting" (hosts) (CLAUDE.md "Your houses: drei gleich hohe Karten", "Overview: dunkler Streifen"): column 4, a
- * white card with its title (green icon square); rows at equal distances, each a label (secondary) over a number (large) and a small line;
- * each row a link. Guests: Still to pay · Paid this month. Hosts: Still to pay · Earned {year} · Next payout, and at the foot – set apart –
- * "Host level ●●●○○ {n} more full House to Top Host →", the whole line to the host's page. €0 in the secondary colour.
+ * "Money" (CLAUDE.md "Your houses Overview ohne weiße Karten"): column 4, straight on the dark band – no card. The heading "Money →" with its
+ * symbol is the link to /money (hover the light glass capsule). Under it at most 4 rows, a small label over the value: Still to pay ("€x · due
+ * {date}" or "All paid ✓"), Paid this month, Refund on the way (only with one); hosts also Earned {year} (under it "next payout €x on {date}")
+ * and Host level with its dots. Display only.
  */
-function MoneyCard({ host, toPay, toPayCount, paid, paidCount, earned, earnedHouses, year, next, hosting }: { host: boolean; toPay: number; toPayCount: number; paid: number; paidCount: number; earned: number; earnedHouses: number; year: string; next: { amount: number; date: string } | null; hosting: { done: number; goal: number } }) {
+function MoneyCard({ host, toPay, toPayDue, refund, paid, earned, year, next, hosting }: { host: boolean; toPay: number; toPayCount: number; toPayDue: string | null; refund: number; paid: number; paidCount: number; earned: number; earnedHouses: number; year: string; next: { amount: number; date: string } | null; hosting: { done: number; goal: number } }) {
   const td = useTranslations("houses.home.dash.money");
   const f = useFormat();
   const viewer = usePreferredCurrency();
   const euro = (n: number) => f.price(Math.round(n), viewer);
-  const rows: { key: string; label: string; value: string; zero: boolean; sub: ReactNode }[] = [
-    { key: "toPay", label: td("toPay"), value: euro(toPay), zero: Math.round(toPay) === 0, sub: toPayCount > 0 ? td("payments", { count: toPayCount }) : td("nothingOpen") },
-    ...(host
-      ? [
-          { key: "earned", label: td("earned", { year }), value: euro(earned), zero: Math.round(earned) === 0, sub: td("houses", { count: earnedHouses }) },
-          { key: "next", label: td("next"), value: euro(next?.amount ?? 0), zero: !next || Math.round(next.amount) === 0, sub: next ? f.day(next.date) : td("noneScheduled") },
-        ]
-      : [{ key: "paid", label: td("paid"), value: euro(paid), zero: Math.round(paid) === 0, sub: td("payments", { count: paidCount }) }]),
-  ];
-  const more = Math.max(0, hosting.goal - hosting.done);
+  type Row = { key: string; label: string; value: ReactNode; sub?: string; muted?: boolean };
+  const toPayRow: Row = Math.round(toPay) > 0 ? { key: "toPay", label: td("toPay"), value: toPayDue ? td("dueOn", { amount: euro(toPay), date: f.day(toPayDue) }) : euro(toPay) } : { key: "toPay", label: td("toPay"), value: td("allPaid"), muted: true };
+  const paidRow: Row = { key: "paid", label: td("paid"), value: euro(paid), muted: Math.round(paid) === 0 };
+  const refundRow: Row[] = Math.round(refund) > 0 ? [{ key: "refund", label: td("refund"), value: euro(refund) }] : [];
+  const hostRows: Row[] = host
+    ? [
+        { key: "earned", label: td("earned", { year }), value: euro(earned), muted: Math.round(earned) === 0, sub: next ? td("nextPayout", { amount: euro(next.amount), date: f.day(next.date) }) : td("noneScheduled") },
+        {
+          key: "level",
+          label: td("hostLevel"),
+          value: (
+            <span className="inline-flex gap-1.5 py-2" role="img" aria-label={td("level", { done: hosting.done, goal: hosting.goal })}>
+              {Array.from({ length: hosting.goal }, (_, i) => (
+                <span key={i} className={cn("size-2.5 rounded-full", i < hosting.done ? "bg-ink" : "bg-ink/20")} />
+              ))}
+            </span>
+          ),
+          sub: hosting.goal - hosting.done > 0 ? td("toTopHost", { count: hosting.goal - hosting.done }) : td("topHost"),
+        },
+      ]
+    : [];
+  // At most 4: hosts – to pay, earned, level, then refund / paid; guests – to pay, paid, refund.
+  const rows = (host ? [toPayRow, ...hostRows, ...refundRow, paidRow] : [toPayRow, paidRow, ...refundRow]).slice(0, 4);
   return (
-    // The whole card one link to /money (CLAUDE.md "Geld an einem Ort"): ↗ top right, hover scale 0.98 like other cards; inside only display.
-    <Link href="/money" aria-labelledby="money-title" data-money-card className={cn(CARD, "card-link relative flex h-full min-h-0 flex-col gap-3")}>
-      <h3 id="money-title" className="flex items-center gap-2.5 text-body font-semibold text-ink">
-        <CardIcon icon={Wallet} tone="green" />
-        {td("title")}
+    <section aria-labelledby="money-title" data-money-card className="flex h-full min-h-0 flex-col gap-4">
+      <h3 id="money-title" className="text-body font-semibold text-ink">
+        <Link href="/money" className="-mx-3 inline-flex h-9 items-center gap-2 rounded-full px-3 transition-colors duration-150 hover:bg-(--header-pill) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)">
+          <Wallet aria-hidden className="size-4" strokeWidth={1.75} />
+          {td("title")} →
+        </Link>
       </h3>
-      <CardArrow />
-      <ul className="flex min-h-0 flex-1 flex-col justify-between">
+      <ul className="flex flex-col gap-4">
         {rows.map((row) => (
           <li key={row.key} data-money-row={row.key}>
             <span className="block text-small text-muted">{row.label}</span>
-            <span className={cn("block text-h3 tabular-nums", row.zero ? "text-muted" : "text-ink")}>{row.value}</span>
-            <span className="block text-small text-muted">{row.sub}</span>
+            <span className={cn("block text-h3 tabular-nums", row.muted ? "text-muted" : "text-ink")}>{row.value}</span>
+            {row.sub && <span className="block text-small text-muted">{row.sub}</span>}
           </li>
         ))}
       </ul>
-      {host && (
-        <span data-host-level className="mt-2 flex flex-col gap-1">
-          <span className="flex items-center gap-2 text-small text-muted">
-            {td("hostLevel")}
-            <span className="inline-flex gap-1" role="img" aria-label={td("level", { done: hosting.done, goal: hosting.goal })}>
-              {Array.from({ length: hosting.goal }, (_, i) => (
-                <span key={i} className={cn("size-2 rounded-full", i < hosting.done ? "bg-ink" : "bg-ink/15")} />
-              ))}
-            </span>
-          </span>
-          <span className="text-small text-ink">{more > 0 ? td("toTopHost", { count: more }) : td("topHost")}</span>
-        </span>
-      )}
-    </Link>
+    </section>
   );
 }
 

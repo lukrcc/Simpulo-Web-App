@@ -1,7 +1,7 @@
 "use client";
 
 import { buttonStyles } from "@/components/ui/ActionButton";
-import { PeopleRow, ProfileMainCard, type PeopleFilter } from "@/components/profile/ProfileCards";
+import { PeopleRow, ProfileMainCard } from "@/components/profile/ProfileCards";
 import { EditSectionSheet } from "@/components/views/EditProfile";
 import { canSee, hostsPublicly, locationLabel, photoHiddenFor, userByProfileId, viewAsContext, viewContextOf, visibleHostedHouses, type ViewContext } from "@/lib/privacy";
 import { useDevSetting } from "@/lib/devSettings";
@@ -9,12 +9,11 @@ import { currentHouseOf } from "@/lib/metrics/profile";
 import { placeShortOf } from "@/lib/shortName";
 import { BackButton } from "@/components/ui/BackButton";
 import { publicName } from "@/config/privacy";
-import { Settings as SettingsIcon, Eye, Lock, MoreHorizontal, Pencil, SearchX, UserX } from "lucide-react";
+import { Settings as SettingsIcon, Eye, Lock, MoreHorizontal, SearchX, UserX } from "lucide-react";
 import Link from "next/link";
-import { PageActionCapsule } from "@/components/layout/PageActionCapsule";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { use, useState, useSyncExternalStore, type ReactNode } from "react";
+import { use, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { crewThreadId } from "@/lib/links";
 import { InviteSheet } from "@/components/InviteSheet";
@@ -34,6 +33,7 @@ import { canInvite } from "@/lib/invites";
 import { profileViewFor, type ProfileView as ProfileVisibility } from "@/lib/profilePrivacy";
 import { getCurrentUser, isBlocked, isCrewMember, settingsOf, useStore } from "@/lib/store";
 import type { Stay, User } from "@/lib/types";
+import { consentsOf } from "@/lib/consent";
 import { cn, firstName } from "@/lib/utils";
 import { yourPeople } from "@/lib/yourPeople";
 
@@ -221,8 +221,6 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
   // Your own profile: the pencil on a card opens that part's editor in a window (CLAUDE.md "Profil im Raster von Your houses").
   const [editing, setEditing] = useState<ProfileSectionKey | null>(null);
   const [sharing, setSharing] = useState(false);
-  // The people list's filter (All · Lived with · Friends) – the numbers in the main card set it too.
-  const [filter, setFilter] = useState<PeopleFilter>("all");
   // CLAUDE.md "Profile neu angeordnet": the head in the dark band on top (the same as "For your next trip", full width), under it on the page
   // tone the bio, the living rows in 3 columns and "Looking for", then "Your people" (or "You & {Name}") as a sideways row. The page scrolls.
   const head = (
@@ -238,7 +236,6 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
             onOpenPhoto={() => onOpenPhoto(0)}
             onOpenBio={() => setBioOpen(true)}
             onEdit={isMe && !preview ? setEditing : undefined}
-            onFilter={isMe ? setFilter : undefined}
       part="head"
       bare
       onShare={!preview && hostsPublicly(store, user.id) ? () => setSharing(true) : undefined}
@@ -266,12 +263,12 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
       onOpenPhoto={() => onOpenPhoto(0)}
       onOpenBio={() => setBioOpen(true)}
       onEdit={isMe && !preview ? setEditing : undefined}
-      onFilter={isMe ? setFilter : undefined}
       part="body"
       rowCols={2}
       bare
     />
   );
+  const since = consentsOf(user).findLast((c) => c.kind === "terms")?.at;
   const avatar = (
     <ProfileMainCard user={user} isMe={isMe} viewerId={viewerId} today={today} photo={photos[0]} nowIn={nowIn} ctx={ctx} preview={preview} onOpenPhoto={() => onOpenPhoto(0)} onOpenBio={() => setBioOpen(true)} part="avatar" bare />
   );
@@ -282,7 +279,7 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
       data-profile-bento
       className={cn(
         "page-grid flex flex-col gap-(--section-gap)",
-        preview ? "py-6" : "pt-(--section-gap) max-split:pb-16 split:min-h-[calc(100dvh-var(--header-total)-var(--tabbar-safe)-12px)]",
+        preview ? "py-6" : "max-split:pb-16",
       )}
     >
       <h1 id="profile-name" className="sr-only">
@@ -296,34 +293,39 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
       {/* The head as a capsule (CLAUDE.md "Profilkopf als Kapsel"): flat graphite, left a semicircle (radius = half its height) with the
           avatar centred in it, from the page edge to the right window edge (square there – it runs out of the picture). Inside: left the
           name, "Now in", the links and the numbers; right, top-aligned with the name, the bio, the living rows and "Looking for". */}
+      {/* From 1100px one screen (CLAUDE.md "Profile: Kopfleiste im Seitenton"): the capsule's top = the page margin from the window's top
+          (the header bar wears the page tone, the logo is hidden here – it stands on the capsule's arc); capsule → "Your people" and the row →
+          tab bar share the rest equally, at least 32px (two growing spacers – the first 12px larger, the tab bar floats 12px above --tabbar-safe). */}
+      <div
+        data-profile-page={preview ? undefined : ""}
+        className={cn("flex flex-col gap-(--section-gap)", !preview && "pt-(--section-gap) split:min-h-[calc(100dvh-var(--header-total)-var(--tabbar-safe))] split:gap-0 split:pt-[calc(var(--page-gutter)-var(--header-total))]")}
+      >
       <section
         data-profile-capsule
         aria-label={tv("aboutTitle", { name: firstName(user) })}
         className={cn(
-          "ground-dark flex flex-col gap-6 rounded-(--card-radius) p-6 md:flex-row md:items-center md:gap-10 md:rounded-l-full",
-          preview ? "md:rounded-r-(--card-radius)" : "md:rounded-r-none md:[margin-right:calc(-1*max(var(--page-gutter),(100vw-1600px)/2))] md:pr-[max(var(--page-gutter),(100vw-1600px)/2)]",
+          // Avatar 280px + 2 × 24px = 328px high; the avatar's centre = the left semicircle's centre (24 + 140 = 328 / 2).
+          "ground-dark relative flex flex-col gap-6 rounded-(--card-radius) p-6 md:min-h-[328px] md:pl-[calc(var(--cap-h,328px)/2-140px)] md:flex-row md:items-center md:gap-10 md:rounded-l-full",
+          // Column B ends --page-gutter before the window edge.
+          preview ? "md:rounded-r-(--card-radius)" : "md:rounded-r-none md:[margin-right:calc(-1*max(var(--page-gutter),(100vw-1600px)/2))] md:pr-(--page-gutter)",
         )}
       >
+        {/* "simpulo. · member since {year}" along the capsule's upper left arc – between the avatar and the edge (only here). */}
+        {!preview && <ArcLettering year={since ? new Date(since).getFullYear() : null} />}
         {avatar}
-        <div className="grid min-w-0 flex-1 items-start gap-8 split:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] split:gap-x-12">
+        {/* Two columns, 64px apart, no line: A (name … numbers) and B (bio, living rows, Looking for) – top edges and bottom edges level. */}
+        <div className="grid min-w-0 flex-1 gap-8 md:self-stretch split:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] split:gap-x-16">
           {head}
           {body}
         </div>
       </section>
-      {!preview && (isMe || canSee(store, user, "sharedPeople", ctx)) && <div className="split:mt-auto"><PeopleRow user={user} isMe={isMe} viewerId={viewerId} filter={filter} onFilter={setFilter} today={today} /></div>}
+      {!preview && <div aria-hidden className="hidden split:block split:min-h-11 split:shrink-0 split:grow split:basis-3" />}
+      {!preview && (isMe || canSee(store, user, "sharedPeople", ctx)) && <PeopleRow user={user} isMe={isMe} viewerId={viewerId} today={today} />}
+      {!preview && <div aria-hidden className="hidden split:block split:min-h-8 split:shrink-0 split:grow split:basis-0" />}
+      </div>
       {/* The header bar's middle stays empty on Profile (CLAUDE.md "Profile: Kopfleiste leer"). Your own: Edit · Settings in the glass capsule
           beside the tab bar from 744px; phones keep them under the cards. */}
       {!preview && isMe && <ProfileActions user={user} isMe previewing={previewing} viewerId={viewerId} today={today} className="mt-4 justify-center md:hidden" />}
-      {!preview && isMe && !previewing && (
-        <PageActionCapsule
-          path="/profile"
-          label={tv("pageActions")}
-          actions={[
-            { label: tv("edit"), icon: Pencil, href: "/settings/profile" },
-            { label: tv("settingsWord"), icon: SettingsIcon, href: "/settings" },
-          ]}
-        />
-      )}
       {isMe && !preview && <EditSectionSheet me={user} section={editing} onClose={() => setEditing(null)} />}
       {/* "Share profile" – the share symbol beside the name (a public host page only). */}
       {!preview && hostsPublicly(store, user.id) && <ShareSheet target={{ kind: "profile", user }} open={sharing} onClose={() => setSharing(false)} />}
@@ -517,4 +519,48 @@ export function ProfilePreviewBody({ user, hideAge }: { user: User; hideAge: boo
   const view = profileViewFor(store, user, null, today);
   // As a housemate sees it (CLAUDE.md "Sichtbarkeit aller Profil-Angaben"): the whole profile, without what's only for yourself.
   return <ProfileBento user={user} isMe={false} previewing view={view} viewerId={null} today={today} ctx="sameHouseCrew" onOpenPhoto={() => undefined} preview hideAge={hideAge} />;
+}
+
+/**
+ * The lettering on the capsule's upper left arc (CLAUDE.md "Profilkopf als Kapsel"): "simpulo" + the orange dot + " · member since {year}",
+ * 12px, letter-spaced, light secondary – an SVG textPath on a circle with the semicircle's centre (164, 164), between avatar (r 140) and edge
+ * (r 164). From 744px only (the phone card has no semicircle).
+ */
+function ArcLettering({ year }: { year: number | null }) {
+  const t = useTranslations("profile.grid");
+  const ref = useRef<SVGSVGElement>(null);
+  // The capsule's real height (taller content makes it taller): it sets --cap-h, the capsule's left padding follows, so the avatar's
+  // centre stays the semicircle's centre (left padding = height / 2 − 140).
+  const [h, setH] = useState(328);
+  useEffect(() => {
+    const cap = ref.current?.parentElement;
+    if (!cap) return;
+    const ro = new ResizeObserver(() => {
+      const next = Math.round(cap.getBoundingClientRect().height);
+      cap.style.setProperty("--cap-h", `${next}px`);
+      setH(next);
+    });
+    ro.observe(cap);
+    return () => ro.disconnect();
+  }, []);
+  const c = h / 2;
+  // In the middle of the ring between avatar (r 140) and edge (r h/2), a little inward – the letters stand outward of the baseline.
+  const r = (140 + c) / 2 - 4;
+  const at = (deg: number) => {
+    const a = (deg * Math.PI) / 180;
+    return `${(c - r * Math.cos(a)).toFixed(1)} ${(c - r * Math.sin(a)).toFixed(1)}`;
+  };
+  return (
+    <svg ref={ref} aria-hidden viewBox={`0 0 ${h} ${h}`} style={{ width: h, height: h }} className="pointer-events-none absolute left-0 top-0 hidden md:block">
+      <defs>
+        <path id="profile-arc" d={`M ${at(-28)} A ${r} ${r} 0 0 1 ${at(112)}`} fill="none" />
+      </defs>
+      <text className="fill-(--text-muted) text-eyebrow">
+        <textPath href="#profile-arc">
+          simpulo<tspan className="fill-(--signal)">.</tspan>
+          {year ? ` · ${t("memberSinceYear", { year })}` : ""}
+        </textPath>
+      </text>
+    </svg>
+  );
 }

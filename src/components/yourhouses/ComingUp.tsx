@@ -70,7 +70,7 @@ export const UP_KIND: Record<UpKind, { icon: LucideIcon; tone: "green" | "blue" 
  */
 const COMING_SHOWN = 6;
 const ROW_H = 56;
-export function ComingUp({ lines, now }: { lines: UpLine[]; now: string }) {
+export function ComingUp({ lines, now, bare = false }: { lines: UpLine[]; now: string; /** Straight on the dark band (Your houses, CLAUDE.md "Your houses Overview ohne weiße Karten"): no card, a calendar symbol in the heading, the date 110px, the chevron right after the text, the light glass capsule on hover */ bare?: boolean }) {
   const td = useTranslations("houses.home.dash.coming");
   const [all, setAll] = useState(false);
   // As many lines as the card holds (at most 7), the rest behind "See all" – the card keeps the hero's height.
@@ -91,8 +91,9 @@ export function ComingUp({ lines, now }: { lines: UpLine[]; now: string }) {
   }, [lines.length]);
   const shown = lines.slice(0, fit);
   return (
-    <section aria-labelledby="coming-title" data-coming-up className={cn(CARD, "flex h-full min-h-0 min-w-0 flex-col gap-1 pb-2")}>
-      <h3 id="coming-title" className="text-body font-semibold text-ink">
+    <section aria-labelledby="coming-title" data-coming-up className={cn(!bare && CARD, "flex h-full min-h-0 min-w-0 flex-col gap-1", bare ? "gap-4" : "pb-2")}>
+      <h3 id="coming-title" className={cn("text-body font-semibold text-ink", bare && "flex h-9 items-center gap-2")}>
+        {bare && <CalendarDays aria-hidden className="size-4" strokeWidth={1.75} />}
         {td("title")}
       </h3>
       {lines.length === 0 ? (
@@ -103,11 +104,11 @@ export function ComingUp({ lines, now }: { lines: UpLine[]; now: string }) {
           </Link>
         </p>
       ) : (
-        <div ref={listRef} className="min-h-0 flex-1 overflow-hidden">
+        <div ref={listRef} className={cn("min-h-0 flex-1 overflow-hidden", bare && "-mx-3 px-3")}>
           <ul className="flex flex-col">
             {shown.map((line) => (
               <li key={line.key}>
-                <ComingRow line={line} now={now} />
+                <ComingRow line={line} now={now} bare={bare} />
               </li>
             ))}
             {lines.length > shown.length && (
@@ -136,7 +137,7 @@ export function ComingUp({ lines, now }: { lines: UpLine[]; now: string }) {
 
 
 /** A line, one row 56px: date · "{action} · {House}" · (capsule). Hover: the cursor and a slight darkening – no fill. */
-function ComingRow({ line, now }: { line: UpLine; now: string }) {
+function ComingRow({ line, now, bare = false }: { line: UpLine; now: string; bare?: boolean }) {
   const td = useTranslations("houses.home.dash.coming");
   const f = useFormat();
   const locale = useFormatLocale();
@@ -146,9 +147,9 @@ function ComingRow({ line, now }: { line: UpLine; now: string }) {
   const label = diff === null ? td("anytime") : diff <= 0 ? td("today") : diff === 1 ? td("tomorrow") : diff < 7 ? new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`)) : f.day(day!);
   const body = (
     <>
-      <span className="w-[120px] shrink-0 truncate text-body text-muted tabular-nums">{label}</span>
+      <span className={cn("shrink-0 truncate text-body text-muted tabular-nums", bare ? "w-[110px]" : "w-[120px]")}>{label}</span>
       <CardIcon icon={UP_KIND[line.kind].icon} tone={UP_KIND[line.kind].tone} />
-      <span className="min-w-0 flex-1 truncate text-body text-ink">
+      <span className={cn("min-w-0 truncate text-body text-ink", !bare && "flex-1")}>
         {line.text} · {line.house}
       </span>
       {/* No capsules (CLAUDE.md "Geld an einem Ort"): a line with a target ends in one quiet chevron. */}
@@ -157,7 +158,10 @@ function ComingRow({ line, now }: { line: UpLine; now: string }) {
   );
   const cls = "flex h-14 items-center gap-3";
   // The whole line is the target (the payment, the requests, the House): on hover a soft round fill over its full width (radius 14).
-  const act = "-mx-2 w-[calc(100%+16px)] cursor-pointer rounded-[14px] px-2 text-left transition-colors duration-150 hover:bg-(--fill)";
+  // On the dark band: the chevron 12px right after the text, the line as wide as its content and a light glass capsule on hover (white 8 %).
+  const act = bare
+    ? "-mx-3 max-w-[calc(100%+24px)] w-fit cursor-pointer rounded-full px-3 text-left transition-colors duration-150 hover:bg-(--header-pill) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)"
+    : "-mx-2 w-[calc(100%+16px)] cursor-pointer rounded-[14px] px-2 text-left transition-colors duration-150 hover:bg-(--fill)";
   if (line.href) {
     return (
       <Link href={line.href} className={cn(cls, act)}>

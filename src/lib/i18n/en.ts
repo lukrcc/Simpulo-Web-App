@@ -614,6 +614,10 @@ const en = {
         "title": "Join Simpulo.",
         "subline": "Share a place. Find your people."
       },
+      "connect": {
+        "title": "Connect with {hostName}.",
+        "subline": "Sign in – you'll both find each other in Your people."
+      },
       "yourHouses": {
         "title": "Your Houses live here.",
         "subline": "Sign in to see the Houses you host and join."
@@ -3668,7 +3672,11 @@ const en = {
           "payments": "{count, plural, one {# payment} other {# payments}}",
           "houses": "{count, plural, one {# House} other {# Houses}}",
           "nothingOpen": "Nothing open",
-          "noneScheduled": "None scheduled"
+          "noneScheduled": "None scheduled",
+          "dueOn": "{amount} · due {date}",
+          "allPaid": "All paid ✓",
+          "refund": "Refund on the way",
+          "nextPayout": "next payout {amount} on {date}"
         },
         "month": {
           "title": "This month",
@@ -5009,11 +5017,11 @@ const en = {
       "addBio": "Add a line about you",
       "addLookingFor": "Add what you're looking for",
       "lookingLine": "Looking for {list}",
+      "memberSinceYear": "member since {year}",
       "more": "more",
       "stat": {
         "houses": "{count, plural, one {House} other {Houses}}",
-        "lived": "Lived with",
-        "friends": "{count, plural, one {Friend} other {Friends}}",
+        "people": "{count, plural, one {Person} other {People}}",
         "countries": "{count, plural, one {Country} other {Countries}}"
       },
       "addLivingStyle": "Add your living style",
@@ -5027,6 +5035,8 @@ const en = {
       "peopleEmpty": "Your people will show up here after your first House",
       "invite": "Invite",
       "inviteLine": "Link or QR",
+      "connect": "Connect",
+      "connectLine": "Met in person",
       "nothingInCommon": "Nothing in common yet",
       "sharedPeople": "{count, plural, one {# person you both know} other {# people you both know}}",
       "sharedHouses": "{count, plural, one {# House together} other {# Houses together}}",
@@ -6831,8 +6841,9 @@ const en = {
     "accounts": { "payingWith": "Paying with", "payoutsTo": "Payouts to", "hostsOnly": "Once you host, your payout account lives here.", "card": "{brand} ••{last4}", "default": "Default", "applePay": "Apple Pay", "add": "Add", "addSoon": "Adding a payment method comes with real payments." }
   },
   "inviteFriends": {
-    "title": "Invite friends",
-    "text": "Simpulo is better with your people. Send them your link – whoever joins through it becomes your friend.",
+    "title": "Connect in person",
+    "text": "Met someone? Let them scan this. You'll both find each other in Your people and can plan a House together.",
+    "orShare": "Or share your link",
     "linkLabel": "Your invite link",
     "copy": "Copy link",
     "copied": "Link copied",
@@ -6861,6 +6872,13 @@ const en = {
         "houses": "Houses"
       },
       "backProfile": "Profile",
+      "titleCount": "Your people · {count}",
+      "fromNow": "{country} · now {now}",
+      "housesTogether": "{count, plural, one {# House together} other {# Houses together}}",
+      "messageTo": "Message {name}",
+      "peopleCount": "{count, plural, one {# person} other {# people}}",
+      "metInPerson": "Met in person",
+      "connect": "Connect in person",
       "inviteFriends": "Invite friends",
       "byCountry": "By country",
       "allCountries": "All",
