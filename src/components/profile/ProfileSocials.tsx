@@ -4,7 +4,7 @@
 // left with the mark almost filling it, the handle beside it; in edit mode an × on each; at the end always "+ Add social", which opens a small
 // panel right under it (no full screen, no blur): Instagram · TikTok · YouTube · LinkedIn · X · Custom link → the handle or URL → Enter adds
 // it. A custom link shows its site's favicon (fetched by our server, /api/favicon), else the globe. Someone else's: only the dark circles.
-import { ArrowUpRight, Link2, Plus, X } from "lucide-react";
+import { Link2, Plus, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
@@ -47,11 +47,11 @@ export function ProfileSocials({ user, isMe, editing }: { user: User; isMe: bool
     if (links.length === 0) return null;
     // Someone else's: only the logos (28px), 32px apart, centred.
     return (
-      <ul data-profile-socials aria-label={t("socialsLabel")} className="-mt-4 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
+      <ul data-profile-socials aria-label={t("socialsLabel")} className="flex flex-wrap items-center justify-center gap-3 pt-6">
         {links.map((link) => (
           <li key={`${link.platform}-${link.value}`}>
-            <a href={socialUrl(link)} target="_blank" rel="noopener noreferrer" aria-label={`${nameOf(link)} · ${socialHandle(link)}`} data-tooltip={socialHandle(link)} className="block rounded-md transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)">
-              <BareMark link={link} className="size-7" />
+            <a href={socialUrl(link)} target="_blank" rel="noopener noreferrer" aria-label={`${nameOf(link)} · ${socialHandle(link)}`} data-tooltip={socialHandle(link)} className="grid size-11 place-items-center rounded-full bg-surface shadow-(--shadow-xs) transition-transform duration-150 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)">
+              <BareMark link={link} className="size-[22px]" />
             </a>
           </li>
         ))}
@@ -62,9 +62,8 @@ export function ProfileSocials({ user, isMe, editing }: { user: User; isMe: bool
 }
 
 /**
- * Your own links without capsules (CLAUDE.md "Social-Links ohne Capsule"): the logo 24px in its brand colour and the handle beside it in the
- * text colour, 32px between links, centred; hover underlines the handle and a small ↗ appears; a new tab. Editing: an × after each.
- * "+ Add social" a grey text link that opens the choice.
+ * Your own links as white capsules again (CLAUDE.md "Profilkopf als dunkler Streifen"): the logo in its circle (brand colour) and the handle,
+ * centred, wrapping centred, 24px under the band; "+ Add social" a dashed capsule. Editing: an × in each.
  */
 function OwnSocials({ user, editing, nameOf }: { user: User; editing: boolean; nameOf: (l: SocialLink) => string }) {
   const t = useTranslations("profile.inline");
@@ -73,28 +72,33 @@ function OwnSocials({ user, editing, nameOf }: { user: User; editing: boolean; n
   const [open, setOpen] = useState(false);
   const addRef = useRef<HTMLButtonElement>(null);
   const canAdd = links.length < MAX_SOCIAL_LINKS;
+  const capsule = "inline-flex h-11 max-w-full items-center gap-2.5 rounded-full bg-surface pl-1 text-body text-ink shadow-(--shadow-xs)";
   return (
-    <div data-profile-socials className="relative -mt-4 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
+    <div data-profile-socials className="relative flex flex-wrap items-center justify-center gap-3 pt-6">
       {links.map((link) => {
         const handle = socialHandle(link);
+        const mark = (
+          <span aria-hidden className={cn(CIRCLE, "size-9")}>
+            <BareMark link={link} className="size-5" />
+          </span>
+        );
         return editing ? (
-          <span key={`${link.platform}-${link.value}`} className="inline-flex items-center gap-2 text-body-lg text-ink">
-            <BareMark link={link} className="size-6" />
-            <span className="max-w-[200px] truncate">{handle}</span>
-            <button type="button" onClick={() => save({ socials: links.filter((l) => l !== link) })} aria-label={t("removeLink", { platform: nameOf(link) })} className="grid size-7 place-items-center rounded-full text-muted transition-colors hover:bg-ink/8 hover:text-ink">
+          <span key={`${link.platform}-${link.value}`} className={cn(capsule, "pr-1.5")}>
+            {mark}
+            <span className="max-w-[180px] truncate">{handle}</span>
+            <button type="button" onClick={() => save({ socials: links.filter((l) => l !== link) })} aria-label={t("removeLink", { platform: nameOf(link) })} className="grid size-8 place-items-center rounded-full text-muted transition-colors hover:bg-ink/8 hover:text-ink">
               <X aria-hidden className="size-4" />
             </button>
           </span>
         ) : (
-          <a key={`${link.platform}-${link.value}`} href={socialUrl(link)} target="_blank" rel="noopener noreferrer" aria-label={`${nameOf(link)} · ${handle}`} className="group/link inline-flex items-center gap-2 text-body-lg text-ink">
-            <BareMark link={link} className="size-6" />
-            <span className="max-w-[200px] truncate underline-offset-4 group-hover/link:underline">{handle}</span>
-            <ArrowUpRight aria-hidden className="-ml-1 size-3.5 text-muted opacity-0 transition-opacity duration-150 group-hover/link:opacity-100" />
+          <a key={`${link.platform}-${link.value}`} href={socialUrl(link)} target="_blank" rel="noopener noreferrer" aria-label={`${nameOf(link)} · ${handle}`} className={cn(capsule, "pr-4 transition-transform duration-150 hover:scale-[1.02]")}>
+            {mark}
+            <span className="max-w-[180px] truncate">{handle}</span>
           </a>
         );
       })}
       {canAdd && (
-        <button ref={addRef} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="inline-flex items-center gap-1 text-body text-muted transition-colors duration-150 hover:text-ink">
+        <button ref={addRef} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="inline-flex h-11 items-center gap-1.5 rounded-full border border-dashed border-ink/25 px-4 text-body text-muted transition-colors duration-150 hover:border-ink/40 hover:text-ink">
           <Plus aria-hidden className="size-4" />
           {t("addSocial")}
         </button>

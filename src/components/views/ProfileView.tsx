@@ -298,8 +298,41 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
   return (
     // The page grid (CLAUDE.md "Seitenraster"). From 1100px the page is one screen: the capsule on top, the free space under it, and
     // "Your people" with its bottom edge 24px above the tab bar (CLAUDE.md "Profilkopf als Kapsel").
+    <div data-profile-bento className="flex flex-col">
+        <section
+          data-profile-capsule
+          aria-label={tv("aboutTitle", { name: firstName(user) })}
+          className="ground-dark relative text-ink"
+        >
+          {/* CLAUDE.md "Profilkopf als dunkler Streifen": the band over the full window's width from the page's top (no header on the
+              profile), the graphite of Your houses' Overview; its content between --page-gutter, 56px above and below the avatar. Editing
+              uses the same band (it grows). */}
+          <div className={cn("page-grid relative", editing ? "py-10 md:py-14" : "grid gap-6 py-8 md:grid-cols-[192px_minmax(0,1fr)] md:gap-x-10 md:py-14 split:grid-cols-[192px_minmax(0,1fr)_minmax(0,1fr)]")}>
+          {editing ? (
+            <CapsuleEditor me={user} />
+          ) : (
+            <>
+              <div className="self-start">{avatar}</div>
+              <div className="min-w-0 md:max-w-[520px] md:self-end">{head}</div>
+              <div className="min-w-0 md:col-start-2 split:col-start-3 split:row-start-1 split:h-48">{body}</div>
+            </>
+          )}
+          {/* Editing: the ✓ (Done) top right of the card, "Saved" beside it for a moment (CLAUDE.md "Profilkapsel – Kanten und Ausrichtung"). */}
+          {isMe && !preview && editing && (
+            <div className="absolute right-(--page-gutter) top-4 flex items-center gap-2">
+              {justSaved && (
+                <span role="status" className="text-small text-muted">
+                  {tInline("savedShort")}
+                </span>
+              )}
+              <button type="button" onClick={() => setProfileEditing(false)} aria-label={tInline("done")} data-profile-pencil className="grid size-8 place-items-center text-ink/60 transition-colors duration-150 hover:text-ink">
+                <Check aria-hidden className="size-5" strokeWidth={2.5} />
+              </button>
+            </div>
+          )}
+          </div>
+        </section>
     <div
-      data-profile-bento
       className={cn(
         "page-grid flex flex-col gap-(--section-gap)",
         preview ? "py-6" : "max-split:pb-16",
@@ -318,7 +351,7 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
           top-aligned with the avatar) the white box "Good to know". Under it over the full width Your people (own) or their Houses. From
           1100px one screen from 800px of height: the row's foot 24px over the tab bar. */}
       {/* CLAUDE.md "Profil final": the page scrolls (the no-scroll rule is lifted) – the head, then Your people (own) or their Houses. */}
-      <div data-profile-page={preview ? undefined : ""} data-editing={editing || undefined} className={cn("flex flex-col gap-(--section-gap)", !preview && "pt-6")}>
+      <div data-profile-page={preview ? undefined : ""} data-editing={editing || undefined} className="flex flex-col gap-(--section-gap)">
         {editing && <EditProgress me={user} />}
         {/* CLAUDE.md "Eigenes Profil als scrollbare Seite": the head as ONE card over the content's full width – left the avatar 120px, name ✓
             and the About line, right in the same card "Good to know"; the links under it; own: Spotlight and Your people, others: Houses. */}
@@ -326,44 +359,6 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
             width, about 240px high, its radius half the height; the avatar (height − 2 × padding) sits exactly in the left rounding. Beside
             it name ✓ and About (3 lines), the right half "Good to know" without a heading; the right padding keeps the rounding off the
             text. Own: a pencil top right – it switches the capsule into editing ("Done", autosave with "Saved ✓"). Phones: a rounded card. */}
-        <section
-          data-profile-capsule
-          aria-label={tv("aboutTitle", { name: firstName(user) })}
-          className={cn(
-            "ground-dark relative text-ink",
-            editing
-              ? // Editing (CLAUDE.md "Profilkopf – Stift auf der Kante"): a card, radius 32, the full width – everything without scrolling.
-                "rounded-[32px] p-6 md:p-8"
-              : // The capsule: as wide as its content (at most the content's width), the radius half its height; the right padding just
-                // keeps the rounding off the text.
-                // The content's full width (CLAUDE.md "Profilkapsel – Kanten und Ausrichtung"): the left edge flush with Spotlight and Your
-                // people. One row as high as the avatar: the name block at its foot, "Good to know" over its full height.
-                "grid gap-6 rounded-(--card-radius) p-6 md:min-h-60 md:grid-cols-[192px_minmax(0,1fr)] md:gap-x-10 md:rounded-[120px] md:pr-12 split:grid-cols-[192px_minmax(0,1fr)_minmax(0,1fr)]",
-          )}
-        >
-          {editing ? (
-            <CapsuleEditor me={user} />
-          ) : (
-            <>
-              <div className="self-start">{avatar}</div>
-              <div className="min-w-0 md:max-w-[520px] md:self-end">{head}</div>
-              <div className="min-w-0 md:col-start-2 split:col-start-3 split:row-start-1 split:h-48">{body}</div>
-            </>
-          )}
-          {/* Editing: the ✓ (Done) top right of the card, "Saved" beside it for a moment (CLAUDE.md "Profilkapsel – Kanten und Ausrichtung"). */}
-          {isMe && !preview && editing && (
-            <div className="absolute right-6 top-6 flex items-center gap-2">
-              {justSaved && (
-                <span role="status" className="text-small text-muted">
-                  {tInline("savedShort")}
-                </span>
-              )}
-              <button type="button" onClick={() => setProfileEditing(false)} aria-label={tInline("done")} data-profile-pencil className="grid size-8 place-items-center text-ink/60 transition-colors duration-150 hover:text-ink">
-                <Check aria-hidden className="size-5" strokeWidth={2.5} />
-              </button>
-            </div>
-          )}
-        </section>
         {!preview && <ProfileSocials user={user} isMe={isMe} editing={editing} />}
         {!preview &&
           (isMe ? (
@@ -383,6 +378,7 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
       <Sheet open={bioOpen} onClose={() => setBioOpen(false)} title={tv("aboutTitle", { name: firstName(user) })}>
         <p className="whitespace-pre-line text-body-lg text-ink">{user.bio}</p>
       </Sheet>
+    </div>
     </div>
   );
 }
