@@ -8,25 +8,20 @@ import { Heart, MapPin, Milestone, Plane, Users, type LucideIcon } from "lucide-
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
-import { inviteHref } from "@/components/create/model";
+import { useRef } from "react";
+import { usePlanTogether } from "@/components/people/InviteToHousePanel";
 import { useMonthName } from "@/components/explore/SearchFields";
 import { Button } from "@/components/ui/ActionButton";
 import { MoreMenu } from "@/components/ui/MoreMenu";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { Shelf } from "@/components/ui/Shelf";
-import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { LIVING_EMOJI, livingOf } from "@/config/living";
-import { withEntry } from "@/config/open-house-entries";
-import { useFormat } from "@/i18n/format";
-import { canInvite } from "@/lib/invites";
 import { requestsSentToday } from "@/lib/messageRequest";
 import { profileHref } from "@/lib/privacy";
 import { shortNameOf } from "@/lib/shortName";
-import { isConnection, isCrewMember, useStore } from "@/lib/store";
+import { isConnection, useStore } from "@/lib/store";
 import { NEW_PEOPLE_PER_DAY, sectionOf, suggestionsFor, type Suggestion, type SuggestionReason } from "@/lib/suggestions";
-import type { Stay, User } from "@/lib/types";
 import { firstName } from "@/lib/utils";
 import { shortPlace } from "@/lib/data/placeShort";
 import { yourPeopleIds } from "@/lib/suggestions";
@@ -103,7 +98,6 @@ export function SuggestionSections({ suggestions, today }: { suggestions: Sugges
   const reason = useReasonText();
   const left = useNewPeopleLeft(today);
   const interestName = useInterestName();
-  const [inviting, setInviting] = useState<User | null>(null);
   // "Into {interest} like you": each person under the shared interest most suggested people have – fewer, fuller rows.
   const interestCount = new Map<string, number>();
   for (const s of suggestions) for (const r of s.reasons) if (r.kind === "interest") interestCount.set(r.what.toLowerCase(), (interestCount.get(r.what.toLowerCase()) ?? 0) + 1);
@@ -134,18 +128,19 @@ export function SuggestionSections({ suggestions, today }: { suggestions: Sugges
           <h2 className="text-row text-ink">{section.title}</h2>
           <Shelf variant="flat" hoverArrows top="mt-4" mediaHeight="56px">
             {section.people.map((s) => (
-              <SuggestionCard key={s.user.id} s={s} line={s.reasons.slice(0, 2).map(reason).join(" · ")} blocked={left === 0} onInvite={() => setInviting(s.user)} />
+              <SuggestionCard key={s.user.id} s={s} line={s.reasons.slice(0, 2).map(reason).join(" · ")} blocked={left === 0} today={today} />
             ))}
           </Shelf>
         </section>
       ))}
-      <InviteToHouseSheet user={inviting} today={today} onClose={() => setInviting(null)} />
     </div>
   );
 }
 
 /** A compact card: avatar, first name, country, one lifestyle symbol, the context line; Invite to a House (+ "I'm going too" for same plans). */
-function SuggestionCard({ s, line, blocked, onInvite }: { s: Suggestion; line: string; blocked: boolean; onInvite: () => void }) {
+function SuggestionCard({ s, line, blocked, today }: { s: Suggestion; line: string; blocked: boolean; today: string | null }) {
+  const inviteRef = useRef<HTMLSpanElement>(null);
+  const plan = usePlanTogether(s.user, today, inviteRef);
   const t = useTranslations("people.suggest");
   const store = useStore();
   const router = useRouter();
@@ -185,9 +180,12 @@ function SuggestionCard({ s, line, blocked, onInvite }: { s: Suggestion; line: s
         )}
       </div>
       <div className="relative z-10 flex flex-wrap gap-2">
-        <Button variant="secondary" size="sm" onClick={onInvite} disabled={blocked}>
-          {t("invite")}
-        </Button>
+        <span ref={inviteRef} className="inline-flex">
+          <Button variant="secondary" size="sm" onClick={plan.start} disabled={blocked} aria-expanded={plan.open}>
+            {t("invite")}
+          </Button>
+        </span>
+        {plan.panel}
         {plans && (
           <Button variant="tertiary" size="sm" onClick={going} disabled={blocked}>
             {t("going")}
@@ -195,47 +193,6 @@ function SuggestionCard({ s, line, blocked, onInvite }: { s: Suggestion; line: s
         )}
       </div>
     </div>
-  );
-}
-
-/** "Invite {name} to …": one of your open Houses with a free spot, or a new House with them invited. */
-function InviteToHouseSheet({ user, today, onClose }: { user: User | null; today: string | null; onClose: () => void }) {
-  const t = useTranslations("people.suggest");
-  const store = useStore();
-  const router = useRouter();
-  const f = useFormat();
-  const showToast = useToast();
-  const me = store.currentUserId;
-  const houses: Stay[] =
-    user && me && today
-      ? store.stays.filter((s) => canInvite(store, s, me, today) && !isCrewMember(store, s, user.id) && !store.joinRequests.some((r) => r.stayId === s.id && r.userId === user.id && r.status !== "declined")).toSorted((a, b) => a.startDate.localeCompare(b.startDate))
-      : [];
-  const invite = (stay: Stay) => {
-    if (!user) return;
-    const result = store.inviteToStay(stay.id, user.id);
-    showToast(t(`result.${result}`, { name: firstName(user) }));
-    onClose();
-  };
-  return (
-    <Sheet open={Boolean(user)} onClose={onClose} title={user ? t("inviteTitle", { name: firstName(user) }) : ""}>
-      <ul className="flex flex-col">
-        {houses.map((stay) => (
-          <li key={stay.id}>
-            <button type="button" onClick={() => invite(stay)} className="-mx-3 flex min-h-14 w-[calc(100%+24px)] items-center justify-between gap-3 rounded-[14px] px-3 text-left transition-colors duration-150 hover:bg-(--fill)">
-              <span className="min-w-0">
-                <span className="block truncate text-body font-semibold text-ink">{shortNameOf(stay)}</span>
-                <span className="block truncate text-small text-muted">{f.stayDates(stay)}</span>
-              </span>
-            </button>
-          </li>
-        ))}
-        <li>
-          <button type="button" onClick={() => user && router.push(withEntry(inviteHref(user.id), "planWith"))} className="-mx-3 flex min-h-14 w-[calc(100%+24px)] items-center rounded-[14px] px-3 text-left text-body font-semibold text-ink transition-colors duration-150 hover:bg-(--fill)">
-            {t("newHouse")}
-          </button>
-        </li>
-      </ul>
-    </Sheet>
   );
 }
 

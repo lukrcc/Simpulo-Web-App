@@ -19,6 +19,9 @@ import type { ReplyDraft } from "./Composer";
 import { BlockedMessageRow, MessageBubble, quoteText } from "./MessageBubble";
 import { cn } from "@/lib/utils";
 
+/** The scroll arrows: 40px round glass. */
+const ARROW = "flex h-10 items-center justify-center rounded-full bg-(--glass-float-bg) text-ink shadow-(--glass-float-shadow) backdrop-blur-[20px] transition-transform duration-150 hover:scale-105";
+
 /** The chat's order (config/messenger.ts composerPosition 'top'): the newest message first, right under the input line. Set by ThreadFrame. */
 export const NewestFirstContext = createContext(false);
 
@@ -54,12 +57,18 @@ export function MessageList({ thread, emptyText, onReply, footer }: MessageListP
   /** The newest message's time when you were last at the end – what came after it is new to you. */
   const [endMark, setEndMark] = useState<string | null>(null);
   const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
+  /** Unseen messages above the view (scrolled past upwards) – the rest are below. */
+  const [above, setAbove] = useState<ReadonlySet<string>>(() => new Set());
+  /** Not at the newest message: the ↓ button shows (CLAUDE.md "Messages – Scroll-Pfeile"). */
+  const [awayFromEnd, setAwayFromEnd] = useState(false);
   // Unread when it opened (after your read mark) – or arrived later, after you were last at the end.
   const [openedAt] = useState(() => thread.messages.at(-1)?.createdAt ?? "");
   const later = [openedAt, endMark ?? ""].sort().at(-1) ?? "";
   const isNew = (at: string) => (readMark !== null && at > readMark && at <= openedAt) || at > later;
   const unseen = newestFirst ? [] : thread.messages.filter((m) => isNew(m.createdAt) && m.senderId !== me && m.senderId !== "system" && !seen.has(m.id)).map((m) => m.id);
   const unseenKey = unseen.join(",");
+  const unseenAbove = unseen.filter((id) => above.has(id));
+  const unseenBelow = unseen.length - unseenAbove.length;
   const [activeId, setActiveId] = useState<string | null>(null);
   const [pickerId, setPickerId] = useState<string | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
@@ -146,6 +155,10 @@ export function MessageList({ thread, emptyText, onReply, footer }: MessageListP
       (entries) => {
         const inView = entries.filter((e) => e.isIntersecting).map((e) => e.target.id.slice(4));
         if (inView.length) setSeen((ids) => new Set([...ids, ...inView]));
+        // Out of view: above (scrolled past) or below the visible part.
+        const up = entries.filter((e) => !e.isIntersecting && e.rootBounds && e.boundingClientRect.bottom <= e.rootBounds.top).map((e) => e.target.id.slice(4));
+        const down = entries.filter((e) => !e.isIntersecting && !(e.rootBounds && e.boundingClientRect.bottom <= e.rootBounds.top)).map((e) => e.target.id.slice(4));
+        if (up.length || down.length) setAbove((ids) => new Set([...[...ids].filter((id) => !down.includes(id)), ...up]));
       },
       { root: pane, rootMargin: "0px 0px -140px 0px", threshold: 0.5 },
     );
@@ -184,6 +197,7 @@ export function MessageList({ thread, emptyText, onReply, footer }: MessageListP
     const pane = paneRef.current;
     if (!pane) return;
     atBottomRef.current = newestFirst ? pane.scrollTop < BOTTOM_THRESHOLD : pane.scrollHeight - pane.scrollTop - pane.clientHeight < BOTTOM_THRESHOLD;
+    if (awayFromEnd === atBottomRef.current) setAwayFromEnd(!atBottomRef.current);
     if (atBottomRef.current) {
       setShowPill(false);
       const newest = thread.messages.at(-1)?.createdAt ?? null;
@@ -318,28 +332,32 @@ export function MessageList({ thread, emptyText, onReply, footer }: MessageListP
         {!newestFirst && footer}
         </div>
       </div>
-      {unseen.length > 0 && !newestFirst ? (
-        <button
-          type="button"
-          onClick={() => jumpTo(unseen[0])}
-          data-new-pill
-          className="absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-small font-semibold text-inverse shadow-(--shadow-md) bottom-[calc(var(--chat-bottom,0px)+16px)]"
-        >
-          <ArrowDown aria-hidden className="size-3.5" />
-          {t("newCount", { count: unseen.length })}
-        </button>
-      ) : showPill && (
-        <button
-          type="button"
-          onClick={() => scrollToBottom(true)}
-          className={cn(
-            "absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 glass-panel rounded-full! px-4 py-2 text-small font-semibold text-ink",
-            newestFirst ? "top-4" : "bottom-[calc(var(--chat-bottom,0px)+28px)]",
+      {/* The scroll arrows (CLAUDE.md "Messages – Scroll-Pfeile"): right above Send, 40px round glass. ↑ "n new" only with unread messages
+          above the view (a click jumps to the first); ↓ as soon as you're not at the newest message, with the number of new ones below. */}
+      {!newestFirst ? (
+        <div data-scroll-arrows className="absolute right-6 z-20 flex flex-col items-end gap-2 bottom-[calc(var(--chat-bottom,0px)+12px)]">
+          {unseenAbove.length > 0 && (
+            <button type="button" onClick={() => jumpTo(unseenAbove[0])} className={cn(ARROW, "gap-1.5 px-3.5 text-small font-semibold")}>
+              <ArrowUp aria-hidden className="size-4" />
+              {t("newCount", { count: unseenAbove.length })}
+            </button>
           )}
-        >
-          {newestFirst ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}
-          {t("newMessages")}
-        </button>
+          {awayFromEnd && (
+            <button type="button" onClick={() => scrollToBottom(true)} aria-label={t("toNewest")} className={cn(ARROW, "relative w-10")}>
+              <ArrowDown aria-hidden className="size-4" />
+              {unseenBelow > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-(--brand-action-fill) px-1 text-badge font-semibold tabular-nums text-on-signal">{unseenBelow > 9 ? "9+" : unseenBelow}</span>
+              )}
+            </button>
+          )}
+        </div>
+      ) : (
+        showPill && (
+          <button type="button" onClick={() => scrollToBottom(true)} className="absolute left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-1.5 glass-panel rounded-full! px-4 py-2 text-small font-semibold text-ink">
+            <ArrowUp className="size-3.5" />
+            {t("newMessages")}
+          </button>
+        )
       )}
 
       <ReportSheet

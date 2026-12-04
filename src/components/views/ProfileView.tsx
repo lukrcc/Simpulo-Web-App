@@ -17,10 +17,10 @@ import { Check, Settings as SettingsIcon, Eye, Lock, MoreHorizontal, Pencil, Sea
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { use, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { use, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { crewThreadId } from "@/lib/links";
-import { InviteSheet } from "@/components/InviteSheet";
+import { usePlanTogether } from "@/components/people/InviteToHousePanel";
 import { Container } from "@/components/layout/Container";
 import { PreviewProvider, usePreviewGuard } from "@/components/PreviewMode";
 import { SafetyMenu } from "@/components/safety/SafetyMenu";
@@ -32,12 +32,10 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { MoreList } from "@/components/views/MoreList";
-import { canInvite } from "@/lib/invites";
 import { profileViewFor, type ProfileView as ProfileVisibility } from "@/lib/profilePrivacy";
 import { getCurrentUser, isBlocked, isCrewMember, settingsOf, useStore } from "@/lib/store";
 import type { Stay, User } from "@/lib/types";
 import { cn, firstName } from "@/lib/utils";
-import { yourPeople } from "@/lib/yourPeople";
 
 export function MyProfile() {
   const t = useTranslations("profile");
@@ -256,6 +254,14 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
       part="head"
       split
       bare
+      nameExtra={
+        isMe && !preview ? (
+          // A small pencil right beside the name: no circle, white 60 %, hover 100 %.
+          <button type="button" onClick={startEditing} aria-label={tInline("editProfile")} data-profile-pencil className="grid size-8 shrink-0 place-items-center text-ink/60 transition-colors duration-150 hover:text-ink">
+            <Pencil aria-hidden className="size-5" />
+          </button>
+        ) : undefined
+      }
       actions={
         !isMe && !preview && viewerId ? (
           <div className="flex items-center gap-2">
@@ -312,7 +318,7 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
           top-aligned with the avatar) the white box "Good to know". Under it over the full width Your people (own) or their Houses. From
           1100px one screen from 800px of height: the row's foot 24px over the tab bar. */}
       {/* CLAUDE.md "Profil final": the page scrolls (the no-scroll rule is lifted) – the head, then Your people (own) or their Houses. */}
-      <div data-profile-page={preview ? undefined : ""} data-editing={editing || undefined} className={cn("flex flex-col gap-(--section-gap)", !preview && "pt-8 md:pt-12")}>
+      <div data-profile-page={preview ? undefined : ""} data-editing={editing || undefined} className={cn("flex flex-col gap-(--section-gap)", !preview && "pt-6")}>
         {editing && <EditProgress me={user} />}
         {/* CLAUDE.md "Eigenes Profil als scrollbare Seite": the head as ONE card over the content's full width – left the avatar 120px, name ✓
             and the About line, right in the same card "Good to know"; the links under it; own: Spotlight and Your people, others: Houses. */}
@@ -330,7 +336,9 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
                 "rounded-[32px] p-6 md:p-8"
               : // The capsule: as wide as its content (at most the content's width), the radius half its height; the right padding just
                 // keeps the rounding off the text.
-                "grid gap-6 rounded-(--card-radius) p-6 md:min-h-60 md:w-fit md:max-w-full md:self-center md:grid-cols-[192px_minmax(0,max-content)] md:items-start md:gap-x-10 md:rounded-[120px] md:pr-12 split:grid-cols-[192px_minmax(0,max-content)_minmax(0,max-content)]",
+                // The content's full width (CLAUDE.md "Profilkapsel – Kanten und Ausrichtung"): the left edge flush with Spotlight and Your
+                // people. One row as high as the avatar: the name block at its foot, "Good to know" over its full height.
+                "grid gap-6 rounded-(--card-radius) p-6 md:min-h-60 md:grid-cols-[192px_minmax(0,1fr)] md:gap-x-10 md:rounded-[120px] md:pr-12 split:grid-cols-[192px_minmax(0,1fr)_minmax(0,1fr)]",
           )}
         >
           {editing ? (
@@ -338,27 +346,20 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
           ) : (
             <>
               <div className="self-start">{avatar}</div>
-              <div className="min-w-0 md:max-w-[440px]">{head}</div>
-              <div className="min-w-0 md:col-start-2 md:max-w-[460px] split:col-start-3 split:row-start-1">{body}</div>
+              <div className="min-w-0 md:max-w-[520px] md:self-end">{head}</div>
+              <div className="min-w-0 md:col-start-2 split:col-start-3 split:row-start-1 split:h-48">{body}</div>
             </>
           )}
-          {/* The pencil on the capsule's top edge (its centre on the edge), right just before the rounding starts: a light round button 44px
-              with a shadow; editing it becomes the ✓ (Done) in the same place, "Saved" beside it for a moment. */}
-          {isMe && !preview && (
-            <div className="absolute right-6 top-0 flex -translate-y-1/2 items-center gap-2 md:right-[120px]">
-              {editing && justSaved && (
-                <span role="status" className="rounded-full bg-(--stage-bg) px-2.5 py-1 text-small text-muted">
+          {/* Editing: the ✓ (Done) top right of the card, "Saved" beside it for a moment (CLAUDE.md "Profilkapsel – Kanten und Ausrichtung"). */}
+          {isMe && !preview && editing && (
+            <div className="absolute right-6 top-6 flex items-center gap-2">
+              {justSaved && (
+                <span role="status" className="text-small text-muted">
                   {tInline("savedShort")}
                 </span>
               )}
-              <button
-                type="button"
-                onClick={editing ? () => setProfileEditing(false) : startEditing}
-                aria-label={editing ? tInline("done") : tInline("editProfile")}
-                data-profile-pencil
-                className="grid size-11 place-items-center rounded-full bg-plate text-(--stage-bg) shadow-(--shadow-md) transition-[transform,box-shadow] duration-150 ease-out hover:scale-[1.08] hover:shadow-(--shadow-float) motion-reduce:transition-none motion-reduce:hover:scale-100"
-              >
-                {editing ? <Check aria-hidden className="size-5" strokeWidth={2.5} /> : <Pencil aria-hidden className="size-[18px]" />}
+              <button type="button" onClick={() => setProfileEditing(false)} aria-label={tInline("done")} data-profile-pencil className="grid size-8 place-items-center text-ink/60 transition-colors duration-150 hover:text-ink">
+                <Check aria-hidden className="size-5" strokeWidth={2.5} />
               </button>
             </div>
           )}
@@ -398,31 +399,27 @@ function ProfileCardActions({ user, viewerId, previewing }: { user: User; viewer
   const shared = store.stays
     .filter((stay) => (stay.hostId === viewerId || isCrewMember(store, stay, viewerId)) && (stay.hostId === user.id || isCrewMember(store, stay, user.id)))
     .toSorted((a, b) => b.startDate.localeCompare(a.startDate))[0];
+  const planRef = useRef<HTMLSpanElement>(null);
+  const plan = usePlanTogether(user, new Date().toISOString().slice(0, 10), planRef);
   if (previewing) return null;
   const message = () => {
     if (shared) return router.push(`/messages/${crewThreadId(shared.id)}`);
     const id = store.openPersonThread(user.id);
     if (id) router.push(`/messages?id=${id}`);
   };
-  // "Plan a House together" – the same as in the chat's "+": the direct chat opens with the card's form (CLAUDE.md "Direktnachrichten").
-  const plan = () => {
-    const id = store.openPersonThread(user.id);
-    if (!id) return;
-    try {
-      sessionStorage.setItem(`simpulo:plan:${id}`, "1");
-    } catch {
-      // the form simply doesn't open by itself
-    }
-    router.push(`/messages?id=${id}`);
-  };
+  // "Plan a House together" (CLAUDE.md "Personen-Aktion Plan a House together"): no open House – straight into Open a House with them;
+  // else the small panel under the button.
   return (
     <div data-profile-card-actions className="flex flex-wrap gap-2">
       <button type="button" onClick={message} className={buttonStyles("secondary", "sm")}>
         {tv("message")}
       </button>
-      <button type="button" onClick={plan} className={buttonStyles("primary", "sm")}>
-        {tv("planTogether")}
-      </button>
+      <span ref={planRef} className="inline-flex">
+        <button type="button" onClick={plan.start} aria-expanded={plan.open} className={buttonStyles("primary", "sm")}>
+          {tv("planTogether")}
+        </button>
+      </span>
+      {plan.panel}
     </div>
   );
 }
@@ -443,7 +440,7 @@ const ROUND_BAR = "inline-flex size-8 items-center justify-center rounded-full b
  * no free direct chats, DIRECT_MESSAGE_POLICY) and "···" (Save · Share (hosts) · Invite to a House (your people, a House with room) · Report ·
  * Block).
  */
-function ProfileActions({ user, isMe, previewing, viewerId, today, className, bar = false }: { user: User; isMe: boolean; previewing: boolean; viewerId: string | null; today: string; /** "Center": the row centred under the photo */ className?: string; /** In the header bar: 36px, like the bar's capsules */ bar?: boolean }) {
+function ProfileActions({ user, isMe, previewing, viewerId, className, bar = false }: { user: User; isMe: boolean; previewing: boolean; viewerId: string | null; today: string; /** "Center": the row centred under the photo */ className?: string; /** In the header bar: 36px, like the bar's capsules */ bar?: boolean }) {
   const ROUND = bar ? ROUND_BAR : ROUND_PAGE;
   const t = useTranslations("profile");
   const tv = useTranslations("profile.view");
@@ -451,7 +448,7 @@ function ProfileActions({ user, isMe, previewing, viewerId, today, className, ba
   const guard = usePreviewGuard();
   const showToast = useToast();
   const [sharing, setSharing] = useState(false);
-  const invite = useInviteToHouse(user, viewerId, previewing, today);
+
   const hosts = hostsPublicly(store, user.id);
   if (isMe) {
     // Phones only (from 744px the glass capsule beside the tab bar – PageActionCapsule): the gear. Editing is the pencil in the capsule.
@@ -472,7 +469,6 @@ function ProfileActions({ user, isMe, previewing, viewerId, today, className, ba
   const extra: MoreMenuItem[] = [
     ...(viewerId ? [{ label: saved ? tv("unsave") : tv("save"), onSelect: toggleSave }] : []),
     ...(hosts ? [{ label: t("share"), onSelect: () => setSharing(true) }] : []),
-    ...(invite.item ? [invite.item] : []),
   ];
   return (
     <div className={cn("flex items-center gap-2", className ?? "justify-end")}>
@@ -483,32 +479,11 @@ function ProfileActions({ user, isMe, previewing, viewerId, today, className, ba
       ) : (
         <SafetyMenu target={{ kind: "user", id: user.id }} user={user} extraItems={extra} buttonClassName={ROUND} />
       )}
-      {invite.sheet}
       {hosts && <ShareSheet target={{ kind: "profile", user }} open={sharing} onClose={() => setSharing(false)} />}
     </div>
   );
 }
 
-
-/** Someone else's profile, one of your people with a House of yours that has room: "Invite to a House" as an entry of "···", and its sheet. */
-function useInviteToHouse(user: User, viewerId: string | null, previewing: boolean, today: string): { item: MoreMenuItem | null; sheet: ReactNode } {
-  const tv = useTranslations("profile.view");
-  const store = useStore();
-  const guard = usePreviewGuard();
-  const [inviting, setInviting] = useState(false);
-  const yours = viewerId ? yourPeople(store, viewerId).some((p) => p.user.id === user.id) : false;
-  const mineOpen =
-    yours && viewerId && !previewing
-      ? store.stays
-          .filter((s) => canInvite(store, s, viewerId, today) && !store.joinRequests.some((r) => r.stayId === s.id && r.userId === user.id && ["invited", "pending", "accepted", "waitlisted", "waitlist_requested"].includes(r.status)))
-          .toSorted((a, b) => a.startDate.localeCompare(b.startDate))
-      : [];
-  if (mineOpen.length === 0) return { item: null, sheet: null };
-  return {
-    item: { label: tv("inviteToHouse"), onSelect: () => guard(() => setInviting(true)) },
-    sheet: <InviteSheet houses={mineOpen} open={inviting} onClose={() => setInviting(false)} preselect={[user.id]} />,
-  };
-}
 
 /**
  * The Houses on the stage's right column, by date: the hosted ones this viewer may see (lib/privacy.ts visibleHostedHouses – the same count

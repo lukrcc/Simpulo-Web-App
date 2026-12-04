@@ -4,7 +4,8 @@ import { MessageCircle, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { usePlanTogether } from "@/components/people/InviteToHousePanel";
 import { useInForLine } from "@/components/InFor";
 import { Button } from "@/components/ui/ActionButton";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -24,8 +25,6 @@ import { firstName } from "@/lib/utils";
 import { friendsOf } from "@/lib/yourPeople";
 import { PeopleInvites, SuggestionSections } from "@/components/people/Suggestions";
 import { suggestionsFor } from "@/lib/suggestions";
-import { inviteHref } from "@/components/create/model";
-import { withEntry } from "@/config/open-house-entries";
 
 /** One person in Your people: how you're connected and what's ahead for them. */
 interface Person {
@@ -162,6 +161,9 @@ function PersonCard({ person, today, onRemove }: { person: Person; today: string
   const mode = user.privacy?.showWhere ?? "country";
   const nowPlace = current && mode !== "hidden" ? (mode === "city" ? placeShortOf(current) : current.location.country) : null;
   const latest = shared[0];
+  // "Plan a House together" (CLAUDE.md "Personen-Aktion …"): straight into Open a House, or the panel under "···".
+  const menuRef = useRef<HTMLDivElement>(null);
+  const plan = usePlanTogether(user, new Date().toISOString().slice(0, 10), menuRef, "end");
   // The message: the crew chat of your most recent shared House; met in person – a direct chat (Your people may write directly).
   const message = () => router.push(latest ? `/messages/${crewThreadId(latest.id)}` : `/messages/${store.openPersonThread(user.id)}`);
   return (
@@ -176,9 +178,10 @@ function PersonCard({ person, today, onRemove }: { person: Person; today: string
         {inFor && <p className="truncate text-small font-medium text-accent">✈ {line(inFor)}</p>}
       </div>
       <div className="relative z-10 flex shrink-0 items-center gap-1">
-        <div className="opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
-          <MoreMenu items={[{ label: tEntries("planWith", { name }), onSelect: () => router.push(withEntry(inviteHref(user.id), "planWith")) }, { label: t("remove"), onSelect: onRemove, danger: true }]} label={t("options", { name })} />
+        <div ref={menuRef} className="opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+          <MoreMenu items={[{ label: tEntries("planWith", { name }), onSelect: plan.start }, { label: t("remove"), onSelect: onRemove, danger: true }]} label={t("options", { name })} />
         </div>
+        {plan.panel}
         <button type="button" onClick={message} aria-label={t("messageTo", { name })} className="grid size-10 place-items-center rounded-full bg-(--fill) text-ink transition-colors duration-150 hover:bg-ink/10">
           <MessageCircle aria-hidden className="size-[18px]" strokeWidth={1.75} />
         </button>

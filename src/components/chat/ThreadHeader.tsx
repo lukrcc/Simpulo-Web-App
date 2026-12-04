@@ -62,20 +62,22 @@ export function CrewHeader({ stay, embedded, threadId, menu, onInfo, infoOpen = 
           onInfo={onInfo}
           infoOpen={infoOpen}
           label={onInfo ? t("info.open") : t("openHouseArea", { house: stay.title })}
-          className={cn("-my-2 flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors duration-150 hover:bg-ink/6 focus-visible:outline-2 focus-visible:outline-(--focus-ring)", infoOpen && "bg-ink/6")}
+          className={cn("group/head -my-2 flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors duration-150 hover:bg-(--chip-bg-hover) focus-visible:outline-2 focus-visible:outline-(--focus-ring)", infoOpen && "bg-ink/6")}
         >
           <span className="relative size-10 shrink-0 overflow-hidden rounded-xl bg-line">{cover && <Img src={cover} alt="" fill sizes="40px" className="object-cover" />}</span>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
               <span className="truncate text-body font-semibold leading-5 text-ink">{stay.title}</span>
-              {onInfo && <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted transition-transform duration-150", infoOpen && "rotate-90")} />}
+              {onInfo && <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted transition-transform duration-150", infoOpen ? "rotate-90" : "group-hover/head:translate-x-0.5")} />}
               {muted && <BellOff aria-label={t("mutedLabel")} className="size-3.5 shrink-0 text-muted" />}
             </span>
-            <span className="block truncate text-small text-muted">{meta}</span>
+            <span className="block truncate text-small text-muted">{onInfo ? (infoOpen ? t("info.hide") : t("info.clickHouse")) : meta}</span>
           </span>
-          <span className="shrink-0 max-sm:hidden">
-            <AvatarStack users={crew} size="xs" max={embedded ? 4 : 3} />
-          </span>
+          {!onInfo && (
+            <span className="shrink-0 max-sm:hidden">
+              <AvatarStack users={crew} size="xs" max={embedded ? 4 : 3} />
+            </span>
+          )}
         </HeadTarget>
         {!onInfo && (menu ?? <CrewChatMenu stay={stay} threadId={threadId} />)}
       </header>
@@ -137,7 +139,7 @@ export function DirectHeader({ stay, other, embedded, menu, onInfo, infoOpen = f
       <BackToInbox embedded={embedded} />
       {onInfo ? (
         // From 744px the whole row is one button (CLAUDE.md "Messages Desktop korrigiert"): picture, name ›, the House it's about.
-        <button type="button" onClick={onInfo} aria-expanded={infoOpen} aria-label={t("info.open")} className={cn("-my-2 flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors duration-150 hover:bg-ink/6 focus-visible:outline-2 focus-visible:outline-(--focus-ring)", infoOpen && "bg-ink/6")}>
+        <button type="button" onClick={onInfo} aria-expanded={infoOpen} aria-label={t("info.open")} className={cn("group/head -my-2 flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors duration-150 hover:bg-(--chip-bg-hover) focus-visible:outline-2 focus-visible:outline-(--focus-ring)", infoOpen && "bg-ink/6")}>
           {other && (
             <span className="relative shrink-0">
               <Avatar user={other} size="md" />
@@ -151,13 +153,9 @@ export function DirectHeader({ stay, other, embedded, menu, onInfo, infoOpen = f
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
               <span className="truncate text-body font-semibold leading-5 text-ink">{other ? other.name.split(" ")[0] : t("unknown")}</span>
-              <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted transition-transform duration-150", infoOpen && "rotate-90")} />
+              <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted transition-transform duration-150", infoOpen ? "rotate-90" : "group-hover/head:translate-x-0.5")} />
             </span>
-            {stay && (
-              <span className="block truncate text-small text-muted">
-                {t("aboutShort", { name: shortNameOf(stay) })} · {f.shortRange(stay.startDate, stay.endDate)}
-              </span>
-            )}
+            <span className="block truncate text-small text-muted">{infoOpen ? t("info.hide") : t("info.clickProfile")}</span>
           </span>
         </button>
       ) : (

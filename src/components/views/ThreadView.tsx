@@ -205,7 +205,8 @@ function ThreadFrame({ embedded, head, tabs, composer, children, color, aside }:
       stage.style.setProperty("--chat-top", top ? "0px" : `${headRef.current?.offsetHeight ?? 0}px`);
       // From 744px the composer floats over the tab bar's room: the messages keep clear of both (CLAUDE.md "Messages – schwebende Glas-Elemente").
       const h = composerRef.current?.offsetHeight ?? 0;
-      stage.style.setProperty("--chat-bottom", top ? "0px" : embedded ? `calc(${h}px + var(--tabbar-safe))` : `${h}px`);
+      // The input's glass reaches the window's bottom (its padding holds the tab bar's room): its height is all the messages keep clear of.
+      stage.style.setProperty("--chat-bottom", top ? "0px" : `${h}px`);
       // From 744px the soft 16px step over the solid surface: the last message rests 16px above it (CLAUDE.md "Messages – feste Fläche unten").
       stage.style.setProperty("--chat-edge-step", embedded && !top ? "16px" : "0px");
     };
@@ -254,18 +255,13 @@ function ThreadFrame({ embedded, head, tabs, composer, children, color, aside }:
       {children}
       {/* From 744px (CLAUDE.md "Messages – ruhiger Rand"): the messages fade out calmly – at the top under the chat strip (40px) and at the
           foot from 140px above the composer to the window's edge (to the page's tinted colour, ~90 % at the bottom, a blur rising to 12px). */}
-      {embedded && (
-        <>
-          {/* The bottom surface from the composer's top edge down; at the top a hard edge – the header (its shadow once scrolled, globals.css). */}
-          <div aria-hidden data-chat-edge="bottom" className="chat-edge-bottom pointer-events-none absolute inset-x-0 bottom-0 z-10 h-(--chat-bottom)" />
-        </>
-      )}
+      {/* CLAUDE.md "Messages – Glas": no surface or fade under the input any more – head and input are glass, the messages show behind. */}
       {composer && (
         // The input line at the bottom: the chat's ground, a fine line above it, 20px under it; centred in at most 920px like the messages.
         <div
           ref={composerRef}
           data-composer-bar
-          className={cn("absolute inset-x-0 z-20", embedded ? "pointer-events-none bottom-(--tabbar-safe) px-6" : "bottom-0 bg-(--chat-bg) px-4 pb-[max(12px,var(--safe-bottom))] pt-1")}
+          className={cn("absolute inset-x-0 z-20", embedded ? "chat-glass bottom-0 px-6 pb-(--tabbar-safe) pt-3" : "bottom-0 bg-(--chat-bg) px-4 pb-[max(12px,var(--safe-bottom))] pt-1")}
         >
           {/* From 744px it floats (no ground): three glass parts over the messages, which scroll on under it and the tab bar. */}
           <div className={cn(embedded ? "pointer-events-auto w-full" : "mx-auto max-w-[760px]")}>{composer}</div>

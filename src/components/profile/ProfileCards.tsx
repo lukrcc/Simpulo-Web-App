@@ -52,7 +52,7 @@ function AddLine({ label, onClick }: { label: string; onClick: () => void }) {
  * ("You both speak German · both night owls") and "Message" / "Plan a House together" (`actions`).
  */
 export type PeopleFilter = "all" | "lived" | "friends";
-export function ProfileMainCard({ user, isMe, viewerId, photo, nowIn, ctx, bare = false, part, rowCols = 3, centered = false, split = false, onOpenBio, onEdit, onShare, actions }: { user: User; isMe: boolean; viewerId: string | null; today: string; photo?: string; nowIn: string | null; /** Who looks – each part asks canSee (lib/privacy.ts) */ ctx: ViewContext; /** No card: free on the page's tone, top-aligned – the head, 40px, the bio, 24px the living rows, 24px "Looking for" (CLAUDE.md "Profile Feinschliff") */ bare?: boolean; /** Only the head (avatar, name, numbers, socials, actions – the dark band) or only the body (shared, bio, living rows in 3 columns, Looking for) – CLAUDE.md "Profile neu angeordnet" */ part?: "avatar" | "head" | "body"; /** The living rows' columns in the body (the dark head's right side: 2) */ rowCols?: 2 | 3; /** The calm centred profile (CLAUDE.md "Profile als ruhige, mittige Karte"): everything centred, the avatar 160px, the links in colour */ centered?: boolean; /** The head row (CLAUDE.md "Profile ohne vertikales Scrollen"): avatar 120px, name, bio, links on one line; the body as the box "Good to know" */ split?: boolean; preview?: boolean; onOpenPhoto: () => void; onOpenBio: () => void; onEdit?: (s: ProfileSectionKey) => void; onFilter?: (f: PeopleFilter) => void; /** A public host page: the share symbol beside the name */ onShare?: () => void; actions?: ReactNode }) {
+export function ProfileMainCard({ user, isMe, viewerId, photo, nowIn, ctx, bare = false, part, rowCols = 3, centered = false, split = false, onOpenBio, onEdit, onShare, actions, nameExtra }: { user: User; isMe: boolean; viewerId: string | null; today: string; photo?: string; nowIn: string | null; /** Who looks – each part asks canSee (lib/privacy.ts) */ ctx: ViewContext; /** No card: free on the page's tone, top-aligned – the head, 40px, the bio, 24px the living rows, 24px "Looking for" (CLAUDE.md "Profile Feinschliff") */ bare?: boolean; /** Only the head (avatar, name, numbers, socials, actions – the dark band) or only the body (shared, bio, living rows in 3 columns, Looking for) – CLAUDE.md "Profile neu angeordnet" */ part?: "avatar" | "head" | "body"; /** The living rows' columns in the body (the dark head's right side: 2) */ rowCols?: 2 | 3; /** The calm centred profile (CLAUDE.md "Profile als ruhige, mittige Karte"): everything centred, the avatar 160px, the links in colour */ centered?: boolean; /** The head row (CLAUDE.md "Profile ohne vertikales Scrollen"): avatar 120px, name, bio, links on one line; the body as the box "Good to know" */ split?: boolean; preview?: boolean; onOpenPhoto: () => void; onOpenBio: () => void; onEdit?: (s: ProfileSectionKey) => void; onFilter?: (f: PeopleFilter) => void; /** A public host page: the share symbol beside the name */ onShare?: () => void; actions?: ReactNode; /** Beside the name (your own: the pencil) */ nameExtra?: ReactNode }) {
   const t = useTranslations("profile.grid");
   const tl = useTranslations("profile.living");
   const store = useStore();
@@ -168,6 +168,7 @@ export function ProfileMainCard({ user, isMe, viewerId, photo, nowIn, ctx, bare 
         <p className="flex items-center gap-2 text-h1 text-ink">
           <span className="truncate">{firstName(user)}</span>
           {isVerified(user) && <BadgeCheck aria-label={t("verified")} className="size-6 shrink-0 text-accent" />}
+          {nameExtra}
         </p>
         {user.bio && see("bio") ? (
           <p className="max-w-[680px] text-body text-ink">
@@ -193,13 +194,15 @@ export function ProfileMainCard({ user, isMe, viewerId, photo, nowIn, ctx, bare 
   if (split && part === "body")
     return (
       // Inside the one profile card (CLAUDE.md "Eigenes Profil als scrollbare Seite") – no box of its own.
-      <section aria-labelledby="good-to-know" data-profile-body data-good-to-know className="flex min-w-0 flex-col gap-4">
+      // As high as the avatar from 1100px: the title at its top, "Looking for" at its foot, the rows spread evenly between (CLAUDE.md
+      // "Profilkapsel – Kanten und Ausrichtung").
+      <section aria-labelledby="good-to-know" data-profile-body data-good-to-know className="flex h-full min-w-0 flex-col justify-between gap-3">
         {/* A small grey title, its top flush with the name (CLAUDE.md "Profilkopf – Stift auf der Kante"). */}
         <h2 id="good-to-know" className="text-small text-muted">
           {t("goodToKnow")}
         </h2>
         {rows.length > 0 && (
-          <ul data-living-rows className="grid grid-cols-2 gap-x-6 gap-y-2.5">
+          <ul data-living-rows className="grid flex-1 grid-cols-2 content-evenly gap-x-6 gap-y-2.5">
             {rows.map((r) => (
               <li key={r.key} className="flex min-w-0 items-center gap-2.5 text-body text-ink">
                 <span aria-hidden className="w-5 shrink-0 text-center">

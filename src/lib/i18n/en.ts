@@ -1087,7 +1087,7 @@ const en = {
       "text": "Starts with your last one"
     },
     "profileNext": "Open a House in {place} for {month}?",
-    "planWith": "Plan a House with {name}"
+    "planWith": "Plan a House together"
   },
   "houseHelp": {
     "hostIntro": "Hi {name}, {title} still has {missing, plural, one {# spot} other {# spots}} open and starts in {days, plural, one {# day} other {# days}}.",
@@ -4807,6 +4807,7 @@ const en = {
     },
     "thread": {
       "newCount": "{count} new",
+      "toNewest": "Go to the newest message",
       "info": {
         "open": "Chat info",
         "close": "Close info",
@@ -4819,6 +4820,9 @@ const en = {
         "listing": "The place",
         "openHouse": "Open House",
         "openHousePage": "Open House page",
+        "clickHouse": "Click for House info",
+        "clickProfile": "Click for profile info",
+        "hide": "Hide info",
         "media": "Media & links",
         "noMedia": "No photos or links yet.",
         "blockText": "Your chat with {name} ends. {name} can't message you or request your Houses, and isn't told.",
@@ -5068,6 +5072,7 @@ const en = {
       "linkUrl": "Link",
       "socialsLabel": "Links",
       "searchPlatforms": "Search platforms",
+      "pasteLink": "Paste a link or @handle",
       "allPlatforms": "All platforms",
       "enterToAdd": "Press Enter to add it.",
       "groups": { "social": "Social", "work": "Work", "creative": "Creative", "travel": "Travel & Sport", "other": "Other" },
@@ -5470,7 +5475,7 @@ const en = {
       "speaksOne": "Speaks {language}",
       "bothInto": "Both into {interest}",
       "seeHouse": "See {name}",
-      "inviteToHouse": "Invite to a House",
+      "inviteToHouse": "Plan a House together",
       "invitedToast": `{name} is invited to {house} – the spot is held for ${H.invite}h`,
       "rowVibe": "Vibe",
       "rowHostingNow": "Hosting now",
@@ -7030,7 +7035,7 @@ const en = {
         "crossed": "Crossed paths in {house}",
         "interest": "also into {what}"
       },
-      "invite": "Invite to a House",
+      "invite": "Plan a House together",
       "going": "I'm going too",
       "goingText": "I'm heading to {place} in {month} too – want to plan a House?",
       "goingSent": "Sent to {name} as a message request",
@@ -7039,6 +7044,8 @@ const en = {
       "limit": "{count} invites or message requests to new people a day – more tomorrow.",
       "inviteTitle": "Invite {name} to …",
       "newHouse": "+ New House",
+      "newHouseWith": "Open a new House with {name}",
+      "orInviteTo": "Or invite to",
       "result": {
         "sent": "{name} is invited",
         "limit": "That's today's invites to new people – more tomorrow.",
@@ -7108,7 +7115,7 @@ const en = {
       "unsaved": "{name} removed from saved profiles",
       "noMatch": "Nobody by that name.",
       "nowIn": "Now in {city}",
-      "invite": "Invite to a House",
+      "invite": "Plan a House together",
       "inFor": "In for {line}",
       "hint": "{a} and {b} are in for {place} in {month} – <link>open a House?</link>",
       "explore": "Find a House",

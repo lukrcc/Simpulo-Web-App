@@ -254,12 +254,17 @@
   /* The bottom bars always dark (CLAUDE.md "Tab-Bar und untere Capsules immer dunkel", a test – config/theme.ts bottomBarStyle, Dev-Menü):
      tab bar, page action capsule, the House's booking bar. Dark glass ~85 %, a 1px edge white 10 %, inactive white 60 %, active white with
      a soft light pill. --bottom-bar-style only documents the choice; the switch is html[data-bottom-bar]. */
-  --bottom-bar-style: dark;
+  --bottom-bar-style: auto;
+  /* "auto" (the default, CLAUDE.md "Bottom-Bar-Stil Standard auto"): light glass in light mode, dark glass in dark mode. */
+  --bottom-bar-auto-bg: rgb(255 255 255 / 0.8);
+  --bottom-bar-auto-edge: rgb(0 0 0 / 0.06);
+  --bottom-bar-auto-hover: rgb(0 0 0 / 0.05);
   --bottom-bar-bg: rgb(30 27 25 / 0.85);
   --bottom-bar-edge: rgb(255 255 255 / 0.1);
   --bottom-bar-text: #ffffff;
   --bottom-bar-muted: rgb(255 255 255 / 0.6);
   --bottom-bar-pill: rgb(255 255 255 / 0.12);
+  --bottom-bar-hover: rgb(255 255 255 / 0.08);
   --bottom-bar-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
   --bottom-bar-badge-bg: #e5e5ea;
   --bottom-bar-badge-fg: #1c1c1e;
@@ -377,6 +382,9 @@ html:not([data-bottom-bar="auto"]) [data-house-action-bar],
   --glass-bar-text-shadow: none;
   --bar-text: #ffffff;
   --bar-muted: rgb(255 255 255 / 0.75);
+  --bottom-bar-auto-bg: rgb(28 28 30 / 0.8);
+  --bottom-bar-auto-edge: rgb(255 255 255 / 0.08);
+  --bottom-bar-auto-hover: rgb(255 255 255 / 0.08);
   /* Dark mode: the bottom bar a step lighter than the page (#161617). */
   --bottom-bar-bg: rgb(44 44 46 / 0.85);
   --bottom-bar-shadow: 0 8px 24px rgb(0 0 0 / 0.4);

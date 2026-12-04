@@ -2979,13 +2979,13 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 :root [data-messenger][data-chat-color] [data-chat-color] {
   background-color: transparent;
 }
-[data-messenger] [data-composer-bar] {
-  background-color: transparent;
-}
-[data-messenger] .chat-glass {
-  background-color: var(--glass-float-bg);
-  -webkit-backdrop-filter: var(--glass-float-filter);
-  backdrop-filter: var(--glass-float-filter);
+/* Head and input as glass over the chat (CLAUDE.md "Messages – Glas"): the chat's ground at 70 %, blur 20px – the messages scroll on visibly
+   behind them. */
+[data-messenger] .chat-glass,
+[data-messenger] [data-composer-bar].chat-glass {
+  background-color: color-mix(in srgb, var(--chat-bg) 70%, transparent);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
 }
 [data-messenger] [data-chat-color] .bubble-own {
   transition: background-color 200ms ease-out;
@@ -3143,11 +3143,53 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
     box-shadow: var(--bottom-bar-shadow) !important;
     text-shadow: none !important;
   }
-  /* The page you're on: white with a soft light pill. */
-  html:not([data-bottom-bar="auto"]) :is([data-tab-bar], [data-page-actions]) [aria-current="page"] {
-    background-color: var(--bottom-bar-pill);
+  /* The page you're on: no pill – only the filled icon and its word white and bold (CLAUDE.md "Tab-Bar – aktive Pille entfernen").
+     Inactive white 60 %; hover a soft light ground (white 8 %), 150ms – the tab bar and the page action capsule alike. */
+  html:not([data-bottom-bar="auto"]) :is([data-tab-bar], [data-page-actions]) .bar-cell {
+    transition: color 150ms ease-out, background-color 150ms ease-out;
   }
-  html:not([data-bottom-bar="auto"]) :is([data-tab-bar], [data-page-actions]) :is(a, button):hover {
+  html:not([data-bottom-bar="auto"]) :is([data-tab-bar], [data-page-actions]) .bar-cell:hover {
     color: var(--bottom-bar-text);
+    background-color: var(--bottom-bar-hover);
+  }
+  html:not([data-bottom-bar="auto"]) :is([data-tab-bar], [data-page-actions]) .bar-cell[aria-current="page"] {
+    background-color: transparent;
+  }
+}
+
+/* The info column's content (CLAUDE.md "Messages – Info-Spalte"): a slim scrollbar, always there (not only while scrolling). */
+.info-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--text) 25%, transparent) transparent;
+}
+.info-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.info-scroll::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background-color: color-mix(in oklab, var(--text) 25%, transparent);
+}
+.info-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* "auto" – the default (CLAUDE.md "Bottom-Bar-Stil Standard auto"), from 744px: the tab bar and the page action capsule in the mode's own
+   glass – light white ~80 % with a fine dark edge (6 %), dark a dark glass; the blur only in the bar. The page you're on: no pill, bold at
+   full strength; hover a soft ground, 150ms. */
+@media (min-width: 46.5rem) {
+  html[data-bottom-bar="auto"] :is([data-tab-bar], [data-page-actions]) {
+    background: var(--bottom-bar-auto-bg) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+    backdrop-filter: blur(20px) saturate(160%) !important;
+    border: 1px solid var(--bottom-bar-auto-edge) !important;
+  }
+  html[data-bottom-bar="auto"] :is([data-tab-bar], [data-page-actions]) .bar-cell {
+    transition: color 150ms ease-out, background-color 150ms ease-out;
+  }
+  html[data-bottom-bar="auto"] :is([data-tab-bar], [data-page-actions]) .bar-cell:hover {
+    background-color: var(--bottom-bar-auto-hover);
+  }
+  html[data-bottom-bar="auto"] :is([data-tab-bar], [data-page-actions]) .bar-cell[aria-current="page"] {
+    background-color: transparent;
   }
 }

@@ -11,7 +11,8 @@ import { ConfirmSheet } from "@/components/ui/ConfirmSheet";
 import { useToast } from "@/components/ui/Toast";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useRentPaidCount } from "@/components/chat/ChatActionCard";
+import { KIND, useRentPaidCount } from "@/components/chat/ChatActionCard";
+import { CardIcon } from "@/components/ui/CardIcon";
 import { Img } from "@/components/ui/Img";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { useFormat } from "@/i18n/format";
@@ -40,8 +41,23 @@ export function ChatInfoPanel({ thread, stay, other }: { thread: Thread; stay?: 
           <X aria-hidden className="size-5" />
         </button>
       </div>
-      <div className="scroll-pane min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[calc(var(--tabbar-safe)+16px)] pt-5">
-        {thread.type === "house" && stay ? <HouseInfo thread={thread} stay={stay} /> : <PersonInfo thread={thread} other={other} />}
+      {/* The content scrolls (a slim scrollbar, always there); a soft fade at its foot; the actions stay fixed below. */}
+      <div className="relative min-h-0 flex-1">
+        <div className="scroll-pane info-scroll h-full overflow-y-auto overscroll-contain px-5 pb-8 pt-5">
+          {thread.type === "house" && stay ? <HouseInfo thread={thread} stay={stay} /> : <PersonInfo other={other} />}
+        </div>
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-[linear-gradient(to_bottom,transparent,var(--chat-bg))]" />
+      </div>
+      <div data-info-actions className="shrink-0 border-t border-ink/8 px-5 pb-[calc(var(--tabbar-safe)+8px)] pt-2">
+        <MuteRow threadId={thread.id} />
+        {thread.type === "house" && stay ? (
+          <>
+            <MediaLinks thread={thread} />
+            <LeaveRow stay={stay} />
+          </>
+        ) : (
+          other && <BlockRow other={other} />
+        )}
       </div>
     </aside>
   );
@@ -72,14 +88,19 @@ function HouseInfo({ thread, stay }: { thread: Thread; stay: Stay }) {
         {pinned.length === 0 ? (
           <p className="text-small text-muted">{t("noPinned")}</p>
         ) : (
-          <ul className="-mx-2 flex flex-col">
+          // Small cards in the Simpulo cards' style (dark, the kind's coloured symbol, title + status, ›); a click jumps to the card.
+          <ul className="flex flex-col gap-2">
             {pinned.map((m) => (
               <li key={m.id}>
-                <button type="button" onClick={() => jumpToMessage(m.id)} className="flex w-full flex-col items-start gap-0.5 rounded-xl px-2 py-2 text-left transition-colors hover:bg-ink/5">
-                  <span className="text-body font-medium text-ink">{cardLabel(m.card!, tCards)}</span>
-                  <span className="text-small text-muted">
-                    <CardStatus thread={thread} message={m} />
+                <button type="button" onClick={() => jumpToMessage(m.id)} className="band-dark chat-dark-card group flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-ink transition-transform duration-150 hover:scale-[0.99]">
+                  <CardIcon icon={KIND[m.card!.kind].icon} tone={KIND[m.card!.kind].tone} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-body font-medium">{cardLabel(m.card!, tCards)}</span>
+                    <span className="block truncate text-small text-muted">
+                      <CardStatus thread={thread} message={m} />
+                    </span>
                   </span>
+                  <ChevronRight aria-hidden className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5" />
                 </button>
               </li>
             ))}
@@ -121,11 +142,6 @@ function HouseInfo({ thread, stay }: { thread: Thread; stay: Stay }) {
           <span className="text-body font-medium text-ink">{t("openHousePage")}</span>
           <ChevronRight aria-hidden className="size-4 text-muted" />
         </Link>
-      </section>
-      <section className={SECTION}>
-        <MuteRow threadId={thread.id} />
-        <MediaLinks thread={thread} />
-        <LeaveRow stay={stay} />
       </section>
     </>
   );
@@ -176,7 +192,7 @@ function useStatusLine(card: ChatCard): string {
   }
 }
 
-function PersonInfo({ thread, other }: { thread: Thread; other?: User }) {
+function PersonInfo({ other }: { other?: User }) {
   const t = useTranslations("messages.thread.info");
   const f = useFormat();
   const store = useStore();
@@ -224,10 +240,6 @@ function PersonInfo({ thread, other }: { thread: Thread; other?: User }) {
           </ul>
         )}
       </section>
-      <section className={SECTION}>
-        <MuteRow threadId={thread.id} />
-        <BlockRow other={other} />
-      </section>
     </>
   );
 }
@@ -270,7 +282,7 @@ function MediaLinks({ thread }: { thread: Thread }) {
         <ChevronRight aria-hidden className={cn("size-4 text-muted transition-transform", open && "rotate-90")} />
       </button>
       {open && (
-        <div className="mt-2 flex flex-col gap-2">
+        <div className="info-scroll mt-2 flex max-h-48 flex-col gap-2 overflow-y-auto">
           {photos.length > 0 && (
             <div className="grid grid-cols-3 gap-1.5">
               {photos.slice(0, 9).map((p) => (

@@ -121,6 +121,37 @@ export function isValidHandle(handle: string): boolean {
 }
 
 /**
+ * A pasted link or "@handle" → the platform and the stored value (CLAUDE.md "Add-social-Panel kompakt"): a known domain gives its platform
+ * and the handle from the path; any other domain is a custom link (website); a bare handle takes `fallback` (the logo picked). null: nothing
+ * usable yet.
+ */
+export function detectSocial(raw: string, fallback: SocialPlatform | null): SocialLink | null {
+  const value = raw.trim();
+  if (!value) return null;
+  for (const platform of Object.keys(URL_HANDLE) as Exclude<SocialPlatform, "website">[]) {
+    const match = URL_HANDLE[platform].exec(value);
+    if (match) {
+      const handle = (match[1] ?? match[2] ?? "").replace(/^@/, "").replace(/\/+$/, "");
+      return handle && isValidHandle(handle) ? { platform, value: handle } : null;
+    }
+  }
+  // A known platform's domain without a handle yet (the prefix a logo put in the field): not a custom link – nothing yet.
+  const host = value.replace(/^https?:\/\//i, "").replace(/^www\./i, "").split(/[/?#]/)[0].toLowerCase();
+  if (Object.values(HANDLE_PREFIX).some((prefix) => prefix.split("/")[0].replace(/^www\./, "") === host)) return null;
+  // A domain we don't know: a custom link.
+  if (/^(https?:\/\/)?[^\s/@]+\.[a-z]{2,}(\/\S*)?$/i.test(value)) {
+    const url = normalizeSocialValue("website", value);
+    return isValidWebsite(url) ? { platform: "website", value: url } : null;
+  }
+  // A bare handle: the platform whose logo was picked.
+  if (fallback && fallback !== "website") {
+    const handle = value.replace(/^@/, "");
+    return isValidHandle(handle) ? { platform: fallback, value: handle } : null;
+  }
+  return null;
+}
+
+/**
  * The platform a link really is (CLAUDE.md "Profil – Social-Links auf der Foto-Karte"): a "website" whose URL is a known profile (instagram.com,
  * tiktok.com, …) counts as that platform – for its mark; anything else stays a website (the globe).
  */

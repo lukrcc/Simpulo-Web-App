@@ -24,7 +24,7 @@ import { tierOf } from "@/lib/payments/money/client";
 import { useRoomFactors } from "@/lib/houses/useRoomFactors";
 import { clockNow } from "@/lib/clock";
 
-const KIND: Record<ChatCard["kind"], { icon: LucideIcon; tone: CardTone }> = {
+export const KIND: Record<ChatCard["kind"], { icon: LucideIcon; tone: CardTone }> = {
   place: { icon: Home, tone: "orange" },
   poll: { icon: Vote, tone: "blue" },
   payment: { icon: CreditCard, tone: "green" },
