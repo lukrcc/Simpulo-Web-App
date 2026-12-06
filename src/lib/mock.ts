@@ -440,6 +440,9 @@ export interface StayPractical {
   /** The exact address, when the host shared it (a check-in card in the chat) – else Plan › Practical shows the area */
   address?: string;
   checkIn?: string;
+  /** The times of the first and last day ("15:00", "11:00") – Your houses' Overview reads "Check-in 15:00 · {House}" */
+  checkInTime?: string;
+  checkOutTime?: string;
   /** The Wi-Fi (name and password) – Key info in the House area, from the House being confirmed on */
   wifi?: string;
   bring?: string;
@@ -1963,6 +1966,37 @@ function houseToStay(house: ExtraHouse): Stay {
   };
 }
 
+/** ⚠ MOCK: ~60 people Lukas met in person (friends only – no Houses), their faces borrowed from the core people. */
+const MOCK_FRIEND_NAMES: [string, string][] = [
+  ["Ingrid", "Norway"], ["Mateo", "Argentina"], ["Yuki", "Japan"], ["Leon", "Germany"], ["Amara", "Nigeria"], ["Noor", "Netherlands"],
+  ["Felix", "Austria"], ["Sofía", "Mexico"], ["Kai", "New Zealand"], ["Elif", "Turkey"], ["Hugo", "France"], ["Maya", "Israel"],
+  ["Oskar", "Sweden"], ["Lucía", "Spain"], ["Dev", "India"], ["Chloé", "Belgium"], ["Tomás", "Portugal"], ["Hana", "South Korea"],
+  ["Ruben", "Netherlands"], ["Zara", "United Kingdom"], ["Nico", "Italy"], ["Ava", "Canada"], ["Malik", "Morocco"], ["Lina", "Lebanon"],
+  ["Jonas", "Denmark"], ["Isla", "Ireland"], ["Rafa", "Brazil"], ["Mila", "Croatia"], ["Theo", "Greece"], ["Aiko", "Japan"],
+  ["Sami", "Finland"], ["Elena", "Romania"], ["Pablo", "Chile"], ["Nina", "Switzerland"], ["Arjun", "India"], ["Lea", "Germany"],
+  ["Max", "Australia"], ["Iris", "Netherlands"], ["Omar", "Egypt"], ["Clara", "Austria"], ["Liam", "Ireland"], ["Selin", "Turkey"],
+  ["Bruno", "Portugal"], ["Emma", "Denmark"], ["Kenji", "Japan"], ["Sara", "Italy"], ["Tariq", "UAE"], ["Ana", "Colombia"],
+  ["Finn", "Germany"], ["Mei", "Taiwan"], ["Luca", "Italy"], ["Ines", "Spain"], ["Joel", "Sweden"], ["Rosa", "Peru"],
+  ["Adam", "Poland"], ["Vera", "Czechia"], ["Hiro", "Japan"], ["Lola", "France"], ["Nils", "Norway"], ["Tara", "South Africa"],
+];
+function mockFriendUsers(): User[] {
+  // Every face file that exists (the same local source as the others, public/mock/users/*/face.webp): the core people with a photo, then
+  // the extra hosts – one face each, no one without (Noah and Emma have no photo: they're left out of the pool).
+  const faces = [...coreUsers.filter((u) => u.id !== "u1" && u.photos.length > 0).map((u) => u.photos[0]), ...extraHosts.map((h) => userFace(h.id))];
+  return MOCK_FRIEND_NAMES.map(([name, country], i) => ({
+    id: `uf${i + 1}`,
+    name,
+    age: 22 + (i * 7) % 18,
+    country,
+    languages: ["English"],
+    bio: "",
+    photos: [faces[i % faces.length]],
+    verified: i % 3 !== 0,
+    isPro: false,
+    canChargeHostFee: false,
+  }));
+}
+
 /** Everyone: the original people (host fee allowed for verified hosts, as before; nobody is "Pro") plus the extra hosts. */
 /**
  * ⚠ MOCK privacy: about two in three show their age (fixed by id); Aisha (u4, in the crew of Fitness House Canggu) is hidden on House
@@ -1985,6 +2019,8 @@ const MOCK_FRIENDS: [string, string][] = [
   ["u1", "u12"],
   ["u1", "u15"],
   ["u1", "u20"],
+  // ⚠ MOCK (CLAUDE.md "Your people als blätterbares Raster"): Lukas met ~60 more people in person, so Your people has ~70 to page through.
+  ...MOCK_FRIEND_NAMES.map((_, i) => ["u1", `uf${i + 1}`] as [string, string]),
 ];
 
 /**
@@ -2009,6 +2045,7 @@ const mockConsents = (user: User): User => {
 export const users: User[] = [
   ...coreUsers.map((user) => mockConsents(mockPrivacy({ ...user, isPro: false, canChargeHostFee: user.verified }))),
   ...extraHosts.map((host) => mockConsents(mockPrivacy(hostToUser(host)))),
+  ...mockFriendUsers().map((user) => mockConsents(mockPrivacy(user))),
 ];
 
 /** Mock prices are written in EUR; a House stores its own country's currency (Bali IDR, London GBP, Dubai AED), rounded to two figures. */
@@ -2391,6 +2428,8 @@ latestFirst.filter((s) => s.accommodationStatus === 'open' && s.spotsFilled > 1 
 });
 for (const user of users) {
   if (user.imageQueries) continue;
+  // The people Lukas met in person (uf…) have a face from the pool already – there's no face file under their own id.
+  if (user.id.startsWith("uf")) continue;
   user.facePhotoQuery = FACE_QUERIES[user.id];
   const hosted = stays.find((s) => s.hostId === user.id);
   const joined = joinRequests.find((r) => r.userId === user.id && r.status === 'accepted');

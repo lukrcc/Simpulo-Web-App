@@ -166,6 +166,8 @@ function StayDetailContent({ stay }: { stay: Stay }) {
   useHouseStage();
   // ?preview=guest (host only) – read in its own boundary, so the page itself renders on the server for everyone.
   const [previewParam, setPreviewParam] = useState(false);
+  // ?archive=1 (CLAUDE.md "Fremdes Profil – Archiv-Modus"): a past House from a profile – no booking, the crew as "{n} lived here".
+  const [archive, setArchive] = useState(false);
   const tPreview = useTranslations("common.ui.preview");
   const tCommon = useTranslations("common");
   const showToast = useToast();
@@ -619,6 +621,9 @@ function StayDetailContent({ stay }: { stay: Stay }) {
       <InviteParam onChange={setInviteToken} />
     </Suspense>
     <Suspense fallback={null}>
+      <ArchiveParam onChange={setArchive} />
+    </Suspense>
+    <Suspense fallback={null}>
       <FocusParam onChange={setFocusParam} />
     </Suspense>
     <Suspense fallback={null}>
@@ -643,6 +648,7 @@ function StayDetailContent({ stay }: { stay: Stay }) {
     {/* From 1100px the card page (CLAUDE.md "Öffentliche House-Seite im Karten-Stil"): photo card, head, Host · Crew · The place, the text
         in two columns, the sticky join card in column 4; "More houses like this" as a row on the page's tone. */}
     <HouseDesktop
+      archive={archive}
       onShare={previewing ? undefined : houseShare.open}
       barMenu={
         previewing ? undefined : isHost ? (
@@ -715,6 +721,7 @@ function StayDetailContent({ stay }: { stay: Stay }) {
     <div className="split:hidden">
     {/* The House as the page's main object: the full-width band under the header (components/HeroBand). */}
       <HouseHero
+          archive={archive}
           ref={summaryRef}
           stay={stay}
           host={host}
@@ -818,7 +825,7 @@ function StayDetailContent({ stay }: { stay: Stay }) {
 
       {/* The floating bar: a member sees the current step and its action instead of "Request to join". */}
       {/* Below 1100px only – from 1100px the glass booking bar over the tab bar (HouseActionBar). */}
-      <div className="split:hidden">
+      <div className={archive ? "hidden" : "split:hidden"}>
         <HouseJoinBar
           stay={stay}
           photo={photos[0]}
@@ -901,6 +908,13 @@ function StayDetailContent({ stay }: { stay: Stay }) {
 function PreviewParam({ onChange }: { onChange: (preview: boolean) => void }) {
   const preview = useSearchParams().get("preview") === "guest";
   useEffect(() => onChange(preview), [preview, onChange]);
+  return null;
+}
+
+/** ?archive=1 on the House page (a past House opened from a profile) – in its own boundary, like ?preview. */
+function ArchiveParam({ onChange }: { onChange: (archive: boolean) => void }) {
+  const archive = useSearchParams().get("archive") === "1";
+  useEffect(() => onChange(archive), [archive, onChange]);
   return null;
 }
 

@@ -3,6 +3,7 @@
 import { useReloadOnReturn } from "@/lib/useReloadOnReturn";
 import { ChevronRight, LifeBuoy, MessageCircle, PanelLeft, Search } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -44,11 +45,13 @@ interface ThreadRow {
   support?: boolean;
 }
 
-export function InboxList() {
+/** /messages and, from 744px, /messages/[id] (CLAUDE.md "Zurück-Navigation einheitlich"): every open chat has its own URL, so the browser's
+ *  back goes to the chat before. `selected`: the chat of /messages/[id]. */
+export function InboxList({ selected }: { selected?: string } = {}) {
   const t = useTranslations("messages.inbox");
   return (
     <RequireLogin title={t("loginTitle")} description={t("loginDescription")}>
-      <InboxContent />
+      <InboxContent selected={selected} />
     </RequireLogin>
   );
 }
@@ -62,7 +65,7 @@ const DAY_MS = 86_400_000;
  * newest message first; "Past" folded at the end. On top a capsule group "All · Unread {n}" (the count an orange circle, only there). The
  * search only with more than 15 chats, behind a magnifier.
  */
-function InboxContent() {
+function InboxContent({ selected }: { selected?: string }) {
   // The installed app coming back to the front: read again (no pull-to-refresh there).
   useReloadOnReturn();
   const t = useTranslations("messages.inbox");
@@ -71,7 +74,13 @@ function InboxContent() {
   // List and chat side by side from 744px (Tablet and Desktop); phones: the list, a chat opens as its own page.
   const isDesktop = useMediaQuery(MEDIA.tabletUp);
   const params = useSearchParams();
-  const selectedId = params.get("id");
+  const legacyId = params.get("id");
+  const selectedId = selected ?? legacyId;
+  // Old links (/messages?id=…) move to the chat's own URL.
+  const router = useRouter();
+  useEffect(() => {
+    if (!selected && legacyId) router.replace(`/messages/${legacyId}`);
+  }, [selected, legacyId, router]);
   const f = useFormat();
   const [query, setQuery] = useState("");
   const [pastOpen, setPastOpen] = useState(false);
@@ -132,7 +141,7 @@ function InboxContent() {
     <ul className="flex flex-col">
       {items.map((row) => (
         <li key={row.thread.id}>
-          <ThreadRowLink row={row} active={isDesktop && row.thread.id === activeId} isDesktop={isDesktop} />
+          <ThreadRowLink row={row} active={isDesktop && row.thread.id === activeId} />
         </li>
       ))}
     </ul>
@@ -321,14 +330,14 @@ function RowPicture({ row, size = 48 }: { row: ThreadRow; /** 48px in the lists,
   return <span className={cn("shrink-0 rounded-xl bg-surface", box)} />;
 }
 
-function ThreadRowLink({ row, active, isDesktop }: { row: ThreadRow; active: boolean; isDesktop: boolean }) {
+function ThreadRowLink({ row, active }: { row: ThreadRow; active: boolean }) {
   const t = useTranslations("messages.inbox");
   const { thread, title } = row;
   const { preview, time, unread, unreadCount } = useRowInfo(thread);
 
   return (
     <Link
-      href={isDesktop ? `/messages?id=${thread.id}` : `/messages/${thread.id}`}
+      href={`/messages/${thread.id}`}
       scroll={false}
       aria-current={active ? "page" : undefined}
       // Rows inset with radius 16; the chosen one the chat card's surface (light white, dark raised), hover half of it (globals.css

@@ -138,7 +138,8 @@ const en = {
         "goTo": "Go to {item} {index}"
       },
       "cardTab": {
-        "profile": "{name}'s profile"
+        "profile": "{name}'s profile",
+        "you": "You"
       },
       "crewAvatars": {
         "justOpened": "Just opened"
@@ -2495,6 +2496,7 @@ const en = {
         "viewListing": "View listing",
         "pickedTogether": "Place picked together",
         "shortlists": "{host} shortlists, crew votes",
+        "livedHere": "{count, plural, one {# lived here} other {# lived here}}",
         "spotsLeftOf": "{count, plural, one {# spot left} other {# spots left}} of {total}",
         "placeOpen": "See the place on {domain}",
         "placeClose": "Close",
@@ -3600,6 +3602,9 @@ const en = {
         "hero": {
           "now": "Happening now",
           "inDays": "In {days, plural, one {# day} other {# days}}",
+          "checkInToday": "Check-in today",
+          "moveOutToday": "Move out today",
+          "endsIn": "Ends in {days, plural, one {# day} other {# days}}",
           "day": "Day {day} of {total}",
           "tonight": "Tonight: {what} {time}",
           "checkIn": "Check-in {date}",
@@ -3688,6 +3693,8 @@ const en = {
           "earnings": "Earnings",
           "checkIn": "Check-in",
           "moveOut": "Move out",
+          "checkInAt": "Check-in {time}",
+          "moveOutAt": "Move out {time}",
           "startCheck": "Start check · the rest is due",
           "payRest": "Pay the rest",
           "payout": "Payout {amount}",
@@ -3720,6 +3727,8 @@ const en = {
           "rowDue": "{amount} due {date}",
           "rowRefund": "{amount} refund on the way",
           "rowHeld": "{amount} deposit held until move-in",
+          "held": "{amount} held",
+          "refundShort": "{amount} refund",
           "rowEarnedNext": "{amount} earned · next payout {date}",
           "lineEarned": "{amount} earned",
           "lineNext": "next payout {date}",
@@ -4829,6 +4838,17 @@ const en = {
         "viewProfile": "View profile",
         "together": "Houses together",
         "noTogether": "No Houses together yet",
+        "crewTitle": "Crew · {in} of {total}",
+        "mediaCount": "Media & links · {count}",
+        "mediaBack": "Info",
+        "photos": "Photos",
+        "links": "Links",
+        "preview": {
+          "pinned": "{count, plural, one {# pinned} other {# pinned}}",
+          "crew": "{in} of {total} in",
+          "media": "{count, plural, one {# photo or link} other {# photos and links}}",
+          "listing": "Has a link to the place"
+        },
         "status": {
           "rent": "{paid} of {total} paid",
           "cost": "{done} of {total} settled",
@@ -5068,11 +5088,18 @@ const en = {
       "templatesLabel": "Start from a line",
       "templates": { "remote": "I work remotely as ___", "here": "Here for ___ and good people", "dayNight": "Usually ___ by day, ___ by night" },
       "addSocial": "Add social",
+      "moreLinks": "{count, plural, one {# more link} other {# more links}}",
       "customLink": "Custom link",
       "linkUrl": "Link",
       "socialsLabel": "Links",
       "searchPlatforms": "Search platforms",
       "pasteLink": "Paste a link or @handle",
+      "addConfirm": "Add",
+      "addError": {
+        "spaces": "A handle has no spaces.",
+        "invalid": "Paste a link or pick a platform and type your handle.",
+        "taken": "You've already added this one."
+      },
       "allPlatforms": "All platforms",
       "enterToAdd": "Press Enter to add it.",
       "groups": { "social": "Social", "work": "Work", "creative": "Creative", "travel": "Travel & Sport", "other": "Other" },
@@ -5178,7 +5205,28 @@ const en = {
       "connectLine": "Met in person",
       "goodToKnow": "Good to know",
       "spotlight": "Spotlight",
-      "spot": { "plans": "{place} · {month}", "through": "via {name}", "crossed": "{place} ’{year}", "placeNow": "Also in {place}" },
+      "spot": { "plans": "{place} · {month}", "through": "via {name}", "crossed": "{place} ’{year}", "placeNow": "Also in {place}", "viewProfile": "View profile", "about": "About {name}" },
+      "discover": {
+        "title": "Discover more",
+        "crossed": "Crossed paths",
+        "through": "Through your people",
+        "plans": "Heading to {place} too",
+        "interest": "Into {what} like you",
+        "placeNow": "Also in {place} now",
+        "twoNames": "{a} & {b}",
+        "moreNames": "{a}, {b} +{count}",
+        "planLine": "{place} · {month}",
+        "openIn": "Open a House in {place}",
+        "headingYourWay": "Heading your way",
+        "peopleForYou": "People for you",
+        "via": "via {name}",
+        "alsoIn": "Also in {place}",
+        "crossedDetail": "{place} ’{year}",
+        "livedWith": "Lived with {name}"
+      },
+      "houseHosted": "Hosted",
+      "houseLivedHere": "Lived here",
+      "firstHouse": "Be {name}'s first House",
       "covers": {
         "line": "{count, plural, one {# House} other {# Houses}}",
         "hosted": "{count} hosted",
@@ -7079,6 +7127,10 @@ const en = {
       "messageTo": "Message {name}",
       "peopleCount": "{count, plural, one {# person} other {# people}}",
       "metInPerson": "Met in person",
+      "seeAll": "See all {count}",
+      "pageOf": "Page {page} of {count}",
+      "nowHouses": "now {now} · {count, plural, one {# House} other {# Houses}}",
+      "housesCount": "{count, plural, one {# House} other {# Houses}}",
       "connect": "Connect in person",
       "inviteFriends": "Invite friends",
       "byCountry": "By country",

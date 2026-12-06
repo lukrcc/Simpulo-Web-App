@@ -148,9 +148,9 @@ export function ComingUp({ lines, now, bare = false, footer }: { lines: UpLine[]
         ) : (
         <div ref={listRef} className="min-h-0 flex-1 overflow-hidden">
           <ul className="flex flex-col">
-            {shown.map((line) => (
+            {shown.map((line, i) => (
               <li key={line.key}>
-                <ComingRow line={line} now={now} />
+                <ComingRow line={line} now={now} noDate={repeats(shown, i, now)} />
               </li>
             ))}
             {lines.length > shown.length && (
@@ -176,9 +176,9 @@ export function ComingUp({ lines, now, bare = false, footer }: { lines: UpLine[]
             <section key={group.key} aria-label={td(`groups.${group.key}`)}>
               <h3 className="text-small font-semibold text-muted">{td(`groups.${group.key}`)}</h3>
               <ul>
-                {group.lines.map((line) => (
+                {group.lines.map((line, i) => (
                   <li key={line.key} onClickCapture={() => setAll(false)}>
-                    <ComingRow line={line} now={now} />
+                    <ComingRow line={line} now={now} noDate={repeats(group.lines, i, now)} />
                   </li>
                 ))}
               </ul>
@@ -190,6 +190,16 @@ export function ComingUp({ lines, now, bare = false, footer }: { lines: UpLine[]
   );
 }
 
+
+/** The day a line shows in the date column ("" = Anytime; overdue counts as today) – to leave a repeated date out. */
+function dayKey(line: UpLine, now: string): string {
+  if (!line.date) return "";
+  const day = dayOf(line.date);
+  const today = dayOf(now);
+  return day < today ? today : day;
+}
+/** The same date as the line before: its date column stays empty (CLAUDE.md "Your houses Overview – Feinschliff"). */
+const repeats = (lines: UpLine[], i: number, now: string) => i > 0 && dayKey(lines[i - 1], now) === dayKey(lines[i], now);
 
 /** A line, one row 56px: date · "{action} · {House}" · (capsule). Hover: the cursor and a slight darkening – no fill. */
 /** Rows shown before "+{n} more". */
@@ -211,9 +221,9 @@ function BareList({ lines, now, footer }: { lines: UpLine[]; now: string; /** Th
     // One column as high as the hero card (CLAUDE.md "Overview kompakter"): the first row on its top edge, the money row on its bottom edge,
     // the rows between spread evenly (space-between); opened, it grows.
     <div className="-mx-3 flex h-full flex-col justify-between px-3" data-coming-list>
-      {first.map((line) => (
+      {first.map((line, i) => (
         <div key={line.key} data-coming-row>
-          <ComingRow line={line} now={now} bare />
+          <ComingRow line={line} now={now} bare noDate={repeats(first, i, now)} />
         </div>
       ))}
       {rest.length > 0 && (
@@ -228,7 +238,7 @@ function BareList({ lines, now, footer }: { lines: UpLine[]; now: string; /** Th
             <ul className="flex min-h-0 flex-col overflow-hidden">
               {rest.map((line, i) => (
                 <li key={line.key} style={{ transitionDelay: open ? `${80 + i * 40}ms` : "0ms" }} className={cn("transition-opacity duration-200 motion-reduce:transition-none", open ? "opacity-100" : "opacity-0")}>
-                  <ComingRow line={line} now={now} bare />
+                  <ComingRow line={line} now={now} bare noDate={repeats([...first, ...rest], first.length + i, now)} />
                 </li>
               ))}
             </ul>
@@ -272,7 +282,7 @@ function groupsOf(lines: UpLine[], now: string): { key: "thisWeek" | "nextWeek" 
   return (["thisWeek", "nextWeek", "later"] as const).filter((k) => groups[k].length > 0).map((k) => ({ key: k, lines: groups[k] }));
 }
 
-function ComingRow({ line, now, bare = false, noDate = false }: { line: UpLine; now: string; bare?: boolean; /** The empty line: no date column text */ noDate?: boolean }) {
+function ComingRow({ line, now, bare = false, noDate = false }: { line: UpLine; now: string; bare?: boolean; /** The empty line, or the same date as the line before: no date column text */ noDate?: boolean }) {
   const td = useTranslations("houses.home.dash.coming");
   const f = useFormat();
   const locale = useFormatLocale();

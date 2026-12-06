@@ -24,7 +24,7 @@ import { Fragment, Suspense, useEffect, useRef, useState, type ReactNode } from 
 import { usePlaceCards } from "@/components/places/YourPlaces";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { clearDraft, readDraft, toInput } from "@/components/create/model";
-import { CardStatusAction, CardStatusChip, HouseCard } from "@/components/HouseCard";
+import { CardStatusAction, CardStatusChip, HouseCard, PHOTO_BADGE } from "@/components/HouseCard";
 import { Container } from "@/components/layout/Container";
 import { upNextOf } from "@/config/upnext";
 import { PayoutSetupSheet } from "@/components/payouts/PayoutSetup";
@@ -347,7 +347,6 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
       const stay = store.stays.find((st) => st.id === p.stayId);
       return stay && stay.startDate > today ? sum + convertApprox(p.checkout!.deposit, stay.currency, viewer) : sum;
     }, 0);
-  const toPay = tasks.filter((e) => !e.due || e.due.slice(0, 7) <= month).reduce((sum, e) => sum + (e.money ?? 0), 0);
 
   // Your houses in three groups (empty ones hidden): Hosting (yours, drafts too), Going (accepted – paid and booked as well), Waiting
   // (requested, invited, on the waitlist). In each, what asks something of you first, then by start date.
@@ -485,12 +484,9 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
                 footer={
                   <MoneyLine
                     host={hasHosted && payOk}
-                    toPay={toPay}
-                    toPayDue={tasks.filter((e) => e.money && e.due).map((e) => e.due!.slice(0, 10)).toSorted()[0] ?? null}
                     refund={refundOnTheWay}
                     held={depositHeld}
                     earned={convertApprox(hostStats.type === "pro" ? hostStats.earningsThisYear : earnings.thisYear, "EUR", viewer)}
-                    next={earnings.next?.date ?? null}
                   />
                 }
               />
@@ -600,6 +596,7 @@ function HeroCard({ stay, now, placeId, fresh }: { stay?: Stay; now: string; pla
   }
   const days = Math.round((Date.parse(stay.startDate) - Date.parse(today)) / 86_400_000);
   const running = stay.startDate <= today;
+  const endsIn = Math.round((Date.parse(stay.endDate) - Date.parse(today)) / 86_400_000);
   const chat = getCrewThread(store, stay.id) ? `/messages/${crewThreadId(stay.id)}` : `/houses/${stay.id}?tab=chat`;
   const host = findUser(store, stay.hostId);
   const photo = housePhotos(stay, host)[0];
@@ -615,8 +612,9 @@ function HeroCard({ stay, now, placeId, fresh }: { stay?: Stay; now: string; pla
       <Link href={`/houses/${stay.id}`} data-hero={running ? "now" : "soon"} className="relative flex h-full flex-col justify-end">
         {photo && <Img src={photo} alt="" fill sizes="(min-width: 1100px) 25vw, 100vw" className="object-cover" />}
         <span aria-hidden className={shade} />
-        <span className="absolute right-4 top-4 rounded-full bg-shade/45 px-3 py-1 text-small font-semibold text-on-image backdrop-blur-md">
-          {running ? td("hero.now") : days === 0 ? td("upNextToday") : td("hero.inDays", { days })}
+        <span className={cn(PHOTO_BADGE, "absolute right-4 top-4")}>
+          {/* Concrete (CLAUDE.md "Your houses Overview – Feinschliff"): Check-in today · In n days · Ends in n days · Move out today. */}
+          {days === 0 ? td("hero.checkInToday") : !running ? td("hero.inDays", { days }) : endsIn <= 0 ? td("hero.moveOutToday") : td("hero.endsIn", { days: endsIn })}
         </span>
         <span className="relative flex flex-col gap-1 p-5 pr-16">
           <span className="line-clamp-2 text-card-title text-on-image">{stay.title}</span>
@@ -834,7 +832,12 @@ function useComingUp(todo: TodoEntry[], houses: Stay[], now: string, store: Retu
     const e = entry.get(item.key);
     const stay = item.houseId ? houses.find((h) => h.id === item.houseId) ?? store.stays.find((h) => h.id === item.houseId) : undefined;
     const base = { key: item.key, date: item.dueAt ? (dayOf(item.dueAt) < today ? today : item.dueAt) : undefined, dueAt: item.dueAt, type: item.type, push: item.push, houseId: item.houseId };
-    if (item.kind === "checkIn" || item.kind === "moveOut") return { ...base, text: tC(item.kind === "checkIn" ? "coming.checkIn" : "coming.moveOut"), house: item.house, kind: "date", href: `/houses/${item.houseId}` };
+    if (item.kind === "checkIn" || item.kind === "moveOut") {
+      // With the time from the House ("Check-in 15:00 · IRL Bangkok").
+      const time = item.kind === "checkIn" ? stay?.practical?.checkInTime : stay?.practical?.checkOutTime;
+      const text = time ? tC(item.kind === "checkIn" ? "coming.checkInAt" : "coming.moveOutAt", { time }) : tC(item.kind === "checkIn" ? "coming.checkIn" : "coming.moveOut");
+      return { ...base, text, house: item.house, kind: "date", href: `/houses/${item.houseId}` };
+    }
     if (item.kind === "payRest") return { ...base, text: tC("coming.payRest"), house: item.house, kind: "money", href: stay ? checkoutHref(stay, true) : "/money" };
     return {
       ...base,
@@ -855,18 +858,19 @@ function useComingUp(todo: TodoEntry[], houses: Stay[], now: string, store: Retu
  * a refund "€x refund on the way" · a deposit held "€x deposit held until move-in" · hosts only "€x earned · next payout {date}". None of it:
  * "All paid ✓". Never "€0".
  */
-function MoneyLine({ host, toPay, toPayDue, refund, held, earned, next }: { host: boolean; toPay: number; toPayDue: string | null; refund: number; held: number; earned: number; next: string | null }) {
+function MoneyLine({ host, refund, held, earned }: { host: boolean; refund: number; held: number; earned: number }) {
   const td = useTranslations("houses.home.dash.money");
   const f = useFormat();
   const viewer = usePreferredCurrency();
   const euro = (n: number) => f.price(Math.round(n), viewer);
   const some = (n: number) => Math.round(n) > 0;
+  // Only an overview (CLAUDE.md "Your houses Overview – Feinschliff"): what's due stays a Pay line in the list – "€174 held · €918 earned",
+  // the parts without a value left out.
   const parts = [
-    ...(some(toPay) ? [toPayDue ? td("rowDue", { amount: euro(toPay), date: f.day(toPayDue) }) : td("lineToPay", { amount: euro(toPay) })] : []),
-    ...(some(refund) ? [td("rowRefund", { amount: euro(refund) })] : []),
-    ...(some(held) ? [td("rowHeld", { amount: euro(held) })] : []),
-    ...(host && some(earned) ? [next ? td("rowEarnedNext", { amount: euro(earned), date: f.day(next) }) : td("lineEarned", { amount: euro(earned) })] : []),
-  ].slice(0, 2);
+    ...(some(held) ? [td("held", { amount: euro(held) })] : []),
+    ...(host && some(earned) ? [td("lineEarned", { amount: euro(earned) })] : []),
+    ...(some(refund) ? [td("refundShort", { amount: euro(refund) })] : []),
+  ];
   // Only when something is due, held or earned (CLAUDE.md "Logik der Overview-Liste").
   if (parts.length === 0) return null;
   return (

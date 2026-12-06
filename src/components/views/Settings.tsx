@@ -3,8 +3,8 @@
 import { hidesPhotoUntilAccepted, hostPageInSearch, hostsPublicly, profileHref } from "@/lib/privacy";
 import { copyText } from "@/lib/clipboard";
 import { useMyApplication } from "@/components/platform/HostApply";
-import { BadgeCheck, Bell, Check, HelpCircle, Info, Languages, LayoutDashboard, ChevronLeft, CreditCard, Lock, Search, Settings2, ShieldCheck, type LucideIcon } from "lucide-react";
-import Link from "next/link";
+import { BadgeCheck, Bell, Check, HelpCircle, Info, Languages, LayoutDashboard, CreditCard, Lock, Search, Settings2, ShieldCheck, type LucideIcon } from "lucide-react";
+import { BackText } from "@/components/ui/BackButton";
 import { useFormatter, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -80,7 +80,6 @@ function useSaved() {
  * Old #hash links are taken over. No Save: every change is saved right away ("Saved ✓").
  */
 function SettingsContent({ me, path }: { me: User; path: string }) {
-  const tu = useTranslations("settings.ui");
   const router = useRouter();
   const isAdmin = useIsAdmin() === true;
   const subpage = (SETTINGS_SUBPAGES as readonly string[]).includes(path) ? (path as SettingsSubpage) : null;
@@ -108,19 +107,15 @@ function SettingsContent({ me, path }: { me: User; path: string }) {
         {!section ? (
           <>
             {/* Settings belongs to the Profile tab: "‹ Profile" left in the content (CLAUDE.md "Kopfleiste als Seitenwerkzeug" – the bar's middle stays empty here). */}
-            <Link href="/profile" className="-ml-1.5 mb-2 inline-flex min-h-11 items-center gap-0.5 text-body text-ink">
-              <ChevronLeft aria-hidden className="size-5" />
-              {tu("backProfile")}
-            </Link>
+            {/* "‹ Back" (CLAUDE.md "Zurück-Navigation einheitlich"): from outside to Profile. */}
+            <BackText fallback="/profile" className="mb-2" />
             <SettingsHome me={me} isAdmin={isAdmin} />
           </>
         ) : (
           <div className="min-w-0">
             {/* Back one level, like iOS – from a page behind an area to the area, from an area to the list. */}
-            <Link href={subpage ? `/settings/${section}` : "/settings"} className="-ml-1.5 mb-2 inline-flex min-h-11 items-center gap-0.5 text-body text-ink">
-              <ChevronLeft aria-hidden className="size-5" />
-              {subpage ? tu(`nav.${section}`) : tu("back")}
-            </Link>
+            {/* "‹ Back": history.back(), from outside one level up (a page behind an area → the area, an area → Settings). */}
+            <BackText fallback={subpage ? `/settings/${section}` : "/settings"} className="mb-2" />
             {section === "account" && <AccountArea me={me} />}
             {section === "verification" && <VerificationArea me={me} />}
             {section === "payments" && <PaymentsLink />}

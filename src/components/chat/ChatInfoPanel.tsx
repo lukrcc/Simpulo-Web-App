@@ -1,10 +1,11 @@
 "use client";
 
-// The open chat's info column (CLAUDE.md "Messages Desktop als App-Layout"): from 744px, 340px on the right of the chat – no overlay, no
-// blur; ⓘ in the chat's head (or a click on its title) opens it, × closes it. A House chat: "Pinned" (every card in the chat – rent, polls,
-// shared costs, places, check-in – with its status; a click scrolls to the card), then the dates, the crew (faces + "n of m in") and the
-// listing ↗. A 1:1 chat: the person in short and the Houses you shared.
-import { ArrowUpRight, Ban, Bell, BellOff, ChevronRight, ImageIcon, LogOut, X } from "lucide-react";
+// The open chat's info column (CLAUDE.md "Messages – Kopfzeile als Button, Info-Spalte neu geordnet"): from 744px, 340px on the right of
+// the chat – no overlay, no blur; the chat's head opens and closes it. A House chat: the House card (photo 16:9, name, "dates · place",
+// "Open House page ›" and "{domain} ↗"), Pinned (the dark cards; a click scrolls to the card), "Crew · n of m" (faces and open places),
+// "Media & links · n" (three square previews + ›, a click opens the media view); fixed below only Mute and Leave this House. A 1:1 chat:
+// the profile card (avatar, name, the Good-to-know line, View profile ›), the Houses you shared, Media; below Mute and Block.
+import { ArrowUpRight, Ban, Bell, BellOff, ChevronLeft, ChevronRight, LogOut, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConfirmSheet } from "@/components/ui/ConfirmSheet";
@@ -17,6 +18,7 @@ import { Img } from "@/components/ui/Img";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { useFormat } from "@/i18n/format";
 import { canSee, profileHref, viewContextOf } from "@/lib/privacy";
+import { livingOf } from "@/config/living";
 import { crewInOf, findUser, getCrew, getCurrentUser, isCrewMember, settingsOf, useStore } from "@/lib/store";
 import type { ChatCard, Message, Stay, Thread, User } from "@/lib/types";
 import { cn, housePhotos } from "@/lib/utils";
@@ -31,6 +33,46 @@ function jumpToMessage(id: string) {
   setTimeout(() => delete el.dataset.flash, 1600);
 }
 
+/** The chat's photos and links – the info column's "Media & links" and the head's preview count read the same. */
+export function mediaOf(thread: Thread) {
+  const photos = thread.messages.flatMap((m) => (m.attachments ?? []).filter((a) => a.kind === "image").map((a) => ({ id: `${m.id}-${a.url}`, url: a.url, msg: m.id })));
+  const links = thread.messages.flatMap((m) => [...(m.text.match(/https?:\/\/[^\s]+/g) ?? [])].map((url) => ({ id: `${m.id}-${url}`, url })));
+  return { photos, links };
+}
+
+/** Every card of the chat (a counter-proposal of a place stays with its parent). */
+export function pinnedOf(thread: Thread): Message[] {
+  return thread.messages.filter((m) => m.card && !(m.card.kind === "place" && m.card.parentId));
+}
+
+/** The domain of the House's listing link, "" without one. */
+export function listingOf(stay: Stay): { link: string | undefined; domain: string } {
+  const link = stay.listing?.url ?? stay.accommodationLink;
+  try {
+    return { link, domain: link ? new URL(link).hostname.replace(/^www\./, "") : "" };
+  } catch {
+    return { link, domain: "" };
+  }
+}
+
+function InfoBody({ thread, stay, other }: { thread: Thread; stay?: Stay; other?: User }) {
+  const [media, setMedia] = useState(false);
+  return (
+    <div className="relative min-h-0 flex-1">
+      <div className="scroll-pane info-scroll h-full overflow-y-auto overscroll-contain px-5 pb-8 pt-5">
+        {media ? (
+          <MediaView thread={thread} onBack={() => setMedia(false)} />
+        ) : thread.type === "house" && stay ? (
+          <HouseInfo thread={thread} stay={stay} onMedia={() => setMedia(true)} />
+        ) : (
+          <PersonInfo thread={thread} other={other} onMedia={() => setMedia(true)} />
+        )}
+      </div>
+      <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-[linear-gradient(to_bottom,transparent,var(--chat-bg))]" />
+    </div>
+  );
+}
+
 export function ChatInfoPanel({ thread, stay, other }: { thread: Thread; stay?: Stay; other?: User }) {
   const t = useTranslations("messages.thread.info");
   return (
@@ -42,22 +84,10 @@ export function ChatInfoPanel({ thread, stay, other }: { thread: Thread; stay?: 
         </button>
       </div>
       {/* The content scrolls (a slim scrollbar, always there); a soft fade at its foot; the actions stay fixed below. */}
-      <div className="relative min-h-0 flex-1">
-        <div className="scroll-pane info-scroll h-full overflow-y-auto overscroll-contain px-5 pb-8 pt-5">
-          {thread.type === "house" && stay ? <HouseInfo thread={thread} stay={stay} /> : <PersonInfo other={other} />}
-        </div>
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-[linear-gradient(to_bottom,transparent,var(--chat-bg))]" />
-      </div>
+      <InfoBody thread={thread} stay={stay} other={other} />
       <div data-info-actions className="shrink-0 border-t border-ink/8 px-5 pb-[calc(var(--tabbar-safe)+8px)] pt-2">
         <MuteRow threadId={thread.id} />
-        {thread.type === "house" && stay ? (
-          <>
-            <MediaLinks thread={thread} />
-            <LeaveRow stay={stay} />
-          </>
-        ) : (
-          other && <BlockRow other={other} />
-        )}
+        {thread.type === "house" && stay ? <LeaveRow stay={stay} /> : other && <BlockRow other={other} />}
       </div>
     </aside>
   );
@@ -66,23 +96,39 @@ export function ChatInfoPanel({ thread, stay, other }: { thread: Thread; stay?: 
 const SECTION = "flex flex-col gap-3 border-b border-ink/8 py-5 first:pt-0 last:border-b-0";
 const LABEL = "text-small font-semibold text-muted";
 
-function HouseInfo({ thread, stay }: { thread: Thread; stay: Stay }) {
+function HouseInfo({ thread, stay, onMedia }: { thread: Thread; stay: Stay; onMedia: () => void }) {
   const t = useTranslations("messages.thread.info");
   const tCards = useTranslations("messages.thread.cards");
   const f = useFormat();
-  const format = f;
   const store = useStore();
-  const pinned = thread.messages.filter((m) => m.card && !(m.card.kind === "place" && m.card.parentId));
-  const link = stay.listing?.url ?? stay.accommodationLink;
-  let domain = "";
-  try {
-    domain = link ? new URL(link).hostname.replace(/^www\./, "") : "";
-  } catch {
-    domain = "";
-  }
+  const pinned = pinnedOf(thread);
+  const { link, domain } = listingOf(stay);
   const cover = housePhotos(stay, findUser(store, stay.hostId))[0];
+  const inCount = crewInOf(store, stay);
   return (
     <>
+      {/* The House card: photo 16:9 (the cards' radius), name, "dates · place", then the two links. */}
+      <section className={SECTION}>
+        <div className="relative aspect-video w-full overflow-hidden rounded-(--card-radius) bg-line">{cover && <Img src={cover} alt="" fill sizes="300px" className="object-cover" />}</div>
+        <div className="min-w-0">
+          <p className="text-h3 text-ink">{stay.title}</p>
+          <p className="truncate text-small text-muted">
+            {f.stayDates(stay)} · {f.placeLabel(stay)}
+          </p>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Link href={`/house/${stay.slug}`} className="inline-flex items-center gap-1 text-body font-medium text-ink hover:underline">
+            {t("openHousePage")}
+            <ChevronRight aria-hidden className="size-4 text-muted" />
+          </Link>
+          {link && domain && (
+            <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-body font-medium text-ink hover:underline">
+              {domain}
+              <ArrowUpRight aria-hidden className="size-4 text-muted" />
+            </a>
+          )}
+        </div>
+      </section>
       <section className={SECTION}>
         <h3 className={LABEL}>{t("pinned")}</h3>
         {pinned.length === 0 ? (
@@ -108,42 +154,87 @@ function HouseInfo({ thread, stay }: { thread: Thread; stay: Stay }) {
         )}
       </section>
       <section className={SECTION}>
-        <h3 className={LABEL}>{t("dates")}</h3>
-        <p className="text-body text-ink">{f.stayDates(stay)}</p>
-        <p className="-mt-2 text-small text-muted">{format.placeLabel(stay)}</p>
-      </section>
-      <section className={SECTION}>
-        <h3 className={LABEL}>{t("crew")}</h3>
-        {/* Faces and the open places (dashed circles), then "n of m in". */}
+        <h3 className={LABEL}>{t("crewTitle", { in: inCount, total: stay.spotsTotal })}</h3>
+        {/* Faces and the open places (dashed circles). */}
         <ul className="flex flex-wrap items-center gap-1.5">
           {getCrew(store, stay).map((u) => (
             <li key={u.id}>
               <PersonPhoto src={u.photos[0]} alt={u.name.split(" ")[0]} size={32} className="size-8" />
             </li>
           ))}
-          {Array.from({ length: Math.max(0, stay.spotsTotal - crewInOf(store, stay)) }, (_, i) => (
+          {Array.from({ length: Math.max(0, stay.spotsTotal - inCount) }, (_, i) => (
             <li key={`open-${i}`} aria-hidden className="size-8 rounded-full border border-dashed border-ink/30" />
           ))}
         </ul>
-        <p className="text-small text-muted">{t("crewCount", { in: crewInOf(store, stay), total: stay.spotsTotal })}</p>
       </section>
-      <section className={SECTION}>
-        {link && (
-          <>
-            <h3 className={LABEL}>{t("listing")}</h3>
-            <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-body font-medium text-ink hover:underline">
-              {stay.listing?.title ?? domain}
-              <ArrowUpRight aria-hidden className="size-4 text-muted" />
-            </a>
-          </>
-        )}
-        <Link href={`/house/${stay.slug}`} className="flex items-center gap-3 rounded-xl transition-opacity hover:opacity-80">
-          <span className="relative size-10 shrink-0 overflow-hidden rounded-lg bg-line">{cover && <Img src={cover} alt="" fill sizes="40px" className="object-cover" />}</span>
-          <span className="text-body font-medium text-ink">{t("openHousePage")}</span>
-          <ChevronRight aria-hidden className="size-4 text-muted" />
-        </Link>
-      </section>
+      <MediaRow thread={thread} onOpen={onMedia} />
     </>
+  );
+}
+
+/** "Media & links · n": three square previews (radius 12) and ›; a click opens the media view. */
+function MediaRow({ thread, onOpen }: { thread: Thread; onOpen: () => void }) {
+  const t = useTranslations("messages.thread.info");
+  const { photos, links } = mediaOf(thread);
+  const count = photos.length + links.length;
+  return (
+    <section className={SECTION}>
+      <button type="button" onClick={onOpen} className="group flex w-full flex-col gap-3 text-left">
+        <span className="flex w-full items-center justify-between">
+          <span className={LABEL}>{t("mediaCount", { count })}</span>
+          <ChevronRight aria-hidden className="size-4 text-muted transition-transform group-hover:translate-x-0.5" />
+        </span>
+        {photos.length > 0 ? (
+          <span className="grid grid-cols-3 gap-2">
+            {photos.slice(0, 3).map((p) => (
+              <span key={p.id} className="relative aspect-square overflow-hidden rounded-xl bg-line">
+                <Img src={p.url} alt="" fill sizes="100px" className="object-cover" />
+              </span>
+            ))}
+          </span>
+        ) : (
+          count === 0 && <span className="text-small text-muted">{t("noMedia")}</span>
+        )}
+      </button>
+    </section>
+  );
+}
+
+/** The media view (in the column): all photos as a grid (a click jumps to the message), then the links. "‹ Info" goes back. */
+function MediaView({ thread, onBack }: { thread: Thread; onBack: () => void }) {
+  const t = useTranslations("messages.thread.info");
+  const { photos, links } = mediaOf(thread);
+  return (
+    <div className="flex flex-col gap-5">
+      <button type="button" onClick={onBack} className="-ml-1 inline-flex items-center gap-1 self-start text-body font-medium text-ink hover:underline">
+        <ChevronLeft aria-hidden className="size-4" />
+        {t("mediaBack")}
+      </button>
+      <h3 className="text-h3 text-ink">{t("mediaCount", { count: photos.length + links.length })}</h3>
+      {photos.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h4 className={LABEL}>{t("photos")}</h4>
+          <div className="grid grid-cols-3 gap-2">
+            {photos.map((p) => (
+              <button key={p.id} type="button" onClick={() => jumpToMessage(p.msg)} className="relative aspect-square overflow-hidden rounded-xl bg-line">
+                <Img src={p.url} alt="" fill sizes="100px" className="object-cover" />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {links.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h4 className={LABEL}>{t("links")}</h4>
+          {links.map((l) => (
+            <a key={l.id} href={l.url} target="_blank" rel="noopener noreferrer" className="truncate text-small text-ink hover:underline">
+              {l.url.replace(/^https?:\/\/(www\.)?/, "")}
+            </a>
+          ))}
+        </section>
+      )}
+      {photos.length + links.length === 0 && <p className="text-small text-muted">{t("noMedia")}</p>}
+    </div>
   );
 }
 
@@ -192,8 +283,9 @@ function useStatusLine(card: ChatCard): string {
   }
 }
 
-function PersonInfo({ other }: { other?: User }) {
+function PersonInfo({ thread, other, onMedia }: { thread: Thread; other?: User; onMedia: () => void }) {
   const t = useTranslations("messages.thread.info");
+  const tl = useTranslations("profile.living");
   const f = useFormat();
   const store = useStore();
   const me = store.currentUserId;
@@ -201,20 +293,22 @@ function PersonInfo({ other }: { other?: User }) {
   const ctx = viewContextOf(store, other.id, me);
   const both = (stay: Stay, id: string) => stay.hostId === id || isCrewMember(store, stay, id);
   const together = me ? store.stays.filter((s) => both(s, me) && both(s, other.id)).toSorted((a, b) => b.startDate.localeCompare(a.startDate)) : [];
+  const living = canSee(store, other, "living", ctx) ? livingOf(other) : {};
+  const goodToKnow = [living.rhythm && tl(`rhythm.${living.rhythm}`), living.order && tl(`order.${living.order}`), living.social && tl(`social.${living.social}`)].filter(Boolean).join(" · ");
   return (
     <>
+      {/* The profile card: avatar, name, the Good-to-know line (rhythm · order · social), View profile ›. */}
       <section className={SECTION}>
         <div className="flex items-center gap-3">
           <PersonPhoto src={other.photos[0]} alt={other.name} size={56} className="size-14" />
           <div className="min-w-0">
-            <p className="truncate text-body font-semibold text-ink">{other.name.split(" ")[0]}</p>
-            {other.country && <p className="truncate text-small text-muted">{other.country}</p>}
+            <p className="truncate text-h3 text-ink">{other.name.split(" ")[0]}</p>
+            {goodToKnow && <p className="truncate text-small text-muted">{goodToKnow}</p>}
           </div>
         </div>
-        {other.bio && canSee(store, other, "bio", ctx) && <p className="line-clamp-4 whitespace-pre-line text-body text-ink">{other.bio}</p>}
-        <Link href={profileHref(other.id)} className="inline-flex items-center gap-1.5 text-body font-medium text-ink hover:underline">
+        <Link href={profileHref(other.id)} className="inline-flex items-center gap-1 text-body font-medium text-ink hover:underline">
           {t("viewProfile")}
-          <ArrowUpRight aria-hidden className="size-4 text-muted" />
+          <ChevronRight aria-hidden className="size-4 text-muted" />
         </Link>
       </section>
       <section className={SECTION}>
@@ -240,6 +334,7 @@ function PersonInfo({ other }: { other?: User }) {
           </ul>
         )}
       </section>
+      <MediaRow thread={thread} onOpen={onMedia} />
     </>
   );
 }
@@ -264,43 +359,6 @@ function MuteRow({ threadId }: { threadId: string }) {
       {muted ? <Bell aria-hidden className="size-5 text-muted" /> : <BellOff aria-hidden className="size-5 text-muted" />}
       {muted ? t("unmute") : t("mute")}
     </button>
-  );
-}
-
-/** Media & links: the chat's photos and links, folded open here. */
-function MediaLinks({ thread }: { thread: Thread }) {
-  const t = useTranslations("messages.thread.info");
-  const [open, setOpen] = useState(false);
-  const photos = thread.messages.flatMap((m) => (m.attachments ?? []).filter((a) => a.kind === "image").map((a) => ({ id: `${m.id}-${a.url}`, url: a.url, msg: m.id })));
-  const links = thread.messages.flatMap((m) => [...(m.text.match(/https?:\/\/[^\s]+/g) ?? [])].map((url) => ({ id: `${m.id}-${url}`, url })));
-  return (
-    <div>
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={ROW}>
-        <ImageIcon aria-hidden className="size-5 text-muted" />
-        <span className="flex-1">{t("media")}</span>
-        <span className="text-small text-muted tabular-nums">{photos.length + links.length}</span>
-        <ChevronRight aria-hidden className={cn("size-4 text-muted transition-transform", open && "rotate-90")} />
-      </button>
-      {open && (
-        <div className="info-scroll mt-2 flex max-h-48 flex-col gap-2 overflow-y-auto">
-          {photos.length > 0 && (
-            <div className="grid grid-cols-3 gap-1.5">
-              {photos.slice(0, 9).map((p) => (
-                <button key={p.id} type="button" onClick={() => jumpToMessage(p.msg)} className="relative aspect-square overflow-hidden rounded-lg bg-line">
-                  <Img src={p.url} alt="" fill sizes="100px" className="object-cover" />
-                </button>
-              ))}
-            </div>
-          )}
-          {links.map((l) => (
-            <a key={l.id} href={l.url} target="_blank" rel="noopener noreferrer" className="truncate text-small text-ink hover:underline">
-              {l.url.replace(/^https?:\/\/(www\.)?/, "")}
-            </a>
-          ))}
-          {photos.length + links.length === 0 && <p className="text-small text-muted">{t("noMedia")}</p>}
-        </div>
-      )}
-    </div>
   );
 }
 

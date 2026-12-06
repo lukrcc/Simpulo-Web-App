@@ -108,7 +108,9 @@ export function PlaceWaiting({ draft, stays, onClear }: { draft: SearchDraft; st
           <Shelf variant="flat" top={EXPLORE_SPACING.headContent}>
             {closeBy.map(({ stay, km, road }) => (
               <div key={stay.id} className="explore-slide shrink-0">
-                <HouseCard variant="shelf" stay={stay} host={findUser(store, stay.hostId)} crew={getCrew(store, stay)} />
+                <div data-shelf-media>
+                  <HouseCard variant="shelf" stay={stay} host={findUser(store, stay.hostId)} crew={getCrew(store, stay)} />
+                </div>
                 {km !== null && <p className="mt-2 text-small text-muted">{road && km <= DRIVE_MAX_KM ? t("distanceDrive", { km, hours: Math.max(1, Math.round(km / DRIVE_KMH)) }) : t("distance", { km })}</p>}
               </div>
             ))}

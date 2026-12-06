@@ -173,7 +173,7 @@ function WhoLivedPanel({ stay, done }: { stay: Stay; done: boolean }) {
         return (
           <label key={u.id} className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-(--fill)">
             <input type="checkbox" checked={on} onChange={() => setLeft((l) => (on ? [...l, u.id] : l.filter((x) => x !== u.id)))} className="size-4 accent-(--text)" />
-            <PersonPhoto src={u.photos[0]} alt="" size={28} className="size-7" />
+            <PersonPhoto src={u.photos[0]} alt="" name={u.name} size={28} className="size-7" />
             <span className="text-body text-ink">{firstName(u)}</span>
           </label>
         );
@@ -208,7 +208,7 @@ function NodPanel({ stay, done }: { stay: Stay; done: boolean }) {
       {crew.map((u) => (
         <div key={u.id} className="flex flex-col gap-1.5">
           <p className="flex items-center gap-2 text-small font-semibold text-ink">
-            <PersonPhoto src={u.photos[0]} alt="" size={24} className="size-6" />
+            <PersonPhoto src={u.photos[0]} alt="" name={u.name} size={24} className="size-6" />
             {firstName(u)}
           </p>
           <div className="flex flex-wrap gap-1.5">

@@ -5,7 +5,6 @@ import { DIRECT_MESSAGE_POLICY } from "@/config/policies";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { cn } from "@/lib/utils";
 import { SearchX } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, use, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { RequireLogin } from "@/components/auth/RequireLogin";
@@ -18,12 +17,12 @@ import { useOfferInstall } from "@/components/installPromptContext";
 import { Container } from "@/components/layout/Container";
 import { Button } from "@/components/ui/ActionButton";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { PageSkeleton } from "@/components/ui/PageSkeleton";
 import { crewThreadId, findUser, isBlocked, isCrewMember, useStore } from "@/lib/store";
 import Link from "next/link";
 import type { Stay, Thread } from "@/lib/types";
 import { CrewVotes } from "@/components/stay/CrewVotes";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { InboxList } from "@/components/views/InboxList";
 import { MEDIA } from "@/config/breakpoints";
 import { addTicketFollowUp } from "@/lib/admin/store";
 import { SUPPORT_THREAD_ID, useSupportThread } from "@/lib/support/conversation";
@@ -33,21 +32,16 @@ import { MESSENGER } from "@/config/messenger";
 import { ChatInfoPanel } from "@/components/chat/ChatInfoPanel";
 import { INFO_W, setChatInfoOpen, useChatInfoOpen } from "@/lib/messengerLayout";
 
-/** /messages/[threadId] – the mobile detail page. On desktop the same chat opens inside /messages. */
+/** /messages/[threadId] – every open chat has its own URL (CLAUDE.md "Zurück-Navigation einheitlich"): phones the chat as its own page;
+ *  from 744px the list and this chat side by side (the same InboxList as /messages). */
 export function ThreadView({ params }: { params: Promise<{ threadId: string }> }) {
   const { threadId } = use(params);
-  // From 744px the chat lives in /messages beside the list.
   const isDesktop = useMediaQuery(MEDIA.tabletUp);
-  const router = useRouter();
   const t = useTranslations("messages.thread");
-
-  useEffect(() => {
-    if (isDesktop) router.replace(`/messages?id=${threadId}`);
-  }, [isDesktop, threadId, router]);
-
+  if (isDesktop) return <InboxList selected={threadId} />;
   return (
     <RequireLogin title={t("loginTitle")}>
-      {isDesktop ? <PageSkeleton /> : <ThreadGate threadId={threadId} embedded={false} />}
+      <ThreadGate threadId={threadId} embedded={false} />
     </RequireLogin>
   );
 }

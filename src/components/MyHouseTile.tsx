@@ -10,7 +10,9 @@ import { Img } from "@/components/ui/Img";
 import { useFormat } from "@/i18n/format";
 import { placeShortOf } from "@/lib/shortName";
 import { findUser, useStore } from "@/lib/store";
-import type { Stay } from "@/lib/types";
+import type { Stay, User } from "@/lib/types";
+import { CardTab } from "@/components/ui/CardTab";
+import { NotchedCard } from "@/components/ui/NotchedCard";
 import { cn, housePhotos } from "@/lib/utils";
 
 /** Image sizes of a tile: four a row from 1100px, two and a bit on tablets, 85 % on phones (globals.css .my-slide). */
@@ -35,6 +37,8 @@ export function PhotoTile({
   hoverAction,
   onClickCapture,
   tall = false,
+  owner,
+  ownerLabel,
 }: {
   href: string;
   photo?: string;
@@ -48,10 +52,13 @@ export function PhotoTile({
   onClickCapture?: MouseEventHandler;
   /** Your houses' rows (CLAUDE.md "Your houses – Reihen vereinheitlicht"): the Explore card's size – 4:5, radius --card-radius, no hover motion */
   tall?: boolean;
+  /** The owner's notch top left like a House card (CLAUDE.md "Your places mit Besitzer-Aussparung"): avatar + name (`ownerLabel`: "You");
+   *  the label then moves top right. */
+  owner?: User | null;
+  ownerLabel?: string;
 }) {
-  return (
-    <div className="group relative min-w-0" onClickCapture={onClickCapture}>
-      <Link href={href} className={cn("relative block overflow-hidden", tall ? "aspect-4/5 rounded-(--card-radius)" : "aspect-4/3 rounded-2xl", "bg-linear-to-br from-(--card-blank-from) to-(--card-blank-to) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)")}>
+  const link = (
+    <Link href={href} data-shelf-media className={cn("relative block overflow-hidden", owner ? "h-full" : tall ? "aspect-4/5 rounded-(--card-radius)" : "aspect-4/3 rounded-2xl", "bg-linear-to-br from-(--card-blank-from) to-(--card-blank-to) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)")}>
         {photo ? (
           <Img src={photo} alt="" fill sizes={TILE_SIZES} className={cn("object-cover transition-transform duration-350 motion-reduce:transition-none", !tall && "group-hover:scale-[1.03]")} />
         ) : (
@@ -65,8 +72,18 @@ export function PhotoTile({
           {sub && <span className="truncate text-small text-on-image/85">{sub}</span>}
         </span>
       </Link>
+  );
+  return (
+    <div data-owner={owner ? "" : undefined} className="group relative min-w-0" onClickCapture={onClickCapture}>
+      {owner ? (
+        <NotchedCard className="aspect-4/5 w-full" clipClassName="rounded-(--card-radius)" tabKey={owner.id} tab={<CardTab host={owner} label={ownerLabel} />}>
+          {link}
+        </NotchedCard>
+      ) : (
+        link
+      )}
       {label && (
-        <span className="absolute left-3 top-3 z-10 max-w-[calc(100%-24px)]">
+        <span className={cn("absolute top-3 z-10 max-w-[calc(100%-24px)]", owner ? "right-3" : "left-3")}>
           {labelAction ? (
             <button type="button" onClick={labelAction} className="press rounded-full focus-visible:outline-2 focus-visible:outline-(--focus-ring)">
               <CardStatusChip attention={attention}>{label}</CardStatusChip>
@@ -79,7 +96,7 @@ export function PhotoTile({
         </span>
       )}
       {menu && <div className="absolute right-2 top-2 z-10">{menu}</div>}
-      {hoverAction && <div className="absolute right-3 top-3 z-10 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">{hoverAction}</div>}
+      {hoverAction && <div className={cn("absolute right-3 z-10", owner ? "top-14" : "top-3", " opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100")}>{hoverAction}</div>}
     </div>
   );
 }

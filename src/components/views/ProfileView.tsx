@@ -3,7 +3,9 @@
 import { buttonStyles } from "@/components/ui/ActionButton";
 import { HousesRow, ProfileMainCard } from "@/components/profile/ProfileCards";
 import { ProfileSocials } from "@/components/profile/ProfileSocials";
-import { SpotlightRow } from "@/components/people/Suggestions";
+import { PageSkeleton } from "@/components/ui/PageSkeleton";
+import { useNow } from "@/lib/useNow";
+import { DiscoverMore, SpotlightRow } from "@/components/people/Suggestions";
 import { PeopleContent } from "@/components/views/YourPeople";
 import { CapsuleEditor, EditProgress } from "@/components/profile/ProfileEditor";
 import { setProfileEditing, useProfileEditing, useProfileJustSaved } from "@/lib/profileEdit";
@@ -11,7 +13,7 @@ import { canSee, hostsPublicly, locationLabel, photoHiddenFor, userByProfileId, 
 import { useDevSetting } from "@/lib/devSettings";
 import { currentHouseOf } from "@/lib/metrics/profile";
 import { placeShortOf } from "@/lib/shortName";
-import { BackButton } from "@/components/ui/BackButton";
+import { BackText } from "@/components/ui/BackButton";
 import { publicName } from "@/config/privacy";
 import { Check, Settings as SettingsIcon, Eye, Lock, MoreHorizontal, Pencil, SearchX, UserX } from "lucide-react";
 import Link from "next/link";
@@ -144,11 +146,20 @@ interface ProfileBodyProps {
   onExitPreview: () => void;
 }
 
-function ProfileBody({ user, isMe, previewing, onExitPreview }: ProfileBodyProps) {
+/**
+ * The day comes from the browser's clock (lib/useNow.ts) – never `new Date()` while rendering: with cacheComponents the prerender of /u/[id]
+ * reported it ("1 Issue" in the dev overlay). Until the browser has it, the page skeleton (the same the route's Suspense shows).
+ */
+function ProfileBody(props: ProfileBodyProps) {
+  const now = useNow();
+  if (now === null) return <PageSkeleton />;
+  return <ProfileBodyAt {...props} today={new Date(now).toISOString().slice(0, 10)} />;
+}
+
+function ProfileBodyAt({ user, isMe, previewing, onExitPreview, today }: ProfileBodyProps & { today: string }) {
   const tPreview = useTranslations("common.ui.preview");
   const store = useStore();
   const [photoIndex, setPhotoIndex] = useState<number | null>(null);
-  const [today] = useState(() => new Date().toISOString().slice(0, 10));
   const viewerId = previewing ? null : store.currentUserId;
   const view = profileViewFor(store, user, viewerId, today);
   // ONE profile picture (CLAUDE.md "Profile luftiger"): the face – no swiping, a click shows it large.
@@ -205,7 +216,6 @@ interface BentoProps {
  * white group and Your people as a white group of two rows. No pencils and nothing edited in place: Edit profile does it all.
  */
 function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOpenPhoto, preview = false }: BentoProps) {
-  const tBack = useTranslations("common");
   const tv = useTranslations("profile.view");
   const store = useStore();
   const photos = (!canSee(store, user, "photo", ctx) || (!preview && photoHiddenFor(store, user, viewerId)) ? [] : user.photos).slice(0, PHOTOS_SHOWN);
@@ -307,14 +317,26 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
           {/* CLAUDE.md "Profilkopf als dunkler Streifen": the band over the full window's width from the page's top (no header on the
               profile), the graphite of Your houses' Overview; its content between --page-gutter, 56px above and below the avatar. Editing
               uses the same band (it grows). */}
-          <div className={cn("page-grid relative", editing ? "py-10 md:py-14" : "grid gap-6 py-8 md:grid-cols-[192px_minmax(0,1fr)] md:gap-x-10 md:py-14 split:grid-cols-[192px_minmax(0,1fr)_minmax(0,1fr)]")}>
+          {/* Someone else's profile: "‹ Back" top left on --page-gutter (CLAUDE.md "Zurück-Navigation einheitlich"); from outside to Profile.
+              Your own is a tab page – none. */}
+          {!isMe && !preview && (
+            <div className="page-grid relative">
+              <BackText fallback="/profile" className="absolute left-(--page-gutter) top-2" />
+            </div>
+          )}
+          <div className={cn("page-grid relative", editing ? "py-10 md:py-14" : "grid gap-6 py-8 md:grid-cols-[192px_minmax(0,1fr)] md:items-center md:gap-x-10 md:py-14 split:grid-cols-[192px_minmax(0,1fr)_minmax(0,1fr)]")}>
           {editing ? (
             <CapsuleEditor me={user} />
           ) : (
             <>
-              <div className="self-start">{avatar}</div>
-              <div className="min-w-0 md:max-w-[520px] md:self-end">{head}</div>
-              <div className="min-w-0 md:col-start-2 split:col-start-3 split:row-start-1 split:h-48">{body}</div>
+              {/* CLAUDE.md "Profilstreifen zentriert, Socials im Streifen": 56px above and below; avatar, the block name + bio + socials and
+                  "Good to know" each vertically centred. */}
+              <div className="md:self-center">{avatar}</div>
+              <div className="flex min-w-0 flex-col gap-4 md:max-w-[520px] md:self-center">
+                {head}
+                {!preview && <ProfileSocials user={user} isMe={isMe} editing={false} />}
+              </div>
+              <div className="min-w-0 md:col-start-2 split:col-start-3 split:row-start-1 split:self-center">{body}</div>
             </>
           )}
           {/* Editing: the ✓ (Done) top right of the card, "Saved" beside it for a moment (CLAUDE.md "Profilkapsel – Kanten und Ausrichtung"). */}
@@ -335,17 +357,13 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
     <div
       className={cn(
         "page-grid flex flex-col gap-(--section-gap)",
-        preview ? "py-6" : "max-split:pb-16",
+        // The Spotlight follows the band with 48px.
+        preview ? "py-6" : "pt-12 max-split:pb-16",
       )}
     >
       <h1 id="profile-name" className="sr-only">
         {publicName(user, viewerId)}
       </h1>
-      {!preview && (
-        <div className="md:hidden">
-          <BackButton fallback="/" label={tBack("back")} />
-        </div>
-      )}
       {/* CLAUDE.md "Profile ohne vertikales Scrollen": between --page-gutter, 32px under the header bar – left the avatar 120px and beside it
           (24px) name ✓ ⇪, the bio, the links (someone else's: Message · Plan a House together · "···", "✦ You're both …"); right (about 40 %,
           top-aligned with the avatar) the white box "Good to know". Under it over the full width Your people (own) or their Houses. From
@@ -359,13 +377,15 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
             width, about 240px high, its radius half the height; the avatar (height − 2 × padding) sits exactly in the left rounding. Beside
             it name ✓ and About (3 lines), the right half "Good to know" without a heading; the right padding keeps the rounding off the
             text. Own: a pencil top right – it switches the capsule into editing ("Done", autosave with "Saved ✓"). Phones: a rounded card. */}
-        {!preview && <ProfileSocials user={user} isMe={isMe} editing={editing} />}
+        {/* Editing: the links with their × right under the band (the band holds the editor). */}
+        {!preview && editing && <ProfileSocials user={user} isMe={isMe} editing />}
         {!preview &&
           (isMe ? (
             today && (
               <>
                 <SpotlightRow me={user.id} today={today} />
                 <PeopleContent />
+                <DiscoverMore me={user.id} today={today} />
               </>
             )
           ) : (
@@ -396,7 +416,8 @@ function ProfileCardActions({ user, viewerId, previewing }: { user: User; viewer
     .filter((stay) => (stay.hostId === viewerId || isCrewMember(store, stay, viewerId)) && (stay.hostId === user.id || isCrewMember(store, stay, user.id)))
     .toSorted((a, b) => b.startDate.localeCompare(a.startDate))[0];
   const planRef = useRef<HTMLSpanElement>(null);
-  const plan = usePlanTogether(user, new Date().toISOString().slice(0, 10), planRef);
+  const now = useNow();
+  const plan = usePlanTogether(user, now === null ? null : new Date(now).toISOString().slice(0, 10), planRef);
   if (previewing) return null;
   const message = () => {
     if (shared) return router.push(`/messages/${crewThreadId(shared.id)}`);
@@ -522,7 +543,8 @@ function PrivateProfile({ user, showName = true }: { user: User; showName?: bool
  */
 export function ProfilePreviewBody({ user, hideAge }: { user: User; hideAge: boolean }) {
   const store = useStore();
-  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const now = useNow();
+  const today = new Date(now ?? 0).toISOString().slice(0, 10);
   const view = profileViewFor(store, user, null, today);
   // As a housemate sees it (CLAUDE.md "Sichtbarkeit aller Profil-Angaben"): the whole profile, without what's only for yourself.
   return <ProfileBento user={user} isMe={false} previewing view={view} viewerId={null} today={today} ctx="sameHouseCrew" onOpenPhoto={() => undefined} preview hideAge={hideAge} />;

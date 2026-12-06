@@ -1626,7 +1626,8 @@ html[data-dialog-open] :is([data-tab-bar], [data-page-actions]) {
    wide), --card-gap between cards, each a quarter of the grid (tablet 2.4 visible, phone 85 %); no card motion; the arrows only on hover. */
 [data-yh-rows] .shelf-frame,
 [data-people-row] .shelf-frame /* the profile's people (CLAUDE.md "Profile neu angeordnet") */,
-[data-suggestions] .shelf-frame /* Your people's suggestion rows (CLAUDE.md "Your people: vier Kreise") */ {
+[data-suggestions] .shelf-frame /* Your people's suggestion rows (CLAUDE.md "Your people: vier Kreise") */,
+[data-spotlight] .shelf-frame /* the profile's Spotlight: its first circle exactly on --page-gutter, flush with its heading */ {
   --row-gutter: max(var(--page-gutter), calc((100vw - var(--scrollbar-w, 0px) - 1600px) / 2));
   --yh-w: min(100vw - var(--scrollbar-w, 0px) - 2 * var(--page-gutter), 1600px);
 }
@@ -3191,5 +3192,35 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   }
   html[data-bottom-bar="auto"] :is([data-tab-bar], [data-page-actions]) .bar-cell[aria-current="page"] {
     background-color: transparent;
+  }
+}
+
+/* Badges on photos (CLAUDE.md "Foto-Badges lesbar"): one dark glass, white text, no text shadow. */
+.photo-badge {
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+/* A social link just added (CLAUDE.md "Add-social-Panel – Bestätigen-Button"): it fades in with a short glow, 600ms. */
+@keyframes social-new {
+  0% {
+    opacity: 0;
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-action) 0%, transparent);
+  }
+  40% {
+    opacity: 1;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-action) 45%, transparent);
+  }
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-action) 0%, transparent);
+  }
+}
+.social-new {
+  animation: social-new 600ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .social-new {
+    animation: none;
   }
 }

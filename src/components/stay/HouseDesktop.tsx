@@ -7,6 +7,7 @@
 import { ArrowUpRight, Languages, MapPin, Share, TriangleAlert } from "lucide-react";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { useTranslations } from "next-intl";
+import { BackText } from "@/components/ui/BackButton";
 import { useState, type ReactNode } from "react";
 import { HouseCard, AreaPhotoLabel } from "@/components/HouseCard";
 import { Img } from "@/components/ui/Img";
@@ -34,6 +35,8 @@ import { cn, firstName, openSpots, stayNights } from "@/lib/utils";
 const CARD_H_STANDARD = "calc((100cqw - 3 * var(--card-gap)) / 4 * 1.25)";
 
 interface HouseDesktopProps {
+  /** ?archive=1: a past House from a profile – no booking bar, no request, the crew as "{n} lived here" */
+  archive?: boolean;
   stay: Stay;
   host?: User;
   crew: User[];
@@ -70,7 +73,7 @@ interface HouseDesktopProps {
  * and The place under it (4). Under it the text on the page's tone (1–3) and, once the booking card has left the window, a compact booking
  * card sticky in column 4. The dark band "More houses like this" closes the page (StayDetail).
  */
-export function HouseDesktop({ stay, host, crew, cta, note, onOpenRequest, onSendRequest, notice, conflict, left, right, after, onShare, barMenu }: HouseDesktopProps) {
+export function HouseDesktop({ archive = false, stay, host, crew, cta, note, onOpenRequest, onSendRequest, notice, conflict, left, right, after, onShare, barMenu }: HouseDesktopProps) {
   const tShare = useTranslations("invite");
   const tModel = useTranslations("house.model");
   const format = useFormat();
@@ -83,7 +86,8 @@ export function HouseDesktop({ stay, host, crew, cta, note, onOpenRequest, onSen
   const area = areaPhotoOf(stay, library);
   const photos = stay.photos?.length ? stay.photos : area ? [area.src] : [];
   return (
-    <div data-house-desktop className="page-grid hidden pt-(--section-gap) split:block">
+    <div data-house-desktop className="page-grid hidden pt-3 split:block">
+      <BackText fallback="/explore" className="mb-2" />
       <div className="@container">
         <div data-house-top className="grid grid-cols-4 gap-(--card-gap)" style={{ ["--card-h-standard" as string]: CARD_H_STANDARD, height: "var(--card-h-standard)" }}>
           <HouseCard stay={stay} host={host} crew={crew} gallery eager photos={photos} tabLinked />
@@ -124,7 +128,7 @@ export function HouseDesktop({ stay, host, crew, cta, note, onOpenRequest, onSen
                   </li>
                 )}
               </ul>
-              <CrewLine stay={stay} crew={crew} />
+              {archive ? <LivedHere count={crew.length} /> : <CrewLine stay={stay} crew={crew} />}
               {conflict && (
                 <p data-house-conflict className="mt-auto flex items-center gap-2 pt-4 text-small text-muted">
                   <TriangleAlert aria-hidden className="size-4 shrink-0 text-(--warn-text)" />
@@ -153,7 +157,7 @@ export function HouseDesktop({ stay, host, crew, cta, note, onOpenRequest, onSen
           {after && <div className="col-span-2">{after}</div>}
         </div>
       </div>
-      <HouseActionBar stay={stay} cta={cta} onOpenRequest={onOpenRequest} onSendRequest={onSendRequest} />
+      {!archive && <HouseActionBar stay={stay} cta={cta} onOpenRequest={onOpenRequest} onSendRequest={onSendRequest} />}
     </div>
   );
 }
@@ -168,6 +172,12 @@ function areaPhotoOf(stay: Stay, library: ReturnType<typeof useImageLibrary>): {
   if (fromLibrary) return fromLibrary;
   const curated = names.map((n) => placeImageOf(n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-"))).find(Boolean);
   return curated ? { src: curated } : undefined;
+}
+
+/** The archive (?archive=1): no faces – "{n} lived here". */
+export function LivedHere({ count, className }: { count: number; className?: string }) {
+  const t = useTranslations("house.page.desk");
+  return <p data-lived-here className={className ?? "mt-5 text-body text-ink"}>{t("livedHere", { count })}</p>;
 }
 
 /**

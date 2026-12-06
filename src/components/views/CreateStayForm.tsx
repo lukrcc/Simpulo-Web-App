@@ -778,7 +778,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   );
 
   // Coming back to a draft: once, a toast with the way to start over (instead of a line over the steps).
-  const draftToast = useEffectEvent(() => showToast(tFlow("draftRestored"), undefined, undefined, { action: { label: tFlow("startOver"), onClick: () => startOver() }, ms: 6000 }));
+  const draftToast = useEffectEvent(() => showToast(tFlow("draftRestored"), undefined, undefined, { action: { label: tFlow("startOver"), onClick: () => startOver() }, ms: 6000, onlyOn: "/create" }));
   useEffect(() => {
     if (continuing !== null && !editing && !conflict) draftToast();
     // Only on arrival.

@@ -10,7 +10,7 @@ import { PhotoTile } from "@/components/MyHouseTile";
 import { buttonStyles } from "@/components/ui/ActionButton";
 import { accommodationOf } from "@/config/accommodation";
 import { placesOf } from "@/lib/ownPlaces";
-import { getCurrentUser, useStore } from "@/lib/store";
+import { findUser, getCurrentUser, useStore } from "@/lib/store";
 import type { Place } from "@/lib/types";
 import Link from "next/link";
 
@@ -23,6 +23,9 @@ export function usePlaceCards(today: string): { key: string; node: ReactNode }[]
 
 function PlaceTile({ place, today }: { place: Place; today: string }) {
   const t = useTranslations("houses.places");
+  const tTab = useTranslations("common.ui.cardTab");
+  const store = useStore();
+  const me = findUser(store, place.ownerId) ?? getCurrentUser(store);
   const kind = accommodationOf(place.accommodationType)?.type.label ?? "";
   // A new window can only open while the rental lasts.
   const canOpen = place.rentTo > today;
@@ -35,6 +38,9 @@ function PlaceTile({ place, today }: { place: Place; today: string }) {
       title={place.name}
       sub={[kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : "", place.address.city].filter(Boolean).join(" · ")}
       label={t("freeRooms", { count: place.freeSpots })}
+      // Your own place: the notch with your photo and "You" (CLAUDE.md "Your places mit Besitzer-Aussparung"); the label top right.
+      owner={me}
+      ownerLabel={me?.id === place.ownerId ? tTab("you") : undefined}
       hoverAction={
         canOpen ? (
           <Link href={windowHref(place.id)} className={buttonStyles("onImage", "sm")}>

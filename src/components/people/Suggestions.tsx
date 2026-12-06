@@ -4,11 +4,20 @@
 // then suggestions as sideways rows by their strongest source – Through your people · In {hub} now · Heading to {place} too · Into {interest}
 // like you · Crossed paths. Every action points at a House: "Invite to a House" (one of your open Houses or a new one), "I'm going too"
 // (same plans); a message to someone new is a message request. At most NEW_PEOPLE_PER_DAY a day to Circles 2–4. No age, no city.
-import { Heart, MapPin, Milestone, Plane, Users, type LucideIcon } from "lucide-react";
+import { Heart, HousePlus, MapPin, Milestone, Plane, Users, type LucideIcon } from "lucide-react";
+import { GridPager } from "@/components/views/YourPeople";
+import { useInForLine } from "@/components/InFor";
+import { activeInForOf } from "@/lib/inFor";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useRef } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { Anchored } from "@/components/ui/Anchored";
+import { buttonStyles } from "@/components/ui/ActionButton";
+import { ChevronRight } from "lucide-react";
+import { canSee, viewContextOf } from "@/lib/privacy";
+import type { User } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { usePlanTogether } from "@/components/people/InviteToHousePanel";
 import { useMonthName } from "@/components/explore/SearchFields";
 import { Button } from "@/components/ui/ActionButton";
@@ -75,7 +84,7 @@ export function PeopleInvites() {
         if (!from || !stay) return null;
         return (
           <div key={r.id} data-people-invite-card className="flex flex-wrap items-center gap-4 rounded-(--card-radius) bg-surface p-5">
-            <PersonPhoto src={from.photos[0]} alt="" size={48} className="size-12 shrink-0" />
+            <PersonPhoto src={from.photos[0]} alt="" name={from.name} size={48} className="size-12 shrink-0" />
             <p className="min-w-0 flex-1 text-body text-ink">{t("invites", { name: firstName(from), house: shortNameOf(stay) })}</p>
             <div className="flex gap-2">
               <Button href={`/h/${stay.id}`} variant="primary" size="sm">
@@ -126,7 +135,7 @@ export function SuggestionSections({ suggestions, today }: { suggestions: Sugges
       {list.map((section) => (
         <section key={section.id} id={section.id.startsWith("plans-") ? "heading" : undefined} aria-label={section.title} data-suggest-section={section.id} className="scroll-mt-24">
           <h2 className="text-row text-ink">{section.title}</h2>
-          <Shelf variant="flat" hoverArrows top="mt-4" mediaHeight="56px">
+          <Shelf variant="flat" hoverArrows top="mt-4">
             {section.people.map((s) => (
               <SuggestionCard key={s.user.id} s={s} line={s.reasons.slice(0, 2).map(reason).join(" · ")} blocked={left === 0} today={today} />
             ))}
@@ -165,7 +174,7 @@ function SuggestionCard({ s, line, blocked, today }: { s: Suggestion; line: stri
     <div data-suggest-card={user.id} className="group relative flex w-72 flex-col gap-3 rounded-(--card-radius) bg-surface p-5">
       <Link href={profileHref(user.id)} aria-label={firstName(user)} className="absolute inset-0 rounded-(--card-radius) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)" />
       <div className="flex items-start gap-3">
-        <PersonPhoto src={user.photos[0]} alt="" size={56} className="size-14 shrink-0" />
+        <PersonPhoto src={user.photos[0]} alt="" name={user.name} size={56} className="size-14 shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-body font-semibold text-ink">
             {firstName(user)} {symbol && <span aria-hidden>{symbol}</span>}
@@ -229,13 +238,11 @@ function mixed(list: Suggestion[]): Suggestion[] {
  * most 12 characters – lib/data/placeShort.ts). The first circle exactly on the page edge: each cell as wide as its circle, the words centred
  * under it and allowed to be wider.
  */
-export function SpotlightRow({ me, today }: { me: string; today: string }) {
+/** The short reason under a circle ("Lisbon · Apr", "via Hannah", "Bali ’25", "Surfing", "Also in Canggu"). */
+function useSpotReasonLine() {
   const t = useTranslations("profile.grid");
-  const store = useStore();
-  const people = mixed(suggestionsFor(store, me, today));
-  if (people.length === 0) return null;
   const month = (ym: string) => new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(new Date(`${ym.slice(0, 7)}-01T00:00:00Z`));
-  const reasonLine = (r: SuggestionReason): string => {
+  return (r: SuggestionReason): string => {
     switch (r.kind) {
       case "plans":
         return t("spot.plans", { place: shortPlace(r.place), month: month(r.month) });
@@ -249,34 +256,281 @@ export function SpotlightRow({ me, today }: { me: string; today: string }) {
         return t("spot.placeNow", { place: shortPlace(r.hub) });
     }
   };
+}
+
+export function SpotlightRow({ me, today }: { me: string; today: string }) {
+  const t = useTranslations("profile.grid");
+  const store = useStore();
+  const reasonLine = useSpotReasonLine();
+  const people = mixed(suggestionsFor(store, me, today));
+  if (people.length === 0) return null;
   return (
     <section id="spotlight" aria-labelledby="spotlight-title" data-spotlight className="scroll-mt-24">
       <h2 id="spotlight-title" className="text-row text-ink">
         {t("spotlight")}
       </h2>
       <Shelf variant="flat" hoverArrows top="mt-4" mediaHeight="104px">
-        {people.map(({ user, reasons }) => {
-          const reason = reasons[0];
-          const look = reason ? REASON_LOOK[reason.kind] : null;
-          return (
-            // The cell is the circle's width (104px) and keeps 32px to the next one, so the wider words under it never meet.
-            <div key={user.id} className="mr-4 w-26 shrink-0">
-              <Link href={profileHref(user.id)} className="flex flex-col items-center transition-[filter] duration-150 hover:brightness-90">
-                <span data-shelf-media>
-                  <PersonPhoto src={user.photos[0]} alt="" size={104} className="size-26" />
-                </span>
-                <span className="mt-2 w-36 text-center text-body font-medium whitespace-nowrap text-ink">{firstName(user)}</span>
-                {reason && look && (
-                  <span data-spot-reason={reason.kind} className="mt-0.5 inline-flex w-36 items-center justify-center gap-1 whitespace-nowrap text-small text-muted">
-                    <look.icon aria-hidden className="size-3.5 shrink-0" style={{ color: look.color }} strokeWidth={2.25} />
-                    {reasonLine(reason)}
-                  </span>
-                )}
-              </Link>
-            </div>
-          );
-        })}
+        {people.map(({ user, reasons }) => (
+          <SpotPerson key={user.id} user={user} reason={reasons[0]} line={reasons[0] ? reasonLine(reasons[0]) : null} today={today} />
+        ))}
       </Shelf>
     </section>
   );
 }
+
+/**
+ * One person in the Spotlight (CLAUDE.md "Profil unterer Bereich ruhig"): the circle, the name, the reason line; a click opens a small glass
+ * panel at the circle (no modal): avatar, name, the reason line, 2–3 Good-to-know chips, "Plan a House together" and "Message", "View profile ›".
+ */
+function SpotPerson({ user, reason, line, today }: { user: User; reason?: SuggestionReason; line: string | null; today: string }) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const look = reason ? REASON_LOOK[reason.kind] : null;
+  const reasonEl =
+    reason && look && line ? (
+      <span data-spot-reason={reason.kind} className="inline-flex items-center justify-center gap-1 whitespace-nowrap text-small text-muted">
+        <look.icon aria-hidden className="size-3.5 shrink-0" style={{ color: look.color }} strokeWidth={2.25} />
+        {line}
+      </span>
+    ) : null;
+  return (
+    // The cell is the circle's width (104px) and keeps 32px to the next one, so the wider words under it never meet.
+    <div className="mr-4 w-26 shrink-0">
+      {/* The button is exactly the circle's width – the wider words under it overflow both sides evenly, so the circle's left edge is the
+          cell's (CLAUDE.md "Discover more": flush with --page-gutter). */}
+      <button ref={anchor} type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-26 flex-col items-center transition-[filter] duration-150 hover:brightness-90">
+        <span data-shelf-media>
+          <PersonPhoto src={user.photos[0]} alt="" name={user.name} size={104} className="size-26" />
+        </span>
+        <span className="mt-2 w-36 shrink-0 text-center text-body font-medium whitespace-nowrap text-ink">{firstName(user)}</span>
+        {reasonEl && <span className="mt-0.5 flex w-36 shrink-0 justify-center">{reasonEl}</span>}
+      </button>
+      {open && <SpotPanel user={user} reason={reasonEl} anchor={anchor} today={today} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+function SpotPanel({ user, reason, anchor, today, onClose }: { user: User; reason: React.ReactNode; anchor: RefObject<HTMLButtonElement | null>; today: string; onClose: () => void }) {
+  const t = useTranslations("profile.grid.spot");
+  const tv = useTranslations("profile.view");
+  const tl = useTranslations("profile.living");
+  const store = useStore();
+  const router = useRouter();
+  const panel = useRef<HTMLDivElement>(null);
+  const planRef = useRef<HTMLSpanElement>(null);
+  const plan = usePlanTogether(user, today, planRef);
+  const latestClose = useRef(onClose);
+  useEffect(() => {
+    latestClose.current = onClose;
+  });
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Element;
+      // The "Plan a House together" panel hangs on its own – a click in it keeps this one open.
+      if (panel.current?.contains(target) || anchor.current?.contains(target) || target.closest?.("[data-invite-panel]")) return;
+      latestClose.current();
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && latestClose.current();
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [anchor]);
+  const me = store.currentUserId;
+  const living = canSee(store, user, "living", viewContextOf(store, user.id, me)) ? livingOf(user) : {};
+  const chips = [living.rhythm && tl(`rhythm.${living.rhythm}`), living.order && tl(`order.${living.order}`), living.social && tl(`social.${living.social}`)].filter((c): c is string => Boolean(c)).slice(0, 3);
+  const message = () => {
+    const id = store.openPersonThread(user.id);
+    if (id) router.push(`/messages?id=${id}`);
+  };
+  return (
+    <Anchored anchor={anchor} ref={panel} align="start" width={320} className="z-50">
+      <div data-spot-panel role="dialog" aria-label={t("about", { name: firstName(user) })} className="flex w-80 flex-col gap-4 rounded-3xl border border-line bg-(--panel-solid) p-5 text-ink shadow-(--panel-solid-shadow) backdrop-blur-[8px]">
+        <div className="flex items-center gap-3">
+          <PersonPhoto src={user.photos[0]} alt="" name={user.name} size={56} className="size-14 shrink-0" />
+          <div className="min-w-0">
+            <p className="truncate text-h3 text-ink">{firstName(user)}</p>
+            {reason}
+          </div>
+        </div>
+        {chips.length > 0 && (
+          <ul className="flex flex-wrap gap-1.5">
+            {chips.map((c) => (
+              <li key={c} className="inline-flex h-8 items-center rounded-full bg-(--fill) px-3 text-small text-ink">
+                {c}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex gap-2">
+          <span ref={planRef} className="inline-flex flex-1">
+            <button type="button" onClick={plan.start} aria-expanded={plan.open} className={cn(buttonStyles("primary", "sm"), "w-full")}>
+              {tv("planTogether")}
+            </button>
+          </span>
+          <button type="button" onClick={message} className={buttonStyles("secondary", "sm")}>
+            {tv("message")}
+          </button>
+        </div>
+        {plan.panel}
+        <Link href={profileHref(user.id)} className="inline-flex items-center gap-1 self-start text-body font-medium text-ink hover:underline">
+          {t("viewProfile")}
+          <ChevronRight aria-hidden className="size-4 text-muted" />
+        </Link>
+      </div>
+    </Anchored>
+  );
+}
+
+/** "People for you" pages through at most this many pages (CLAUDE.md "Profil-Vorschläge – zwei Blöcke"). */
+const FOR_YOU_PAGES = 3;
+
+/** The card's look: same height in a row (the track stretches its children), the button always bottom left, the card grey, no shadow. */
+const DISCOVER_CARD = "flex h-full w-72 flex-col gap-3 rounded-(--card-radius) bg-(--fill) p-5 transition-transform duration-150 hover:scale-[0.98] motion-reduce:hover:scale-100";
+
+/** The coloured first line of "People for you": crossed paths purple, through your people blue, shared interests green, the same place teal. */
+const FOR_YOU_LOOK: Record<Exclude<SuggestionReason["kind"], "plans">, { icon: LucideIcon; color: string }> = {
+  crossed: { icon: Milestone, color: "var(--card-icon-indigo)" },
+  through: { icon: Users, color: "var(--card-icon-blue)" },
+  interest: { icon: Heart, color: "var(--card-icon-green)" },
+  placeNow: { icon: MapPin, color: "var(--card-icon-teal)" },
+};
+
+/**
+ * Suggestions on the profile as two blocks (CLAUDE.md "Profil-Vorschläge – zwei Blöcke statt Themen-Reihen"). "Heading your way": one card
+ * a destination and month – "✈ {place} · {month}", the faces side by side, "Ingrid, Freya +1", "Open a House in {place} →" (Open a House
+ * with the place, the month and these people) – sideways, from one card. "People for you": Your people's look (avatar 64px, name, no card),
+ * line 1 the coloured reason, line 2 the detail; every source mixed by score, paged like Your people (at most 3 pages); on hover a small 🏠+
+ * (Plan a House together); a click on the person opens their profile.
+ */
+export function DiscoverMore({ me, today }: { me: string; today: string }) {
+  const t = useTranslations("profile.grid.discover");
+  const store = useStore();
+  const suggestions = suggestionsFor(store, me, today);
+  // Heading your way: one card per destination and starting month.
+  const groups = new Map<string, { key: string; placeId: string; place: string; month: string; people: Suggestion[]; score: number }>();
+  for (const s of suggestions)
+    for (const r of s.reasons)
+      if (r.kind === "plans") {
+        const key = `${r.placeId}-${r.month}`;
+        const g = groups.get(key) ?? { key, placeId: r.placeId, place: r.place, month: r.month, people: [], score: 0 };
+        if (!g.people.includes(s)) g.people.push(s);
+        g.score += s.score;
+        groups.set(key, g);
+      }
+  const heading = [...groups.values()].toSorted((a, b) => b.score - a.score);
+  // People for you: everyone with a reason beyond plans, by score.
+  const forYou = suggestions.filter((s) => s.reasons.some((r) => r.kind !== "plans")).toSorted((a, b) => b.score - a.score);
+  if (heading.length === 0 && forYou.length === 0) return null;
+  return (
+    <div data-spotlight data-discover className="flex flex-col gap-(--section-gap)">
+      {heading.length > 0 && (
+        <section aria-labelledby="heading-title" data-discover-block="heading">
+          <h2 id="heading-title" className="text-row text-ink">
+            {t("headingYourWay")}
+          </h2>
+          <Shelf variant="flat" hoverArrows top="mt-4">
+            {heading.map((g) => (
+              <PlansCard key={g.key} group={g} />
+            ))}
+          </Shelf>
+        </section>
+      )}
+      {forYou.length > 0 && (
+        <section aria-labelledby="for-you-title" data-discover-block="forYou">
+          <h2 id="for-you-title" className="text-row text-ink">
+            {t("peopleForYou")}
+          </h2>
+          <GridPager items={forYou} maxPages={FOR_YOU_PAGES} render={(s) => <ForYouPerson key={s.user.id} s={s} today={today} />} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** "Ingrid & Freya", from three "Ingrid, Freya +1". */
+function useNames() {
+  const t = useTranslations("profile.grid.discover");
+  return (users: User[]) => {
+    const names = users.map((u) => firstName(u));
+    if (names.length <= 1) return names[0] ?? "";
+    if (names.length === 2) return t("twoNames", { a: names[0], b: names[1] });
+    return t("moreNames", { a: names[0], b: names[1], count: names.length - 2 });
+  };
+}
+
+function PlansCard({ group }: { group: { placeId: string; place: string; month: string; people: Suggestion[] } }) {
+  const t = useTranslations("profile.grid.discover");
+  const names = useNames();
+  const users = group.people.map((p) => p.user);
+  const monthName = new Intl.DateTimeFormat("en", { month: "long", timeZone: "UTC" }).format(new Date(`${group.month.slice(0, 7)}-01T00:00:00Z`));
+  // Open a House with the place, the month and these people invited.
+  const href = `/create?${new URLSearchParams({ place: group.placeId, month: group.month.slice(0, 7), invite: users.map((u) => u.id).join(","), entry: "planWith" }).toString()}`;
+  const look = REASON_LOOK.plans;
+  return (
+    <div data-discover-card="plans" className={DISCOVER_CARD}>
+      <ul className="flex flex-wrap gap-1.5">
+        {users.map((u) => (
+          <li key={u.id}>
+            <Link href={profileHref(u.id)} aria-label={firstName(u)}>
+              <PersonPhoto src={u.photos[0]} alt="" name={u.name} size={56} className="size-14" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-col gap-0.5">
+        <p className="text-body font-semibold text-ink">{names(users)}</p>
+        <p className="inline-flex items-center gap-1.5 text-small text-muted">
+          <look.icon aria-hidden className="size-3.5 shrink-0" style={{ color: look.color }} strokeWidth={2.25} />
+          {t("planLine", { place: group.place, month: monthName })}
+        </p>
+      </div>
+      <Link href={href} className={cn(buttonStyles("primary", "sm"), "mt-auto w-fit")}>
+        {t("openIn", { place: group.place })} →
+      </Link>
+    </div>
+  );
+}
+
+/** One person in "People for you": Your people's look; line 1 the coloured reason, line 2 the detail; on hover the 🏠+ (Plan a House together). */
+function ForYouPerson({ s, today }: { s: Suggestion; today: string }) {
+  const t = useTranslations("profile.grid.discover");
+  const tv = useTranslations("profile.view");
+  const store = useStore();
+  const interestName = useInterestName();
+  const line = useInForLine();
+  const { user } = s;
+  const reason = s.reasons.find((r) => r.kind !== "plans") as Exclude<SuggestionReason, { kind: "plans" }>;
+  const look = FOR_YOU_LOOK[reason.kind];
+  const interests = s.reasons.filter((r): r is Extract<SuggestionReason, { kind: "interest" }> => r.kind === "interest").slice(0, 2);
+  const first =
+    reason.kind === "crossed" ? t("crossed") : reason.kind === "through" ? t("via", { name: firstName(reason.via) }) : reason.kind === "placeNow" ? t("alsoIn", { place: reason.hub }) : interests.map((r) => capitalize(interestName(r.what))).join(" · ");
+  const next = activeInForOf(store.inFor, user.id, today)[0];
+  const second = reason.kind === "crossed" ? t("crossedDetail", { place: reason.place, year: reason.year }) : reason.kind === "through" ? t("livedWith", { name: firstName(reason.via) }) : next ? `✈ ${line(next)}` : null;
+  const planRef = useRef<HTMLDivElement>(null);
+  const plan = usePlanTogether(user, today, planRef, "end");
+  return (
+    <li data-for-you={user.id} className="group relative -m-2 flex min-w-0 items-center gap-4 rounded-2xl p-2 transition-colors duration-150 hover:bg-ink/5">
+      <Link href={profileHref(user.id)} aria-label={firstName(user)} className="absolute inset-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)" />
+      <PersonPhoto src={user.photos[0]} alt="" name={user.name} size={64} className="size-16 shrink-0" />
+      <div className="min-w-0 flex-1">
+        <p className="text-body font-semibold text-ink">{firstName(user)}</p>
+        <p className="flex items-center gap-1.5 text-small font-medium" style={{ color: look.color }}>
+          <look.icon aria-hidden className="size-3.5 shrink-0" strokeWidth={2.25} />
+          {first}
+        </p>
+        {second && <p className="text-small text-muted">{second}</p>}
+      </div>
+      <div ref={planRef} className="relative z-10 shrink-0 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+        <button type="button" onClick={plan.start} aria-expanded={plan.open} aria-label={tv("planTogether")} data-tooltip={tv("planTogether")} className="grid size-9 place-items-center rounded-full text-ink transition-colors duration-150 hover:bg-ink/10">
+          <HousePlus aria-hidden className="size-[18px]" strokeWidth={1.75} />
+        </button>
+      </div>
+      {plan.panel}
+    </li>
+  );
+}
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

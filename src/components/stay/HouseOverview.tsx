@@ -32,6 +32,7 @@ import { shortNameOf, placeShortOf } from "@/lib/shortName";
 import { crewInOf, crewThreadId, findUser, getCrewThread, paymentProgress, useStore } from "@/lib/store";
 import type { ChatCard, Stay, User } from "@/lib/types";
 import { cn, firstName, housePhotos } from "@/lib/utils";
+import { PHOTO_BADGE } from "@/components/HouseCard";
 import { areaStatusOf, managesHouse, upcomingOf, type AreaStatus } from "./AreaPanels";
 import { useHostTaskList } from "./ArcBefore";
 import { CrewMenu } from "./CrewMenu";
@@ -129,7 +130,7 @@ function AreaHero({ stay, today }: { stay: Stay; today: string }) {
       <div data-area-hero className="relative flex h-full flex-col justify-end">
         {photo && <Img src={photo} alt="" fill sizes="(min-width: 1100px) 25vw, 100vw" className="object-cover" />}
         <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_35%,rgba(12,10,9,0.78)_100%)]" />
-        <span className="absolute right-4 top-4 rounded-full bg-shade/45 px-3 py-1 text-small font-semibold text-on-image backdrop-blur-md">{label}</span>
+        <span className={cn(PHOTO_BADGE, "absolute right-4 top-4")}>{label}</span>
         <span className="relative flex flex-col gap-1 p-5 pb-16">
           <span className="line-clamp-2 text-card-title text-on-image">{stay.title}</span>
           <span className="truncate text-small text-on-image/85">{f.stayDates(stay)}</span>

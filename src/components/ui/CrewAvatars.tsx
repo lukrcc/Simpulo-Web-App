@@ -26,7 +26,7 @@ export function CrewAvatars({ host, members, stay }: { host: User; members: User
         {shown.map((member) =>
           faceOf(member) === "blurred" ? (
             <span key={member.id} aria-hidden className={cn(avatar, "block overflow-hidden rounded-full")}>
-              <PersonPhoto src={member.photos[0]} alt="" size={24} className="size-full blur-[2px]" />
+              <PersonPhoto src={member.photos[0]} alt="" name={member.name} size={24} className="size-full blur-[2px]" />
             </span>
           ) : (
             <PersonPhoto key={member.id} src={member.photos[0]} alt={member.name} size={24} className={avatar} />

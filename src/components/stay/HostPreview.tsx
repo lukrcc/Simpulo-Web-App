@@ -57,7 +57,7 @@ export function HostPreview({ host, anchor, ...pointer }: { host: User; anchor: 
     <Anchored anchor={anchor} align="start" width={WIDTH}>
       <GlassPanel data-host-preview {...pointer} style={{ width: `min(${WIDTH}px, calc(100vw - 32px))` }} className="animate-fade-in flex flex-col gap-3 rounded-3xl! p-5">
         <div className="flex items-center gap-3">
-          <PersonPhoto src={host.photos[0]} alt="" size={56} className="size-14 shrink-0" />
+          <PersonPhoto src={host.photos[0]} alt="" name={host.name} size={56} className="size-14 shrink-0" />
           <div className="min-w-0">
             <p className="flex min-w-0 items-center gap-1 text-body font-semibold text-ink">
               <span className="truncate">{host.name}</span>

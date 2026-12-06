@@ -332,25 +332,34 @@ export function MessageList({ thread, emptyText, onReply, footer }: MessageListP
         {!newestFirst && footer}
         </div>
       </div>
-      {/* The scroll arrows (CLAUDE.md "Messages – Scroll-Pfeile"): right above Send, 40px round glass. ↑ "n new" only with unread messages
-          above the view (a click jumps to the first); ↓ as soon as you're not at the newest message, with the number of new ones below. */}
+      {/* The scroll arrows (CLAUDE.md "Messages – Scroll-Pfeil mittig"): horizontally centred in the chat area. ↓ 16px above the field –
+          without new messages a 40px round glass button, with new ones a glass pill "↓ n new"; ↑ "n new" at the same centre, right under
+          the head (only with unread messages above the view, a click jumps to the first). */}
       {!newestFirst ? (
-        <div data-scroll-arrows className="absolute right-6 z-20 flex flex-col items-end gap-2 bottom-[calc(var(--chat-bottom,0px)+12px)]">
+        <>
           {unseenAbove.length > 0 && (
-            <button type="button" onClick={() => jumpTo(unseenAbove[0])} className={cn(ARROW, "gap-1.5 px-3.5 text-small font-semibold")}>
-              <ArrowUp aria-hidden className="size-4" />
-              {t("newCount", { count: unseenAbove.length })}
-            </button>
+            <div data-scroll-arrow-up className="pointer-events-none absolute inset-x-0 z-20 flex justify-center top-[calc(var(--chat-top,0px)+16px)]">
+              <button type="button" onClick={() => jumpTo(unseenAbove[0])} className={cn(ARROW, "pointer-events-auto gap-1.5 px-3.5 text-small font-semibold")}>
+                <ArrowUp aria-hidden className="size-4" />
+                {t("newCount", { count: unseenAbove.length })}
+              </button>
+            </div>
           )}
           {awayFromEnd && (
-            <button type="button" onClick={() => scrollToBottom(true)} aria-label={t("toNewest")} className={cn(ARROW, "relative w-10")}>
-              <ArrowDown aria-hidden className="size-4" />
-              {unseenBelow > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-(--brand-action-fill) px-1 text-badge font-semibold tabular-nums text-on-signal">{unseenBelow > 9 ? "9+" : unseenBelow}</span>
+            <div data-scroll-arrow-down className="pointer-events-none absolute inset-x-0 z-20 flex justify-center bottom-[calc(var(--chat-bottom,0px)+16px)]">
+              {unseenBelow > 0 ? (
+                <button type="button" onClick={() => scrollToBottom(true)} className={cn(ARROW, "pointer-events-auto gap-1.5 px-3.5 text-small font-semibold tabular-nums")}>
+                  <ArrowDown aria-hidden className="size-4" />
+                  {t("newCount", { count: unseenBelow })}
+                </button>
+              ) : (
+                <button type="button" onClick={() => scrollToBottom(true)} aria-label={t("toNewest")} data-no-tooltip className={cn(ARROW, "pointer-events-auto w-10")}>
+                  <ArrowDown aria-hidden className="size-4" />
+                </button>
               )}
-            </button>
+            </div>
           )}
-        </div>
+        </>
       ) : (
         showPill && (
           <button type="button" onClick={() => scrollToBottom(true)} className="absolute left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-1.5 glass-panel rounded-full! px-4 py-2 text-small font-semibold text-ink">

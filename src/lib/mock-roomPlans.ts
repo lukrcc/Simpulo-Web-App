@@ -36,8 +36,13 @@ const ROUND_TIERS: Record<string, Record<string, RoomPlanEntry["tier"]>> = { s5:
 /** Key info in the House area (CLAUDE.md "House-Bereich mit Reitern"): the Wi-Fi of a few booked Houses. */
 const WIFI: Record<string, string> = { s1: "CangguFit · surf2027", s4: "MuayThaiHouse · 8limbs!" };
 
+/** Check-in and move-out times (CLAUDE.md "Your houses Overview – Feinschliff"): a few own ones, else 15:00 / 11:00. */
+const TIMES: Record<string, [string, string]> = { s1: ["14:00", "11:00"], s22: ["15:00", "12:00"], s3: ["16:00", "10:00"] };
+
 export function withRoomPlan(raw: Stay): Stay {
-  const stay = WIFI[raw.id] ? { ...raw, practical: { ...raw.practical, wifi: WIFI[raw.id] } } : raw;
+  const [checkInTime, checkOutTime] = TIMES[raw.id] ?? ["15:00", "11:00"];
+  const timed = { ...raw, practical: { checkInTime, checkOutTime, ...raw.practical } };
+  const stay = WIFI[raw.id] ? { ...timed, practical: { ...timed.practical, wifi: WIFI[raw.id] } } : timed;
   const plan = PLANS[stay.id];
   const tiers = ROUND_TIERS[stay.id];
   if (plan) return { ...stay, roomPlan: plan };

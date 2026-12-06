@@ -8,9 +8,10 @@ import { PageFrame } from "@/components/PageFrame";
 import { FoundingBadge } from "@/components/ui/FoundingBadge";
 import { isFoundingHost } from "@/lib/founding";
 import { profileHref } from "@/lib/privacy";
-import { BackButton } from "@/components/ui/BackButton";
+import { BackText } from "@/components/ui/BackButton";
 import { ArrowRight, ArrowUpRight, Building2, Home, KeyRound, Languages, Layers, MapPin, Sparkles, Users, Venus, Zap } from "lucide-react";
 import { hostLivesHere } from "@/lib/ownPlaces";
+import { LivedHere } from "./HouseDesktop";
 import { depthOf } from "@/config/depth";
 import { useDepthChoice } from "@/config/platform";
 import Link from "next/link";
@@ -47,6 +48,8 @@ import { HowPicked } from "./HouseSections";
 import { MEDIA } from "@/config/breakpoints";
 
 interface HouseHeroProps {
+  /** ?archive=1: a past House from a profile – no booking strip, the crew as "{n} lived here" */
+  archive?: boolean;
   stay: Stay;
   /** The host's view: "Need help with this House?" under the facts (help in context) */
   showHelp?: boolean;
@@ -85,9 +88,8 @@ const FAST_REPLY_MINUTES = 120;
  * price 48px and "KES … · Change" left, the actions right, the way in as a small line under it. Phones: the photo, the light part, host and
  * crew one under the other, and the strip as a fixed bar at the bottom. `ref` is the strip: the floating bar comes once it has left the window.
  */
-export function HouseHero({ stay, host, crew, cta, secondary, actions, stage, showSteps, note, notice, ref, onRequestWithFriend, showHelp = false }: HouseHeroProps) {
+export function HouseHero({ archive = false, stay, host, crew, cta, secondary, actions, stage, showSteps, note, notice, ref, onRequestWithFriend, showHelp = false }: HouseHeroProps) {
   const tHelp = useTranslations("help");
-  const tBack = useTranslations("common");
   const t = useTranslations("house.page");
   const tHero = useTranslations("house.page.hero");
   const tDuties = useTranslations("hostDuties");
@@ -152,11 +154,11 @@ export function HouseHero({ stay, host, crew, cta, secondary, actions, stage, sh
           </span>
         </>
       }
-      strip={strip}
+      strip={archive ? undefined : strip}
     >
       <div className="flex min-h-9 items-center justify-between gap-4">
-        {/* The way back: phones and the installed app. */}
-        <BackButton fallback="/" label={tBack("back")} />
+        {/* "‹ Back" (CLAUDE.md "Zurück-Navigation einheitlich"): no page of ours before – Explore. */}
+        <BackText fallback="/explore" />
         <p className="min-w-0 flex-1 truncate text-eyebrow uppercase text-ink/60">
           {stay.customVibe?.trim() || format.vibe(stay.vibe)} · {booked ? tHero("placeBooked") : tHero("pickingTogether")}
         </p>
@@ -220,7 +222,7 @@ export function HouseHero({ stay, host, crew, cta, secondary, actions, stage, sh
       <div className="grid gap-3 sm:grid-cols-3 md:max-split:grid-cols-2 md:max-split:[&>*:last-child]:col-span-2">
         {/* An example House (pre-launch, beta): no host and no crew – a neutral host card, empty circles. */}
         {stay.isExample ? <ExampleHostTile /> : host && <HostTile host={host} stay={stay} />}
-        {stay.isExample ? <ExampleCrewTile stay={stay} /> : <CrewTile stay={stay} crew={crew} cta={cta} onRequestWithFriend={onRequestWithFriend} />}
+        {stay.isExample ? <ExampleCrewTile stay={stay} /> : archive ? <LivedHere count={crew.length} className="self-center text-body text-ink" /> : <CrewTile stay={stay} crew={crew} cta={cta} onRequestWithFriend={onRequestWithFriend} />}
         <PlaceTile stay={stay} host={host} />
       </div>
       {showHelp && <ContextHelp houseId={stay.id} action={tHelp("houseHelp")} className="mt-4" />}
@@ -354,7 +356,7 @@ function InCommon({ host, stay }: { host: User; stay: Stay }) {
   const people = profileViewFor(store, host, store.currentUserId, today).livedWith.length;
   const items: { key: string; lead: ReactNode; text: string }[] = [
     ...(signal?.role === "host" ? [{ key: "yours", lead: <Users className="size-3.5" aria-hidden />, text: tHero("fromYourPeople") }] : []),
-    ...shared.livedWith.map((person) => ({ key: `lived-${person.id}`, lead: <PersonPhoto src={person.photos[0]} alt="" size={16} className="size-4" />, text: t("livedWith", { name: firstName(person) }) })),
+    ...shared.livedWith.map((person) => ({ key: `lived-${person.id}`, lead: <PersonPhoto src={person.photos[0]} alt="" name={person.name} size={16} className="size-4" />, text: t("livedWith", { name: firstName(person) }) })),
     ...(shared.languages.length > 0 ? [{ key: "language", lead: <Languages className="size-3.5" aria-hidden />, text: t("languages", { languages: list(shared.languages) }) }] : []),
     ...(shared.interests.length > 0 ? [{ key: "interest", lead: <Sparkles className="size-3.5" aria-hidden />, text: t("interests", { interests: list(shared.interests.map(format.vibe)) }) }] : []),
     ...(minutes !== null && minutes <= FAST_REPLY_MINUTES ? [{ key: "fast", lead: <Zap className="size-3.5" aria-hidden />, text: tHero("respondsFast") }] : []),

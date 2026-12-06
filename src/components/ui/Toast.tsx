@@ -1,6 +1,7 @@
 "use client";
 
 import { Bell, CircleCheck } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 
@@ -14,6 +15,8 @@ interface ToastState {
   href?: string;
   action?: ToastAction;
   placement: "top" | "bottom";
+  /** Shown only while the path starts with this (e.g. "/create") – leaving the page takes it away at once */
+  onlyOn?: string;
 }
 
 /** A small text button after the message, e.g. "Undo"; pressing it closes the toast. */
@@ -26,7 +29,7 @@ interface ToastAction {
  * `href`: the message links there. `options.action`: "Declined · Undo"; `options.ms`: how long it stays (default 4s); `options.placement`:
  * "bottom" – centred at the bottom, for a quiet confirmation (Settings' "Saved").
  */
-type ShowToast = (message: string, tone?: ToastTone, href?: string, options?: { action?: ToastAction; ms?: number; placement?: "top" | "bottom" }) => void;
+type ShowToast = (message: string, tone?: ToastTone, href?: string, options?: { action?: ToastAction; ms?: number; placement?: "top" | "bottom"; onlyOn?: string }) => void;
 
 const ToastContext = createContext<ShowToast | null>(null);
 
@@ -43,12 +46,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const showToast = useCallback<ShowToast>((message, tone = "done", href, options) => {
     nextId.current += 1;
-    setToast({ id: nextId.current, message, tone, href, action: options?.action, placement: options?.placement ?? "top" });
+    setToast({ id: nextId.current, message, tone, href, action: options?.action, placement: options?.placement ?? "top", onlyOn: options?.onlyOn });
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setToast(null), options?.ms ?? TOAST_MS);
   }, []);
 
   useEffect(() => () => clearTimeout(timer.current), []);
+  // A toast bound to a page (onlyOn) is never shown anywhere else (CLAUDE.md "Draft restored nur im Open-a-House-Flow").
+  const pathname = usePathname();
+  const shown = toast && (!toast.onlyOn || pathname.startsWith(toast.onlyOn)) ? toast : null;
 
   return (
     <ToastContext.Provider value={showToast}>
@@ -56,22 +62,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         aria-live="polite"
         className={
-          toast?.placement === "bottom"
+          shown?.placement === "bottom"
             ? "pointer-events-none fixed bottom-[calc(var(--bottom-clear)+24px)] left-1/2 z-[80] flex w-[min(380px,calc(100vw-2*var(--page-margin)))] -translate-x-1/2 justify-center"
             : "pointer-events-none fixed right-(--page-margin) top-[calc(var(--header-total)+8px)] z-[80] w-[min(380px,calc(100vw-2*var(--page-margin)))]"
         }
       >
-        {toast && (
-          <GlassPanel key={toast.id} className="animate-toast-in flex items-start gap-2 rounded-[20px]! px-4 py-3 text-body font-medium text-ink">
-            {toast.tone === "notify" ? <Bell className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden /> : <CircleCheck className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />}
-            {toast.href ? (
-              <a href={toast.href} className="pointer-events-auto min-w-0 underline underline-offset-4">
-                {toast.message}
+        {shown && (
+          <GlassPanel key={shown.id} className="animate-toast-in flex items-start gap-2 rounded-[20px]! px-4 py-3 text-body font-medium text-ink">
+            {shown.tone === "notify" ? <Bell className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden /> : <CircleCheck className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />}
+            {shown.href ? (
+              <a href={shown.href} className="pointer-events-auto min-w-0 underline underline-offset-4">
+                {shown.message}
               </a>
             ) : (
-              <span className="min-w-0">{toast.message}</span>
+              <span className="min-w-0">{shown.message}</span>
             )}
-            {toast.action && (
+            {shown.action && (
               <>
                 <span aria-hidden className="text-muted">·</span>
                 <button
@@ -79,11 +85,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   onClick={() => {
                     clearTimeout(timer.current);
                     setToast(null);
-                    toast.action?.onClick();
+                    shown.action?.onClick();
                   }}
                   className="pointer-events-auto -my-1 -mr-1 rounded-full px-2 py-1 font-semibold text-ink transition-colors duration-150 hover:bg-ink/6 focus-visible:outline-2 focus-visible:outline-(--focus-ring)"
                 >
-                  {toast.action.label}
+                  {shown.action.label}
                 </button>
               </>
             )}

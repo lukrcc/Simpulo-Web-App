@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronLeft } from "lucide-react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { MouseEvent, ReactNode } from "react";
@@ -50,6 +51,21 @@ export function BackLink({ href, className, children }: { href: string; classNam
   return (
     <Link href={href} onClick={back} className={className}>
       {children}
+    </Link>
+  );
+}
+
+/**
+ * "‹ Back" on a sub-page (CLAUDE.md "Zurück-Navigation einheitlich"): small, grey, darker on hover, top left on --page-gutter. history.back()
+ * when the page before is ours; otherwise (a direct link, from outside) the matching tab page (`fallback`). Tab pages have none.
+ */
+export function BackText({ fallback, className }: { fallback: string; className?: string }) {
+  const t = useTranslations("common");
+  const back = useBack(fallback);
+  return (
+    <Link href={fallback} onClick={back} data-back-text className={cn("-ml-1 inline-flex h-8 w-fit items-center gap-0.5 text-small text-muted transition-colors duration-150 hover:text-ink", className)}>
+      <ChevronLeft aria-hidden className="size-4" />
+      {t("back")}
     </Link>
   );
 }

@@ -3,18 +3,21 @@
 // The profile around one question (CLAUDE.md "Profil: Wie ist es, mit dieser Person zu wohnen?"): beside the photo card "Living with {name}"
 // (2–3) and Your people / "You & {Name}" (4, in ProfileView); the second row "Known for" (1–2) and "On the road" (3–4). Your own profile:
 // a small pencil top right on hover – it opens that part's editor in a window (EditSectionSheet).
-import { BadgeCheck, Pencil, Plus, Share } from "lucide-react";
+import { BadgeCheck, HousePlus, Pencil, Plus, Share } from "lucide-react";
 import { canSee, type ProfileField, type ViewContext } from "@/lib/privacy";
 import { SocialLinks } from "@/components/SocialLinks";
 import { LANGUAGES_EMOJI, LIVING_EMOJI, LIVING_FIELDS, livingOf } from "@/config/living";
 import { isVerified } from "@/lib/verification";
 import { useTranslations } from "next-intl";
-import { type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Shelf } from "@/components/ui/Shelf";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import type { ProfileSectionKey } from "@/config/profile-sections";
 import { profileHousesOf } from "@/lib/metrics/profile";
-import { HouseCard as ExploreHouseCard } from "@/components/HouseCard";
+import { CardStatusChip, HouseCard as ExploreHouseCard } from "@/components/HouseCard";
+import { NextStepCard } from "@/components/yourhouses/NextStepCard";
+import { usePlanTogether } from "@/components/people/InviteToHousePanel";
+import { inviteHref } from "@/components/create/model";
 import { findUser, getCrew, useStore } from "@/lib/store";
 import type { User } from "@/lib/types";
 import { cn, firstName } from "@/lib/utils";
@@ -254,21 +257,53 @@ export function HousesRow({ user, today }: { user: User; today: string }) {
       <h2 id="houses-row-title" className="text-row text-ink">
         {t("houses")}
       </h2>
-      {houses.length === 0 ? (
-        <p className="mt-4 flex items-center gap-2 text-body text-muted">
-          <span aria-hidden className="size-2 rounded-full bg-(--brand-action)" />
-          {t("covers.new")}
-        </p>
-      ) : (
-        <Shelf variant="flat" hoverArrows top="mt-4">
-          {/* The Explore card (with its notch and host), about 70 % of its height on Your houses; no count. */}
-          {houses.map((stay) => (
-            <div key={stay.id} className="w-[220px] shrink-0">
-              <ExploreHouseCard variant="shelf" stay={stay} host={findUser(store, stay.hostId)} crew={getCrew(store, stay)} />
+      {/* CLAUDE.md "Fremdes Profil – Houses als Explore-Karten": exactly the Explore card (notch with the host, photo, title, dates · place),
+          price and spots replaced by one dark-glass badge "Lived here" / "Hosted"; a past House opens in the archive (?archive=1). None: one
+          next-step card "Be {name}'s first House" (Plan a House together). Sideways, the arrows on the picture's middle. */}
+      <Shelf variant="flat" hoverArrows top="mt-4">
+        {houses.length === 0 ? (
+          <div className="yh-slide shrink-0">
+            <FirstHouseCard user={user} today={today} />
+          </div>
+        ) : (
+          houses.map((stay) => (
+            <div key={stay.id} className="yh-slide shrink-0">
+              <ExploreHouseCard
+                variant="shelf"
+                footer="archive"
+                stay={stay}
+                host={findUser(store, stay.hostId)}
+                crew={getCrew(store, stay)}
+                href={stay.endDate < today ? `/house/${stay.slug}?archive=1` : undefined}
+                status={<CardStatusChip>{stay.hostId === user.id ? t("houseHosted") : t("houseLivedHere")}</CardStatusChip>}
+              />
             </div>
-          ))}
-        </Shelf>
-      )}
+          ))
+        )}
+      </Shelf>
     </section>
+  );
+}
+
+/** No Houses yet: one next-step card (simpulo●) – 🏠+, "New on Simpulo", "Be {name}'s first House" – it opens "Plan a House together". */
+function FirstHouseCard({ user, today }: { user: User; today: string }) {
+  const t = useTranslations("profile.grid");
+  const anchor = useRef<HTMLDivElement>(null);
+  const plan = usePlanTogether(user, today, anchor);
+  return (
+    <div ref={anchor}>
+      <NextStepCard
+        row="firstHouse"
+        href={inviteHref(user.id)}
+        icon={HousePlus}
+        title={t("covers.new")}
+        line={t("firstHouse", { name: firstName(user) })}
+        onClick={(e) => {
+          e.preventDefault();
+          plan.start();
+        }}
+      />
+      {plan.panel}
+    </div>
   );
 }

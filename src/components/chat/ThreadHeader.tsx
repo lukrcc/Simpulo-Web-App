@@ -2,7 +2,8 @@
 
 import { profileHref } from "@/lib/privacy";
 import { useBack } from "@/components/ui/BackButton";
-import { ArrowLeft, BellOff, ChevronRight } from "lucide-react";
+import { ArrowLeft, BellOff, ChevronRight, ImageIcon, Link2, Pin, Users } from "lucide-react";
+import { listingOf, mediaOf, pinnedOf } from "@/components/chat/ChatInfoPanel";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { iconButtonStyles } from "@/components/ui/IconButton";
@@ -17,10 +18,50 @@ import { Img } from "@/components/ui/Img";
 import { useFormat } from "@/i18n/format";
 import { crewInOf, findUser, getCrew, getCurrentUser, settingsOf, useStore } from "@/lib/store";
 import { useToast } from "@/components/ui/Toast";
-import type { Stay, User } from "@/lib/types";
+import type { Stay, Thread, User } from "@/lib/types";
 import type { MoreMenuItem } from "@/components/ui/MoreMenu";
 import { cn, housePhotos } from "@/lib/utils";
 import { shortNameOf } from "@/lib/shortName";
+
+/** The head as ONE button over the whole bar (CLAUDE.md "Chat-Kopfzeile – Hover auf ganzer Leiste"): edge to edge, full height, no inner box;
+ *  hover the whole bar a touch darker (light black 4 %, dark white 6 %) with a fine inner shadow at the top, active a little stronger; 150ms,
+ *  no scale. The chevron moves 2px right on hover. */
+/** Phones: the head is a link into the House area, a soft rounded hover (no info column there). */
+const PHONE_HEAD = "group/head -my-2 flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors duration-150 hover:bg-(--chip-bg-hover) focus-visible:outline-2 focus-visible:outline-(--focus-ring)";
+const HEAD_BUTTON = "group/head -mx-4 flex h-full min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 text-left transition-[background-color,box-shadow] duration-150 hover:bg-(--chat-head-hover) hover:shadow-(--chat-head-shadow) active:bg-(--chat-head-active) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--focus-ring)";
+
+/** Right in the head's box: small grey symbols with numbers – pinned, crew "n/m", media, and a link symbol with a listing. No faces, no date. */
+function HeadPreview({ thread, stay }: { thread?: Thread; stay?: Stay }) {
+  const t = useTranslations("messages.thread.info.preview");
+  const store = useStore();
+  const pinned = thread ? pinnedOf(thread).length : 0;
+  const media = thread ? (({ photos, links }) => photos.length + links.length)(mediaOf(thread)) : 0;
+  const listing = stay ? Boolean(listingOf(stay).link) : false;
+  const item = "inline-flex items-center gap-1 tabular-nums";
+  return (
+    <span data-head-preview className="flex shrink-0 items-center gap-3 text-small text-muted max-md:hidden">
+      {pinned > 0 && (
+        <span className={item} aria-label={t("pinned", { count: pinned })}>
+          <Pin aria-hidden className="size-3.5" />
+          {pinned}
+        </span>
+      )}
+      {stay && (
+        <span className={item} aria-label={t("crew", { in: crewInOf(store, stay), total: stay.spotsTotal })}>
+          <Users aria-hidden className="size-3.5" />
+          {crewInOf(store, stay)}/{stay.spotsTotal}
+        </span>
+      )}
+      {media > 0 && (
+        <span className={item} aria-label={t("media", { count: media })}>
+          <ImageIcon aria-hidden className="size-3.5" />
+          {media}
+        </span>
+      )}
+      {listing && <Link2 aria-label={t("listing")} className="size-3.5" />}
+    </span>
+  );
+}
 
 /** One 64px row – the desktop panel and the mobile page alike. The glass is the frame's: messages scroll under it. */
 function headerClass(embedded: boolean) {
@@ -62,18 +103,20 @@ export function CrewHeader({ stay, embedded, threadId, menu, onInfo, infoOpen = 
           onInfo={onInfo}
           infoOpen={infoOpen}
           label={onInfo ? t("info.open") : t("openHouseArea", { house: stay.title })}
-          className={cn("group/head -my-2 flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors duration-150 hover:bg-(--chip-bg-hover) focus-visible:outline-2 focus-visible:outline-(--focus-ring)", infoOpen && "bg-ink/6")}
+          className={onInfo ? HEAD_BUTTON : PHONE_HEAD}
         >
           <span className="relative size-10 shrink-0 overflow-hidden rounded-xl bg-line">{cover && <Img src={cover} alt="" fill sizes="40px" className="object-cover" />}</span>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
               <span className="truncate text-body font-semibold leading-5 text-ink">{stay.title}</span>
-              {onInfo && <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted transition-transform duration-150", infoOpen ? "rotate-90" : "group-hover/head:translate-x-0.5")} />}
+              {onInfo && <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted transition-transform duration-150", infoOpen ? "rotate-180" : "", "group-hover/head:translate-x-0.5")} />}
               {muted && <BellOff aria-label={t("mutedLabel")} className="size-3.5 shrink-0 text-muted" />}
             </span>
             <span className="block truncate text-small text-muted">{onInfo ? (infoOpen ? t("info.hide") : t("info.clickHouse")) : meta}</span>
           </span>
-          {!onInfo && (
+          {onInfo ? (
+            <HeadPreview thread={store.threads.find((th) => th.id === threadId)} stay={stay} />
+          ) : (
             <span className="shrink-0 max-sm:hidden">
               <AvatarStack users={crew} size="xs" max={embedded ? 4 : 3} />
             </span>
@@ -125,7 +168,7 @@ export function CrewChatMenu({ stay, threadId, extraItems = [], top }: { stay: S
  * A question (1:1 thread): the person's avatar, their first name and muted "about {shortName}" (a link to the House – every direct chat has
  * one); right "…" (Report, Block). The host also gets "View request" when this person asked to join.
  */
-export function DirectHeader({ stay, other, embedded, menu, onInfo, infoOpen = false }: { /** Unset: a chat between two people, about no House (CLAUDE.md "Direktnachrichten") */ stay?: Stay; other?: User; embedded: boolean; threadId: string; /** From 744px: the chat's "···" with the chat theme (ChatTools) */ menu?: React.ReactNode; /** From 744px: the whole row opens and closes the info column */ onInfo?: () => void; infoOpen?: boolean }) {
+export function DirectHeader({ stay, other, embedded, threadId, menu, onInfo, infoOpen = false }: { /** Unset: a chat between two people, about no House (CLAUDE.md "Direktnachrichten") */ stay?: Stay; other?: User; embedded: boolean; threadId: string; /** From 744px: the chat's "···" with the chat theme (ChatTools) */ menu?: React.ReactNode; /** From 744px: the whole row opens and closes the info column */ onInfo?: () => void; infoOpen?: boolean }) {
   const t = useTranslations("messages.thread");
   const f = useFormat();
   const { dark } = useChatMenu();
@@ -139,7 +182,7 @@ export function DirectHeader({ stay, other, embedded, menu, onInfo, infoOpen = f
       <BackToInbox embedded={embedded} />
       {onInfo ? (
         // From 744px the whole row is one button (CLAUDE.md "Messages Desktop korrigiert"): picture, name ›, the House it's about.
-        <button type="button" onClick={onInfo} aria-expanded={infoOpen} aria-label={t("info.open")} className={cn("group/head -my-2 flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors duration-150 hover:bg-(--chip-bg-hover) focus-visible:outline-2 focus-visible:outline-(--focus-ring)", infoOpen && "bg-ink/6")}>
+        <button type="button" onClick={onInfo} aria-expanded={infoOpen} aria-label={t("info.open")} className={HEAD_BUTTON}>
           {other && (
             <span className="relative shrink-0">
               <Avatar user={other} size="md" />
@@ -153,10 +196,11 @@ export function DirectHeader({ stay, other, embedded, menu, onInfo, infoOpen = f
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
               <span className="truncate text-body font-semibold leading-5 text-ink">{other ? other.name.split(" ")[0] : t("unknown")}</span>
-              <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted transition-transform duration-150", infoOpen ? "rotate-90" : "group-hover/head:translate-x-0.5")} />
+              <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted transition-transform duration-150", infoOpen ? "rotate-180" : "", "group-hover/head:translate-x-0.5")} />
             </span>
             <span className="block truncate text-small text-muted">{infoOpen ? t("info.hide") : t("info.clickProfile")}</span>
           </span>
+          <HeadPreview thread={store.threads.find((th) => th.id === threadId)} />
         </button>
       ) : (
         <>

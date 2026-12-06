@@ -50,7 +50,7 @@ export function RoomTimeline({ stay, onPick }: { stay: Stay; /** A free window w
                     style={pos(s.from, s.to)}
                     data-tooltip-info={`${person && loggedIn ? person.name.split(" ")[0] : t("someone")} · ${f.day(s.from)} – ${f.day(s.to)}${s.status === "requested" ? ` · ${t("requested")}` : ""}`}
                   >
-                    {person && loggedIn ? <PersonPhoto src={person.photos[0]} alt="" size={20} className="size-5 shrink-0" /> : <span aria-hidden className="size-5 shrink-0 rounded-full bg-ink/15" />}
+                    {person && loggedIn ? <PersonPhoto src={person.photos[0]} alt="" name={person.name} size={20} className="size-5 shrink-0" /> : <span aria-hidden className="size-5 shrink-0 rounded-full bg-ink/15" />}
                     <span className="truncate text-small text-ink">{person && loggedIn ? person.name.split(" ")[0] : ""}</span>
                   </span>
                 );

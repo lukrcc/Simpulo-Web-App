@@ -64,7 +64,7 @@ interface HouseCardProps {
   crew?: User[];
   notch?: "host" | "you" | "none";
   /** "memory": a past House in Your houses – no price or spots: who you lived with (avatars + `live`: "Lived with · Nov 2026") left, `status` (its action, "Do it again") right */
-  footer?: "explore" | "status" | "memory";
+  footer?: "explore" | "status" | "memory" | "archive";
   /** footer="status": the right side – <CardStatusChip> or <CardStatusAction>; footer="explore": an action instead of the socials ("Join them") */
   /** An orange dot before the `live` line: unread news */
   liveDot?: boolean;
@@ -289,7 +289,7 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
         <div hidden={gallery} className={cn("pointer-events-none absolute inset-x-0 bottom-0 px-5 pb-5 text-on-image", houseCardTextShadow)}>
           {/* An area photo as the cover (CLAUDE.md "Bildquellen für Houses"): said honestly, small, bottom left over the title. */}
           {coverIsArea(stay) && <AreaPhotoLabel className="mb-2" />}
-          {coverListing(stay)?.domain && <span className="mb-2 inline-flex w-fit rounded-full bg-shade/35 px-2 py-0.5 text-small font-medium text-on-image backdrop-blur-md [text-shadow:none]">{tModel("photoFrom", { domain: coverListing(stay)!.domain! })}</span>}
+          {coverListing(stay)?.domain && <span className={cn(PHOTO_BADGE, "mb-2 w-fit")}>{tModel("photoFrom", { domain: coverListing(stay)!.domain! })}</span>}
           {invited && footer === "explore" && <Badge className="mb-2 [text-shadow:none]">{t("cards.invited")}</Badge>}
           <h3 className={cn("line-clamp-2", context === "shelf" && "max-md:line-clamp-1", "text-card-title", cardTitle)}>{stay.title || t("untitledHouse")}</h3>
           {/* The House model (CLAUDE.md "House-Modell für Nutzer"): the lifestyle as a small capsule · how long · which room. No label for a
@@ -300,7 +300,10 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
             {format.stayDates(stay)}
             {placeShortOf(stay) && ` · ${placeShortOf(stay)}`}
           </p>
-          {footer !== "explore" ? (
+          {footer === "archive" ? (
+            // A profile's Houses (CLAUDE.md "Fremdes Profil – Houses als Explore-Karten"): instead of price and spots one dark-glass badge.
+            status && <div className="mt-3 flex [text-shadow:none]">{status}</div>
+          ) : footer !== "explore" ? (
             // Your houses: the crew and "N of M" left, the status (or its action) right. A memory: "Lived with · Nov 2026" left, "Do it again" right.
             <div className="mt-4 flex items-center justify-between gap-3">
               <span className="flex min-w-0 items-center gap-2">
@@ -405,9 +408,15 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
 }
 
 /** footer="status", nothing to do: a chip in dark glass (like IconButton onImage), white text; `attention` adds the orange dot. */
+/**
+ * Every badge on a photo (CLAUDE.md "Foto-Badges"): black 45 % + blur 12px, fully round, 6/12px inside, white 600. Utilities, not only the
+ * .photo-badge class, so no other class can drop the ground.
+ */
+export const PHOTO_BADGE = "photo-badge inline-flex items-center rounded-full bg-(--image-badge) px-3 py-1.5 text-small font-semibold leading-none text-on-image backdrop-blur-[12px] [text-shadow:none]";
+
 export function CardStatusChip({ children, attention = false, calm = false }: { children: ReactNode; attention?: boolean; /** A neutral dot instead of the orange one ("Last spot", CLAUDE.md "breite Karte nur für echten letzten Platz") */ calm?: boolean }) {
   return (
-    <span className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-(--image-glass) px-2.5 text-small font-medium text-on-image backdrop-blur-md backdrop-saturate-[1.4]">
+    <span className={cn(PHOTO_BADGE, "shrink-0 gap-1.5 whitespace-nowrap")}>
       {attention && <span aria-hidden className={cn("size-1.5 rounded-full", calm ? "bg-on-image/80" : "bg-accent")} />}
       {children}
     </span>
@@ -459,7 +468,7 @@ function SignalLine({ signal, size, className }: { signal: NonNullable<ReturnTyp
   const tPeople = useTranslations("people.signal");
   return (
     <p className={cn("flex min-w-0 items-center gap-1.5 text-small font-semibold text-on-image", className)}>
-      <PersonPhoto src={signal.user.photos[0]} alt="" size={size} className={cn("shrink-0 border border-on-image/60", size === 22 ? "size-5.5" : "size-4")} />
+      <PersonPhoto src={signal.user.photos[0]} alt="" name={signal.user.name} size={size} className={cn("shrink-0 border border-on-image/60", size === 22 ? "size-5.5" : "size-4")} />
       <span className="truncate">{signal.role === "host" ? tPeople("hostedBy", { name: firstName(signal.user) }) : tPeople("isIn", { name: firstName(signal.user), others: signal.count - 1 })}</span>
     </p>
   );
@@ -523,5 +532,5 @@ function ModelLine({ stay }: { stay: Stay }) {
 /** "Area photo": a small glass capsule on a photo from Simpulo's area library (own photos carry none). */
 export function AreaPhotoLabel({ className }: { className?: string }) {
   const t = useTranslations("house.model");
-  return <span className={cn("inline-flex w-fit items-center rounded-full bg-shade/35 px-2 py-0.5 text-small font-medium text-on-image backdrop-blur-md [text-shadow:none]", className)}>{t("areaPhoto")}</span>;
+  return <span className={cn(PHOTO_BADGE, "w-fit", className)}>{t("areaPhoto")}</span>;
 }

@@ -1,10 +1,12 @@
 "use client";
 
-import { MessageCircle, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, MessageCircle, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { MEDIA } from "@/config/breakpoints";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { usePlanTogether } from "@/components/people/InviteToHousePanel";
 import { useInForLine } from "@/components/InFor";
 import { Button } from "@/components/ui/ActionButton";
@@ -21,10 +23,9 @@ import { placeShortOf, shortNameOf } from "@/lib/shortName";
 import { isCrewMember, settingsOf, useStore } from "@/lib/store";
 import type { Stay, User } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
-import { firstName } from "@/lib/utils";
+import { cn, firstName } from "@/lib/utils";
 import { friendsOf } from "@/lib/yourPeople";
-import { PeopleInvites, SuggestionSections } from "@/components/people/Suggestions";
-import { suggestionsFor } from "@/lib/suggestions";
+import { PeopleInvites } from "@/components/people/Suggestions";
 
 /** One person in Your people: how you're connected and what's ahead for them. */
 interface Person {
@@ -130,22 +131,16 @@ export function PeopleContent() {
       ) : shown.length === 0 ? (
         <p className="mt-10 text-muted">{t("noMatch")}</p>
       ) : (
-        <ul className="mt-8 grid grid-cols-1 gap-(--card-gap) md:grid-cols-2 split:grid-cols-3">
-          {shown.map((p) => (
-            <PersonCard key={p.user.id} person={p} today={today} onRemove={() => remove(p.user)} />
-          ))}
-        </ul>
+        <GridPager key={needle} items={shown} maxPages={MAX_PAGES} seeAll={{ href: "/people", count: people.length }} render={(p) => <PersonCard key={p.user.id} person={p} today={today} onRemove={() => remove(p.user)} />} />
       )}
-      {/* Circles 2–4 and the suggestions: rows by the strongest source, only with people in them. */}
-      {me && today && <SuggestionSections suggestions={suggestionsFor(store, me, today)} today={today} />}
     </section>
   );
 }
 
 /**
- * One person, compact (padding 20, height from content): avatar 56px, the name, "{country} · now {place}" (the place as their privacy allows,
- * only while they're in a House), "{n} Houses together" or "Met in person", optionally "✈ {place} · {month}" in the accent colour. Top right
- * a round message button; the whole card opens the profile; "···" (Remove) only on hover (always on touch).
+ * One person (CLAUDE.md "Profil unterer Bereich ruhig"): no card – avatar 64px, the name (bold), "now {place} · n Houses" (or "Met in person"),
+ * the next trip in orange with ✈ only when there is one. No country. The chat symbol and "···" only on hover (always on touch), the hover a
+ * soft surface with radius 16; the whole row opens the profile.
  */
 function PersonCard({ person, today, onRemove }: { person: Person; today: string | null; onRemove: () => void }) {
   const t = useTranslations("people.page");
@@ -161,31 +156,103 @@ function PersonCard({ person, today, onRemove }: { person: Person; today: string
   const mode = user.privacy?.showWhere ?? "country";
   const nowPlace = current && mode !== "hidden" ? (mode === "city" ? placeShortOf(current) : current.location.country) : null;
   const latest = shared[0];
-  // "Plan a House together" (CLAUDE.md "Personen-Aktion …"): straight into Open a House, or the panel under "···".
   const menuRef = useRef<HTMLDivElement>(null);
-  const plan = usePlanTogether(user, new Date().toISOString().slice(0, 10), menuRef, "end");
-  // The message: the crew chat of your most recent shared House; met in person – a direct chat (Your people may write directly).
+  const plan = usePlanTogether(user, today, menuRef, "end");
   const message = () => router.push(latest ? `/messages/${crewThreadId(latest.id)}` : `/messages/${store.openPersonThread(user.id)}`);
+  const status = shared.length === 0 ? t("metInPerson") : nowPlace ? t("nowHouses", { now: nowPlace, count: shared.length }) : t("housesCount", { count: shared.length });
   return (
-    <li data-person-card={user.id} className="group relative flex min-w-0 items-start gap-4 rounded-(--card-radius) bg-surface p-5 transition-[filter] duration-150 hover:brightness-[0.98]">
-      {/* The whole card is the link to the profile (the buttons sit above it). */}
-      <Link href={profileHref(user.id)} aria-label={name} className="absolute inset-0 rounded-(--card-radius) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)" />
-      <PersonPhoto src={user.photos[0]} alt="" size={56} className="size-14 shrink-0" />
+    <li data-person-card={user.id} className="group relative -m-2 flex min-w-0 items-center gap-4 rounded-2xl p-2 transition-colors duration-150 hover:bg-ink/5">
+      <Link href={profileHref(user.id)} aria-label={name} className="absolute inset-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)" />
+      <PersonPhoto src={user.photos[0]} alt="" name={user.name} size={64} className="size-16 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-body font-semibold text-ink">{name}</p>
-        <p className="truncate text-small text-muted">{nowPlace ? t("fromNow", { country: user.country, now: nowPlace }) : user.country}</p>
-        <p className="truncate text-small text-muted">{shared.length > 0 ? t("housesTogether", { count: shared.length }) : t("metInPerson")}</p>
+        <p className="truncate text-small text-muted">{status}</p>
         {inFor && <p className="truncate text-small font-medium text-accent">✈ {line(inFor)}</p>}
       </div>
-      <div className="relative z-10 flex shrink-0 items-center gap-1">
-        <div ref={menuRef} className="opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+      <div className="relative z-10 flex shrink-0 items-center gap-1 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+        <button type="button" onClick={message} aria-label={t("messageTo", { name })} className="grid size-9 place-items-center rounded-full text-ink transition-colors duration-150 hover:bg-ink/10">
+          <MessageCircle aria-hidden className="size-[18px]" strokeWidth={1.75} />
+        </button>
+        <div ref={menuRef}>
           <MoreMenu items={[{ label: tEntries("planWith", { name }), onSelect: plan.start }, { label: t("remove"), onSelect: onRemove, danger: true }]} label={t("options", { name })} />
         </div>
         {plan.panel}
-        <button type="button" onClick={message} aria-label={t("messageTo", { name })} className="grid size-10 place-items-center rounded-full bg-(--fill) text-ink transition-colors duration-150 hover:bg-ink/10">
-          <MessageCircle aria-hidden className="size-[18px]" strokeWidth={1.75} />
-        </button>
       </div>
     </li>
+  );
+}
+
+/** Rows a page (CLAUDE.md "Your people als blätterbares Raster"); at most this many pages. */
+const PAGE_ROWS = 4;
+const MAX_PAGES = 5;
+
+/**
+ * Your people as a grid you page through: 3 columns × 4 rows a page from 1100px (below 2 × 4); swipe or scroll sideways, it snaps a page at a
+ * time; arrows left and right (on the grid's middle), dots under it. At most 5 pages – with more people the last tile is "See all {n} →"
+ * (for now /people). The search filters over everyone and starts on page 1 (the pager is keyed by the search).
+ */
+export function GridPager<T>({ items: people, maxPages, seeAll, render }: { items: T[]; maxPages: number; /** With more than fit: the last tile "See all {count} →" */ seeAll?: { href: string; count: number }; render: (item: T) => ReactNode }) {
+  const t = useTranslations("people.page");
+  const tShelf = useTranslations("explore.collections");
+  const desktop = useMediaQuery(MEDIA.desktop);
+  const cols = desktop ? 3 : 2;
+  const perPage = cols * PAGE_ROWS;
+  const capacity = perPage * maxPages;
+  const more = Boolean(seeAll) && people.length > capacity;
+  const shown = more ? people.slice(0, capacity - 1) : people.slice(0, capacity);
+  const tiles: ({ kind: "person"; p: T } | { kind: "all" })[] = [...shown.map((p) => ({ kind: "person" as const, p })), ...(more ? [{ kind: "all" as const }] : [])];
+  const pages = Array.from({ length: Math.ceil(tiles.length / perPage) }, (_, i) => tiles.slice(i * perPage, (i + 1) * perPage));
+  const scroller = useRef<HTMLDivElement>(null);
+  const [page, setPage] = useState(0);
+  const onScroll = () => {
+    const el = scroller.current;
+    if (el) setPage(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)));
+  };
+  const go = (to: number) => {
+    const el = scroller.current;
+    if (!el) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ left: Math.max(0, Math.min(pages.length - 1, to)) * el.clientWidth, behavior: reduce ? "auto" : "smooth" });
+  };
+  const arrow = "absolute top-1/2 z-10 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-(--fill) text-ink transition-colors duration-150 hover:bg-ink/10 md:grid pointer-coarse:hidden";
+  return (
+    <div data-people-pager className="relative mt-8">
+      <div ref={scroller} onScroll={onScroll} className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {pages.map((tilesOfPage, i) => (
+          <ul key={i} aria-label={t("pageOf", { page: i + 1, count: pages.length })} className={cn("grid w-full shrink-0 snap-start content-start gap-x-(--card-gap) gap-y-8 p-2", desktop ? "grid-cols-3" : "grid-cols-2")}>
+            {tilesOfPage.map((tile) =>
+              tile.kind === "person" ? (
+                render(tile.p)
+              ) : (
+                <li key="all" className="flex items-center">
+                  <Link href={seeAll?.href ?? "/people"} className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-body font-semibold text-ink transition-colors duration-150 hover:bg-ink/5">
+                    {t("seeAll", { count: seeAll?.count ?? people.length })} →
+                  </Link>
+                </li>
+              ),
+            )}
+          </ul>
+        ))}
+      </div>
+      {pages.length > 1 && (
+        <>
+          {page > 0 && (
+            <button type="button" onClick={() => go(page - 1)} aria-label={tShelf("scrollBack")} className={cn(arrow, "-left-5")}>
+              <ChevronLeft aria-hidden className="size-5" />
+            </button>
+          )}
+          {page < pages.length - 1 && (
+            <button type="button" onClick={() => go(page + 1)} aria-label={tShelf("scrollOn")} className={cn(arrow, "-right-5")}>
+              <ChevronRight aria-hidden className="size-5" />
+            </button>
+          )}
+          <div className="mt-4 flex justify-center gap-2">
+            {pages.map((_, i) => (
+              <button key={i} type="button" onClick={() => go(i)} aria-label={t("pageOf", { page: i + 1, count: pages.length })} aria-current={i === page ? "page" : undefined} data-tap="none" className={cn("size-2 rounded-full transition-colors duration-150", i === page ? "bg-ink" : "bg-ink/20 hover:bg-ink/40")} />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   );
 }

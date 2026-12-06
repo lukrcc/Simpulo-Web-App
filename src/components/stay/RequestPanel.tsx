@@ -102,7 +102,7 @@ export function RequestPanel({ stay, anchor, left, onSend, onClose }: { stay: St
                   const disabled = !on && friends.length >= room;
                   return (
                     <button key={user.id} type="button" aria-pressed={on} disabled={disabled} onClick={() => toggle(user.id)} className={cn(chip, "pl-1", on ? "bg-ink font-semibold text-inverse" : "bg-(--fill) text-ink hover:bg-ink/10", disabled && "opacity-40")}>
-                      <PersonPhoto src={user.photos[0]} alt="" size={28} className="size-7" />
+                      <PersonPhoto src={user.photos[0]} alt="" name={user.name} size={28} className="size-7" />
                       {on ? <Check aria-hidden className="size-3.5" /> : <Plus aria-hidden className="size-3.5" />}
                       {firstName(user)}
                     </button>

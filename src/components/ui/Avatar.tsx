@@ -37,7 +37,7 @@ export function Avatar({ user, size = "md", linked = false, mode = "full", class
   if (mode === "blurred") {
     return (
       <span aria-hidden className={cn("block shrink-0 overflow-hidden rounded-full", sizeClasses[size], className)}>
-        <PersonPhoto src={user.photos[0]} alt="" size={sizePx[size]} className={cn("bg-line blur-[3px]", sizeClasses[size])} />
+        <PersonPhoto src={user.photos[0]} alt="" name={user.name} size={sizePx[size]} className={cn("bg-line blur-[3px]", sizeClasses[size])} />
       </span>
     );
   }

@@ -3,7 +3,7 @@
 // /money – money in one place (CLAUDE.md "Geld an einem Ort"): what you still pay, what you paid, what you earn and get paid out, and the
 // accounts – one scrollable page on the page grid. It replaces Your houses › Payouts/Earnings and Settings › Payments & payouts (both
 // redirect here). Every amount in the viewer's display currency (their setting, default €), another currency small behind ("≈ IDR …").
-import { ArrowLeft, ChevronRight, CreditCard, Plus, Wallet } from "lucide-react";
+import { ChevronRight, CreditCard, Plus, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -12,8 +12,7 @@ import { HostPayoutsCard, HostPayoutTotals } from "@/components/payments/HostMon
 import { PayoutSetupSheet } from "@/components/payouts/PayoutSetup";
 import { CARD } from "@/components/profile/ProfileCards";
 import { HostDuties } from "@/components/settings/HostDuties";
-import { buttonStyles } from "@/components/ui/ActionButton";
-import { BackLink } from "@/components/ui/BackButton";
+import { BackText } from "@/components/ui/BackButton";
 import { CardIcon } from "@/components/ui/CardIcon";
 import { useToast } from "@/components/ui/Toast";
 import { MonthChart, PayoutsTable, useMoney } from "@/components/views/Payouts";
@@ -61,7 +60,6 @@ interface HistoryLine {
 
 function MoneyContent() {
   const t = useTranslations("moneyPage");
-  const tHouses = useTranslations("houses");
   const store = useStore();
   const me = getCurrentUser(store)!;
   const money = useMoney();
@@ -144,10 +142,7 @@ function MoneyContent() {
   return (
     <div data-money-page className="page-grid flex flex-col gap-(--section-gap) pb-16 pt-6 md:pt-8">
       <header className="flex flex-col gap-2">
-        <BackLink href="/your-houses" className={buttonStyles("tertiary", "sm", "-ml-4 w-fit")}>
-          <ArrowLeft aria-hidden />
-          {tHouses("title")}
-        </BackLink>
+        <BackText fallback="/your-houses" />
         <h1 className="text-h1 text-ink">{t("title")}</h1>
       </header>
 

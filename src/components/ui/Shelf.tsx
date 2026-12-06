@@ -57,7 +57,7 @@ export function Shelf({
   hoverArrows?: boolean;
   frameProps?: Record<`data-${string}`, string | boolean | undefined>;
   /** The height of an entry's media (a CSS length, e.g. the people's circle "120px"): the arrows centre on it. Without it the row measures its
-   *  first entry's media – `[data-shelf-media]` inside it, else the entry itself (House cards: the picture IS the card). */
+   *  first entry's media – `[data-shelf-media]` inside it wins; this (a px length from the track's top) only without one. */
   mediaHeight?: string;
 }) {
   const t = useTranslations("explore.collections");
@@ -180,26 +180,34 @@ export function Shelf({
     root.scrollBy({ left: direction * distance, behavior: reducedMotion() ? "auto" : "smooth" });
   }
 
-  // Without mediaHeight: the first entry's media, measured (cards change height with the window).
+  // The arrows' vertical middle = the middle of the first entry's picture or circle (CLAUDE.md "Karussell-Pfeile global"): `[data-shelf-media]`
+  // inside it, measured against the frame (cards change height with the window); without one `mediaHeight` from the track's top, else the
+  // whole entry (House cards: the picture IS the card).
   const frameRef = useRef<HTMLDivElement>(null);
   const [measuredMid, setMeasuredMid] = useState<number | null>(null);
   useEffect(() => {
-    if (mediaHeight) return;
+    const frame = frameRef.current;
     const track = viewportRef.current?.querySelector<HTMLElement>(".shelf-track");
     const first = track?.firstElementChild as HTMLElement | null;
-    if (!track || !first) return;
-    const media = first.querySelector<HTMLElement>("[data-shelf-media]") ?? first;
+    if (!frame || !track || !first) return;
+    const media = first.querySelector<HTMLElement>("[data-shelf-media]");
     const measure = () => {
+      const f = frame.getBoundingClientRect();
+      if (media) {
+        const m = media.getBoundingClientRect();
+        return setMeasuredMid(Math.round(m.top - f.top + m.height / 2));
+      }
       const t = track.getBoundingClientRect();
-      const m = media.getBoundingClientRect();
-      setMeasuredMid(Math.round(m.top - t.top + m.height / 2));
+      const box = first.getBoundingClientRect();
+      setMeasuredMid(mediaHeight ? Math.round(t.top - f.top + parseFloat(mediaHeight) / 2) : Math.round(box.top - f.top + box.height / 2));
     };
     measure();
     const ro = new ResizeObserver(measure);
-    ro.observe(media);
+    ro.observe(media ?? first);
+    ro.observe(frame);
     return () => ro.disconnect();
   }, [mediaHeight, children]);
-  const mid = mediaHeight ? `calc(${mediaHeight} / 2)` : measuredMid !== null ? `${measuredMid}px` : "50%";
+  const mid = measuredMid === null ? "50%" : `${measuredMid}px`;
 
   return (
     <div ref={frameRef} {...frameProps} data-hover-arrows={hoverArrows || undefined} className={cn("shelf-frame", variant === "flat" && "shelf-flat", top, className)}>

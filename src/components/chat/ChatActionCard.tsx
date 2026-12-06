@@ -199,7 +199,7 @@ function PayRow({ userId, paid, owes }: { userId: string; paid: boolean; owes?: 
   const me = store.currentUserId;
   return (
     <li className="flex min-w-0 items-center gap-2.5 text-small">
-      <PersonPhoto src={user?.photos[0]} alt="" size={24} className="size-6 shrink-0" />
+      <PersonPhoto src={user?.photos[0]} alt="" name={user?.name} size={24} className="size-6 shrink-0" />
       <span className="min-w-0 flex-1 truncate text-ink">{userId === me ? t("payment.you") : user ? firstName(user) : userId}</span>
       {paid ? (
         <span className="inline-flex shrink-0 items-center gap-1 font-medium text-ink">

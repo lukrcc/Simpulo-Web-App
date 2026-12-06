@@ -1,6 +1,6 @@
 "use client";
 
-import { AreaPhotoLabel } from "@/components/HouseCard";
+import { AreaPhotoLabel, PHOTO_BADGE } from "@/components/HouseCard";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState, type KeyboardEvent } from "react";
@@ -143,7 +143,7 @@ export function HousePhotos({ photos, title, areaPhotos, coverCredit }: { photos
       )}
       {areaPhotos?.has(photos[active]) && <AreaPhotoLabel className="pointer-events-none absolute bottom-4 left-4 z-10" />}
       {coverCredit && active === 0 && (
-        <a href={coverCredit.link} target="_blank" rel="noopener noreferrer" className="absolute bottom-4 left-4 z-10 rounded-full bg-shade/35 px-2 py-0.5 text-small font-medium text-on-image backdrop-blur-md hover:underline">
+        <a href={coverCredit.link} target="_blank" rel="noopener noreferrer" className={cn(PHOTO_BADGE, "absolute bottom-4 left-4 z-10 hover:underline")}>
           {tModel("photoFrom", { domain: coverCredit.domain })}
         </a>
       )}

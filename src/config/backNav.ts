@@ -5,10 +5,10 @@
  */
 
 /** The top level – reached from the header's tabs or the tab bar, nothing to go back to. */
-const ROOTS = ["/", "/explore", "/your-houses", "/messages"];
+const ROOTS = ["/", "/explore", "/your-houses", "/messages", "/profile"];
 
 /** Pages that draw their own arrow (BackButton / BackLink in their head) – the header shows none, so there's only one. */
-const OWN_BACK = ["/house/", "/h/", "/u/", "/profile", "/me", "/settings/profile", "/settings/delete-account", "/money", "/your-houses/all/", "/messages/", "/create", "/admin", "/preview"];
+const OWN_BACK = ["/house/", "/h/", "/u/", "/profile", "/me", "/settings", "/money", "/your-houses/all/", "/messages/", "/create", "/admin", "/preview"];
 
 /** Where the arrow leads when there's no page of ours to go back to (a freshly launched app): the sensible parent. */
 const PARENTS: [prefix: string, parent: string][] = [

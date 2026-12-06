@@ -59,7 +59,7 @@ export function HostsYouBrought() {
         <ul className="mt-6 divide-y divide-ink/8">
           {brought.map((b) => (
             <li key={b.user.id} data-brought={b.status} className="flex items-center gap-3 py-3">
-              <PersonPhoto src={b.user.photos[0]} alt="" size={40} className="size-10 shrink-0" />
+              <PersonPhoto src={b.user.photos[0]} alt="" name={b.user.name} size={40} className="size-10 shrink-0" />
               <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink">{b.user.name.split(" ")[0]}</span>
               <span className="shrink-0 text-small text-muted">{b.status === "paidStay" && b.firstPaidAt ? t("status.paidStay", { date: f.day(b.firstPaidAt) }) : t(`status.${b.status}`)}</span>
             </li>
