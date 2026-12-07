@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CELL, OFF } from "@/components/layout/BottomTabBar";
 import { useTabBarGeometry } from "@/lib/useTabBarGeometry";
@@ -20,13 +20,46 @@ export interface PageAction {
   onSelect?: () => void;
   /** A short note beside the label for a moment ("Saved ✓" beside "Done") */
   note?: string;
+  /** May shrink to its icon (the label then its tooltip) when the capsule would come closer than CAPSULE_GAP to the tab bar, or below
+   *  COMPACT_BELOW – the view switch "⇄" (CLAUDE.md "Besitzer-Ansicht"). */
+  collapsible?: boolean;
 }
+
+/** At least this far from the tab bar (CLAUDE.md "Besitzer-Ansicht"). */
+const CAPSULE_GAP = 24;
+/** Narrower windows: collapsible actions as icons from the start. */
+const COMPACT_BELOW = 1400;
 
 export function PageActionCapsule({ actions, label, path, edge = "page" }: { actions: readonly PageAction[]; /** For screen readers: the group's name */ label: string; /** Only on this page: Next keeps a left page mounted (hidden) – its portal would stay */ path: string; /** "window": right-aligned at the window's edge, as far from it as the dev button from the left (16px, left-4) – the profile. "page": the page grid's right edge. */ edge?: "page" | "window" }) {
   const pathname = usePathname();
   const geo = useTabBarGeometry();
   const [shown, setShown] = useState(false);
   const here = pathname === path;
+  // Too close to the tab bar: collapsible actions as their icons (measured: the full capsule – a hidden copy – against the tab bar's right edge).
+  const navRef = useRef<HTMLElement>(null);
+  const fullRef = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  const hasCollapsible = actions.some((a) => a.collapsible);
+  useEffect(() => {
+    if (!geo || !hasCollapsible) return;
+    const measure = () => {
+      const nav = navRef.current;
+      const full = fullRef.current;
+      if (!nav || !full) return;
+      const right = window.innerWidth - (parseFloat(getComputedStyle(nav).right) || 0);
+      const fullLeft = right - full.getBoundingClientRect().width;
+      setCompact(window.innerWidth < COMPACT_BELOW || fullLeft < geo.left + geo.width + CAPSULE_GAP);
+    };
+    const first = requestAnimationFrame(measure);
+    const observer = new ResizeObserver(measure);
+    if (fullRef.current) observer.observe(fullRef.current);
+    window.addEventListener("resize", measure);
+    return () => {
+      cancelAnimationFrame(first);
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [geo, hasCollapsible, here]);
   useEffect(() => {
     // Each time the page becomes the page: start position, then two frames later it glides out; away: back to the start.
     let inner = 0;
@@ -43,7 +76,20 @@ export function PageActionCapsule({ actions, label, path, edge = "page" }: { act
   // Exactly the tab bar's cells (CLAUDE.md "Profile luftiger"): the same words, grey → ink on hover, no hover capsule of its own.
   const item = cn(CELL, OFF);
   return createPortal(
+    <>
+    {/* The full capsule, hidden – only to measure how wide it would be with every label. */}
+    {hasCollapsible && (
+      <div ref={fullRef} aria-hidden className="pointer-events-none invisible fixed left-0 top-0 flex items-center gap-0.5 px-1.5">
+        {actions.map(({ label: name, icon: Icon }) => (
+          <span key={name} className={item}>
+            <Icon className="size-[18px]" />
+            <span className="bar-label">{name}</span>
+          </span>
+        ))}
+      </div>
+    )}
     <nav
+      ref={navRef}
       aria-label={label}
       data-site-header
       data-page-actions
@@ -59,8 +105,19 @@ export function PageActionCapsule({ actions, label, path, edge = "page" }: { act
         shown ? "translate-x-0 opacity-100" : "translate-x-3 opacity-0",
       )}
     >
-      {actions.map(({ label: name, icon: Icon, href, onSelect, note }) =>
-        href ? (
+      {actions.map(({ label: name, icon: Icon, href, onSelect, note, collapsible }) =>
+        // Collapsed: only the icon; its name is the aria-label – the one Tooltip shows it.
+        collapsible && compact && hasCollapsible ? (
+          href ? (
+            <Link key={name} href={href} aria-label={name} className={item}>
+              <Icon aria-hidden className="size-[18px]" strokeWidth={1.75} />
+            </Link>
+          ) : (
+            <button key={name} type="button" onClick={onSelect} aria-label={name} className={item}>
+              <Icon aria-hidden className="size-[18px]" strokeWidth={1.75} />
+            </button>
+          )
+        ) : href ? (
           <Link key={name} href={href} className={item}>
             <Icon aria-hidden className="size-[18px]" strokeWidth={1.75} />
             <span className="bar-label">{name}</span>
@@ -77,7 +134,8 @@ export function PageActionCapsule({ actions, label, path, edge = "page" }: { act
           </button>
         ),
       )}
-    </nav>,
+    </nav>
+    </>,
     document.body,
   );
 }

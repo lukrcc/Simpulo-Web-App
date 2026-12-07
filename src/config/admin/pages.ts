@@ -14,6 +14,8 @@ export const ADMIN_PAGE_STYLE = {
   launch: { color: "red", icon: "Rocket" },
   cockpit: { color: "gray", icon: "Gauge" },
   inbox: { color: "cyan", icon: "Inbox" },
+  // Anfragen shares Aufgaben's cyan – both are the team's inboxes (all thirteen colours are taken).
+  inquiries: { color: "cyan", icon: "MessagesSquare" },
   zeitplan: { color: "red", icon: "CalendarRange" },
   money: { color: "green", icon: "Wallet" },
   growth: { color: "blue", icon: "TrendingUp" },
@@ -34,6 +36,7 @@ export const ADMIN_PAGE_HREF: Readonly<Record<AdminPageKey, string>> = {
   launch: "/admin/launch",
   cockpit: "/admin",
   inbox: "/admin/aufgaben",
+  inquiries: "/admin/anfragen",
   zeitplan: "/admin/zeitplan",
   money: "/admin/money",
   growth: "/admin/growth",

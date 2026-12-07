@@ -49,6 +49,10 @@ export const FEE_MODEL = {
   hostCommissionPercent: 0,
   /** On a host fee (coaching, a program, guiding – the host's real income): Simpulo keeps this much */
   hostFeeCommissionPercent: 10,
+  /** Simpulo Places (CLAUDE.md "List your place"): owners pay nothing – the guests' service fee (serviceFeePercent) is the only fee, for every House type */
+  ownerFeePercent: 0,
+  /** "On Airbnb you'd get ~…": the share an owner roughly keeps there (an estimate for the comparison on /list-your-place, not a quote) */
+  airbnbOwnerShare: 0.845,
 } as const;
 
 /** What Simpulo takes from a host's payout: nothing on the rent, FEE_MODEL.hostFeeCommissionPercent of a host fee. */
@@ -278,6 +282,16 @@ export const UPCOMING_POLICY = {
   shown: 6,
 } as const;
 
+/** Crew-ready (CLAUDE.md "Crew-ready-Standard"): what a place needs so a crew lives well there. */
+export const CREW_READY = { minBedroomsWithDoor: 3, maxPeoplePerBathroom: 2, minWifiMbps: 50, minStayWeeks: 2 } as const;
+
+/** Owner view › Requests (CLAUDE.md "Besitzer-Ansicht"): an owner answers a crew's request for their place within this many hours. */
+export const PLACE_REQUEST_HOURS = 48;
+/** Under this many hours left the deadline shows in orange. */
+export const PLACE_REQUEST_URGENT_HOURS = 2;
+/** The owner's payout currency (mock: EUR for everyone; later the payout account's) – Owner view › Earnings shows every amount in it. */
+export const PAYOUT_CURRENCY = "EUR";
+
 export const DEADLINE_HOURS = {
   /** A request runs out (DEADLINES.request "expire") */
   request: DEADLINES.request.find((s) => s.id === "expire")!.afterHours,
@@ -293,6 +307,8 @@ export const DEADLINE_HOURS = {
   reportReview: REPORT_POLICY.reviewHours,
   /** Saved searches hear first */
   searchHeadStart: SEARCH_HEAD_START_HOURS,
+  /** An owner answers a crew's request for their place */
+  placeRequest: PLACE_REQUEST_HOURS,
 } as const;
 
 /**

@@ -76,20 +76,21 @@ const byKindThenAge = (a: AdminTask, b: AdminTask) => TASK_KINDS.indexOf(a.kind)
 /** Every open task, in order; done ones and the ones put off until after today left out. */
 export function adminTasks(inputs: AdminInputs, paymentIssues: readonly PaymentIssue[]): AdminTask[] {
   const state = inputs.admin.taskStates;
-  return buildTasks(inputs, paymentIssues, inputs.admin.tickets.filter(isOpenTicket)).filter((task) => !state[task.id]?.done && !(state[task.id]?.snoozedUntil && state[task.id]!.snoozedUntil! > inputs.today));
+  return buildTasks(inputs, paymentIssues, inputs.admin.tickets.filter((t) => !t.inquiry && isOpenTicket(t))).filter((task) => !state[task.id]?.done && !(state[task.id]?.snoozedUntil && state[task.id]!.snoozedUntil! > inputs.today));
 }
 
 /** Aufgaben › "Später": the open tasks put off until after today (not done) – their own collapsible section under the list. */
 export function snoozedAdminTasks(inputs: AdminInputs, paymentIssues: readonly PaymentIssue[]): AdminTask[] {
   const state = inputs.admin.taskStates;
-  return buildTasks(inputs, paymentIssues, inputs.admin.tickets.filter(isOpenTicket)).filter((task) => !state[task.id]?.done && Boolean(state[task.id]?.snoozedUntil && state[task.id]!.snoozedUntil! > inputs.today));
+  return buildTasks(inputs, paymentIssues, inputs.admin.tickets.filter((t) => !t.inquiry && isOpenTicket(t))).filter((task) => !state[task.id]?.done && Boolean(state[task.id]?.snoozedUntil && state[task.id]!.snoozedUntil! > inputs.today));
 }
 
 /** Posteingang › Erledigt: tasks marked done and the finished tickets (answered, closed, done – not merged duplicates), in the same order. */
 export function doneAdminTasks(inputs: AdminInputs, paymentIssues: readonly PaymentIssue[]): AdminTask[] {
   const state = inputs.admin.taskStates;
-  const finished = inputs.admin.tickets.filter((t) => !t.mergedInto && !isOpenTicket(t));
-  const marked = buildTasks(inputs, paymentIssues, inputs.admin.tickets.filter(isOpenTicket)).filter((task) => state[task.id]?.done);
+  // Requests through "Contact Simpulo" live in Admin › Anfragen, not here (CLAUDE.md "Admin-Postfach").
+  const finished = inputs.admin.tickets.filter((t) => !t.inquiry && !t.mergedInto && !isOpenTicket(t));
+  const marked = buildTasks(inputs, paymentIssues, inputs.admin.tickets.filter((t) => !t.inquiry && isOpenTicket(t))).filter((task) => state[task.id]?.done);
   const tickets = finished.map((ticket): AdminTask => ({ id: `ticket:${ticket.id}`, kind: ticket.category === "safety" ? "safety" : "support", createdAt: ticket.createdAt, ticket }));
   const decided = inputs.reports.filter((r) => r.decision).map((report): AdminTask => ({ id: `report:${report.id}`, kind: "report", createdAt: report.createdAt, report }));
   const appeals = inputs.notices.filter((n) => n.appeal?.decision).map((notice): AdminTask => ({ id: `appeal:${notice.id}`, kind: "appeal", createdAt: notice.appeal!.at, notice }));

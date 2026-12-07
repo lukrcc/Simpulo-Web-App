@@ -32,4 +32,4 @@ export const CRAWLERS: readonly Crawler[] = [
 ];
 
 /** Logged-in areas and flows – never crawled (their pages are noindex as well). */
-export const PRIVATE_PATHS = ["/dev", "/messages", "/notifications", "/your-houses", "/houses", "/h/", "/people", "/saved", "/profile", "/settings", "/create", "/welcome", "/admin", "/claim", "/checkout", "/invite", "/notices", "/places/", "/api/"];
+export const PRIVATE_PATHS = ["/dev", "/messages", "/notifications", "/your-houses", "/houses", "/h/", "/people", "/saved", "/profile", "/settings", "/create", "/welcome", "/admin", "/claim", "/checkout", "/invite", "/notices", "/places/", "/owner", "/api/"];

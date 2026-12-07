@@ -31,6 +31,8 @@ import { daysToLaunch, nextMilestone } from "@/lib/roadmap";
 import { LAUNCH, MARKETING_START } from "@/config/roadmap";
 import { getLiveVisitors, getPlatformPayouts } from "@/lib/data";
 import { useStore } from "@/lib/store";
+import { useNow } from "@/lib/useNow";
+import { inquiriesOf, openInquiryStats } from "@/lib/admin/inquiries";
 import { ProgressBar, StatusDot } from "./AdminCharts";
 import { AdminButton, AdminDialogFooter } from "./AdminButton";
 import { KeyNumbers } from "./AdminNumbers";
@@ -62,7 +64,8 @@ export function AdminCockpit() {
   const tm = useTranslations("admin.money");
   const tg = useTranslations("admin.growthArea");
   const inputs = useAdminInputs();
-  const { events } = useStore();
+  const { events, places: storePlaces } = useStore();
+  const nowMs = useNow();
   const tasks = useAdminTasks();
   const milestoneName = useMilestoneName();
   // Woche · Monat · Quartal · Jahr – the admin's one period (lib/admin/period.ts); every tile counts by it.
@@ -337,7 +340,12 @@ export function AdminCockpit() {
   // Treppe (Marketing): the same card as on Marketing, only until the launch phase has passed (CLAUDE.md "Marketing › Treppe").
   const stairs = useStairs();
   const beforeMachine = currentPhase(launchPhasesOf(inputs.admin), inputs.today).id !== "machine";
+  // Anfragen (CLAUDE.md "Admin-Postfach"): open requests and the oldest wait.
+  const inquiries = openInquiryStats(inquiriesOf(inputs.admin.tickets, storePlaces), nowMs ?? 0);
+  const waitLabel = (h: number | null) => (h === null || !nowMs ? "–" : h < 24 ? ts("waitHours", { count: Math.floor(h) }) : ts("waitDays", { count: Math.floor(h / 24) }));
   const pool = numberPool(tiles, {
+    openInquiries: { label: ts("openInquiries"), info: ts("inquiriesInfo"), value: num(inquiries.open) },
+    oldestWait: { label: ts("oldestWait"), value: waitLabel(inquiries.oldestHours) },
     ...(beforeMachine ? stairCardPool(stairs.current) : {}),
     sweetSpot: spot ? { label: ts("sweetSpot"), value: fmt.vibe(spot.topic) } : null,
     fullNow: { label: ts("fullNow"), value: num(fullNow) },

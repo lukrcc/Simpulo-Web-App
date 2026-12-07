@@ -2,7 +2,7 @@
 
 import { Bell, CircleCheck } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, Suspense, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 
 type ToastTone = "done" | "notify";
@@ -52,13 +52,28 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => () => clearTimeout(timer.current), []);
-  // A toast bound to a page (onlyOn) is never shown anywhere else (CLAUDE.md "Draft restored nur im Open-a-House-Flow").
-  const pathname = usePathname();
-  const shown = toast && (!toast.onlyOn || pathname.startsWith(toast.onlyOn)) ? toast : null;
+  const dismiss = useCallback(() => {
+    clearTimeout(timer.current);
+    setToast(null);
+  }, []);
 
   return (
     <ToastContext.Provider value={showToast}>
       {children}
+      {/* usePathname suspends on dynamic routes during the prerender ("Blocking Route") – the toast reads it in its own boundary; the
+          fallback is nothing (no toast before the page is there). */}
+      <Suspense fallback={null}>
+        <ToastView toast={toast} onDismiss={dismiss} />
+      </Suspense>
+    </ToastContext.Provider>
+  );
+}
+
+/** The toast itself. A toast bound to a page (onlyOn) is never shown anywhere else (CLAUDE.md "Draft restored nur im Open-a-House-Flow"). */
+function ToastView({ toast, onDismiss }: { toast: ToastState | null; onDismiss: () => void }) {
+  const pathname = usePathname();
+  const shown = toast && (!toast.onlyOn || pathname.startsWith(toast.onlyOn)) ? toast : null;
+  return (
       <div
         aria-live="polite"
         className={
@@ -83,8 +98,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   onClick={() => {
-                    clearTimeout(timer.current);
-                    setToast(null);
+                    onDismiss();
                     shown.action?.onClick();
                   }}
                   className="pointer-events-auto -my-1 -mr-1 rounded-full px-2 py-1 font-semibold text-ink transition-colors duration-150 hover:bg-ink/6 focus-visible:outline-2 focus-visible:outline-(--focus-ring)"
@@ -96,7 +110,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           </GlassPanel>
         )}
       </div>
-    </ToastContext.Provider>
   );
 }
 

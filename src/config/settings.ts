@@ -1,7 +1,7 @@
 // Settings' list (CLAUDE.md "Settings wie iOS-Einstellungen"): groups and rows as data – a new entry is one line here, no UI change.
 // Group 1 (the account card) and the last group (Log out) are fixed in the view; these are the rows between. Words in en.ts `settings.ui.*`.
 
-export type SettingsIcon = "bell" | "shield" | "languages" | "card" | "settings" | "help" | "admin" | "info" | "badge";
+export type SettingsIcon = "bell" | "shield" | "languages" | "card" | "settings" | "help" | "admin" | "info" | "badge" | "place";
 
 export interface SettingsEntry {
   id: string;
@@ -24,6 +24,8 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   // "Verified" in two steps (CLAUDE.md "Verifizierung in zwei Stufen"): the level, the date, the bank account.
   { id: "verification", title: "nav.verification", icon: "badge", href: "/settings/verification", group: 3 },
   { id: "general", title: "nav.general", icon: "settings", href: "/settings/general", group: 3 },
+  // Simpulo Places (CLAUDE.md "Simpulo Places"): owners list a place – booked only as a House.
+  { id: "listPlace", title: "nav.listPlace", icon: "place", href: "/list-your-place", group: 3 },
   { id: "help", title: "nav.help", icon: "help", href: "/help", group: 4 },
   // About (CLAUDE.md "Öffentliche House-Seite im Karten-Stil" › Footer): signed in there's no footer – help and the legal pages live here.
   { id: "about", title: "nav.about", icon: "info", href: "/settings/about", group: 4 },

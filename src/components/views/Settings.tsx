@@ -3,7 +3,7 @@
 import { hidesPhotoUntilAccepted, hostPageInSearch, hostsPublicly, profileHref } from "@/lib/privacy";
 import { copyText } from "@/lib/clipboard";
 import { useMyApplication } from "@/components/platform/HostApply";
-import { BadgeCheck, Bell, Check, HelpCircle, Info, Languages, LayoutDashboard, CreditCard, Lock, Search, Settings2, ShieldCheck, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Bell, HousePlus, Check, HelpCircle, Info, LifeBuoy, Languages, LayoutDashboard, CreditCard, Lock, Search, Settings2, ShieldCheck, type LucideIcon } from "lucide-react";
 import { BackText } from "@/components/ui/BackButton";
 import { useFormatter, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -32,6 +32,10 @@ import { setInstallHintsOff, useInstallHintsOff, useIsStandalone } from "@/lib/i
 import { useIsAdmin } from "@/lib/admin/access";
 import { SHOW_LANGUAGE_SETTING } from "@/i18n/config";
 import { openGetHelp, openShareIdea } from "@/lib/support/feedback";
+import { openContactSimpulo } from "@/lib/contactSimpulo";
+import { ownerPartsAny } from "@/lib/ownerParts";
+import { placesOf } from "@/lib/ownPlaces";
+import { useViewMode } from "@/lib/viewMode";
 import { VerificationArea } from "@/components/settings/VerificationArea";
 import { openToNewCrews } from "@/lib/suggestions";
 import { findUser, getCurrentUser, settingsOf, useStore } from "@/lib/store";
@@ -49,6 +53,7 @@ const ENTRY_ICONS: Record<SettingsIcon, LucideIcon> = {
   admin: LayoutDashboard,
   info: Info,
   badge: BadgeCheck,
+  place: HousePlus,
 };
 
 /** /settings (the list) and /settings/<area>[/<page>] (`path`, checked by the route). */
@@ -139,6 +144,10 @@ function SettingsHome({ me, isAdmin }: { me: User; isAdmin: boolean }) {
   const router = useRouter();
   const showToast = useToast();
   const [confirming, setConfirming] = useState(false);
+  // "Contact Simpulo" for everyone (CLAUDE.md "Admin-Postfach"): the role from the view – owner (only behind its switch), host, else crew.
+  const viewMode = useViewMode();
+  const ownPlaces = placesOf(store, me.id);
+  const contactRole = viewMode === "owner" && ownerPartsAny(ownPlaces) ? "owner" : store.stays.some((s) => s.hostId === me.id && !s.isExample) ? "host" : "crew";
   const groups = ([2, 3, 4, 5] as const)
     .map((g) => SETTINGS_ENTRIES.filter((e) => e.group === g && (!e.adminOnly || isAdmin)))
     .filter((rows) => rows.length > 0);
@@ -177,6 +186,18 @@ function SettingsHome({ me, isAdmin }: { me: User; isAdmin: boolean }) {
             })}
           </SettingsGroup>
         ))}
+        <SettingsGroup>
+          <SettingsRow
+            icon={
+              <IconTile>
+                <LifeBuoy aria-hidden strokeWidth={1.75} />
+              </IconTile>
+            }
+            title={tu("contactSimpulo")}
+            chevron
+            onClick={() => openContactSimpulo({ role: contactRole })}
+          />
+        </SettingsGroup>
         {/* Log out: its own group, centred, the system's red, no symbol, no chevron – it asks first. */}
         <SettingsGroup>
           <button type="button" onClick={() => setConfirming(true)} className="flex min-h-13 w-full items-center justify-center px-4 text-body text-(--settings-danger) transition-colors duration-150 hover:bg-ink/4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--focus-ring)">

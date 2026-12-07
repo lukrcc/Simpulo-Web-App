@@ -2,6 +2,7 @@
 // Admin › Marketing › Suche (all, with the reason). The same thresholds as the pages' own noindex: cities, themes and answers from
 // MIN_INDEXABLE_HOUSES / ANSWER_MIN_HOUSES open Houses, collections from MIN_COLLECTION_SIZE, host pages only with "Show my host page in
 // search engines", guest profiles never. Pure.
+import { FOOTER_PLACE_PAGES } from "@/config/footer";
 import { ANSWER_MIN_HOUSES, STATIC_ANSWERS, VILLA_COST_PREFIX } from "@/config/answers";
 import { GUIDES } from "@/config/seo";
 import { COLLECTIONS, MIN_COLLECTION_SIZE } from "@/lib/collections";
@@ -27,7 +28,7 @@ export interface PublicPage {
 }
 
 /** Static public pages (indexable). /explore is canonicalised to the home page. */
-export const STATIC_PAGES = ["/", "/help", "/host", "/about", "/guides", "/answers", "/places", "/themes", "/apply", "/safety", "/cancellation", "/contact", "/impressum", "/privacy", "/terms", "/cookies", "/community-guidelines"];
+export const STATIC_PAGES = ["/", "/help", "/host", "/about", "/guides", "/answers", "/places", "/themes", "/apply", "/safety", "/cancellation", "/contact", "/impressum", "/privacy", "/terms", "/cookies", "/community-guidelines", "/list-your-place", "/how-it-works", ...FOOTER_PLACE_PAGES.map((p) => `/${p.slug}`)];
 
 export function publicPagesOf(stays: readonly Stay[], users: readonly User[]): PublicPage[] {
   const pub = stays.filter(isPublicStay);

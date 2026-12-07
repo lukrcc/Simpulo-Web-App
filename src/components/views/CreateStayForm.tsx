@@ -1,6 +1,7 @@
 "use client";
 
 
+import { SimpuloPlacesStep } from "@/components/create/SimpuloPlacesStep";
 import { confirmContact, patchOnboarding } from "@/lib/admin/store";
 import { cleanSpace } from "@/config/space";
 import { useDepthChoice } from "@/config/platform";
@@ -30,7 +31,6 @@ import {
   PlaceSaveStep,
   PeopleStep,
   PriceStep,
-  KindStep,
   DepthStep,
   ProfileNote,
   ReadySummary,
@@ -659,7 +659,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       {step === "houseType" && <HouseTypeStep {...stepProps} />}
       {step === "when" && <WhereStep {...stepProps} today={today} editing={false} rentalNote={rentalNote} part="when" />}
       {step === "price" && <PriceStep {...stepProps} currency={previewStay.currency} rentNote={rentNote} previewStay={previewStay} hostFees={hostPremium} />}
-      {step === "kind" && <KindStep {...stepProps} />}
+      {step === "kind" && <SimpuloPlacesStep {...stepProps} />}
       {step === "depth" && depthOn && <DepthStep {...stepProps} locked={depthIsLocked} />}
       {step === EXTRAS_STEP && <ExtrasStep {...stepProps} />}
       {step === "space" && <SpaceStep {...stepProps} />}

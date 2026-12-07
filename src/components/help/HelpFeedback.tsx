@@ -162,7 +162,7 @@ function Sent({ text, signedIn, onClose }: { text: string; signedIn: boolean; on
 }
 
 /** The optional screenshot – name and size only so far (no upload yet). */
-function ScreenshotField({ file, onChange }: { file: { name: string; size: number } | null; onChange: (file: { name: string; size: number } | null) => void }) {
+export function ScreenshotField({ file, onChange }: { file: { name: string; size: number } | null; onChange: (file: { name: string; size: number } | null) => void }) {
   const t = useTranslations("help.feedback");
   const fileId = useId();
   const fileRef = useRef<HTMLInputElement>(null);

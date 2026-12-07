@@ -38,6 +38,7 @@ export const STORAGE: readonly StorageEntry[] = [
   { name: "simpulo:idea-votes", kind: "localStorage", purpose: "Ideen-Liste: schon abgestimmt (Funktion aus)", necessary: true, scope: "product" },
   { name: "simpulo:admin:period", kind: "localStorage", purpose: "Admin: zuletzt gewählter Zeitraum", necessary: true, scope: "product" },
   { name: "simpulo:mock-user", kind: "localStorage", purpose: "Mock-Login", necessary: true, scope: "mock" },
+  { name: "simpulo:view-mode:{userId}", kind: "localStorage", purpose: "Zuletzt genutzte Ansicht je Konto: Besitzer oder Reise (Mock; später am Konto)", necessary: true, scope: "mock" },
   { name: "simpulo:mock:outbox:v1", kind: "localStorage", purpose: "Mock-Postausgang: alle „gesendeten“ E-Mails (Dev-Menü, Admin › Marketing › E-Mail)", necessary: true, scope: "mock" },
   { name: "simpulo:mock:requestStarted", kind: "localStorage", purpose: "Mock: eine begonnene, nicht gesendete Anfrage (Mail „Anfrage nicht abgeschlossen“; später das Backend)", necessary: true, scope: "mock" },
   { name: "simpulo:mock:{version}:{phase}", kind: "localStorage", purpose: "Mock-Daten über Reloads", necessary: true, scope: "mock" },

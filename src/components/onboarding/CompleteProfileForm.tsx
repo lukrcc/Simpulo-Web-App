@@ -28,10 +28,14 @@ interface FormState {
   adult: boolean;
 }
 
-function validate(form: FormState): Errors {
+function validate(form: FormState, minimal = false): Errors {
   const errors: Errors = {};
   if (!form.photos[0]) errors.photo = true;
   if (!form.name.trim()) errors.name = true;
+  if (minimal) {
+    if (!form.adult) errors.adult = true;
+    return errors;
+  }
   const age = Number(form.age);
   if (!(Number.isInteger(age) && age >= 18 && age <= 99)) errors.age = true;
   if (!form.country.trim()) errors.country = true;
@@ -46,13 +50,15 @@ interface CompleteProfileFormProps {
   onDone: (userId: string) => void;
   /** Own "Complete your profile" heading – off when the surrounding sheet/page already shows it. */
   heading?: boolean;
+  /** Owners through /list-your-place: only photo + name required (age, country, languages later in Edit profile); the 18+ tick stays. */
+  minimal?: boolean;
 }
 
 /**
  * First-login step: face photo, first name, age, country (required) and languages (optional). Prefilled with
  * what the account already has; "Continue" saves to the current user and hands back.
  */
-export function CompleteProfileForm({ user, onDone, heading = false }: CompleteProfileFormProps) {
+export function CompleteProfileForm({ user, onDone, heading = false, minimal = false }: CompleteProfileFormProps) {
   const t = useTranslations("onboarding");
   const store = useStore();
   const versions = useConsentVersions();
@@ -77,16 +83,14 @@ export function CompleteProfileForm({ user, onDone, heading = false }: CompleteP
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const problems = validate(form);
+    const problems = validate(form, minimal);
     if (Object.values(problems).some(Boolean)) return setErrors(problems);
     // Keep any further photos the account already had; only the face slot is edited here.
     const photos = [form.photos[0], ...user.photos.slice(1)];
     store.updateCurrentUser({
       photos,
       name: form.name.trim(),
-      age: Number(form.age),
-      country: form.country.trim(),
-      languages: form.languages,
+      ...(!minimal && { age: Number(form.age), country: form.country.trim(), languages: form.languages }),
     });
     // Signing up: the Terms in their current version and "18 or older", with the time (config/consent.ts).
     const kinds = [...(consentState(user, "terms", versions) === "ok" ? [] : (["terms"] as const)), ...(consentState(user, "age", versions) === "ok" ? [] : (["age"] as const))];
@@ -115,7 +119,7 @@ export function CompleteProfileForm({ user, onDone, heading = false }: CompleteP
         </div>
       </FormField>
 
-      <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
+      <div className={minimal ? "" : "grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3"}>
         <FormField label={t("name")} error={errors.name && t("errors.name")}>
           <input
             className={formInput}
@@ -125,7 +129,7 @@ export function CompleteProfileForm({ user, onDone, heading = false }: CompleteP
             aria-invalid={errors.name}
           />
         </FormField>
-        <FormField label={t("age")} error={errors.age && t("errors.age")}>
+        {!minimal && <FormField label={t("age")} error={errors.age && t("errors.age")}>
           {/* Typed, no spinner: digits only, 18–99 checked on submit. */}
           <input
             className={formInput}
@@ -137,9 +141,10 @@ export function CompleteProfileForm({ user, onDone, heading = false }: CompleteP
             onChange={(e) => update("age", e.target.value.replace(/\D/g, ""), "age")}
             aria-invalid={errors.age}
           />
-        </FormField>
+        </FormField>}
       </div>
 
+      {!minimal && <>
       <FormField label={t("country")} error={errors.country && t("errors.country")} group>
         {/* Suggestions while typing; anything else typed is kept. */}
         <Combobox
@@ -156,6 +161,7 @@ export function CompleteProfileForm({ user, onDone, heading = false }: CompleteP
       <FormField label={t("languages")} optional group>
         <LanguageInput languages={form.languages} onChange={(languages) => update("languages", languages)} />
       </FormField>
+      </>}
 
       <div>
         <label className="flex min-h-11 cursor-pointer items-center gap-3">

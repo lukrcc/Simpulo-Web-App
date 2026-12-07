@@ -1,5 +1,6 @@
 "use client";
 
+import { messagesBase, useMessagesScope } from "@/lib/messagesScope";
 import { useReloadOnReturn } from "@/lib/useReloadOnReturn";
 import { ChevronRight, LifeBuoy, MessageCircle, PanelLeft, Search } from "lucide-react";
 import Link from "next/link";
@@ -87,10 +88,19 @@ function InboxContent({ selected }: { selected?: string }) {
   const [now] = useState(() => Date.now());
   const today = new Date(now).toISOString().slice(0, 10);
 
-  // Simpulo's own "updates" chat isn't listed: what it says is under Your houses › Activity.
-  const mine = store.threads.filter((t) => me !== null && t.type !== "updates" && t.participantIds.includes(me));
+  // Simpulo's own "updates" chat isn't listed: what it says is under Your houses › Activity. The Owner view lists only the owner chats, the
+  // travel view never them (CLAUDE.md "Owner view – Messages").
+  const scope = useMessagesScope();
+  const mine = store.threads.filter((t) => me !== null && t.type !== "updates" && t.participantIds.includes(me) && (scope === "owner") === (t.type === "owner"));
 
   const rows: ThreadRow[] = mine.flatMap((thread): ThreadRow[] => {
+    // An owner chat: the House's name, the place under it, the place's photo.
+    if (thread.type === "owner") {
+      const request = store.placeRequests.find((r) => r.id === thread.placeRequestId);
+      const place = store.places.find((p) => p.id === thread.placeId);
+      if (!request || !place) return [];
+      return [{ thread, title: request.houseTitle, subtitle: place.name, cover: place.photos[0], past: request.to < today }];
+    }
     const stay = store.stays.find((s) => s.id === thread.houseId);
     // A direct chat between two people, about no House (CLAUDE.md "Direktnachrichten"): the person, "Lived with" or "Friend" under the name.
     if (!stay) {
@@ -134,8 +144,9 @@ function InboxContent({ selected }: { selected?: string }) {
   const past = inTab.filter((r) => r.past).toSorted(newestFirst);
   const ordered = [...current, ...past];
 
-  // ?id= wins (deep links, refresh); otherwise the tab's first row.
-  const activeId = rows.some((r) => r.thread.id === selectedId) ? selectedId : (ordered[0]?.thread.id ?? null);
+  // ?id= wins (deep links, refresh) – also a chat not in this list (a crew opening the owner chat from its House's info); otherwise the first row.
+  const opens = (id: string | null) => Boolean(id) && (rows.some((r) => r.thread.id === id) || store.threads.some((t) => t.id === id && me !== null && t.participantIds.includes(me)));
+  const activeId = opens(selectedId) ? selectedId : (ordered[0]?.thread.id ?? null);
 
   const list = (items: ThreadRow[]) => (
     <ul className="flex flex-col">
@@ -156,9 +167,11 @@ function InboxContent({ selected }: { selected?: string }) {
         title={t("emptyTitle")}
         description={t("emptyDescription")}
         action={
-          <Button href="/" variant="secondary">
-            {t("explore")}
-          </Button>
+          scope === "owner" ? undefined : (
+            <Button href="/" variant="secondary">
+              {t("explore")}
+            </Button>
+          )
         }
       />
     ) : (
@@ -181,7 +194,7 @@ function InboxContent({ selected }: { selected?: string }) {
   // From 744px (CLAUDE.md "Messages als Seitenleiste + Chat"): left the sidebar (340px – the search on top, the list under it, scrolling on
   // its own), right the chat. With no chat chosen, the one with the newest activity opens. The header bar is the same as on every page.
   const newest = rows.filter((r) => !r.past).toSorted(newestFirst)[0] ?? ordered[0];
-  const deskActive = rows.some((r) => r.thread.id === selectedId) ? selectedId : (newest?.thread.id ?? null);
+  const deskActive = opens(selectedId) ? selectedId : (newest?.thread.id ?? null);
   // The open chat's colour tints the chat area.
   const [chatColor] = useChatColor(me, deskActive);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -332,12 +345,13 @@ function RowPicture({ row, size = 48 }: { row: ThreadRow; /** 48px in the lists,
 
 function ThreadRowLink({ row, active }: { row: ThreadRow; active: boolean }) {
   const t = useTranslations("messages.inbox");
+  const base = messagesBase(useMessagesScope());
   const { thread, title } = row;
   const { preview, time, unread, unreadCount } = useRowInfo(thread);
 
   return (
     <Link
-      href={`/messages/${thread.id}`}
+      href={`${base}/${thread.id}`}
       scroll={false}
       aria-current={active ? "page" : undefined}
       // Rows inset with radius 16; the chosen one the chat card's surface (light white, dark raised), hover half of it (globals.css

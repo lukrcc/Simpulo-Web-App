@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { inviteHref } from "@/components/create/model";
+import { useRequireAuth } from "@/components/auth/AuthProvider";
 import { Anchored } from "@/components/ui/Anchored";
 import { Img } from "@/components/ui/Img";
 import { useToast } from "@/components/ui/Toast";
@@ -36,8 +37,12 @@ export function usePlanTogether(user: User | null, today: string | null, anchor:
   const router = useRouter();
   const houses = useInvitableHouses(user, today);
   const [open, setOpen] = useState(false);
+  const { currentUserId } = useStore();
+  const requireAuth = useRequireAuth();
   const start = () => {
     if (!user) return;
+    // Logged out: the sign-in panel first, then Open a House with the person (CLAUDE.md "Nicht eingeloggte Besucher").
+    if (!currentUserId) return requireAuth(() => router.push(withEntry(inviteHref(user.id), "planWith")), { reason: "open" });
     if (houses.length === 0) return router.push(withEntry(inviteHref(user.id), "planWith"));
     setOpen((o) => !o);
   };

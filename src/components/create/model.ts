@@ -201,6 +201,8 @@ export interface FormState {
   source: "" | "own" | "new";
   /** The saved place this House is a window of ("" = none) – Stay.placeId */
   placeId: string;
+  /** A Simpulo place picked in "Where will you live?" ("" = none) – Stay.simpuloPlaceId (CLAUDE.md "Open a House – Place aus Simpulo Places") */
+  simpuloPlaceId: string;
   /** "I have a place" + "I live here": save it to Your places on publish (with the rental period, the rent and the statement below) */
   savePlace: boolean;
   /** "I'm allowed to host guests here (sublet or guests allowed by my landlord and local rules)" – required to save a place */
@@ -292,6 +294,7 @@ export const initialForm: FormState = {
   againFrom: "",
   source: "",
   placeId: "",
+  simpuloPlaceId: "",
   savePlace: false,
   allowedToHost: false,
   space: {},
@@ -381,6 +384,7 @@ export function formFromStay(stay: Stay): FormState {
     hostNote: stay.hostNote ?? "",
     crewGroupUrl: stay.crewGroupUrl ?? "",
     placeId: stay.placeId ?? "",
+    simpuloPlaceId: stay.simpuloPlaceId ?? "",
     source: stay.placeId ? "own" : "",
   };
 }
@@ -684,6 +688,8 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
     hostFeePerPerson: hostFeeOf(form),
     // "Host from your place": the window's place (a place saved on publish gets its id there, CreateStayForm).
     placeId: form.placeId || editing?.placeId || undefined,
+    // A Simpulo place (Simpulo Places): booked through Simpulo – no outside platform; its owner hosts when they live there (the store).
+    simpuloPlaceId: form.simpuloPlaceId || editing?.simpuloPlaceId || undefined,
     interests: editing?.interests ?? [],
     houseRules: form.rulesText.split("\n").map((rule) => rule.trim()).filter(Boolean),
   };

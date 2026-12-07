@@ -42,12 +42,13 @@ export function useSupportThread(): { thread: Thread | null; latestTicketId: str
   const { tickets } = useAdminData();
   const { currentUserId } = useStore();
   const t = useTranslations("help.conversation");
+  const tc = useTranslations("contact");
   return useMemo(() => {
     if (!currentUserId) return { thread: null, latestTicketId: null };
     const mine = supportTicketsOf(tickets, currentUserId);
     return {
-      thread: supportThreadOf(tickets, currentUserId, (ticket) => t(`about.${ticket.category}`)),
+      thread: supportThreadOf(tickets, currentUserId, (ticket) => (ticket.inquiry ? tc(`topics.${ticket.inquiry.role}.${ticket.inquiry.topic}` as "topics.crew.booking") : t(`about.${ticket.category}`))),
       latestTicketId: mine.at(-1)?.id ?? null,
     };
-  }, [tickets, currentUserId, t]);
+  }, [tickets, currentUserId, t, tc]);
 }

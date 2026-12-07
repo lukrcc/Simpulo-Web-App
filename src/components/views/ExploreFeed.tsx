@@ -57,6 +57,7 @@ import { onePerHost, useHeroStays } from "@/lib/heroRotation";
 import { usePreferredCurrency } from "@/lib/usePreferredCurrency";
 import { SPOTLIGHT_VISIBLE, withoutSpotlightUpFront } from "@/lib/exploreLayout";
 import { placeById } from "@/lib/data/places";
+import { stayInPlace } from "@/lib/savedSearches";
 import { MD_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { VIBES } from "@/lib/catalog";
 import { hasHeadStart, isListedStay, isPreLaunch } from "@/lib/launch";
@@ -75,12 +76,17 @@ const stayKey = (stay: Stay) => stay.id;
 const BUDGET_ROUND = 50;
 
 /** What a page's feed is limited to: a collection, a city or a vibe (their own pages). None = Explore itself. */
-export type FeedScope = { collection: Collection["id"] } | { citySlug: string } | { vibe: Vibe };
+/** `placeId` + `title`: a place page from the footer (/[place], CLAUDE.md "Footer unter Explore") – Explore filtered to the place, its own heading. */
+export type FeedScope = { collection: Collection["id"] } | { citySlug: string } | { vibe: Vibe } | { placeId: string; title: string };
 
 function inScope(stay: Stay, scope: FeedScope | undefined): boolean {
   if (!scope) return true;
   if ("collection" in scope) return COLLECTIONS.find((c) => c.id === scope.collection)?.filter(stay) ?? false;
   if ("citySlug" in scope) return citySlugOf(stay) === scope.citySlug;
+  if ("placeId" in scope) {
+    const place = placeById(scope.placeId);
+    return place ? stayInPlace(stay, place) : false;
+  }
   return stay.vibe === scope.vibe;
 }
 
@@ -335,7 +341,7 @@ export function ExploreFeed({ scope, headless = false }: ExploreFeedProps = {}) 
   const countriesLabel = tc("countries", { count: countryCount });
   const bothCounts = t("summary", { houses: resultLabel, countries: countriesLabel });
   const selectionTitle = activeChips.length === 1 ? activeChips[0].label : resultLabel;
-  const headTitle = searchView ? selectionTitle : collection ? tCollections(`${collection.id}.title`) : t("title");
+  const headTitle = searchView ? selectionTitle : collection ? tCollections(`${collection.id}.title`) : scope && "title" in scope ? scope.title : t("title");
   const headSummary =
     searchView || scoped
       ? searchView && selectionTitle === resultLabel

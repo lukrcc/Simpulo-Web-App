@@ -16,10 +16,12 @@ interface RequireLoginProps {
   /** Extra content under the prompt, e.g. the "More" links on /profile */
   after?: ReactNode;
   children: ReactNode;
+  /** Why the sign-in opens (its words; "listPlace" asks only photo + name) */
+  reason?: import("@/config/auth-copy").AuthReason;
 }
 
 /** Logged-in pages: when logged out, show a log-in prompt in place – no redirect. */
-export function RequireLogin({ title, description, after, children }: RequireLoginProps) {
+export function RequireLogin({ title, description, after, children, reason }: RequireLoginProps) {
   const t = useTranslations("auth");
   const { currentUserId } = useStore();
   const requireAuth = useRequireAuth();
@@ -34,7 +36,7 @@ export function RequireLogin({ title, description, after, children }: RequireLog
         title={title}
         description={description}
         action={
-          <Button variant="primary" onClick={() => requireAuth(() => router.refresh())}>
+          <Button variant="primary" onClick={() => requireAuth(() => router.refresh(), reason ? { reason } : undefined)}>
             {t("logIn")}
           </Button>
         }

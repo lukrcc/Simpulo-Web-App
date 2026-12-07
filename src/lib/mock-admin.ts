@@ -387,7 +387,48 @@ function tickets(): SupportTicket[] {
     };
   });
   // The second "private room only" and "dark mode" were merged into the first ones.
-  return list.map((t) => (t.id === "t-14" ? { ...t, status: "closed", mergedInto: "t-3" } : t.id === "t-27" ? { ...t, status: "closed", mergedInto: "t-8" } : t));
+  const merged = list.map((t): SupportTicket => (t.id === "t-14" ? { ...t, status: "closed", mergedInto: "t-3" } : t.id === "t-27" ? { ...t, status: "closed", mergedInto: "t-8" } : t));
+  return [...mockInquiries(), ...merged];
+}
+
+/** ⚠ MOCK (CLAUDE.md "Admin-Postfach"): requests through "Contact Simpulo" from crews, hosts and owners – open, read, answered, done. */
+function mockInquiries(): SupportTicket[] {
+  const at = (s: string) => new Date(s).toISOString();
+  const base = (id: string, userId: string, createdAt: string, message: string, inquiry: SupportTicket["inquiry"], extra: Partial<SupportTicket> = {}): SupportTicket => ({
+    id,
+    userId,
+    email: `${userId}@example.com`,
+    category: "question",
+    message,
+    context: { page: inquiry?.placeId ? `/places/${inquiry.placeId}` : inquiry?.stayId ? `/houses/${inquiry.stayId}` : "/settings", houseId: inquiry?.stayId, device: "iPhone · Safari", screenWidth: 390, phase: "beta" },
+    attachments: [],
+    status: "new",
+    priority: "normal",
+    tags: [],
+    votes: 1,
+    adminNotes: "",
+    replies: [],
+    createdAt,
+    inquiry,
+    ...extra,
+  });
+  return [
+    base("iq-1", "u1", at("2026-12-05T08:10:00Z"), "Can a crew book my villa for three weeks instead of a month? My minimum is three weeks but the calendar shows four.", { role: "owner", topic: "calendar", placeId: "pl-u1-canggu", notes: [] }),
+    base("iq-2", "u4", at("2026-12-06T19:40:00Z"), "My deposit shows as paid but the House chat still says I owe it. Did it go through?", { role: "crew", topic: "payment", stayId: "s1", notes: [] }),
+    base("iq-3", "u3", at("2026-12-07T06:20:00Z"), "Two people asked to join on the same day – can I accept both even though one spot is left?", { role: "host", topic: "crew", stayId: "s24", notes: [] }),
+    base("iq-4", "u6", at("2026-12-04T12:00:00Z"), "When does my payout for October arrive? The page says pending.", { role: "host", topic: "payout", stayId: "s6", readAt: at("2026-12-04T15:00:00Z"), notes: [{ text: "Stripe-Konto noch in Prüfung – morgen nachsehen.", at: at("2026-12-04T15:05:00Z"), by: "u1" }] }, {
+      status: "answered",
+      replies: [{ id: "iq-4-r1", from: "admin", by: "u1", text: "Hi! Your payout account is still being checked – once it's ready, the payout goes out the next day. We'll write here.", createdAt: at("2026-12-04T15:10:00Z") }],
+    }),
+    base("iq-5", "p4", at("2026-12-02T09:30:00Z"), "I'd like to add a second villa next door. Should I list it separately?", { role: "owner", topic: "listing", placeId: "pl-bali-canggu", readAt: at("2026-12-02T11:00:00Z"), doneAt: at("2026-12-03T10:00:00Z"), notes: [] }, {
+      status: "closed",
+      replies: [
+        { id: "iq-5-r1", from: "admin", by: "u1", text: "Yes please – one listing per place, so crews see the right rooms and dates.", createdAt: at("2026-12-02T11:05:00Z") },
+        { id: "iq-5-r2", from: "user", text: "Perfect, thanks!", createdAt: at("2026-12-02T12:00:00Z") },
+      ],
+    }),
+    base("iq-6", "u9", at("2026-12-06T10:15:00Z"), "Is the address shared before we pay? Someone in the crew is asking.", { role: "crew", topic: "house", stayId: "s5", readAt: at("2026-12-06T11:00:00Z"), notes: [] }, { status: "open" }),
+  ];
 }
 
 /** Private withdrawals from the company account (Admin › Money), EUR. */

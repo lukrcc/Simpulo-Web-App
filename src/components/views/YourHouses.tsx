@@ -21,7 +21,6 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { checkoutHref, checkoutQuote, startCheckDate } from "@/lib/checkout";
 import { Fragment, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { usePlaceCards } from "@/components/places/YourPlaces";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { clearDraft, readDraft, toInput } from "@/components/create/model";
 import { CardStatusAction, CardStatusChip, HouseCard, PHOTO_BADGE } from "@/components/HouseCard";
@@ -190,7 +189,6 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
   // How many cards a row shows at once: the grid's real column count (4 at 1440px) – "See all" only with more.
   const [columnProbe, setColumnProbe] = useState<HTMLDivElement | null>(null);
   const cols = useGridColumns(columnProbe) || 4;
-  const placeCards = usePlaceCards(today);
   const probe = <div ref={setColumnProbe} aria-hidden className={cn(EXPLORE_GRID, "h-0")} />;
   // Saved: the Houses you hearted, as the same compact tile as your own (CLAUDE.md "Ein Seiten-Gerüst") – no large Explore cards; "See all" → /saved.
   const savedCards = (store.users.find((u) => u.id === me)?.savedStayIds ?? [])
@@ -395,7 +393,7 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
         : row === "hosting"
           ? { href: lastHosted ? withEntry(`${againHref(lastHosted.id)}&${WITH_PARAM}=`, "hostAnother") : withEntry("/create", "firstHouse"), icon: HousePlus }
           : row === "places"
-            ? { href: withEntry("/create?own=1", "addPlace"), icon: MapPinPlus }
+            ? { href: "/list-your-place", icon: MapPinPlus }
             : row === "livedIn"
               ? livedIn[0]
                 ? { href: withEntry(againHref(livedIn[0].id), "doItAgain"), icon: Repeat }
@@ -411,7 +409,7 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
     // The hero card's House ("Happening now" / "In {n} days") isn't shown in Going a second time.
     ...withContent("hosting", groupCards("hosting")),
     ...withContent("going", [...groupCards("going"), ...groupCards("waiting")].filter((c) => c.key !== upNext?.id)),
-    ...withContent("places", placeCards),
+    // Your places live in the Owner view now (CLAUDE.md "Besitzer-Ansicht"); Hosted Houses stay in Hosting.
     ...withContent("livedIn", rows.find((row) => row.key === "livedIn")!.cards),
     ...withContent("saved", savedCards),
   ];
@@ -421,7 +419,7 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
       cards: [
         { key: "find", node: <NextStepCard row="getStarted" href="/explore" icon={Compass} title={tDash("getStarted.find.title")} line={tDash("getStarted.find.line")} onClick={() => track("next_step_click", { row: "getStarted" })} /> },
         { key: "open", node: <NextStepCard row="getStarted" href={withEntry("/create", "firstHouse")} icon={HousePlus} title={tDash("getStarted.open.title")} line={tDash("getStarted.open.line")} /> },
-        { key: "place", node: <NextStepCard row="getStarted" href={withEntry("/create?own=1", "addPlace")} icon={MapPinPlus} title={tDash("getStarted.place.title")} line={tDash("getStarted.place.line")} /> },
+        { key: "place", node: <NextStepCard row="getStarted" href={"/list-your-place"} icon={MapPinPlus} title={tDash("getStarted.place.title")} line={tDash("getStarted.place.line")} /> },
       ],
     });
 

@@ -11,5 +11,7 @@ export const HOUSES_CARDS: readonly CardDef[] = [
   { topic: "unanswered", icon: "MessageSquare", tab: "atRisk", focus: "unanswered", main: "unanswered", subs: ["quiet", "longestHours"] },
   // Bildbibliothek (CLAUDE.md "Bildquellen für Houses"): only in the topic row (eight cards).
   { topic: "library", icon: "FolderOpen", tab: "library", main: "all", target: false, hideCard: true },
+  // Orte prüfen (CLAUDE.md "Crew-ready-Standard"): the review of listed places – only in the topic row.
+  { topic: "placeReview", icon: "ClipboardCheck", tab: "placeReview", main: "all", target: false, hideCard: true },
   { topic: "cancelled", icon: "CircleX", tab: "all", focus: "cancelled", main: "cancelled", subs: ["byHost", "notFull", "takenDown"] },
 ];

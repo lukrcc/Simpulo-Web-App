@@ -33,6 +33,8 @@ interface SheetProps {
   fullOnPhone?: boolean;
   /** A small window (the move-in sheet): 440px from md; phones the usual sheet from below */
   narrow?: boolean;
+  /** With focusOverlay: no blur, the page only dimmed by 30 % (the sign-in panel) */
+  plainBackdrop?: boolean;
   children: ReactNode;
 }
 
@@ -71,7 +73,7 @@ export function Sheet(props: SheetProps | (PanelSheetProps & { variant: "panel" 
   return <DialogSheet {...props} />;
 }
 
-function DialogSheet({ open, onClose, title, subtitle, onBack, focusOverlay = false, lead, large = false, titleNode, wide = false, fullOnPhone = false, narrow = false, children }: SheetProps) {
+function DialogSheet({ open, onClose, title, subtitle, onBack, focusOverlay = false, lead, large = false, titleNode, wide = false, fullOnPhone = false, narrow = false, plainBackdrop = false, children }: SheetProps) {
   const t = useTranslations("common");
   const id = useId();
   const titleId = `${id}-title`;
@@ -176,7 +178,7 @@ function DialogSheet({ open, onClose, title, subtitle, onBack, focusOverlay = fa
   if (focusOverlay) {
     return (
       // Focus starts on the sheet's first action (e.g. "Continue with Apple"), not on the close button.
-      <ModalOverlay open onClose={onClose} labelledBy={titleId} panelClassName={panelClass} initialFocus="[data-sheet-body]">
+      <ModalOverlay open onClose={onClose} labelledBy={titleId} panelClassName={panelClass} initialFocus="[data-sheet-body]" plainBackdrop={plainBackdrop}>
         {content}
       </ModalOverlay>
     );

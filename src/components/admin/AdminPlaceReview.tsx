@@ -1,0 +1,177 @@
+"use client";
+
+// Admin › Houses › Orte prüfen (CLAUDE.md "Crew-ready-Standard"): the listed places of owners, those waiting for review first. The detail is
+// the checklist of the crew-ready points – filled in automatically from the owner's facts (lib/crewReady.ts), every point overridable by the
+// admin (a click turns it to yes/no, "Auf automatisch zurück" lifts it). "Freigeben" puts the place live, "Änderungen nötig" back to the owner.
+// Every step into the log. Mock – the place lives in the store.
+import { Check, X } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useState } from "react";
+import { Input } from "@/components/ui/Input";
+import { Switch } from "@/components/ui/Switch";
+import { AdminButton } from "./AdminButton";
+import { AdminListDetail } from "./AdminLayout";
+import { Img } from "@/components/ui/Img";
+import { appendAdminLog } from "@/lib/admin/store";
+import { CREW_CHECKS, crewChecks, crewChecksOf } from "@/lib/crewReady";
+import { findUser, getCurrentUser, useStore } from "@/lib/store";
+import type { CrewCheck, Place, PlaceStatus } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+export function AdminPlaceReview() {
+  const t = useTranslations("admin.houses.placeReview");
+  const store = useStore();
+  const by = getCurrentUser(store)?.id ?? "unknown";
+  const listed = store.places.filter((p) => p.listing);
+  const sorted = listed.toSorted((a, b) => Number(b.listing!.status === "in_review") - Number(a.listing!.status === "in_review") || b.createdAt.localeCompare(a.createdAt));
+  const [picked, setPicked] = useState<string | null>(null);
+  const selected = sorted.find((p) => p.id === picked) ?? sorted[0] ?? null;
+  const firstOther = sorted.find((p) => p.listing!.status !== "in_review");
+  const rows = sorted.map((p) => {
+    const missing = CREW_CHECKS.filter((k) => !crewChecks(p)[k]).length;
+    return {
+      id: p.id,
+      status: p.listing!.status === "in_review" ? ("critical" as const) : null,
+      section: p.id === sorted[0]?.id && p.listing!.status === "in_review" ? t("inReview") : p.id === firstOther?.id ? t("others") : undefined,
+      media: <span className="relative block size-10 shrink-0 overflow-hidden rounded-lg bg-ink/5">{p.photos[0] && <Img src={p.photos[0]} alt="" fill sizes="40px" className="object-cover" />}</span>,
+      title: p.name,
+      meta: [t(`status.${p.listing!.status}`), p.listing!.location.city, missing === 0 ? t("ready") : t("notReady", { count: missing })].join(" · "),
+    };
+  });
+  const decide = (place: Place, overrides: Partial<Record<CrewCheck, boolean>>, status?: PlaceStatus) => {
+    store.reviewPlace(place.id, overrides, status);
+    appendAdminLog("place_review", `${place.name}${status ? ` · ${t(`status.${status}`)}` : ""}`, by, place.id);
+  };
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-body text-muted">{t("intro")}</p>
+      <AdminListDetail
+        label={t("label")}
+        rows={rows}
+        selectedId={selected?.id ?? null}
+        onSelect={setPicked}
+        empty={<p className="text-body text-muted">{t("empty")}</p>}
+        detail={selected ? <ReviewDetail place={selected} onDecide={decide} /> : null}
+      />
+    </div>
+  );
+}
+
+function ReviewDetail({ place, onDecide }: { place: Place; onDecide: (place: Place, overrides: Partial<Record<CrewCheck, boolean>>, status?: PlaceStatus) => void }) {
+  const t = useTranslations("admin.houses.placeReview");
+  const store = useStore();
+  const l = place.listing!;
+  const auto = crewChecksOf(l);
+  const overrides = l.review?.overrides ?? {};
+  const checks = crewChecks(place);
+  const missing = CREW_CHECKS.filter((k) => !checks[k]).length;
+  const owner = findUser(store, place.ownerId);
+  const toggle = (k: CrewCheck) => onDecide(place, { ...overrides, [k]: !checks[k] });
+  const reset = (k: CrewCheck) => {
+    const next = { ...overrides };
+    delete next[k];
+    onDecide(place, next);
+  };
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex items-center gap-4">
+        <span className="relative block size-16 shrink-0 overflow-hidden rounded-xl bg-ink/5">{place.photos[0] && <Img src={place.photos[0]} alt="" fill sizes="64px" className="object-cover" />}</span>
+        <div className="min-w-0">
+          <h2 className="truncate text-h3 text-ink">{place.name}</h2>
+          <p className="text-small text-muted">{[t(`status.${l.status}`), [l.location.area, l.location.city, l.location.country].filter(Boolean).join(", "), owner && `${t("owner")}: ${owner.name}`].filter(Boolean).join(" · ")}</p>
+        </div>
+      </div>
+      <section className="flex flex-col gap-2">
+        <h3 className="text-eyebrow uppercase text-muted">{t("checklist")}</h3>
+        <ul className="flex flex-col divide-y divide-ink/8">
+          {CREW_CHECKS.map((k) => {
+            const set = k in overrides;
+            return (
+              <li key={k} className="flex items-center justify-between gap-3 py-2.5">
+                <button type="button" onClick={() => toggle(k)} className="flex min-w-0 items-center gap-3 text-left">
+                  <span className={cn("grid size-6 shrink-0 place-items-center rounded-full", checks[k] ? "bg-adm-good/20 text-adm-good" : "bg-adm-critical/15 text-adm-critical")}>
+                    {checks[k] ? <Check aria-hidden className="size-3.5" /> : <X aria-hidden className="size-3.5" />}
+                  </span>
+                  <span className="text-body text-ink">{t(`checks.${k}`)}</span>
+                  <span className="sr-only">{checks[k] ? t("yes") : t("no")}</span>
+                </button>
+                <span className="shrink-0 text-small text-muted">
+                  {set ? (
+                    <button type="button" onClick={() => reset(k)} className="underline-offset-4 hover:text-ink hover:underline">
+                      {t("overridden")} · {t("reset")}
+                    </button>
+                  ) : (
+                    `${t("auto")} · ${auto[k] ? t("yes") : t("no")}`
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="text-body font-semibold text-ink">{missing === 0 ? t("ready") : t("notReady", { count: missing })}</p>
+      </section>
+      {l.createdByAdmin && <AdminListed place={place} />}
+      <div className="flex flex-wrap gap-2">
+        <AdminButton variant="primary" onClick={() => onDecide(place, overrides, "live")} disabled={l.status === "live"}>
+          {t("approve")}
+        </AdminButton>
+        <AdminButton variant="secondary" onClick={() => onDecide(place, overrides, "needs_changes")} disabled={l.status === "needs_changes"}>
+          {t("changes")}
+        </AdminButton>
+      </div>
+    </div>
+  );
+}
+
+/** A place the team listed for its owner (CLAUDE.md "Einstieg für Besitzer"): "Von Simpulo betreut", the owner's WhatsApp and e-mail, and
+ *  "Auszahlungs-Link senden" (mock – logged, the time kept; nothing goes out). */
+function AdminListed({ place }: { place: Place }) {
+  const t = useTranslations("admin.houses.placeReview.listed");
+  const store = useStore();
+  const by = getCurrentUser(store)?.id ?? "unknown";
+  const l = place.listing!;
+  const [whatsapp, setWhatsapp] = useState(l.ownerContact?.whatsapp ?? "");
+  const [email, setEmail] = useState(l.ownerContact?.email ?? "");
+  const saveContact = () => {
+    if (whatsapp === (l.ownerContact?.whatsapp ?? "") && email === (l.ownerContact?.email ?? "")) return;
+    store.adminUpdateListing(place.id, { ownerContact: { whatsapp: whatsapp.trim() || undefined, email: email.trim() || undefined } });
+    appendAdminLog("place_review", `${place.name} · ${t("contactSaved")}`, by, place.id);
+  };
+  const sendPayoutLink = () => {
+    store.adminUpdateListing(place.id, { payoutLinkSentAt: new Date().toISOString() });
+    appendAdminLog("place_review", `${place.name} · ${t("payoutSent")}`, by, place.id);
+  };
+  const sentAt = l.payoutLinkSentAt ? new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(l.payoutLinkSentAt)) : null;
+  return (
+    <section data-admin-listed className="flex flex-col gap-3 rounded-xl bg-(--adm-block) p-4">
+      <h3 className="text-eyebrow uppercase text-muted">{t("title")}</h3>
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-body text-ink">{t("managed")}</span>
+        <Switch
+          on={Boolean(l.managedBySimpulo)}
+          onChange={(on) => {
+            store.adminUpdateListing(place.id, { managedBySimpulo: on });
+            appendAdminLog("place_review", `${place.name} · ${on ? t("managedOn") : t("managedOff")}`, by, place.id);
+          }}
+          label={t("managed")}
+        />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="flex flex-col gap-1">
+          <span className="text-small text-muted">{t("whatsapp")}</span>
+          <Input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} onBlur={saveContact} inputMode="tel" placeholder="+66 …" />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-small text-muted">{t("email")}</span>
+          <Input value={email} onChange={(e) => setEmail(e.target.value)} onBlur={saveContact} type="email" placeholder="name@example.com" />
+        </label>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <AdminButton onClick={sendPayoutLink} disabled={!whatsapp.trim() && !email.trim()}>
+          {t("sendPayout")}
+        </AdminButton>
+        <span className="text-small text-muted">{sentAt ? t("sentAt", { date: sentAt }) : t("mock")}</span>
+      </div>
+    </section>
+  );
+}

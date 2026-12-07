@@ -4,7 +4,8 @@
 // --page-gutter – columns 1–3 the content, column 4 the sticky join card. On top the photo card (the Explore card with the host in its notch,
 // the gallery with "1 / 3" and the heart) and the head beside it; then three cards Host · Crew · The place; then the text in two columns
 // (1–2 / 3). The dark strip over the full width is gone – price and actions live in the join card. Phones and tablets keep HouseHero.
-import { ArrowUpRight, Languages, MapPin, Share, TriangleAlert } from "lucide-react";
+import { ArrowUpRight, Check, Languages, MapPin, Share, TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { useTranslations } from "next-intl";
 import { BackText } from "@/components/ui/BackButton";
@@ -15,6 +16,8 @@ import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { buttonStyles } from "@/components/ui/ActionButton";
 import { useLinkPreview } from "@/lib/useLinkPreview";
 import { HouseActionBar } from "./HouseActionBar";
+import { placeById } from "@/lib/ownPlaces";
+import { PHOTO_BADGE } from "@/components/HouseCard";
 import type { RequestPanelSend } from "./RequestPanel";
 import { placeImageOf } from "@/config/place-images";
 import { USES_MOCK_DATA } from "@/lib/appMode";
@@ -220,6 +223,20 @@ function PlaceSide({ stay, host }: { stay: Stay; host?: User }) {
   const url = stay.listing?.url ?? stay.accommodationLink;
   const area = areaPhotoOf(stay, library);
   const fetched = useLinkPreview(stay.linkPreview?.imageUrl || !url ? null : url, stay.listing?.title);
+  const simpulo = placeById(useStore(), stay.simpuloPlaceId);
+  // A Simpulo place (CLAUDE.md "Open a House – Place aus Simpulo Places"): its photo and "Simpulo place ✓" → its page – no outside platform.
+  if (simpulo) {
+    return (
+      <div data-place-side="simpulo" className="absolute inset-0">
+        {simpulo.photos[0] && <Img src={simpulo.photos[0]} alt="" fill sizes="(min-width: 1100px) 26vw, 100vw" className="object-cover" />}
+        <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_45%,rgba(12,10,9,0.65)_100%)]" />
+        <Link href={`/places/${simpulo.id}`} className={cn(PHOTO_BADGE, "absolute bottom-4 left-4 gap-1 hover:bg-ink/70")}>
+          {t("simpuloPlace")}
+          <Check aria-hidden className="size-3.5" strokeWidth={2.5} />
+        </Link>
+      </div>
+    );
+  }
   if (url) {
     const preview = stay.linkPreview?.imageUrl ? stay.linkPreview.imageUrl : fetched?.imageUrl;
     const image = (USES_MOCK_DATA ? area?.src || preview : preview || area?.src) || "";

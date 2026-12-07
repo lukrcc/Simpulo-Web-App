@@ -49,7 +49,7 @@ export function isNavActive(href: NavItem["href"], pathname: string | null): boo
  */
 /** Focus flows with their own head: Open a House (FocusHeader), editing a House, Edit profile / onboarding, an open chat. */
 function hasOwnHead(pathname: string): boolean {
-  return pathname === "/create" || /^\/messages\/[^/]+/.test(pathname) || /^\/your-houses\/[^/]+\/edit$/.test(pathname) || pathname === "/settings/profile";
+  return pathname === "/create" || /^\/(owner\/)?messages\/[^/]+/.test(pathname) || /^\/your-houses\/[^/]+\/edit$/.test(pathname) || pathname === "/settings/profile";
 }
 
 /** The mobile header: everywhere except where a flow brings its own head. */
@@ -65,5 +65,5 @@ export function hidesMobileHeader(pathname: string): boolean {
 export function hidesTabBar(pathname: string, loggedIn = false): boolean {
   // The public House page: signed in the tab bar stays (CLAUDE.md "Öffentliche House-Seite im Karten-Stil"; below 1100px its booking bar
   // still takes the bar's place – html[data-house-bar]); logged out none.
-  return hasOwnHead(pathname) || (pathname.startsWith("/house/") && !loggedIn) || pathname === "/get" || pathname === "/welcome" || pathname === "/preview";
+  return hasOwnHead(pathname) || (pathname.startsWith("/house/") && !loggedIn) || pathname === "/get" || pathname === "/welcome" || pathname === "/preview" || (pathname === "/list-your-place" && !loggedIn);
 }

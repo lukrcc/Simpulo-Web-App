@@ -25,7 +25,11 @@ const KEEP_DATES = new Set(["s5", "s5a", "s5b", "s49", "s29", "s22", "s2", "s32"
 
 /** The Chiang Mai rounds share one place – and their name. */
 const KEEP_TITLE = new Set(["s5", "s5a", "s5b"]);
-/** Titles in turn per hub – a hub's titles go round before one repeats; short stays skip "Month" titles. */
+/**
+ * Titles in turn per hub – a hub's titles go round before one repeats; short stays skip "Month" titles. The count is per pass (reset with
+ * the pass's first House, index 0): a module-wide counter kept counting when only mock.ts was evaluated again (dev reloads, the server's
+ * second bundle) – the same House got another title on the server than in the browser (a hydration error in SpotlightHero).
+ */
 const titleCount = new Map<string, number>();
 function titleFor(hubKey: string, nights: number): string {
   const all = HUBS[hubKey].titles;
@@ -136,6 +140,8 @@ function priced(stay: Stay, month: number, wobble: number): Partial<Stay> {
 
 /** Before the price pass (withPriceCap, inLocalCurrency in mock.ts): the House fitted to its kind. Prices come out in € – converted after. */
 export function withFoundation(stay: Stay, index: number): Stay {
+  // A new pass over the Houses starts the title turns afresh – the same data on the server and in the browser, however often it runs.
+  if (index === 0) titleCount.clear();
   const kind = mockKindOf(stay.id);
   const keepDates = KEEP_DATES.has(stay.id) || stay.status === "completed" || stay.status === "booked" || Boolean(stay.rooms?.length);
   const wobble = ((index * 37) % 9) * 20 - 80;

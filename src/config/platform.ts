@@ -56,6 +56,13 @@ export const ideasBoard = false;
  */
 export const depthChoiceEnabled = false;
 
+/**
+ * Owners listing their own places (CLAUDE.md "Admin-Postfach für Crews, Hosts und Eigentümer"): the owner parts – "Contact Simpulo" for
+ * owners, the role filter "Eigentümer" and owners' requests in Admin › Anfragen – show only with this switch, or for places the team listed
+ * (`PlaceListing.createdByAdmin`). On in dev and demo (the mock's Owner view), off in production until decided.
+ */
+export const OWNER_PLACES_ENABLED = APP_MODE !== "production";
+
 /** Whether the depth choice is on: the config, in dev the Dev menu's switch (false on the server and while hydrating). */
 export function useDepthChoice(): boolean {
   const dev = useFeatureFlag("depthChoice");

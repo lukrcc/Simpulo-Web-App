@@ -2,6 +2,7 @@ import { MoveInHost } from "@/components/checkout/MoveInHost";
 import { VerifySheet } from "@/components/verification/VerifySheet";
 import { QuickIntroSheet } from "@/components/profile/QuickIntroSheet";
 import { HelpFeedbackSheet } from "@/components/help/HelpFeedback";
+import { ContactSimpuloSheet } from "@/components/help/ContactSimpulo";
 import { InviteFriendsSheet } from "@/components/people/InviteFriendsSheet";
 import { WaitlistSheet } from "@/components/platform/WaitlistSheet";
 import { OfflineBanner } from "@/components/states/OfflineBanner";
@@ -27,7 +28,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div aria-hidden data-top-mark className="pointer-events-none absolute left-0 top-0 h-2 w-px" />
       <Tooltip />
       {/* "Help & feedback": one sheet for the whole app, opened from the footer and Settings (lib/support/feedback.ts). */}
-      <HelpFeedbackSheet />
+      <Suspense fallback={null}>
+        <HelpFeedbackSheet />
+      </Suspense>
+      {/* "Contact Simpulo": crews, hosts and owners ask with what it's about (lib/contactSimpulo.ts). */}
+      <Suspense fallback={null}>
+        <ContactSimpuloSheet />
+      </Suspense>
       {/* "Invite friends": one sheet, opened from wherever it stands (lib/inviteFriends.ts). */}
       <Suspense fallback={null}>
         <InviteFriendsSheet />

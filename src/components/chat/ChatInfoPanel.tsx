@@ -167,8 +167,30 @@ function HouseInfo({ thread, stay, onMedia }: { thread: Thread; stay: Stay; onMe
           ))}
         </ul>
       </section>
+      <OwnerRow stay={stay} />
       <MediaRow thread={thread} onOpen={onMedia} />
     </>
+  );
+}
+
+/** "Owner" (CLAUDE.md "Owner view – Messages"): the crew's chat with the owner of the place it booked – apart from its own House chat. */
+function OwnerRow({ stay }: { stay: Stay }) {
+  const t = useTranslations("messages.thread");
+  const store = useStore();
+  const me = store.currentUserId;
+  const request = store.placeRequests.find((r) => r.stayId === stay.id && r.status === "confirmed");
+  const thread = request && store.threads.find((th) => th.type === "owner" && th.placeRequestId === request.id && me !== null && th.participantIds.includes(me));
+  const place = request && store.places.find((p) => p.id === request.placeId);
+  if (!thread || !place) return null;
+  return (
+    <section className={SECTION}>
+      <h3 className={LABEL}>{t("ownerChat")}</h3>
+      <Link href={`/messages/${thread.id}`} className="group flex items-center gap-3 rounded-2xl text-left">
+        <span className="relative size-10 shrink-0 overflow-hidden rounded-xl bg-line">{place.photos[0] && <Img src={place.photos[0]} alt="" fill sizes="40px" className="object-cover" />}</span>
+        <span className="min-w-0 flex-1 text-body text-ink">{t("ownerChatLine", { place: place.name })}</span>
+        <ChevronRight aria-hidden className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5" />
+      </Link>
+    </section>
   );
 }
 

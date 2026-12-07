@@ -370,6 +370,7 @@
   --color-on-signal: var(--on-signal);
   --color-shade: var(--shade);
   --color-plate: var(--plate);
+  --color-plate-ink: var(--plate-ink);
   --color-danger: var(--danger);
   --color-success: var(--success);
   --color-stage: var(--stage-bg);
@@ -1850,6 +1851,12 @@ input[type="number"]::-webkit-inner-spin-button {
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .modal-backdrop { background: color-mix(in srgb, var(--text) 55%, transparent); }
+}
+/* The sign-in panel (CLAUDE.md "Nicht eingeloggte Besucher"): no blur, the page only dimmed by 30 %. */
+.modal-backdrop.modal-backdrop-plain {
+  background: var(--scrim-plain);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 @keyframes modal-sheet-up {
   from { transform: translateY(100%); }

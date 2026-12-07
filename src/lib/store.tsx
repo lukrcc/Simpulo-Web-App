@@ -14,12 +14,13 @@ import { subscribeDevSettings } from "./devSettings";
 import { logDeadlineSteps } from "./deadlineLog";
 import { addHostApplication } from "./admin/store";
 import { notifyByEmail } from "./notify";
-import type { HostApplication as AdminHostApplication } from "./types";
+import type { CrewCheck, HostApplication as AdminHostApplication, PlaceListing, PlaceRequest, PlaceStatus } from "./types";
 import { markContactDemoSeen } from "./admin/store";
 import type { ThemePref } from "./themeScript";
 import { yourPeople } from "./yourPeople";
 import { canAddInFor, type InFor, type InForDraft } from "./inFor";
 import { mockInFor } from "./mock-inFor";
+import { MOCK_PLACE_REQUESTS, mockOwnerThreads } from "./mock-places";
 import { CLAIM_LINK_DAYS, DEADLINES, INVITE_POLICY, LIVED_WITH_MIN_DAYS, MANUAL_REMINDERS, STAY_POLICY, type DeadlineFlow } from "@/config/policies";
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import { MOCK_USER_KEY, OPEN_AS_PARAM, TAB_USER_KEY } from "./authHint";
@@ -147,6 +148,8 @@ interface StoreState {
   inFor: InFor[];
   /** "Host from your place": the places hosts live in and saved (Your houses › Your places); their Houses carry `placeId` */
   places: Place[];
+  /** Crews asking owners for their listed places (Owner view › Requests, mock) */
+  placeRequests: PlaceRequest[];
   /** House Memories uploaded here, and removals ("Remove me") – the demo's other photos are added by lib/memories.ts */
   memories: HouseMemory[];
 }
@@ -327,6 +330,11 @@ type StoreAction =
   | { type: "addInFor"; signal: InFor }
   | { type: "removeInFor"; id: string }
   | { type: "addPlace"; place: Place }
+  | { type: "updatePlace"; id: string; patch: Partial<Place>; listing?: Partial<PlaceListing> }
+  | { type: "approvePlaces" }
+  | { type: "answerPlaceRequest"; id: string; answer: "confirmed" | "declined" }
+  | { type: "reviewPlace"; id: string; overrides: Partial<Record<CrewCheck, boolean>>; status?: PlaceStatus }
+  | { type: "adminUpdateListing"; id: string; patch: Partial<PlaceListing> }
   | { type: "toggleSavedPerson"; userId: string }
   | { type: "stopInvitesFrom"; userId: string }
   | { type: "countDeclinedInvite"; userId: string }
@@ -602,6 +610,16 @@ interface StoreActions {
   removeInFor: (id: string) => void;
   /** "Host from your place": saves a place the current user lives in – only with `allowedToHost` (their own statement). The new id, or null. */
   addPlace: (draft: Omit<Place, "id" | "ownerId" | "createdAt">) => string | null;
+  /** The owner edits a place (Simpulo Places) – the place's fields and its listing's. */
+  updatePlace: (id: string, patch: Partial<Place>, listing?: Partial<PlaceListing>) => void;
+  /** Dev menu: your places in review go live. */
+  approvePlaces: () => void;
+  /** Owner view › Requests: the owner confirms or declines a crew's request for their place (mock). */
+  answerPlaceRequest: (id: string, answer: "confirmed" | "declined") => void;
+  /** Admin › Houses › Orte prüfen: the team's word on the crew-ready points, and the decision (live / needs changes). Admin only (the page checks). */
+  reviewPlace: (id: string, overrides: Partial<Record<CrewCheck, boolean>>, status?: PlaceStatus) => void;
+  /** Admin: a team-listed place's admin fields (managedBySimpulo, the owner's contact, the payout link sent). Admin only (the page checks). */
+  adminUpdateListing: (id: string, patch: Partial<PlaceListing>) => void;
   /** "Save" on a profile – or unsave. Private, nobody is told. */
   toggleSavedPerson: (userId: string) => void;
   /** "Don't invite me again": no more invites from this person (an open one from them is declined). */
@@ -927,7 +945,8 @@ function buildInitialState({ stays: unplaced, users, joinRequests: rawRequests, 
     // Houses waiting to be claimed have no host and no crew thread until someone claims them.
     stays: withLaunchVisibility([...stays, ...getClaimableHouses()]),
     joinRequests,
-    threads: withChatMeta(chat.threads),
+    // Owner chats (CLAUDE.md "Owner view – Messages"): one per place request, owner ↔ crew – mock only.
+    threads: withChatMeta([...chat.threads, ...(USES_MOCK_DATA ? mockOwnerThreads(places, MOCK_PLACE_REQUESTS) : [])]),
     currentUserId: null,
     sessionRestored: false,
     lastReadAt: chat.lastReadAt,
@@ -945,6 +964,7 @@ function buildInitialState({ stays: unplaced, users, joinRequests: rawRequests, 
     supportCases: [],
     inFor: mockInFor(stays, users),
     places,
+    placeRequests: USES_MOCK_DATA ? MOCK_PLACE_REQUESTS.map((r) => ({ ...r, crewIds: [...r.crewIds] })) : [],
     memories: [],
     notifications: [...mockInbox(stays, joinRequests, users, chat.threads), ...mockCrewInbox(stays, joinRequests, users, crews)],
   };
@@ -973,7 +993,7 @@ const GROWTH_KEY = "simpulo:growth";
  * The whole mock state, per data state, so a reload keeps requests, payments, messages (the login has its own key). Versioned: a new
  * MOCK_VERSION drops what an older build saved. Dev menu › "Reset mock data" clears it (resetMockData).
  */
-const MOCK_VERSION = 53;
+const MOCK_VERSION = 56;
 const MOCK_PREFIX = "simpulo:mock:";
 const mockKey = (phase: PlatformPhase) => `${MOCK_PREFIX}v${MOCK_VERSION}:${phase}`;
 /** Saved before the phases, under the data state's old name (launch → beta, full → live): moved over once. */
@@ -994,7 +1014,7 @@ function readPersistedMock(phase: PlatformPhase): StoreState | null {
     // House): it's dropped, like the request could never have been sent.
     const stayOf = (id: string) => saved.stays.find((s) => s.id === id);
     const userOf = (id: string) => saved.users.find((u) => u.id === id);
-    return { ...saved, places: Array.isArray(saved.places) ? saved.places : [], memories: Array.isArray(saved.memories) ? saved.memories : [], joinRequests: saved.joinRequests.filter((r) => { const stay = stayOf(r.stayId); return !stay || audienceFit(stay, userOf(r.userId)) !== "blocked"; }) };
+    return { ...saved, places: Array.isArray(saved.places) ? saved.places : [], placeRequests: Array.isArray(saved.placeRequests) ? saved.placeRequests : [], memories: Array.isArray(saved.memories) ? saved.memories : [], joinRequests: saved.joinRequests.filter((r) => { const stay = stayOf(r.stayId); return !stay || audienceFit(stay, userOf(r.userId)) !== "blocked"; }) };
   } catch {
     return null;
   }
@@ -1559,10 +1579,16 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
         notifications: notifyInApp(state, invited, "crewInvite", { name: firstNameOf(state, me), title: created.title }, `${created.id}-crew`, created.id),
       };
       const announced = announceToSearches({ ...withInvites, notifications: notifyHostAlerts(withInvites, me, created) }, { ...created, hostId: me });
+      // A Simpulo place whose owner lives there (CLAUDE.md "Open a House – Place aus Simpulo Places"): a Hosted House – the owner is the host
+      // (the notch shows them), the one who opened it is in the crew from the start.
+      const simpuloPlace = created.simpuloPlaceId ? state.places.find((p) => p.id === created.simpuloPlaceId && p.listing?.status === "live") : undefined;
+      const ownerHosts = simpuloPlace?.listing?.ownerHosts && simpuloPlace.ownerId !== me ? simpuloPlace.ownerId : null;
+      const opened = ownerHosts ? { ...announced.stay, hostId: ownerHosts, houseType: "hosted" as const, spotsFilled: 2 } : announced.stay;
+      const opener: JoinRequest[] = ownerHosts ? [{ id: `own-${created.id}-${me}`, stayId: created.id, userId: me, message: "", status: "accepted", createdAt: created.createdAt }] : [];
       return {
         ...state,
-        stays: withReservedSpots([{ ...announced.stay, ...(invited.length > 0 && { spotsInvited: invited.length }) }, ...state.stays], [...announced.houseInvites, ...link]),
-        joinRequests: [...state.joinRequests, ...invites],
+        stays: withReservedSpots([{ ...opened, ...(invited.length > 0 && { spotsInvited: invited.length }) }, ...state.stays], [...announced.houseInvites, ...link]),
+        joinRequests: [...state.joinRequests, ...invites, ...opener],
         notifications: announced.notifications,
         threads: announced.threads,
         houseInvites: [...announced.houseInvites, ...link],
@@ -1682,8 +1708,42 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
 
     case "addPlace":
       // Only the person themselves, and only with their statement that they may host guests there.
-      if (!me || action.place.ownerId !== me || !action.place.allowedToHost) return state;
+      // A listing's draft (CLAUDE.md "Einstieg für Besitzer") is saved before the licence step – its statement comes on sending.
+      if (!me || action.place.ownerId !== me || (!action.place.allowedToHost && action.place.listing?.status !== "draft")) return state;
       return { ...state, places: [...state.places, action.place] };
+
+    case "updatePlace":
+      // Only the owner edits or pauses their place.
+      return {
+        ...state,
+        places: state.places.map((p) => (p.id === action.id && p.ownerId === me ? { ...p, ...action.patch, ...(p.listing && action.listing && { listing: { ...p.listing, ...action.listing } }) } : p)),
+      };
+
+    case "answerPlaceRequest": {
+      // Only the place's owner answers, and only an open request.
+      const ownPlaces = new Set(state.places.filter((p) => p.ownerId === me).map((p) => p.id));
+      return {
+        ...state,
+        placeRequests: state.placeRequests.map((r) => (r.id === action.id && r.status === "pending" && ownPlaces.has(r.placeId) ? { ...r, status: action.answer } : r)),
+      };
+    }
+
+    case "adminUpdateListing":
+      return { ...state, places: state.places.map((p) => (p.id === action.id && p.listing ? { ...p, listing: { ...p.listing, ...action.patch } } : p)) };
+
+    case "reviewPlace":
+      return {
+        ...state,
+        places: state.places.map((p) =>
+          p.id === action.id && p.listing
+            ? { ...p, listing: { ...p.listing, ...(action.status && { status: action.status }), review: { overrides: action.overrides, ...(action.status ? { decidedAt: new Date().toISOString() } : p.listing.review?.decidedAt ? { decidedAt: p.listing.review.decidedAt } : {}) } } }
+            : p,
+        ),
+      };
+
+    case "approvePlaces":
+      // Dev only (Dev menu › "Places: approve"): your places in review go live – the review itself is the team's, later.
+      return { ...state, places: state.places.map((p) => (p.ownerId === me && p.listing?.status === "in_review" ? { ...p, listing: { ...p.listing, status: "live" } } : p)) };
 
     case "toggleSavedPerson": {
       if (!me || action.userId === me) return state;
@@ -3891,9 +3951,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [currentUserId, state.inFor],
   );
   const removeInFor = useCallback((id: string) => dispatch({ type: "removeInFor", id }), []);
+  const updatePlace = useCallback((id: string, patch: Partial<Place>, listing?: Partial<PlaceListing>) => dispatch({ type: "updatePlace", id, patch, listing }), []);
+  const approvePlaces = useCallback(() => dispatch({ type: "approvePlaces" }), []);
+  const adminUpdateListing = useCallback((id: string, patch: Partial<PlaceListing>) => dispatch({ type: "adminUpdateListing", id, patch }), []);
+  const reviewPlace = useCallback((id: string, overrides: Partial<Record<CrewCheck, boolean>>, status?: PlaceStatus) => dispatch({ type: "reviewPlace", id, overrides, status }), []);
+  const answerPlaceRequest = useCallback((id: string, answer: "confirmed" | "declined") => dispatch({ type: "answerPlaceRequest", id, answer }), []);
   const addPlace = useCallback(
     (draft: Omit<Place, "id" | "ownerId" | "createdAt">) => {
-      if (!currentUserId || !draft.allowedToHost) return null;
+      if (!currentUserId || (!draft.allowedToHost && draft.listing?.status !== "draft")) return null;
       const id = makeId("pl");
       dispatch({ type: "addPlace", place: { ...draft, id, ownerId: currentUserId, createdAt: new Date().toISOString() } });
       return id;
@@ -4113,6 +4178,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addInFor,
       removeInFor,
       addPlace,
+      updatePlace,
+      approvePlaces,
+      answerPlaceRequest,
+      reviewPlace,
+      adminUpdateListing,
       toggleSavedPerson,
       stopInvitesFrom,
       declineInvite,
@@ -4149,7 +4219,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       decideAppeal,
       decideReport,
     }),
-    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, toggleSavedPerson, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
+    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, toggleSavedPerson, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
@@ -4309,7 +4379,7 @@ export function unreadThreadCount(store: Pick<StoreState, "threads" | "lastReadA
   // Simpulo's own "updates" chat isn't a chat any more: what it says is in Messages › Updates (the notifications).
   const muted = settingsOf(store.users.find((u) => u.id === me)).mutedThreads ?? [];
   return store.threads.filter(
-    (t) => t.type !== "updates" && t.participantIds.includes(me) && !muted.includes(t.id) && isThreadUnread(store, t) && !(t.type === "direct" && t.participantIds.some((id) => id !== me && isBlocked(store, id))),
+    (t) => t.type !== "updates" && t.type !== "owner" && t.participantIds.includes(me) && !muted.includes(t.id) && isThreadUnread(store, t) && !(t.type === "direct" && t.participantIds.some((id) => id !== me && isBlocked(store, id))),
   ).length;
 }
 

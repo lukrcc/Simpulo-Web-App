@@ -6,7 +6,7 @@ import { APP_MODE } from "@/lib/appMode";
 import { adminNumberMismatches } from "@/lib/admin/consistency";
 import { unitClashes } from "@/config/admin-tiles";
 import { topicClashes } from "@/config/admin-topics";
-import { Compass, Megaphone, Menu, X, FlaskConical, Gauge, Home, Inbox, Landmark, Network, SlidersHorizontal, Tags, TrendingUp, Users, Wallet, type LucideIcon, CalendarRange, Rocket } from "lucide-react";
+import { Compass, Megaphone, Menu, X, FlaskConical, Gauge, Home, Inbox, Landmark, Network, SlidersHorizontal, Tags, TrendingUp, Users, Wallet, type LucideIcon, CalendarRange, Rocket, MessagesSquare } from "lucide-react";
 import { launchCockpitFirst, usePlatformPhase } from "@/config/platform";
 import Link from "next/link";
 import { notFound, usePathname } from "next/navigation";
@@ -28,12 +28,14 @@ import { AdminThemeSwitch, useAdminThemeLabels } from "./AdminThemeSwitch";
 import { useAdminSearch } from "@/lib/admin/urlState";
 import { useAdminTasks } from "@/lib/admin/useAdminTasks";
 import { taskCounts } from "@/lib/admin/tasks";
+import { inquiriesOf, openInquiryStats } from "@/lib/admin/inquiries";
+import { useAdminData } from "@/lib/admin/store";
 import { ADMIN_PAGE_STYLE, pageColorVars } from "@/config/admin/pages";
 import { ADMIN_ICONS } from "./adminIcons";
 import { TopicHeader } from "./AdminTopics";
 import { cn } from "@/lib/utils";
 
-type AreaKey = "launch" | "cockpit" | "inbox" | "zeitplan" | "money" | "growth" | "topics" | "houses" | "hosts" | "marketing" | "data" | "labs" | "vision" | "funding" | "platform";
+type AreaKey = "launch" | "cockpit" | "inbox" | "inquiries" | "zeitplan" | "money" | "growth" | "topics" | "houses" | "hosts" | "marketing" | "data" | "labs" | "vision" | "funding" | "platform";
 interface Area {
   key: AreaKey;
   href: string;
@@ -60,6 +62,7 @@ const GROUPS: readonly { key: "today" | "numbers" | "platform" | "plan"; areas: 
       { key: "launch", href: "/admin/launch", icon: Rocket, phase: "prelaunch" },
       { key: "cockpit", href: "/admin", icon: Gauge },
       { key: "inbox", href: "/admin/aufgaben", icon: Inbox },
+      { key: "inquiries", href: "/admin/anfragen", icon: MessagesSquare },
       { key: "zeitplan", href: "/admin/zeitplan", icon: CalendarRange },
     ],
   },
@@ -161,7 +164,8 @@ function AdminFrameInner({ children }: { children: ReactNode }) {
   const inboxOpen = counts.total;
   // Dev only (CLAUDE.md "Admin: eine Datenquelle"): bookings and revenue must agree on every page – a difference is logged as an error.
   const checkInputs = useAdminInputs();
-  const { events: checkEvents } = useStore();
+  const { events: checkEvents, places: checkPlaces } = useStore();
+  const { tickets: adminTickets } = useAdminData();
   useEffect(() => {
     // Only once the data is in (the mock's events load after the first render) – before that there is nothing to compare.
     if (APP_MODE !== "dev" || checkEvents.length === 0) return;
@@ -224,7 +228,9 @@ function AdminFrameInner({ children }: { children: ReactNode }) {
   const active = activeHref(pathname);
   const activePage: AreaKey = [...GROUPS.flatMap((g) => g.areas), SYSTEM].find((a) => a.href === active)?.key ?? "cockpit";
   // What needs you, as an ember count at the entry's right – all from the one task list (taskCounts), so they agree with "Braucht dich".
-  const needs: Partial<Record<AreaKey, number>> = { inbox: inboxOpen };
+  // Anfragen: the open requests (CLAUDE.md "Admin-Postfach").
+  const inquiriesOpen = openInquiryStats(inquiriesOf(adminTickets, checkPlaces), 0).open;
+  const needs: Partial<Record<AreaKey, number>> = { inbox: inboxOpen, ...(inquiriesOpen > 0 && { inquiries: inquiriesOpen }) };
   // Every page its one colour and symbol (config/admin/pages.ts, CLAUDE.md "Eine Farbe = eine Seite") – the same symbol as its card in Übersicht.
   const item = (a: Area) => ({
     key: a.key,

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { ProfilePageActions } from "@/components/profile/ProfilePageActions";
+import { OwnerSwitchHint } from "@/components/owner/OwnerSwitchHint";
 import { PRIVATE_ROBOTS } from "@/lib/seo";
 
 /** Logged-in area (or flow): never indexed – see also robots.ts. */
@@ -11,7 +12,11 @@ export default function ProfileLayout({ children }: { children: ReactNode }) {
     <>
       {children}
       {/* Edit · Settings beside the tab bar – fixed here in the profile's layout (CLAUDE.md "Profilkopf als Kapsel"). */}
-      <ProfilePageActions />
+      {/* usePathname inside (PageActionCapsule): its own Suspense boundary; fixed at the window's edge, so the empty fallback moves nothing. */}
+      <Suspense fallback={null}>
+        <ProfilePageActions />
+        <OwnerSwitchHint />
+      </Suspense>
     </>
   );
 }

@@ -12,29 +12,23 @@ import { LAUNCH_HUBS } from "./launch";
 
 export type FooterVariant = "large" | "slim" | "legal" | "none";
 
-const LARGE_EXACT = ["/", "/explore", "/host", "/about", "/help", "/places", "/themes"];
-const LARGE_PREFIXES = ["/co-living/", "/collections/", "/themes/"];
 /** Flows have no footer: Open a House, the welcome / onboarding step, the password page (/preview, preview gate and demo). Requests and payments are windows
  *  over their page (no page of their own). */
 const NONE_EXACT = ["/create", "/welcome", "/preview", "/invite", "/me"];
 /** The footer only on public pages (CLAUDE.md "Footer nur auf öffentlichen Seiten"): your own areas have none – the profile (yours and
  *  others'), Your houses, a House's members' area (/h/…), Messages, Settings, Your people, Saved, decisions about you, Open a House. */
-const NONE_PREFIXES = ["/messages", "/admin", "/profile", "/u", "/your-houses", "/h", "/houses", "/settings", "/people", "/saved", "/notices", "/create", "/welcome", "/checkout"];
-
-/** The start page and Explore show the footer only to visitors (logged out) – signed in they're your app (CLAUDE.md "Footer nur öffentlich"). */
-const PUBLIC_ONLY_LOGGED_OUT = ["/", "/explore"];
+const NONE_PREFIXES = ["/messages", "/admin", "/profile", "/u", "/your-houses", "/h", "/houses", "/settings", "/people", "/saved", "/notices", "/create", "/welcome", "/checkout", "/owner"];
 
 /**
- * The footer of a page (CLAUDE.md "Öffentliche House-Seite im Karten-Stil" › Footer): signed in, none anywhere (help and the legal pages are
- * in the profile's "···" and Settings › About). Logged out: the full footer only on the start page and Explore; every other public page ends
- * with one thin grey line "Impressum · Privacy · Terms" (legal); flows (Open a House, onboarding, the password page …) have none.
+ * The footer of a page (CLAUDE.md "Footer unter Explore + SEO"): the large footer at the end of Explore (signed in too) and of every public
+ * page; your own areas and the flows have none. ("legal" and "slim" stay as variants, unused for now.)
  */
 export function footerOf(pathname: string, search?: URLSearchParams | null, loggedIn = false): FooterVariant {
+  // Visitors only (CLAUDE.md "Besucher-Explore = eingeloggtes Explore"): signed in, no page has a footer.
   if (loggedIn) return "none";
   if (pathname === "/settings/profile" && search?.get("setup") === "1") return "none";
   if (NONE_EXACT.includes(pathname) || NONE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return "none";
-  if (PUBLIC_ONLY_LOGGED_OUT.includes(pathname)) return "large";
-  return "legal";
+  return "large";
 }
 
 /**
@@ -53,47 +47,55 @@ export interface FooterLink {
   hidden?: string;
 }
 export interface FooterColumn {
-  id: "explore" | "host" | "simpulo" | "help";
+  id: "explore" | "hosting" | "simpulo" | "legal";
   links: readonly FooterLink[];
 }
 
+/** The place pages the footer links (/[place], app/[place]/page.tsx): Explore filtered to the place, "Houses in {place}". `name` finds the
+ *  place in the search's places (lib/data/places.ts placeByName). */
+export const FOOTER_PLACE_PAGES = [
+  { slug: "bali", name: "Bali" },
+  { slug: "bangkok", name: "Bangkok" },
+  { slug: "lisbon", name: "Lisbon" },
+  { slug: "chiang-mai", name: "Chiang Mai" },
+  { slug: "canggu", name: "Canggu" },
+] as const;
+
+/** The large footer (CLAUDE.md "Footer unter Explore + SEO"): four columns – Explore · Hosting & owners · Simpulo · Legal. */
 export const FOOTER_COLUMNS: readonly FooterColumn[] = [
   {
     id: "explore",
     links: [
+      ...FOOTER_PLACE_PAGES.map((p) => ({ key: p.slug, href: `/${p.slug}` })),
+      { key: "remoteWork", href: "/themes/remote-work" },
+      { key: "surf", href: "/themes/surf-water" },
       { key: "shortTrips", href: "/collections/short-trips" },
-      { key: "startingSoon", href: "/collections/starting-soon" },
-      { key: "guides", href: "/guides" },
-      { key: "answers", href: "/answers" },
     ],
   },
   {
-    id: "host",
+    id: "hosting",
     links: [
-      { key: "becomeHost", href: "/host" },
-      { key: "howHosting", href: "/host#host-how" },
-      { key: "hostFromPlace", href: "/help#host-at-home" },
-      { key: "hostFaq", href: "/help?cat=hosting" },
+      { key: "openHouse", href: "/create" },
+      { key: "listPlace", href: "/list-your-place" },
+      { key: "ownerFaq", href: "/list-your-place#faq" },
     ],
   },
   {
     id: "simpulo",
     links: [
-      { key: "about", href: "/about" },
-      { key: "howItWorks", href: "/help?cat=joining" },
+      { key: "howItWorks", href: "/how-it-works" },
       { key: "safety", href: "/safety" },
-      { key: "guidelines", href: "/community-guidelines" },
-      { key: "contact", href: "/contact" },
+      { key: "help", href: "/help" },
+      { key: "about", href: "/about" },
     ],
   },
   {
-    id: "help",
+    id: "legal",
     links: [
-      { key: "helpCenter", href: "/help" },
-      { key: "getHelp", action: "help" },
-      { key: "shareIdea", action: "idea" },
-      { key: "cancellation", href: "/cancellation" },
-      { key: "reportContent", href: "/report-content" },
+      { key: "impressum", href: "/impressum" },
+      { key: "privacy", href: "/privacy" },
+      { key: "terms", href: "/terms" },
+      { key: "cookies", href: "/cookies" },
     ],
   },
 ];
@@ -119,7 +121,7 @@ export function footerHrefs(): string[] {
     FOOTER_ALL.themes,
     ...FOOTER_COLUMNS.flatMap((c) => c.links),
     ...FOOTER_LEGAL,
-  ].flatMap((l) => (typeof l === "string" ? [l] : l.href && !l.hidden ? [l.href] : []));
+  ].flatMap((l) => (typeof l === "string" ? [l] : l.href && !l.hidden ? [l.href.split(/[?#]/)[0]] : []));
 }
 
 /** Links marked hidden (not shown, with their reason) – the build check lists them. */

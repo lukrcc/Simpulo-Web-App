@@ -6,7 +6,7 @@ import {
   GitBranch, Globe, Handshake, HeartHandshake, Home, Inbox, Infinity as InfinityIcon, Landmark, Layers, LayoutGrid, Lightbulb, ListChecks, ListOrdered, Mail,
   Map as MapIcon, MapPin, Megaphone, MessageSquare, MinusCircle, Network, Percent, PieChart, PiggyBank, Repeat, Rocket, Scale, ScatterChart,
   ScrollText, Search, SearchCheck, Shapes, ShieldOff, SlidersHorizontal, Smartphone, Split, Star, Tags, Target, ThumbsUp, Timer, Triangle, TrendingUp,
-  User, UserPlus, Users, Wallet, Wrench, Store, Waves, ShieldCheck, Sprout, Sparkles, Zap, Crown, Anchor, type LucideIcon,
+  User, UserPlus, Users, Wallet, Wrench, Store, Waves, ShieldCheck, Sprout, Sparkles, Zap, Crown, Anchor, ClipboardCheck, MessagesSquare, type LucideIcon,
 } from "lucide-react";
 
 export const ADMIN_ICONS = {
@@ -15,7 +15,7 @@ export const ADMIN_ICONS = {
   GitBranch, Globe, Handshake, HeartHandshake, Home, Inbox, Infinity: InfinityIcon, Landmark, Layers, LayoutGrid, Lightbulb, ListChecks, ListOrdered, Mail,
   Map: MapIcon, MapPin, Megaphone, MessageSquare, MinusCircle, Network, Percent, PieChart, PiggyBank, Repeat, Rocket, Scale, ScatterChart,
   ScrollText, Search, SearchCheck, Shapes, ShieldOff, SlidersHorizontal, Smartphone, Split, Star, Tags, Target, ThumbsUp, Timer, Triangle, TrendingUp,
-  User, UserPlus, Users, Wallet, Wrench, Store, Waves, ShieldCheck, Sprout, Sparkles, Zap, Crown, Anchor,
+  User, UserPlus, Users, Wallet, Wrench, Store, Waves, ShieldCheck, Sprout, Sparkles, Zap, Crown, Anchor, ClipboardCheck, MessagesSquare,
 } satisfies Record<string, LucideIcon>;
 
 export type AdminIconName = keyof typeof ADMIN_ICONS;

@@ -198,6 +198,12 @@ function DevSwitcherInner() {
                 </DevRow>
               </DevSection>
               <DevSection title={t("sectionData")}>
+                {/* Simpulo Places (CLAUDE.md "Simpulo Places"): your places in review go live (the team's review, simulated). */}
+                <DevRow label={t("placesRow")}>
+                  <Button size="sm" variant="secondary" onClick={() => store.approvePlaces()}>
+                    {t("placesApprove")}
+                  </Button>
+                </DevRow>
                 {/* The platform phase (config/platform.ts) – with it the mock data set: Pre-launch 3 Houses, Beta 15, Live the full data. A
                     separate "Data" row with more volume steps comes back later. */}
                 <DevRow label={t("phase")}>

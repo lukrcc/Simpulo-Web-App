@@ -1,5 +1,6 @@
 "use client";
 
+import { messagesBase, useMessagesScope } from "@/lib/messagesScope";
 import { profileHref } from "@/lib/privacy";
 import { useBack } from "@/components/ui/BackButton";
 import { ArrowLeft, BellOff, ChevronRight, ImageIcon, Link2, Pin, Users } from "lucide-react";
@@ -71,10 +72,11 @@ function headerClass(embedded: boolean) {
 function BackToInbox({ embedded }: { embedded: boolean }) {
   const t = useTranslations("messages.thread");
   // history.back() when there's a page of ours behind it (the installed app has no browser back), the list otherwise.
-  const back = useBack("/messages");
+  const base = messagesBase(useMessagesScope());
+  const back = useBack(base);
   if (embedded) return null;
   return (
-    <Link href="/messages" onClick={back} aria-label={t("backToMessages")} className={iconButtonStyles("md")}>
+    <Link href={base} onClick={back} aria-label={t("backToMessages")} className={iconButtonStyles("md")}>
       <ArrowLeft className="size-5" />
     </Link>
   );
@@ -273,3 +275,24 @@ function HeadTarget({ href, onInfo, infoOpen, label, className, children }: { hr
   );
 }
 
+
+/** An owner chat's head (CLAUDE.md "Owner view – Messages"): the place's photo, the House's name, the place under it – for the crew "Owner ·
+ *  {place}". */
+export function OwnerChatHeader({ threadId, embedded }: { threadId: string; embedded: boolean }) {
+  const t = useTranslations("messages.thread");
+  const store = useStore();
+  const thread = store.threads.find((th) => th.id === threadId);
+  const request = store.placeRequests.find((r) => r.id === thread?.placeRequestId);
+  const place = store.places.find((p) => p.id === thread?.placeId);
+  const isOwner = place?.ownerId === store.currentUserId;
+  return (
+    <header data-chat-head className={headerClass(embedded)}>
+      <BackToInbox embedded={embedded} />
+      <span className="relative size-10 shrink-0 overflow-hidden rounded-xl bg-line">{place?.photos[0] && <Img src={place.photos[0]} alt="" fill sizes="40px" className="object-cover" />}</span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-body font-semibold leading-5 text-ink">{request?.houseTitle ?? t("unknown")}</p>
+        <p className="truncate text-small text-muted">{isOwner ? place?.name : t("ownerLine", { place: place?.name ?? "" })}</p>
+      </div>
+    </header>
+  );
+}

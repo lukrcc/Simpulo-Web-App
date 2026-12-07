@@ -1,6 +1,6 @@
 "use client";
 
-import { LogIn, Moon, Plus, Sun, UserPlus } from "lucide-react";
+import { Building2, CalendarDays, Inbox, MessageCircle, LogIn, Moon, Plus, Sun, UserPlus, Wallet, type LucideIcon } from "lucide-react";
 import { useThemeToggle } from "@/components/settings/ThemeSwitch";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
 import Link from "next/link";
@@ -12,10 +12,23 @@ import { useHydrated } from "@/lib/useHydrated";
 import { useRequireAuth } from "@/components/auth/AuthProvider";
 import { useMessagesUnread } from "@/components/notifications/useNotifications";
 import { Avatar } from "@/components/ui/Avatar";
-import { getCurrentUser, useStore } from "@/lib/store";
+import { getCurrentUser, isThreadUnread, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { filledIconOf } from "./header/FilledNavIcons";
 import { hidesTabBar, isNavActive, NAV_ITEMS, type NavItem } from "./nav";
+import { useViewMode } from "@/lib/viewMode";
+import { useNow } from "@/lib/useNow";
+import { PLACE_REQUEST_HOURS } from "@/config/policies";
+
+/** Owner view (CLAUDE.md "Besitzer-Ansicht"): its five tabs in the same style – Messages is the one Messages page. */
+const OWNER_TABS: readonly { href: string; key: "places" | "calendar" | "requests" | "earnings" | "messages"; icon: LucideIcon }[] = [
+  { href: "/owner/places", key: "places", icon: Building2 },
+  { href: "/owner/calendar", key: "calendar", icon: CalendarDays },
+  { href: "/owner/requests", key: "requests", icon: Inbox },
+  { href: "/owner/earnings", key: "earnings", icon: Wallet },
+];
+/** The owner's Messages (/owner/messages) – only the owner chats and Simpulo Support (CLAUDE.md "Owner view – Messages"). */
+const OWNER_MESSAGES = { href: "/owner/messages", key: "messages" as const, icon: MessageCircle };
 
 const item = (href: NavItem["href"]) => NAV_ITEMS.find((i) => i.href === href)!;
 
@@ -73,8 +86,17 @@ export function BottomTabBar() {
   // The "+": Open a House – before the launch without an accepted application "Apply to host".
   const openEntry = useOpenHouseEntry();
   const navRef = useRef<HTMLElement>(null);
-  const hidden = hidesTabBar(pathname, Boolean(me));
+  // No tab bar for visitors (CLAUDE.md "Besucher-Explore = eingeloggtes Explore"): the header has "Open a House" and "Log in". It follows the
+  // store's login, so it appears right after signing in – no reload.
+  const hidden = !me || hidesTabBar(pathname, Boolean(me));
   const hydrated = useHydrated();
+  const viewMode = useViewMode();
+  const owner = Boolean(me) && (viewMode === "owner" || pathname.startsWith("/owner"));
+  // Unread owner chats (the travel badge counts the other chats).
+  const ownerUnread = store.threads.filter((th) => th.type === "owner" && Boolean(me) && th.participantIds.includes(me?.id ?? "") && isThreadUnread(store, th)).length;
+  // Open requests whose 48 h haven't run out (expired ones aren't waiting any more).
+  const nowMs = useNow();
+  const pendingRequests = store.placeRequests.filter((r) => r.status === "pending" && (nowMs === null || Date.parse(r.createdAt) + PLACE_REQUEST_HOURS * 3_600_000 > nowMs) && store.places.some((p) => p.id === r.placeId && p.ownerId === me?.id)).length;
   // What the bar covers (--tabbar-clear, globals.css): it counts by default; a route without the bar says "none".
   useEffect(() => {
     if (!hidden) return;
@@ -110,6 +132,20 @@ export function BottomTabBar() {
       </li>
     );
   };
+  const ownerTab = ({ href, key, icon: Icon }: (typeof OWNER_TABS)[number], extra?: ReactNode) => {
+    const active = pathname === href || pathname.startsWith(`${href}/`) || (key === "places" && pathname.startsWith("/places/"));
+    return (
+      <li key={href} className="flex-1 md:flex-none">
+        <Link href={href} aria-current={active ? "page" : undefined} className={cn(CELL, active ? ON : OFF)}>
+          <span className="relative flex">
+            <Icon aria-hidden className="size-[22px] md:size-[18px]" strokeWidth={active ? 2.25 : 1.75} />
+            {extra}
+          </span>
+          <span className="bar-label">{t(`owner.${key}`)}</span>
+        </Link>
+      </li>
+    );
+  };
   // Straight under <body> (a portal once hydrated): no parent with transform, filter or overflow can break its glass.
   const bar = (
       <nav
@@ -124,6 +160,16 @@ export function BottomTabBar() {
         )}
       >
         <ul className="flex h-14 items-stretch px-1 md:h-11 md:items-center md:gap-0.5 md:px-0">
+          {owner ? (
+            <>
+              {ownerTab(OWNER_TABS[0])}
+              {ownerTab(OWNER_TABS[1])}
+              {ownerTab(OWNER_TABS[2], pendingRequests > 0 ? <UnreadBadge count={pendingRequests} /> : undefined)}
+              {ownerTab(OWNER_MESSAGES, ownerUnread > 0 ? <UnreadBadge count={ownerUnread} /> : undefined)}
+              {ownerTab(OWNER_TABS[3])}
+            </>
+          ) : (
+          <>
           {tab("/", t("items.explore"))}
           {me ? (
             <>
@@ -168,6 +214,8 @@ export function BottomTabBar() {
                 </button>
               </li>
             </>
+          )}
+          </>
           )}
           {/* Light ↔ dark at the end (CLAUDE.md "Hell/Dunkel in die Tab-Leiste"), after a fine upright line; the icon shows where it goes –
               the moon in the light mode, the sun in the dark one. From 744px; phones have it in Settings (no room). */}

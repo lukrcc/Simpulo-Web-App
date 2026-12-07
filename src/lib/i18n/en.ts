@@ -309,6 +309,7 @@ const en = {
     "itemUnreadCount": "{label}, {count} unread",
     "compactLabel": "Main",
     "yourSimpulo": "Your Simpulo",
+    "owner": { "places": "Places", "calendar": "Calendar", "requests": "Requests", "messages": "Messages", "earnings": "Earnings" },
     "notifications": "Notifications",
     "itemNew": "{label} – {count, plural, one {# new request} other {# new requests}}",
     "openFilters": "Show categories",
@@ -375,7 +376,7 @@ const en = {
     "vibeHouses": "{vibe} houses",
     "large": {
       "tagline": "Share a place. Find your people.",
-      "columns": { "places": "Places", "themes": "Themes", "explore": "Explore", "host": "Host", "simpulo": "Simpulo", "help": "Help" },
+      "columns": { "places": "Places", "themes": "Themes", "explore": "Explore", "host": "Host", "hosting": "Hosting & owners", "simpulo": "Simpulo", "help": "Help", "legal": "Legal" },
       "allPlaces": "All places →",
       "allThemes": "All themes →",
       "links": {
@@ -386,17 +387,32 @@ const en = {
         "becomeHost": "Become a host",
         "howHosting": "How hosting works",
         "hostFromPlace": "Host from your place",
+        "listPlace": "List your place – 0 % fees",
         "hostFaq": "Host FAQ",
         "about": "About",
         "howItWorks": "How it works",
-        "safety": "Safety",
+        "safety": "Safety & trust",
         "guidelines": "Community guidelines",
         "reportContent": "Report content",
         "contact": "Contact",
         "helpCenter": "Help center",
         "getHelp": "Get help",
         "shareIdea": "Share an idea",
-        "cancellation": "Cancellation policy"
+        "cancellation": "Cancellation policy",
+        "bali": "Bali",
+        "bangkok": "Bangkok",
+        "lisbon": "Lisbon",
+        "chiang-mai": "Chiang Mai",
+        "canggu": "Canggu",
+        "remoteWork": "Remote work",
+        "surf": "Surf",
+        "openHouse": "Open a House",
+        "ownerFaq": "Owner FAQ",
+        "help": "Help",
+        "impressum": "Impressum",
+        "privacy": "Privacy",
+        "terms": "Terms",
+        "cookies": "Cookies"
       },
       "discover": "Discover",
       "places": "Places",
@@ -412,7 +428,7 @@ const en = {
   "legal": {
     "lastUpdated": "Last updated {date}",
     "version": "Version {version}",
-    "draft": "Draft – not yet reviewed",
+    "draft": "Placeholder – check before launch",
     "draftText": "This text hasn't been reviewed by a lawyer yet. It can still change.",
     "addressFollows": "Address will be added before launch (internal note – the public site goes live only with a real business address).",
     "contents": "On this page",
@@ -514,6 +530,8 @@ const en = {
         "doItAgain": "Want to do it again?"
       },
       "resetMock": "Reset mock data",
+      "placesRow": "Places",
+      "placesApprove": "In review → live",
       "complete": "Mark as completed (writes the House)",
       "devLabel": "DEV",
       "sectionAccount": "Account",
@@ -596,6 +614,10 @@ const en = {
       "notNow": "Not now"
     },
     "reasons": {
+      "listPlace": {
+        "title": "List your place.",
+        "subline": "Sign in – your name and a photo are all we need to start."
+      },
       "join": {
         "title": "Your spot is waiting.",
         "subline": "Sign in to ask {hostName} if you can join."
@@ -617,8 +639,8 @@ const en = {
         "subline": "Welcome back – or welcome in."
       },
       "signup": {
-        "title": "Join Simpulo.",
-        "subline": "Share a place. Find your people."
+        "title": "Find your people.",
+        "subline": "Welcome back – or welcome in."
       },
       "connect": {
         "title": "Connect with {hostName}.",
@@ -2497,6 +2519,7 @@ const en = {
         "pickedTogether": "Place picked together",
         "shortlists": "{host} shortlists, crew votes",
         "livedHere": "{count, plural, one {# lived here} other {# lived here}}",
+        "simpuloPlace": "Simpulo place",
         "spotsLeftOf": "{count, plural, one {# spot left} other {# spots left}} of {total}",
         "placeOpen": "See the place on {domain}",
         "placeClose": "Close",
@@ -3493,6 +3516,20 @@ const en = {
       "add": "Add",
       "byLink": "Invite by link",
       "byLinkHint": `You get a link right after opening – it holds a spot for ${H.invite}h`
+    },
+    "simpuloPlaces": {
+      "label": "Where the place comes from",
+      "simpulo": "Simpulo places",
+      "own": "Bring your own link",
+      "none": "No Simpulo places here yet.",
+      "rooms": "{count, plural, one {# room} other {# rooms}}",
+      "wifi": "{mbps} Mbps",
+      "perPerson": "{price} pp a month with {count}",
+      "view": "View",
+      "minStay": "at least {weeks, plural, one {# week} other {# weeks}}",
+      "ownerHosts": "The owner lives there – it becomes a Hosted House.",
+      "openPage": "Open the place's page",
+      "ownThis": "Own this place? List it"
     },
     "kind": {
       "popular": "Popular for {topic}",
@@ -4879,6 +4916,9 @@ const en = {
       "notFound": "Chat not found",
       "viewHouse": "View House",
       "backToMessages": "Back to messages",
+      "ownerLine": "Owner · {place}",
+      "ownerChat": "Owner",
+      "ownerChatLine": "Chat with the owner of {place}",
       "sayHiCrew": "Say hi – the House is here.",
       "sayHiDirect": "Say hi – {name}'s here.",
       "sayHiDirectUnknown": "Say hi – they're here.",
@@ -5738,6 +5778,7 @@ const en = {
       "copyProfileLink": "Copy profile link",
       "profileLinkCopied": "Profile link copied",
       "accountCardSub": "Profile, sign-in & security",
+      "contactSimpulo": "Contact Simpulo",
       "back": "Settings",
       "backProfile": "Profile",
       "saved": "Saved",
@@ -5752,7 +5793,8 @@ const en = {
         "appearance": "Appearance",
         "language": "Language",
         "help": "Help",
-        "about": "About"
+        "about": "About",
+        "listPlace": "List your place"
       },
       "account": {
         "groupSignIn": "Sign-in",
@@ -6833,6 +6875,10 @@ const en = {
     }
   },
   "seo": {
+    "placePage": {
+      "title": "Houses in {place}",
+      "description": "Live together for a while in {place} – open Houses with a crew, a month or a few weeks. Free to ask, pay only after the host says yes."
+    },
     "breadcrumbs": {
       "home": "Home",
       "label": "Breadcrumb"
@@ -7605,7 +7651,7 @@ const en = {
       "title": "Three steps to your people",
       "steps": {
         "find": { "title": "Find a House", "text": "A place, a few weeks, a theme – and a host who opens it." },
-        "join": { "title": "Join the crew", "text": "Ask to join. You pay your share only once the host says yes and the crew is complete." },
+        "join": { "title": "Join the crew", "text": "Asking is free. Once the host accepts, you pay a 20 % deposit – free to cancel for 48 h." },
         "leave": { "title": "Leave with your people", "text": "Live together, then keep the ones you'd live with again." }
       }
     },
@@ -7633,7 +7679,7 @@ const en = {
       "title": "Living with new people, safely",
       "items": {
         "verified": { "title": "Verified hosts", "text": "Every host checks their ID before their first House – you see the check on their profile." },
-        "payAfterYes": { "title": "Pay only after the host says yes", "text": "Asking is free. Nothing is charged until you're accepted and the crew is complete." },
+        "payAfterYes": { "title": "Pay only after the host says yes", "text": "Asking is free. Once the host accepts, you pay a 20 % deposit – free to cancel for 48 h." },
         "helpOnSite": { "title": "Help on site", "text": "Something wrong during your stay? Get help right from the House." },
         "report": { "title": "Report in one tap", "text": `Report a person, a message or a photo – we look at it within ${H.reportReview} hours.` }
       },
@@ -7642,13 +7688,18 @@ const en = {
     "hosts": {
       "eyebrow": "For hosts",
       "title": "Open a House around your thing",
-      "text": "Share your place or find one with your crew. Everyone pays their share – you can add a fee if you lead the programme.",
+      "text": "Crew Houses: you live in and pay your share like everyone. Hosted Houses: you can add a host fee.",
       "become": "Become a host",
       "howHosting": "How hosting works"
     },
     "faq": {
       "title": "Questions",
       "all": "All questions"
+    },
+    "howItWorks": {
+      "title": "How it works",
+      "intro": "Find a House, join its crew, live together for a few weeks – and keep the people you'd live with again.",
+      "metaDescription": "How Simpulo works: find a House, ask to join for free, pay a 20 % deposit once the host accepts and live together for a few weeks."
     },
     "guides": {
       "title": "Guides",
@@ -7887,6 +7938,233 @@ const en = {
     "inactive90": { "subject": "A lot happened on Simpulo", "text": "New Houses, new places, new people. Have a look – no rush." }
   },
   /** /waitlist (before the launch) and /unsubscribe */
+  "contact": {
+    "button": "Contact Simpulo",
+    "title": "Contact Simpulo",
+    "about": "About {name}",
+    "topic": "What's it about?",
+    "message": "Your message",
+    "placeholder": "Tell us what's going on – the more detail, the faster we can help.",
+    "send": "Send",
+    "sent": "Sent – we'll get back to you.",
+    "sentHint": "It's in Messages now – our answer comes there, in the chat with Simpulo.",
+    "openMessages": "Open in Messages",
+    "templates": {
+      "received": "Thanks for writing – we've got it and will get back to you here soon.",
+      "payout": "Payouts go out the day after move-in, straight to your bank via Stripe. If your payout account still needs something, you'll see it under Earnings.",
+      "address": "The exact address is shared 2 days before arrival, once everyone has paid – until then you see the area.",
+      "calendar": "You can change your periods any time under Calendar – crews only see what's free.",
+      "listing": "We've looked at your listing – small changes are under Places › Edit; it stays live while you edit."
+    },
+    "topics": {
+      "crew": { "booking": "My booking", "payment": "A payment", "house": "The House", "other": "Something else" },
+      "host": { "payout": "My payout", "crew": "My crew", "listing": "My House page", "other": "Something else" },
+      "owner": { "listing": "My listing", "calendar": "Calendar", "payout": "Payouts", "other": "Something else" }
+    }
+  },
+  "owner": {
+    "loginTitle": "Log in to see your places.",
+    "actions": "Owner view",
+    "toOwner": "Owner view",
+    "toTravel": "Travel view",
+    "addPlace": "Add a place",
+    "hint": "Your places live here now",
+    "hintClose": "Close",
+    "places": {
+      "title": "Places",
+      "sub": "{count, plural, =0 {No places yet} one {# place} other {# places}}",
+      "add": "Add a place",
+      "addLine": "0 % fees – you keep your price"
+    },
+    "calendar": {
+      "title": "Calendar",
+      "sub": "When crews can book your places – whole periods, never single nights.",
+      "legend": "Legend",
+      "available": "Available",
+      "requested": "Requested",
+      "booked": "Booked",
+      "empty": "List a place to plan its calendar.",
+      "minStay": "Minimum stay {weeks, plural, one {# week} other {# weeks}}",
+      "from": "From",
+      "to": "To",
+      "add": "Add period",
+      "remove": "Remove period",
+      "problemOrder": "The end has to come after the start.",
+      "problemShort": "A period needs at least {weeks, plural, one {# week} other {# weeks}} – your minimum stay.",
+      "ical": "Sync with Airbnb (iCal) – coming soon"
+    },
+    "requests": {
+      "title": "Requests",
+      "sub": "{count, plural, =0 {Nothing waiting for you} one {# crew is waiting for your answer} other {# crews are waiting for your answer}}",
+      "empty": "No requests yet. Crews ask here once your place is live.",
+      "people": "{count, plural, one {# person} other {# people}}",
+      "respondWithin": "Respond within {hours} h",
+      "confirm": "Confirm",
+      "decline": "Decline",
+      "host": "Host",
+      "noGoodToKnow": "Hasn't shared how they live yet.",
+      "status": { "confirmed": "Confirmed", "declined": "Declined", "expired": "Expired" }
+    },
+    "earnings": {
+      "title": "Earnings",
+      "keep": "You keep 100 %",
+      "keepLine": "No fee for owners – crews pay Simpulo's {percent} % service fee.",
+      "paid": "Paid out",
+      "pending": "Pending",
+      "next": "Next payout",
+      "nextOn": "On {date}, the day after move-in",
+      "nextNone": "Nothing coming up yet",
+      "houses": "{count, plural, =0 {No Houses} one {# House} other {# Houses}}",
+      "accountTitle": "Add your payout account",
+      "accountText": "Payouts go straight to you via Stripe. Simpulo never holds your money.",
+      "perHouse": "Per House",
+      "empty": "Your first payout comes the day after a crew moves in.",
+      "status": { "paid": "Paid out", "pending": "Pending" }
+    }
+  },
+  "listYourPlace": {
+    "metaTitle": "List your place",
+    "title": "List your place on Simpulo",
+    "sub": "0 % fees. You set the price. Crews stay a whole month.",
+    "start": "Start listing",
+    "cards": {
+      "zero": { "title": "0 %", "text": "No fee for you. Crews pay Simpulo's 10 % service fee on top of your price." },
+      "months": { "title": "Whole months", "text": "Crews take the whole place for weeks or months – no single nights, no turnover every weekend." },
+      "people": { "title": "Real people", "text": "Every guest has a profile and is verified. A host knows the crew before they move in." }
+    },
+    "howTitle": "How it works",
+    "how": {
+      "list": { "title": "List", "text": "Photos, rooms, when it's free, your price – about ten minutes." },
+      "review": { "title": "We review", "text": "Within 48 hours we check your listing and put it live." },
+      "request": { "title": "Crews request", "text": "Hosts open a House in your place; you see who's coming." },
+      "paid": { "title": "Paid via Stripe", "text": "Payouts go straight to you. Simpulo never holds your money." }
+    },
+    "calcTitle": "What you get",
+    "calcLabel": "Your price a month (€)",
+    "youGet": "You get",
+    "crewsPay": "Crews pay (+{percent} %)",
+    "airbnb": "On Airbnb you'd get",
+    "calcNote": "Airbnb is a rough estimate – their fees depend on your settings.",
+    "faqTitle": "Questions",
+    "faq": {
+      "fee": { "q": "Who pays the fee?", "a": "The crew. You get your full price; guests pay Simpulo's 10 % service fee on top." },
+      "airbnb": { "q": "Can I list on Airbnb too?", "a": "Yes. Keep your calendars in sync yourself for now – calendar sync is coming." },
+      "cancel": { "q": "What if I need to cancel?", "a": "Tell us as early as you can. The crew gets everything back, and we help them find another place." }
+    }
+  },
+  "listPlace": {
+    "metaTitle": "List your place",
+    "loginTitle": "Log in to list your place",
+    "step": "Step {n} of {total}",
+    "questions": {
+      "type": "What kind of place is it?",
+      "location": "Where is it?",
+      "photos": "Add photos",
+      "rooms": "Rooms and beds",
+      "work": "Work setup",
+      "availability": "When can a House stay?",
+      "price": "Price",
+      "live": "Do you live there?",
+      "license": "One last thing",
+      "review": "Check and send"
+    },
+    "types": { "villa": "Villa", "apartment": "Apartment", "coliving": "Coliving", "house": "House" },
+    "titleLabel": "Title",
+    "titlePlaceholder": "Berawa villa with pool",
+    "city": "City",
+    "area": "Area",
+    "country": "Country",
+    "photosHint": "At least {min} photos – {count} added.",
+    "addPhotos": "Add photos",
+    "removePhoto": "Remove photo",
+    "photosCount": "{count, plural, one {# photo} other {# photos}}",
+    "rooms": "Rooms",
+    "room": "Room {n}",
+    "roomKinds": { "private": "Private", "shared": "Shared" },
+    "beds": "Beds",
+    "wifi": "Wi-Fi speed (Mbps)",
+    "desks": "Desks",
+    "extras": "Extras",
+    "crew": {
+      "badge": "Crew-ready",
+      "entireUnit": "Is the whole place for the crew?",
+      "entireYes": "Yes, the whole place",
+      "entireNo": "No, others live there too",
+      "bedroomsWithDoor": "Bedrooms with a door",
+      "bathrooms": "Bathrooms",
+      "commonArea": "Shared living area",
+      "kitchen": "Kitchen",
+      "photosPerBedroom": "I added a photo of each bedroom",
+      "extras": { "pool": "Pool", "garden": "Garden", "rooftop": "Rooftop", "design": "Design place" },
+      "ready": "Crew-ready ✓",
+      "notYet": "Almost crew-ready",
+      "notYetNote": "You can still send it – crew-ready places show first to crews.",
+      "fix": {
+        "entireUnit": "Offer the whole place – crews live without strangers",
+        "bedrooms": "At least 3 bedrooms with a door",
+        "bathrooms": "At most 2 people per bathroom – add a bathroom or fewer beds",
+        "commonKitchen": "A shared living area and a kitchen",
+        "wifi": "Wi-Fi of at least 50 Mbps",
+        "bedroomPhotos": "Add photos of each bedroom",
+        "minStay": "A minimum stay of at least 2 weeks"
+      }
+    },
+    "minStay": "Minimum stay",
+    "weeks": "wk",
+    "availabilityHint": "Periods a House can take the place – no single nights.",
+    "from": "From",
+    "to": "To",
+    "addPeriod": "Add a period",
+    "removePeriod": "Remove period",
+    "periodTooShort": "A period needs at least {weeks} weeks.",
+    "priceModes": { "month": "Whole place a month", "room": "Per room a month" },
+    "priceSuffix": { "month": "a month", "room": "per room a month" },
+    "zeroFee": "0 % fees for you – you get your full price.",
+    "crewsPay": "Crews pay {price} – you get {you}.",
+    "airbnbTip": "Tip: your Airbnb price minus ~10 % still earns you more here.",
+    "monthlyTotal": "{total} a month for all {rooms} rooms.",
+    "liveYes": "Yes, I live there",
+    "liveNo": "No",
+    "liveYesHint": "Then it's a Hosted House – you host the crew yourself.",
+    "liveHint": "Booked only as a House – a crew takes the whole place, never single guests.",
+    "license": "I'm allowed to rent this place for stays of 2+ weeks.",
+    "licenseHint": "Your landlord or local rules may need to allow it – Simpulo doesn't check this for you.",
+    "review": { "place": "Place", "location": "Location", "photos": "Photos", "rooms": "Rooms", "work": "Work setup", "availability": "Availability", "price": "Price", "live": "You live there" },
+    "roomsLine": "{rooms, plural, one {# room} other {# rooms}} · {beds, plural, one {# bed} other {# beds}}",
+    "workLine": "{wifi} Mbps · {desks, plural, one {# desk} other {# desks}}",
+    "payoutsTitle": "Payouts",
+    "payoutsText": "Payouts go straight to you via Stripe. Simpulo never holds your money.",
+    "edit": "Edit",
+    "back": "Back",
+    "next": "Next",
+    "submit": "Send for review",
+    "save": "Save",
+    "sent": "Sent – we'll review your place.",
+    "saved": "Saved",
+    "status": { "draft": "Draft", "in_review": "In review", "needs_changes": "Needs changes", "live": "Live", "paused": "Paused" },
+    "freeFrom": "Free {month}",
+    "page": {
+      "edit": "Edit",
+      "pause": "Pause",
+      "resume": "Go live again",
+      "facts": "The place",
+      "rooms": "Rooms",
+      "roomKinds": "Room types",
+      "roomKindsLine": "{private} private · {shared} shared",
+      "work": "Work setup",
+      "minStay": "Minimum stay",
+      "minStayLine": "{weeks, plural, one {# week} other {# weeks}}",
+      "price": "Price",
+      "host": "House type",
+      "hosted": "Hosted House – the owner lives there",
+      "crew": "Crew House",
+      "extras": "Extras",
+      "onlyAsHouse": "Booked only as a House – never alone, never single nights.",
+      "availability": "Availability",
+      "housesHere": "Houses here",
+      "noHouses": "No Houses here yet."
+    }
+  },
   "waitlistPage": {
     "title": "Find your people.",
     "text": "Simpulo opens soon. Leave your email and we'll write when Houses open.",

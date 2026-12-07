@@ -69,8 +69,12 @@
   --on-signal: #ffffff;
   /* A white plate whatever the ground: brand marks' circle (Find me), slider knobs, the vibe dot's edge, a light button on a photo. */
   --plate: #ffffff;
+  /* Words and line icons ON the plate (the globe of a custom link) – dark in both modes, the plate stays white. */
+  --plate-ink: #1d1d1f;
   /* Behind a dialog; the header's manual scrim is lighter. */
   --scrim: rgba(34, 30, 27, 0.18);
+  /* The sign-in panel's backdrop: black 30 %, no blur (both modes). */
+  --scrim-plain: rgb(0 0 0 / 0.3);
   --card-soft-blur: blur(16px);
   --glass-sheen: none;
   --scrim-soft: rgba(34, 30, 27, 0.12);

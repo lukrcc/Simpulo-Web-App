@@ -9,7 +9,7 @@ import { Anchored } from "@/components/ui/Anchored";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { BrandMark, SOCIAL_ICONS } from "@/components/ui/socialIcons";
+import { BrandMark, FaviconMark, SOCIAL_ICONS } from "@/components/ui/socialIcons";
 import { useSaveProfile } from "@/components/profile/ProfileEditor";
 import { HANDLE_PREFIX, MAX_SOCIAL_LINKS, SOCIAL_GROUPS, detectSocial, platformOfLink, socialHandle, socialUrl } from "@/lib/socialLinks";
 import type { SocialLink, SocialPlatform, User } from "@/lib/types";
@@ -18,25 +18,13 @@ import { cn } from "@/lib/utils";
 /** A white circle with the original logo in its brand colour (CLAUDE.md "Social-Links mit Original-Logos"); a fine edge on the white page. */
 const CIRCLE = "grid shrink-0 place-items-center overflow-hidden rounded-full bg-plate ring-1 ring-ink/8";
 
-/** A custom link's favicon through our server; a 404 (or none) falls back to the globe. */
-function Favicon({ url, className }: { url: string; className?: string }) {
-  const [failed, setFailed] = useState(false);
-  let domain = "";
-  try {
-    domain = new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    // no domain – the globe
-  }
-  const Globe = SOCIAL_ICONS.website.icon;
-  if (!domain || failed) return <Globe aria-hidden className={className} color="currentColor" />;
-  // eslint-disable-next-line @next/next/no-img-element -- a tiny proxied icon; next/image would need every domain configured
-  return <img src={`/api/favicon?domain=${encodeURIComponent(domain)}`} alt="" onError={() => setFailed(true)} className={cn("rounded-sm bg-white object-contain p-0.5", className)} />;
-}
+/** A custom link's favicon – with the globe as its fallback (components/ui/socialIcons.tsx FaviconMark). */
+const Favicon = FaviconMark;
 
 /** The bare mark (CLAUDE.md "Social-Links ohne Capsule"): the original logo in its brand colour, no circle; a custom link its favicon. */
 function BareMark({ link, className }: { link: SocialLink; className: string }) {
   const platform = platformOfLink(link);
-  return platform === "website" && link.platform === "website" ? <Favicon url={link.value} className={cn(className, "text-ink")} /> : <BrandMark platform={platform} className={className} />;
+  return platform === "website" && link.platform === "website" ? <Favicon url={link.value} className={className} /> : <BrandMark platform={platform} className={className} />;
 }
 
 export function ProfileSocials({ user, isMe, editing }: { user: User; isMe: boolean; editing: boolean }) {
@@ -351,7 +339,7 @@ function AddPanel({ links, anchor, onAdd, onClose }: { links: SocialLink[]; anch
       <div className="flex flex-col gap-1">
       <label className="flex h-11 min-w-0 items-center gap-2 rounded-full bg-(--fill) pl-1.5 pr-1.5">
         <span aria-hidden className={cn(CIRCLE, "size-8")}>
-          {shown === "website" && found ? <Favicon url={found.value} className="size-[18px] text-ink" /> : shown ? <BrandMark platform={shown} className="size-[18px]" /> : <Link2 className="size-4 text-muted" />}
+          {shown === "website" && found ? <Favicon url={found.value} className="size-[18px]" /> : shown ? <BrandMark platform={shown} className="size-[18px]" /> : <Link2 className="size-4 text-muted" />}
         </span>
         <input
           ref={input}

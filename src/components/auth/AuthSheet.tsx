@@ -61,9 +61,10 @@ export function AuthSheet({ open, reason, hostName, onClose, onSuccess }: AuthSh
       subtitle={completing ? undefined : copy.subline}
       large
       focusOverlay
+      plainBackdrop
     >
       {/* Remounted on every open, so it always starts at the provider buttons. */}
-      {open && <AuthOptions onSuccess={onSuccess} onCompleting={() => setCompleting(true)} />}
+      {open && <AuthOptions onSuccess={onSuccess} onCompleting={() => setCompleting(true)} minimal={reason === "listPlace"} />}
     </Sheet>
   );
 }
@@ -76,6 +77,8 @@ interface AuthOptionsProps {
    * step (e.g. the sheet header); otherwise the step brings its own heading.
    */
   onCompleting?: () => void;
+  /** Owners through /list-your-place (CLAUDE.md "Einstieg für Besitzer"): only photo + name (and the legal 18+ tick) – the rest later. */
+  minimal?: boolean;
 }
 
 /**
@@ -84,7 +87,7 @@ interface AuthOptionsProps {
  * photo, name, age or country): the "Complete your profile" form replaces the options in place, and `onSuccess`
  * only runs after it was saved – so pending actions (send a request, publish a House) continue afterwards.
  */
-export function AuthOptions({ onSuccess, onCompleting }: AuthOptionsProps) {
+export function AuthOptions({ onSuccess, onCompleting, minimal = false }: AuthOptionsProps) {
   const t = useTranslations("auth");
   const tc = useTranslations("common");
   const { users, login } = useStore();
@@ -98,7 +101,7 @@ export function AuthOptions({ onSuccess, onCompleting }: AuthOptionsProps) {
   // Decide by the id just logged in – `currentUserId` from useStore() may still be the old value this render.
   function loggedIn(userId: string) {
     const user = users.find((u) => u.id === userId);
-    if (user && !isProfileComplete(user)) {
+    if (user && (minimal ? !(user.photos[0] && user.name.trim()) || consentState(user, "age", versions) !== "ok" : !isProfileComplete(user))) {
       setCompletingId(userId);
       onCompleting?.();
     } else if (user && consentState(user, "terms", versions) !== "ok") {
@@ -113,7 +116,7 @@ export function AuthOptions({ onSuccess, onCompleting }: AuthOptionsProps) {
 
   const completingUser = completingId ? users.find((u) => u.id === completingId) : undefined;
   if (completingUser) {
-    return <CompleteProfileForm user={completingUser} onDone={(id) => onSuccess(id, { registered: true })} heading={!onCompleting} />;
+    return <CompleteProfileForm user={completingUser} onDone={(id) => onSuccess(id, { registered: true })} heading={!onCompleting} minimal={minimal} />;
   }
 
   // No real auth yet: either provider opens a picker of mock users.

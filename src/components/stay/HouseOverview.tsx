@@ -34,6 +34,7 @@ import type { ChatCard, Stay, User } from "@/lib/types";
 import { cn, firstName, housePhotos } from "@/lib/utils";
 import { PHOTO_BADGE } from "@/components/HouseCard";
 import { areaStatusOf, managesHouse, upcomingOf, type AreaStatus } from "./AreaPanels";
+import { ContactSimpuloButton } from "@/components/help/ContactSimpulo";
 import { useHostTaskList } from "./ArcBefore";
 import { CrewMenu } from "./CrewMenu";
 import { PlaceCard } from "./HouseDesktop";
@@ -72,6 +73,8 @@ export function HouseOverview({ stay, crew, today, now, crewList }: { stay: Stay
             <span aria-hidden className={cn("size-1.5 rounded-full", STATUS_DOT[status])} />
             {t(`status.${status}`)}
           </span>
+          {/* Hosts ask Simpulo with this House attached (CLAUDE.md "Admin-Postfach"). */}
+          {stay.hostId === me && <ContactSimpuloButton role="host" stayId={stay.id} className="ml-auto text-small" />}
         </p>
       </header>
       {/* Row 1 – one height, 1 · 2 · 1 on the 4-column grid. */}

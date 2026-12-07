@@ -22,8 +22,6 @@ const nextConfig: NextConfig = {
       { source: "/demo-login", destination: "/preview", permanent: false },
       // Getting the app: /get.
       { source: "/install", destination: "/get", permanent: false },
-      // How it works is gone: the FAQ explains Simpulo (the query, e.g. ?role=host, goes along).
-      { source: "/how-it-works", destination: "/help", permanent: true },
       // SEO URLs: House pages moved from /stays/… to /house/…, the imprint to /impressum – old links keep working.
       { source: "/stays/:slug", destination: "/house/:slug", permanent: true },
       { source: "/imprint", destination: "/impressum", permanent: true },

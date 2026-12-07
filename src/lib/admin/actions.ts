@@ -131,6 +131,33 @@ export function useAdminActions() {
       else notifyByEmail(ticket.email, "supportReply", { body: text });
       appendAdminLog("ticket_replied", ticketLabel(ticket), by);
     },
+    /** Admin › Anfragen (CLAUDE.md "Admin-Postfach"): an answer – the same as a ticket's, in Messages › Simpulo Support; logged with the request. */
+    replyInquiry(ticket: SupportTicket, text: string) {
+      const at = new Date().toISOString();
+      patchTicket(ticket.id, (t) => ({ replies: [...t.replies, { id: `r-${Date.now().toString(36)}`, from: "admin", by, text, createdAt: at }], status: "answered", ...(t.inquiry && { inquiry: { ...t.inquiry, readAt: t.inquiry.readAt ?? at } }) }));
+      const line = `Simpulo replied: ${text.length > 80 ? `${text.slice(0, 79)}…` : text}`;
+      if (ticket.userId) notify(ticket.userId, "supportReply", { key: "supportReply", values: {}, eventId: `support-${ticket.id}-${Date.now()}`, href: "/messages?id=support", text: line });
+      else notifyByEmail(ticket.email, "supportReply", { body: text });
+      appendAdminLog("inquiry_reply", ticketLabel(ticket), by, ticket.id);
+    },
+    /** An internal note – never shown to the person. */
+    noteInquiry(ticket: SupportTicket, text: string) {
+      const at = new Date().toISOString();
+      patchTicket(ticket.id, (t) => (t.inquiry ? { inquiry: { ...t.inquiry, notes: [...t.inquiry.notes, { text, at, by }] } } : {}));
+      appendAdminLog("inquiry_note", ticketLabel(ticket), by, ticket.id);
+    },
+    /** "Erledigt" – and back to open. */
+    setInquiryDone(ticket: SupportTicket, done: boolean) {
+      const at = new Date().toISOString();
+      patchTicket(ticket.id, (t) => (t.inquiry ? { status: done ? "closed" : "open", inquiry: { ...t.inquiry, doneAt: done ? at : undefined } } : {}));
+      appendAdminLog("inquiry_done", `${ticketLabel(ticket)} · ${done ? "erledigt" : "wieder offen"}`, by, ticket.id);
+    },
+    /** Opened by the team: no longer unread (not logged – reading isn't an action). */
+    readInquiry(ticket: SupportTicket) {
+      if (!ticket.inquiry || ticket.inquiry.readAt) return;
+      const at = new Date().toISOString();
+      patchTicket(ticket.id, (t) => (t.inquiry ? { inquiry: { ...t.inquiry, readAt: at } } : {}));
+    },
     setTicketStatus(ticket: SupportTicket, status: TicketStatus) {
       if (ticket.status === status) return;
       patchTicket(ticket.id, () => ({ status }));

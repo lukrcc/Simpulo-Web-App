@@ -640,6 +640,8 @@ export interface Stay {
   accommodationPhoto?: string;
   /** "Host from your place": the saved Place (lib/types.ts) this House is a window of – the host lives there ("Host lives here") */
   placeId?: string;
+  /** A Simpulo place (CLAUDE.md "Open a House – Place aus Simpulo Places"): a listed place it's booked in, through Simpulo */
+  simpuloPlaceId?: string;
   /** Practical things the host shares before the House (check-in, what to bring, the programme) */
   practical?: StayPractical;
   /** The arc's first night: when the host started it – the only thing kept of it (a signal, nothing that was said) */
@@ -928,7 +930,11 @@ export interface MessageEvent {
  */
 export interface Thread {
   id: string;
-  type: 'house' | 'direct' | 'updates' | 'support';
+  /** 'owner': the owner of a listed place ↔ the crew that booked it (CLAUDE.md "Owner view – Messages") – apart from the crew's own chat */
+  type: 'house' | 'direct' | 'updates' | 'support' | 'owner';
+  /** An owner chat: its request (PlaceRequest) and place */
+  placeRequestId?: string;
+  placeId?: string;
   /** The House it's about (house and direct are tied to one) */
   houseId?: string;
   participantIds: string[];

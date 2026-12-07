@@ -3,8 +3,6 @@ import { getTranslations } from "next-intl/server";
 import { CONTACT_EMAIL } from "@/components/layout/secondaryLinks";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { HomeEntry } from "@/components/views/HomeEntry";
-import { FAQ } from "@/config/faq";
-import { LANDING_FAQ } from "@/config/landing";
 import { absoluteUrl, pageMetadata, SITE_NAME } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -16,10 +14,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return { ...pageMetadata({ title: t("siteTitle"), description: t("siteDescription"), path: "/", share }), title: { absolute: t("siteTitle") } };
 }
 
-/** /: the start page for visitors (Landing, indexed), Explore once signed in (HomeEntry). */
+/** /: Explore for everyone (CLAUDE.md "Besucher-Explore = eingeloggtes Explore"); the former start page is /how-it-works. */
 export default async function HomePage() {
   const t = await getTranslations("meta");
-  const tFaq = await getTranslations("faq.items");
   const organization = {
     "@context": "https://schema.org",
     "@type": "Organization",
@@ -38,18 +35,9 @@ export default async function HomePage() {
     // Search from a search engine or an AI answer: a place name opens Explore there (?q=, lib/exploreFilters.ts).
     potentialAction: { "@type": "SearchAction", target: { "@type": "EntryPoint", urlTemplate: `${absoluteUrl("/explore")}?q={search_term_string}` }, "query-input": "required name=search_term_string" },
   };
-  // The start page's four questions as FAQPage data (the same words as on the page).
-  const faq = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: LANDING_FAQ.map(({ role, id }) => {
-      const values = FAQ[role].find((x) => x.id === id)?.values;
-      return { "@type": "Question", name: tFaq(`${id}.question` as "payment.question"), acceptedAnswer: { "@type": "Answer", text: tFaq(`${id}.answer` as "payment.answer", values) } };
-    }),
-  };
   return (
     <>
-      <JsonLd data={[organization, website, faq]} />
+      <JsonLd data={[organization, website]} />
       <HomeEntry />
     </>
   );

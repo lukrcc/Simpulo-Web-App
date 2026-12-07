@@ -12,7 +12,7 @@ import { DoItAgainCard } from "@/components/chat/ChatCards";
 import { Composer, type ReplyDraft } from "@/components/chat/Composer";
 import { MessageList, NewestFirstContext } from "@/components/chat/MessageList";
 import { DEFAULT_CHAT_COLOR, OwnChatColorContext, useChatColor, type ChatColor } from "@/lib/chatColors";
-import { CrewHeader, DirectHeader } from "@/components/chat/ThreadHeader";
+import { CrewHeader, DirectHeader, OwnerChatHeader } from "@/components/chat/ThreadHeader";
 import { useOfferInstall } from "@/components/installPromptContext";
 import { Container } from "@/components/layout/Container";
 import { Button } from "@/components/ui/ActionButton";
@@ -116,7 +116,7 @@ function ChatGate({ threadId, embedded, inline = false }: { threadId: string; em
 
   // Crew threads open up only after acceptance (participants), direct threads only to the two people in them.
   // A direct chat between two people needs no House (CLAUDE.md "Direktnachrichten": Lived with, Friends, a message request).
-  if (!thread || (!stay && thread.type !== "direct") || !store.currentUserId || !thread.participantIds.includes(store.currentUserId)) {
+  if (!thread || (!stay && thread.type !== "direct" && thread.type !== "owner") || !store.currentUserId || !thread.participantIds.includes(store.currentUserId)) {
     const empty = (
       <EmptyState
         icon={SearchX}
@@ -374,7 +374,9 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
           {/* From 744px no head (CLAUDE.md "Messages breiter und ruhiger"): the chosen chat is marked in the strip, its colours and "···"
               sit at the strip's right end (ChatTools). Phones keep their own head. */}
           {/* The chat's head (CLAUDE.md "Messages als Seitenleiste + Chat"): picture, name, the House's dates, "···" – phones with the back arrow. */}
-          {thread.type === "house" && stay ? (
+          {thread.type === "owner" ? (
+            <OwnerChatHeader threadId={thread.id} embedded={embedded} />
+          ) : thread.type === "house" && stay ? (
             <CrewHeader stay={stay} embedded={embedded} threadId={thread.id} onInfo={onInfo} infoOpen={showInfo} />
           ) : (
             <DirectHeader stay={stay} other={other} embedded={embedded} threadId={thread.id} onInfo={onInfo} infoOpen={showInfo} />
@@ -383,11 +385,11 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
           {requestBar}
         </>
       }
-      composer={lockedLine !== null ? (lockedLine ? <p data-request-locked className="glass-float mx-auto w-fit rounded-full px-5 py-3 text-center text-body text-muted">{lockedLine}</p> : undefined) : <Composer threadId={thread.id} placeholder={thread.type === "house" ? t("composerCrew") : t("composerDirect", { name: otherName ?? "" })} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} />}
+      composer={lockedLine !== null ? (lockedLine ? <p data-request-locked className="glass-float mx-auto w-fit rounded-full px-5 py-3 text-center text-body text-muted">{lockedLine}</p> : undefined) : <Composer threadId={thread.id} placeholder={thread.type === "house" || thread.type === "owner" ? t("composerCrew") : t("composerDirect", { name: otherName ?? "" })} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} />}
     >
       <MessageList
         thread={thread}
-        emptyText={thread.type === "house" ? t("sayHiCrew") : otherName ? t("sayHiDirect", { name: otherName }) : t("sayHiDirectUnknown")}
+        emptyText={thread.type === "house" || thread.type === "owner" ? t("sayHiCrew") : otherName ? t("sayHiDirect", { name: otherName }) : t("sayHiDirectUnknown")}
         onReply={setReplyTo}
         footer={
           ended && stay ? (

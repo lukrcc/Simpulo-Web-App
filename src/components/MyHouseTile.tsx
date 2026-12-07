@@ -4,7 +4,7 @@ import { Camera } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { MouseEventHandler, ReactNode } from "react";
-import { CardStatusChip } from "@/components/HouseCard";
+import { CardStatusChip, PHOTO_BADGE } from "@/components/HouseCard";
 import { cardTextShadow } from "@/components/ui/glass";
 import { Img } from "@/components/ui/Img";
 import { useFormat } from "@/i18n/format";
@@ -39,6 +39,7 @@ export function PhotoTile({
   tall = false,
   owner,
   ownerLabel,
+  badge,
 }: {
   href: string;
   photo?: string;
@@ -56,6 +57,8 @@ export function PhotoTile({
    *  the label then moves top right. */
   owner?: User | null;
   ownerLabel?: string;
+  /** A badge above the title in dark glass ("Crew-ready" – CLAUDE.md "Crew-ready-Standard") */
+  badge?: string;
 }) {
   const link = (
     <Link href={href} data-shelf-media className={cn("relative block overflow-hidden", owner ? "h-full" : tall ? "aspect-4/5 rounded-(--card-radius)" : "aspect-4/3 rounded-2xl", "bg-linear-to-br from-(--card-blank-from) to-(--card-blank-to) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)")}>
@@ -68,6 +71,7 @@ export function PhotoTile({
         )}
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-shade/60 via-shade/25 to-transparent" />
         <span className={cn("absolute inset-x-0 bottom-0 flex flex-col px-4 pb-3.5", cardTextShadow)}>
+          {badge && <span className={cn(PHOTO_BADGE, "mb-2 w-fit")}>{badge}</span>}
           <span className="truncate text-body-lg font-semibold text-on-image">{title}</span>
           {sub && <span className="truncate text-small text-on-image/85">{sub}</span>}
         </span>

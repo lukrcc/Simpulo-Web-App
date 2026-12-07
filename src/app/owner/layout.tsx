@@ -1,0 +1,21 @@
+import type { Metadata } from "next";
+import { Suspense, type ReactNode } from "react";
+import { OwnerPageActions } from "@/components/owner/OwnerPageActions";
+import { OwnerSwitchHint } from "@/components/owner/OwnerSwitchHint";
+import { PRIVATE_ROBOTS } from "@/lib/seo";
+
+/** The Owner view (CLAUDE.md "Besitzer-Ansicht"): signed in only, never indexed. */
+export const metadata: Metadata = { robots: PRIVATE_ROBOTS };
+
+export default function OwnerLayout({ children }: { children: ReactNode }) {
+  return (
+    <>
+      {children}
+      {/* "⇄ Travel view" · Settings beside the tab bar; usePathname inside – its own Suspense boundary, fixed, so the empty fallback moves nothing. */}
+      <Suspense fallback={null}>
+        <OwnerPageActions />
+        <OwnerSwitchHint />
+      </Suspense>
+    </>
+  );
+}

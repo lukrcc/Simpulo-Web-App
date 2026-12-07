@@ -120,6 +120,8 @@ interface ModalOverlayProps {
   panelClassName?: string;
   /** Inside the panel: where the first focusable element gets focus on open (default: the whole panel) */
   initialFocus?: string;
+  /** No blur, the page only dimmed by 30 % (the sign-in panel) */
+  plainBackdrop?: boolean;
   children: ReactNode;
 }
 
@@ -128,7 +130,7 @@ interface ModalOverlayProps {
  * above everything incl. header and DevSwitcher. Bottom sheet on phones, centred card from md. Scroll is locked
  * while open, Escape / backdrop click close it, focus stays inside and returns to where it was on close.
  */
-export function ModalOverlay({ open, onClose, labelledBy, panelClassName, initialFocus, children }: ModalOverlayProps) {
+export function ModalOverlay({ open, onClose, labelledBy, panelClassName, initialFocus, plainBackdrop = false, children }: ModalOverlayProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   useDialogBehaviour(open, panelRef, onClose, initialFocus);
 
@@ -136,7 +138,7 @@ export function ModalOverlay({ open, onClose, labelledBy, panelClassName, initia
 
   return createPortal(
     <div className="fixed inset-0 z-[75] flex items-end justify-center md:items-center md:p-6">
-      <div aria-hidden onClick={onClose} className="modal-backdrop absolute inset-0" />
+      <div aria-hidden onClick={onClose} className={cn("modal-backdrop absolute inset-0", plainBackdrop && "modal-backdrop-plain")} />
       <div
         ref={panelRef}
         role="dialog"

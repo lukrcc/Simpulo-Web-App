@@ -89,7 +89,7 @@ export type NewStayInput = Pick<
   | "interests"
   | "houseRules"
   | "hostNote"
-> & Partial<Pick<Stay, "waitlistMax" | "friendSpotsMax" | "verifiedGuestsOnly" | "accommodationPhoto" | "currency" | "customVibe" | "hostFeePerPerson" | "accommodationVote" | "datesVote" | "datesOpen" | "languages" | "photos" | "totalPrice" | "who" | "audience" | "ageRange" | "accommodationType" | "space" | "depth" | "placeId" | "houseType" | "offer" | "extras" | "lifestyle" | "tags" | "livingForm" | "photoInfo" | "listing" | "linkPreview" | "roomPlan" | "listingRef">>;
+> & Partial<Pick<Stay, "waitlistMax" | "friendSpotsMax" | "verifiedGuestsOnly" | "accommodationPhoto" | "currency" | "customVibe" | "hostFeePerPerson" | "accommodationVote" | "datesVote" | "datesOpen" | "languages" | "photos" | "totalPrice" | "who" | "audience" | "ageRange" | "accommodationType" | "space" | "depth" | "placeId" | "simpuloPlaceId" | "houseType" | "offer" | "extras" | "lifestyle" | "tags" | "livingForm" | "photoInfo" | "listing" | "linkPreview" | "roomPlan" | "listingRef">>;
 
 /**
  * "Host from your place": a place the host lives in and saved (Your houses › Your places). Each House opened from it is a "window" in
@@ -123,6 +123,83 @@ export interface Place {
   /** "About the space", saved with the place – the next House from it starts with it (config/space.ts) */
   space?: HouseSpace;
   createdAt: string;
+  /** An owner's listing (CLAUDE.md "Simpulo Places"): a place only ever booked as a House (Crew/Hosted) – no night calendar, no single guests */
+  listing?: PlaceListing;
+}
+
+export type PlaceType = "villa" | "apartment" | "coliving" | "house";
+export type PlaceStatus = "draft" | "in_review" | "needs_changes" | "live" | "paused";
+/** A listed place (Simpulo Places, mock): what the owner tells; the place's `name` is its title, `rooms` the room count. */
+export interface PlaceListing {
+  type: PlaceType;
+  location: { city: string; area: string; country: string };
+  /** One entry per room: private or shared */
+  roomKinds: ("private" | "shared")[];
+  beds: number;
+  workspace: { wifiMbps: number | null; desks: number };
+  extras: string[];
+  /** At least 2 weeks */
+  minStayWeeks: number;
+  /** Periods it can be booked (YYYY-MM-DD) – never single nights */
+  availability: { from: string; to: string }[];
+  /** The whole place a month, or a room a month – in the place's currency */
+  price: { mode: "month" | "room"; amount: number };
+  /** The owner lives there too – a Hosted House */
+  ownerHosts: boolean;
+  status: PlaceStatus;
+  /** "I'm allowed to rent this place for stays of 2+ weeks" – required */
+  licenseConfirmed: boolean;
+  /** The crew-ready standard's facts (CLAUDE.md "Crew-ready-Standard"); older listings may not have them yet */
+  crew?: PlaceCrewFacts;
+  /** The created-by-the-team marker: a place the Simpulo team listed for an owner (owner parts show for it even with OWNER_PLACES_ENABLED off) */
+  createdByAdmin?: boolean;
+  /** Team-listed places (CLAUDE.md "Einstieg für Besitzer"): Simpulo runs the listing for the owner (calendar, requests) */
+  managedBySimpulo?: boolean;
+  /** How the team reaches the owner of a team-listed place */
+  ownerContact?: { whatsapp?: string; email?: string };
+  /** "Auszahlungs-Link senden" (mock): when the payout onboarding link last went out */
+  payoutLinkSentAt?: string;
+  /** The admin review (Admin › Houses › Orte prüfen): per crew-ready point the team's word over the automatic one */
+  review?: { overrides: Partial<Record<CrewCheck, boolean>>; decidedAt?: string };
+}
+
+export type PlaceExtra = "pool" | "garden" | "rooftop" | "design";
+/** What a crew needs to live together (CLAUDE.md "Crew-ready-Standard"). Wi-Fi and desks stay in `workspace`. */
+export interface PlaceCrewFacts {
+  /** The whole place for the crew – nobody else living there */
+  entireUnit: boolean;
+  /** Bedrooms with a door that closes */
+  bedroomsWithDoor: number;
+  bathrooms: number;
+  /** A shared living room or area */
+  commonArea: boolean;
+  kitchen: boolean;
+  /** A photo of every bedroom */
+  photosPerBedroom: boolean;
+  extras: PlaceExtra[];
+}
+/** The crew-ready points (lib/crewReady.ts). */
+export type CrewCheck = "entireUnit" | "bedrooms" | "bathrooms" | "commonKitchen" | "wifi" | "bedroomPhotos" | "minStay";
+
+/**
+ * A crew asks an owner for their listed place (CLAUDE.md "Besitzer-Ansicht", mock): the House it would become, the period, who's coming.
+ * The owner confirms or declines within PLACE_REQUEST_HOURS. Firestore later: placeRequests/{id}, readable by the owner and the requester.
+ */
+export interface PlaceRequest {
+  id: string;
+  placeId: string;
+  /** The House's working title */
+  houseTitle: string;
+  /** Who asks (the House's host) */
+  hostId: string;
+  /** Everyone coming, the host first */
+  crewIds: string[];
+  from: string;
+  to: string;
+  createdAt: string;
+  status: "pending" | "confirmed" | "declined";
+  /** The crew's House on Simpulo, once there is one – its info shows the owner chat */
+  stayId?: string;
 }
 
 // Admin (/admin, lib/admin): the collections the waitlist and the host application write to. Mock through the data adapter; later Firestore.
@@ -253,6 +330,10 @@ export type AdminAction =
   | "backlog_status"
   | "launch_check"
   | "lab_status"
+  | "place_review"
+  | "inquiry_reply"
+  | "inquiry_note"
+  | "inquiry_done"
   | "audience_edited"
   | "host_types_edited"
   | "room_factor"
@@ -342,6 +423,31 @@ export interface SupportTicket {
   adminNotes: string;
   replies: readonly TicketReply[];
   createdAt: string;
+  /** A request through "Contact Simpulo" (CLAUDE.md "Admin-Postfach für Crews, Hosts und Eigentümer"): who asks in which role, about what */
+  inquiry?: TicketInquiry;
+}
+
+export type InquiryRole = "crew" | "host" | "owner";
+/** "Contact Simpulo": the topics per role (en.ts contact.topics.<role>.<topic>). */
+export const INQUIRY_TOPICS = {
+  crew: ["booking", "payment", "house", "other"],
+  host: ["payout", "crew", "listing", "other"],
+  owner: ["listing", "calendar", "payout", "other"],
+} as const satisfies Record<InquiryRole, readonly string[]>;
+export type InquiryTopic = (typeof INQUIRY_TOPICS)[InquiryRole][number];
+export interface TicketInquiry {
+  role: InquiryRole;
+  topic: InquiryTopic;
+  /** The House it's about (crews, hosts) */
+  stayId?: string;
+  /** The place it's about (owners) */
+  placeId?: string;
+  /** When the team first opened it (unread before) */
+  readAt?: string;
+  /** "Erledigt" in Admin › Anfragen */
+  doneAt?: string;
+  /** Internal notes, never shown to the person */
+  notes: readonly { text: string; at: string; by: string }[];
 }
 
 /** Admin › Money: a private withdrawal from the company account, entered by hand. */

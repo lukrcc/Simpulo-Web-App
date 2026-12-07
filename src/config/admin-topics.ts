@@ -38,7 +38,7 @@ export function topicOfTab(page: TopicPage, tab: string, focus: string | null): 
 /** Pages with more than eight topics (CLAUDE.md "Acht Karten") – empty when fine. */
 export function topicClashes(): string[] {
   return Object.entries(ADMIN_TOPICS)
-    // Labore (its 3 × 3 board of labs), Wachstum (with Plattformen) and Übersicht (with Treppe until the launch) have nine; Geld (with Einnahmequellen and Rechner) ten, 4 + 4 + 2.
-    .filter(([page, list]) => list.filter((x) => !x.hideCard && !x.swapsWith).length > (page === "money" ? 10 : page === "labs" || page === "growth" || page === "overview" || page === "marketing" ? 9 : TOPIC_PALETTE.length))
+    // Labore (its 3 × 3 board of labs) and Wachstum (with Plattformen) have nine; Geld (with Einnahmequellen and Rechner) and Übersicht (with Treppe until the launch and Anfragen) ten, 4 + 4 + 2.
+    .filter(([page, list]) => list.filter((x) => !x.hideCard && !x.swapsWith).length > (page === "money" || page === "overview" ? 10 : page === "labs" || page === "growth" || page === "marketing" ? 9 : TOPIC_PALETTE.length))
     .map(([page, list]) => `${page}: ${list.length} Themen, höchstens ${TOPIC_PALETTE.length}`);
 }
