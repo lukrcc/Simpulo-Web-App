@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminHouseLinks } from "./AdminHouseLinks";
 import { ImageLibraryAdmin } from "./ImageLibraryAdmin";import { AdminPlaceReview } from "./AdminPlaceReview";import { HouseThemesView, useHouseThemes } from "./HouseThemes";
 import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
 import { AdminButton, AdminDialogFooter } from "./AdminButton";
@@ -51,7 +52,7 @@ const enMoney = new Intl.NumberFormat("en-GB", { style: "currency", currency: "E
 const enNumber = new Intl.NumberFormat("en-GB");
 
 /** "Überblick" first and by default (CLAUDE.md "Überblick zuerst"), then the lists. */
-type Tab = "overview" | "atRisk" | "goingWell" | "all" | "themes" | "library" | "placeReview";
+type Tab = "overview" | "atRisk" | "goingWell" | "all" | "themes" | "library" | "placeReview" | "links";
 /** A tile's focus (?focus=, config/admin-tiles.ts): a filter on "Alle" or "Braucht Hilfe", and the sort it brings. */
 type HouseFocus = "open" | "full" | "reserved" | "cancelled" | "soon" | "fill" | "quiet" | "unanswered";
 const FOCUS_SORT: Partial<Record<HouseFocus, HouseSort>> = { open: "start", full: "fill", reserved: "fill", soon: "start", fill: "fill", cancelled: "start" };
@@ -100,7 +101,7 @@ export function AdminHouseList() {
   // "Braucht Hilfe" when it needs help, else "Alle".
   // The capsule in ?tab= (pushed – back works); without one a House from a link opens its list, else the overview. ?focus= (a tile's route,
   // config/admin-tiles.ts) filters the list ("Offene Houses" only the open ones …) and sets its sort; "Filter: … ✕" lifts it.
-  const url = useAdminTab<Tab>(["overview", "atRisk", "goingWell", "all", "themes", "library", "placeReview"], "overview");
+  const url = useAdminTab<Tab>(["overview", "atRisk", "goingWell", "all", "themes", "library", "placeReview", "links"], "overview");
   const tab: Tab = url.tab === "overview" && picked && !new URLSearchParams(typeof window === "undefined" ? "" : window.location.search).get("tab") ? (help.some((h) => h.stay.id === picked) ? "atRisk" : "all") : url.tab;
   const focus = url.focus as HouseFocus | null;
   const setTab = (next: Tab) => url.open(next);
@@ -150,6 +151,13 @@ export function AdminHouseList() {
     return (
       <AdminShell title={t("title")} tabs={tabs}>
         <ImageLibraryAdmin />
+      </AdminShell>
+    );
+  // Links (CLAUDE.md "Unterkunfts-Links"): the place links hosts brought – sources, use, outcome; never a person.
+  if (tab === "links")
+    return (
+      <AdminShell title={t("title")} tabs={tabs}>
+        <AdminHouseLinks />
       </AdminShell>
     );
   // Orte prüfen (CLAUDE.md "Crew-ready-Standard"): the listed places with their crew-ready checklist.

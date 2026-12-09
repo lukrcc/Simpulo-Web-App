@@ -5,7 +5,8 @@ import { boostShiftDays } from "@/lib/houseHelp";
 import { feedLayout, type FeedItem } from "@/lib/highlight";
 import { useHeaderSlot } from "@/lib/headerSlot";
 import { createPortal } from "react-dom";
-import { HeaderCenter } from "@/components/layout/header/HeaderCenter";
+import { ExploreViewsRow, HeaderCenter, type ExploreView } from "@/components/layout/header/HeaderCenter";
+import { ViewSearchRow, ThemePicker } from "@/components/explore/ViewSearchRow";
 import { PlacesView } from "@/components/places/PlacesView";
 import { usePlacesVisible } from "@/components/places/usePlacesVisible";
 import { useSearchParams } from "next/navigation";
@@ -135,6 +136,11 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   // Places only while they show (CLAUDE.md "Places für Nutzer": in Beta and Live from PLACES_VIEW_MIN on) – else the Houses.
   const placesVisible = usePlacesVisible();
   const placesView = !scope && !headless && view === "places" && placesVisible;
+  // The view (CLAUDE.md "Explore: Navigation und Werkzeuge getrennt"): Houses (default) · Short Trips · Themes · Places – from ?view=.
+  const activeView: ExploreView = placesView ? "places" : !scope && !headless && (view === "short" || view === "themes") ? view : "houses";
+  // The view's own search (under its heading) – a text, kept per view: a new view starts empty.
+  const [search, setSearch] = useState<{ view: ExploreView; text: string }>({ view: activeView, text: "" });
+  const text = search.view === activeView ? search.text.trim().toLowerCase() : "";
   const [sheetOpen, setSheetOpen] = useState(false);
   // The header's search field below 1100px opens this feed's filter sheet (lib/exploreBridge.ts); /explore?open=filters (from a page without
   // a feed) opens it once on arrival – the parameter goes at once.
@@ -156,7 +162,6 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   const filtersAnchor = useMemo(() => ({ current: filtersEl }), [filtersEl]);
   const scrollAfterPanel = useRef(false);
   // "All filters" is one sheet on every device (the side panel with a mouse, the bottom sheet on touch).
-  const panelOpen = sheetOpen;
   const collection = scope && "collection" in scope ? COLLECTIONS.find((c) => c.id === scope.collection) : undefined;
 
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -273,7 +278,7 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   const scoreOf = (s: Stay) => forYou.get(s.id) ?? 0;
   const order: SortKey = !scope && activeCount(filters) === 0 ? "forYou" : filters.sort;
   const results = base
-    .filter((s) => matchesFilters(s, filters, undefined, verifiedHosts))
+    .filter((s) => matchesFilters(s, filters, undefined, verifiedHosts) && (!text || matchesText(s, text, format.vibe(s.vibe), findUser(store, s.hostId)?.name)))
     .toSorted(
       (a, b) =>
         // Real Houses before the examples (the beta's founding Houses first; live has no examples), then the ones not taking requests after
@@ -289,7 +294,8 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   // follows from the real counts – the mock's data presets only change what's there.
   const [columnProbe, setColumnProbe] = useState<HTMLDivElement | null>(null);
   const cols = useGridColumns(columnProbe);
-  const filtered = activeCount(filters) > 0;
+  // Short Trips and Themes are result views (no Spotlight, no bands); a search text is a search.
+  const filtered = activeCount(filters) > 0 || text !== "" || activeView !== "houses";
   // A scoped page (collection, city, vibe) shows a plain grid: no Spotlight, no collection rows.
   const scoped = scope !== undefined;
   // Searching (any filter) shows only the results: no Spotlight, no bands.
@@ -479,27 +485,8 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
         headerSlot &&
         createPortal(
           <>
-            {/* The bar's middle (CLAUDE.md "Kopfleiste neu geordnet"): ⌕ Where · When | Short trips · Themes ▾ · Filters ▾ – plain words. */}
-            <HeaderCenter
-              place={filters.place}
-              month={filters.month}
-              onWhereWhen={update}
-              autoOpen
-              shortTrips={filters.lengths.includes("weekend")}
-              // A link to the Short Trips results – on this page set in place (never a switch: it goes with its chip or "Clear all").
-              // The views are one at a time (CLAUDE.md "Explore: Ansichten und Werkzeuge"): Short Trips lets go of a theme, a theme of Short Trips.
-              onShortTrips={() => update({ lengths: [...filters.lengths.filter((l) => l !== "weekend"), "weekend"], vibes: [], sub: null })}
-              onHouses={() => update({ lengths: filters.lengths.filter((l) => l !== "weekend"), vibes: [], sub: null })}
-              vibes={showVibes ? filters.vibes : []}
-              sub={filters.sub}
-              onTheme={(vibe) => update({ vibes: vibe ? [vibe as Vibe] : [], sub: null, lengths: filters.lengths.filter((l) => l !== "weekend") })}
-              onSubTheme={(parent, sub) => update({ vibes: [parent as Vibe], sub, lengths: filters.lengths.filter((l) => l !== "weekend") })}
-              filterCount={panelCount}
-              filtersOpen={panelOpen}
-              onFilters={openPanel}
-              filtersTrigger={filterPanel.trigger}
-              filtersRef={setFiltersEl}
-            />
+            {/* The bar's middle: navigation only (CLAUDE.md "Explore: Navigation und Werkzeuge getrennt") – the views, no tools. */}
+            <HeaderCenter active={activeView} />
           </>,
           headerSlot,
         )}
@@ -557,6 +544,8 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
                     sort. Searching on Explore: the count is the title, the active filters follow as chips. */}
                 {/* THE results head (explore/ActiveFilters ResultsHead): title + grey summary + sort; the active filters; one line of
                     description ("See all" pages: the collection's line). */}
+                {/* Below 1100px the bar has no middle: the views stand here, a row that scrolls sideways when narrow. */}
+                {!scoped && <ExploreViewsRow active={activeView} className="mb-4" />}
                 <div ref={headRef} data-results-head>
                   {/* Unfiltered Explore (CLAUDE.md "Startseite-Raster ohne Zahlen und Sortierung"): the title alone, small and calm – no count, no
                       sort menu, the order is "For you". Results and "See all" pages: title, "N houses · M countries" and the sort. */}
@@ -575,6 +564,22 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
                     chips={activeChips.length > 0 ? <ActiveFilterChips chips={activeChips} label={tf("sectionActive")} removeLabel={(label) => tf("remove", { label })} clearLabel={tf("clearAll")} onRemove={(chip) => update(chip.patch)} onClear={clearFilters} /> : undefined}
                   />
                 </div>
+                {/* Each view's own search and filters, under its heading (CLAUDE.md "Explore: Navigation und Werkzeuge getrennt"). Themes: the
+                    themes themselves are the choice here. */}
+                {!scoped && (
+                  <div className="mt-5 flex flex-col gap-4">
+                    {activeView === "themes" && <ThemePicker options={vibeOptions} value={filters.vibes.length === 1 ? filters.vibes[0] : null} onPick={(vibe) => update({ vibes: vibe ? [vibe as Vibe] : [], sub: null })} />}
+                    <ViewSearchRow
+                      view={activeView}
+                      value={search.view === activeView ? search.text : ""}
+                      onChange={(value) => setSearch({ view: activeView, text: value })}
+                      count={panelCount - (activeView === "short" && filters.lengths.includes("weekend") ? 1 : 0)}
+                      open={sheetOpen}
+                      onFilters={md ? filterPanel.trigger.onClick : openPanel}
+                      filtersRef={setFiltersEl}
+                    />
+                  </div>
+                )}
               </>
             )}
             {/* Where a filter change scrolls to: the grid's start right under the tab. */}
@@ -636,6 +641,8 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
         currency={currency}
         hostPremium={hostPremium}
         depthOn={depthOn}
+        // Only the filters of the view shown (CLAUDE.md "Explore: Navigation und Werkzeuge getrennt").
+        groups={activeView === "short" || activeView === "themes" ? ["length", "price"] : undefined}
       />
 
     </div>
@@ -721,4 +728,12 @@ function BandRow({ band }: { band: Band }) {
   return <RowTile>{band.kind === "people" ? <PeopleGoingRow /> : <CollectionRow collection={band.shelf.collection} stays={band.shelf.stays} />}</RowTile>;
 }
 
-
+/** A view's search text against a House: its title, short name, place, theme, host and its months ("mar", "march"). */
+function matchesText(s: Stay, text: string, vibeLabel: string, hostName: string | undefined): boolean {
+  const month = (iso: string, style: "short" | "long") => new Intl.DateTimeFormat("en", { month: style, timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
+  const hay = [s.title, s.shortName, s.city, s.region, s.location?.city, s.location?.area, s.location?.country, vibeLabel, hostName, month(s.startDate, "short"), month(s.startDate, "long"), month(s.endDate, "long")]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  return text.split(/\s+/).every((word) => hay.includes(word));
+}

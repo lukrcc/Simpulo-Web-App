@@ -1534,7 +1534,13 @@ const en = {
       "clear": "Clear filters"
     },
     "filterByCollection": "Filter by collection",
-    "views": { "label": "Views", "houses": "Houses" },
+    "views": { "label": "Views", "houses": "Houses", "short": "Short Trips", "themes": "Themes", "places": "Places" },
+    "viewTools": {
+      "placeholder": { "houses": "Search places, themes or hosts", "short": "Search places or dates", "themes": "Search themes", "places": "Search location" },
+      "filters": "Filters",
+      "filtersCount": "Filters · {count}",
+      "themes": "Themes"
+    },
     "filtersUi": {
       "lifestyle": "Lifestyle",
       "hostOffers": "Host offers something · {count}",
@@ -1591,7 +1597,7 @@ const en = {
         "any": "Any",
         "atLeast": "{count}+"
       },
-      "category": "Category",
+      "category": "Themes",
       "where": "Where",
       "any": "Any",
       "remove": "Remove {label}",
@@ -2896,6 +2902,7 @@ const en = {
       "vibe": "Pick a vibe – or name your own.",
       "spots": "A House needs at least {min} people.",
       "placeMode": "Pick one to go on.",
+      "listingUrl": "That doesn't look like a link – paste the full address.",
       "totalPrice": "Add the total price of the place.",
       "budget": "Add both ends of the budget – or decide together.",
       "budgetOrder": "“To” can't be lower than “From”.",
@@ -3518,6 +3525,14 @@ const en = {
       "add": "Add",
       "byLink": "Invite by link",
       "byLinkHint": `You get a link right after opening – it holds a spot for ${H.invite}h`
+    },
+    "bringLink": {
+      "helpTitle": "Where to find a place",
+      "sites": "Airbnb · Booking.com · Vrbo · Flatio · Coliving.com · local Facebook groups",
+      "tip": "Look for a whole home with one bedroom per person.",
+      "label": "Link to the place",
+      "placeholder": "https://",
+      "source": { "airbnb": "Airbnb link", "booking": "Booking.com link", "vrbo": "Vrbo link", "flatio": "Flatio link", "coliving": "Coliving.com link", "facebook": "Facebook link", "other": "Link to {domain}" }
     },
     "simpuloPlaces": {
       "label": "Where the place comes from",
@@ -8055,6 +8070,20 @@ const en = {
     }
   },
   "simpuloPlaces": {
+    "filters": {
+      "title": "Filters",
+      "type": "Type",
+      "rooms": "Rooms",
+      "price": "Price per room",
+      "upTo": "up to {price}",
+      "pool": "Pool",
+      "withPool": "With pool",
+      "desks": "Workspaces",
+      "months": "Free months",
+      "atLeast": "{count}+",
+      "clear": "Clear all",
+      "show": "{count, plural, one {Show # place} other {Show # places}}"
+    },
     "view": "Places",
     "title": "Places",
     "summary": "{count, plural, one {# place} other {# places}} · {countries, plural, one {# country} other {# countries}}",
@@ -8099,7 +8128,6 @@ const en = {
       "maybeForYou": "Maybe for you",
       "pricesNote": "Prices per room are set by size and bathroom.",
       "openPhoto": "Photo {number} of {count}",
-      "counter": "{index} / {total}",
       "beFirst": "No House here yet. Be the first.",
       "openHere": "Open a House here",
       "save": "Save",

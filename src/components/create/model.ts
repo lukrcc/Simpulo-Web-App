@@ -717,7 +717,7 @@ export function isValidGroupUrl(raw: string): boolean {
 }
 
 /** Fields that can be invalid – also their DOM ids (`create-<key>`) for jumping to them. */
-export type FieldKey = "source" | "rentPeriod" | "monthlyRent" | "allowedToHost" | "placeMode" | "accommodationType" | "totalPrice" | "photos" | "vibe" | "region" | "month" | "startDate" | "endDate" | "spotsTotal" | "budget" | "title" | "lookingForText" | "hostFee" | "crewGroupUrl" | "dateProposals" | "placeProposals" | "lifestyle" | "offerText";
+export type FieldKey = "source" | "rentPeriod" | "monthlyRent" | "allowedToHost" | "placeMode" | "accommodationType" | "totalPrice" | "photos" | "vibe" | "region" | "month" | "startDate" | "endDate" | "spotsTotal" | "budget" | "title" | "lookingForText" | "hostFee" | "crewGroupUrl" | "dateProposals" | "placeProposals" | "lifestyle" | "offerText" | "listingUrl";
 
 /** A field's problem: the key of its `create.errors` message. */
 export type FieldError =
@@ -728,7 +728,7 @@ export type FieldError =
   | { key: "source" | "rentPeriod" | "monthlyRent" | "allowedToHost" | "outsideRental" }
   | { key: "spotsRooms"; max: number }
   | { key: "placeMode" | "totalPrice" | "accommodationType" }
-  | { key: "lifestyle" | "offerText" }
+  | { key: "lifestyle" | "offerText" | "listingUrl" }
   | { key: "hostFeeTooHigh"; max: number };
 
 export type FieldErrors = Partial<Record<FieldKey, FieldError>>;
@@ -830,6 +830,8 @@ export function stepErrors(step: StepKey, context: ValidationContext): FieldErro
       }
       break;
     case "kind":
+      // "Bring a link" (CLAUDE.md "Unterkunfts-Links"): a link typed in must be one.
+      if (!form.simpuloPlaceId && form.listingUrl.trim() && !normalizeListing(form.listingUrl)) errors.listingUrl = { key: "listingUrl" };
       // A type, or "Not sure yet" – a category alone isn't an answer yet.
       if (form.accommodationCategory !== "unsure" && !accommodationOf(form.accommodationType)) errors.accommodationType = { key: "accommodationType" };
       break;

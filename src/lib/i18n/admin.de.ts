@@ -205,7 +205,7 @@ export const ADMIN_DE = {
     title: "Heute",
     allDone: "✓ Alles erledigt",
     count: "{count, plural, one {# offene Aufgabe} other {# offene Aufgaben}}",
-    kind: { report: "Meldung", appeal: "Widerspruch", safety: "Sicherheit", money: "Geld", deadline: "Frist", valueWarning: "Wert-Check", atRisk: "House braucht Hilfe", application: "Bewerbung", anchor: "Anchor-Vorschlag", hostWarning: "Host", partnerStep: "Partner", support: "Support" },
+    kind: { report: "Meldung", appeal: "Widerspruch", safety: "Sicherheit", money: "Geld", deadline: "Frist", valueWarning: "Wert-Check", atRisk: "House braucht Hilfe", application: "Bewerbung", anchor: "Anchor-Vorschlag", hostWarning: "Host", partnerStep: "Partner", linkStage: "Links-Ausbau", support: "Support" },
     sentence: {
       report: "{reason}: {subject}{house}",
       deadline: "{label} – {when}.",
@@ -1488,6 +1488,39 @@ export const ADMIN_DE = {
     way: "Weg zu Places",
     step: "Stufe {no}",
     parked: "Parkliste · wann wieder",
+  },
+  /** Admin › Houses › Links (CLAUDE.md "Unterkunfts-Links"): die Unterkunfts-Links der Houses – nie mit Personen. */
+  houseLinks: {
+    stages: "Ausbaustufen",
+    stagesInfo: "Der Fahrplan für die Unterkunfts-Links. Erreicht eine Stufe ihren Auslöser, erscheint sie als Aufgabe.",
+    stageNo: "Stufe {no}",
+    trigger: "Auslöser",
+    triggers: {
+      built: "mit diesem Prompt gebaut",
+      firstCompleted: "Launch / erste abgeschlossene Houses",
+      withOutcome: "ab {target} Houses mit Ergebnis",
+      usedTwiceFilled: "Link mind. 2× genutzt und voll geworden",
+      housesPerMonth: "ab {target} Houses pro Monat",
+    },
+    progress: {
+      built: "",
+      firstCompleted: "{value} abgeschlossen",
+      withOutcome: "{value} von {target} Houses mit Ergebnis",
+      usedTwiceFilled: "{value} Links",
+      housesPerMonth: "{value} von {target} im letzten Monat",
+    },
+    status: { done: "erledigt", next: "als Nächstes", later: "später", ready: "bereit" },
+    sources: "Woher die Unterkünfte kommen",
+    sourcesInfo: "Anteil der Quellen aller Unterkunfts-Links der Houses.",
+    source: { airbnb: "Airbnb", booking: "Booking.com", vrbo: "Vrbo", flatio: "Flatio", coliving: "Coliving.com", facebook: "Facebook", other: "Sonstige" },
+    list: "{count, plural, one {# Link} other {# Links}}",
+    sort: "Sortieren",
+    sortUsed: "Wie oft genutzt",
+    sortFilled: "Voll geworden",
+    col: { place: "Ort", source: "Quelle", crew: "Crew-Größe", period: "Zeitraum", used: "Genutzt", filled: "Voll" },
+    usedTimes: "{count, plural, one {# ×} other {# ×}}",
+    yes: "ja",
+    no: "nein",
   },
   /** Admin › Owner (CLAUDE.md "Owner-Akquise"): Owner und Agenturen – von Hand gefunden oder selbst beworben (/owners). */
   ownerLeads: {

@@ -26,6 +26,7 @@ export const INBOX_DE = {
   noneDone: "Noch nichts erledigt.",
   snoozedUntil: "aufgeschoben bis {date}",
   field: {
+    stage: "Stufe",
     person: "Person",
     email: "E-Mail",
     device: "Gerät",
@@ -79,4 +80,5 @@ export const INBOX_DE = {
   copied: "E-Mail kopiert.",
   filterBy: "Liste nach {name} filtern",
   partnerStepDone: "Schritt erledigt",
+  linkStageOpen: "Ausbaustufen öffnen",
 } as const;

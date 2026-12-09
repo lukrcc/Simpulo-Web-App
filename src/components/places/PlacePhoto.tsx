@@ -6,11 +6,11 @@ import { useState } from "react";
 import { Img } from "@/components/ui/Img";
 import { cn } from "@/lib/utils";
 
-export function PlacePhoto({ src, sizes, className, priority }: { src: string | undefined; sizes: string; className?: string; priority?: boolean }) {
+export function PlacePhoto({ src, sizes, className, priority, eager }: { src: string | undefined; sizes: string; className?: string; priority?: boolean; /** Load at once (not lazy) */ eager?: boolean }) {
   const [failed, setFailed] = useState<string | null>(null);
   return (
     <span aria-hidden className={cn("absolute inset-0 bg-(--surface-page)", className)}>
-      {src && failed !== src && <Img src={src} alt="" fill sizes={sizes} priority={priority} className="object-cover" onError={() => setFailed(src)} />}
+      {src && failed !== src && <Img src={src} alt="" fill sizes={sizes} priority={priority} loading={priority ? undefined : eager ? "eager" : "lazy"} className="object-cover" onError={() => setFailed(src)} />}
     </span>
   );
 }

@@ -63,7 +63,11 @@ interface FilterSheetsProps {
   currency: Parameters<typeof PriceFilter>[0]["currency"];
   hostPremium: boolean;
   depthOn: boolean;
+  /** Only these groups (a view's filters, CLAUDE.md "Explore: Navigation und Werkzeuge getrennt"); unset: all */
+  groups?: readonly FilterGroup[];
 }
+
+export type FilterGroup = "vibes" | "lifestyle" | "length" | "who" | "stay" | "language" | "price" | "crew" | "age" | "spots" | "hostExperience" | "depth" | "hosts";
 
 /**
  * Explore's "All filters" – the bar's sheet from 744px, the bottom sheet on phones. Everything set in here is a draft (this component's own
@@ -72,7 +76,9 @@ interface FilterSheetsProps {
  * button says "No houses – adjust filters" and can't be pressed. Closing without "Show" drops the draft; "Clear all" clears only the draft.
  */
 export function FilterSheets(props: FilterSheetsProps) {
-  const { open, md, panelHandlers, onClose, onApply, onClosed, anchor, filters, base, verifiedHosts, showVibes, vibeOptions, sortOptions, budgetBounds, prices, currency, hostPremium, depthOn } = props;
+  const { open, md, panelHandlers, onClose, onApply, onClosed, anchor, filters, base, verifiedHosts, showVibes, vibeOptions, sortOptions, budgetBounds, prices, currency, hostPremium, depthOn, groups } = props;
+  /** Is a group shown in this view? */
+  const has = (g: FilterGroup) => !groups || groups.includes(g);
   const t = useTranslations("explore");
   const tf = useTranslations("explore.filtersUi");
   const tc = useTranslations("common");
@@ -271,25 +277,25 @@ export function FilterSheets(props: FilterSheetsProps) {
             two columns; 12px between groups, 8px between capsules. */}
         <div data-filter-panel className="grid grid-cols-2 gap-x-16">
           <div className="flex min-w-0 flex-col gap-3">
-            {showVibes && groupRow(tf("category"), <PanelCapsules multiple label={tf("category")} options={vibeOptions.map((o) => ({ value: o.value, label: withIcon(o.icon, o.label) }))} value={draft.vibes} onChange={(vibes) => update({ vibes: vibes as Vibe[] })} />, draft.vibes.length)}
-            {groupRow(tf("lifestyle"), <PanelCapsules multiple label={tf("lifestyle")} options={lifestyleOptions} value={draft.lifestyles} onChange={(lifestyles) => update({ lifestyles })} />, draft.lifestyles.length)}
-            {groupRow(tf("length"), <PanelCapsules multiple label={tf("length")} options={LENGTH_KEYS.map((key) => ({ value: key, label: tf(`lengthOptions.${key}`) }))} value={draft.lengths} onChange={(lengths) => update({ lengths })} />, draft.lengths.length)}
-            {groupRow(tf("who"), <PanelCapsules label={tf("who")} options={WHO_KEYS.map((key) => ({ value: key, label: tf(`whoOptions.${key}`) }))} value={one(draft.who)} onChange={(v) => update({ who: v[0] ?? null })} />)}
-            {groupRow(tf("stay"), <PanelCapsules label={tf("stay")} options={ACCOMMODATION_KEYS.map((key) => ({ value: key, label: tf(`accommodationOptions.${key}`) }))} value={one(draft.accommodation)} onChange={(v) => update({ accommodation: v[0] ?? null })} />)}
-            {languageOptions.length > 0 && groupRow(t("language"), <PanelCapsules multiple label={t("language")} options={languageOptions.map((o) => ({ value: o.value, label: o.label }))} value={draft.languages} onChange={(languages) => update({ languages })} />, draft.languages.length)}
+            {has("vibes") && showVibes && groupRow(tf("category"), <PanelCapsules multiple label={tf("category")} options={vibeOptions.map((o) => ({ value: o.value, label: withIcon(o.icon, o.label) }))} value={draft.vibes} onChange={(vibes) => update({ vibes: vibes as Vibe[] })} />, draft.vibes.length)}
+            {has("lifestyle") && groupRow(tf("lifestyle"), <PanelCapsules multiple label={tf("lifestyle")} options={lifestyleOptions} value={draft.lifestyles} onChange={(lifestyles) => update({ lifestyles })} />, draft.lifestyles.length)}
+            {has("length") && groupRow(tf("length"), <PanelCapsules multiple label={tf("length")} options={LENGTH_KEYS.map((key) => ({ value: key, label: tf(`lengthOptions.${key}`) }))} value={draft.lengths} onChange={(lengths) => update({ lengths })} />, draft.lengths.length)}
+            {has("who") && groupRow(tf("who"), <PanelCapsules label={tf("who")} options={WHO_KEYS.map((key) => ({ value: key, label: tf(`whoOptions.${key}`) }))} value={one(draft.who)} onChange={(v) => update({ who: v[0] ?? null })} />)}
+            {has("stay") && groupRow(tf("stay"), <PanelCapsules label={tf("stay")} options={ACCOMMODATION_KEYS.map((key) => ({ value: key, label: tf(`accommodationOptions.${key}`) }))} value={one(draft.accommodation)} onChange={(v) => update({ accommodation: v[0] ?? null })} />)}
+            {has("language") && languageOptions.length > 0 && groupRow(t("language"), <PanelCapsules multiple label={t("language")} options={languageOptions.map((o) => ({ value: o.value, label: o.label }))} value={draft.languages} onChange={(languages) => update({ languages })} />, draft.languages.length)}
           </div>
           <div className="flex min-w-0 flex-col gap-3">
-            {budgetBounds ? (
+            {!has("price") ? null : budgetBounds ? (
               <PriceFilter head={<span className="text-nav font-semibold text-ink">{tf("price")}</span>} aside={<CurrencyPicker />} bounds={budgetBounds} prices={[...prices]} value={draft.budget} onChange={(budget) => update({ budget })} currency={currency} />
             ) : (
               groupRow(tf("price"), <p className="text-small text-muted">{tf("noBudget")}</p>)
             )}
-            {groupRow(tf("crewSize"), <PanelCapsules multiple label={tf("crewSize")} options={CREW_SIZE_KEYS.map((key) => ({ value: key, label: key.replace("-", "–") }))} value={draft.crewSizes} onChange={(crewSizes) => update({ crewSizes })} />, draft.crewSizes.length)}
-            {groupRow(tf("age"), <PanelCapsules label={tf("age")} options={AGE_KEYS.map((key) => ({ value: key, label: tf(`ageOptions.${key}`) }))} value={one(draft.age)} onChange={(v) => update({ age: v[0] ?? null })} />)}
-            {groupRow(tf("spots"), <PanelCapsules label={tf("spots")} options={SPOTS_MINS.map((n) => ({ value: n, label: tf("spotsOptions.atLeast", { count: n }) }))} value={one(draft.spots)} onChange={(v) => update({ spots: v[0] ?? null })} />)}
-            {hostPremium && groupRow(tf("hostExperience"), <PanelCapsules label={tf("hostExperience")} options={HOST_EXPERIENCE_KEYS.map((key) => ({ value: key, label: tf(`hostExperienceOptions.${key}`) }))} value={one(draft.hostExperience)} onChange={(v) => update({ hostExperience: v[0] ?? null })} />)}
-            {depthOn && groupRow(tf("depth"), <PanelCapsules label={tf("depth")} options={DEPTH_KEYS.map((key) => ({ value: key, label: tf(`depthOptions.${key}`) }))} value={one(draft.depth)} onChange={(v) => update({ depth: v[0] ?? null })} />)}
-            {groupRow(
+            {has("crew") && groupRow(tf("crewSize"), <PanelCapsules multiple label={tf("crewSize")} options={CREW_SIZE_KEYS.map((key) => ({ value: key, label: key.replace("-", "–") }))} value={draft.crewSizes} onChange={(crewSizes) => update({ crewSizes })} />, draft.crewSizes.length)}
+            {has("age") && groupRow(tf("age"), <PanelCapsules label={tf("age")} options={AGE_KEYS.map((key) => ({ value: key, label: tf(`ageOptions.${key}`) }))} value={one(draft.age)} onChange={(v) => update({ age: v[0] ?? null })} />)}
+            {has("spots") && groupRow(tf("spots"), <PanelCapsules label={tf("spots")} options={SPOTS_MINS.map((n) => ({ value: n, label: tf("spotsOptions.atLeast", { count: n }) }))} value={one(draft.spots)} onChange={(v) => update({ spots: v[0] ?? null })} />)}
+            {has("hostExperience") && hostPremium && groupRow(tf("hostExperience"), <PanelCapsules label={tf("hostExperience")} options={HOST_EXPERIENCE_KEYS.map((key) => ({ value: key, label: tf(`hostExperienceOptions.${key}`) }))} value={one(draft.hostExperience)} onChange={(v) => update({ hostExperience: v[0] ?? null })} />)}
+            {has("depth") && depthOn && groupRow(tf("depth"), <PanelCapsules label={tf("depth")} options={DEPTH_KEYS.map((key) => ({ value: key, label: tf(`depthOptions.${key}`) }))} value={one(draft.depth)} onChange={(v) => update({ depth: v[0] ?? null })} />)}
+            {has("hosts") && groupRow(
               tf("hosts"),
               <div className="flex flex-wrap gap-2">
                 <PanelCapsule on={draft.verifiedOnly} aria-pressed={draft.verifiedOnly} onClick={() => update({ verifiedOnly: !draft.verifiedOnly })}>
@@ -307,14 +313,14 @@ export function FilterSheets(props: FilterSheetsProps) {
       <Sheet variant="panel" wide filterSheet titleNote={label} open={open && !md} onClose={onClose} onClosed={onClosed} title={t("filters")} footer={footer(false, false)}>
         <div data-filter-panel className="px-6">
           <div className="flex flex-col divide-y divide-ink/7">
-            {phone.sort}
-            {phone.where}
-            {phone.category}
-            {phone.lifestyle}
-            {phone.length}
-            {phone.crew}
-            {phone.price}
-            {phone.more}
+            {!groups && phone.sort}
+            {!groups && phone.where}
+            {has("vibes") && phone.category}
+            {has("lifestyle") && phone.lifestyle}
+            {has("length") && phone.length}
+            {has("crew") && phone.crew}
+            {has("price") && phone.price}
+            {!groups && phone.more}
           </div>
         </div>
       </Sheet>

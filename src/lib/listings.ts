@@ -117,3 +117,17 @@ export function lovedListings(records: readonly ListingRecord[], place: string):
     .filter((r) => r.full >= LOVED_MIN_FULL)
     .toSorted((a, b) => b.full - a.full || b.fillRate - a.fillRate);
 }
+
+/** Where a place's link comes from (CLAUDE.md "Unterkunfts-Links"): the known sites, else "other". */
+export const LINK_SOURCES = ["airbnb", "booking", "vrbo", "flatio", "coliving", "facebook", "other"] as const;
+export type LinkSource = (typeof LINK_SOURCES)[number];
+export function linkSourceOf(domain: string): LinkSource {
+  const d = domain.toLowerCase();
+  if (d.includes("airbnb")) return "airbnb";
+  if (d.includes("booking.com")) return "booking";
+  if (d.includes("vrbo") || d.includes("homeaway")) return "vrbo";
+  if (d.includes("flatio")) return "flatio";
+  if (d.includes("coliving.com")) return "coliving";
+  if (d.includes("facebook.com") || d === "fb.com" || d.includes("fb.me")) return "facebook";
+  return "other";
+}

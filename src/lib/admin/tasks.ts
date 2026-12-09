@@ -3,6 +3,9 @@
 // applications · anchor suggestions for hosts · host warnings · partner steps · the other support tickets. In that order, within a kind the
 // oldest first. A task marked done is gone; one put off ("Später") comes back tomorrow (AdminData.taskStates). Pure: the components render
 // it, lib/admin/actions.ts changes it (and logs).
+import { linkStagesOf, type LinkStageState } from "@/lib/data/linkStages";
+import { accommodationLinksOf, mockAccommodationLinks } from "@/lib/data/accommodationLinks";
+import { USES_MOCK_DATA } from "@/lib/appMode";
 import type { MarketingPartner, PaymentIssue } from "@/lib/data";
 import type { HostApplication, ModerationNotice, Report, Stay, SupportTicket } from "@/lib/types";
 import { TAX_DEADLINES } from "@/config/admin";
@@ -10,7 +13,7 @@ import { taxDeadlines, type TaxDeadline } from "./ledger";
 import { hostOverview, hostRows, isOpenTicket, needsHelp, valueCheck, type ValueCheckKey, type HostRow, launchCriteriaMet, partnerStepDue, type AdminInputs, type HostOverview, type NeedsYou, type RiskReason } from "./metrics";
 import type { HouseLever } from "@/config/admin";
 
-export const TASK_KINDS = ["report", "appeal", "safety", "money", "deadline", "valueWarning", "atRisk", "application", "anchor", "hostWarning", "partnerStep", "support"] as const;
+export const TASK_KINDS = ["report", "appeal", "safety", "money", "deadline", "valueWarning", "atRisk", "application", "anchor", "hostWarning", "partnerStep", "linkStage", "support"] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
 
 export type AdminTask =
@@ -28,7 +31,9 @@ export type AdminTask =
   | { id: string; kind: "anchor"; createdAt: string; host: HostRow }
   | { id: string; kind: "application"; createdAt: string; application: HostApplication }
   | { id: string; kind: "hostWarning"; createdAt: string; host: HostOverview }
-  | { id: string; kind: "partnerStep"; createdAt: string; partner: MarketingPartner };
+  | { id: string; kind: "partnerStep"; createdAt: string; partner: MarketingPartner }
+  /** A stage of the place links reached its trigger (Admin › Houses › Links › Ausbaustufen) */
+  | { id: string; kind: "linkStage"; createdAt: string; stage: LinkStageState };
 
 const DAY_MS = 86_400_000;
 const daysBefore = (today: string, days: number) => new Date(Date.parse(`${today}T12:00:00Z`) - days * DAY_MS).toISOString();
@@ -52,6 +57,10 @@ function buildTasks(inputs: AdminInputs, paymentIssues: readonly PaymentIssue[],
       const quiet = reasons.find((r) => r.key === "quiet");
       return { id: `house:${stay.id}`, kind: "atRisk", createdAt: daysBefore(inputs.today, quiet?.key === "quiet" ? quiet.days : 0), stay, reasons, lever, daysToStart, missing };
     }),
+    // The place links' stages (CLAUDE.md "Unterkunfts-Links"): a stage whose trigger is reached – a task for building it.
+    ...linkStagesOf(USES_MOCK_DATA ? mockAccommodationLinks(inputs.stays, inputs.today) : accommodationLinksOf(inputs.stays, inputs.today), inputs.stays, inputs.today)
+      .filter((stage) => stage.ready)
+      .map((stage): AdminTask => ({ id: `linkStage:${stage.id}`, kind: "linkStage", createdAt: `${inputs.today}T08:00:00.000Z`, stage })),
     // New applications – in every phase (Hosts › Bewerbungen).
     ...inputs.admin.applications.filter((a) => a.status === "new").map((application): AdminTask => ({ id: `application:${application.id}`, kind: "application", createdAt: application.createdAt, application })),
     // Anchor suggested by the rules (followers), not confirmed yet: confirm (tier Anchor) or decline (done – it stays as it is).
@@ -113,7 +122,7 @@ export function taskCounts(tasks: readonly AdminTask[]) {
 /** "Braucht dich": one capsule per kind with open tasks, in the list's order (0 left out); in pre-launch and beta then the launch criteria. */
 export function needsYou(tasks: readonly AdminTask[], inputs: Pick<AdminInputs, "stays" | "admin" | "phase">): NeedsYou[] {
   const { byKind } = taskCounts(tasks);
-  const keyOf = { report: "safety", appeal: "safety", safety: "safety", money: "money", deadline: "deadline", valueWarning: "money", atRisk: "atRisk", application: "applications", anchor: "hostWarning", hostWarning: "hostWarning", partnerStep: "partners", support: "tickets" } as const;
+  const keyOf = { report: "safety", appeal: "safety", safety: "safety", money: "money", deadline: "deadline", valueWarning: "money", atRisk: "atRisk", application: "applications", anchor: "hostWarning", hostWarning: "hostWarning", partnerStep: "partners", linkStage: "atRisk", support: "tickets" } as const;
   const needs: NeedsYou[] = TASK_KINDS.filter((k) => byKind[k] > 0).map((k) => ({ key: keyOf[k], count: byKind[k] }));
   if (inputs.phase !== "live") {
     const { met, total } = launchCriteriaMet(inputs);
@@ -138,6 +147,7 @@ export function taskArea(task: AdminTask): TaskArea {
     case "valueWarning":
       return "money";
     case "atRisk":
+    case "linkStage":
       return "houses";
     case "application":
     case "anchor":

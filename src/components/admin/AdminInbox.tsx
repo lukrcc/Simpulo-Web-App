@@ -161,6 +161,8 @@ export function useSentence() {
         return t("sentence.application", { name: task.application.name, hub: task.application.hub, topic: f.vibe(task.application.topic) });
       case "partnerStep":
         return t("sentence.partner", { name: task.partner.name, step: task.partner.nextStep?.text ?? "" });
+      case "linkStage":
+        return task.stage.task;
       case "hostWarning":
         return t("sentence.host", { name: task.host.user.name, warnings: task.host.warnings.filter((w) => w !== "safety").map((w) => tHosts(`warning.${w}`)).join(" · ") });
     }
@@ -354,7 +356,7 @@ function InboxDetail({ task, sentence, isOpen, isLater, onBack, onDone, onLater,
 
   // The history: the log lines about this element (its House, its person, its ticket).
   const subject =
-    task.kind === "atRisk" ? task.stay.title : task.kind === "money" ? (task.stay?.title ?? "") : task.kind === "application" ? task.application.name : task.kind === "anchor" ? task.host.user.name : task.kind === "hostWarning" ? task.host.user.name : task.kind === "partnerStep" ? task.partner.name : isTicket ? task.ticket.id : task.id;
+    task.kind === "atRisk" ? task.stay.title : task.kind === "money" ? (task.stay?.title ?? "") : task.kind === "application" ? task.application.name : task.kind === "anchor" ? task.host.user.name : task.kind === "hostWarning" ? task.host.user.name : task.kind === "partnerStep" ? task.partner.name : task.kind === "linkStage" ? task.stage.title : isTicket ? task.ticket.id : task.id;
   const history = log.filter((entry) => subject && entry.target.includes(subject)).slice(0, 8);
 
   // 2 · Was ist passiert, 3 · Wer und wo – by kind.
@@ -522,6 +524,14 @@ function InboxDetail({ task, sentence, isOpen, isLater, onBack, onDone, onLater,
         </AdminButton>
       );
     details = `/admin/hosts?host=${user.id}`;
+  } else if (task.kind === "linkStage") {
+    facts = [{ key: "stage", label: tNew("field.stage"), value: `${task.stage.no} · ${task.stage.title}` }];
+    action = (
+      <Link href="/admin/houses?tab=links" className={adminButtonStyles("primary")}>
+        {tNew("linkStageOpen")}
+      </Link>
+    );
+    details = "/admin/houses?tab=links";
   } else if (task.kind === "partnerStep") {
     facts = [
       { key: "partner", label: tNew("field.partner"), value: task.partner.name },

@@ -20,7 +20,8 @@ import type { Place } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
 import { KindStep, type StepProps } from "./HouseSteps";
-import { simpuloPick, simpuloRent, type FormState } from "./model";
+import { fieldId, simpuloPick, simpuloRent, type FormState } from "./model";
+import { linkSourceOf, normalizeListing } from "@/lib/listings";
 
 /** The months the form has picked (YYYY-MM). */
 export function pickedMonths(form: Pick<FormState, "month" | "monthEnd">): string[] {
@@ -91,7 +92,10 @@ export function SimpuloPlacesStep(props: StepProps) {
         </PanelCapsule>
       </div>
       {way === "link" ? (
-        <KindStep {...props} />
+        <>
+          <LinkField {...props} />
+          <KindStep {...props} />
+        </>
       ) : (
         <>
           <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("search")} />
@@ -144,6 +148,40 @@ export function SimpuloPlacesStep(props: StepProps) {
       <Link href="/list-your-place" className="self-start text-small text-muted underline-offset-4 hover:text-ink hover:underline">
         {tOld("ownThis")}
       </Link>
+    </div>
+  );
+}
+
+/**
+ * "Bring a link" (CLAUDE.md "Unterkunfts-Links"): a calm help card above the field – where to find a place (words only, no logos, no links)
+ * and the one tip – then the field; once pasted, the site is named quietly ("Airbnb link"). An invalid link shows only after Next or leaving
+ * the field. Nothing is fetched from the other site here; the link is stored normalised with the House (Stay.listingRef).
+ */
+function LinkField({ form, patch, errorOf, touch }: StepProps) {
+  const t = useTranslations("create.bringLink");
+  const ref = normalizeListing(form.listingUrl);
+  const error = errorOf("listingUrl");
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="rounded-(--card-radius) bg-(--create-option) p-5">
+        <p className="text-body font-semibold text-ink">{t("helpTitle")}</p>
+        <p className="mt-1 text-body text-ink">{t("sites")}</p>
+        <p className="mt-2 text-small text-muted">{t("tip")}</p>
+      </div>
+      <label className="flex flex-col gap-1.5">
+        <span className="text-small font-semibold text-ink">{t("label")}</span>
+        <Input
+          id={fieldId("listingUrl")}
+          type="url"
+          inputMode="url"
+          value={form.listingUrl}
+          onChange={(e) => patch({ listingUrl: e.target.value })}
+          onBlur={() => touch("listingUrl")}
+          placeholder={t("placeholder")}
+          aria-invalid={Boolean(error)}
+        />
+      </label>
+      {error ? <p role="alert" className="text-small text-danger">{error}</p> : ref && <p className="text-small text-muted">{t(`source.${linkSourceOf(ref.domain)}`, { domain: ref.domain })}</p>}
     </div>
   );
 }

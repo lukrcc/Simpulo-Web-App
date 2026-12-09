@@ -155,13 +155,16 @@ function ListedPlace({ place, mine }: { place: Place; mine: boolean }) {
   const badge = prelaunch ? tc("example") : l.curated ? tc("curated") : null;
   return (
     <>
-      <Container className="pb-(--section-gap) pt-6 md:pt-8">
+      <Container className="pt-6 md:pt-8">
         <BackText fallback={mine ? "/owner/places" : "/explore?view=places"} />
 
-        {/* The photos as one row (PlacePhotoRow – the same for users and the owner); the badge only on the first. */}
-        <div className="mt-4">
-          <PlacePhotoRow photos={photos} name={place.name} badge={badge && <span className={cn(PHOTO_BADGE, "absolute left-4 top-4")}>{badge}</span>} />
-        </div>
+      </Container>
+      {/* The photos as one row (PlacePhotoRow – the same for users and the owner): from the page's gutter to the window's right edge, so
+          outside the container; the badge only on the first. */}
+      <div className="mt-4">
+        <PlacePhotoRow photos={photos} name={place.name} badge={badge && <span className={cn(PHOTO_BADGE, "absolute left-4 top-4")}>{badge}</span>} />
+      </div>
+      <Container className="pb-(--section-gap)">
 
         {/* Title row: the name and "Type · area" left; the actions right, the one quiet line under them. */}
         <div className="mt-8 flex flex-wrap items-start justify-between gap-x-8 gap-y-5">
