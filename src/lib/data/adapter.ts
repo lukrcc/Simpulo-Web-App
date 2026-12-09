@@ -131,6 +131,12 @@ export interface AdminData {
   roadmapMilestones?: Record<string, { postponed?: boolean; note?: string }>;
   /** Geld › Kosten: costs entered by hand (Stripe's fees come from the bookings) – profit = revenue − costs */
   costEntries?: CostEntry[];
+  /** Owner-Akquise (CLAUDE.md "Owner-Akquise"): the one pipeline of owners and agencies – Admin › Owner and Pre-Launch › Places read it */
+  ownerLeads?: import("./ownerLeads").OwnerLead[];
+  /** Admin › Owner › Vorlagen as edited (channel id → text); unset: the template */
+  ownerTemplates?: Record<string, string>;
+  /** Admin › Pre-Launch (CLAUDE.md "Admin › Pre-Launch"): the board's own lists – host and owner pipelines, posts, notes, ticks, pitches */
+  prelaunchBoard?: import("./prelaunchBoard").PrelaunchBoard;
   /** Countdown: tasks ticked off – "<the week's first day>:<task id>" → when */
   launchTasks?: Record<string, string>;
   /** Countdown › "Diese Woche": tasks added by hand to a week (its Monday) */

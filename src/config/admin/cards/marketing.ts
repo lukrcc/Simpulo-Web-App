@@ -25,6 +25,8 @@ export const MARKETING_CARDS: readonly CardDef[] = [
   { topic: "channels", icon: "Smartphone", tab: "channels", main: "channelsTotal", subs: ["channelsFounder", "channelsSimpulo"], target: false },
   // Akquise (CLAUDE.md „Marketing › Akquise“): Founding Hosts x / 100, reply rate, calls in the period – opens the Akquise view.
   { topic: "foundingHosts", icon: "Crown", tab: "akquise", main: "foundingHosts", subs: ["acqReplyRate", "acqCalls"], target: false },
+  // Zielgruppen (CLAUDE.md "Marketing › Zielgruppen"): the posted share for participants against its 70 %, hosts and owners under it.
+  { topic: "audiences", icon: "Users", tab: "audiences", main: "mixParticipants", subs: ["mixHosts", "mixOwners"], target: false },
   // E-Mail (CLAUDE.md "E-Mail als eigener Kanal"): the waitlist big, confirmed and the open rate – the ninth card (3 × 3).
   { topic: "email", icon: "Mail", tab: "email", main: "emailWaitlist", subs: ["emailConfirmed", "emailOpenRate"], target: false },
 ];

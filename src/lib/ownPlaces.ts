@@ -37,7 +37,8 @@ export function placeFromListing(base: { id: string; ownerId: string; name: stri
     address: { city: listing.location.area || listing.location.city, region: `${listing.location.city}, ${listing.location.country}` },
     rentFrom: from,
     rentTo: to,
-    monthlyRent: listing.price.mode === "month" ? listing.price.amount : listing.price.amount * rooms,
+    // Rooms one by one (CLAUDE.md "Places für Nutzer"): the rent is their sum.
+    monthlyRent: listing.rooms?.length ? listing.rooms.reduce((sum, r) => sum + r.pricePerMonth, 0) : listing.price.mode === "month" ? listing.price.amount : listing.price.amount * rooms,
     allowedToHost: listing.licenseConfirmed,
     listing,
   };

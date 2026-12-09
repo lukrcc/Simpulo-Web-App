@@ -1,4 +1,5 @@
 "use client";
+import { contentMix, MarketingAudiences } from "./MarketingAudiences";
 import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
 import { MarketingStairs, stairCardPool } from "./MarketingStairs";
 import { useStairs } from "./useStairs";
@@ -77,9 +78,9 @@ import { useMemorySrc } from "@/lib/memoryMedia";
 import type { HouseMemory } from "@/lib/types";
 import { copyText } from "@/lib/clipboard";
 
-type Tab = "overview" | "stairs" | "motors" | "countdown" | "pipeline" | "partners" | "content" | "levers" | "akquise" | "channels" | "email" | "search";
+type Tab = "overview" | "stairs" | "motors" | "countdown" | "pipeline" | "partners" | "content" | "levers" | "akquise" | "channels" | "email" | "search" | "audiences";
 /** Überblick first and by default (CLAUDE.md "Überblick zuerst"); deep links (?tab=pipeline|partners|content) open their tab. */
-const TABS: readonly Tab[] = ["overview", "stairs", "motors", "countdown", "pipeline", "partners", "content", "levers", "akquise", "channels", "email", "search"];
+const TABS: readonly Tab[] = ["overview", "stairs", "motors", "countdown", "pipeline", "partners", "content", "levers", "akquise", "channels", "email", "search", "audiences"];
 const STATUSES: readonly MarketingContactStatus[] = ["open", "replied", "demo", "house", "later"];
 const WAYS: readonly MarketingContactWay[] = ["email", "dm", "form"];
 const DAY_MS = 86_400_000;
@@ -301,6 +302,8 @@ export function AdminMarketing() {
                   </>
                 ) : tab === "channels" ? (
                   <Channels />
+                ) : tab === "audiences" ? (
+                  <MarketingAudiences />
                 ) : tab === "levers" ? (
                   <LeversView />
                 ) : tab === "partners" ? (
@@ -577,7 +580,13 @@ function MarketingOverview({ onOpen, render }: { onOpen: (tab: Exclude<Tab, "ove
   // E-Mail (CLAUDE.md "E-Mail als eigener Kanal"): the waitlist big, confirmed and the open rate under it.
   const email = useEmailStats();
   const tEmail = useTranslations("admin.marketing.email.card");
+  // Zielgruppen (CLAUDE.md "Marketing › Zielgruppen"): the posted mix against the target shares.
+  const mix = contentMix();
+  const tAud = useTranslations("admin.marketing.audiences");
   const pool = numberPool(tiles, {
+    mixParticipants: { label: tAud("card.participants"), value: `${num(Math.round(mix.participants * 100))} %` },
+    mixHosts: { label: tAud("card.hosts"), value: `${num(Math.round(mix.hosts * 100))} %` },
+    mixOwners: { label: tAud("card.owners"), value: `${num(Math.round(mix.owners * 100))} %` },
     emailWaitlist: { label: tEmail("waitlist"), value: num(email.total) },
     emailConfirmed: { label: tEmail("confirmed"), value: num(email.confirmed) },
     emailOpenRate: { label: tEmail("openRate"), value: share(email.openRate) },

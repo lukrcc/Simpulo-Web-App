@@ -3231,3 +3231,10 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
     animation: none;
   }
 }
+
+/* Explore's views in the bar (CLAUDE.md "Explore: Ansichten und Werkzeuge"): the capsule component – the active view graphite with white
+   words (dark mode the other way round), not the header menus' white pick. */
+[data-header-center] .panel-cap[data-on] {
+  background-color: var(--text);
+  color: var(--text-inverse);
+}

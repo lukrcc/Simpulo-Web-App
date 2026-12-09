@@ -702,7 +702,7 @@ function RoomPlanEditor({ form, patch, onDone }: Pick<StepProps, "form" | "patch
 /* ───────────────────────── 4 · Where + when ───────────────────────── */
 
 /** The place search; once there's a place, it stands as a chip (a tap searches again). The months follow. */
-export function WhereStep({ form, patch, errorOf, touch, today, editing, rentalNote, part = "both" }: StepProps & { /** "" before hydration */ today: string; editing: boolean; /** A window of the host's own place: "Your rental: …" */ rentalNote?: string; /** A new House asks one at a time: "Where?" then "When?" (editing: both) */ part?: "where" | "when" | "both" }) {
+export function WhereStep({ form, patch, errorOf, touch, today, editing, rentalNote, part = "both", allowedMonths }: StepProps & { /** "" before hydration */ today: string; editing: boolean; /** A window of the host's own place: "Your rental: …" */ rentalNote?: string; /** A new House asks one at a time: "Where?" then "When?" (editing: both) */ part?: "where" | "when" | "both"; /** A Simpulo Place's free months (YYYY-MM) – the only ones to pick (CLAUDE.md "Places für Nutzer") */ allowedMonths?: readonly string[] }) {
   const t = useTranslations("create.house");
   const tFlow = useTranslations("create.flow");
   const format = useFormatter();
@@ -765,7 +765,7 @@ export function WhereStep({ form, patch, errorOf, touch, today, editing, rentalN
                     <span aria-hidden className="block h-4 text-eyebrow text-muted">
                       {yearLabelOf(months, i)}
                     </span>
-                    <PanelCapsule on={picked} aria-pressed={picked} aria-label={monthLong(month)} onClick={() => patch(nextMonthRun(month, form.month, form.monthEnd, months))} className="mt-1 w-full px-0!">
+                    <PanelCapsule on={picked} aria-pressed={picked} aria-label={monthLong(month)} disabled={Boolean(allowedMonths) && !picked && !allowedMonths!.includes(month)} onClick={() => patch(nextMonthRun(month, form.month, form.monthEnd, months))} className="mt-1 w-full px-0! disabled:opacity-35">
                       {shortMonth(format, month, false)}
                     </PanelCapsule>
                   </div>
@@ -776,7 +776,7 @@ export function WhereStep({ form, patch, errorOf, touch, today, editing, rentalN
           <div className="mt-2 space-y-2">
             {rentalNote && <p className="text-small text-muted">{rentalNote}</p>}
             <ErrorLine text={errorOf("month")} />
-            {form.datesMode !== "crew" && (
+            {form.datesMode !== "crew" && !allowedMonths && (
               <Button variant="tertiary" className="-ml-4" onClick={() => patch({ datesMode: exact ? "month" : "exact" })}>
                 {exact ? tFlow("justMonths") : tFlow("exactDates")}
               </Button>

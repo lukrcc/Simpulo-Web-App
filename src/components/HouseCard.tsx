@@ -90,14 +90,14 @@ interface HouseCardProps {
   className?: string;
 }
 
-const CARD_SIZES = "(min-width: 1000px) 400px, (min-width: 700px) 50vw, 100vw";
-const MAX_PHOTOS = 5;
+export const CARD_SIZES = "(min-width: 1000px) 400px, (min-width: 700px) 50vw, 100vw";
+export const MAX_PHOTOS = 5;
 /**
  * Hover (desktop, and keyboard focus): only a very slight lift – scale 1.02 in 200ms, no shadow, no light, nothing under the card (globals.css
  * .card-hover). Reduced motion: nothing moves.
  */
 /** The photo arrows: 16px from the card's edge, in the middle, while the pointer is over the card (or on keyboard focus). Touch swipes. */
-const PHOTO_ARROW = "photo-arrow absolute top-1/2 z-10 -translate-y-1/2 opacity-0 before:absolute before:-inset-1 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden";
+export const PHOTO_ARROW = "photo-arrow absolute top-1/2 z-10 -translate-y-1/2 opacity-0 before:absolute before:-inset-1 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden";
 
 /** Where the darkening starts and reaches a1 (% of the card's height). The title starts at ~58–60 %: a1 has to be there already – with the
  *  first draft's 55 % / 78 % the brightest photos stayed under 2.5 : 1 (measured). */
@@ -106,7 +106,7 @@ const SHADE_MID = 42;
 /** "#1a1614" → "26 22 20". */
 const rgbOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(" ");
 /** The card's darkening for one photo, in its own colour: a1 = .35 + lum × .25 at 78 %, a2 = .70 + lum × .20 at the foot. */
-function shadeOf(src: string): string {
+export function shadeOf(src: string): string {
   const { tint, lum } = photoMetaOf(src);
   const rgb = rgbOf(tint);
   return `linear-gradient(to bottom, transparent ${SHADE_FROM}%, rgb(${rgb} / ${(0.35 + lum * 0.25).toFixed(3)}) ${SHADE_MID}%, rgb(${rgb} / ${(0.7 + lum * 0.2).toFixed(3)}) 100%)`;

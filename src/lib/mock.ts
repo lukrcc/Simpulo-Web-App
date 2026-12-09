@@ -270,6 +270,8 @@ export interface UserSettings {
   removedPeopleIds?: string[];
   /** "Save" on someone's profile – private, nobody is told; Your houses › Saved people, first in the invite sheet */
   savedPeopleIds?: string[];
+  /** "Save" on a Simpulo Place – private */
+  savedPlaceIds?: string[];
   /** "Don't invite me again": invites from these people don't reach me */
   noInvitesFrom?: string[];
   /** "Not interested" on an invite from someone new, counted per sender – the second time hides them for good (noInvitesFrom) */

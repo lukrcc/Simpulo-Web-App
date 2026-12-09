@@ -14,6 +14,8 @@ function mockHostCards() {
     .map((c, i) => ({ ...hostCardPiece(i + 1, c.name, c.id, c.audience, i < 4 ? { stage: "live" as const, photoPermission: true } : i < 8 ? { stage: "material" as const, photoPermission: i % 2 === 0 } : {}), id: `cpc-host-${c.id}`, trackingLink: trackingLinkOf(`cpc-host-${c.id}`) }));
 }
 import { MOCK_TAX_QUESTIONS } from "./mock-ledger";
+import { mockPrelaunchBoard } from "./data/prelaunchBoard";
+import { mockOwnerLeads } from "./data/ownerLeads";
 import type { AdminLogEntry, HostApplication, SupportTicket, Vibe, WaitlistEntry, Withdrawal } from "./types";
 
 /** A small seeded random: the same list on every load. */
@@ -171,7 +173,7 @@ export const MOCK_FOUNDING_HOST_IDS: readonly string[] = applications()
 
 export function mockAdminData() {
   const apps = applications();
-  return { waitlist: waitlist(), applications: apps, log: adminLog(apps), tickets: tickets(), withdrawals: WITHDRAWALS, taskStates: {}, receipts: {}, taxQuestions: MOCK_TAX_QUESTIONS.map((q) => ({ ...q })), fundingDocs: {}, backlog: {}, location: { country: null, reason: "" }, marketingContacts: mockMarketingContacts(), marketingSteps: {}, marketingClips: 2, marketingPartners: mockMarketingPartners(), houseDone: {}, contentHouses: [], launchTasks: {}, launchCustomTasks: [], contentPosts: mockContentPosts(), contentSprints: mockContentSprints(), contentPieces: [...mockContentPieces(), ...mockHostCards()], ugcCreators: mockUgcCreators(), brollStock: mockBrollStock(), channelAccounts: CHANNEL_ACCOUNTS.map((a) => ({ ...a })), costEntries: mockCostEntries(), acquisitionContacts: mockAcquisitionContacts(), acquisitionTemplates: {}, acquisitionDms: { "2026-11-27": 12 }, ownStays: mockOwnStays(), places: { focus: { Canggu: 2, Ubud: 1, Bangkok: 1, Lisbon: 1 } } };
+  return { waitlist: waitlist(), applications: apps, log: adminLog(apps), tickets: tickets(), withdrawals: WITHDRAWALS, taskStates: {}, receipts: {}, taxQuestions: MOCK_TAX_QUESTIONS.map((q) => ({ ...q })), fundingDocs: {}, backlog: {}, location: { country: null, reason: "" }, marketingContacts: mockMarketingContacts(), marketingSteps: {}, marketingClips: 2, marketingPartners: mockMarketingPartners(), houseDone: {}, contentHouses: [], launchTasks: {}, launchCustomTasks: [], contentPosts: mockContentPosts(), contentSprints: mockContentSprints(), contentPieces: [...mockContentPieces(), ...mockHostCards()], ugcCreators: mockUgcCreators(), brollStock: mockBrollStock(), channelAccounts: CHANNEL_ACCOUNTS.map((a) => ({ ...a })), costEntries: mockCostEntries(), acquisitionContacts: mockAcquisitionContacts(), acquisitionTemplates: {}, acquisitionDms: { "2026-11-27": 12 }, ownStays: mockOwnStays(), places: { focus: { Canggu: 2, Ubud: 1, Bangkok: 1, Lisbon: 1 } }, prelaunchBoard: mockPrelaunchBoard(), ownerLeads: mockOwnerLeads(), ownerTemplates: {} };
 }
 
 /** ⚠ DEMO DATA: what Google Analytics will report from phase 4 – visitors per week, countries, sources, the way to the sign-up. */

@@ -12,6 +12,10 @@ export type AdminColor = (typeof ADMIN_COLORS)[number];
 /** The side list's pages (AdminShell keys) with their colour and symbol. */
 export const ADMIN_PAGE_STYLE = {
   launch: { color: "red", icon: "Rocket" },
+  // Pre-Launch shares Launch's red – the same road to the launch day (all thirteen colours are taken).
+  prelaunch: { color: "red", icon: "Flag" },
+  // Owner shares Houses' orange – places become Houses (all thirteen colours are taken).
+  owners: { color: "orange", icon: "Building2" },
   cockpit: { color: "gray", icon: "Gauge" },
   inbox: { color: "cyan", icon: "Inbox" },
   // Anfragen shares Aufgaben's cyan – both are the team's inboxes (all thirteen colours are taken).
@@ -34,6 +38,8 @@ export type AdminPageKey = keyof typeof ADMIN_PAGE_STYLE;
 /** The pages' hrefs (the side list's) – a card leading to another page takes that page's colour and symbol. */
 export const ADMIN_PAGE_HREF: Readonly<Record<AdminPageKey, string>> = {
   launch: "/admin/launch",
+  prelaunch: "/admin/prelaunch",
+  owners: "/admin/owners",
   cockpit: "/admin",
   inbox: "/admin/aufgaben",
   inquiries: "/admin/anfragen",
@@ -66,6 +72,8 @@ export const TOPIC_PAGE_NAV: Readonly<Record<TopicPage, AdminPageKey>> = {
   system: "platform",
   labs: "labs",
   launch: "launch",
+  prelaunch: "prelaunch",
+  owners: "owners",
 };
 
 /** The page an admin href belongs to (the longest matching page href). */

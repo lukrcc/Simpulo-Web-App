@@ -1,6 +1,8 @@
 "use client";
 
 // Every admin action – and each writes its line in the admin log. No admin component changes data any other way.
+import type { PrelaunchBoard } from "@/lib/data/prelaunchBoard";
+import type { OwnerLead } from "@/lib/data/ownerLeads";
 import type { PlaceRules, RegionId } from "@/config/admin/places";
 import type { AcquisitionContact } from "@/lib/acquisition";
 import { setPlatformPhase } from "@/config/platform";
@@ -13,7 +15,7 @@ import { notify, notifyByEmail } from "@/lib/notify";
 import { tEn } from "@/lib/i18n/translate";
 import { waitlistStatus } from "@/lib/types";
 import type { ApplicationStatus, HostHelpItem, HostTier, HostApplication, PlatformPhase, Report, ReportOutcome, Stay, SupportTicket, TicketStatus } from "@/lib/types";
-import { addContentHouse, addHouseAction, addTeamMessage, markNudged, addMarketingContact, addMarketingPartner, deleteMarketingContact, deleteMarketingPartner, patchMarketingContact, patchMarketingPartner, setHouseDone, setMarketingClips, setMarketingStep, patchRoadmapTodo, setRoadmapReached, addCostEntry, deleteCostEntry, setLaunchTask, addLaunchCustomTask, deleteLaunchCustomTask, addOwnTodo, patchRoadmapMilestone, addContentPost, patchContentPost, deleteContentPost, addContentPiece, patchContentPiece, deleteContentPiece, setGridOrder } from "./store";
+import { addContentHouse, addHouseAction, addTeamMessage, markNudged, addMarketingContact, addMarketingPartner, deleteMarketingContact, deleteMarketingPartner, patchMarketingContact, patchMarketingPartner, setHouseDone, setMarketingClips, setMarketingStep, patchRoadmapTodo, setRoadmapReached, addCostEntry, deleteCostEntry, setLaunchTask, patchPrelaunchBoard, patchOwnerLead, setOwnerTemplate, addLaunchCustomTask, deleteLaunchCustomTask, addOwnTodo, patchRoadmapMilestone, addContentPost, patchContentPost, deleteContentPost, addContentPiece, patchContentPiece, deleteContentPiece, setGridOrder } from "./store";
 import { claimToken } from "@/lib/growth";
 import type { AcquisitionOnboarding } from "@/lib/acquisition";
 import type { ChannelAccount } from "@/config/channels";
@@ -575,6 +577,20 @@ export function useAdminActions() {
     /** A due milestone whose to-dos are all done (logged once, when the last one is ticked). */
     logRoadmapMilestone(label: string) {
       appendAdminLog("roadmap_milestone", `${label} · erreicht`, by);
+    },
+    /** Admin › Owner: an owner changed – `what` for the log ("Ana · Prüfung"). */
+    patchOwnerLead(id: string, patch: Partial<OwnerLead>, what: string) {
+      patchOwnerLead(id, patch);
+      appendAdminLog("owner_lead", what, by);
+    },
+    setOwnerTemplate(channel: string, text: string | null, what: string) {
+      setOwnerTemplate(channel, text);
+      appendAdminLog("owner_lead", what, by);
+    },
+    /** Admin › Pre-Launch: a part of the board changed – `what` says it for the log ("Host Maya · Call"). */
+    setPrelaunchBoard(patch: Partial<PrelaunchBoard>, what: string) {
+      patchPrelaunchBoard(patch);
+      appendAdminLog("prelaunch_board", what, by);
     },
     /** Marketing › Countdown: a task ticked off or back ("<week's first day>:<id>"). */
     setLaunchTask(key: string, text: string, done: boolean) {

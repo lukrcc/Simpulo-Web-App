@@ -18,6 +18,7 @@ import type { PersonEntry } from "@/lib/store";
 import type { CrewVote, Currency, NewStayInput, Place, Stay, StayExtra, User, Vibe, VoteOption } from "@/lib/types";
 import { insideRental, maxCrewOf } from "@/lib/ownPlaces";
 import { windowRent } from "@/lib/price";
+import { SIMPULO_PLACE_PARAM, publicPlaces, roomsOf, tiersOf } from "@/lib/simpuloPlaces";
 import { LANGUAGES, VIBES, addDays, currencyForCountry, findUrls, languageCode, nightsBetween } from "@/lib/utils";
 
 /*
@@ -1079,8 +1080,15 @@ export function windowHref(placeId: string): string {
  * trip again). A start before the earliest allowed one moves to it; an end that's no longer after the start is dropped. null when the
  * link carries nothing.
  */
-export function prefillOf(search: string, today: string): Partial<FormState> | null {
+export function prefillOf(search: string, today: string, places: readonly Place[] = []): Partial<FormState> | null {
   const params = new URLSearchParams(search);
+  // "Open a House here" on a Simpulo Place's page: the place comes picked – its rooms, prices, town (CLAUDE.md "Places für Nutzer").
+  const simpulo = publicPlaces(places).find((p) => p.id === params.get(SIMPULO_PLACE_PARAM));
+  if (simpulo) {
+    const picked = simpuloPick(simpulo, { photos: [] });
+    const month = params.get("month") ?? "";
+    return { ...picked, ...(/^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month >= today.slice(0, 7) && { month }), totalPrice: String(simpulo.monthlyRent) };
+  }
   const place = placeById(params.get("place"));
   const named = place && placeKindOf(place.id) !== "world" ? formPlaceOf(place) : null;
   const region = named?.region ?? params.get("region")?.trim().slice(0, 80) ?? "";
@@ -1206,3 +1214,34 @@ export function extrasOf(form: FormState): StayExtra[] | undefined {
   const main: StayExtra[] = !form.offerIncluded && form.offerText.trim() && Number(form.hostFee) > 0 ? [{ id: "offer", text: form.offerText.trim(), price: Number(form.hostFee), ...(form.offerEmoji && { emoji: form.offerEmoji }), ...(form.offerDetails.trim() && { details: form.offerDetails.trim() }) }] : [];
   return [...main, ...rows.map((x, i) => ({ id: `x${i + 1}`, text: x.text.trim(), price: Number(x.price), ...(x.emoji && { emoji: x.emoji }) }))].slice(0, MAX_EXTRAS);
 }
+
+// Simpulo Places in Open a House (CLAUDE.md "Places für Nutzer").
+/** The House's period as the form has it so far (exact dates, else the months' bounds). */
+export function periodOf(form: Pick<FormState, "datesMode" | "startDate" | "endDate" | "month" | "monthEnd">, today: string): { start: string; end: string } {
+  return form.datesMode === "exact" && form.startDate && form.endDate ? { start: form.startDate, end: form.endDate } : monthBounds(form.month, today, form.monthEnd);
+}
+
+/** What a pick sets on the form: the place, its currency, kind, photos, crew (its rooms) and room tiers. */
+export function simpuloPick(place: Place, form: Pick<FormState, "photos">): Partial<FormState> {
+  const type = accommodationOf(place.accommodationType);
+  const l = place.listing;
+  return {
+    simpuloPlaceId: place.id,
+    placeMode: "set",
+    placeLink: "",
+    currency: place.currency,
+    accommodationType: type?.type.id ?? place.accommodationType,
+    accommodationCategory: type?.category.id ?? "",
+    photos: form.photos.length > 0 ? form.photos : place.photos.slice(0, 8),
+    spotsTotal: roomsOf(place).length,
+    roomTiers: tiersOf(place),
+    ...(l && { city: l.location.city, region: l.location.region ?? l.location.country }),
+  };
+}
+
+/** The rent for the period, from the place's rooms (the sum of the rooms a month, pro rata – lib/price.ts). "" before a period. */
+export function simpuloRent(place: Place, form: Pick<FormState, "datesMode" | "startDate" | "endDate" | "month" | "monthEnd">, today: string): string {
+  const { start, end } = periodOf(form, today);
+  return start && end ? String(Math.round(windowRent(place, start, end))) : String(place.monthlyRent);
+}
+

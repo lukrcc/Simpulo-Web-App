@@ -76,6 +76,7 @@ import {
   placeShare,
   kindBudget,
   prefillOf,
+  simpuloRent,
   readDraft,
   readTemplates,
   removeTemplate,
@@ -92,6 +93,7 @@ import {
   type HouseTemplate,
   type StepKey,
 } from "@/components/create/model";
+import { availableMonthsOf } from "@/lib/simpuloPlaces";
 import { ENTRY_PARAM, isOpenEntry, type OpenEntry } from "@/config/open-house-entries";
 import { copyText } from "@/lib/clipboard";
 import { useSearchDemand } from "@/components/create/SearchDemandHint";
@@ -176,7 +178,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   // Social depth (config/platform.ts): its step only while the choice is on; fixed after the first booking (lib/depth.ts).
   const depthOn = useDepthChoice();
   // A new House: one step, one question (config/open-house-steps.ts) – which steps apply follows the answers ("I have a place", one's own place).
-  const newFlowOf = (f: FormState) => openHouseSteps({ placeMode: f.placeMode, ownPlace: Boolean(f.placeId), depthOn }).map((s) => s.id as StepKey);
+  const newFlowOf = (f: FormState) => openHouseSteps({ placeMode: f.placeMode, ownPlace: Boolean(f.placeId), simpuloPlace: Boolean(f.simpuloPlaceId), depthOn }).map((s) => s.id as StepKey);
   const depthIsLocked = editing ? depthLocked(editing, store) : false;
   /** Where an optional detail leads back to: the list when editing, "Ready to open?" for a new House. */
   const home: StepKey = editing ? "details" : "ready";
@@ -192,7 +194,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   // Coming back: straight into the flow, where it was left off. A link with its own answers asks which it'll be, right in the flow.
   const [draft] = useState(() => (restore && !editing ? readDraft() : null));
   // Read here on a full page load; after a client-side navigation the URL only arrives through LinkParams below.
-  const [prefill] = useState(() => (restore && !editing ? prefillOf(window.location.search, todayString()) : null));
+  const [prefill] = useState(() => (restore && !editing ? prefillOf(window.location.search, todayString(), store.places) : null));
   const [prefillApplied, setPrefillApplied] = useState(prefill !== null);
   // The steps a start (a link, a copy, Do it again, a window) already answered: the flow skips them and doesn't count them – the progress
   // shows the steps really left (CLAUDE.md "Einstiege in Open a House").
@@ -259,7 +261,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       pendingFocus.current = fieldId("hostFee");
       setStep("price");
     }
-    const linked = prefillOf(params.toString(), todayString());
+    const linked = prefillOf(params.toString(), todayString(), store.places);
     if (linked && !prefillApplied) {
       setPrefillApplied(true);
       if (continuing !== null) return setConflict(linked);
@@ -381,7 +383,16 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     shownStep.current = step;
   });
 
-  const patch = (changes: Partial<FormState>) => setForm((f) => ({ ...f, ...changes }));
+  // A Simpulo Place picked (CLAUDE.md "Places für Nutzer"): its rooms set the price – the rent follows the dates, never typed.
+  // A Simpulo Place's free months – the only ones "When?" offers.
+  const simpuloPlace = form.simpuloPlaceId ? store.places.find((p) => p.id === form.simpuloPlaceId) : undefined;
+  const simpuloMonths = simpuloPlace ? availableMonthsOf(simpuloPlace) : undefined;
+  const patch = (changes: Partial<FormState>) =>
+    setForm((f) => {
+      const next = { ...f, ...changes };
+      const simpulo = next.simpuloPlaceId ? store.places.find((p) => p.id === next.simpuloPlaceId) : undefined;
+      return simpulo ? { ...next, totalPrice: simpuloRent(simpulo, next, todayString()) } : next;
+    });
 
   function touch(key: FieldKey) {
     setTouched((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
@@ -657,13 +668,13 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       {step === "place" && <PlaceStep {...stepProps} />}
       {step === "placeSave" && <PlaceSaveStep {...stepProps} currency={previewStay.currency} />}
       {step === "houseType" && <HouseTypeStep {...stepProps} />}
-      {step === "when" && <WhereStep {...stepProps} today={today} editing={false} rentalNote={rentalNote} part="when" />}
+      {step === "when" && <WhereStep {...stepProps} today={today} editing={false} rentalNote={rentalNote} part="when" allowedMonths={simpuloMonths} />}
       {step === "price" && <PriceStep {...stepProps} currency={previewStay.currency} rentNote={rentNote} previewStay={previewStay} hostFees={hostPremium} />}
       {step === "kind" && <SimpuloPlacesStep {...stepProps} />}
       {step === "depth" && depthOn && <DepthStep {...stepProps} locked={depthIsLocked} />}
       {step === EXTRAS_STEP && <ExtrasStep {...stepProps} />}
       {step === "space" && <SpaceStep {...stepProps} />}
-      {step === "where" && <WhereStep {...stepProps} today={today} editing={Boolean(editing)} rentalNote={rentalNote} part={editing ? "both" : "where"} />}
+      {step === "where" && <WhereStep {...stepProps} today={today} editing={Boolean(editing)} rentalNote={rentalNote} part={editing ? "both" : "where"} allowedMonths={simpuloMonths} />}
       {step === "cover" && <CoverStep {...stepProps} suggestions={suggestions} />}
       {step === "crew" && !editing && <PeopleStep {...stepProps} minSpots={minSpots} maxSpots={form.placeId && ownPlace ? maxCrewOf(ownPlace) : undefined} />}
       {step === "crew" && editing && <CrewStep {...stepProps} currency={previewStay.currency} locked={locked} minSpots={minSpots} editing={Boolean(editing)} rentNote={rentNote} maxSpots={form.placeId && ownPlace ? maxCrewOf(ownPlace) : undefined} />}

@@ -6,10 +6,13 @@ import { feedLayout, type FeedItem } from "@/lib/highlight";
 import { useHeaderSlot } from "@/lib/headerSlot";
 import { createPortal } from "react-dom";
 import { HeaderCenter } from "@/components/layout/header/HeaderCenter";
+import { PlacesView } from "@/components/places/PlacesView";
+import { usePlacesVisible } from "@/components/places/usePlacesVisible";
+import { useSearchParams } from "next/navigation";
 import { useHeaderPanel } from "@/components/layout/header/HeaderPanel";
 import { ActiveFilterChips, ResultsBar, ResultsHead } from "@/components/explore/ActiveFilters";
 import { useTranslations } from "next-intl";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { SpotlightCoverflow } from "@/components/SpotlightCoverflow";
 import { LoadMore } from "@/components/ui/LoadMore";
 import { usePagedList } from "@/lib/usePagedList";
@@ -101,7 +104,24 @@ interface ExploreFeedProps {
  * are multi-select (OR within one, AND across them) and live in the URL. Spotlight and collection rows only on the
  * unscoped, unfiltered Explore.
  */
-export function ExploreFeed({ scope, headless = false }: ExploreFeedProps = {}) {
+/**
+ * The feed with its view (Houses, or Places – ?view=places). useSearchParams sits in its own small boundary (CLAUDE.md "Suspense für
+ * Routen-Hooks"): while the URL isn't known (prerender), the fallback is the same feed in its Houses view – same height, same place, nothing
+ * jumps; the real view streams in after.
+ */
+export function ExploreFeed(props: ExploreFeedProps = {}) {
+  return (
+    <Suspense fallback={<FeedView {...props} view={null} />}>
+      <FeedWithView {...props} />
+    </Suspense>
+  );
+}
+
+function FeedWithView(props: ExploreFeedProps) {
+  return <FeedView {...props} view={useSearchParams().get("view")} />;
+}
+
+function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: string | null }) {
   const t = useTranslations("explore");
   const tf = useTranslations("explore.filtersUi");
   const tModel = useTranslations("house.model");
@@ -112,6 +132,9 @@ export function ExploreFeed({ scope, headless = false }: ExploreFeedProps = {}) 
   // The one filter state – in the URL (src/lib/exploreFilterState.ts); every control below reads and writes only it.
   const filters = useExploreFilters();
   const headerSlot = useHeaderSlot();
+  // Places only while they show (CLAUDE.md "Places für Nutzer": in Beta and Live from PLACES_VIEW_MIN on) – else the Houses.
+  const placesVisible = usePlacesVisible();
+  const placesView = !scope && !headless && view === "places" && placesVisible;
   const [sheetOpen, setSheetOpen] = useState(false);
   // The header's search field below 1100px opens this feed's filter sheet (lib/exploreBridge.ts); /explore?open=filters (from a page without
   // a feed) opens it once on arrival – the parameter goes at once.
@@ -439,6 +462,8 @@ export function ExploreFeed({ scope, headless = false }: ExploreFeedProps = {}) 
   // Explore and every "See all" page (/collections/…, CLAUDE.md "Aufräumen – ein Design") – the full middle; not the city / vibe landing pages.
   const quickSearch = !headless && !preLaunch;
   // Before the launch: no Spotlight, no grid. The slogan and the same search, ending where an empty result ends.
+  // Explore › Places (CLAUDE.md "Places für Nutzer"): only Place cards – the feed below stays Houses only.
+  if (placesView) return <PlacesView headerSlot={headerSlot} />;
   if (preLaunch) return <ExplorePrelaunch />;
 
   // "All filters" toggles: from md it grows out of the bar (ui/BarSheet), on phones the bottom sheet.
@@ -462,11 +487,13 @@ export function ExploreFeed({ scope, headless = false }: ExploreFeedProps = {}) 
               autoOpen
               shortTrips={filters.lengths.includes("weekend")}
               // A link to the Short Trips results – on this page set in place (never a switch: it goes with its chip or "Clear all").
-              onShortTrips={() => update({ lengths: [...filters.lengths.filter((l) => l !== "weekend"), "weekend"] })}
+              // The views are one at a time (CLAUDE.md "Explore: Ansichten und Werkzeuge"): Short Trips lets go of a theme, a theme of Short Trips.
+              onShortTrips={() => update({ lengths: [...filters.lengths.filter((l) => l !== "weekend"), "weekend"], vibes: [], sub: null })}
+              onHouses={() => update({ lengths: filters.lengths.filter((l) => l !== "weekend"), vibes: [], sub: null })}
               vibes={showVibes ? filters.vibes : []}
               sub={filters.sub}
-              onTheme={(vibe) => update({ vibes: vibe ? [vibe as Vibe] : [], sub: null })}
-              onSubTheme={(parent, sub) => update({ vibes: [parent as Vibe], sub })}
+              onTheme={(vibe) => update({ vibes: vibe ? [vibe as Vibe] : [], sub: null, lengths: filters.lengths.filter((l) => l !== "weekend") })}
+              onSubTheme={(parent, sub) => update({ vibes: [parent as Vibe], sub, lengths: filters.lengths.filter((l) => l !== "weekend") })}
               filterCount={panelCount}
               filtersOpen={panelOpen}
               onFilters={openPanel}

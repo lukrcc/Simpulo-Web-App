@@ -16,6 +16,8 @@ interface SaveButtonProps {
   /** "onImage": on photos, no circle. "surface": on the page, in the grey IconButton. */
   variant?: "onImage" | "surface";
   className?: string;
+  /** A Simpulo Place instead of a House (CLAUDE.md "Places für Nutzer"): `stay.id` is the place's id, saved in savedPlaceIds */
+  place?: boolean;
 }
 
 /**
@@ -23,12 +25,13 @@ interface SaveButtonProps {
  * then it's saved. A click presses the button in; switching on fills the heart with a short pop, switching off only
  * empties it. Reduced motion: just the fill.
  */
-export function SaveButton({ stay, variant = "onImage", className }: SaveButtonProps) {
+export function SaveButton({ stay, variant = "onImage", className, place = false }: SaveButtonProps) {
   const t = useTranslations("common.ui.save");
   const store = useStore();
   const requireAuth = useRequireAuth();
   const guard = usePreviewGuard();
-  const saved = getCurrentUser(store)?.savedStayIds?.includes(stay.id) ?? false;
+  const me = getCurrentUser(store);
+  const saved = (place ? me?.settings?.savedPlaceIds : me?.savedStayIds)?.includes(stay.id) ?? false;
   const heartRef = useRef<SVGSVGElement>(null);
   const wasSaved = useRef(saved);
 
@@ -48,7 +51,7 @@ export function SaveButton({ stay, variant = "onImage", className }: SaveButtonP
     e.preventDefault();
     e.stopPropagation();
     pressFeedback(e.currentTarget);
-    guard(() => requireAuth(() => store.toggleSaved(stay.id), { reason: "save" }));
+    guard(() => requireAuth(() => (place ? store.toggleSavedPlace(stay.id) : store.toggleSaved(stay.id)), { reason: "save" }));
   }
 
   return (

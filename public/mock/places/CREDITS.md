@@ -1,0 +1,66 @@
+# Place photos – credits
+
+Mock photos for the Simpulo Places, fetched with scripts/fetch-place-photos.mjs from Pixabay (free to use under the Pixabay license; attribution kept here).
+
+| File | Photographer | Source |
+|---|---|---|
+| pl-u1-canggu/01.jpg | thibaultjugain | https://pixabay.com/photos/real-estate-luxury-villa-vacation-4955086/ |
+| pl-u1-canggu/02.jpg | StockSnap | https://pixabay.com/photos/living-room-house-interior-design-2583032/ |
+| pl-u1-canggu/03.jpg | Pexels | https://pixabay.com/photos/bed-bedroom-chairs-computer-1834327/ |
+| pl-u1-canggu/04.jpg | Pexels | https://pixabay.com/photos/apple-computer-desk-workspace-1868496/ |
+| pl-u1-canggu/05.jpg | innokurnia | https://pixabay.com/photos/villa-property-bedroom-house-4555818/ |
+| pl-bali-canggu/01.jpg | dimitrisvetsikas1969 | https://pixabay.com/photos/residence-property-house-2219972/ |
+| pl-bali-canggu/02.jpg | innokurnia | https://pixabay.com/photos/villa-property-bedroom-house-4555824/ |
+| pl-bali-canggu/03.jpg | innokurnia | https://pixabay.com/photos/interior-bedroom-livingroom-bed-4220695/ |
+| pl-bali-canggu/04.jpg | Pexels | https://pixabay.com/photos/apple-chair-computer-desk-table-1834328/ |
+| pl-bali-canggu/05.jpg | lenchen87 | https://pixabay.com/photos/infinity-pool-pool-swimming-pool-2396808/ |
+| pl-bali-ubud/01.jpg | psaudio | https://pixabay.com/photos/shutters-architecture-window-house-669296/ |
+| pl-bali-ubud/02.jpg | raedon | https://pixabay.com/photos/bamboo-plant-nature-flora-woods-142635/ |
+| pl-bali-ubud/03.jpg | GregoryButler | https://pixabay.com/photos/bedroom-interior-design-house-home-389254/ |
+| pl-bali-ubud/04.jpg | inkflo | https://pixabay.com/photos/work-space-home-office-office-space-232985/ |
+| pl-bali-ubud/05.jpg | RDS_INC | https://pixabay.com/photos/costa-rica-tropical-jungle-nature-3597351/ |
+| pl-bkk-ari/01.jpg | lecreusois | https://pixabay.com/photos/door-building-vegetation-facade-8453898/ |
+| pl-bkk-ari/02.jpg | Space_Zandria | https://pixabay.com/photos/chair-home-room-plant-ivy-5727263/ |
+| pl-bkk-ari/03.jpg | manbob86 | https://pixabay.com/photos/bedroom-cupboard-bed-room-sofa-1872196/ |
+| pl-bkk-ari/04.jpg | Firmbee | https://pixabay.com/photos/office-notes-notepad-entrepreneur-620817/ |
+| pl-bkk-ari/05.jpg | ChiemSeherin | https://pixabay.com/photos/terrace-sunset-roof-deck-8366036/ |
+| pl-bkk-thonglor/01.jpg | viarami | https://pixabay.com/photos/thailand-bangkok-asia-skyline-7450992/ |
+| pl-bkk-thonglor/02.jpg | Pexels | https://pixabay.com/photos/chairs-floor-furniture-indoors-2181947/ |
+| pl-bkk-thonglor/03.jpg | keresi72 | https://pixabay.com/photos/bedroom-bed-apartment-room-416062/ |
+| pl-bkk-thonglor/04.jpg | 23555986 | https://pixabay.com/photos/table-desk-window-real-estate-8385227/ |
+| pl-bkk-thonglor/05.jpg | nextvoyage | https://pixabay.com/photos/santorini-city-greece-landscape-4044972/ |
+| pl-chiangmai/01.jpg | Robythai543 | https://pixabay.com/photos/asia-thailand-northern-thailand-5296524/ |
+| pl-chiangmai/02.jpg | Monoar_CGI_Artist | https://pixabay.com/photos/room-interior-showpiece-design-1336497/ |
+| pl-chiangmai/03.jpg | StockSnap | https://pixabay.com/photos/bed-sheet-pillow-blanket-room-2605149/ |
+| pl-chiangmai/04.jpg | MagicDesk | https://pixabay.com/photos/office-sitting-room-executive-730681/ |
+| pl-chiangmai/05.jpg | ChiemSeherin | https://pixabay.com/photos/cherry-blossom-sakura-9562831/ |
+| pl-u3-ericeira/01.jpg | juliakaylock | https://pixabay.com/photos/costa-nova-portugal-striped-house-1752052/ |
+| pl-u3-ericeira/02.jpg | 5460160 | https://pixabay.com/photos/swordfish-hut-interior-sea-3542787/ |
+| pl-u3-ericeira/03.jpg | Annamos | https://pixabay.com/photos/hotel-room-bedroom-interior-1505455/ |
+| pl-u3-ericeira/04.jpg | lukasbieri | https://pixabay.com/photos/laptop-mockup-graphics-tablet-2838921/ |
+| pl-u3-ericeira/05.jpg | midascode | https://pixabay.com/photos/new-england-home-architecture-1336173/ |
+| pl-kpg/01.jpg | AJS1 | https://pixabay.com/photos/sea-nature-beach-ocean-landscape-4840527/ |
+| pl-kpg/02.jpg | thibaultjugain | https://pixabay.com/photos/real-estate-luxury-villa-vacation-4955089/ |
+| pl-kpg/03.jpg | Michelle-Maria | https://pixabay.com/photos/sunrise-over-water-bungalow-680031/ |
+| pl-kpg/04.jpg | ClickerHappy | https://pixabay.com/photos/computer-laptop-work-place-mouse-2982270/ |
+| pl-kpg/05.jpg | Engin_Akyurt | https://pixabay.com/photos/pool-house-luxury-swim-that-blue-5055009/ |
+| pl-lisbon/01.jpg | franky1st | https://pixabay.com/photos/lisbon-arch-monument-portugal-4401269/ |
+| pl-lisbon/02.jpg | QLH-cherry | https://pixabay.com/photos/indoor-living-room-villa-2186910/ |
+| pl-lisbon/03.jpg | PetrPodlesak | https://pixabay.com/photos/bedroom-real-estate-apartment-home-527645/ |
+| pl-lisbon/04.jpg | Engin_Akyurt | https://pixabay.com/photos/furniture-armchair-chair-lobby-3804530/ |
+| pl-lisbon/05.jpg | birgl | https://pixabay.com/photos/outlook-portugal-lisbon-roofs-sun-3406705/ |
+| pl-tenerife/01.jpg | analogicus | https://pixabay.com/photos/location-mountains-dry-landscape-4317527/ |
+| pl-tenerife/02.jpg | mussellistefano | https://pixabay.com/photos/sitting-room-loft-sardinia-relax-2037945/ |
+| pl-tenerife/03.jpg | Bettypalm | https://pixabay.com/photos/the-finca-majorca-vacation-4644422/ |
+| pl-tenerife/04.jpg | Pexels | https://pixabay.com/photos/chairs-table-empty-interior-design-2181977/ |
+| pl-tenerife/05.jpg | sweetlouise | https://pixabay.com/photos/fat-plants-vases-terracotta-green-4219230/ |
+| pl-cdmx/01.jpg | ferobanjo | https://pixabay.com/photos/construction-architecture-industrial-523385/ |
+| pl-cdmx/02.jpg | Life-Of-Pix | https://pixabay.com/photos/apartment-accommodation-flat-loft-406901/ |
+| pl-cdmx/03.jpg | DAVECTOR | https://pixabay.com/photos/bedroom-loft-industrial-brick-10496601/ |
+| pl-cdmx/04.jpg | uh_yeah_20101995 | https://pixabay.com/photos/space-interior-design-architecture-4660847/ |
+| pl-cdmx/05.jpg | wal_172619 | https://pixabay.com/photos/building-roof-garden-alley-urban-7995897/ |
+| pl-medellin/01.jpg | Makalu | https://pixabay.com/photos/colombia-cartagena-city-4947025/ |
+| pl-medellin/02.jpg | keresi72 | https://pixabay.com/photos/wall-furniture-design-apartment-416060/ |
+| pl-medellin/03.jpg | chonchoro7 | https://pixabay.com/photos/japanese-style-room-japan-3805579/ |
+| pl-medellin/04.jpg | donterase | https://pixabay.com/photos/study-workroom-office-glimpse-789631/ |
+| pl-medellin/05.jpg | Pexels | https://pixabay.com/photos/beach-hammock-blue-sky-clouds-1868047/ |

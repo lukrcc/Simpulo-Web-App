@@ -6,3 +6,7 @@ export const hdrItem =
 
 /** The row of a page's views in the bar's middle – the same for Explore (HeaderCenter) and every other tab (HeaderViews). */
 export const hdrViewsRow = "flex min-w-0 items-center gap-1";
+
+/** A tool in the bar (CLAUDE.md "Explore: Ansichten und Werkzeuge"): a quiet round icon button, no capsule – Search, Filters. */
+export const HEADER_TOOL =
+  "relative grid size-9 shrink-0 place-items-center rounded-full text-(--hdr-item) transition-colors duration-150 hover:bg-(--chip-bg) hover:text-(--hdr-item-on) aria-expanded:text-(--hdr-item-on) focus-visible:outline-2 focus-visible:outline-(--focus-ring)";

@@ -26,9 +26,9 @@ import { useSetViewMode } from "@/lib/viewMode";
 
 const STEPS = ["type", "location", "photos", "rooms", "work", "availability", "price", "live", "license", "review"] as const;
 type Step = (typeof STEPS)[number];
-const TYPES: readonly PlaceType[] = ["villa", "apartment", "coliving", "house"];
+const TYPES: readonly PlaceType[] = ["villa", "house", "apartment", "loft", "coliving"];
 /** The kind of place in config/accommodation.ts for each listing type. */
-const ACCOMMODATION_OF: Record<PlaceType, string> = { villa: "villa", apartment: "large-apartment", coliving: "coliving", house: "house" };
+const ACCOMMODATION_OF: Record<PlaceType, string> = { villa: "villa", apartment: "large-apartment", coliving: "coliving", house: "house", loft: "large-apartment" };
 /** The extras a crew looks for (CLAUDE.md "Crew-ready-Standard"). */
 const CREW_EXTRAS: readonly PlaceExtra[] = ["pool", "garden", "rooftop", "design"];
 const DAY_MS = 86_400_000;

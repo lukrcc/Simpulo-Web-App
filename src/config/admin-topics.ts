@@ -22,7 +22,7 @@ export interface TopicDef {
   href?: string;
 }
 
-export type TopicPage = "overview" | "money" | "growth" | "analysis" | "houses" | "hosts" | "marketing" | "data" | "funding" | "vision" | "system" | "labs" | "launch";
+export type TopicPage = "overview" | "money" | "growth" | "analysis" | "houses" | "hosts" | "marketing" | "data" | "funding" | "vision" | "system" | "labs" | "launch" | "prelaunch" | "owners";
 
 /** Every page's topics – derived from its cards (config/admin/cards: order, routes); nothing to keep in step by hand. */
 export const ADMIN_TOPICS: Readonly<Record<TopicPage, readonly TopicDef[]>> = Object.fromEntries(
@@ -39,6 +39,6 @@ export function topicOfTab(page: TopicPage, tab: string, focus: string | null): 
 export function topicClashes(): string[] {
   return Object.entries(ADMIN_TOPICS)
     // Labore (its 3 × 3 board of labs) and Wachstum (with Plattformen) have nine; Geld (with Einnahmequellen and Rechner) and Übersicht (with Treppe until the launch and Anfragen) ten, 4 + 4 + 2.
-    .filter(([page, list]) => list.filter((x) => !x.hideCard && !x.swapsWith).length > (page === "money" || page === "overview" ? 10 : page === "labs" || page === "growth" || page === "marketing" ? 9 : TOPIC_PALETTE.length))
+    .filter(([page, list]) => list.filter((x) => !x.hideCard && !x.swapsWith).length > (page === "money" || page === "overview" || page === "marketing" ? 10 : page === "labs" || page === "growth" ? 9 : TOPIC_PALETTE.length))
     .map(([page, list]) => `${page}: ${list.length} Themen, höchstens ${TOPIC_PALETTE.length}`);
 }

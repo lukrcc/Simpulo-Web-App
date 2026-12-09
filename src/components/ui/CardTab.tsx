@@ -2,6 +2,7 @@ import { profileHref } from "@/lib/privacy";
 import { FoundingBadge } from "@/components/ui/FoundingBadge";
 import { isFoundingHost } from "@/lib/founding";
 import Link from "next/link";
+import { MapPin } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { VerifiedBadge } from "./VerifiedBadge";
 import type { CSSProperties } from "react";
@@ -10,7 +11,8 @@ import { cn, firstName } from "@/lib/utils";
 import { PersonPhoto } from "./PersonPhoto";
 
 interface CardTabProps {
-  host: Pick<User, "id" | "name" | "photos" | "verified" | "foundingHost" | "foundingHostNo">;
+  /** The host – not on a Place's card (`location`) */
+  host?: Pick<User, "id" | "name" | "photos" | "verified" | "foundingHost" | "foundingHostNo">;
   /** Must match what's behind the card, so the tab reads as cut out of it. */
   bg?: string;
   /** Instead of the first name, e.g. "You" on your own House */
@@ -26,6 +28,8 @@ interface CardTabProps {
   style?: CSSProperties;
   /** An example House: the label alone – no face, no name, no check, no link */
   anonymous?: boolean;
+  /** A Simpulo Place's card (CLAUDE.md "Places für Nutzer"): a location pin and the area instead of the host – no person, no link */
+  location?: string;
 }
 
 // Inverted corners: page colour everywhere except a 20px quarter circle at the bottom-right, which lets the
@@ -42,11 +46,16 @@ export const cornerBelow =
  * before hydration) it still paints the page colour plus two inverted corners – right of it along the top edge, below
  * it along the left edge – over a rounded-tl-none card; globals.css drops them once the card is `data-notch="ready"`.
  */
-export function CardTab({ host, bg = "var(--bg)", label, suffix, className, contentClassName, linked: linkedProp = false, style, anonymous = false }: CardTabProps) {
-  const linked = linkedProp && !anonymous;
+export function CardTab({ host, bg = "var(--bg)", label, suffix, className, contentClassName, linked: linkedProp = false, style, anonymous = false, location }: CardTabProps) {
+  const linked = linkedProp && !anonymous && !location;
   const t = useTranslations("common.ui.cardTab");
   // A long name truncates – the tab stays clear of the card's buttons.
-  const content = (
+  const content = location ? (
+    <span className={cn("flex min-w-0 items-center gap-1.5", contentClassName)}>
+      <MapPin aria-hidden className="size-4 shrink-0 text-ink" strokeWidth={2} />
+      <span className="min-w-0 truncate whitespace-nowrap text-nav text-ink">{location}</span>
+    </span>
+  ) : !host ? null : (
     <span className={cn("flex min-w-0 items-center gap-2", contentClassName)}>
       {!anonymous && <PersonPhoto src={host.photos[0]} alt={host.name} size={26} className="size-[26px] shrink-0" />}
       <span className="flex min-w-0 items-center gap-1 whitespace-nowrap text-nav text-ink">
@@ -73,7 +82,7 @@ export function CardTab({ host, bg = "var(--bg)", label, suffix, className, cont
         className,
       )}
     >
-      {linked ? (
+      {linked && host ? (
         <Link href={profileHref(host.id)} aria-label={t("profile", { name: host.name })} className="pointer-events-auto min-w-0 rounded-full hover:opacity-80">
           {content}
         </Link>

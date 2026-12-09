@@ -336,6 +336,7 @@ type StoreAction =
   | { type: "reviewPlace"; id: string; overrides: Partial<Record<CrewCheck, boolean>>; status?: PlaceStatus }
   | { type: "adminUpdateListing"; id: string; patch: Partial<PlaceListing> }
   | { type: "toggleSavedPerson"; userId: string }
+  | { type: "toggleSavedPlace"; placeId: string }
   | { type: "stopInvitesFrom"; userId: string }
   | { type: "countDeclinedInvite"; userId: string }
   | { type: "report"; report: Omit<Report, "reporterId"> }
@@ -622,6 +623,8 @@ interface StoreActions {
   adminUpdateListing: (id: string, patch: Partial<PlaceListing>) => void;
   /** "Save" on a profile – or unsave. Private, nobody is told. */
   toggleSavedPerson: (userId: string) => void;
+  /** "Save" on a Simpulo Place's page – private, like a saved House */
+  toggleSavedPlace: (placeId: string) => void;
   /** "Don't invite me again": no more invites from this person (an open one from them is declined). */
   stopInvitesFrom: (userId: string) => void;
   /** "Not interested" on an invite (CLAUDE.md "Your people: vier Kreise"): the invite goes; from someone new the second time hides them for good. */
@@ -993,7 +996,7 @@ const GROWTH_KEY = "simpulo:growth";
  * The whole mock state, per data state, so a reload keeps requests, payments, messages (the login has its own key). Versioned: a new
  * MOCK_VERSION drops what an older build saved. Dev menu › "Reset mock data" clears it (resetMockData).
  */
-const MOCK_VERSION = 56;
+const MOCK_VERSION = 57;
 const MOCK_PREFIX = "simpulo:mock:";
 const mockKey = (phase: PlatformPhase) => `${MOCK_PREFIX}v${MOCK_VERSION}:${phase}`;
 /** Saved before the phases, under the data state's old name (launch → beta, full → live): moved over once. */
@@ -1745,6 +1748,18 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       // Dev only (Dev menu › "Places: approve"): your places in review go live – the review itself is the team's, later.
       return { ...state, places: state.places.map((p) => (p.ownerId === me && p.listing?.status === "in_review" ? { ...p, listing: { ...p.listing, status: "live" } } : p)) };
 
+    case "toggleSavedPlace": {
+      if (!me) return state;
+      return {
+        ...state,
+        users: state.users.map((u) => {
+          if (u.id !== me) return u;
+          const settings = settingsOf(u);
+          const saved = settings.savedPlaceIds ?? [];
+          return { ...u, settings: { ...settings, savedPlaceIds: saved.includes(action.placeId) ? saved.filter((id) => id !== action.placeId) : [...saved, action.placeId] } };
+        }),
+      };
+    }
     case "toggleSavedPerson": {
       if (!me || action.userId === me) return state;
       return {
@@ -3966,6 +3981,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [currentUserId],
   );
   const toggleSavedPerson = useCallback((userId: string) => dispatch({ type: "toggleSavedPerson", userId }), []);
+  const toggleSavedPlace = useCallback((placeId: string) => dispatch({ type: "toggleSavedPlace", placeId }), []);
   const stopInvitesFrom = useCallback((userId: string) => dispatch({ type: "stopInvitesFrom", userId }), []);
   const declineInvite = useCallback(
     (stayId: string) => {
@@ -4184,6 +4200,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       reviewPlace,
       adminUpdateListing,
       toggleSavedPerson,
+      toggleSavedPlace,
       stopInvitesFrom,
       declineInvite,
       report,
@@ -4219,7 +4236,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       decideAppeal,
       decideReport,
     }),
-    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, toggleSavedPerson, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
+    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, toggleSavedPerson, toggleSavedPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

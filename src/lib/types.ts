@@ -127,12 +127,20 @@ export interface Place {
   listing?: PlaceListing;
 }
 
-export type PlaceType = "villa" | "apartment" | "coliving" | "house";
+export type PlaceType = "villa" | "apartment" | "coliving" | "house" | "loft";
+/** One room of a listed place (CLAUDE.md "Places für Nutzer"): its price a month in the place's currency. */
+export interface PlaceRoom {
+  id: string;
+  name: string;
+  sizeM2: number;
+  ensuite: boolean;
+  pricePerMonth: number;
+}
 export type PlaceStatus = "draft" | "in_review" | "needs_changes" | "live" | "paused";
 /** A listed place (Simpulo Places, mock): what the owner tells; the place's `name` is its title, `rooms` the room count. */
 export interface PlaceListing {
   type: PlaceType;
-  location: { city: string; area: string; country: string };
+  location: { city: string; area: string; country: string; /** "Bali", "Andalusia" – the wider region */ region?: string };
   /** One entry per room: private or shared */
   roomKinds: ("private" | "shared")[];
   beds: number;
@@ -159,6 +167,24 @@ export interface PlaceListing {
   ownerContact?: { whatsapp?: string; email?: string };
   /** "Auszahlungs-Link senden" (mock): when the payout onboarding link last went out */
   payoutLinkSentAt?: string;
+  /** "Canggu, Bali" – the only place users see; never the exact address */
+  area?: string;
+  /** Internal only – shared with the crew after a booking, never shown before */
+  exactAddress?: string;
+  /** Who offers the place: an owner, or (later) Simpulo itself – never changes sorting or visibility */
+  operator?: "owner" | "simpulo";
+  /** The provider's legal details (mock), folded away at the foot of the place's page */
+  legal?: { providerType: "private" | "business"; details: string };
+  /** What users see (CLAUDE.md "Places für Nutzer"): one line about the place */
+  shortDescription?: string;
+  /** Checked by Simpulo – the badge "Curated" */
+  curated?: boolean;
+  /** A garden, a terrace, a roof – somewhere outside */
+  outdoorSpace?: boolean;
+  /** The rooms one by one with their price a month; the place's monthly rent is their sum (lib/simpuloPlaces.ts) */
+  rooms?: PlaceRoom[];
+  /** The months a House can live here (YYYY-MM); without, derived from `availability` */
+  availableMonths?: string[];
   /** The admin review (Admin › Houses › Orte prüfen): per crew-ready point the team's word over the automatic one */
   review?: { overrides: Partial<Record<CrewCheck, boolean>>; decidedAt?: string };
 }
@@ -350,6 +376,8 @@ export type AdminAction =
   | "cost_entry"
   | "roadmap_milestone"
   | "launch_task"
+  | "prelaunch_board"
+  | "owner_lead"
   | "content_post"
   | "marketing_contact_added"
   | "marketing_contact_updated"

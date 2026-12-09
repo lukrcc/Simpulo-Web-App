@@ -40,6 +40,6 @@ export const PEOPLE_MIN = 2;
 export const PEOPLE_MAX = 30;
 
 /** The steps that apply to this form: the place's own steps only with "I have a place", the place and its kind not for a window of one's own place. */
-export function openHouseSteps({ placeMode, ownPlace, depthOn }: { placeMode: string; ownPlace: boolean; depthOn: boolean }): OpenHouseStep[] {
-  return OPEN_HOUSE_STEPS.filter((s) => (s.when === "set" ? placeMode === "set" && !ownPlace : s.when === "notOwn" ? !ownPlace : s.when === "depth" ? depthOn : true));
+export function openHouseSteps({ placeMode, ownPlace, simpuloPlace = false, depthOn }: { placeMode: string; ownPlace: boolean; /** A Simpulo Place picked – nothing of one's own to save */ simpuloPlace?: boolean; depthOn: boolean }): OpenHouseStep[] {
+  return OPEN_HOUSE_STEPS.filter((s) => (s.when === "set" ? placeMode === "set" && !ownPlace && !simpuloPlace : s.when === "notOwn" ? !ownPlace : s.when === "depth" ? depthOn : true));
 }

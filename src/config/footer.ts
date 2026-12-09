@@ -77,6 +77,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
     links: [
       { key: "openHouse", href: "/create" },
       { key: "listPlace", href: "/list-your-place" },
+      { key: "owners", href: "/owners" },
       { key: "ownerFaq", href: "/list-your-place#faq" },
     ],
   },

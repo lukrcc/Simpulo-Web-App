@@ -28,7 +28,7 @@ export interface PublicPage {
 }
 
 /** Static public pages (indexable). /explore is canonicalised to the home page. */
-export const STATIC_PAGES = ["/", "/help", "/host", "/about", "/guides", "/answers", "/places", "/themes", "/apply", "/safety", "/cancellation", "/contact", "/impressum", "/privacy", "/terms", "/cookies", "/community-guidelines", "/list-your-place", "/how-it-works", ...FOOTER_PLACE_PAGES.map((p) => `/${p.slug}`)];
+export const STATIC_PAGES = ["/", "/help", "/host", "/about", "/guides", "/answers", "/places", "/themes", "/apply", "/safety", "/cancellation", "/contact", "/impressum", "/privacy", "/terms", "/cookies", "/community-guidelines", "/list-your-place", "/owners", "/how-it-works", ...FOOTER_PLACE_PAGES.map((p) => `/${p.slug}`)];
 
 export function publicPagesOf(stays: readonly Stay[], users: readonly User[]): PublicPage[] {
   const pub = stays.filter(isPublicStay);

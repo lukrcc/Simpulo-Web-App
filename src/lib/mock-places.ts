@@ -4,6 +4,7 @@
 import type { Place, PlaceCrewFacts, PlaceListing, PlaceRequest, Stay } from "./types";
 import type { Thread } from "./mock";
 import { placeFromListing } from "./ownPlaces";
+import { RATES_PER_EUR, type CurrencyCode } from "./currency";
 
 const SAVED_AT = "2026-05-02T10:00:00.000Z";
 
@@ -94,17 +95,101 @@ const HOME = (names: string[]) => names.map((n) => `/mock/homes/${n}.webp`);
 const LISTED: readonly { id: string; ownerId: string; name: string; accommodationType: string; photos: string[]; currency: Place["currency"]; listing: PlaceListing }[] = [
   { id: "pl-bkk-ari", ownerId: "p1", name: "Ari townhouse with roof terrace", accommodationType: "house", photos: HOME(["rooftop-1", "table-1", "kitchen-1", "desk-1", "villa-1"]), currency: "THB",
     listing: { type: "house", location: { city: "Bangkok", area: "Ari", country: "Thailand" }, roomKinds: ["private", "private", "private", "private"], beds: 4, workspace: { wifiMbps: 500, desks: 4 }, extras: ["Roof terrace", "Washing machine"], minStayWeeks: 4, availability: [{ from: "2027-01-01", to: "2027-06-30" }], price: { mode: "month", amount: 160_000 }, ownerHosts: false, status: "live", licenseConfirmed: true } },
-  { id: "pl-bkk-thonglor", ownerId: "p2", name: "Thonglor apartment, 3 bedrooms", accommodationType: "large-apartment", photos: HOME(["desk-2", "kitchen-2", "table-2", "rooftop-2", "villa-2"]), currency: "THB",
-    listing: { type: "apartment", location: { city: "Bangkok", area: "Thonglor", country: "Thailand" }, roomKinds: ["private", "private", "shared"], beds: 4, workspace: { wifiMbps: 300, desks: 3 }, extras: ["Pool", "Gym"], minStayWeeks: 2, availability: [{ from: "2026-12-01", to: "2026-12-31" }, { from: "2027-02-01", to: "2027-04-30" }, { from: "2027-07-01", to: "2027-09-30" }], price: { mode: "room", amount: 28_000 }, ownerHosts: false, status: "live", licenseConfirmed: true } },
+  { id: "pl-bkk-thonglor", ownerId: "p2", name: "Thonglor apartment, 4 bedrooms", accommodationType: "large-apartment", photos: HOME(["desk-2", "kitchen-2", "table-2", "rooftop-2", "villa-2"]), currency: "THB",
+    listing: { type: "apartment", location: { city: "Bangkok", area: "Thonglor", country: "Thailand" }, roomKinds: ["private", "private", "private", "private"], beds: 4, workspace: { wifiMbps: 300, desks: 3 }, extras: ["Pool", "Gym"], minStayWeeks: 2, availability: [{ from: "2026-12-01", to: "2026-12-31" }, { from: "2027-02-01", to: "2027-04-30" }, { from: "2027-07-01", to: "2027-09-30" }], price: { mode: "room", amount: 28_000 }, ownerHosts: false, status: "live", licenseConfirmed: true } },
   { id: "pl-bkk-sathorn", ownerId: "p3", name: "Sathorn coliving floor", accommodationType: "coliving", photos: HOME(["table-3", "desk-3", "kitchen-4", "rooftop-6", "villa-4"]), currency: "THB",
-    listing: { type: "coliving", location: { city: "Bangkok", area: "Sathorn", country: "Thailand" }, roomKinds: ["private", "private", "private", "private", "private", "private"], beds: 6, workspace: { wifiMbps: 1000, desks: 8 }, extras: ["Coworking", "Cleaning weekly"], minStayWeeks: 2, availability: [{ from: "2027-01-15", to: "2027-12-31" }], price: { mode: "room", amount: 24_000 }, ownerHosts: true, status: "live", licenseConfirmed: true } },
+    listing: { type: "coliving", location: { city: "Bangkok", area: "Sathorn", country: "Thailand" }, roomKinds: ["private", "private", "private", "private", "private", "private"], beds: 6, workspace: { wifiMbps: 1000, desks: 8 }, extras: ["Coworking", "Cleaning weekly"], minStayWeeks: 2, availability: [{ from: "2027-01-15", to: "2027-12-31" }], price: { mode: "room", amount: 24_000 }, ownerHosts: true, status: "in_review", licenseConfirmed: true } },
   { id: "pl-bali-canggu", ownerId: "p4", name: "Berawa villa with pool", accommodationType: "villa", photos: HOME(["villa-5", "kitchen-5", "table-6", "desk-4", "rooftop-7"]), currency: "IDR",
     listing: { type: "villa", location: { city: "Canggu", area: "Berawa", country: "Indonesia" }, roomKinds: ["private", "private", "private", "private", "private"], beds: 5, workspace: { wifiMbps: 200, desks: 5 }, extras: ["Pool", "Scooters", "Cleaning twice a week"], minStayWeeks: 4, availability: [{ from: "2027-03-01", to: "2027-08-31" }], price: { mode: "month", amount: 75_000_000 }, ownerHosts: false, status: "live", licenseConfirmed: true } },
   { id: "pl-bali-ubud", ownerId: "p5", name: "Ubud jungle house", accommodationType: "house", photos: HOME(["villa-8", "table-7", "kitchen-7", "desk-5", "rooftop-8"]), currency: "IDR",
     listing: { type: "house", location: { city: "Ubud", area: "Penestanan", country: "Indonesia" }, roomKinds: ["private", "private", "private", "shared"], beds: 5, workspace: { wifiMbps: 100, desks: 3 }, extras: ["Yoga deck", "Garden"], minStayWeeks: 3, availability: [{ from: "2027-02-01", to: "2027-05-31" }], price: { mode: "month", amount: 48_000_000 }, ownerHosts: true, status: "live", licenseConfirmed: true } },
   { id: "pl-bali-uluwatu", ownerId: "p6", name: "Uluwatu cliff villa", accommodationType: "villa", photos: HOME(["villa-1", "rooftop-1", "desk-8", "kitchen-1", "table-1"]), currency: "IDR",
-    listing: { type: "villa", location: { city: "Uluwatu", area: "Bingin", country: "Indonesia" }, roomKinds: ["private", "private", "private", "private"], beds: 4, workspace: { wifiMbps: 150, desks: 4 }, extras: ["Pool", "Surfboard rack"], minStayWeeks: 2, availability: [{ from: "2027-04-01", to: "2027-10-31" }], price: { mode: "room", amount: 14_000_000 }, ownerHosts: false, status: "live", licenseConfirmed: true } },
+    listing: { type: "villa", location: { city: "Uluwatu", area: "Bingin", country: "Indonesia" }, roomKinds: ["private", "private", "private", "private"], beds: 4, workspace: { wifiMbps: 150, desks: 4 }, extras: ["Pool", "Surfboard rack"], minStayWeeks: 2, availability: [{ from: "2027-04-01", to: "2027-10-31" }], price: { mode: "room", amount: 14_000_000 }, ownerHosts: false, status: "paused", licenseConfirmed: true } },
+  // Places for users (CLAUDE.md "Places für Nutzer"): five more across the hubs – Koh Phangan, Lisbon, Tenerife, Mexico City, Medellín.
+  { id: "pl-kpg", ownerId: "p7", name: "Srithanu house above the bay", accommodationType: "house", photos: [...HOME(["villa-2", "table-2"]), "/mock/houses/s30/1.webp", ...HOME(["kitchen-2", "desk-2"])], currency: "THB",
+    listing: { type: "house", location: { city: "Koh Phangan", area: "Srithanu", country: "Thailand" }, roomKinds: ["private", "private", "private", "private", "private"], beds: 5, workspace: { wifiMbps: 120, desks: 4 }, extras: ["Sea view", "Yoga deck"], minStayWeeks: 3, availability: [{ from: "2027-01-01", to: "2027-08-31" }], price: { mode: "room", amount: 0 }, ownerHosts: false, status: "live", licenseConfirmed: true } },
+  { id: "pl-lisbon", ownerId: "p9", name: "Príncipe Real flat, 5 bedrooms", accommodationType: "large-apartment", photos: [...HOME(["table-3", "desk-3"]), "/mock/houses/s27/1.webp", ...HOME(["kitchen-4", "rooftop-2"])], currency: "EUR",
+    listing: { type: "apartment", location: { city: "Lisbon", area: "Príncipe Real", country: "Portugal" }, roomKinds: ["private", "private", "private", "private", "private"], beds: 5, workspace: { wifiMbps: 500, desks: 5 }, extras: ["Balcony", "Tram 2 min"], minStayWeeks: 4, availability: [{ from: "2027-02-01", to: "2027-09-30" }], price: { mode: "room", amount: 0 }, ownerHosts: false, status: "live", licenseConfirmed: true } },
+  { id: "pl-tenerife", ownerId: "p10", name: "El Médano house with garden", accommodationType: "house", photos: [...HOME(["villa-4", "rooftop-6"]), "/mock/houses/s36/1.webp", ...HOME(["table-6", "desk-4"])], currency: "EUR",
+    listing: { type: "house", location: { city: "Tenerife", area: "El Médano", country: "Spain" }, roomKinds: ["private", "private", "private", "private", "private"], beds: 5, workspace: { wifiMbps: 300, desks: 4 }, extras: ["Garden", "Kite spot 5 min"], minStayWeeks: 3, availability: [{ from: "2027-01-01", to: "2027-12-31" }], price: { mode: "room", amount: 0 }, ownerHosts: false, status: "live", licenseConfirmed: true } },
+  { id: "pl-cdmx", ownerId: "p11", name: "Roma Norte loft", accommodationType: "large-apartment", photos: [...HOME(["desk-5", "kitchen-5"]), "/mock/houses/s40/1.webp", ...HOME(["rooftop-7", "table-7"])], currency: "MXN",
+    listing: { type: "loft", location: { city: "Mexico City", area: "Roma Norte", country: "Mexico" }, roomKinds: ["private", "private", "private", "private"], beds: 4, workspace: { wifiMbps: 400, desks: 6 }, extras: ["Rooftop", "Coworking table"], minStayWeeks: 4, availability: [{ from: "2027-03-01", to: "2027-10-31" }], price: { mode: "room", amount: 0 }, ownerHosts: false, status: "live", licenseConfirmed: true } },
+  { id: "pl-medellin", ownerId: "p12", name: "Laureles house with terrace", accommodationType: "house", photos: [...HOME(["villa-8", "table-1"]), "/mock/houses/s44/1.webp", ...HOME(["kitchen-7", "desk-8"])], currency: "COP",
+    listing: { type: "house", location: { city: "Medellín", area: "Laureles", country: "Colombia" }, roomKinds: ["private", "private", "private", "private", "private"], beds: 5, workspace: { wifiMbps: 300, desks: 5 }, extras: ["Terrace", "Washing machine"], minStayWeeks: 4, availability: [{ from: "2027-02-01", to: "2027-11-30" }], price: { mode: "room", amount: 0 }, ownerHosts: false, status: "live", licenseConfirmed: true } },
 ];
+
+/**
+ * ⚠ MOCK (CLAUDE.md "Places für Nutzer"): what users see of the twelve live places – the type, the region, one line, Curated, outdoor space
+ * and the rooms one by one (prices in EUR, kept in the place's own currency: Asia ~350–650 €, Europe and Latin America ~600–1,100 €). Two
+ * places that were Host-from-your-place only (Ericeira, Chiang Mai) are listed now too – with their Houses as "Houses here".
+ */
+type RoomSeed = readonly [name: string, sizeM2: number, ensuite: boolean, eur: number];
+const FOR_USERS: Record<string, { type: PlaceListing["type"]; region: string; text: string; curated: boolean; outdoor: boolean; rooms: readonly RoomSeed[]; /** A business provider's name – else a private owner */ business?: string }> = {
+  "pl-u1-canggu": { type: "house", region: "Bali", text: "A quiet villa off the rice fields – a pool, a home gym and a long table for five.", curated: true, outdoor: true,
+    rooms: [["Garden room", 18, true, 560], ["Pool room", 16, true, 520], ["Corner room", 14, false, 450], ["Loft room", 15, false, 470], ["Small room", 11, false, 420]] },
+  "pl-bali-canggu": { business: "PT Berawa Living", type: "house", region: "Bali", text: "A modern villa five minutes from Berawa beach, with a pool and fast Wi-Fi in every room.", curated: true, outdoor: true,
+    rooms: [["Master suite", 24, true, 650], ["Pool room", 18, true, 560], ["Garden room", 16, true, 520], ["Studio room", 14, false, 470], ["Small room", 11, false, 450]] },
+  "pl-bali-ubud": { type: "house", region: "Bali", text: "A wooden house in the jungle above Penestanan – mornings on the yoga deck, evenings in the garden.", curated: false, outdoor: true,
+    rooms: [["Jungle room", 17, true, 480], ["Deck room", 15, false, 420], ["Garden room", 14, false, 390], ["Small room", 11, false, 350]] },
+  "pl-bkk-ari": { type: "house", region: "Central Thailand", text: "A three-floor townhouse in leafy Ari with a roof terrace for sunset dinners.", curated: true, outdoor: true,
+    rooms: [["Top floor", 20, true, 520], ["Terrace room", 16, true, 470], ["Middle room", 14, false, 420], ["Street room", 12, false, 380]] },
+  "pl-bkk-thonglor": { type: "apartment", region: "Central Thailand", text: "A large high-floor apartment in Thonglor – a pool on the roof and cafés downstairs.", curated: false, outdoor: false,
+    rooms: [["City view", 18, true, 560], ["Corner room", 15, false, 470], ["Quiet room", 13, false, 430], ["Small room", 11, false, 400]] },
+  "pl-chiangmai": { type: "house", region: "Northern Thailand", text: "A mountain house outside the old city, cool at night, with a big garden and two desks per floor.", curated: true, outdoor: true,
+    rooms: [["Mountain view", 18, true, 420], ["Garden room", 16, true, 400], ["Studio room", 15, false, 380], ["Corner room", 14, false, 370], ["Small room", 12, false, 360], ["Box room", 10, false, 350]] },
+  "pl-u3-ericeira": { type: "house", region: "Lisbon district", text: "A surf house ten minutes' walk from Ribeira d'Ilhas – boards dry outside, the kitchen is the heart.", curated: true, outdoor: true,
+    rooms: [["Ocean room", 18, true, 850], ["Garden room", 15, false, 720], ["Attic", 14, false, 680], ["Small room", 11, false, 650]] },
+  "pl-kpg": { type: "house", region: "Surat Thani", text: "A hillside house above Srithanu with a sea view and a yoga deck – the beach is a scooter ride away.", curated: false, outdoor: true,
+    rooms: [["Sea view", 18, true, 520], ["Deck room", 16, true, 470], ["Garden room", 14, false, 420], ["Corner room", 13, false, 400], ["Small room", 11, false, 380]] },
+  "pl-lisbon": { business: "Casa Graça Lda.", type: "apartment", region: "Lisbon", text: "A large old flat with high ceilings, a balcony over the garden square and the tram at the door.", curated: true, outdoor: false,
+    rooms: [["Balcony room", 20, true, 1000], ["Garden view", 17, false, 900], ["Library room", 15, false, 850], ["Courtyard room", 14, false, 800], ["Small room", 11, false, 750]] },
+  "pl-tenerife": { type: "house", region: "Canary Islands", text: "A whitewashed house with a garden in El Médano – wind for the kiters, sun all year.", curated: false, outdoor: true,
+    rooms: [["Garden suite", 20, true, 800], ["Sea room", 16, true, 720], ["Patio room", 14, false, 660], ["Corner room", 13, false, 640], ["Small room", 11, false, 600]] },
+  "pl-cdmx": { business: "Imprenta Roma S.A. de C.V.", type: "loft", region: "CDMX", text: "An open loft in an old printing house in Roma Norte – a long work table and a rooftop.", curated: true, outdoor: true,
+    rooms: [["Window room", 18, true, 800], ["Studio room", 16, false, 720], ["Quiet room", 14, false, 650], ["Small room", 12, false, 600]] },
+  "pl-medellin": { type: "house", region: "Antioquia", text: "A house with a big terrace in calm Laureles – green streets, cafés and the stadium nearby.", curated: false, outdoor: true,
+    rooms: [["Terrace suite", 20, true, 750], ["Garden room", 16, true, 700], ["Middle room", 14, false, 660], ["Corner room", 13, false, 630], ["Small room", 11, false, 600]] },
+};
+/** The Host-from-your-place places listed now too (owner lives there – a Hosted House). */
+const LISTED_TOO: Record<string, Omit<PlaceListing, "rooms" | "status">> = {
+  "pl-u3-ericeira": { type: "house", location: { city: "Ericeira", area: "Ribeira d'Ilhas", country: "Portugal" }, roomKinds: ["private", "private", "private", "private"], beds: 4, workspace: { wifiMbps: 200, desks: 3 }, extras: ["Board room", "Garden"], minStayWeeks: 3, availability: [{ from: "2027-01-01", to: "2027-09-30" }], price: { mode: "room", amount: 0 }, ownerHosts: true, licenseConfirmed: true },
+  "pl-chiangmai": { type: "house", location: { city: "Chiang Mai", area: "Mae Rim", country: "Thailand" }, roomKinds: ["private", "private", "private", "private", "private", "private"], beds: 6, workspace: { wifiMbps: 150, desks: 6 }, extras: ["Big garden", "Mountain view"], minStayWeeks: 3, availability: [{ from: "2026-12-01", to: "2027-06-30" }], price: { mode: "room", amount: 0 }, ownerHosts: true, licenseConfirmed: true },
+};
+
+/** The users' view of a place: the type, region, line, Curated, outdoor space, the rooms (EUR → the place's currency) and the rent as their sum. */
+function forUsers(place: Place): Place {
+  const seed = FOR_USERS[place.id];
+  const base = place.listing ?? (LISTED_TOO[place.id] ? { ...structuredClone(LISTED_TOO[place.id]), status: "live" as const } : undefined);
+  if (!seed || !base) return place;
+  const rate = RATES_PER_EUR[place.currency as CurrencyCode] ?? 1;
+  const round = (n: number) => (rate >= 1000 ? Math.round(n / 10_000) * 10_000 : rate >= 10 ? Math.round(n / 100) * 100 : Math.round(n / 10) * 10);
+  const rooms = seed.rooms.map(([name, sizeM2, ensuite, eur], i) => ({ id: `${place.id}-r${i + 1}`, name, sizeM2, ensuite, pricePerMonth: round(eur * rate) }));
+  const monthlyRent = rooms.reduce((sum, r) => sum + r.pricePerMonth, 0);
+  const area = `${base.location.city}, ${seed.region}`;
+  return {
+    ...place,
+    // Local paths by the scheme /mock/places/<id>/01.jpg … 05.jpg – while a file is missing, the page tone shows (places/PlacePhoto.tsx).
+    photos: [1, 2, 3, 4, 5].map((n) => `/mock/places/${place.id}/0${n}.jpg`),
+    monthlyRent,
+    listing: {
+      ...base,
+      area,
+      exactAddress: `${base.location.area} ${12 + place.id.length}, ${base.location.city}`,
+      operator: "owner",
+      legal: seed.business
+        ? { providerType: "business", details: `${seed.business} · Registered in ${base.location.country} · Tax ID on file with Simpulo (mock).` }
+        : { providerType: "private", details: `Private owner in ${base.location.country}. Simpulo holds the owner's identity and address (mock).` },
+      type: seed.type,
+      location: { ...base.location, region: seed.region },
+      shortDescription: seed.text,
+      curated: seed.curated,
+      outdoorSpace: seed.outdoor,
+      rooms,
+      roomKinds: rooms.map(() => "private" as const),
+      price: { mode: "month", amount: monthlyRent },
+    },
+  };
+}
 
 /** ⚠ MOCK (CLAUDE.md "Crew-ready-Standard"): the crew facts of the listed places – most are crew-ready; Thonglor (one bathroom for four),
  *  Sathorn (a coliving floor, not the whole place) and Lukas's Barceloneta apartment (no photo of every bedroom yet) are not. */
@@ -117,6 +202,13 @@ const CREW_FACTS: Record<string, PlaceCrewFacts> = {
   "pl-bali-canggu": { entireUnit: true, bedroomsWithDoor: 5, bathrooms: 5, commonArea: true, kitchen: true, photosPerBedroom: true, extras: ["pool", "garden", "design"] },
   "pl-bali-ubud": { entireUnit: true, bedroomsWithDoor: 4, bathrooms: 3, commonArea: true, kitchen: true, photosPerBedroom: true, extras: ["garden"] },
   "pl-bali-uluwatu": { entireUnit: true, bedroomsWithDoor: 4, bathrooms: 2, commonArea: true, kitchen: true, photosPerBedroom: true, extras: ["pool", "design"] },
+  "pl-chiangmai": { entireUnit: true, bedroomsWithDoor: 6, bathrooms: 3, commonArea: true, kitchen: true, photosPerBedroom: true, extras: ["garden"] },
+  "pl-u3-ericeira": { entireUnit: true, bedroomsWithDoor: 4, bathrooms: 2, commonArea: true, kitchen: true, photosPerBedroom: true, extras: ["garden"] },
+  "pl-kpg": { entireUnit: true, bedroomsWithDoor: 5, bathrooms: 3, commonArea: true, kitchen: true, photosPerBedroom: true, extras: ["garden"] },
+  "pl-lisbon": { entireUnit: true, bedroomsWithDoor: 5, bathrooms: 2, commonArea: true, kitchen: true, photosPerBedroom: true, extras: ["design"] },
+  "pl-tenerife": { entireUnit: true, bedroomsWithDoor: 5, bathrooms: 3, commonArea: true, kitchen: true, photosPerBedroom: true, extras: ["garden", "pool"] },
+  "pl-cdmx": { entireUnit: true, bedroomsWithDoor: 4, bathrooms: 2, commonArea: true, kitchen: true, photosPerBedroom: true, extras: ["rooftop", "design"] },
+  "pl-medellin": { entireUnit: true, bedroomsWithDoor: 5, bathrooms: 3, commonArea: true, kitchen: true, photosPerBedroom: true, extras: ["rooftop"] },
 };
 /** ⚠ MOCK (CLAUDE.md "Einstieg für Besitzer"): the Ari townhouse was listed by the team for its owner – Simpulo runs it. */
 const ADMIN_LISTED: Record<string, Partial<PlaceListing>> = {
@@ -145,7 +237,7 @@ export function withMockPlaces(stays: Stay[]): { stays: Stay[]; places: Place[] 
       void windows;
       void rounds;
       return { ...place, photos: [...place.photos], rules: [...place.rules], address: { ...place.address }, ...(place.listing && { listing: structuredClone(place.listing) }) };
-    }).concat(LISTED.map(({ listing, ...base }) => placeFromListing({ ...base, photos: [...base.photos], createdAt: SAVED_AT }, structuredClone(listing)))).map(withCrew),
+    }).concat(LISTED.map(({ listing, ...base }) => placeFromListing({ ...base, photos: [...base.photos], createdAt: SAVED_AT }, structuredClone(listing)))).map(forUsers).map(withCrew),
   };
 }
 

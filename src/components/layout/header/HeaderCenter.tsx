@@ -14,7 +14,9 @@ import { VIBE_ICONS } from "@/config/explore";
 import { useFormat } from "@/i18n/format";
 import { VIBES } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
-import { hdrItem, hdrViewsRow } from "./headerItem";
+import { SlidersHorizontal } from "lucide-react";
+import { usePlacesVisible } from "@/components/places/usePlacesVisible";
+import { HEADER_TOOL, hdrItem, hdrViewsRow } from "./headerItem";
 
 /** Room kept between the middle and each side group. */
 const CENTER_AIR = 24;
@@ -49,12 +51,30 @@ export interface HeaderCenterProps {
   filtersTrigger?: PanelHandlers["trigger"];
   /** The element All filters' sheet hangs under */
   filtersRef?: Ref<HTMLSpanElement>;
+  /** Explore › Places is shown (CLAUDE.md "Places für Nutzer") – the entry's active state */
+  placesActive?: boolean;
+  /** On Explore itself: back to the default view (Houses) in place; elsewhere "Houses" is a link to /explore */
+  onHouses?: () => void;
 }
+
+/** A view in the bar: the one capsule component (.panel-cap), a little lower to sit in the 47px bar. */
+const VIEW_CAP = "panel-cap h-9! px-3.5! text-nav!";
+const TOOL = HEADER_TOOL;
+
+/** Explore's Places view: only Place cards (components/places/PlacesView.tsx). */
+const PLACES_HREF = "/explore?view=places";
 
 export function HeaderCenter({ filtersRef, ...p }: HeaderCenterProps) {
   const t = useTranslations("explore");
   const tf = useTranslations("explore.filtersUi");
   const tThemes = useTranslations("explore.barThemes");
+  const tPlaces = useTranslations("simpuloPlaces");
+  const tv = useTranslations("explore.views");
+  const placesVisible = usePlacesVisible();
+  // Exactly one view is active: Places, else Short Trips, else a theme, else Houses (the handlers keep them apart).
+  const shortTripsActive = p.shortTrips && !p.placesActive;
+  const themeActive = !p.placesActive && !shortTripsActive && (p.vibes.length > 0 || Boolean(p.sub));
+  const housesActive = !p.placesActive && !shortTripsActive && !themeActive;
   const format = useFormat();
   const options = useMemo(
     () =>
@@ -103,14 +123,27 @@ export function HeaderCenter({ filtersRef, ...p }: HeaderCenterProps) {
       // The one row of views in the bar (CLAUDE.md "Kopfleiste als Seitenwerkzeug" – the same as HeaderViews on the other tabs).
       className={hdrViewsRow}
     >
-      {/* Short Trips · Search · Themes · Filters (CLAUDE.md "Kopfleiste wie apple.com"). */}
-      {(
-        // Short Trips is a link to its results (CLAUDE.md "Short Trips als Link"), not a switch: on them already, a click stays and glides to
-        // the top. The filter goes only with its "Short Trips ×" chip or "Clear all". Active: the primary colour, medium.
+      {/* Views (CLAUDE.md "Explore: Ansichten und Werkzeuge"): Houses · Short Trips · Themes · Places as capsules, exactly one active (graphite,
+          white words) – Houses is the default (Explore without a view parameter). */}
+      <div role="group" aria-label={tv("label")} className="flex min-w-0 items-center gap-1.5">
+        <Link
+          href="/explore"
+          aria-current={housesActive ? "page" : undefined}
+          data-on={housesActive ? "" : undefined}
+          onClick={(e) => {
+            if (!p.onHouses) return;
+            e.preventDefault();
+            p.onHouses();
+          }}
+          className={VIEW_CAP}
+        >
+          {tv("houses")}
+        </Link>
+        {/* Short Trips is a view – a link to its results (CLAUDE.md "Short Trips als Link"); on Explore set in place. */}
         <Link
           href={SHORT_TRIPS_HREF}
-          aria-current={p.shortTrips ? "page" : undefined}
-          data-on={p.shortTrips ? "" : undefined}
+          aria-current={shortTripsActive ? "page" : undefined}
+          data-on={shortTripsActive ? "" : undefined}
           onClick={(e) => {
             if (!p.shortTrips) {
               if (!p.onShortTrips) return;
@@ -121,51 +154,55 @@ export function HeaderCenter({ filtersRef, ...p }: HeaderCenterProps) {
             e.preventDefault();
             window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
           }}
-          className={cn(hdrItem, "hdr-short-trips")}
+          className={VIEW_CAP}
         >
           {tf("shortTrips")}
         </Link>
-      )}
-      <SearchField
-        trigger="text"
-        place={p.place}
-        month={p.month}
-        onChange={p.onWhereWhen}
-        onClose={p.onWhereWhenClose}
-        autoOpen={p.autoOpen}
-      />
-      {(
-        <>
-          <BarCategories buttonClass={hdrItem} label={tThemes("menuLabel")} themesLabel={tThemes("themes")} all={options}
-            value={p.vibes}
-            sub={p.sub}
-            onSelect={p.onTheme}
-            onSelectSub={p.onSubTheme}
-          />
-          <span ref={filtersRef} className="contents">
-            <button
-              type="button"
-              {...(p.filtersTrigger ?? { onClick: p.onFilters })}
-              aria-expanded={p.filtersOpen}
-              aria-haspopup="dialog"
-              aria-label={
-                p.filterCount > 0
-                  ? tf("filtersCount", { count: p.filterCount })
-                  : t("filters")
-              }
-              className={hdrItem}
-            >
-              {t("filters")}
-            </button>
-          </span>
-        </>
-      )}
+        <BarCategories buttonClass={VIEW_CAP} label={tThemes("menuLabel")} themesLabel={tThemes("themes")} all={options}
+          value={p.placesActive ? [] : p.vibes}
+          sub={p.placesActive ? null : p.sub}
+          onSelect={p.onTheme}
+          onSelectSub={p.onSubTheme}
+        />
+        {/* Places (CLAUDE.md "Places für Nutzer"): the places owners list – a view of its own, never mixed into the Houses; only once there
+            are enough of them (usePlacesVisible). */}
+        {placesVisible && (
+          <Link href={PLACES_HREF} aria-current={p.placesActive ? "page" : undefined} data-on={p.placesActive ? "" : undefined} className={VIEW_CAP}>
+            {tPlaces("view")}
+          </Link>
+        )}
+      </div>
+      {/* Tools – quiet icons, they work inside the view shown and never change it: Search (Where · When, the same panel as before) and Filters. */}
+      <div className="ml-3 flex items-center gap-0.5">
+        <SearchField
+          trigger="text"
+          iconOnly
+          place={p.place}
+          month={p.month}
+          onChange={p.onWhereWhen}
+          onClose={p.onWhereWhenClose}
+          autoOpen={p.autoOpen}
+        />
+        <span ref={filtersRef} className="contents">
+          <button
+            type="button"
+            {...(p.filtersTrigger ?? { onClick: p.onFilters })}
+            aria-expanded={p.filtersOpen}
+            aria-haspopup="dialog"
+            aria-label={p.filterCount > 0 ? tf("filtersCount", { count: p.filterCount }) : t("filters")}
+            className={TOOL}
+          >
+            <SlidersHorizontal aria-hidden className="size-[18px]" strokeWidth={1.75} />
+            {p.filterCount > 0 && <span aria-hidden className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-(--brand-action)" />}
+          </button>
+        </span>
+      </div>
     </div>
   );
 }
 
 /** The start page and the result pages without Explore's own state: the entries lead to Explore with the choice set. */
-export function HeaderCenterNav() {
+export function HeaderCenterNav({ placesActive = false }: { placesActive?: boolean } = {}) {
   const router = useRouter();
   const [picked, setPicked] = useState<{
     place: string | null;
@@ -209,6 +246,8 @@ export function HeaderCenterNav() {
       onSubTheme={(parent, sub) => go({ vibe: parent, sub })}
       filterCount={0}
       onFilters={() => go({ open: "filters" })}
+      placesActive={placesActive}
+      onHouses={() => go({})}
     />
   );
 }

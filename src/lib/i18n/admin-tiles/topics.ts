@@ -8,12 +8,14 @@ export const TOPIC_CARDS = {
   analysis: { value: "Wert-Check", audiences: "Zielgruppen", hosts: "Hosts", places: "Orte", entries: "Einstiege", sweetSpot: "Sweet Spot", topic: "Thema", length: "Länge", crew: "Crew", category: "Ort-Typ", hub: "Hub", tier: "Host-Stufe" },
   houses: { all: "Alle", atRisk: "Braucht Hilfe", goingWell: "Läuft gut", full: "Gerade voll", reserved: "2+ vorgemerkt", themes: "Themen", unanswered: "Ohne Antwort", cancelled: "Abgesagt", library: "Bildbibliothek", placeReview: "Orte prüfen" },
   hosts: { all: "Alle", tiers: "Stufen", founding: "Founding", review: "Prüfen", applications: "Bewerbungen", prepared: "Vorbereitet", recurring: "Wiederkehrend", active: "Aktiv / inaktiv" },
-  marketing: { stairs: "Treppe", motors: "Motoren", countdown: "Countdown", housesHubs: "Houses & Hubs", waitlist: "Warteliste", hebel: "Hebel", pipeline: "Pipeline", partners: "Partner", content: "Content", channels: "Kanäle", nextStep: "Nächster Schritt", need: "Bedarf", foundingHosts: "Founding Hosts", email: "E-Mail", search: "Suche" },
+  marketing: { stairs: "Treppe", motors: "Motoren", countdown: "Countdown", housesHubs: "Houses & Hubs", waitlist: "Warteliste", hebel: "Hebel", pipeline: "Pipeline", partners: "Partner", content: "Content", channels: "Kanäle", nextStep: "Nächster Schritt", need: "Bedarf", foundingHosts: "Founding Hosts", email: "E-Mail", search: "Suche", audiences: "Zielgruppen" },
   data: { points: "Datenpunkte", models: "Modelle", theses: "Thesen", flow: "Fluss", decisions: "Entscheidungen", gaps: "Datenlücken", never: "Nie erfasst", nextThesis: "Nächste These" },
   funding: { readiness: "Bereitschaft", valuation: "Bewertung", rounds: "Runden", documents: "Unterlagen", thesis: "These", structure: "Firmenstruktur", contribution: "Deckungsbeitrag", allocation: "Verwendung" },
   vision: { pyramid: "Pyramide", layers: "Schichten", connection: "Verbindung", continuum: "Kontinuum", market: "Markt", segments: "Zielgruppen", fundament: "Fundament", roadmap: "Roadmap", location: "Standort", principles: "Grundsätze", funding: "Finanzierung" },
   system: { phase: "Phase", tools: "Tools", launch: "Launch-Checkliste", values: "Werte", releases: "Freigaben", log: "Log" },
   launch: { founding: "Founding Hosts", dms: "Anschreiben", calls: "Calls", events: "Vor Ort", referrals: "Empfehlungen", phase: "Fahrplan", budget: "Budget", launchDay: "Launch-Tag", posts: "Beiträge", online: "Houses online", checkpoints: "Prüfpunkte", prelaunch: "Pre-Launch" },
+  owners: { contacts: "Kontakte", applications: "Bewerbungen", review: "In Prüfung", live: "Live", replyRate: "Antwortquote", templates: "Vorlagen", automation: "Automatik", reminders: "Erinnerungen" },
+  prelaunch: { goals: "Ziele", schedule: "Zeitplan", hosts: "Hosts", waitlist: "Warteliste", places: "Places", content: "Content", launchDay: "Launch-Tag", insights: "Erkenntnisse" },
   labs: { marketplace: "Marktplatz", crew: "Crew", arc: "Bogen", space: "Raum", places: "Orte", trust: "Vertrauen", phases: "Lebensphasen", community: "Gemeinschaft", impact: "Wirkung" },
   /** The sub numbers' short labels (where a pool entry has none of its own) */
   sub: {

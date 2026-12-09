@@ -48,6 +48,9 @@ export const HOUSE_GRID = "card-grid house-grid [--card-min:260px] [--card-cols:
  *  (globals.css .explore-grid). Shelves there use .explore-slide: exactly one column wide. */
 export const EXPLORE_GRID = "explore-grid";
 
+/** Explore › Places shows in Beta and Live only from this many live places on (before the launch always, as examples). */
+export const PLACES_VIEW_MIN = 6;
+
 /** Under the Spotlight, before the grid: at most this many shelves – "Your people are going", then one by state. */
 export const TOP_SHELVES_MAX = 2;
 /** The shelf by state (Just opened, else Starting soon, else Short trips) only with at least this many Houses. "Your people" from one. */

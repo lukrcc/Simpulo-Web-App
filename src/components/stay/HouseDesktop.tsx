@@ -16,7 +16,8 @@ import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { buttonStyles } from "@/components/ui/ActionButton";
 import { useLinkPreview } from "@/lib/useLinkPreview";
 import { HouseActionBar } from "./HouseActionBar";
-import { placeById } from "@/lib/ownPlaces";
+import { simpuloPlaceOfStay } from "@/lib/simpuloPlaces";
+import { PlacePhoto } from "@/components/places/PlacePhoto";
 import { PHOTO_BADGE } from "@/components/HouseCard";
 import type { RequestPanelSend } from "./RequestPanel";
 import { placeImageOf } from "@/config/place-images";
@@ -223,12 +224,13 @@ function PlaceSide({ stay, host }: { stay: Stay; host?: User }) {
   const url = stay.listing?.url ?? stay.accommodationLink;
   const area = areaPhotoOf(stay, library);
   const fetched = useLinkPreview(stay.linkPreview?.imageUrl || !url ? null : url, stay.listing?.title);
-  const simpulo = placeById(useStore(), stay.simpuloPlaceId);
+  // A House on a Simpulo Place (picked in Open a House, or a window of a listed place) – CLAUDE.md "Places für Nutzer".
+  const simpulo = simpuloPlaceOfStay(useStore().places, stay);
   // A Simpulo place (CLAUDE.md "Open a House – Place aus Simpulo Places"): its photo and "Simpulo place ✓" → its page – no outside platform.
   if (simpulo) {
     return (
       <div data-place-side="simpulo" className="absolute inset-0">
-        {simpulo.photos[0] && <Img src={simpulo.photos[0]} alt="" fill sizes="(min-width: 1100px) 26vw, 100vw" className="object-cover" />}
+        <PlacePhoto src={simpulo.photos[0]} sizes="(min-width: 1100px) 26vw, 100vw" />
         <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_45%,rgba(12,10,9,0.65)_100%)]" />
         <Link href={`/places/${simpulo.id}`} className={cn(PHOTO_BADGE, "absolute bottom-4 left-4 gap-1 hover:bg-ink/70")}>
           {t("simpuloPlace")}

@@ -388,6 +388,7 @@ const en = {
         "howHosting": "How hosting works",
         "hostFromPlace": "Host from your place",
         "listPlace": "List your place – 0 % fees",
+        "owners": "Apply as an owner",
         "hostFaq": "Host FAQ",
         "about": "About",
         "howItWorks": "How it works",
@@ -1533,6 +1534,7 @@ const en = {
       "clear": "Clear filters"
     },
     "filterByCollection": "Filter by collection",
+    "views": { "label": "Views", "houses": "Houses" },
     "filtersUi": {
       "lifestyle": "Lifestyle",
       "hostOffers": "Host offers something · {count}",
@@ -2519,7 +2521,7 @@ const en = {
         "pickedTogether": "Place picked together",
         "shortlists": "{host} shortlists, crew votes",
         "livedHere": "{count, plural, one {# lived here} other {# lived here}}",
-        "simpuloPlace": "Simpulo place",
+        "simpuloPlace": "Simpulo Place",
         "spotsLeftOf": "{count, plural, one {# spot left} other {# spots left}} of {total}",
         "placeOpen": "See the place on {domain}",
         "placeClose": "Close",
@@ -8052,6 +8054,122 @@ const en = {
       "cancel": { "q": "What if I need to cancel?", "a": "Tell us as early as you can. The crew gets everything back, and we help them find another place." }
     }
   },
+  "simpuloPlaces": {
+    "view": "Places",
+    "title": "Places",
+    "summary": "{count, plural, one {# place} other {# places}} · {countries, plural, one {# country} other {# countries}}",
+    "intro": "Homes owners list on Simpulo. Pick one and open a House with your people.",
+    "empty": "No places here yet.",
+    "card": {
+      "rooms": "{count, plural, one {# room} other {# rooms}}",
+      "from": "from {price} / room",
+      "fromPp": "from {price} pp",
+      "housesOpen": "{count, plural, one {# House open here} other {# Houses open here}}",
+      "beFirst": "Be the first to open a House",
+      "photoAlt": "{name}, photo {number}",
+      "prevPhoto": "Previous photo",
+      "nextPhoto": "Next photo",
+      "showPhoto": "Photo {number} of {count}",
+      "curated": "Curated",
+      "curatedInfo": "Checked by Simpulo",
+      "example": "Example",
+      "types": { "house": "House", "villa": "Villa", "apartment": "Apartment", "loft": "Loft", "coliving": "Coliving" }
+    },
+    "page": {
+      "facts": "At a glance",
+      "rooms": "Rooms",
+      "baths": "Baths",
+      "workspaces": "Workspaces",
+      "wifi": "Wi-Fi",
+      "wifiValue": "{mbps} Mbps",
+      "pool": "Pool",
+      "outdoor": "Outdoor space",
+      "yes": "Yes",
+      "no": "No",
+      "minStay": "Min. stay",
+      "minStayValue": "{weeks, plural, one {# week} other {# weeks}}",
+      "roomsTitle": "Rooms",
+      "roomSize": "{size} m²",
+      "ensuite": "Ensuite",
+      "shared": "Shared bath",
+      "perMonth": "{price} / month",
+      "availability": "Availability",
+      "housesHere": "Houses here",
+      "joinHere": "Join a House here",
+      "maybeForYou": "Maybe for you",
+      "pricesNote": "Prices per room are set by size and bathroom.",
+      "openPhoto": "Photo {number} of {count}",
+      "counter": "{index} / {total}",
+      "beFirst": "No House here yet. Be the first.",
+      "openHere": "Open a House here",
+      "save": "Save",
+      "saved": "Saved",
+      "owner": "Owner · {name}",
+      "verifiedOwner": "Verified owner · {name}",
+      "runBySimpulo": "Run by Simpulo",
+      "addressAfter": "Exact address shared after booking",
+      "legal": "Legal details",
+      "providerType": { "private": "Private provider", "business": "Business" },
+      "verified": "Verified",
+      "onlyAsHouse": "A Place is never booked alone – you live here as a House, with your crew.",
+      "example": "This is an example. Real Places open in {month}.",
+      "applyHere": "Apply to host"
+    },
+    "pick": {
+      "simpulo": "Simpulo Place",
+      "link": "Bring a link",
+      "label": "Where will you live?",
+      "search": "Search a place or city",
+      "none": "No Simpulo Place matches.",
+      "notFree": "Free {months}",
+      "picked": "Picked",
+      "change": "Change",
+      "months": "Only the months this place is free can be picked."
+    }
+  },
+  "ownersPage": {
+    "metaTitle": "List your home on Simpulo – groups for whole months",
+    "metaDescription": "Rent your house or apartment to small groups of remote workers for whole months. 0 % fee for owners, paid monthly – fill your low season.",
+    "title": "List your home on Simpulo",
+    "sub": "Small groups rent your whole place for months. 0 % fee for owners – fill your low season.",
+    "how": {
+      "title": "How it works",
+      "steps": ["List your home – photos, rooms, the months it's free.", "We match groups of 4–6 who want to live there together.", "You're paid monthly, straight to your account."]
+    },
+    "get": {
+      "title": "What you get",
+      "items": ["Whole months booked, not single nights", "0 % fee – guests pay Simpulo's service fee", "Verified guests and one contact for the group", "Help from a real person when you need it"]
+    },
+    "look": {
+      "title": "What we look for",
+      "items": ["Detached houses", "Large apartments with separate bedrooms", "Well furnished, fast Wi-Fi, room to work"]
+    },
+    "form": {
+      "title": "Apply in two minutes",
+      "name": "Your name",
+      "email": "Email",
+      "country": "Country",
+      "city": "City or area",
+      "type": "Type of place",
+      "types": { "house": "House", "apartment": "Apartment", "loft": "Loft" },
+      "bedrooms": "Bedrooms",
+      "link": "Link to photos or website",
+      "linkPlaceholder": "https://",
+      "who": "You are",
+      "owner": "The owner",
+      "agency": "An agency",
+      "properties": "How many places do you manage?",
+      "message": "Anything we should know?",
+      "optional": "optional",
+      "send": "Send application",
+      "consent": "We only use your details to answer your application.",
+      "invalid": "Please fill in your name, a valid email, country and city."
+    },
+    "done": {
+      "title": "Thank you – we've got it.",
+      "text": "You'll get an email in a moment with what happens next. We read every application and reply personally."
+    }
+  },
   "listPlace": {
     "metaTitle": "List your place",
     "loginTitle": "Log in to list your place",
@@ -8068,7 +8186,7 @@ const en = {
       "license": "One last thing",
       "review": "Check and send"
     },
-    "types": { "villa": "Villa", "apartment": "Apartment", "coliving": "Coliving", "house": "House" },
+    "types": { "villa": "Villa", "apartment": "Apartment", "coliving": "Coliving", "house": "House", "loft": "Loft" },
     "titleLabel": "Title",
     "titlePlaceholder": "Berawa villa with pool",
     "city": "City",

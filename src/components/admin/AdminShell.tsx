@@ -6,7 +6,7 @@ import { APP_MODE } from "@/lib/appMode";
 import { adminNumberMismatches } from "@/lib/admin/consistency";
 import { unitClashes } from "@/config/admin-tiles";
 import { topicClashes } from "@/config/admin-topics";
-import { Compass, Megaphone, Menu, X, FlaskConical, Gauge, Home, Inbox, Landmark, Network, SlidersHorizontal, Tags, TrendingUp, Users, Wallet, type LucideIcon, CalendarRange, Rocket, MessagesSquare } from "lucide-react";
+import { Compass, Megaphone, Menu, X, FlaskConical, Gauge, Home, Inbox, Landmark, Network, SlidersHorizontal, Tags, TrendingUp, Users, Wallet, type LucideIcon, CalendarRange, Rocket, MessagesSquare, Flag, Building2 } from "lucide-react";
 import { launchCockpitFirst, usePlatformPhase } from "@/config/platform";
 import Link from "next/link";
 import { notFound, usePathname } from "next/navigation";
@@ -35,7 +35,7 @@ import { ADMIN_ICONS } from "./adminIcons";
 import { TopicHeader } from "./AdminTopics";
 import { cn } from "@/lib/utils";
 
-type AreaKey = "launch" | "cockpit" | "inbox" | "inquiries" | "zeitplan" | "money" | "growth" | "topics" | "houses" | "hosts" | "marketing" | "data" | "labs" | "vision" | "funding" | "platform";
+type AreaKey = "launch" | "prelaunch" | "owners" | "cockpit" | "inbox" | "inquiries" | "zeitplan" | "money" | "growth" | "topics" | "houses" | "hosts" | "marketing" | "data" | "labs" | "vision" | "funding" | "platform";
 interface Area {
   key: AreaKey;
   href: string;
@@ -60,6 +60,7 @@ const GROUPS: readonly { key: "today" | "numbers" | "platform" | "plan"; areas: 
     key: "today",
     areas: [
       { key: "launch", href: "/admin/launch", icon: Rocket, phase: "prelaunch" },
+      { key: "prelaunch", href: "/admin/prelaunch", icon: Flag },
       { key: "cockpit", href: "/admin", icon: Gauge },
       { key: "inbox", href: "/admin/aufgaben", icon: Inbox },
       { key: "inquiries", href: "/admin/anfragen", icon: MessagesSquare },
@@ -79,6 +80,7 @@ const GROUPS: readonly { key: "today" | "numbers" | "platform" | "plan"; areas: 
     areas: [
       { key: "houses", href: "/admin/houses", icon: Home },
       { key: "hosts", href: "/admin/hosts", icon: Users },
+      { key: "owners", href: "/admin/owners", icon: Building2 },
     ],
   },
   {

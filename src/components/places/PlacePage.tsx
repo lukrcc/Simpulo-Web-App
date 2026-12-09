@@ -14,7 +14,7 @@ import { Container } from "@/components/layout/Container";
 import { MyHouseTile } from "@/components/MyHouseTile";
 import { BackLink, BackText } from "@/components/ui/BackButton";
 import { PHOTO_BADGE } from "@/components/HouseCard";
-import type { Place } from "@/lib/types";
+import type { Place, Stay } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/ActionButton";
 import { Img } from "@/components/ui/Img";
@@ -23,7 +23,22 @@ import { accommodationOf } from "@/config/accommodation";
 import { useFormat } from "@/i18n/format";
 import { areaHref } from "@/lib/houseTasks";
 import { placeById, windowsOf } from "@/lib/ownPlaces";
-import { useStore } from "@/lib/store";
+import { findUser, getCrew, getCurrentUser, useStore } from "@/lib/store";
+import { Bath, BedDouble, CalendarDays, Heart, Laptop, Waves, Wifi, type LucideIcon } from "lucide-react";
+import { PlacePhotoRow } from "./PlacePhotoRow";
+import { DarkBand } from "@/components/ui/DarkBand";
+import { CardRow } from "@/components/ui/CardRow";
+import { getVisibleHouses } from "@/lib/data/visibleHouses";
+import { useTodayIso } from "@/lib/birthDate";
+import { HouseCard } from "@/components/HouseCard";
+import { useRequireAuth } from "@/components/auth/AuthProvider";
+import { VerifiedBadge } from "@/components/ui/VerifiedBadge";
+import { HOST_APPLY_HREF } from "@/components/platform/useJoinWaitlist";
+import { EXPLORE_GRID } from "@/config/explore";
+import { launch, usePlatformPhase } from "@/config/platform";
+import { availableMonthsOf, bathroomsOf, hasPool, housesAt, openHereHref, placeLocation, providerOf, roomsOf } from "@/lib/simpuloPlaces";
+import { usePlacePrice } from "./PlaceCard";
+import { useMonthName } from "@/components/explore/SearchFields";
 
 export function PlacePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -89,96 +104,208 @@ export function PlacePage({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
+/** How many suggestions "Maybe for you" shows. */
+const SUGGESTIONS = 12;
+
 /**
- * A listed place (CLAUDE.md "Simpulo Places"): the photos, the facts (type, where, rooms and beds, work setup, extras, the minimum stay, the
- * price), the availability as periods, "Houses here" (open and past Houses at this place). Never bookable alone – a House is. The owner also
- * gets Edit and Pause (and back to live).
+ * A listed place (CLAUDE.md "Places für Nutzer" › Place-Seite): calm and photo-led, cards with space on the page grid. Back · the photos (one
+ * large left, four right, each a rounded card; a click opens the gallery; "Curated"/"Example" on the large one) · the title row (name, "Type ·
+ * area"; right "Open a House here" + "Save" and under them the one quiet line that a Place is only lived in as a House) · the description
+ * with the provider and "Exact address shared after booking" · six white fact cards with a quiet icon · the rooms as white cards · the free
+ * months in one white card · "Join a House here" (only with Houses) · the dark band "Maybe for you" (Houses from Explore, the same region
+ * first) · "Legal details" folded at the very end. The owner gets Edit and Pause instead of the buttons.
  */
 function ListedPlace({ place, mine }: { place: Place; mine: boolean }) {
   const t = useTranslations("listPlace.page");
   const tl = useTranslations("listPlace");
-  const format = useFormat();
+  const tp = useTranslations("simpuloPlaces.page");
+  const tc = useTranslations("simpuloPlaces.card");
+  const price = usePlacePrice();
+  const monthName = useMonthName();
   const store = useStore();
+  const requireAuth = useRequireAuth();
+  const phase = usePlatformPhase();
+  const prelaunch = phase === "prelaunch";
+  const today = useTodayIso();
   const l = place.listing!;
-  const houses = windowsOf(store, place.id);
   const paused = l.status === "paused";
+  const provider = providerOf(place, store.users);
+  const me = getCurrentUser(store);
+  const saved = Boolean(me?.settings?.savedPlaceIds?.includes(place.id));
+  const rooms = roomsOf(place);
+  const baths = bathroomsOf(place);
+  const months = availableMonthsOf(place);
+  const photos = place.photos.slice(0, 8);
+  // Houses here that still run; none – the section isn't there at all.
+  const houses = housesAt(store.stays, place.id).filter((s) => !today || s.endDate.slice(0, 10) >= today);
+  // "Maybe for you": open Houses from Explore (what anyone sees), not this place's, the same country first, then the soonest.
+  const here = new Set(houses.map((s) => s.id));
+  const suggestions = getVisibleHouses(store.stays, phase)
+    .filter((s) => !here.has(s.id) && s.status === "published" && (!today || s.startDate.slice(0, 10) >= today))
+    .toSorted((a, b) => Number(sameRegion(b, l)) - Number(sameRegion(a, l)) || a.startDate.localeCompare(b.startDate))
+    .slice(0, SUGGESTIONS);
+  const facts: { key: string; icon: LucideIcon; label: string; value: string }[] = [
+    { key: "rooms", icon: BedDouble, label: tp("rooms"), value: String(rooms.length) },
+    { key: "baths", icon: Bath, label: tp("baths"), value: baths !== null ? String(baths) : "–" },
+    { key: "work", icon: Laptop, label: tp("workspaces"), value: String(l.workspace.desks) },
+    { key: "wifi", icon: Wifi, label: tp("wifi"), value: l.workspace.wifiMbps ? tp("wifiValue", { mbps: l.workspace.wifiMbps }) : "–" },
+    { key: "pool", icon: Waves, label: tp("pool"), value: hasPool(place) ? tp("yes") : tp("no") },
+    { key: "stay", icon: CalendarDays, label: tp("minStay"), value: tp("minStayValue", { weeks: l.minStayWeeks }) },
+  ];
+  const badge = prelaunch ? tc("example") : l.curated ? tc("curated") : null;
   return (
-    <Container className="explore-width pb-16 pt-6 md:pt-10">
-      <BackText fallback={mine ? "/your-houses" : "/explore"} />
-      <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-h1 text-ink">{place.name}</h1>
-          <p className="mt-2 text-body-lg text-muted">{[tl(`types.${l.type}`), [l.location.area, l.location.city, l.location.country].filter(Boolean).join(", ")].join(" · ")}</p>
+    <>
+      <Container className="pb-(--section-gap) pt-6 md:pt-8">
+        <BackText fallback={mine ? "/owner/places" : "/explore?view=places"} />
+
+        {/* The photos as one row (PlacePhotoRow – the same for users and the owner); the badge only on the first. */}
+        <div className="mt-4">
+          <PlacePhotoRow photos={photos} name={place.name} badge={badge && <span className={cn(PHOTO_BADGE, "absolute left-4 top-4")}>{badge}</span>} />
         </div>
-        {mine && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={cn(PHOTO_BADGE, "bg-ink/70")}>{tl(`status.${l.status}`)}</span>
-            <Button variant="secondary" href={`/places/new?edit=${place.id}`}>
-              {t("edit")}
-            </Button>
-            {(l.status === "live" || paused) && (
-              <Button variant="secondary" onClick={() => store.updatePlace(place.id, {}, { status: paused ? "live" : "paused" })}>
-                {paused ? t("resume") : t("pause")}
-              </Button>
-            )}
-            {/* Owners ask Simpulo about this place – behind OWNER_PLACES_ENABLED or a place the team listed (CLAUDE.md "Admin-Postfach"). */}
-            {ownerPartsFor(place) && <ContactSimpuloButton role="owner" placeId={place.id} className="ml-2" />}
+
+        {/* Title row: the name and "Type · area" left; the actions right, the one quiet line under them. */}
+        <div className="mt-8 flex flex-wrap items-start justify-between gap-x-8 gap-y-5">
+          <div className="min-w-0">
+            <h1 className="text-h1 text-ink">{place.name}</h1>
+            <p className="mt-2 text-body-lg text-muted">{[tc(`types.${l.type}`), placeLocation(place)].join(" · ")}</p>
           </div>
-        )}
-      </div>
-      <ul className="mt-6 grid grid-cols-2 gap-2 md:grid-cols-4">
-        {place.photos.slice(0, 8).map((src, i) => (
-          <li key={src} className={cn("relative overflow-hidden rounded-2xl bg-ink/5", i === 0 ? "col-span-2 row-span-2 aspect-square" : "aspect-square")}>
-            <Img src={src} alt="" fill sizes="(min-width: 744px) 25vw, 50vw" className="object-cover" unoptimized={src.startsWith("blob:")} />
-          </li>
-        ))}
-      </ul>
-      <div className="mt-10 grid gap-10 md:grid-cols-2">
-        <section>
-          <h2 className="text-row text-ink">{t("facts")}</h2>
-          <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 text-body">
-            <Fact label={t("rooms")} value={tl("roomsLine", { rooms: l.roomKinds.length, beds: l.beds })} />
-            <Fact label={t("roomKinds")} value={t("roomKindsLine", { private: l.roomKinds.filter((k) => k === "private").length, shared: l.roomKinds.filter((k) => k === "shared").length })} />
-            <Fact label={t("work")} value={tl("workLine", { wifi: l.workspace.wifiMbps ?? "–", desks: l.workspace.desks })} />
-            <Fact label={t("minStay")} value={t("minStayLine", { weeks: l.minStayWeeks })} />
-            <Fact label={t("price")} value={`${format.price(l.price.amount, place.currency)} ${tl(`priceSuffix.${l.price.mode}`)}`} />
-            <Fact label={t("host")} value={l.ownerHosts ? t("hosted") : t("crew")} />
-            {l.extras.length > 0 && <Fact label={t("extras")} value={l.extras.join(" · ")} />}
-          </dl>
-          <p className="mt-4 text-small text-muted">{t("onlyAsHouse")}</p>
-        </section>
-        <section>
-          <h2 className="text-row text-ink">{t("availability")}</h2>
-          <ul className="mt-4 flex flex-col gap-2">
-            {l.availability.map((p) => (
-              <li key={`${p.from}-${p.to}`} className="text-body text-ink">
-                {format.longRange(p.from, p.to)}
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
-      <h2 className="mt-12 text-row text-ink">{t("housesHere")}</h2>
-      {houses.length === 0 ? (
-        <p className="mt-3 text-body text-muted">{t("noHouses")}</p>
-      ) : (
-        <ul className="mt-4 grid grid-cols-1 gap-x-(--explore-gap) gap-y-8 sm:grid-cols-2 split:grid-cols-4">
-          {houses.map((stay) => (
-            <li key={stay.id} className="min-w-0">
-              <MyHouseTile stay={stay} href={`/house/${stay.slug}`} />
+          <div className="flex flex-col items-start gap-2 md:items-end">
+            {mine ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={cn(PHOTO_BADGE, "bg-ink/70")}>{tl(`status.${l.status}`)}</span>
+                <Button variant="secondary" href={`/places/new?edit=${place.id}`}>
+                  {t("edit")}
+                </Button>
+                {(l.status === "live" || paused) && (
+                  <Button variant="secondary" onClick={() => store.updatePlace(place.id, {}, { status: paused ? "live" : "paused" })}>
+                    {paused ? t("resume") : t("pause")}
+                  </Button>
+                )}
+                {/* Owners ask Simpulo about this place – behind OWNER_PLACES_ENABLED or a place the team listed (CLAUDE.md "Admin-Postfach"). */}
+                {ownerPartsFor(place) && <ContactSimpuloButton role="owner" placeId={place.id} className="ml-2" />}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button href={prelaunch ? HOST_APPLY_HREF : openHereHref(place.id)}>{prelaunch ? tp("applyHere") : tp("openHere")}</Button>
+                <Button variant="secondary" aria-pressed={saved} onClick={() => requireAuth(() => store.toggleSavedPlace(place.id), { reason: "save" })}>
+                  <Heart aria-hidden className={cn("size-4", saved && "fill-current")} />
+                  {saved ? tp("saved") : tp("save")}
+                </Button>
+              </div>
+            )}
+            {/* Only for users – the owner knows (CLAUDE.md "Places für Nutzer"). */}
+            {!mine && <p className="text-small text-muted">{prelaunch ? tp("example", { month: launch.targetMonth }) : tp("onlyAsHouse")}</p>}
+          </div>
+        </div>
+
+        {/* The description, then small: who offers it – and only the area, the address after booking. */}
+        <div className="mt-6 max-w-[680px]">
+          {l.shortDescription && <p className="text-body-lg text-ink">{l.shortDescription}</p>}
+          <p className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-small text-muted">
+            <span className="inline-flex items-center gap-1.5">
+              {provider.kind === "simpulo" ? tp("runBySimpulo") : provider.verified ? tp("verifiedOwner", { name: provider.firstName }) : tp("owner", { name: provider.firstName })}
+              {provider.kind === "owner" && provider.verified && <VerifiedBadge size={14} />}
+            </span>
+            <span aria-hidden>·</span>
+            <span>{tp("addressAfter")}</span>
+          </p>
+        </div>
+
+        {/* Six white fact cards, each with a quiet icon. */}
+        <ul className="mt-(--section-gap) grid grid-cols-2 gap-(--card-gap) sm:grid-cols-3 split:grid-cols-6">
+          {facts.map(({ key, icon: Icon, label, value }) => (
+            <li key={key} className="flex min-w-0 flex-col gap-3 rounded-(--card-radius) bg-(--raised-plain) p-5">
+              <Icon aria-hidden className="size-5 text-muted" strokeWidth={1.75} />
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="truncate text-h3 text-ink">{value}</span>
+                <span className="text-small text-muted">{label}</span>
+              </span>
             </li>
           ))}
         </ul>
+
+        {/* The rooms: each a white card – name, size, ensuite or shared bath as a capsule, the price a month. */}
+        <section className="mt-(--section-gap)">
+          <h2 className="text-row text-ink">{tp("roomsTitle")}</h2>
+          <ul className="mt-4 grid grid-cols-1 gap-(--card-gap) sm:grid-cols-2 split:grid-cols-3">
+            {rooms.map((r) => (
+              <li key={r.id} className="flex min-w-0 flex-col gap-3 rounded-(--card-radius) bg-(--raised-plain) p-5">
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="truncate text-body font-semibold text-ink">{r.name}</span>
+                  {r.sizeM2 > 0 && <span className="shrink-0 text-small text-muted">{tp("roomSize", { size: r.sizeM2 })}</span>}
+                </span>
+                <span className="flex items-center justify-between gap-3">
+                  <span className="panel-cap pointer-events-none h-8! px-3! text-small!">{r.ensuite ? tp("ensuite") : tp("shared")}</span>
+                  <span className="shrink-0 text-body text-ink">{tp("perMonth", { price: price(r.pricePerMonth, place.currency) })}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-small text-muted">{tp("pricesNote")}</p>
+        </section>
+
+        {/* The free months – capsules in one white card. */}
+        {months.length > 0 && (
+          <section className="mt-(--section-gap)">
+            <h2 className="text-row text-ink">{tp("availability")}</h2>
+            <ul className="mt-4 flex flex-wrap gap-2 rounded-(--card-radius) bg-(--raised-plain) p-5">
+              {months.map((m) => (
+                <li key={m} className="panel-cap pointer-events-none">
+                  {monthName(m, true)}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* Join a House here – only with Houses; without, no section at all. */}
+        {houses.length > 0 && (
+          <section className="mt-(--section-gap)">
+            <h2 className="text-row text-ink">{tp("joinHere")}</h2>
+            <ul className={`${EXPLORE_GRID} mt-4`}>
+              {houses.map((stay) => (
+                <li key={stay.id} className="min-w-0">
+                  <HouseCard stay={stay} host={findUser(store, stay.hostId)} crew={getCrew(store, stay)} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </Container>
+
+      {/* "Maybe for you" – the dark band of Your houses' "For your next trip" (DarkBand + CardRow), Houses one can join right away. */}
+      {suggestions.length > 0 && (
+        <DarkBand className="my-0">
+          <CardRow
+            id="maybeForYou"
+            title={tp("maybeForYou")}
+            cards={suggestions.map((stay) => ({ key: stay.id, node: <HouseCard variant="shelf" stay={stay} host={findUser(store, stay.hostId)} crew={getCrew(store, stay)} /> }))}
+            cols={4}
+            showCount={false}
+            seeAll="/explore"
+          />
+        </DarkBand>
       )}
-    </Container>
+
+      {/* Folded away at the very end: the provider's legal details (mock). */}
+      {l.legal && (
+        <Container className="pb-16 pt-(--section-gap)">
+          <details className="group max-w-[680px]">
+            <summary className="cursor-pointer list-none text-small font-semibold text-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
+              {tp("legal")} <span aria-hidden className="inline-block transition-transform group-open:rotate-90">›</span>
+            </summary>
+            <p className="mt-3 text-small text-ink">{tp(`providerType.${l.legal.providerType}`)}</p>
+            <p className="mt-1 text-small text-muted">{l.legal.details}</p>
+          </details>
+        </Container>
+      )}
+    </>
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-small text-muted">{label}</dt>
-      <dd className="text-body text-ink">{value}</dd>
-    </div>
-  );
+/** Is a House in the place's country (or region)? */
+function sameRegion(stay: Stay, l: NonNullable<Place["listing"]>): boolean {
+  const names = [stay.region, stay.location?.country].filter(Boolean).map((x) => String(x).toLowerCase());
+  const here = [l.location.country, l.location.region].filter(Boolean).map((x) => String(x).toLowerCase());
+  return names.some((n) => here.some((h) => n.includes(h)));
 }

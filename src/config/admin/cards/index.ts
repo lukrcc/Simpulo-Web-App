@@ -14,6 +14,8 @@ import { SYSTEM_CARDS } from "./system";
 import type { CardDef } from "./types";
 import { VISION_CARDS } from "./vision";
 import { LAUNCH_CARDS } from "./launch";
+import { PRELAUNCH_CARDS } from "./prelaunch";
+import { OWNERS_CARDS } from "./owners";
 
 export type { CardDef } from "./types";
 
@@ -31,4 +33,6 @@ export const ADMIN_CARDS: Readonly<Record<TopicPage, readonly CardDef[]>> = {
   system: SYSTEM_CARDS,
   labs: LABS_CARDS,
   launch: LAUNCH_CARDS,
+  prelaunch: PRELAUNCH_CARDS,
+  owners: OWNERS_CARDS,
 };

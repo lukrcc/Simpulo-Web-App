@@ -11,7 +11,7 @@ import { Anchored } from "@/components/ui/Anchored";
 import { Chip } from "@/components/ui/Chip";
 import { placeById } from "@/lib/data/places";
 import { cn } from "@/lib/utils";
-import { hdrItem } from "@/components/layout/header/headerItem";
+import { HEADER_TOOL, hdrItem } from "@/components/layout/header/headerItem";
 import { useDismiss } from "./Filters";
 import { HeaderPanel, useHeaderPanel } from "@/components/layout/header/HeaderPanel";
 import { PlaceCombobox } from "./PlaceCombobox";
@@ -79,6 +79,7 @@ export function SearchField({
   place: placeId,
   month,
   onChange,
+  iconOnly = false,
   autoOpen = false,
   trigger,
   onClose,
@@ -91,6 +92,8 @@ export function SearchField({
   /** Opens itself once when the URL says ?open=where, then drops the parameter. */
   autoOpen?: boolean;
   trigger: "text" | "pill";
+  /** "text": only the magnifier (the header's tools, CLAUDE.md "Explore: Ansichten und Werkzeuge") – a small dot while a place or month is set */
+  iconOnly?: boolean;
   /** "pill": what sits inside the field on the right (the filter button) */
   trailing?: ReactNode;
   /** It closed (picked, clicked beside it, Escape) */
@@ -161,9 +164,14 @@ export function SearchField({
           aria-haspopup="dialog"
           aria-label={`${t("where")}: ${placeName ?? t("anywhere")} · ${t("when")}: ${monthFull ?? t("anyMonth")}`}
           data-empty={!placeName && !monthFull ? "" : undefined}
-          className={hdrItem}
+          className={iconOnly ? HEADER_TOOL : hdrItem}
         >
-          {!placeName && !monthFull ? (
+          {iconOnly ? (
+            <>
+              <Search aria-hidden className="size-[18px]" strokeWidth={1.75} />
+              {(placeName || monthFull) && <span aria-hidden className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-(--brand-action)" />}
+            </>
+          ) : !placeName && !monthFull ? (
             <span className="truncate">{t("searchShort")}</span>
           ) : (
             <>
