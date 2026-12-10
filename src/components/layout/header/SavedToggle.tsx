@@ -1,7 +1,8 @@
 "use client";
 
-// The ♡ beside the header's search on Houses (CLAUDE.md "Inhalte umziehen"): a round glass button as high as the capsule with the number of
-// saved Houses; a click turns the filter "Saved" on or off (?saved=1 – the normal layout, only the saved ones). Visitors: the login first,
+// The ♡ beside the header's search on Houses (CLAUDE.md "Inhalte umziehen", "Saved-Herz als runder Button"): a round glass button as high as
+// the capsule (same material and shadow), the count as an orange badge outside its top-right edge, active dark with a white filled heart; the
+// number of saved Houses; a click turns the filter "Saved" on or off (?saved=1 – the normal layout, only the saved ones). Visitors: the login first,
 // then the filter. Route hooks only here, under the header's own Suspense boundary.
 import { Heart } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -34,15 +35,17 @@ export function SavedToggle() {
       data-saved-toggle
       aria-pressed={on}
       aria-label={on ? t("savedToggleOn") : t("savedToggle")}
-      data-tooltip={on ? t("savedToggleOn") : t("savedToggle")}
+      data-tooltip={t("savedToggle")}
       onClick={() => (store.currentUserId ? toggle() : requireAuth(toggle, { reason: "save" }))}
       className={cn(
-        "material relative grid size-12 shrink-0 place-items-center rounded-full text-(--text)! transition-[scale] duration-150 hover:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) motion-reduce:hover:scale-100",
+        "material relative grid size-(--bar-h) shrink-0 place-items-center rounded-full transition-[scale,background-color] duration-150 hover:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) motion-reduce:hover:scale-100",
+        on ? "text-(--on-dark)!" : "text-(--text)!",
       )}
     >
       <Heart aria-hidden className={cn("size-5", on && "fill-current")} strokeWidth={2} />
       {count > 0 && (
-        <span aria-hidden className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-(--badge-bg) px-1 text-badge font-semibold tabular-nums text-(--badge-fg)">
+        // Outside the circle's top-right edge, never over the heart: 16px, orange, a 2px white ring (CLAUDE.md "Saved-Herz als runder Button").
+        <span aria-hidden className="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-(--brand-action-fill) px-1 text-badge font-semibold tabular-nums text-on-signal shadow-[0_0_0_2px_var(--plate)]">
           {count > 9 ? "9+" : count}
         </span>
       )}

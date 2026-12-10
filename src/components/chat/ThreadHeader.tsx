@@ -2,7 +2,7 @@
 
 import { messagesBase, useMessagesScope } from "@/lib/messagesScope";
 import { useBack } from "@/components/ui/BackButton";
-import { ArrowLeft, BellOff, ChevronDown, LifeBuoy } from "lucide-react";
+import { ArrowLeft, BellOff, ChevronRight, LifeBuoy } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { openGetHelp } from "@/lib/support/feedback";
@@ -73,10 +73,12 @@ function TitleCapsule({ thread, stay, other, onInfo, infoOpen }: { thread?: Thre
       <span className="min-w-0 truncate text-body font-semibold text-ink">{name}</span>
       {meta && <span className="shrink-0 text-body tabular-nums text-muted">· {meta}</span>}
       {muted && <BellOff aria-label={t("mutedLabel")} className="size-3.5 shrink-0 text-muted" />}
-      {onInfo && <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted transition-transform duration-150 motion-reduce:transition-none", infoOpen && "rotate-180")} />}
+      {onInfo && <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted transition-transform duration-150 motion-reduce:transition-none", infoOpen && "rotate-90")} />}
     </>
   );
-  const cls = "glass-float flex h-10 max-w-[min(100%,480px)] items-center gap-2 rounded-full pl-1 pr-3 shadow-(--shadow-float)";
+  // A softly warm capsule (CLAUDE.md "Messages – getönte Titel-Kapsel": --next-step-bg, #FCFAF8 / dark #2A2622), the chevron right, hover a
+  // touch darker with a pointer.
+  const cls = "flex h-10 max-w-[min(100%,480px)] items-center gap-2 rounded-full bg-(--next-step-bg) pl-1 pr-3 shadow-(--shadow-float)";
   if (!onInfo) return <div className={cls}>{inner}</div>;
   return (
     <button
@@ -85,7 +87,7 @@ function TitleCapsule({ thread, stay, other, onInfo, infoOpen }: { thread?: Thre
       onClick={onInfo}
       aria-expanded={infoOpen}
       aria-label={t("info.openFor", { name })}
-      className={cn(cls, "press transition-[scale,background-color] duration-150 hover:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) motion-reduce:hover:scale-100")}
+      className={cn(cls, "cursor-pointer transition-[background-color] duration-150 hover:bg-[color-mix(in_oklab,var(--next-step-bg)_93%,var(--text))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)")}
     >
       {inner}
     </button>

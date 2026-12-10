@@ -2,12 +2,12 @@
 
 import { messagesBase, useMessagesScope } from "@/lib/messagesScope";
 import { useReloadOnReturn } from "@/lib/useReloadOnReturn";
-import { ChevronRight, LifeBuoy, MessageCircle, Search } from "lucide-react";
+import { ChevronRight, LifeBuoy, MessageCircle, MoreHorizontal, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { MasterDetail } from "@/components/layout/MasterDetail";
 import { Button } from "@/components/ui/ActionButton";
@@ -27,7 +27,7 @@ import { DIRECT_MESSAGE_POLICY } from "@/config/policies";
 import { shortNameOf } from "@/lib/shortName";
 import { messageRequestOf } from "@/lib/messageRequest";
 import { cn, housePhotos } from "@/lib/utils";
-import { LIST_DEFAULT_W, LIST_FOLD_W, LIST_MIN_W, clampListWidth, setListWidth, useListWidth } from "@/lib/messengerLayout";
+import { LIST_W } from "@/lib/messengerLayout";
 
 interface ThreadRow {
   thread: Thread;
@@ -85,6 +85,7 @@ function InboxContent({ selected }: { selected?: string }) {
   const f = useFormat();
   const [query, setQuery] = useState("");
   const [pastOpen, setPastOpen] = useState(false);
+  const [railOpen, setRailOpen] = useState(false);
   const [now] = useState(() => Date.now());
   const today = new Date(now).toISOString().slice(0, 10);
 
@@ -200,12 +201,8 @@ function InboxContent({ selected }: { selected?: string }) {
   const searchRef = useRef<HTMLInputElement>(null);
   // CLAUDE.md "Messages Desktop als App-Layout": from 744px no page header (html[data-app-layout], globals.css) – list and chat reach the
   // window's top; the tab bar centres over the chat area (--msg-left, and --msg-right while the info column is open – ThreadView).
-  // The list's width (CLAUDE.md "Messages – Titel-Kapsel, ziehbare Trennlinie"): dragged at the line, 0 = folded; the default in the first
-  // render, the saved width after the mount. The tab bar centres over the chat area (--msg-left).
-  const savedWidth = useListWidth();
-  const [dragWidth, setDragWidth] = useState<number | null>(null);
-  const listW = dragWidth ?? savedWidth;
-  const folded = listW === 0;
+  // The list a fixed 280px (CLAUDE.md "Messages – feste schmale Chatliste"): no dragging, nothing stored. --msg-left keeps the window axis.
+  const listW = LIST_W;
   useEffect(() => {
     if (!isDesktop) return;
     const root = document.documentElement;
@@ -218,74 +215,16 @@ function InboxContent({ selected }: { selected?: string }) {
   }, [isDesktop, listW]);
   useEffect(() => {
     if (!isDesktop) return;
-    // ⌘K / Ctrl+K: into the list's search (a folded list opens at its default width).
+    // ⌘K / Ctrl+K: into the list's search.
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (folded) setListWidth(LIST_DEFAULT_W);
-        requestAnimationFrame(() => searchRef.current?.focus());
+        searchRef.current?.focus();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isDesktop, folded]);
-  const paneRef = useRef<HTMLDivElement>(null);
-  // Dragging the line: the width follows the pointer (min 240px); narrower than 160px folds the list; stored once on release.
-  const startDrag = (e: React.PointerEvent<HTMLElement>) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    const left = paneRef.current?.getBoundingClientRect().left ?? 0;
-    const target = e.currentTarget;
-    target.setPointerCapture(e.pointerId);
-    let last = listW;
-    const widthAt = (x: number) => (x - left < LIST_FOLD_W ? 0 : clampListWidth(Math.max(LIST_MIN_W, x - left)));
-    const move = (ev: PointerEvent) => {
-      last = widthAt(ev.clientX);
-      setDragWidth(last);
-    };
-    const up = () => {
-      target.removeEventListener("pointermove", move);
-      target.removeEventListener("pointerup", up);
-      target.removeEventListener("pointercancel", up);
-      document.documentElement.style.removeProperty("cursor");
-      setListWidth(last);
-      setDragWidth(null);
-    };
-    document.documentElement.style.cursor = "col-resize";
-    target.addEventListener("pointermove", move);
-    target.addEventListener("pointerup", up);
-    target.addEventListener("pointercancel", up);
-  };
-  const onKeyResize = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowLeft") setListWidth(listW - 24 < LIST_FOLD_W ? 0 : listW - 24);
-    else if (e.key === "ArrowRight") setListWidth(folded ? LIST_MIN_W : listW + 24);
-    else return;
-    e.preventDefault();
-  };
-  const handle = (
-    <div
-      role="separator"
-      aria-orientation="vertical"
-      aria-label={t("resizeList")}
-      aria-valuenow={listW}
-      aria-valuemin={0}
-      aria-valuemax={560}
-      tabIndex={0}
-      data-tap="none"
-      onPointerDown={startDrag}
-      onDoubleClick={() => setListWidth(LIST_DEFAULT_W)}
-      onKeyDown={onKeyResize}
-      className={cn(
-        "group/handle absolute inset-y-0 z-30 flex w-3 cursor-col-resize touch-none justify-center outline-none",
-        folded ? "left-0" : "-translate-x-1/2",
-      )}
-      style={folded ? undefined : { left: listW }}
-    >
-      {/* The line itself; on hover, focus or while dragging the grip shows (a darker line and a small pill). */}
-      <span aria-hidden className={cn("h-full w-px bg-line transition-colors duration-150 group-hover/handle:bg-ink/25 group-focus-visible/handle:bg-ink/40", dragWidth !== null && "bg-ink/40", folded && "bg-transparent")} />
-      <span aria-hidden className={cn("absolute top-1/2 h-10 w-1.5 -translate-y-1/2 rounded-full bg-ink/30 opacity-0 transition-opacity duration-150 group-hover/handle:opacity-100 group-focus-visible/handle:opacity-100", (dragWidth !== null || folded) && "opacity-100")} />
-    </div>
-  );
+  }, [isDesktop]);
 
   return (
     <>
@@ -293,20 +232,25 @@ function InboxContent({ selected }: { selected?: string }) {
       <div className="md:hidden">
         <MasterDetail title={t("title")} fullHeight list={<div className="[--bleed-l:var(--page-margin)] [--bleed-r:var(--page-margin)]">{chats}</div>} detail={null} />
       </div>
-      <div ref={paneRef} data-messenger data-app-pane="desktop" data-chat-color={chatColor} data-list-folded={folded ? "" : undefined} className="relative hidden h-[calc(100dvh-var(--header-h)-var(--band-h))] min-h-0 md:flex">
-        <aside aria-label={t("title")} data-chat-sidebar className={cn("shrink-0 flex-col", folded ? "hidden" : "flex")} style={{ width: listW }}>
-          {/* The search on top of the list, as high as the chat's head (64px). */}
+      <div data-messenger data-app-pane="desktop" data-chat-color={chatColor} className="relative hidden h-[calc(100dvh-var(--header-h)-var(--band-h))] min-h-0 md:flex">
+        {/* The chat list as a rail of circles (CLAUDE.md "Chatliste als Kreis-Leiste"): 88px, a search button on top, the chats as 52px circles
+            with a colour ring (House blue, person violet, Simpulo orange), "Past" (⋯) at the foot. Hover or keyboard focus opens the whole list
+            as a glass panel over the chat (300px) – the chat doesn't move; it closes 200ms after the pointer leaves. */}
+        <ChatRail rows={current} activeId={deskActive} panelOpen={railOpen} setPanelOpen={setRailOpen} onSearch={() => {
+            setRailOpen(true);
+            requestAnimationFrame(() => searchRef.current?.focus());
+          }} onPast={() => {
+            setPastOpen(true);
+            setRailOpen(true);
+          }}>
           <div className="flex h-16 shrink-0 items-center gap-2 px-3">
             <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-(--fill) px-4 transition-shadow focus-within:shadow-[0_0_0_1.5px_var(--text)]">
               <Search className="size-4 shrink-0 text-muted" aria-hidden />
               <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchPlaceholder")} aria-label={t("searchLabel")} className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted" />
             </label>
           </div>
-          {/* The list scrolls on its own; it ends above the tab bar. */}
-          <div className="scroll-pane min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(var(--tabbar-safe)+8px)] pt-2 [--bleed-l:0px] [--bleed-r:0px]">{chats}</div>
-        </aside>
-        {/* The line between list and chat: drag to resize, double-click for the default, a narrow grip at the edge when folded. */}
-        {handle}
+          <div className="scroll-pane min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4 pt-1 [--bleed-l:0px] [--bleed-r:0px]">{chats}</div>
+        </ChatRail>
         {/* Mounted from 744px only: on phones it would mark the chat as read without anyone seeing it. */}
         <div className="min-h-0 min-w-0 flex-1">{isDesktop && deskActive && <ThreadPanel threadId={deskActive} />}</div>
       </div>
@@ -360,9 +304,9 @@ function useRowInfo(thread: Thread) {
 }
 
 /** The row's picture: Simpulo Support's mark, a person in a circle (with the House's badge), or the House in a rounded square – 48px. */
-function RowPicture({ row, size = 48, active = false }: { row: ThreadRow; /** 48px in the lists, 40px in the chat strip, 32px in its open capsule */ size?: 32 | 40 | 48; /** The open chat: a 2px ring round the circle (dark: light) */ active?: boolean }) {
+function RowPicture({ row, size = 48, active = false }: { row: ThreadRow; /** 44px in the list, 52px in the rail, 48 / 40 / 32 elsewhere */ size?: 32 | 40 | 44 | 48 | 52; /** The open chat: a 2px ring round the circle (dark: light) */ active?: boolean }) {
   const { avatar, cover } = row;
-  const box = cn(size === 32 ? "size-8" : size === 40 ? "size-10" : "size-12", active && "rounded-full ring-2 ring-(--text) ring-offset-2 ring-offset-(--chat-bg)");
+  const box = cn(size === 32 ? "size-8" : size === 40 ? "size-10" : size === 44 ? "size-11" : size === 52 ? "size-13" : "size-12", active && "rounded-full ring-2 ring-(--text) ring-offset-2 ring-offset-(--chat-bg)");
   if (row.support)
     return (
       <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-ink text-inverse", box)}>
@@ -389,7 +333,13 @@ function RowPicture({ row, size = 48, active = false }: { row: ThreadRow; /** 48
         <Img src={cover} alt="" fill sizes={`${size}px`} className="object-cover" />
       </span>
     );
-  return <span className={cn("shrink-0 rounded-full bg-surface", box)} />;
+  // Every chat has a picture (CLAUDE.md "Chatliste als Kreis-Leiste"): without a cover the title's initials.
+  const initials = row.title.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
+  return (
+    <span aria-hidden className={cn("flex shrink-0 items-center justify-center rounded-full bg-(--fill) text-small font-semibold text-ink", box)}>
+      {initials}
+    </span>
+  );
 }
 
 function ThreadRowLink({ row, active }: { row: ThreadRow; active: boolean }) {
@@ -403,30 +353,116 @@ function ThreadRowLink({ row, active }: { row: ThreadRow; active: boolean }) {
       href={`${base}/${thread.id}`}
       scroll={false}
       aria-current={active ? "page" : undefined}
-      // Rows inset with radius 16; the chosen one the chat card's surface (light white, dark raised), hover half of it (globals.css
-      // [data-messenger] .chat-row; CLAUDE.md "Messages: ruhige Liste").
+      // CLAUDE.md "Messages – feste schmale Chatliste": compact – a 44px circle (the open chat a ring round it), the unread count as a badge on
+      // the circle's top right (overlapping, a 2px edge in the list's ground); title 15px (semibold when unread), preview 13px, the date 12px top
+      // right – each one line with an ellipsis. Hover only a light fill (globals.css .chat-row).
       className="chat-row -ml-(--bleed-l) -mr-(--bleed-r) block pl-(--bleed-l) pr-(--bleed-r)"
     >
-      <span className="flex items-center gap-3 px-3 py-2.5">
-        <RowPicture row={row} active={active} />
-        {/* Two lines: name left and the time grey right; the last message one line grey, the unread count as a badge beside it
-            (CLAUDE.md "Messages als Seitenleiste + Chat": unread = name bold + count). */}
+      <span className="flex items-center gap-3 px-2.5 py-2">
+        <span className="relative shrink-0">
+          <RowPicture row={row} size={44} active={active} />
+          {unread && (
+            <span role="img" aria-label={t("unreadCount", { count: unreadCount })} data-unread-badge className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-(--brand-action-fill) px-1.5 text-badge font-semibold tabular-nums text-on-signal ring-2 ring-(--surface)">
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+          )}
+        </span>
         <span className="block min-w-0 flex-1">
-          <span className={cn("block truncate text-body text-ink", unread ? "font-semibold" : "font-normal")}>{title}</span>
+          <span className="flex items-baseline gap-2">
+            <span className={cn("min-w-0 flex-1 truncate text-body text-ink", unread ? "font-semibold" : "font-normal")}>{title}</span>
+            <span className="shrink-0 text-caption tabular-nums text-muted">{time ?? ""}</span>
+          </span>
           <span className={cn("block truncate text-small", unread ? "text-ink" : "text-muted")}>{preview}</span>
         </span>
-        {/* The right column, the same in every row: the time on top, the unread badge under it (its place kept when read). */}
-        <span className="flex shrink-0 flex-col items-end gap-1 self-stretch justify-center">
-          <span className="text-small tabular-nums text-muted">{time ?? ""}</span>
-          <span className="flex h-5 items-center">
-            {unread && (
-              <span role="img" aria-label={t("unreadCount", { count: unreadCount })} data-unread-badge className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-(--brand-action-fill) px-1.5 text-badge font-semibold tabular-nums text-on-signal">
-                {unreadCount > 9 ? "9+" : unreadCount}
-              </span>
-            )}
-          </span>
-        </span>
       </span>
+    </Link>
+  );
+}
+
+/** The rail's colour ring per kind of chat (tokens.css): a House blue, a person violet, Simpulo orange. */
+const RING_OF = (row: ThreadRow) => (row.support ? "var(--ring-simpulo)" : row.thread.type === "house" || row.thread.type === "owner" ? "var(--ring-house)" : "var(--ring-person)");
+
+function ChatRail({ rows, activeId, panelOpen, setPanelOpen, onSearch, onPast, children }: { rows: ThreadRow[]; activeId: string | null; panelOpen: boolean; setPanelOpen: (open: boolean) => void; onSearch: () => void; onPast: () => void; /** The panel's content: the search and the whole list */ children: ReactNode }) {
+  const t = useTranslations("messages.inbox");
+  const base = messagesBase(useMessagesScope());
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const cancel = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = null;
+  };
+  const closeSoon = () => {
+    cancel();
+    closeTimer.current = setTimeout(() => setPanelOpen(false), 200);
+  };
+  useEffect(() => cancel, []);
+  // Esc closes; a click on a chat in the panel closes it too (the route changes).
+  useEffect(() => {
+    if (!panelOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPanelOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [panelOpen, setPanelOpen]);
+  return (
+    <div
+      ref={boxRef}
+      data-chat-rail
+      className="relative z-30 flex w-[88px] shrink-0 flex-col items-center border-r border-line"
+      onMouseEnter={() => {
+        cancel();
+        setPanelOpen(true);
+      }}
+      onMouseLeave={closeSoon}
+      onFocus={() => {
+        cancel();
+        setPanelOpen(true);
+      }}
+      onBlur={(e) => {
+        if (!boxRef.current?.contains(e.relatedTarget as Node)) closeSoon();
+      }}
+    >
+      <button type="button" onClick={onSearch} aria-label={t("searchLabel")} className="mt-4 grid size-11 shrink-0 place-items-center rounded-full bg-(--fill) text-ink transition-colors hover:bg-ink/10">
+        <Search aria-hidden className="size-5" />
+      </button>
+      <ul className="no-scrollbar mt-4 flex min-h-0 w-full flex-1 flex-col items-center gap-3 overflow-y-auto overscroll-contain py-2">
+        {rows.map((row) => (
+          <li key={row.thread.id}>
+            <RailCircle row={row} active={row.thread.id === activeId} href={`${base}/${row.thread.id}`} />
+          </li>
+        ))}
+      </ul>
+      <button type="button" onClick={onPast} aria-label={t("past")} className="mb-[calc(var(--tabbar-safe)+8px)] mt-2 grid size-9 shrink-0 place-items-center rounded-full bg-(--fill) text-muted transition-colors hover:text-ink">
+        <MoreHorizontal aria-hidden className="size-4" />
+      </button>
+      {panelOpen && (
+        <aside aria-label={t("title")} data-chat-sidebar data-rail-panel className="glass-float absolute bottom-3 left-full top-3 ml-2 flex w-[300px] flex-col overflow-hidden rounded-[24px] shadow-(--shadow-float)">
+          {children}
+        </aside>
+      )}
+    </div>
+  );
+}
+
+/** One chat in the rail: its 52px circle with a 2px colour ring 2px off it (the open chat 3px and scaled 1.08), the unread badge top right. */
+function RailCircle({ row, active, href }: { row: ThreadRow; active: boolean; href: string }) {
+  const t = useTranslations("messages.inbox");
+  const { unread, unreadCount } = useRowInfo(row.thread);
+  return (
+    <Link
+      href={href}
+      scroll={false}
+      aria-label={row.title}
+      aria-current={active ? "page" : undefined}
+      data-tap="none"
+      className={cn("relative block rounded-full transition-transform duration-150 motion-reduce:transition-none", active && "scale-[1.08]")}
+      style={{ boxShadow: `0 0 0 2px var(--chat-bg), 0 0 0 ${active ? 5 : 4}px ${RING_OF(row)}` }}
+    >
+      <RowPicture row={row} size={52} />
+      {unread && (
+        <span role="img" aria-label={t("unreadCount", { count: unreadCount })} data-unread-badge className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-(--brand-action-fill) px-1.5 text-badge font-semibold tabular-nums text-on-signal ring-2 ring-(--surface)">
+          {unreadCount > 9 ? "9+" : unreadCount}
+        </span>
+      )}
     </Link>
   );
 }

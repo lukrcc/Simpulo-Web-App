@@ -161,7 +161,7 @@ export function BottomTabBar() {
           admin && "md:hidden",
         )}
       >
-        <ul className="flex h-14 items-stretch px-1 md:h-11 md:items-center md:gap-0.5 md:px-0">
+        <ul className="flex h-14 items-stretch px-1 md:h-(--bar-h) md:items-center md:gap-0.5 md:px-0">
           {owner ? (
             <>
               {ownerTab(OWNER_TABS[0])}

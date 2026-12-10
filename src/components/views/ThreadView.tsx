@@ -29,6 +29,7 @@ import { MEDIA } from "@/config/breakpoints";
 import { addTicketFollowUp } from "@/lib/admin/store";
 import { SUPPORT_THREAD_ID, useSupportThread } from "@/lib/support/conversation";
 import { useVisualViewport } from "@/lib/useVisualViewport";
+import { useTabBarGeometry } from "@/lib/useTabBarGeometry";
 import { MESSENGER } from "@/config/messenger";
 import { ChatInfoPanel } from "@/components/chat/ChatInfoPanel";
 import { setChatInfoOpen, useChatInfoOpen } from "@/lib/messengerLayout";
@@ -85,6 +86,7 @@ function SupportContent({ embedded }: { embedded: boolean }) {
           replyTo={replyTo}
           onCancelReply={() => setReplyTo(null)}
           onSend={(text) => latestTicketId && addTicketFollowUp(latestTicketId, text)}
+          capsule={embedded}
         />
       }
     >
@@ -183,6 +185,7 @@ function ThreadFrame({ embedded, head, tabs, composer, children, color, aside }:
   const stageRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
+  const lastComposerH = useRef(0);
   useLayoutEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
@@ -193,7 +196,11 @@ function ThreadFrame({ embedded, head, tabs, composer, children, color, aside }:
       // The input's glass reaches the window's bottom (its padding holds the tab bar's room): its height is all the messages keep clear of.
       stage.style.setProperty("--chat-bottom", top ? "0px" : `${h}px`);
       // From 744px the soft 16px step over the solid surface: the last message rests 16px above it (CLAUDE.md "Messages – feste Fläche unten").
-      stage.style.setProperty("--chat-edge-step", embedded && !top ? "64px" : "0px");
+      stage.style.setProperty("--chat-edge-step", "0px");
+      // The composer grew (more lines): the room under the messages grows with it – go to the end.
+      const pane = stage.querySelector<HTMLElement>(".scroll-pane");
+      if (embedded && pane && h > lastComposerH.current && lastComposerH.current > 0) requestAnimationFrame(() => pane.scrollTo({ top: pane.scrollHeight }));
+      lastComposerH.current = h;
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -242,20 +249,15 @@ function ThreadFrame({ embedded, head, tabs, composer, children, color, aside }:
       {/* From 744px (CLAUDE.md "Messages – ruhiger Rand"): the messages fade out calmly – at the top under the chat strip (40px) and at the
           foot from 140px above the composer to the window's edge (to the page's tinted colour, ~90 % at the bottom, a blur rising to 12px). */}
       {/* CLAUDE.md "Messages – Glas": no surface or fade under the input any more – head and input are glass, the messages show behind. */}
-      {composer && (
-        // The input line at the bottom: the chat's ground, a fine line above it, 20px under it; centred in at most 920px like the messages.
-        <div
-          ref={composerRef}
-          data-composer-bar
-          className={cn("absolute inset-x-0 z-20", embedded ? "bottom-0 bg-(--chat-bg) pb-(--tabbar-safe) pr-[calc(2*var(--axis-shift,0px))] pt-2" : "bottom-0 bg-(--chat-bg) px-4 pb-[max(12px,var(--safe-bottom))] pt-1")}
-        >
-          {/* CLAUDE.md "Messages – Tab-Leiste in der Chatliste": at the very bottom of the chat area, 16px to the window's edge, nothing under
-              it (the tab bar sits in the chat list); at most 760px, centred like the messages. */}
-          {/* The messages fade out softly (80px) before they run behind the composer and the tab bar. */}
-          {embedded && <span aria-hidden className="pointer-events-none absolute inset-x-0 -top-20 h-20 bg-[linear-gradient(to_bottom,transparent,var(--chat-bg)_90%)]" />}
-          <div className={cn("pointer-events-auto mx-auto w-full max-w-[760px]", embedded && "px-6")}>{composer}</div>
-        </div>
-      )}
+      {composer &&
+        (embedded ? (
+          <ComposerCapsule ref={composerRef}>{composer}</ComposerCapsule>
+        ) : (
+          // Phones: the input line at the bottom on the chat's ground.
+          <div ref={composerRef} data-composer-bar className="absolute inset-x-0 bottom-0 z-20 bg-(--chat-bg) px-4 pb-[max(12px,var(--safe-bottom))] pt-1">
+            <div className="mx-auto max-w-[760px]">{composer}</div>
+          </div>
+        ))}
     </div>
   );
   // From 744px: the right column on the page's ground, the same as the list's (one background, a fine vertical line between them).
@@ -387,7 +389,7 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
           {requestBar}
         </>
       }
-      composer={lockedLine !== null ? (lockedLine ? <p data-request-locked className="glass-float mx-auto w-fit rounded-full px-5 py-3 text-center text-body text-muted">{lockedLine}</p> : undefined) : <Composer threadId={thread.id} placeholder={thread.type === "house" || thread.type === "owner" ? t("composerCrew") : t("composerDirect", { name: otherName ?? "" })} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} />}
+      composer={lockedLine !== null ? (lockedLine ? <p data-request-locked className={cn("mx-auto w-fit rounded-full px-5 py-3 text-center text-body text-muted", !embedded && "glass-float")}>{lockedLine}</p> : undefined) : <Composer threadId={thread.id} placeholder={thread.type === "house" || thread.type === "owner" ? t("composerCrew") : t("composerDirect", { name: otherName ?? "" })} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} capsule={embedded} />}
     >
       <MessageList
         thread={thread}
@@ -408,5 +410,39 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
       />
     </ThreadFrame>
     </OwnChatColorContext.Provider>
+  );
+}
+
+/**
+ * The composer from 744px (CLAUDE.md "Messages – Eingabe-Kapsel wie Tab-Bar"): ONE capsule exactly as wide, high, round and glassy as the tab
+ * bar, 12px above it on the same axis (the window's middle) – measured from the tab bar (useTabBarGeometry). It grows upwards; the room under
+ * it is the chat's ground, the messages fade out softly (80px) above it. Its wrapper's height is what the messages keep clear of.
+ */
+function ComposerCapsule({ ref, children }: { ref: React.Ref<HTMLDivElement>; children: ReactNode }) {
+  const geo = useTabBarGeometry();
+  const capRef = useRef<HTMLDivElement>(null);
+  const [capH, setCapH] = useState(44);
+  useLayoutEffect(() => {
+    const el = capRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setCapH(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const bottom = (geo?.bottom ?? 4) + 12;
+  // No fade and no ground under it any more (CLAUDE.md "Messages – Chat scrollt hinter die Kapseln"): the messages run on to the window's foot,
+  // blurred behind the composer and the tab bar (both glass). The wrapper is only a measure – its height is what the last message keeps clear
+  // of (tab bar + composer + the gaps). The capsule fully round on one line, 24px corners once it grows.
+  return (
+    <div ref={ref} data-composer-bar aria-hidden={false} className="pointer-events-none absolute inset-x-0 bottom-0 z-20" style={{ height: bottom + capH + 12 }}>
+      <div
+        ref={capRef}
+        data-composer-capsule
+        className="pointer-events-auto fixed z-30"
+        style={{ borderRadius: capH > 48 ? 24 : 22, ...(geo ? { left: geo.left, width: geo.width, bottom } : { left: "50%", width: "min(560px, calc(100% - 32px))", bottom, translate: "-50% 0" }) }}
+      >
+        {children}
+      </div>
+    </div>
   );
 }

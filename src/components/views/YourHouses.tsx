@@ -808,7 +808,7 @@ const TILE_ICON: Record<Exclude<TileKey, "todo">, LucideIcon> = { going: Luggage
 /** Light: white with a fine shadow; dark: the raised grey (--surface). "To do" the one dark tile (.ground-dark – its text light in both modes;
  *  dark mode a step lighter than the others). Every tile sets its own text tokens – no dark words on dark. */
 const TILE = "relative flex min-h-[220px] min-w-0 flex-col overflow-hidden rounded-(--card-radius) p-5 text-ink fit:min-h-0";
-const TILE_PLAIN = "bg-(--surface) shadow-(--shadow-sm)";
+const TILE_PLAIN = "bg-(--surface) shadow-(--shadow-card)";
 const tileSurface = (key: TileKey) => (key === "todo" ? "ground-dark" : TILE_PLAIN);
 const tileStyle = (key: TileKey): CSSProperties | undefined => (key === "todo" ? undefined : ({ "--tile-c": TILE_COLOR[key] } as CSSProperties));
 /** Without the whole window (below fit): a fixed number of rows. */
@@ -849,13 +849,13 @@ function TileHead({ tileKey, title, onOpen }: { tileKey: TileKey; title: string;
     </>
   );
   return (
-    <h2 id={`tile-${tileKey}`} data-tile-head className={cn("-mx-5 -mt-5 mb-3 flex shrink-0 items-center px-5 py-3", tileKey !== "todo" && "bg-[color-mix(in_oklab,var(--tile-c)_8%,var(--surface))]")}>
+    <h2 id={`tile-${tileKey}`} data-tile-head={tileKey === "todo" ? "dark" : ""} className="-mx-5 -mt-5 mb-2 flex h-14 shrink-0 items-center px-5">
       {onOpen ? (
-        <button type="button" onClick={onOpen} className="group/tile inline-flex min-w-0 items-center gap-2 text-body-lg font-semibold text-ink">
+        <button type="button" onClick={onOpen} data-tile-title className="group/tile inline-flex min-w-0 items-center gap-2 text-body-lg font-semibold text-ink">
           {label}
         </button>
       ) : (
-        <span className="inline-flex min-w-0 items-center gap-2 text-body-lg font-semibold text-ink">{label}</span>
+        <span data-tile-title className="inline-flex min-w-0 items-center gap-2 text-body-lg font-semibold text-ink">{label}</span>
       )}
     </h2>
   );
@@ -941,11 +941,17 @@ function Dashboard({ now, meName, running, next, todo, dates, hosting, going, pa
   );
   return (
     <div ref={boxRef} data-dashboard className="relative flex min-h-0 flex-1 flex-col gap-6">
-      <div className={cn(others, "md:grid-cols-[2fr_3fr] fit:min-h-0 fit:flex-[55_1_0]")} style={othersStyle}>
-        <NowTile running={running} next={next} now={now} meName={meName} />
-        <ListTile tileKey="todo" title={titleOf("todo")} total={todo.length} onOpen={openTile} empty={t("todo.empty")} render={(n) => todo.slice(0, n).map((l) => <ComingRow key={l.key} line={l} now={now} bare dense />)} />
+      {/* Four equal columns, 24px apart, in both rows (CLAUDE.md "Manage – Raster symmetrisch"): Now over 1–2, To do over 3–4 – every upright
+          edge lines up with the row below. */}
+      <div className={cn(others, "md:grid-cols-2 fit:min-h-0 fit:flex-[55_1_0] fit:grid-cols-4")} style={othersStyle}>
+        <div className="grid min-h-0 min-w-0 fit:col-span-2">
+          <NowTile running={running} next={next} now={now} meName={meName} />
+        </div>
+        <div className="grid min-h-0 min-w-0 fit:col-span-2">
+          <ListTile tileKey="todo" title={titleOf("todo")} total={todo.length} onOpen={openTile} empty={t("todo.empty")} render={(n) => todo.slice(0, n).map((l) => <ComingRow key={l.key} line={l} now={now} bare dense />)} />
+        </div>
       </div>
-      <div className={cn(others, "md:grid-cols-2 fit:min-h-0 fit:flex-[45_1_0]", withHosting ? "fit:grid-cols-4" : "fit:grid-cols-3")} style={othersStyle}>
+      <div className={cn(others, "md:grid-cols-2 fit:min-h-0 fit:flex-[45_1_0] fit:grid-cols-4")} style={othersStyle}>
         <ListTile
           tileKey="going"
           title={titleOf("going")}
@@ -966,7 +972,10 @@ function Dashboard({ now, meName, running, next, todo, dates, hosting, going, pa
           <ListTile tileKey="hosting" title={titleOf("hosting")} total={hosting.length} onOpen={openTile} forceOpen={pastHosting.length > 0} reserved={1} after={another} render={(n) => hosting.slice(0, n).map((item) => <DashHouseRow key={item.key} item={item} now={now} request={requestOf(item.stay)} />)} />
         )}
         <ListTile tileKey="coming" title={titleOf("coming")} total={dates.length} onOpen={openTile} empty={t("coming.empty")} render={(n) => dates.slice(0, n).map((l) => <ComingRow key={l.key} line={l} now={now} dense />)} />
-        <MoneyTile money={money} title={titleOf("money")} onOpen={openTile} />
+        {/* Without Hosting Money takes columns 3–4 – the middle edge still lines up with row 1's. */}
+        <div className={cn("grid min-h-0 min-w-0", !withHosting && "fit:col-span-2")}>
+          <MoneyTile money={money} title={titleOf("money")} onOpen={openTile} />
+        </div>
       </div>
       {anim && (
         // The grown tile: laid over the whole grid, moved and scaled from its own tile and back (transform only), the tile's tint.
@@ -1129,7 +1138,7 @@ function NowTile({ running, next, now, meName }: { running: Stay[]; next?: Stay;
   const welcome = meName ? <p className="mt-0.5 text-small">{t("now.welcome", { name: meName })}</p> : null;
   if (stays.length === 0)
     return (
-      <section data-tile="now" data-now-state="none" className="relative min-h-[220px] overflow-hidden rounded-(--card-radius) bg-(--surface) shadow-(--shadow-sm)">
+      <section data-tile="now" data-now-state="none" className="relative min-h-[220px] overflow-hidden rounded-(--card-radius) bg-(--surface) shadow-(--shadow-card)">
         {UP_NEXT_EMPTY_IMAGE && <Img src={UP_NEXT_EMPTY_IMAGE} alt="" fill sizes="(min-width: 1100px) 40vw, 100vw" className="object-cover opacity-90" />}
         {/* Light over the photo: the tile's ground fades in from the bottom, so the dark words stay readable. */}
         <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_20%,var(--surface)_78%)]" />

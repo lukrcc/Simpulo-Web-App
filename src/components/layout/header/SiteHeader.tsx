@@ -133,25 +133,27 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
             window (the tab bar's axis); "+ Open a House" hangs 8px to its right without moving it – only on Houses. */}
         <div data-search-group className="relative mx-auto w-fit max-w-[calc(100vw-32px)]">
           {/* The search capsule: its panels open 8px under it, exactly as wide (they position against this box). */}
-          <div data-search-capsule className="material pointer-events-auto relative flex h-12 min-w-0 items-center rounded-full p-1 max-split:w-[calc(100vw-32px)] split:w-[clamp(640px,54vw,820px)]">
+          <div data-search-capsule className="material pointer-events-auto relative flex h-(--bar-h) min-w-0 max-w-[calc(100vw-32px)] items-center rounded-full p-1">
             <HeaderBack className="ml-1" />
             {/* "simpulo": to /houses with nothing set, at its top. No hover effect. */}
             <Link
               href="/houses"
               aria-label={tNav("home")}
               onClick={() => window.scrollTo({ top: 0 })}
-              className="flex h-10 shrink-0 items-center rounded-full px-3 focus-visible:outline-2 focus-visible:outline-(--focus-ring)"
+              className="flex h-9 shrink-0 items-center rounded-full px-3 focus-visible:outline-2 focus-visible:outline-(--focus-ring)"
             >
-              <Wordmark />
+              <Wordmark size="sm" />
             </Link>
+            {/* One fine line after the wordmark – the only divider in the capsule. */}
+            <span aria-hidden className="mr-1 h-5 w-px shrink-0 bg-ink/12" />
             {/* The fields: Houses and Places portal their own here (ExploreTools). */}
-            <div ref={setHeaderSlot} data-explore-slot className="flex min-w-0 flex-1 items-center" />
+            <div ref={setHeaderSlot} data-explore-slot className="flex min-w-0 items-center" />
           </div>
           {/* Below 1100px the tab bar's "+" is the way in – the capsule from 1100px. */}
           {/* Right of the capsule, 8px apart: on Houses the ♡ "Saved" filter (CLAUDE.md "Inhalte umziehen"), then "+ Open a House". */}
           <div className="pointer-events-none absolute left-full top-0 ml-2 flex items-center gap-2">
             <div data-saved-capsule className="pointer-events-auto">
-              <Suspense fallback={<span aria-hidden className="block size-12" />}>
+              <Suspense fallback={<span aria-hidden className="block size-(--bar-h)" />}>
                 <SavedToggle />
               </Suspense>
             </div>

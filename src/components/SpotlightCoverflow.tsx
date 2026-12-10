@@ -82,7 +82,7 @@ export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero }: {
 
   // Size: three whole cards in the middle and a third of one on each side – width (W − 4 gaps) × 3/11, 4:5 –, smaller only where the window
   // is too low; the first whole card starts at the row's gutter. The stage's free height is split into three equal gaps (header → text,
-  // text → cards, cards → the stage's end).
+  // text → cards, cards → the tab bar) – only the first two are drawn; the next section follows 64px under the cards.
   const textRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const text = textRef.current;
@@ -97,7 +97,10 @@ export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero }: {
       if (!bar && tries++ < 30) retry = window.setTimeout(fit, 100);
       const barTop = bar?.getBoundingClientRect().top ?? window.innerHeight;
       const reserve = Math.max(0, Math.round(window.innerHeight - barTop));
-      const room = stage.clientHeight - text.offsetHeight - reserve;
+      // The first screen under the header (the stage itself is only as tall as its content – CLAUDE.md "Leerraum auf Houses": no empty
+      // stage below the cards, the next section follows 64px under them).
+      const top = stage.getBoundingClientRect().top + window.scrollY;
+      const room = window.innerHeight - top - text.offsetHeight - reserve;
       let w = (((width - 4 * GAP) * 3) / 11) * CARD_SCALE;
       let h = (w * 5) / 4;
       if (h > room - 3 * MIN_GAP) {
@@ -117,8 +120,11 @@ export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero }: {
     const observer = new ResizeObserver(fit);
     observer.observe(stage);
     observer.observe(text);
+    // The stage no longer follows the window's height itself: a taller or lower window refits.
+    window.addEventListener("resize", fit);
     return () => {
       observer.disconnect();
+      window.removeEventListener("resize", fit);
       window.clearTimeout(retry);
     };
   }, []);
@@ -126,8 +132,8 @@ export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero }: {
   if (houses.length === 0) return null;
 
   return (
-    // Exactly the window under the header; the three gaps from --spot-gap.
-    <StageBand from="lg" className="hidden h-[calc(100dvh-var(--header-total))] flex-col pt-(--spot-gap,40px) md:flex [&>.stage-gradient]:hidden">
+    // As tall as its content (text and cards); the gaps from --spot-gap. Explore's sections follow 64px under it.
+    <StageBand from="lg" className="hidden flex-col pt-(--spot-gap,40px) md:flex [&>.stage-gradient]:hidden">
       <div ref={textRef} data-spot-text className="relative z-2 shrink-0">
         {(themeVibes.length > 0 || launchHero) && (
           <Container>

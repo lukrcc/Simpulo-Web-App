@@ -312,7 +312,7 @@ function useOutside(open: boolean, onClose: () => void, ...refs: React.RefObject
 
 /** Every panel under the capsule (Where, When, Theme, Size, Filters): as wide as the capsule, flush left with it, 8px below, radius 24, a
  *  shadow – no blur of the page. */
-const PANEL = "material-panel absolute inset-x-0 top-[calc(100%+8px)] z-50 max-h-[min(70vh,640px)] overflow-y-auto rounded-(--card-radius) p-5 text-left";
+const PANEL = "material-panel absolute left-1/2 w-[max(100%,min(520px,calc(100vw-32px)))] -translate-x-1/2 top-[calc(100%+8px)] z-50 max-h-[min(70vh,640px)] overflow-y-auto rounded-(--card-radius) p-5 text-left";
 
 interface ToolsProps {
   view: SearchView;
@@ -352,20 +352,20 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
     // The fields inside the header's search capsule (CLAUDE.md "Header als schwebende Kapseln": the capsule – glass, 52px, the wordmark –
     // is SiteHeader's): three fields with icon + words, fine lines between, ⚙ round at the right end. Not positioned itself – the panels take
     // the capsule's width.
-    <div ref={rootRef} role="search" className="flex h-10 min-w-0 flex-1 items-center gap-1">
+    <div ref={rootRef} role="search" className="flex h-9 min-w-0 items-center gap-1">
       {fields.map((f) => (
         <Fragment key={f.key}>
-          <span className={cn("relative flex h-10 min-w-0 flex-1 basis-0 items-center rounded-full transition-[background-color,box-shadow] duration-150", open === f.key ? "bg-(--search-field-open) shadow-(--search-field-open-shadow)" : "hover:bg-(--search-field-hover)")}>
+          <span className={cn("relative flex h-9 min-w-0 shrink items-center rounded-full transition-[background-color,box-shadow] duration-150", open === f.key ? "bg-(--search-field-open) shadow-(--search-field-open-shadow)" : "hover:bg-(--search-field-hover)")}>
             <button
               type="button"
               aria-expanded={open === f.key}
               aria-haspopup="dialog"
               onClick={() => (setOpen(open === f.key ? null : f.key), setQuery(""), setDetailOpen(false))}
-              className={cn("flex h-full min-w-0 flex-1 items-center gap-2 rounded-full px-3.5 text-left text-nav", f.value ? "font-semibold text-ink" : open === f.key ? "text-ink" : "text-muted")}
+              className={cn("flex h-full min-w-0 items-center justify-center gap-2 rounded-full px-4 text-body", f.value ? "font-semibold text-ink" : open === f.key ? "text-ink" : "text-muted")}
             >
               {(() => {
                 const Icon = FIELD_ICON[f.key];
-                return <Icon aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />;
+                return <Icon aria-hidden className="size-4 shrink-0 text-muted" strokeWidth={1.75} />;
               })()}
               <span className="truncate">{f.value ?? f.placeholder}</span>
             </button>
@@ -382,7 +382,7 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
         aria-label={n ? t("filtersCount", { count: n }) : t("filters")}
         aria-expanded={detailOpen}
         onClick={() => (setDetailOpen(!detailOpen), setOpen(null))}
-        className={cn("relative flex size-10 shrink-0 items-center justify-center rounded-full bg-(--search-chip) text-ink transition-colors hover:bg-(--search-chip-hover)", detailOpen && "bg-(--search-chip-hover)")}
+        className={cn("relative flex size-9 shrink-0 items-center justify-center rounded-full bg-(--search-chip) text-ink transition-colors hover:bg-(--search-chip-hover)", detailOpen && "bg-(--search-chip-hover)")}
       >
         <SlidersHorizontal aria-hidden className="size-4.5" strokeWidth={2} />
         {n > 0 && <CountBadge n={n} />}

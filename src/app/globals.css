@@ -709,7 +709,9 @@ html.sim-standalone {
    page keeps 44 + 12 + 16px free on top so the first row isn't covered when it loads. The admin keeps its bar (the block for data-admin above). */
 @media (min-width: 744px) {
   :root {
-    --header-float-h: calc(48px + 12px + 16px);
+    /* The tab bar's height – the header capsules take the same value (CLAUDE.md "Such-Kapsel kompakt und dezent"). */
+    --bar-h: 44px;
+    --header-float-h: calc(var(--bar-h) + 12px + 16px);
     --header-h: var(--header-float-h);
     --header-total: calc(var(--header-float-h) + var(--band-h));
     --band-h: calc(var(--demo-band-h) + var(--safe-top));
@@ -2965,7 +2967,7 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
    the chat's ground. White words hold on each (light ≥ 5.5 : 1, dark ≥ 5.2 : 1). Not the others' bubbles, the unread dot or the bars.
    Switching chats blends in 200ms. */
 :root {
-  --chat-color-graphite: #48423e;
+  --chat-color-graphite: var(--surface-dark);
   --chat-color-ocean: #2f5d7c;
   --chat-color-sage: #3e6b51;
   --chat-color-sunset: #b4441f;
@@ -3215,7 +3217,7 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
    (Settings · Requests · Manage) and the House's booking bar wear dark glass in both modes – tokens --bottom-bar-* (tokens.css); the switch
    html[data-bottom-bar] (config/theme.ts bottomBarStyle, Dev-Menü "Bottom bar"; "auto" = the earlier look). Phones keep their graphite bar. */
 @media (min-width: 46.5rem) {
-  html:not([data-bottom-bar="auto"]) :is([data-tab-bar], [data-page-actions], [data-house-action-bar]) {
+  html:not([data-bottom-bar="auto"]) :is([data-tab-bar], [data-page-actions], [data-house-action-bar], [data-composer-capsule]) {
     --bar-text: var(--bottom-bar-text);
     --bar-muted: var(--bottom-bar-muted);
     --text: var(--bottom-bar-text);
@@ -3266,7 +3268,7 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
    full strength; hover a soft ground, 150ms. */
 @media (min-width: 46.5rem) {
   /* The one material (CLAUDE.md "Header final" D): the same as the search capsule, "Open a House" and the panels. */
-  html[data-bottom-bar="auto"] :is([data-tab-bar], [data-page-actions]) {
+  html[data-bottom-bar="auto"] :is([data-tab-bar], [data-page-actions], [data-composer-capsule]) {
     background: var(--material-bg) !important;
     -webkit-backdrop-filter: var(--material-filter) !important;
     backdrop-filter: var(--material-filter) !important;
@@ -3332,6 +3334,20 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 .material-panel {
   box-shadow: var(--material-panel-shadow);
 }
+/* The header's capsules (CLAUDE.md "Such-Kapsel kompakt und dezent"): the same material, lighter and with a softer drop. */
+[data-floating-header] .material {
+  background-color: var(--search-capsule-bg);
+  box-shadow: var(--search-capsule-shadow);
+}
+/* The ♡ "Saved Houses" (CLAUDE.md "Saved-Herz als runder Button"): hover a touch lighter like the other capsules; active (?saved=1) the dark
+   surface, the heart white and filled. */
+[data-floating-header] [data-saved-toggle]:hover {
+  background-color: color-mix(in srgb, var(--search-capsule-bg) 70%, var(--plate));
+}
+[data-floating-header] [data-saved-toggle][aria-pressed="true"],
+[data-floating-header] [data-saved-toggle][aria-pressed="true"]:hover {
+  background-color: var(--surface-dark);
+}
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .material,
   .material-panel {
@@ -3360,4 +3376,28 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 [data-tile-grown="todo"] [data-grown-list] > li {
   border-radius: 14px;
   background-color: color-mix(in oklab, var(--text) 6%, transparent);
+}
+
+/* Manage's tile heads (CLAUDE.md "Manage – Farbköpfe kräftiger"): all 56px high; the tint fades softly into the white below – no hard edge.
+   Light: ~14 % of the tile's colour on white (Going #DCE8FD, Hosting #D5F3EF, Coming up #E9E2FD, Money #D6F0E2), the title in a dark shade
+   of it. Dark: unchanged – 8 % on the raised grey, the title in the text colour. */
+[data-tile-head=""] {
+  --head-tint: color-mix(in oklab, var(--tile-c) 14%, var(--surface));
+  background: linear-gradient(to bottom, var(--head-tint) 0%, var(--head-tint) 62%, transparent 100%);
+}
+[data-tile-head=""] [data-tile-title] {
+  color: color-mix(in oklab, var(--tile-c) 45%, #000000);
+}
+:root[data-theme="dark"] [data-tile-head=""] {
+  background: color-mix(in oklab, var(--tile-c) 8%, var(--surface));
+}
+:root[data-theme="dark"] [data-tile-head=""] [data-tile-title] {
+  color: var(--text);
+}
+
+/* "Your people are going" as a rounded dark band on the page gutter (CLAUDE.md "Light Mode – dunkle Inseln"): its row stays inside the band –
+   the first card on the band's inner edge, no bleed to the window. */
+[data-row-dark] .shelf-frame {
+  margin-inline: 0;
+  --row-gutter: 0px;
 }

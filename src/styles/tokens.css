@@ -20,6 +20,10 @@
   --tile-hosting: #14b8a6;
   --tile-coming: #8b5cf6;
   --tile-money: #22a06b;
+  /* Messages' rail (CLAUDE.md "Chatliste als Kreis-Leiste"): the colour ring per kind of chat. */
+  --ring-house: #3b82f6;
+  --ring-person: #8b5cf6;
+  --ring-simpulo: #e8743b;
 }
 :root {
   /* The home page's large line "Where to next, {Name}?" (CLAUDE.md "Hauptzeile ruhiger"): a warm dark grey instead of near-black. Not called
@@ -61,7 +65,7 @@
      light grey (ink words). */
   --chat-bg: var(--surface-page);
   --chat-input: #fbf8f4;
-  --bubble-own: #48423e;
+  --bubble-own: var(--surface-dark);
   /* The others' bubble: white, opaque, a fine line black 4 % – the most contrast on the warm beige chat. */
   --bubble-other: #ffffff;
   --bubble-other-line: rgba(0, 0, 0, 0.04);
@@ -100,7 +104,8 @@
    data-page-tone on <html>). Every product page, the stages beside the photos, Messages, the header's glass and its panels take it; raised
    surfaces (menus, popovers, dropdowns) are pure white with a soft shadow. Dark mode sets its own --bg and never reads this. */
 :root {
-  --surface-page: #f5f5f7;
+  /* CLAUDE.md "Light Mode – mehr Kontrast": the page a step darker (#EFEFF2), so the white cards stand out. */
+  --surface-page: #efeff2;
 }
 :root[data-page-tone="b"] {
   --surface-page: #f7f6f3;
@@ -165,11 +170,11 @@
      and --text-faint are the same three under their old names. */
   --text-primary: #1d1d1f;
   --text-secondary: #6e6e73;
-  --text-tertiary: #86868b;
+  --text-tertiary: #8e8e93;
   --text: var(--text-primary);
   --text-muted: var(--text-secondary);
   --text-faint: var(--text-tertiary);
-  --line: rgba(34, 30, 27, 0.08);
+  --line: rgba(0, 0, 0, 0.1);
   --input-border: rgba(34, 30, 27, 0.1);
   --text-inverse: #f4eee7;
   --danger: #c4321f;
@@ -188,17 +193,21 @@
   --sel-edge: 100%;
   --select-bg: #fdfcfa;
   --select-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.06);
-  --chip-bg: rgba(255, 255, 255, 0.55);
+  --chip-bg: #e6e6ea;
   /* An active filter on the page (Explore's results head and its bar, CLAUDE.md "Ergebnis-Kopf ruhig"): a neutral capsule – black 5 % on
      light ground (white 8 % on dark, below), the words dark, a small grey ×. No black, no orange edge. */
-  --filter-chip-bg: rgb(0 0 0 / 0.05);
-  --filter-chip-bg-hover: rgb(0 0 0 / 0.08);
+  --filter-chip-bg: #e6e6ea;
+  --filter-chip-bg-hover: #dcdce1;
   /* The header's search capsule and its panels (CLAUDE.md "Such-Kapsel und Panels"): chips grey 6 %, hover a step darker; the active field. */
-  --search-chip: rgb(0 0 0 / 0.06);
-  --search-chip-hover: rgb(0 0 0 / 0.1);
+  --search-chip: #e6e6ea;
+  --search-chip-hover: #dcdce1;
   --search-field-on: rgb(0 0 0 / 0.05);
   /* Words on a dark fill (CLAUDE.md "Schrift auf dunklen Flächen"): always light – a chosen chip, the primary button. */
   --on-dark: #ffffff;
+  --on-dark-muted: rgba(255, 255, 255, 0.65);
+  /* The one warm dark surface of the light mode (CLAUDE.md "Light Mode – dunkle Inseln"): the profile's head, To do, the House's info block,
+     the chat's dark cards, your own messages, the primary button. White words on it 17 : 1, white 65 % 6.8 : 1. */
+  --surface-dark: #1d1b1a;
   /* A chosen chip in the search's panels: dark with white words (dark mode: light with dark words). */
   --chip-on-bg: #1d1d1f;
   --chip-on-text: var(--on-dark);
@@ -209,7 +218,7 @@
   /* Explore's rows (.row-strip): near black → Simpulo's orange only faintly over black. */
   --row-strip-from: #141414;
   --row-strip-to: #2a1e18;
-  --chip-bg-hover: rgba(255, 255, 255, 0.8);
+  --chip-bg-hover: #dcdce1;
   --filters-capsule: rgba(255, 255, 255, 0.6);
   --panel-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), 0 8px 24px rgba(0, 0, 0, 0.06);
   /* Raised surfaces (popovers, menus, sheets, toasts): pure white, a soft shadow. */
@@ -290,6 +299,9 @@
   --material-panel-drop: 0 24px 60px rgb(0 0 0 / 0.16);
   --material-shadow: inset 0 1px 0 var(--material-highlight), 0 0 0 1px var(--material-edge), var(--material-drop);
   --material-panel-shadow: inset 0 1px 0 var(--material-highlight), 0 0 0 1px var(--material-edge), var(--material-panel-drop);
+  /* The header's capsules – search, ♡, "Open a House" (CLAUDE.md "Such-Kapsel kompakt und dezent"): a lighter glass, a softer drop. */
+  --search-capsule-bg: rgb(255 255 255 / 0.72);
+  --search-capsule-shadow: inset 0 1px 0 var(--material-highlight), 0 0 0 1px var(--material-edge), 0 4px 16px rgb(0 0 0 / 0.06);
   /* A field of the search capsule: hover black 4 %; the field whose panel is open a white capsule with a soft shadow (Apple's segmented). */
   --search-field-hover: rgb(0 0 0 / 0.04);
   /* A House card under the pointer: a slightly stronger shadow on its picture (CLAUDE.md "Places-Karten neu" C). */
@@ -435,6 +447,8 @@ html:not([data-bottom-bar="auto"]) [data-house-action-bar],
   --material-edge: rgb(255 255 255 / 0.08);
   --material-drop: 0 8px 24px rgb(0 0 0 / 0.3);
   --material-panel-drop: 0 24px 60px rgb(0 0 0 / 0.45);
+  --search-capsule-bg: var(--material-bg);
+  --search-capsule-shadow: var(--material-shadow);
   --search-field-hover: rgb(255 255 255 / 0.06);
   --card-hover-lift: 0 10px 28px rgb(0 0 0 / 0.5);
   --search-field-open: #3a3a3c;
@@ -597,7 +611,7 @@ html:not([data-bottom-bar="auto"]) [data-house-action-bar],
 /* Graphite stays as it was (CLAUDE.md "Farb-Token neutral"): the primary button and the picked filter keep #221E1B on the light page (cream
    #F4EEE7 on the dark one) – the text became neutral, the action did not. Dark grounds (.ember, the header …) still derive their own above. */
 :root:not([data-theme="dark"]) {
-  --action-bg: #221e1b;
+  --action-bg: var(--surface-dark);
   --pick-bg: #221e1b;
 }
 :root[data-theme="dark"] {
@@ -1024,7 +1038,7 @@ html:not([data-bottom-bar="auto"]) [data-house-action-bar],
   --chat-bg: var(--surface-page);
   --bubble-other: #ffffff;
   --bubble-other-line: rgba(0, 0, 0, 0.04);
-  --bubble-own: #48423e;
+  --bubble-own: var(--surface-dark);
   --bubble-own-text: #ffffff;
   --chat-input: #e9e9eb;
   --text: #1d1d1f;
@@ -1314,12 +1328,17 @@ html:not([data-bottom-bar="auto"]) [data-house-action-bar],
   --action-card-bg: #1e1a17;
   border-radius: 24px;
 }
+/* Light mode: the chat's dark cards (the rent card …) on the one warm dark surface, flat. */
+:root:not([data-theme="dark"]) .chat-dark-card {
+  --action-card-bg: var(--surface-dark);
+  background: var(--surface-dark);
+}
 
 /* A flat graphite dark ground (CLAUDE.md "Profile: dunkler Kopf als Kapsel"): the dark grounds' tokens, one colour – no picture, no
    gradient; in dark mode a step lighter than the page, like the dark bands there. */
 /* The shorthand also drops a band's picture: <DarkBand className="ground-dark"> is flat graphite (Your houses' Overview). */
 .ground-dark {
-  --ground-dark-bg: var(--stage-bg);
+  --ground-dark-bg: var(--surface-dark, var(--stage-bg));
   background: var(--ground-dark-bg);
 }
 :root[data-theme="dark"] .ground-dark {

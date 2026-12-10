@@ -95,13 +95,13 @@ export function Button({ variant = "primary", size = "md", icon = false, classNa
  */
 export const headerActionStyles = cn(
   // "+ Open a House" in the header (CLAUDE.md "Open a House-Kapsel wie die Such-Kapsel"): its own capsule in the search capsule's style – the
-  // tab bar's glass (.glass-float) and shadow, the search capsule's height (48px), fully round. Inside: an orange circle (28px) with a white plus,
+  // tab bar's glass (.glass-float) and shadow, the search capsule's height (the tab bar's, --bar-h 44px), fully round. Inside: an orange circle (36px) with a white plus,
   // then the words in the text colour, bold like "simpulo" – set explicitly (!) so no global link or header colour wins. Hover scale 0.98 and
   // the ground a touch greyer. Dark: the same dark glass, the words light, the circle stays orange.
-  "material group/open inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-2.5 whitespace-nowrap rounded-full p-1 pr-5 text-nav font-bold text-(--text)! no-underline [text-shadow:none] transition-[scale,background-color] duration-150 ease-out hover:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) motion-reduce:transition-none motion-reduce:hover:scale-100",
+  "material group/open inline-flex h-(--bar-h) shrink-0 cursor-pointer items-center justify-center gap-2.5 whitespace-nowrap rounded-full p-1 pr-5 text-nav font-bold text-(--text)! no-underline [text-shadow:none] transition-[scale,background-color] duration-150 ease-out hover:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) motion-reduce:transition-none motion-reduce:hover:scale-100",
 );
 /** "+ Open a House here" and the like outside the header: the same light capsule with the orange circle, a little smaller (36px). */
 export const openHouseCapsule =
   "inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-(--glass-float-solid) py-1 pl-1 pr-3.5 text-nav font-semibold text-(--text)! no-underline [text-shadow:none] shadow-(--shadow-xs) transition-[scale,background-color] duration-150 ease-out hover:scale-[0.98] hover:bg-[color-mix(in_oklab,var(--glass-float-solid)_93%,var(--text))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) motion-reduce:hover:scale-100";
 /** The orange circle with the white plus at the start of "Open a House". */
-export const headerActionPlus = "flex size-10 shrink-0 items-center justify-center rounded-full bg-(--brand-action) text-on-signal [&_svg]:size-4";
+export const headerActionPlus = "flex size-9 shrink-0 items-center justify-center rounded-full bg-(--brand-action) text-on-signal [&_svg]:size-4";

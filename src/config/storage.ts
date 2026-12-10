@@ -28,7 +28,6 @@ export const STORAGE: readonly StorageEntry[] = [
   { name: "simpulo:currency", kind: "localStorage", purpose: "Selbst gewählte Währung", necessary: true, scope: "product" },
   { name: "simpulo:currency-hint", kind: "localStorage", purpose: "Hinweis „Prices in …“ schon gezeigt", necessary: true, scope: "product" },
   { name: "simpulo:owner-hint-seen", kind: "localStorage", purpose: "Hinweis „Your places live here now“ schon gesehen (nie wieder zeigen)", necessary: true, scope: "product" },
-  { name: "simpulo:messages:list-width", kind: "localStorage", purpose: "Messages: Breite der Chatliste (eingeklappt = 0)", necessary: true, scope: "product" },
   { name: "simpulo:house-photo-hint", kind: "localStorage", purpose: "House-Seite: Hinweis „weitere Fotos“ (Bild gleitet kurz) schon gezeigt", necessary: true, scope: "product" },
   { name: "simpulo:install-prompt:v2", kind: "localStorage", purpose: "App-Hinweis: zuletzt gezeigt und „Don't show again“", necessary: true, scope: "product" },
   { name: "simpulo:push-asked", kind: "localStorage", purpose: "Wann nach Benachrichtigungen gefragt wurde (höchstens zweimal)", necessary: true, scope: "product" },

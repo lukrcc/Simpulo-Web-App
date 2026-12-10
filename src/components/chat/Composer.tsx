@@ -18,6 +18,8 @@ import { MEDIA } from "@/config/breakpoints";
 
 /** Up to five lines (16px type, 22px lines) and the field's inner padding – four on phones (< 744px), the keyboard takes the rest. */
 const MAX_HEIGHT = 5 * 22 + 16;
+/** The capsule (CLAUDE.md "Messages – Eingabe-Kapsel wächst"): up to 6 lines, then the text scrolls inside. */
+const MAX_HEIGHT_CAPSULE = 6 * 22 + 12;
 const MAX_HEIGHT_PHONE = 4 * 22 + 16;
 
 interface PendingFile {
@@ -39,13 +41,15 @@ interface ComposerProps {
   onCancelReply: () => void;
   /** Instead of the store's sendMessage (Simpulo Support: a follow-up to the ticket); text only */
   onSend?: (text: string) => void;
+  /** From 744px (CLAUDE.md "Messages – Eingabe-Kapsel wie Tab-Bar"): one capsule – "+" and send as 36px circles inside it */
+  capsule?: boolean;
 }
 
 /**
  * Paperclip (photos, PDFs), emoji, auto-growing textarea, send. Enter sends, Shift+Enter adds a line.
  * A link in the text previews above the textarea before sending; "×" removes the preview (the link goes as text).
  */
-export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend }: ComposerProps) {
+export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend, capsule = false }: ComposerProps) {
   const t = useTranslations("messages.thread");
   const locale = useFormatLocale();
   const store = useStore();
@@ -71,8 +75,8 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, window.matchMedia(MEDIA.phone).matches ? MAX_HEIGHT_PHONE : MAX_HEIGHT)}px`;
-  }, [text]);
+    el.style.height = `${Math.min(el.scrollHeight, capsule ? MAX_HEIGHT_CAPSULE : window.matchMedia(MEDIA.phone).matches ? MAX_HEIGHT_PHONE : MAX_HEIGHT)}px`;
+  }, [text, capsule]);
 
   useEffect(() => {
     if (replyTo) textareaRef.current?.focus();
@@ -231,6 +235,46 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
         </ul>
       )}
 
+      {capsule ? (
+        // ONE capsule (CLAUDE.md "Messages – Eingabe-Kapsel wie Tab-Bar"): "+" left and send right as 36px circles inside it, the field between;
+        // it grows upwards up to 5 lines (the tab bar under it stays as it is).
+        <div className="flex min-h-11 items-end gap-1.5 p-1">
+          <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple hidden onChange={onFiles} />
+          <PlusMenu small onFiles={direct ? undefined : () => fileRef.current?.click()} onEmoji={insertEmoji} cards={cardKinds} onCard={setCardForm} />
+          {cardForm && <ChatCardSheet kind={cardForm} threadId={threadId} open onClose={() => setCardForm(null)} />}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              send();
+            }}
+            className="flex min-w-0 flex-1 items-end"
+          >
+            <textarea
+              ref={textareaRef}
+              rows={1}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={onKeyDown}
+              placeholder={placeholder}
+              aria-label={t("messageLabel")}
+              className="min-h-9 min-w-0 flex-1 resize-none bg-transparent px-1 py-1.5 text-input text-ink outline-none placeholder:text-ink/50"
+            />
+          </form>
+          <button
+            type="button"
+            onClick={send}
+            disabled={!canSend}
+            aria-label={t("send")}
+            className={cn(
+              "flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,scale] duration-150 active:scale-95 disabled:pointer-events-none",
+              canSend ? "bg-ink text-inverse" : "bg-ink/8 text-ink/35",
+            )}
+          >
+            <ArrowUp className="size-[18px]" strokeWidth={2.25} />
+          </button>
+        </div>
+      ) : (
+        <>
       {/* CLAUDE.md "Messages: Chat-Leiste oben": a round "+" left outside the field (a small menu: photo or file · emoji), the field a white
           capsule (no edge, a fine graphite ring on focus), send a round button right outside it – both circles as high as the field. */}
       <div className="flex items-end gap-(--card-gap)">
@@ -267,12 +311,14 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
           <ArrowUp className="size-5" strokeWidth={2.25} />
         </button>
       </div>
+        </>
+      )}
     </div>
   );
 }
 
 /** The round "+" left of the field: a small menu above it – Photo or file (the file picker) · Emoji (the emoji grid in the same menu). */
-function PlusMenu({ onFiles, onEmoji, cards = [], onCard }: { /** Unset: no photos here (a direct chat) – the hint instead */ onFiles?: () => void; onEmoji: (emoji: string) => void; /** The action cards this chat offers */ cards?: ChatCardKind[]; onCard?: (kind: ChatCardKind) => void }) {
+function PlusMenu({ onFiles, onEmoji, cards = [], onCard, small = false }: { /** Inside the capsule: a light 36px circle with a fine dark edge and a black plus */ small?: boolean; /** Unset: no photos here (a direct chat) – the hint instead */ onFiles?: () => void; onEmoji: (emoji: string) => void; /** The action cards this chat offers */ cards?: ChatCardKind[]; onCard?: (kind: ChatCardKind) => void }) {
   const tCards = useTranslations("messages.thread.cards");
   const t = useTranslations("messages.thread");
   const [open, setOpen] = useState<null | "menu" | "emoji">(null);
@@ -300,7 +346,10 @@ function PlusMenu({ onFiles, onEmoji, cards = [], onCard }: { /** Unset: no phot
         onClick={() => setOpen((o) => (o ? null : "menu"))}
         aria-label={t("addMore")}
         aria-expanded={open !== null}
-        className={cn("composer-btn flex size-12 items-center justify-center rounded-full transition-transform hover:opacity-80 active:scale-95", open && "opacity-80")}
+        className={cn(
+          small ? "flex size-9 items-center justify-center rounded-full border border-ink/20 bg-(--surface) text-ink transition-transform active:scale-95" : "composer-btn flex size-12 items-center justify-center rounded-full transition-transform hover:opacity-80 active:scale-95",
+          open && "opacity-80",
+        )}
       >
         <Plus className={cn("size-5 transition-transform duration-150", open && "rotate-45")} aria-hidden />
       </button>
