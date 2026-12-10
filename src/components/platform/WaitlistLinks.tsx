@@ -33,11 +33,11 @@ function Confirm() {
     requestAnimationFrame(() => setEntry(confirmed));
   }, [token]);
   if (entry === undefined) return <Frame title="" text="" />;
-  if (!entry) return <Frame title={t("unknownTitle")} text={t("unknownText")}><Button href="/explore">{t("explore")}</Button></Frame>;
-  if (entry.unsubscribedAt) return <Frame title={t("unsubscribedTitle")} text={t("unsubscribedText")}><Button href="/explore">{t("explore")}</Button></Frame>;
+  if (!entry) return <Frame title={t("unknownTitle")} text={t("unknownText")}><Button href="/houses">{t("explore")}</Button></Frame>;
+  if (entry.unsubscribedAt) return <Frame title={t("unsubscribedTitle")} text={t("unsubscribedText")}><Button href="/houses">{t("explore")}</Button></Frame>;
   return (
     <Frame title={t("confirmedTitle")} text={t("confirmedText")}>
-      <Button href="/explore">{t("explore")}</Button>
+      <Button href="/houses">{t("explore")}</Button>
       <Button variant="tertiary" href={waitlistUnsubscribeHref(token)}>
         {t("unsubscribe")}
       </Button>
@@ -54,8 +54,8 @@ function Unsubscribe() {
     requestAnimationFrame(() => setEntry(found));
   }, [token]);
   if (entry === undefined) return <Frame title="" text="" />;
-  if (!entry) return <Frame title={t("unknownTitle")} text={t("unknownText")}><Button href="/explore">{t("explore")}</Button></Frame>;
-  if (entry.unsubscribedAt) return <Frame title={t("unsubscribedTitle")} text={t("unsubscribedText")}><Button href="/explore">{t("explore")}</Button></Frame>;
+  if (!entry) return <Frame title={t("unknownTitle")} text={t("unknownText")}><Button href="/houses">{t("explore")}</Button></Frame>;
+  if (entry.unsubscribedAt) return <Frame title={t("unsubscribedTitle")} text={t("unsubscribedText")}><Button href="/houses">{t("explore")}</Button></Frame>;
   return (
     <Frame title={t("unsubscribeTitle")} text={t("unsubscribeText")}>
       <Button
@@ -66,7 +66,7 @@ function Unsubscribe() {
       >
         {t("unsubscribeConfirm")}
       </Button>
-      <Button variant="tertiary" href="/explore">
+      <Button variant="tertiary" href="/houses">
         {t("explore")}
       </Button>
     </Frame>

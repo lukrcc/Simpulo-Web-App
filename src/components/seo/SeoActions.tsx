@@ -62,7 +62,7 @@ export function GuideEnd({ category }: { category?: Vibe }) {
           {t("joinWaitlist")}
         </button>
       ) : (
-        <Link href={category ? `/explore?category=${category}` : "/explore"} className={buttonStyles("primary", "md")}>
+        <Link href={category ? `/houses?category=${category}` : "/houses"} className={buttonStyles("primary", "md")}>
           {t("explore")}
         </Link>
       )}

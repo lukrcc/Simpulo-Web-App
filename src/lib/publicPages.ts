@@ -10,7 +10,6 @@ import { citySlugOf, isPublicStay, MIN_INDEXABLE_HOUSES } from "@/lib/data/stays
 import { isListedStay } from "@/lib/launch";
 import { hostPageInSearch, profileHref } from "@/lib/privacy";
 import type { Stay, User } from "@/lib/types";
-import { VIBES } from "@/lib/utils";
 
 export type PublicPageKind = "static" | "house" | "city" | "collection" | "theme" | "guide" | "answer" | "host";
 export type NoindexReason = "thin" | "unlisted" | "hostChoice" | "canonical";
@@ -28,7 +27,7 @@ export interface PublicPage {
 }
 
 /** Static public pages (indexable). /explore is canonicalised to the home page. */
-export const STATIC_PAGES = ["/", "/help", "/host", "/about", "/guides", "/answers", "/places", "/themes", "/apply", "/safety", "/cancellation", "/contact", "/impressum", "/privacy", "/terms", "/cookies", "/community-guidelines", "/list-your-place", "/owners", "/how-it-works", ...FOOTER_PLACE_PAGES.map((p) => `/${p.slug}`)];
+export const STATIC_PAGES = ["/", "/help", "/host", "/about", "/guides", "/answers", "/places", "/apply", "/safety", "/cancellation", "/contact", "/impressum", "/privacy", "/terms", "/cookies", "/community-guidelines", "/list-your-place", "/owners", "/how-it-works", ...FOOTER_PLACE_PAGES.map((p) => `/${p.slug}`)];
 
 export function publicPagesOf(stays: readonly Stay[], users: readonly User[]): PublicPage[] {
   const pub = stays.filter(isPublicStay);
@@ -45,16 +44,13 @@ export function publicPagesOf(stays: readonly Stay[], users: readonly User[]): P
   const thin = (n: number, min: number) => (n >= min ? { indexable: true } : { indexable: false, reason: "thin" as const });
   return [
     ...STATIC_PAGES.map((path) => ({ path, kind: "static" as const, label: path, indexable: true })),
-    { path: "/explore", kind: "static" as const, label: "/explore", indexable: false, reason: "canonical" as const },
+    { path: "/houses", kind: "static" as const, label: "/houses", indexable: false, reason: "canonical" as const },
     ...pub.map((s) => ({ path: `/house/${s.slug}`, kind: "house" as const, label: s.title, ...(isListedStay(s) ? { indexable: true } : { indexable: false, reason: "unlisted" as const }), lastModified: s.createdAt })),
     ...[...cities].map(([slug, c]) => ({ path: `/co-living/${slug}`, kind: "city" as const, label: c.name, count: c.houses.length, ...thin(c.houses.length, MIN_INDEXABLE_HOUSES), lastModified: newest(c.houses) })),
-    ...COLLECTIONS.map((c) => {
+    // Short Trips is a filter on Explore now (/collections/short-trips redirects), not a page of its own.
+    ...COLLECTIONS.filter((c) => c.slug !== "short-trips").map((c) => {
       const houses = listed.filter((s) => c.filter(s));
       return { path: `/collections/${c.slug}`, kind: "collection" as const, label: c.slug, count: houses.length, ...thin(houses.length, MIN_COLLECTION_SIZE), lastModified: newest(houses) };
-    }),
-    ...VIBES.map((v) => {
-      const houses = listed.filter((s) => s.vibe === v.key);
-      return { path: `/themes/${v.key}`, kind: "theme" as const, label: v.label, count: houses.length, ...thin(houses.length, MIN_INDEXABLE_HOUSES), lastModified: newest(houses) };
     }),
     ...GUIDES.map((g) => ({ path: `/guides/${g.slug}`, kind: "guide" as const, label: g.slug, indexable: true, lastModified: g.published })),
     ...STATIC_ANSWERS.map((a) => ({ path: `/answers/${a.slug}`, kind: "answer" as const, label: a.slug, count: listed.length, ...thin(listed.length, ANSWER_MIN_HOUSES) })),

@@ -33,7 +33,7 @@ export function WaitlistPage() {
       <Container className="flex min-h-[60svh] flex-col items-center justify-center py-16 text-center">
         <h1 className="text-h1 text-ink">{t("closedTitle")}</h1>
         <p className="mt-3 text-body-lg text-muted">{t("closedText")}</p>
-        <Button href="/explore" className="mt-8">
+        <Button href="/houses" className="mt-8">
           {t("closedAction")}
         </Button>
       </Container>

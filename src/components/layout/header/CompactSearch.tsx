@@ -30,11 +30,11 @@ export function CompactSearch({ className }: { className?: string }) {
     if (next.month) params.set("month", next.month);
     setPicked({ place: null, month: null });
     latest.current = { place: null, month: null };
-    router.push(params.size ? `/explore?${params}` : "/explore");
+    router.push(params.size ? `/houses?${params}` : "/houses");
   };
   const count = feed ? panelFilterCount(filters) : 0;
   const openFilters = () => {
-    if (!requestFeedFilters()) router.push("/explore?open=filters");
+    if (!requestFeedFilters()) router.push("/houses?open=filters");
   };
   const button = (
     <button

@@ -17,7 +17,7 @@ export type FooterVariant = "large" | "slim" | "legal" | "none";
 const NONE_EXACT = ["/create", "/welcome", "/preview", "/invite", "/me"];
 /** The footer only on public pages (CLAUDE.md "Footer nur auf öffentlichen Seiten"): your own areas have none – the profile (yours and
  *  others'), Your houses, a House's members' area (/h/…), Messages, Settings, Your people, Saved, decisions about you, Open a House. */
-const NONE_PREFIXES = ["/messages", "/admin", "/profile", "/u", "/your-houses", "/h", "/houses", "/settings", "/people", "/saved", "/notices", "/create", "/welcome", "/checkout", "/owner"];
+const NONE_PREFIXES = ["/messages", "/admin", "/profile", "/u", "/manage", "/h", "/houses", "/settings", "/people", "/saved", "/notices", "/create", "/welcome", "/checkout", "/owner"];
 
 /**
  * The footer of a page (CLAUDE.md "Footer unter Explore + SEO"): the large footer at the end of Explore (signed in too) and of every public
@@ -27,6 +27,8 @@ export function footerOf(pathname: string, search?: URLSearchParams | null, logg
   // Visitors only (CLAUDE.md "Besucher-Explore = eingeloggtes Explore"): signed in, no page has a footer.
   if (loggedIn) return "none";
   if (pathname === "/settings/profile" && search?.get("setup") === "1") return "none";
+  // /houses is the Houses feed (public); /houses/{id} is a House's members' area (none).
+  if (pathname === "/houses") return "large";
   if (NONE_EXACT.includes(pathname) || NONE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return "none";
   return "large";
 }
@@ -67,9 +69,9 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
     id: "explore",
     links: [
       ...FOOTER_PLACE_PAGES.map((p) => ({ key: p.slug, href: `/${p.slug}` })),
-      { key: "remoteWork", href: "/themes/remote-work" },
-      { key: "surf", href: "/themes/surf-water" },
-      { key: "shortTrips", href: "/collections/short-trips" },
+      { key: "remoteWork", href: "/houses?vibe=remote-work" },
+      { key: "surf", href: "/houses?vibe=surf-water" },
+      { key: "shortTrips", href: "/houses?len=week" },
     ],
   },
   {
@@ -102,7 +104,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
 ];
 
 /** The overview pages the computed columns end with ("All places →", "All themes →"). */
-export const FOOTER_ALL = { places: "/places", themes: "/themes" } as const;
+export const FOOTER_ALL = { places: "/places", themes: "/houses" } as const;
 
 /** The legal line (large: under a thin line, with ©; slim: after "Get help"). */
 export const FOOTER_LEGAL: readonly FooterLink[] = [
@@ -113,11 +115,10 @@ export const FOOTER_LEGAL: readonly FooterLink[] = [
 ];
 
 /** Every link a footer may show – the fixed ones, the overviews, and the pages the computed columns can point to (the hubs; a theme page
- *  /themes/{theme}) – for the build check. */
+ *  Explore with a theme set) – for the build check. */
 export function footerHrefs(): string[] {
   return [
     ...LAUNCH_HUBS.map((p) => `/co-living/${p.slug}`),
-    "/themes/fitness",
     FOOTER_ALL.places,
     FOOTER_ALL.themes,
     ...FOOTER_COLUMNS.flatMap((c) => c.links),

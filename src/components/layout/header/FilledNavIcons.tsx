@@ -16,25 +16,6 @@ function Base({ children, ...props }: IconProps) {
   );
 }
 
-function CompassFilled(props: IconProps) {
-  return (
-    <Base {...props}>
-      <path stroke="none" fillRule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M16.24 7.76l-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z" />
-      <circle cx="12" cy="12" r="10" fill="none" />
-    </Base>
-  );
-}
-
-function HouseFilled(props: IconProps) {
-  const house = "M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
-  return (
-    <Base {...props}>
-      <path stroke="none" fillRule="evenodd" d={`${house} M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8z`} />
-      <path fill="none" d={house} />
-    </Base>
-  );
-}
-
 function MessageCircleFilled(props: IconProps) {
   return (
     <Base {...props}>
@@ -63,8 +44,7 @@ function LightbulbFilled(props: IconProps) {
 }
 
 const FILLED: Partial<Record<NavItem["labelKey"], ComponentType<IconProps>>> = {
-  explore: CompassFilled,
-  houses: HouseFilled,
+  // Houses (the house) and Manage (the calendar) keep their line icons, a little bolder when active.
   messages: MessageCircleFilled,
   host: MegaphoneFilled,
   howItWorks: LightbulbFilled,

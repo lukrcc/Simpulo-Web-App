@@ -147,7 +147,7 @@ export function HouseArea({ stay, role }: { stay: Stay; role: "member" | "host";
                 <Link href={isHost ? `/house/${stay.slug}?preview=guest` : `/house/${stay.slug}`} className="panel-cap">
                   {t("viewPage")}
                 </Link>
-                {isHost && <CrewMenu stay={stay} afterLeaveHref="/your-houses" minimal top={<ArcMute compact />} extraItems={[{ label: tMenu("edit"), href: `/your-houses/${stay.id}/edit` }, { label: t("me.helpLine"), onSelect: openHelp }]} buttonClassName={iconButtonStyles("sm")} />}
+                {isHost && <CrewMenu stay={stay} afterLeaveHref="/manage" minimal top={<ArcMute compact />} extraItems={[{ label: tMenu("edit"), href: `/manage/${stay.id}/edit` }, { label: t("me.helpLine"), onSelect: openHelp }]} buttonClassName={iconButtonStyles("sm")} />}
                 {helpAvailable(stay, helpNow) && <HelpSheet stay={stay} open={helpOpen} onClose={() => setHelpOpen(false)} />}
               </div>
             </div>
@@ -212,7 +212,7 @@ function HousePageParts({ stay }: { stay: Stay }) {
       <ul className="divide-y divide-ink/6">
         {parts.map((part) => (
           <li key={part.key}>
-            <Link href={`/your-houses/${stay.id}/edit?detail=${part.detail}`} className="flex min-h-11 items-center gap-3 py-2 text-body text-ink hover:underline">
+            <Link href={`/manage/${stay.id}/edit?detail=${part.detail}`} className="flex min-h-11 items-center gap-3 py-2 text-body text-ink hover:underline">
               <span aria-hidden className={cn("flex size-5 shrink-0 items-center justify-center rounded-full", part.done ? "bg-ink text-inverse" : "border-2 border-ink/20")}>
                 {part.done && <Check className="size-3" strokeWidth={3} />}
               </span>

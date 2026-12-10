@@ -20,7 +20,7 @@ export function SearchMailBridge() {
       if (!s.email || s.userId || !s.notifiedAt || s.notifiedAt < since.current || done.current.has(s.id)) continue;
       done.current.add(s.id);
       const place = s.place?.name.split(",")[0].trim() ?? "";
-      notifyByEmail(s.email, "placeOpened", { house: place, url: s.place ? `/explore?place=${s.place.id}` : "/explore" });
+      notifyByEmail(s.email, "placeOpened", { house: place, url: s.place ? `/houses?place=${s.place.id}` : "/houses" });
     }
   }, [savedSearches]);
   return null;

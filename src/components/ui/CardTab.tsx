@@ -5,7 +5,7 @@ import Link from "next/link";
 import { MapPin } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { VerifiedBadge } from "./VerifiedBadge";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { User } from "@/lib/types";
 import { cn, firstName } from "@/lib/utils";
 import { PersonPhoto } from "./PersonPhoto";
@@ -30,6 +30,8 @@ interface CardTabProps {
   anonymous?: boolean;
   /** A Simpulo Place's card (CLAUDE.md "Places für Nutzer"): a location pin and the area instead of the host – no person, no link */
   location?: string;
+  /** Own content instead of host or location (a Place's card: its empty spots and "Room for n") */
+  content?: ReactNode;
 }
 
 // Inverted corners: page colour everywhere except a 20px quarter circle at the bottom-right, which lets the
@@ -46,11 +48,13 @@ export const cornerBelow =
  * before hydration) it still paints the page colour plus two inverted corners – right of it along the top edge, below
  * it along the left edge – over a rounded-tl-none card; globals.css drops them once the card is `data-notch="ready"`.
  */
-export function CardTab({ host, bg = "var(--bg)", label, suffix, className, contentClassName, linked: linkedProp = false, style, anonymous = false, location }: CardTabProps) {
+export function CardTab({ host, bg = "var(--bg)", label, suffix, className, contentClassName, linked: linkedProp = false, style, anonymous = false, location, content: own }: CardTabProps) {
   const linked = linkedProp && !anonymous && !location;
   const t = useTranslations("common.ui.cardTab");
   // A long name truncates – the tab stays clear of the card's buttons.
-  const content = location ? (
+  const content = own ? (
+    <span className={cn("flex min-w-0 items-center gap-2", contentClassName)}>{own}</span>
+  ) : location ? (
     <span className={cn("flex min-w-0 items-center gap-1.5", contentClassName)}>
       <MapPin aria-hidden className="size-4 shrink-0 text-ink" strokeWidth={2} />
       <span className="min-w-0 truncate whitespace-nowrap text-nav text-ink">{location}</span>

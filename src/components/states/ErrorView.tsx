@@ -19,7 +19,7 @@ export interface ErrorViewTexts {
   offlineDescription?: string;
 }
 
-export function ErrorView({ texts, retry, helpHref, homeHref = "/explore", h1 = true }: { texts: ErrorViewTexts; retry?: () => void; /** Without the app's help sheet (global-error): a link */ helpHref?: string; /** Where "Explore" leads (the admin: its overview) */ homeHref?: string; h1?: boolean }) {
+export function ErrorView({ texts, retry, helpHref, homeHref = "/houses", h1 = true }: { texts: ErrorViewTexts; retry?: () => void; /** Without the app's help sheet (global-error): a link */ helpHref?: string; /** Where "Explore" leads (the admin: its overview) */ homeHref?: string; h1?: boolean }) {
   const online = useOnline();
   const offline = !online && Boolean(texts.offlineTitle);
   const Title = h1 ? "h1" : "h2";

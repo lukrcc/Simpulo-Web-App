@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Your houses", robots: PRIVATE_ROBOTS
 
 /** Your houses › "See all": one row (Hosting, Going, Waiting, Lived in, For your next trip) as a grid. The segment is read inside a
  *  Suspense boundary, like /your-houses/[id]; any other group is a 404. */
-export default function YourHousesGroupPage({ params }: PageProps<"/your-houses/all/[group]">) {
+export default function YourHousesGroupPage({ params }: PageProps<"/manage/all/[group]">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <GroupView params={params} />

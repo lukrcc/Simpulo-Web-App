@@ -181,6 +181,18 @@
      light ground (white 8 % on dark, below), the words dark, a small grey ×. No black, no orange edge. */
   --filter-chip-bg: rgb(0 0 0 / 0.05);
   --filter-chip-bg-hover: rgb(0 0 0 / 0.08);
+  /* The header's search capsule and its panels (CLAUDE.md "Such-Kapsel und Panels"): chips grey 6 %, hover a step darker; the active field. */
+  --search-chip: rgb(0 0 0 / 0.06);
+  --search-chip-hover: rgb(0 0 0 / 0.1);
+  --search-field-on: rgb(0 0 0 / 0.05);
+  /* Words on a dark fill (CLAUDE.md "Schrift auf dunklen Flächen"): always light – a chosen chip, the primary button. */
+  --on-dark: #ffffff;
+  /* A chosen chip in the search's panels: dark with white words (dark mode: light with dark words). */
+  --chip-on-bg: #1d1d1f;
+  --chip-on-text: var(--on-dark);
+  /* The Where field: a fine grey edge, darker on focus – no heavy black ring. */
+  --search-field-edge: rgb(0 0 0 / 0.12);
+  --search-field-edge-focus: rgb(0 0 0 / 0.28);
   /* Explore's rows as tiles (CLAUDE.md "Rhythmus aus Raster und Reihen"): light – white on the light ground; the one dark tile plain graphite. */
   /* Explore's rows (.row-strip): near black → Simpulo's orange only faintly over black. */
   --row-strip-from: #141414;
@@ -308,7 +320,7 @@
 .ground-dark,
 html:not([data-bottom-bar="auto"]) [data-house-action-bar],
 .bubble-own,
-[data-site-header],
+[data-site-header]:not([data-floating-header]),
 .themes-menu,
 .bar-sheet,
 .bar-menu,
@@ -356,7 +368,7 @@ html:not([data-bottom-bar="auto"]) [data-house-action-bar],
   --surface: rgba(244, 238, 231, 0.1);
 }
 /* The header: graphite. Muted cream 65 % (4.7 : 1). */
-[data-site-header],
+[data-site-header]:not([data-floating-header]),
 .themes-menu {
   --bg: var(--graphite);
   --line: var(--graphite-line);
@@ -411,6 +423,13 @@ html:not([data-bottom-bar="auto"]) [data-house-action-bar],
   --badge-fg: #1c1c1e;
   --filter-chip-bg: rgb(255 255 255 / 0.08);
   --filter-chip-bg-hover: rgb(255 255 255 / 0.12);
+  --search-chip: rgb(255 255 255 / 0.1);
+  --search-chip-hover: rgb(255 255 255 / 0.15);
+  --search-field-on: rgb(255 255 255 / 0.08);
+  --chip-on-bg: #f5f5f7;
+  --chip-on-text: #1d1d1f;
+  --search-field-edge: rgb(255 255 255 / 0.14);
+  --search-field-edge-focus: rgb(255 255 255 / 0.32);
   /* The same gradient a step lighter than the dark page (#1A1715), so the strip still reads. */
   --row-strip-from: #201e1d;
   --row-strip-to: #33251e;
@@ -520,7 +539,7 @@ html:not([data-bottom-bar="auto"]) [data-house-action-bar],
 .band-dark,
 .ground-dark,
 .bubble-own,
-[data-site-header],
+[data-site-header]:not([data-floating-header]),
 .themes-menu,
 .bar-sheet,
 .bar-menu,
@@ -1160,7 +1179,7 @@ html:not([data-bottom-bar="auto"]) [data-house-action-bar],
 .ember,
 .band-dark,
 .ground-dark,
-[data-site-header],
+[data-site-header]:not([data-floating-header]),
 .themes-menu,
 .bar-sheet,
 .bar-menu,

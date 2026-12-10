@@ -65,7 +65,7 @@ export function CrewMenu({ stay, afterLeaveHref, minimal = false, hideView = fal
   const houseItems: MoreMenuItem[] = [...extraItems, ...(isHost
     ? [
         ...(minimal ? [] : [{ label: t("crewMenu.manage"), href: `/h/${stay.id}?tab=manage` }]),
-        ...(minimal ? [] : [{ label: t("crewMenu.edit"), href: `/your-houses/${stay.id}/edit` }]),
+        ...(minimal ? [] : [{ label: t("crewMenu.edit"), href: `/manage/${stay.id}/edit` }]),
         // Taking requests is a setting, not a status to show – it lives here.
         ...(stay.status === "published" || stay.status === "booked"
           ? [

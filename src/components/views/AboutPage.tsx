@@ -87,7 +87,7 @@ export async function AboutPage() {
             ))}
           </ul>
           <div className="mt-(--space-section) flex flex-wrap justify-center gap-3">
-            <Link href="/explore" className={buttonStyles("primary", "md")}>
+            <Link href="/houses" className={buttonStyles("primary", "md")}>
               {t("explore")}
             </Link>
             <Link href="/host" className={buttonStyles("secondary", "md")}>

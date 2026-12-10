@@ -488,7 +488,7 @@ export function HouseMore({ stay, plain = false }: { stay: Stay; /** Desktop car
   if (plain)
     return (
       <section aria-labelledby="house-more-desk" data-yh-rows className="page-grid mt-(--section-gap) pb-(--section-gap)">
-        <RowHead id="house-more-desk" title={t("more")} seeAll={`/explore?vibe=${stay.vibe}`} />
+        <RowHead id="house-more-desk" title={t("more")} seeAll={`/houses?vibe=${stay.vibe}`} />
         <Shelf variant="flat" hoverArrows top="mt-4">
           {more.map((s) => (
             <div key={s.id} className="yh-slide shrink-0">
@@ -508,7 +508,7 @@ export function HouseMore({ stay, plain = false }: { stay: Stay; /** Desktop car
           title={t("more")}
           cols={4}
           showCount={false}
-          seeAll={`/explore?vibe=${stay.vibe}`}
+          seeAll={`/houses?vibe=${stay.vibe}`}
           cards={more.map((s) => ({ key: s.id, node: <HouseCard variant="shelf" stay={s} host={findUser(store, s.hostId)} crew={getCrew(store, s)} /> }))}
         />
       </section>

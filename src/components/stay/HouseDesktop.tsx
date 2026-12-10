@@ -91,7 +91,7 @@ export function HouseDesktop({ archive = false, stay, host, crew, cta, note, onO
   const photos = stay.photos?.length ? stay.photos : area ? [area.src] : [];
   return (
     <div data-house-desktop className="page-grid hidden pt-3 split:block">
-      <BackText fallback="/explore" className="mb-2" />
+      <BackText fallback="/houses" className="mb-2" />
       <div className="@container">
         <div data-house-top className="grid grid-cols-4 gap-(--card-gap)" style={{ ["--card-h-standard" as string]: CARD_H_STANDARD, height: "var(--card-h-standard)" }}>
           <HouseCard stay={stay} host={host} crew={crew} gallery eager photos={photos} tabLinked />

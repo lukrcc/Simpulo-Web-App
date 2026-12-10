@@ -132,12 +132,12 @@ export function ComingUp({ lines, now, bare = false, footer }: { lines: UpLine[]
         bare ? (
           // Empty, in the rows' style: a compass, the sentence, "›" → Explore.
           <div className="-mx-3 px-3">
-            <ComingRow line={{ key: "empty", text: td("emptyLine"), house: "", kind: "explore", href: "/explore" }} now={now} bare noDate />
+            <ComingRow line={{ key: "empty", text: td("emptyLine"), house: "", kind: "explore", href: "/houses" }} now={now} bare noDate />
           </div>
         ) : (
           <p data-coming-empty className="flex h-14 items-center text-body text-muted">
             {td("empty")}{" "}
-            <Link href="/explore" className="ml-1 font-semibold text-ink underline-offset-4 hover:underline">
+            <Link href="/houses" className="ml-1 font-semibold text-ink underline-offset-4 hover:underline">
               {td("explore")} →
             </Link>
           </p>

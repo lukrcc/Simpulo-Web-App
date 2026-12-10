@@ -5,22 +5,22 @@
  */
 
 /** The top level – reached from the header's tabs or the tab bar, nothing to go back to. */
-const ROOTS = ["/", "/explore", "/your-houses", "/messages", "/profile"];
+const ROOTS = ["/", "/houses", "/manage", "/messages", "/profile"];
 
 /** Pages that draw their own arrow (BackButton / BackLink in their head) – the header shows none, so there's only one. */
-const OWN_BACK = ["/house/", "/h/", "/u/", "/profile", "/me", "/settings", "/money", "/your-houses/all/", "/messages/", "/create", "/admin", "/preview"];
+const OWN_BACK = ["/house/", "/h/", "/u/", "/profile", "/me", "/settings", "/money", "/manage/all/", "/messages/", "/create", "/admin", "/preview"];
 
 /** Where the arrow leads when there's no page of ours to go back to (a freshly launched app): the sensible parent. */
 const PARENTS: [prefix: string, parent: string][] = [
   ["/saved", "/profile"],
   ["/settings", "/profile"],
-  ["/invite/", "/your-houses"],
-  ["/claim/", "/your-houses"],
+  ["/invite/", "/manage"],
+  ["/claim/", "/manage"],
 ];
 
 /** The header's back target for this path in the installed app – null on the roots and on pages with their own arrow. */
 export function headerBackFor(pathname: string): string | null {
   if (ROOTS.includes(pathname)) return null;
   if (OWN_BACK.some((p) => (p.endsWith("/") ? pathname.startsWith(p) : pathname === p || pathname.startsWith(`${p}/`)))) return null;
-  return PARENTS.find(([prefix]) => pathname === prefix || pathname.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`))?.[1] ?? "/explore";
+  return PARENTS.find(([prefix]) => pathname === prefix || pathname.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`))?.[1] ?? "/houses";
 }

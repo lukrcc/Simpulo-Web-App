@@ -11,7 +11,7 @@ export interface DigestItem {
 export function DailyDigestEmail({ items, origin }: { items: DigestItem[]; origin: string }) {
   const headline = tEn("notifications.digest.headline", { count: items.length });
   return (
-    <EmailLayout preview={items.map((i) => i.headline).join(" · ")} headline={headline} action={{ label: tEn("notifications.digest.action"), href: "/your-houses" }} origin={origin} unsubscribeHref={unsubscribeHref("arc", false)}>
+    <EmailLayout preview={items.map((i) => i.headline).join(" · ")} headline={headline} action={{ label: tEn("notifications.digest.action"), href: "/manage" }} origin={origin} unsubscribeHref={unsubscribeHref("arc", false)}>
       <EmailText>{tEn("notifications.digest.intro")}</EmailText>
       {items.map((item, i) => (
         <p key={i} style={{ margin: "0 0 12px", fontSize: 15, lineHeight: 1.5 }}>

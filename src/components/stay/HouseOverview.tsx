@@ -60,7 +60,7 @@ export function HouseOverview({ stay, crew, today, now, crewList }: { stay: Stay
     <div data-house-overview className="page-grid flex flex-col gap-(--section-gap) pt-6">
       {/* Head: "‹ Your houses", the name, dates · place, the status capsule. */}
       <header className="flex flex-col gap-2">
-        <Link href="/your-houses" className="inline-flex w-fit items-center gap-1 text-small font-semibold text-muted transition-colors hover:text-ink">
+        <Link href="/manage" className="inline-flex w-fit items-center gap-1 text-small font-semibold text-muted transition-colors hover:text-ink">
           <ChevronLeft aria-hidden className="size-4" />
           {tv("back")}
         </Link>
@@ -296,7 +296,7 @@ function CrewCard({ stay, crew, list }: { stay: Stay; crew: User[]; list: ReactN
           <CardIcon icon={Users} tone="pink" />
           {t("cards.crew")}
         </h2>
-        {!isHost && <CrewMenu stay={stay} afterLeaveHref="/your-houses" minimal />}
+        {!isHost && <CrewMenu stay={stay} afterLeaveHref="/manage" minimal />}
       </div>
       <button type="button" onClick={() => setOpen(true)} className="flex min-h-0 flex-1 flex-col gap-3 text-left transition-[filter] duration-150 hover:brightness-95">
         <span className="text-h3 text-ink">{t("crew.line", { in: crewInOf(store, stay), total: stay.spotsTotal })}</span>

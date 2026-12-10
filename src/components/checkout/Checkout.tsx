@@ -15,7 +15,7 @@ export function CheckoutRedirect({ params }: { params: Promise<{ stayId: string 
   useEffect(() => {
     if (!store.sessionRestored) return;
     const rest = search.get("rest") === "1" ? "&rest=1" : "";
-    router.replace(stay ? `/house/${stay.slug}?movein=${stay.id}${rest}` : "/your-houses");
+    router.replace(stay ? `/house/${stay.slug}?movein=${stay.id}${rest}` : "/manage");
   }, [store.sessionRestored, stay, search, router]);
   return null;
 }

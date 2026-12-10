@@ -96,7 +96,7 @@ function ClaimOffer({ stay }: { stay: Stay }) {
       // Built for an Akquise contact (Admin › Launch, path B/C): the contact turns „Bestätigt“ (TODO(backend): a Function).
       if (claim.contactId) confirmContact(claim.contactId, new Date(clockNow()).toISOString().slice(0, 10));
       showToast(t("claimedToast"));
-      router.push(`/your-houses/${stay.id}/edit`);
+      router.push(`/manage/${stay.id}/edit`);
     }, { reason: "open" });
   }
 

@@ -37,7 +37,7 @@ function HeaderBackInner({ className }: { className?: string }) {
   const standalone = useIsStandalone();
   const hash = useSyncExternalStore(subscribeHash, () => window.location.hash, () => "");
   const target = headerBackFor(pathname);
-  const back = useBack(target ?? "/explore");
+  const back = useBack(target ?? "/houses");
   // Below 1024px an open Settings area is its own view with "‹ Settings" – that one is the way back there.
   const belowLg = useMediaQuery(MEDIA.belowLg);
   const settingsArea = pathname === "/settings" && hash !== "" && belowLg;

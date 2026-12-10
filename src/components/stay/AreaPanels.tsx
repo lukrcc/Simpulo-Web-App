@@ -97,7 +97,7 @@ export function ManageTab({ stay, extra }: { stay: Stay; /** The host's further 
   const isHost = stay.hostId === store.currentUserId;
   const { requests, waitlistRequests } = openRequestsOf(store, stay);
   const [closing, setClosing] = useState(false);
-  const edit = (detail?: string) => `/your-houses/${stay.id}/edit${detail ? `?detail=${detail}` : ""}`;
+  const edit = (detail?: string) => `/manage/${stay.id}/edit${detail ? `?detail=${detail}` : ""}`;
   const settings: { key: string; href: string; value?: string }[] = [
     { key: "price", href: edit("price") },
     { key: "rooms", href: edit("rooms") },

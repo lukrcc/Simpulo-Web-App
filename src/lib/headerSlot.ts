@@ -63,3 +63,24 @@ function subscribeRight(listener: () => void) {
 export function useRightSlot(): HTMLElement | null {
   return useSyncExternalStore(subscribeRight, () => rightSlot, () => null);
 }
+
+// Phones' header on Explore (CLAUDE.md "Explore – Houses | Places"): the round 🔍 button right of the wordmark, portalled by the Explore view
+// (it knows the filters and the counts). One element, outside React, like the other slots.
+let mobileSlot: HTMLElement | null = null;
+const mobileListeners = new Set<() => void>();
+
+export function setMobileSlot(element: HTMLElement | null) {
+  if (element === mobileSlot) return;
+  mobileSlot = element;
+  for (const listener of mobileListeners) listener();
+}
+
+function subscribeMobile(listener: () => void) {
+  mobileListeners.add(listener);
+  return () => mobileListeners.delete(listener);
+}
+
+/** Phones' header slot on Explore (null elsewhere and on the server). */
+export function useMobileSlot(): HTMLElement | null {
+  return useSyncExternalStore(subscribeMobile, () => mobileSlot, () => null);
+}

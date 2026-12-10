@@ -40,7 +40,7 @@ export function FooterDiscover({ linkClass }: { linkClass: string }) {
         <ul data-footer-themes>
           {themes.map((v) => (
             <li key={v}>
-              <Link href={`/themes/${v}`} className={linkClass}>
+              <Link href={`/houses?vibe=${v}`} className={linkClass}>
                 {tVibe(v)}
               </Link>
             </li>

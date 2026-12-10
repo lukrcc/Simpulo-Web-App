@@ -114,7 +114,7 @@ export function dueWinback({ me, stays, requests, events, people, users, signedU
     if (guest && ended >= FORMER_GUEST_WEEKS.from * 7 * DAY && ended <= FORMER_GUEST_WEEKS.to * 7 * DAY) {
       const lived = new Set(stays.filter((s) => s.endDate < today && (s.hostId === me.id || requests.some((r) => r.stayId === s.id && r.userId === me.id && r.status === "accepted"))).map((s) => s.city));
       const fits = stays.some((s) => isOpen(s, today) && lifestyleOf(s) === lifestyleOf(stay) && !lived.has(s.city));
-      if (fits) due.push({ templateId: "formerGuests", ref: stay.id, values: { house: name(stay), lifestyle: lifestyleName(stay) }, url: `/explore?life=${lifestyleOf(stay)}` });
+      if (fits) due.push({ templateId: "formerGuests", ref: stay.id, values: { house: name(stay), lifestyle: lifestyleName(stay) }, url: `/houses?life=${lifestyleOf(stay)}` });
     }
     // Former hosts: the round ended, 14 days and no new House – with how fast the last one filled.
     if (stay.hostId === me.id && ended >= 14 * DAY && ended <= 60 * DAY && !stays.some((s) => s.hostId === me.id && s.id !== stay.id && s.createdAt > stay.endDate)) {
@@ -141,7 +141,7 @@ export function dueWinback({ me, stays, requests, events, people, users, signedU
     counts.set(key, { place: s.city, month: s.startDate.slice(0, 7), n: (counts.get(key)?.n ?? 0) + 1 });
   }
   const season = [...counts.entries()].filter(([, c]) => c.n >= SEASON_MIN_HOUSES).toSorted((a, b) => b[1].n - a[1].n)[0];
-  if (season) due.push({ templateId: "season", ref: season[0], values: { place: season[1].place, month: monthName(season[1].month) }, url: `/explore?month=${season[1].month}` });
+  if (season) due.push({ templateId: "season", ref: season[0], values: { place: season[1].place, month: monthName(season[1].month) }, url: `/houses?month=${season[1].month}` });
 
   // Inactive for 90 days (nothing tracked for them since): once ever. Without anything tracked at all, unknown – nothing.
   const last = mine.map((e) => e.at).toSorted().at(-1);

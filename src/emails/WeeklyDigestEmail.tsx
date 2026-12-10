@@ -13,7 +13,7 @@ export interface DigestHouse {
 export function WeeklyDigestEmail({ houses, origin }: { houses: DigestHouse[]; origin: string }) {
   const headline = tEn("emails.weekly.headline", { count: houses.length });
   return (
-    <EmailLayout preview={houses.map((h) => h.title).join(" · ")} headline={headline} action={{ label: tEn("emails.weekly.action"), href: "/explore" }} origin={origin} unsubscribeHref={unsubscribeHref("nearby", false)}>
+    <EmailLayout preview={houses.map((h) => h.title).join(" · ")} headline={headline} action={{ label: tEn("emails.weekly.action"), href: "/houses" }} origin={origin} unsubscribeHref={unsubscribeHref("nearby", false)}>
       <EmailText>{tEn("emails.weekly.intro")}</EmailText>
       {houses.map((h) => (
         <p key={h.href} style={{ margin: "0 0 12px", fontSize: 15, lineHeight: 1.5 }}>

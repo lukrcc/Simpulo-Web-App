@@ -42,20 +42,20 @@ export interface CatalogEntry {
   path: string;
 }
 
-const money = (trigger: string | null, to: Recipient, path = "/your-houses", extra: Partial<CatalogEntry> = {}): CatalogEntry => ({ trigger, to, category: "bookings", mandatory: true, email: "instant", push: true, inApp: true, path, ...extra });
+const money = (trigger: string | null, to: Recipient, path = "/manage", extra: Partial<CatalogEntry> = {}): CatalogEntry => ({ trigger, to, category: "bookings", mandatory: true, email: "instant", push: true, inApp: true, path, ...extra });
 const account = (trigger: string | null, to: Recipient, path = "/", extra: Partial<CatalogEntry> = {}): CatalogEntry => ({ trigger, to, category: "account", mandatory: true, email: "instant", push: false, inApp: false, path, ...extra });
-const tip = (trigger: string | null, category: OptionalCategory, path = "/your-houses", extra: Partial<CatalogEntry> = {}): CatalogEntry => ({ trigger, to: "guest", category, mandatory: false, email: "daily", push: true, inApp: true, path, ...extra });
+const tip = (trigger: string | null, category: OptionalCategory, path = "/manage", extra: Partial<CatalogEntry> = {}): CatalogEntry => ({ trigger, to: "guest", category, mandatory: false, email: "daily", push: true, inApp: true, path, ...extra });
 
 export const NOTIFY_CATALOG = {
   // ── Account ──
   signIn: account("auth/AuthSheet › sendLink (the magic link)", "account", "/"),
   welcome: account("store › agree (the first Terms = a new account)", "account", "/settings/profile?setup=1", { inApp: true }),
   // ── Requests ──
-  requestSent: money("store › requestToJoin", "guest", "/your-houses", { push: false }),
+  requestSent: money("store › requestToJoin", "guest", "/manage", { push: false }),
   requestReceived: money("store › requestToJoin, requestWaitlist, withdrawRequest", "host"),
   requestAccepted: money("store › acceptRequest, takeWaitlistSpot, syncWaitlist", "guest"),
-  requestDeclined: money("store › declineRequest, removeFromWaitlist", "guest", "/your-houses"),
-  requestExpired: money("deadlines (request 72 h) › store applyDeadlineEvents; store › syncWaitlist (offer ran out)", "guest", "/your-houses"),
+  requestDeclined: money("store › declineRequest, removeFromWaitlist", "guest", "/manage"),
+  requestExpired: money("deadlines (request 72 h) › store applyDeadlineEvents; store › syncWaitlist (offer ran out)", "guest", "/manage"),
   invited: money("store › createStay, inviteToStay, redeemHouseInvite", "invitee"),
   hostReminder: money("deadlines (request 24 h · 48 h) and store › remindHost (applyDeadlineEvents)", "host"),
   friendSpots: money("deadlines (invite 48 h) › store applyDeadlineEvents", "host"),
@@ -68,7 +68,7 @@ export const NOTIFY_CATALOG = {
   cancelled: money("store › closeStay, leaveStay", "crew"),
   refund: money("store › settlePayments, leaveStay", "guest", "/money"),
   // In-app + email (no push): the reason, if any, and three similar Houses.
-  guestRemoved: money("store › removeMember", "guest", "/explore", { push: false }),
+  guestRemoved: money("store › removeMember", "guest", "/houses", { push: false }),
   houseMilestone: money("store › acceptRequest, takeWaitlistSpot, redeemHouseInvite, respondToInvite (crew complete)", "crew"),
   // ── The House's arc (House tips) ──
   arcStep: tip("stay/ArcParts › useArcEmails", "arc"),
@@ -80,10 +80,10 @@ export const NOTIFY_CATALOG = {
   anniversary: tip("stay/ArcParts › useArcEmails (anniversary)", "arc"),
   // ── Chat, searches, news ──
   chatMessage: { trigger: "store › sendMessage", to: "crew", category: "messages", mandatory: false, email: "unreadAfter", push: true, inApp: true, path: "/messages" },
-  houseNudge: { trigger: "lib/admin/actions › nudgeHouse (Admin › Houses › Nachfrage)", to: "account", category: "nearby", mandatory: false, email: "daily", push: true, inApp: false, path: "/explore" },
-  newHouse: { trigger: "store › announceToSearches", to: "account", category: "nearby", mandatory: false, email: "weekly", push: true, inApp: true, path: "/explore" },
+  houseNudge: { trigger: "lib/admin/actions › nudgeHouse (Admin › Houses › Nachfrage)", to: "account", category: "nearby", mandatory: false, email: "daily", push: true, inApp: false, path: "/houses" },
+  newHouse: { trigger: "store › announceToSearches", to: "account", category: "nearby", mandatory: false, email: "weekly", push: true, inApp: true, path: "/houses" },
   // "Tell me when one opens" from an empty search (CLAUDE.md "Explore-Suche ohne Treffer"): asked for, so push and email right away.
-  placeOpened: { trigger: "store › announceToSearches", to: "account", category: "nearby", mandatory: false, email: "instant", push: true, inApp: true, path: "/explore" },
+  placeOpened: { trigger: "store › announceToSearches", to: "account", category: "nearby", mandatory: false, email: "instant", push: true, inApp: true, path: "/houses" },
   // One tip at the end of the onboarding about the account itself – in the app and the daily bundle, no push.
   profileTips: { trigger: "store › setOnboarding (guest done)", to: "account", category: "account", mandatory: false, email: "daily", push: false, inApp: true, path: "/settings/profile" },
   // ── Applications, waitlist ──
@@ -92,8 +92,8 @@ export const NOTIFY_CATALOG = {
   applicationDeclined: account("lib/admin/actions › decide (no)", "applicant", "/apply"),
   applicationQuestion: account("lib/admin/actions › decide (maybe)", "applicant", "/apply"),
   waitlistConfirm: account("lib/waitlistSignup › joinWaitlist", "waitlist", "/"),
-  searchConfirm: account("explore/NoHouseYet › TellMeSheet", "waitlist", "/explore"),
-  waitlistOpen: account("lib/admin/actions › changePhase (live)", "waitlist", "/explore", { inApp: true }),
+  searchConfirm: account("explore/NoHouseYet › TellMeSheet", "waitlist", "/houses"),
+  waitlistOpen: account("lib/admin/actions › changePhase (live)", "waitlist", "/houses", { inApp: true }),
   // ── Safety ──
   reportReceived: account("store › reportContent, safety/ReportContentForm", "reporter", "/", { inApp: true }),
   reportDecided: account("store › decideReport (lib/admin/actions › moderate)", "reporter", "/", { inApp: true }),

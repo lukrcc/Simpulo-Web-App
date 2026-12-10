@@ -27,7 +27,7 @@ export function FocusHeader({ exit = true }: { exit?: boolean }) {
       <div className="page-grid flex h-full items-center justify-between">
         <Logo />
         {exit && <Link
-          href={me ? "/your-houses" : "/"}
+          href={me ? "/manage" : "/"}
           data-save-exit
           onClick={() => {
             if (readDraft()) showToast(tDraft("savedToast"));

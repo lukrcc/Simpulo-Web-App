@@ -69,7 +69,7 @@ export function useViewMode(): ViewMode {
 }
 
 /** Where each view starts (its first tab). */
-export const VIEW_HOME: Record<ViewMode, string> = { travel: "/your-houses", owner: "/owner/places" };
+export const VIEW_HOME: Record<ViewMode, string> = { travel: "/manage", owner: "/owner/places" };
 
 /** Switch the view with a short cross-fade of the page, then land on its first tab. */
 export function useSwitchView(push: (href: string) => void): (mode: ViewMode) => void {

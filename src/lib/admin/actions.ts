@@ -745,8 +745,8 @@ export function useAdminActions() {
         const confirmed = data.waitlist.filter((e) => waitlistStatus(e) === "confirmed");
         for (const entry of confirmed) {
           const account = entry.userId ? store.users.find((u) => u.id === entry.userId) : undefined;
-          if (account) notify(account.id, "waitlistOpen", { key: "waitlistOpen", values: {}, eventId: `waitlist-open-${entry.id}`, href: "/explore", text: tEn("messages.notify.waitlistOpen"), url: "/explore", prefs: account.settings?.notifications });
-          else notifyByEmail(entry.email, "waitlistOpen", { url: "/explore" });
+          if (account) notify(account.id, "waitlistOpen", { key: "waitlistOpen", values: {}, eventId: `waitlist-open-${entry.id}`, href: "/houses", text: tEn("messages.notify.waitlistOpen"), url: "/houses", prefs: account.settings?.notifications });
+          else notifyByEmail(entry.email, "waitlistOpen", { url: "/houses" });
         }
         appendAdminLog("waitlist_notified", `Launch · ${confirmed.length}`, by);
       }

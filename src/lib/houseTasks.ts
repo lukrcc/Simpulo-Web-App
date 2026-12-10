@@ -53,7 +53,7 @@ export const focusOfTask = (kind: string): HouseFocus | undefined =>
 /** The host's open tasks for one House, most pressing first. */
 export function hostTasks(data: TaskData, stay: Stay): HouseTask[] {
   const id = (kind: HouseTaskKind) => `${stay.id}-${kind}`;
-  if (stay.status === "draft") return [{ id: id("finish"), kind: "finish", stay, href: `/your-houses/${stay.id}/edit` }];
+  if (stay.status === "draft") return [{ id: id("finish"), kind: "finish", stay, href: `/manage/${stay.id}/edit` }];
   if (stay.status !== "published" && stay.status !== "booked") return [];
   const tasks: HouseTask[] = [];
   const open = data.joinRequests.filter((r) => r.stayId === stay.id && (r.status === "pending" || r.status === "waitlist_requested"));

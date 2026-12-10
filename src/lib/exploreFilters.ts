@@ -19,8 +19,14 @@ export type SortKey = "forYou" | "soonest" | "price" | "newest";
 export const SORT_KEYS: readonly SortKey[] = ["forYou", "soonest", "price", "newest"];
 
 /** A House's length: weekend ≤ 5 nights · weeks 6–17 nights ("1–2 weeks") · long 18+ nights ("3+ weeks"). */
-export type LengthKey = "weekend" | "weeks" | "long";
+export type LengthKey = "weekend" | "weeks" | "long" | "week" | "month";
 export const LENGTH_KEYS: readonly LengthKey[] = ["weekend", "weeks", "long"];
+/** The search's "When" (CLAUDE.md "Explore – Houses | Places"): Short trip ≤ 1 week (7 nights) · 1 month (21–45 nights). */
+export const SEARCH_LENGTH_KEYS: readonly LengthKey[] = ["week", "month"];
+const ALL_LENGTH_KEYS: readonly LengthKey[] = [...LENGTH_KEYS, ...SEARCH_LENGTH_KEYS];
+/** Crew House (the host earns nothing) or Hosted House (the host offers something) – lib/houseModel.ts houseTypeOf. */
+export type HouseTypeKey = "crew" | "hosted";
+export const HOUSE_TYPE_KEYS: readonly HouseTypeKey[] = ["crew", "hosted"];
 /** Open spots at least this many. */
 export type SpotsMin = 1 | 3;
 export const SPOTS_MINS: readonly SpotsMin[] = [1, 3];
@@ -73,10 +79,18 @@ export interface ExploreFilters {
   depth: Depth | null;
   /** A sub theme (config/themes.ts SUB_THEMES id) – the header's Themes menu; Houses sorted under it by lib/themes.ts subThemeOf */
   sub: string | null;
+  /** The search field's free text (?q=) – title, place, theme, host, month; a typed place name becomes `place` instead */
+  text: string | null;
+  /** One host's Houses (?host=, a user id) – picked from the search's suggestions */
+  host: string | null;
+  /** Crew House or Hosted House (?type=) */
+  houseType: HouseTypeKey | null;
+  /** Only Houses with someone from Your people inside (?friends=1) – who's inside comes from the caller (matchesFilters' `friendHouses`) */
+  friendsInside: boolean;
   sort: SortKey;
 }
 
-export const EMPTY_FILTERS: ExploreFilters = { vibes: [], place: null, month: null, languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, lifestyles: [], hostOffers: false, depth: null, sub: null, sort: "forYou" };
+export const EMPTY_FILTERS: ExploreFilters = { vibes: [], place: null, month: null, languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, lifestyles: [], hostOffers: false, depth: null, sub: null, text: null, host: null, houseType: null, friendsInside: false, sort: "forYou" };
 
 /** "Bali, Indonesia" → "Indonesia" */
 export const countryOf = (stay: Pick<Stay, "region">) => stay.region.split(",").at(-1)?.trim() ?? stay.region;
@@ -94,7 +108,7 @@ export function parseFilters(params: URLSearchParams, knownVibes: readonly strin
     month: list(params.get("month")).find((m) => MONTH.test(m)) ?? null,
     languages: list(params.get("lang")).map((l) => l.toLowerCase()),
     budget: Number.isFinite(min) && Number.isFinite(max) && max >= min && max > 0 ? { min, max } : null,
-    lengths: LENGTH_KEYS.filter((key) => list(params.get("len")).includes(key)),
+    lengths: ALL_LENGTH_KEYS.filter((key) => list(params.get("len")).includes(key)),
     spots: SPOTS_MINS.find((n) => String(n) === params.get("spots")) ?? null,
     crewSizes: CREW_SIZE_KEYS.filter((key) => list(params.get("crew")).includes(key)),
     who: WHO_KEYS.find((key) => key === params.get("who")) ?? null,
@@ -106,6 +120,11 @@ export function parseFilters(params: URLSearchParams, knownVibes: readonly strin
     hostOffers: params.get("offers") === "1",
     depth: DEPTH_KEYS.find((key) => key === params.get("depth")) ?? null,
     sub: SUB_THEMES.find((x) => x.id === params.get("sub") && x.status === "active")?.id ?? null,
+    // ?q= is a place when it names one (above), else the search's free text.
+    text: !placeByName(params.get("q")) && params.get("q")?.trim() ? params.get("q")!.trim().slice(0, 80) : null,
+    host: params.get("host")?.trim() || null,
+    houseType: HOUSE_TYPE_KEYS.find((key) => key === params.get("type")) ?? null,
+    friendsInside: params.get("friends") === "1",
     sort: SORT_KEYS.find((key) => key === params.get("sort")) ?? "forYou",
   };
 }
@@ -133,6 +152,10 @@ export function withFilters(params: URLSearchParams, filters: ExploreFilters): s
   // A sub theme only beside its own top theme (another theme picked elsewhere drops it).
   const subParent = SUB_THEMES.find((x) => x.id === filters.sub)?.parent;
   set("sub", filters.sub && subParent && filters.vibes.includes(subParent) ? [filters.sub] : []);
+  set("q", filters.text ? [filters.text] : []);
+  set("host", filters.host ? [filters.host] : []);
+  set("type", filters.houseType ? [filters.houseType] : []);
+  set("friends", filters.friendsInside ? ["1"] : []);
   set("sort", filters.sort === "forYou" ? [] : [filters.sort]);
   const query = next.toString();
   return query ? `?${query.replace(/%2C/g, ",")}` : "";
@@ -157,13 +180,17 @@ export function activeCount(filters: ExploreFilters): number {
     filters.lifestyles.length +
     (filters.hostOffers ? 1 : 0) +
     (filters.depth ? 1 : 0) +
-    (filters.sub ? 1 : 0)
+    (filters.sub ? 1 : 0) +
+    (filters.text ? 1 : 0) +
+    (filters.host ? 1 : 0) +
+    (filters.houseType ? 1 : 0) +
+    (filters.friendsInside ? 1 : 0)
   );
 }
 
 /** The filter panel's filters that are on – one each, however many values (not the category chips, not sort). */
 export function panelFilterCount(filters: ExploreFilters): number {
-  return [filters.place !== null, filters.month !== null, filters.lengths.length > 0, filters.budget !== null, filters.spots !== null, filters.languages.length > 0, filters.crewSizes.length > 0, filters.who !== null, filters.age !== null, filters.accommodation !== null, filters.hostExperience !== null, filters.verifiedOnly, filters.lifestyles.length > 0, filters.hostOffers, filters.depth !== null].filter(Boolean).length;
+  return [filters.place !== null, filters.month !== null, filters.lengths.length > 0, filters.budget !== null, filters.spots !== null, filters.languages.length > 0, filters.crewSizes.length > 0, filters.who !== null, filters.age !== null, filters.accommodation !== null, filters.hostExperience !== null, filters.verifiedOnly, filters.lifestyles.length > 0, filters.hostOffers, filters.depth !== null, filters.houseType !== null].filter(Boolean).length;
 }
 
 const DAY_MS = 86_400_000;
@@ -178,6 +205,8 @@ export function hasLength(stay: Pick<Stay, "startDate" | "endDate">, length: Len
   if (nights === null) return false;
   if (length === "weekend") return nights <= 5;
   if (length === "weeks") return nights >= 6 && nights <= 17;
+  if (length === "week") return nights <= 7;
+  if (length === "month") return nights >= 21 && nights <= 45;
   return nights >= 18;
 }
 
@@ -212,7 +241,8 @@ function hasAge(stay: Pick<Stay, "ageRange">, age: AgeKey): boolean {
 type FilterKey = Exclude<keyof ExploreFilters, "sort">;
 
 /** OR within a filter, AND across them. `except` leaves one filter out – for the counts next to its own options. `verifiedHosts`: who's verified, from the people. */
-export function matchesFilters(stay: Stay, filters: ExploreFilters, except?: FilterKey, verifiedHosts?: ReadonlySet<string>): boolean {
+/** `friendHouses`: the Houses with someone from Your people inside (for "Friends inside"). */
+export function matchesFilters(stay: Stay, filters: ExploreFilters, except?: FilterKey, verifiedHosts?: ReadonlySet<string>, friendHouses?: ReadonlySet<string>): boolean {
   if (except !== "vibes" && filters.vibes.length > 0 && !filters.vibes.includes(stay.vibe)) return false;
   if (except !== "place" && filters.place) {
     const place = placeById(filters.place);
@@ -236,6 +266,9 @@ export function matchesFilters(stay: Stay, filters: ExploreFilters, except?: Fil
   if (except !== "lifestyles" && filters.lifestyles.length > 0 && !filters.lifestyles.includes(lifestyleOf(stay))) return false;
   if (except !== "hostOffers" && filters.hostOffers && houseTypeOf(stay) !== "hosted") return false;
   if (except !== "depth" && filters.depth && (stay.depth ?? DEFAULT_DEPTH) !== filters.depth) return false;
+  if (except !== "host" && filters.host && stay.hostId !== filters.host) return false;
+  if (except !== "friendsInside" && filters.friendsInside && friendHouses && !friendHouses.has(stay.id)) return false;
+  if (except !== "houseType" && filters.houseType && houseTypeOf(stay) !== filters.houseType) return false;
   if (except !== "sub" && filters.sub && filters.vibes.includes(SUB_THEMES.find((x) => x.id === filters.sub)?.parent as never) && subThemeOf(stay)?.id !== filters.sub) return false;
   return true;
 }

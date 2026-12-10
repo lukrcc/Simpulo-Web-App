@@ -139,7 +139,7 @@ function ThemeBlock({ vibes, countOf, onPick, visitor }: Pick<GreetingProps, "vi
         {sentence}
       </p>
       <Link
-        href={`/explore${withFilters(new URLSearchParams(), { ...EMPTY_FILTERS, vibes: [shown] })}`}
+        href={`/houses${withFilters(new URLSearchParams(), { ...EMPTY_FILTERS, vibes: [shown] })}`}
         onClick={(e) => {
           e.preventDefault();
           onPick(shown);

@@ -1,24 +1,24 @@
 "use client";
 import { useViewMode } from "@/lib/viewMode";
-import { LoginLink } from "./LoginLink";
 import { useRouter } from "next/navigation";
 import { useRequireAuth } from "@/components/auth/AuthProvider";
 import { cn } from "@/lib/utils";
 import { HeaderBack } from "@/components/layout/HeaderBack";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
 import { CompactSearch } from "./CompactSearch";
-import { HeaderCenterNav } from "./HeaderCenter";
+import { ExploreBarNav } from "@/components/explore/ExploreSearch";
 import { HeaderPanelShell } from "./HeaderPanel";
 import { setHeaderSlot, setPageSlot, setRightSlot } from "@/lib/headerSlot";
 
-import { House, HousePlus, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect } from "react";
-import { headerActionStyles } from "@/components/ui/ActionButton";
-import { Logo } from "@/components/layout/Logo";
+import { headerActionPlus, headerActionStyles } from "@/components/ui/ActionButton";
+import { Logo, Wordmark } from "@/components/layout/Logo";
 import { useStore } from "@/lib/store";
+import { useHydrated } from "@/lib/useHydrated";
 
 /*
  * Header sizes – do not change without explicit instruction.
@@ -64,6 +64,7 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
   const viewMode = useViewMode();
   const ownerView = Boolean(store.currentUserId) && (viewMode === "owner" || Boolean(pathname?.startsWith("/owner")));
   const tOwner = useTranslations("owner");
+  const tNav = useTranslations("nav");
   const router = useRouter();
   const requireAuth = useRequireAuth();
   // Explore's header (its quick search in the bar's slot): /explore, and / once signed in – visitors get the start page there (Landing), with
@@ -71,11 +72,17 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
   // Explore's header (its quick search in the bar's slot, driving the page's own filters): /explore, / once signed in, and every "See all"
   // page (/collections/…, CLAUDE.md "Aufräumen – ein Design").
   // / is Explore for everyone now (CLAUDE.md "Besucher-Explore = eingeloggtes Explore") – the same header for visitors.
-  const explorePage = pathname === "/explore" || pathname === "/" || Boolean(pathname?.startsWith("/collections/"));
+  // Hydration (CLAUDE.md "Hydration", "Kopfzeile ohne Hydration-Fehler"): the route-dependent middle is decided only after mount. On the
+  // server the boundary above may render its fallback (pathname null) while the browser already knows the path – the server then drew the
+  // other pages' search pill (a <button>) where the browser drew nothing and went straight to data-header-right. Now server, fallback and
+  // the first client render all draw the neutral middle (the centre slot + the pill, same room); the real one follows right after mount.
+  const hydrated = useHydrated();
+  const route = hydrated ? pathname : null;
+  const explorePage = route === "/houses" || route === "/places" || route === "/" || Boolean(route?.startsWith("/collections/"));
   // The middle (Short Trips · Search · Themes · Filters) only where you look for Houses (CLAUDE.md "Profilseite neu"): the start page, Explore and
   // the result pages (collections, cities, themes). Everywhere else – profile, Your houses, Messages, the House page, Settings, Open a House – it
   // stays empty.
-  const discoveryPage = pathname === "/" || Boolean(pathname && /^\/(explore|collections|co-living|themes)(\/|$)/.test(pathname));
+  const discoveryPage = route === "/" || Boolean(route && /^\/(houses|places|collections|co-living)$|^\/(collections|co-living)\//.test(route));
   // The admin: the same compact bar (--header-bar-h, data-admin → --header-h in globals.css) – no search in it (removed).
   const adminPage = pathname === "/admin" || Boolean(pathname?.startsWith("/admin/"));
   // At the very top (scrollY < 8) the glass is a little more opaque: an IntersectionObserver on AppShell's 1px mark – no scroll listener; only
@@ -91,6 +98,66 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
     };
   }, []);
 
+
+  const openHouse = ownerView ? (
+    <Link href="/places/new" className={headerActionStyles}>
+      <span aria-hidden className={headerActionPlus}>
+        <Plus strokeWidth={2.5} />
+      </span>
+      <span className="text-(--text)!">{tOwner("addPlace")}</span>
+    </Link>
+  ) : (
+    <Link
+      href={openEntry.href}
+      className={headerActionStyles}
+      // Logged out: the sign-in panel first, then on to Open a House (CLAUDE.md "Nicht eingeloggte Besucher").
+      onClick={(e) => {
+        if (store.currentUserId) return;
+        e.preventDefault();
+        requireAuth(() => router.push(openEntry.href), { reason: "open" });
+      }}
+    >
+      <span aria-hidden className={headerActionPlus}>
+        <Plus strokeWidth={2.5} />
+      </span>
+      <span className="text-(--text)!">{openEntry.label}</span>
+    </Link>
+  );
+  // The product's header (CLAUDE.md "Header als schwebende Kapseln"): no bar – no ground, no line. Two capsules float 12px under the top,
+  // fixed, the page scrolls visibly behind them (like the tab bar): the search capsule (the wordmark · a fine line · the fields and ⚙, the
+  // tab bar's glass, 52px) and, 8px to its right, "+ Open a House" (52px). Together centred on the window – the tab bar's axis. A page's own
+  // capsule (the House page's booking, CLAUDE.md "Buchen in der Kopfleisten-Mitte") and a page's tools (Messages' "···") follow when there.
+  // The admin keeps its bar (below). The page keeps 52 + 12 + 16px free on top (--header-h, globals.css).
+  if (!adminPage)
+    return (
+      <header data-site-header data-floating-header className="pointer-events-none fixed inset-x-0 top-[calc(var(--band-h)+12px)] z-40 hidden [text-shadow:none] md:block">
+        <div className="mx-auto flex w-fit max-w-[calc(100vw-32px)] items-center justify-center gap-2">
+          {/* The search capsule: its panels open 8px under it, exactly as wide (they position against this box). */}
+          <div data-search-capsule className="glass-float pointer-events-auto relative flex h-11 min-w-0 items-center rounded-full p-1 shadow-(--shadow-float) max-split:w-[calc(100vw-32px-200px)] split:w-[clamp(640px,54vw,820px)]">
+            <HeaderBack className="ml-1" />
+            {/* "simpulo": to /houses with nothing set, at its top. Hover a little darker. */}
+            <Link
+              href="/houses"
+              aria-label={tNav("home")}
+              onClick={() => window.scrollTo({ top: 0 })}
+              className="flex h-9 shrink-0 items-center rounded-full px-3 transition-opacity duration-150 hover:opacity-70 focus-visible:outline-2 focus-visible:outline-(--focus-ring)"
+            >
+              <Wordmark />
+            </Link>
+            <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-line" />
+            {/* The fields: Houses and Places portal their own here (ExploreTools); every other page gets the same capsule, leading to /houses.
+                Decided only after mount (CLAUDE.md "Kopfzeile ohne Hydration-Fehler") – the first render is the empty slot, the same room. */}
+            <div ref={setHeaderSlot} data-explore-slot className="flex min-w-0 flex-1 items-center">
+              {hydrated && !explorePage && <ExploreBarNav />}
+            </div>
+          </div>
+          <div className="pointer-events-auto shrink-0">{openHouse}</div>
+          <div ref={setPageSlot} data-center-slot className="pointer-events-auto flex shrink-0 items-center empty:hidden" />
+          <span ref={setRightSlot} data-right-slot className="pointer-events-auto flex items-center empty:hidden" />
+        </div>
+        <HeaderPanelShell />
+      </header>
+    );
 
   return (
     // ONE bar on every page: the wordmark · in the middle Explore's quick search (ExploreFeed's portal) or, elsewhere, the capsule "Where to
@@ -110,20 +177,20 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
         {/* Three groups over the full width (CLAUDE.md "Kopfleiste neu geordnet"): the logo · the middle, centred between the logo and the
             right group (Explore's quick search, or the same entries leading to Explore on every other page) · the navigation. */}
         {explorePage ? (
-          <div ref={setHeaderSlot} data-explore-slot className="flex min-w-0 flex-1 items-center justify-center max-split:hidden split:justify-self-center [--control-h:36px]" />
+          // Explore's search from 744px (CLAUDE.md "Explore – Houses | Places"): Houses | Places · the field · ⚙ – one line, the view portals it here.
+          <div ref={setHeaderSlot} data-explore-slot className="flex min-w-0 flex-1 items-center justify-center split:justify-self-center [--control-h:36px]" />
         ) : adminPage ? (
           <div data-admin-slot className="flex min-w-0 flex-1 max-split:hidden" />
         ) : (
           // The page's own views (HeaderViews portal here) – or, on the pages that look for Houses, the entries leading to Explore.
           <div ref={setPageSlot} data-center-slot className="flex min-w-0 flex-1 items-center justify-center max-split:hidden split:justify-self-center">
-            {discoveryPage && <HeaderCenterNav />}
+            {discoveryPage && <ExploreBarNav />}
           </div>
         )}
         {/* Below 1100px (tablets): ONE light search field across the width with the filter button inside (CompactSearch) – Explore's quick
             search, the theme chips and the navigation are elsewhere then (the chip row under the header, the tab bar). */}
-        {!adminPage && <CompactSearch className="split:hidden" />}
+        {!adminPage && !explorePage && <CompactSearch className="split:hidden" />}
         {/* Tablets, logged out: "Log in" beside the search (no tab bar without an account). */}
-        {!adminPage && <LoginLink className="ml-2 shrink-0 split:hidden" />}
         {/* Right, in this order: the tabs Explore · Your houses · Messages · the avatar · "Open a House" – 8px apart. */}
         {/* Below 1100px (tablets) the tab bar at the bottom carries the navigation (BottomTabBar) – the header holds the logo, the search and
             Explore's filters only. */}
@@ -148,16 +215,11 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
               requireAuth(() => router.push(openEntry.href), { reason: "open" });
             }}
           >
-            {/* A house, 16px, in the words' colour; on hover and focus it gains its "+" (fade 150ms). */}
-            <span aria-hidden className="relative inline-flex size-4">
-              <House strokeWidth={1.75} className="absolute inset-0 transition-opacity duration-150 group-hover/open:opacity-0 group-focus-visible/open:opacity-0 motion-reduce:transition-none" />
-              <HousePlus strokeWidth={1.75} className="absolute inset-0 opacity-0 transition-opacity duration-150 group-hover/open:opacity-100 group-focus-visible/open:opacity-100 motion-reduce:transition-none" />
-            </span>
+            {/* "+ Open a House": the plus before the words. */}
+            <Plus aria-hidden strokeWidth={2} />
             {openEntry.label}
           </Link>
           )}
-          {/* Logged out: "Log in" beside "Open a House" – words, no capsule (CLAUDE.md "Nicht eingeloggte Besucher"). */}
-          {!adminPage && <LoginLink className="ml-1" />}
         </div>
       </div>
       {/* The ONE panel under the bar for Search, Themes and Filters (its surface and the soft layer behind), portalled to the body. */}

@@ -190,7 +190,7 @@ export function ListPlace() {
   return (
     <div className="create-flow min-h-dvh pb-(--create-bar-h)">
       <div className="mx-auto flex max-w-[640px] flex-col gap-6 px-(--page-gutter) pt-6 md:pt-10">
-        {!editing && <BackText fallback="/your-houses" />}
+        {!editing && <BackText fallback="/manage" />}
         {/* The progress: a thin line and "Step n of m". */}
         <div>
           <p className="text-small text-muted">{t("step", { n: stepIndex + 1, total: STEPS.length })}</p>

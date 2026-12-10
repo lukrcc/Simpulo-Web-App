@@ -271,13 +271,14 @@ const en = {
   },
   "nav": {
     "items": {
-      "explore": "Explore",
+      "explore": "Houses",
+      "places": "Places",
       "howItWorks": "How it works",
       "houses": "Houses",
       "messages": "Messages",
       "profile": "Profile",
       "host": "Host",
-      "yourHouses": "Your houses",
+      "yourHouses": "Manage",
       "saved": "Saved"
     },
     "logIn": "Log in",
@@ -476,7 +477,7 @@ const en = {
     "mockLoginAs": "Mock login as",
     "logIn": "Log in",
     "dev": {
-      "yourHouses": "Your houses",
+      "yourHouses": "Manage",
       "personas": {
         "new": "New",
         "guest": "Guest",
@@ -1005,11 +1006,11 @@ const en = {
   },
   "houseArea": {
     "view": {
-      "back": "Your houses",
+      "back": "Manage",
       "actions": "This House",
       "requests": "{count, plural, one {# request} other {# requests}}",
-      "manage": "Manage",
-      "manageTitle": "Manage",
+      "manage": "Edit House",
+      "manageTitle": "Edit House",
       "backToHouse": "{title}",
       "ended": "Ended",
       "money": "Money",
@@ -1534,12 +1535,61 @@ const en = {
       "clear": "Clear filters"
     },
     "filterByCollection": "Filter by collection",
-    "views": { "label": "Views", "houses": "Houses", "short": "Short Trips", "themes": "Themes", "places": "Places" },
-    "viewTools": {
-      "placeholder": { "houses": "Search places, themes or hosts", "short": "Search places or dates", "themes": "Search themes", "places": "Search location" },
+    "searchBar": {
+      "label": "Search",
+      "placeholder": "Search places, themes or hosts",
+      "placeholderPlaces": "Search places",
+      "anywhere": "Anywhere",
+      "anyTime": "Any time",
+      "anyTheme": "Any theme",
+      "anySize": "Any size",
+      "any": "Any",
+      "where": "Where",
+      "searchPlaces": "Search places",
+      "andMore": "{first} +{count}",
+      "clearField": "Clear {label}",
+      "popular": "Popular places",
+      "places": "Places",
+      "themes": "Themes",
+      "hosts": "Hosts",
+      "when": "When",
+      "crew": "Crew size",
+      "shortTrip": "Short trip · ≤ 1 week",
+      "month": "1 month",
+      "crewOf": "{count} people",
+      "textChip": "“{text}”",
+      "searchFor": "Search for “{text}”",
+      "noMatches": "Nothing matches “{text}” yet",
+      "remove": "Remove {label}",
       "filters": "Filters",
-      "filtersCount": "Filters · {count}",
-      "themes": "Themes"
+      "filtersCount": "Filters, {count} on",
+      "openSearch": "Search",
+      "openSearchCount": "Search, {count} on",
+      "back": "Back",
+      "clear": "Clear all",
+      "showHouses": "{count, plural, =0 {No houses – adjust filters} one {Show # house} other {Show # houses}}",
+      "showPlaces": "{count, plural, =0 {No places – adjust filters} one {Show # place} other {Show # places}}",
+      "detail": {
+        "price": "Price per person",
+        "upTo": "up to {price}",
+        "spots": "Free spots",
+        "atLeast": "{count}+",
+        "type": "Crew or Hosted",
+        "crew": "Crew House",
+        "hosted": "Hosted House",
+        "language": "Language",
+        "placeType": "Type",
+        "rooms": "Rooms",
+        "roomPrice": "Price per room",
+        "pool": "Pool",
+        "withPool": "With pool",
+        "desks": "Workspaces",
+        "crewReady": "Crew-ready",
+        "crewReadyOnly": "Crew-ready only",
+        "people": "People",
+        "friendsInside": "Friends inside",
+        "verifiedHost": "Verified host"
+      }
     },
     "filtersUi": {
       "lifestyle": "Lifestyle",
@@ -1585,7 +1635,9 @@ const en = {
         "any": "Any",
         "weekend": "≤5 nights",
         "weeks": "1–2 weeks",
-        "long": "3+ weeks"
+        "long": "3+ weeks",
+        "week": "Short trip · ≤ 1 week",
+        "month": "1 month"
       },
       "price": "Price per person",
       "priceMin": "Lowest price per person",
@@ -2767,7 +2819,7 @@ const en = {
   },
   "request": {
     "cta": {
-      "manage": "Manage House",
+      "manage": "Edit House",
       "accepted": "You're in – open the House chat",
       "closed": "This House is closed",
       "pending": "Request sent · waiting for host",
@@ -3408,7 +3460,7 @@ const en = {
       "notified": `{count, plural, one {# person was notified – they get ${H.searchHeadStart}h first} other {# people were notified – they get ${H.searchHeadStart}h first}}`,
       "saveTemplate": "Save as template",
       "templateSaved": "Saved as a template",
-      "yourHouses": "Go to Your houses",
+      "yourHouses": "Go to Manage",
       "copyInvite": "Copy invite link",
       "inviteCopied": `Invite link copied – the spot is held for ${H.invite}h`
     },
@@ -3582,7 +3634,7 @@ const en = {
     }
   },
   "houses": {
-    "title": "Your houses",
+    "title": "Manage",
     "view": {
       "crew": "Crew",
       "crewList": "Crew list",
@@ -3621,7 +3673,7 @@ const en = {
           "saved": { "title": "More like these", "line": "Houses with the same vibe", "titleEmpty": "Tap ♡ to save Houses", "lineEmpty": "They wait for you here" }
         },
         "tabs": {
-          "label": "Your houses",
+          "label": "Manage",
           "joining": "Joining",
           "hosting": "Hosting",
           "earnings": "Earnings",
@@ -3635,7 +3687,7 @@ const en = {
         "moreTasks": "+ {count} more",
         "fewer": "Show less",
         "openThisHouse": "Open House",
-        "yourHousesCount": "Your houses · {count}",
+        "yourHousesCount": "Manage · {count}",
         "livedInCount": "Lived in · {count}",
         "filterLabel": "Show",
         "filter": {
@@ -3665,7 +3717,7 @@ const en = {
           "checkInAt": "Check-in {date}, {time}",
           "rent": "Rent: {paid} of {total} paid",
           "openChat": "Open chat",
-          "manage": "Manage House",
+          "manage": "Edit House",
           "view": "View House",
           "firstTitle": "Your first House is out there",
           "nextTitle": "Your next House is out there",
@@ -3861,7 +3913,7 @@ const en = {
           "waiting": "Waiting",
           "livedIn": "Lived in",
           "nextTrip": "For your next trip",
-          "back": "Your houses",
+          "back": "Manage",
           "saved": "Saved",
           "places": "Your places",
           "getStarted": "Get started"
@@ -4708,7 +4760,7 @@ const en = {
       "meta": "{kind} · {rooms, plural, one {# free room} other {# free rooms}} · {rent} a month",
       "rental": "Rented {range}",
       "freeRooms": "{count, plural, one {# free room} other {# free rooms}}",
-      "back": "Your houses",
+      "back": "Manage",
       "windowsTitle": "Windows",
       "windowPast": "Lived in",
       "windowComing": "Coming up",
@@ -5625,7 +5677,7 @@ const en = {
       "hostingOn": "Hosting · {date}",
       "goingOn": "Going · {date}",
       "moreHouses": "+{count} more",
-      "manageInYourHouses": "Manage in Your houses →",
+      "manageInYourHouses": "Open in Manage →",
       "quick": {
         "saved": "Saved",
         "savedCount": "{count, plural, one {# house} other {# houses}}",
@@ -5667,7 +5719,7 @@ const en = {
       "stripPreview": "How others see your profile",
       "shareHostPage": "Share host page",
       "livedTogether": "You lived together in {house}",
-      "moreInYourHouses": "{count} more in Your houses →",
+      "moreInYourHouses": "{count} more in Manage →",
       "yourPeople": "Your people",
       "livedWithHead": "People",
       "seeAllPeople": "See all {count} →",
@@ -8087,7 +8139,7 @@ const en = {
     "view": "Places",
     "title": "Places",
     "summary": "{count, plural, one {# place} other {# places}} · {countries, plural, one {# country} other {# countries}}",
-    "intro": "Homes owners list on Simpulo. Pick one and open a House with your people.",
+    "intro": "Places waiting for a crew. Pick one and start a House.",
     "empty": "No places here yet.",
     "card": {
       "rooms": "{count, plural, one {# room} other {# rooms}}",
@@ -8102,7 +8154,17 @@ const en = {
       "curated": "Curated",
       "curatedInfo": "Checked by Simpulo",
       "example": "Example",
-      "types": { "house": "House", "villa": "Villa", "apartment": "Apartment", "loft": "Loft", "coliving": "Coliving" }
+      "types": { "house": "House", "villa": "Villa", "apartment": "Apartment", "loft": "Loft", "coliving": "Coliving" },
+      "owner": "{name} · owner",
+      "simpulo": "Simpulo",
+      "fits": "Fits a crew of {count}",
+      "noMonths": "Dates on request",
+      "openSpot": "Open spot",
+      "whenFull": "~{price} pp / month when full",
+      "startHere": "Start a House here →",
+      "roomFor": "{count, plural, one {Room for #} other {Room for #}}",
+      "moreSpots": "+{count}",
+      "perPersonMonth": "~{price} pp / month"
     },
     "page": {
       "facts": "At a glance",
@@ -8129,7 +8191,7 @@ const en = {
       "pricesNote": "Prices per room are set by size and bathroom.",
       "openPhoto": "Photo {number} of {count}",
       "beFirst": "No House here yet. Be the first.",
-      "openHere": "Open a House here",
+      "openHere": "Start a House here →",
       "save": "Save",
       "saved": "Saved",
       "owner": "Owner · {name}",

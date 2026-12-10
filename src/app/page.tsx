@@ -33,7 +33,7 @@ export default async function HomePage() {
     description: t("siteDescription"),
     inLanguage: "en",
     // Search from a search engine or an AI answer: a place name opens Explore there (?q=, lib/exploreFilters.ts).
-    potentialAction: { "@type": "SearchAction", target: { "@type": "EntryPoint", urlTemplate: `${absoluteUrl("/explore")}?q={search_term_string}` }, "query-input": "required name=search_term_string" },
+    potentialAction: { "@type": "SearchAction", target: { "@type": "EntryPoint", urlTemplate: `${absoluteUrl("/houses")}?q={search_term_string}` }, "query-input": "required name=search_term_string" },
   };
   return (
     <>

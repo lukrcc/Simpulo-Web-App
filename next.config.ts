@@ -20,6 +20,15 @@ const nextConfig: NextConfig = {
     return [
       // The password page of the preview gate and the demo is /preview (old demo links keep working, with ?next=).
       { source: "/demo-login", destination: "/preview", permanent: false },
+      // Themes and Short Trips are no pages of their own any more (CLAUDE.md "Explore – Houses | Places"): Explore with the filter set.
+      { source: "/themes", destination: "/houses", permanent: true },
+      { source: "/themes/:theme", destination: "/houses?vibe=:theme", permanent: true },
+      { source: "/collections/short-trips", destination: "/houses?len=week", permanent: true },
+      // Houses and Places are tabs now (CLAUDE.md "Navigation neu – Houses & Places in der Tab-Leiste"): the old Explore routes land there; the
+      // query goes along.
+      { source: "/explore", has: [{ type: "query", key: "view", value: "places" }], destination: "/places", permanent: true },
+      { source: "/explore", has: [{ type: "query", key: "view", value: "short" }], destination: "/houses?len=week", permanent: true },
+      { source: "/explore", destination: "/houses", permanent: true },
       // Getting the app: /get.
       { source: "/install", destination: "/get", permanent: false },
       // SEO URLs: House pages moved from /stays/… to /house/…, the imprint to /impressum – old links keep working.
@@ -45,8 +54,11 @@ const nextConfig: NextConfig = {
       // The FAQ became the help center (/help): the old role picks its topic, anchors keep working (the browser keeps the #).
       { source: "/faq", has: [{ type: "query", key: "role", value: "host" }], destination: "/help?cat=hosting", permanent: true },
       { source: "/faq", destination: "/help", permanent: true },
-      { source: "/your-houses/hosting", destination: "/your-houses/all/hosting", permanent: true },
-      { source: "/your-houses/joined", destination: "/your-houses/all/going", permanent: true },
+      { source: "/your-houses/hosting", destination: "/manage/all/hosting", permanent: true },
+      { source: "/your-houses/joined", destination: "/manage/all/going", permanent: true },
+      // Your houses is "Manage" now (CLAUDE.md "Manage statt Your houses"): the old route and everything under it land there.
+      { source: "/your-houses", destination: "/manage", permanent: true },
+      { source: "/your-houses/:path*", destination: "/manage/:path*", permanent: true },
       // Short links (lib/links.ts): /h/[id] is a page of its own (the House by role); invites and creators are placeholders for now.
       // An invite link from the invite sheet (components/InviteSheet): the code is the invite's token – its page holds the spot for 48h.
       { source: "/i/:code", destination: "/invite/:code", permanent: false },
@@ -54,21 +66,20 @@ const nextConfig: NextConfig = {
       { source: "/c/:handle", destination: "/", permanent: false },
       // Hosting is explained in the FAQ (Hosting) – no page of its own.
       // Notifications live in Messages › Updates.
-      { source: "/notifications", destination: "/your-houses", permanent: true },
+      { source: "/notifications", destination: "/manage", permanent: true },
       // The own profile, short: /me.
       { source: "/me", destination: "/profile", permanent: false },
       // Editing happens on the profile itself (CLAUDE.md "Profil final"): edit mode at /profile?edit=1; Your people is on the profile too.
       { source: "/profile/edit", destination: "/profile?edit=1", permanent: true },
       { source: "/people", destination: "/profile#spotlight", permanent: true },
       // Messages was "Chats · Updates": the updates are Your houses' Activity now.
-      { source: "/messages", has: [{ type: "query", key: "tab", value: "updates" }], destination: "/your-houses", permanent: true },
-      { source: "/houses", destination: "/your-houses", permanent: true },
+      { source: "/messages", has: [{ type: "query", key: "tab", value: "updates" }], destination: "/manage", permanent: true },
       // /houses/[id] is a House's private area now (members and the host); its old management path opens the Manage tab.
       { source: "/houses/:id/manage", destination: "/houses/:id?tab=manage", permanent: true },
-      { source: "/my-stays", has: [{ type: "query", key: "id", value: "(?<id>.+)" }], destination: "/your-houses/:id", permanent: true },
-      { source: "/my-stays", destination: "/your-houses", permanent: true },
-      { source: "/my-stays/:id/edit", destination: "/your-houses/:id/edit", permanent: true },
-      { source: "/my-stays/:id", destination: "/your-houses/:id", permanent: true },
+      { source: "/my-stays", has: [{ type: "query", key: "id", value: "(?<id>.+)" }], destination: "/manage/:id", permanent: true },
+      { source: "/my-stays", destination: "/manage", permanent: true },
+      { source: "/my-stays/:id/edit", destination: "/manage/:id/edit", permanent: true },
+      { source: "/my-stays/:id", destination: "/manage/:id", permanent: true },
       // Messages: /messages and /messages/[threadId].
       // One list for every chat: the old question links go to the chat itself; ?tab= is gone.
       { source: "/messages/q/:threadId", destination: "/messages/:threadId", permanent: true },

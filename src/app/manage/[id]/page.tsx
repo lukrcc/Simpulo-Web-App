@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** Old links: a House lives on /h/[id] now (guests), its management on /h/[id]?tab=manage (host). ?focus= goes along. */
-export default function OldManagePage({ params }: PageProps<"/your-houses/[id]">) {
+export default function OldManagePage({ params }: PageProps<"/manage/[id]">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <HouseRedirect params={params} />

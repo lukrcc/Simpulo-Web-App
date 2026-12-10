@@ -3,7 +3,7 @@
 import { hidesPhotoUntilAccepted, hostPageInSearch, hostsPublicly, profileHref } from "@/lib/privacy";
 import { copyText } from "@/lib/clipboard";
 import { useMyApplication } from "@/components/platform/HostApply";
-import { BadgeCheck, Bell, HousePlus, Check, HelpCircle, Info, LifeBuoy, Languages, LayoutDashboard, CreditCard, Lock, Search, Settings2, ShieldCheck, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Bell, HousePlus, Check, HelpCircle, Info, LifeBuoy, Languages, Moon, LayoutDashboard, CreditCard, Lock, Search, Settings2, ShieldCheck, type LucideIcon } from "lucide-react";
 import { BackText } from "@/components/ui/BackButton";
 import { useFormatter, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -40,6 +40,7 @@ import { VerificationArea } from "@/components/settings/VerificationArea";
 import { openToNewCrews } from "@/lib/suggestions";
 import { findUser, getCurrentUser, settingsOf, useStore } from "@/lib/store";
 import type { User } from "@/lib/types";
+import { ThemeSwitch } from "@/components/settings/ThemeSwitch";
 import { SETTINGS_ALIASES, SETTINGS_ENTRIES, SETTINGS_SECTIONS, SETTINGS_SUBPAGES, type SettingsIcon, type SettingsSection, type SettingsSubpage } from "@/config/settings";
 
 /** The rows' small symbols (config/settings.ts names them). */
@@ -163,6 +164,18 @@ function SettingsHome({ me, isAdmin }: { me: User; isAdmin: boolean }) {
             title={<span className="text-h3 text-ink">{me.name.split(" ")[0]}</span>}
             subtitle={tu("accountCardSub")}
             chevron
+          />
+        </SettingsGroup>
+        {/* Light and dark (CLAUDE.md "Navigation neu – Houses & Places in der Tab-Leiste"): signed in the switch lives here, not in the tab bar. */}
+        <SettingsGroup>
+          <SettingsRow
+            icon={
+              <IconTile>
+                <Moon aria-hidden strokeWidth={1.75} />
+              </IconTile>
+            }
+            title={tu("nav.appearance")}
+            control={<ThemeSwitch />}
           />
         </SettingsGroup>
         {groups.map((rows) => (

@@ -94,7 +94,11 @@ export function Button({ variant = "primary", size = "md", icon = false, classNa
  * (fade 150ms, HeaderOpenIcon). No underline. Product and admin.
  */
 export const headerActionStyles = cn(
-  // No capsule (CLAUDE.md "Open a House im Seiten-Header ohne Capsule"): no ground, no shadow, no edge – icon + words in the text colour;
-  // on hover a soft grey ground (fully round, black 6 % / dark white 8 %), 150ms. The padding is always there, so nothing moves.
-  "group/open inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-transparent px-4 text-nav font-medium text-(--open-house-text) no-underline [text-shadow:none] transition-colors duration-150 ease-out hover:bg-(--header-open-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) motion-reduce:transition-none [&_svg]:size-4 [&_svg]:shrink-0",
+  // "+ Open a House" in the header (CLAUDE.md "Open a House-Kapsel wie die Such-Kapsel"): its own capsule in the search capsule's style – the
+  // tab bar's glass (.glass-float) and shadow, the tab bar's height (44px), fully round. Inside: an orange circle (28px) with a white plus,
+  // then the words in the text colour, bold like "simpulo" – set explicitly (!) so no global link or header colour wins. Hover scale 0.98 and
+  // the ground a touch greyer. Dark: the same dark glass, the words light, the circle stays orange.
+  "glass-float group/open inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2.5 rounded-full py-1 pl-2 pr-4.5 text-nav font-bold text-(--text)! no-underline [text-shadow:none] shadow-(--shadow-float) transition-[scale,background-color] duration-150 ease-out hover:scale-[0.98] hover:bg-[color-mix(in_oklab,var(--glass-float-solid)_93%,var(--text))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) motion-reduce:transition-none motion-reduce:hover:scale-100",
 );
+/** The orange circle with the white plus at the start of "Open a House". */
+export const headerActionPlus = "flex size-7 shrink-0 items-center justify-center rounded-full bg-(--brand-action) text-on-signal [&_svg]:size-4";

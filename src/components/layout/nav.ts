@@ -2,9 +2,9 @@ import type { LucideIcon } from "lucide-react";
 import { NAV_ICONS } from "@/config/nav";
 
 export interface NavItem {
-  href: "/" | "/your-houses" | "/messages" | "/profile" | "/saved";
+  href: "/" | "/places" | "/manage" | "/messages" | "/profile" | "/saved";
   /** Message key under nav.items */
-  labelKey: "explore" | "host" | "howItWorks" | "houses" | "messages" | "profile" | "saved";
+  labelKey: "explore" | "places" | "host" | "howItWorks" | "houses" | "messages" | "profile" | "saved";
   icon: LucideIcon;
   /** Who sees the tab: guests only, logged-in members only, or everyone */
   audience: "guest" | "member" | "all";
@@ -15,8 +15,10 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
+  // Houses (/ – the feed) and Places, for everyone (CLAUDE.md "Navigation neu – Houses & Places in der Tab-Leiste").
   { href: "/", labelKey: "explore", icon: NAV_ICONS.explore, audience: "all" },
-  { href: "/your-houses", labelKey: "houses", headerLabelKey: "yourHouses", icon: NAV_ICONS.houses, audience: "member" },
+  { href: "/places", labelKey: "places", icon: NAV_ICONS.places, audience: "all" },
+  { href: "/manage", labelKey: "houses", headerLabelKey: "yourHouses", icon: NAV_ICONS.houses, audience: "member" },
   { href: "/messages", labelKey: "messages", icon: NAV_ICONS.messages, audience: "member" },
   { href: "/profile", labelKey: "profile", icon: NAV_ICONS.profile, audience: "member", tabBarOnly: true },
   // Logged out on phones: their saved Houses (the heart on every card).
@@ -37,9 +39,11 @@ export function navItemsFor(loggedIn: boolean, place: "header" | "tabBar" = "tab
 export function isNavActive(href: NavItem["href"], pathname: string | null): boolean {
   if (!pathname) return false;
   // Your houses: /your-houses and everything under it (one House, editing).
-  if (href === "/your-houses") return pathname === "/your-houses" || pathname.startsWith("/your-houses/");
+  if (href === "/manage") return pathname === "/manage" || pathname.startsWith("/manage/");
   // Explore covers the feed, House pages and the city landing pages.
-  if (href === "/") return pathname === "/" || pathname === "/explore" || /^\/(house|co-living)\//.test(pathname);
+  if (href === "/") return pathname === "/" || pathname === "/houses" || /^\/(house|co-living|collections)\//.test(pathname);
+  // Places: the list and a place's page – not listing your own (/places/new).
+  if (href === "/places") return pathname === "/places" || (pathname.startsWith("/places/") && pathname !== "/places/new");
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -49,7 +53,7 @@ export function isNavActive(href: NavItem["href"], pathname: string | null): boo
  */
 /** Focus flows with their own head: Open a House (FocusHeader), editing a House, Edit profile / onboarding, an open chat. */
 function hasOwnHead(pathname: string): boolean {
-  return pathname === "/create" || /^\/(owner\/)?messages\/[^/]+/.test(pathname) || /^\/your-houses\/[^/]+\/edit$/.test(pathname) || pathname === "/settings/profile";
+  return pathname === "/create" || /^\/(owner\/)?messages\/[^/]+/.test(pathname) || /^\/manage\/[^/]+\/edit$/.test(pathname) || pathname === "/settings/profile";
 }
 
 /** The mobile header: everywhere except where a flow brings its own head. */

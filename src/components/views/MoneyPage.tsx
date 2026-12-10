@@ -142,7 +142,7 @@ function MoneyContent() {
   return (
     <div data-money-page className="page-grid flex flex-col gap-(--section-gap) pb-16 pt-6 md:pt-8">
       <header className="flex flex-col gap-2">
-        <BackText fallback="/your-houses" />
+        <BackText fallback="/manage" />
         <h1 className="text-h1 text-ink">{t("title")}</h1>
       </header>
 

@@ -4,9 +4,13 @@ import { CompactSearch } from "./header/CompactSearch";
 import { HeaderBack } from "@/components/layout/HeaderBack";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
+import { useHydrated } from "@/lib/useHydrated";
 import { Logo } from "./Logo";
-import { LoginLink } from "./header/LoginLink";
 import { hidesMobileHeader } from "./nav";
+import { setMobileSlot } from "@/lib/headerSlot";
+
+/** Explore's pages: the view portals its round 🔍 into the header (CLAUDE.md "Explore – Houses | Places"). */
+const isExplorePath = (p: string) => p === "/" || p === "/houses" || p === "/places" || p.startsWith("/collections/");
 
 /**
  * Phones' header (< md), the same in Safari and in the installed app, logged in or out: the wordmark left, then ONE light search field across
@@ -23,7 +27,11 @@ export function MobileHeader() {
 
 function RoutedHeader() {
   const pathname = usePathname();
+  // The search part only after mount (CLAUDE.md "Kopfzeile ohne Hydration-Fehler"): the first render – server, fallback and browser – is the
+  // same pill; Houses and Places swap in their "🔍 Search" right after.
+  const hydrated = useHydrated();
   if (hidesMobileHeader(pathname)) return null;
+  if (hydrated && isExplorePath(pathname)) return <Bar search={<div ref={setMobileSlot} data-mobile-slot className="ml-auto flex shrink-0 items-center" />} />;
   return <Bar search={<CompactSearch />} />;
 }
 
@@ -37,8 +45,6 @@ function Bar({ search }: { search?: React.ReactNode }) {
           <Logo />
         </span>
         {search}
-        {/* Logged out: "Log in" – there's no tab bar without an account (CLAUDE.md "Nicht eingeloggte Besucher"). */}
-        <LoginLink className="shrink-0" />
       </div>
     </header>
   );

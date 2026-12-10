@@ -131,7 +131,7 @@ export function HostProgress({ stay, requests, chat, onSheet, onLock }: { stay: 
     current === "open" ? (
       <>
         {sentence(t("next.finish"))}
-        {action(<Button size="md" href={`/your-houses/${stay.id}/edit`}>{t("next.finishAction")}</Button>)}
+        {action(<Button size="md" href={`/manage/${stay.id}/edit`}>{t("next.finishAction")}</Button>)}
       </>
     ) : current === "crew" ? (
       requests.length > 0 ? (

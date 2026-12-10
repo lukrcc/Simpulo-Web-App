@@ -37,7 +37,7 @@ function Confirm() {
       <h1 className="text-h1 text-ink">{result ? t("title") : t("unknownTitle")}</h1>
       <p className="mt-3 max-w-[480px] text-body-lg text-muted">{result ? t("textPlace", { place }) : t("unknownText")}</p>
       <div className="mt-8">
-        <Button href="/explore">{t("explore")}</Button>
+        <Button href="/houses">{t("explore")}</Button>
       </div>
     </Container>
   );

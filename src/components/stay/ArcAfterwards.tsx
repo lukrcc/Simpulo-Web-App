@@ -68,7 +68,7 @@ export function DoItAgainPanel({ stay, compact = false }: { stay: Stay; compact?
             ))}
           </ul>
           {!compact && (
-            <Link href={`/explore?category=${stay.vibe}`} className="text-small font-semibold text-ink underline-offset-4 hover:underline">
+            <Link href={`/houses?category=${stay.vibe}`} className="text-small font-semibold text-ink underline-offset-4 hover:underline">
               {t("moreLike")} →
             </Link>
           )}

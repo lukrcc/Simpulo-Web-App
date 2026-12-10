@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, CalendarDays, Inbox, MessageCircle, LogIn, Moon, Plus, Sun, UserPlus, Wallet, type LucideIcon } from "lucide-react";
+import { Building2, CalendarDays, Inbox, MessageCircle, LogIn, Moon, Plus, Sun, Wallet, type LucideIcon } from "lucide-react";
 import { useThemeToggle } from "@/components/settings/ThemeSwitch";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
 import Link from "next/link";
@@ -81,14 +81,14 @@ export function BottomTabBar() {
   const me = getCurrentUser(store);
   const requireAuth = useRequireAuth();
   const t = useTranslations("nav");
-  const tMenu = useTranslations("nav.menu");
   const unread = useMessagesUnread().chats;
   // The "+": Open a House – before the launch without an accepted application "Apply to host".
   const openEntry = useOpenHouseEntry();
   const navRef = useRef<HTMLElement>(null);
   // No tab bar for visitors (CLAUDE.md "Besucher-Explore = eingeloggtes Explore"): the header has "Open a House" and "Log in". It follows the
   // store's login, so it appears right after signing in – no reload.
-  const hidden = !me || hidesTabBar(pathname, Boolean(me));
+  // Visitors have it too now (CLAUDE.md "Navigation neu – Houses & Places in der Tab-Leiste"): Houses · Places · Log in (+ light/dark).
+  const hidden = hidesTabBar(pathname, Boolean(me));
   const hydrated = useHydrated();
   const viewMode = useViewMode();
   const owner = Boolean(me) && (viewMode === "owner" || pathname.startsWith("/owner"));
@@ -115,7 +115,9 @@ export function BottomTabBar() {
     };
   }, [admin]);
 
-  if (hidden) return null;
+  // The bar is fixed (its room is --tabbar-clear in CSS, set from the server on): it draws only after mount, so the first render – server,
+  // Suspense fallback and browser – is the same (nothing), whatever the login, the view or the route (CLAUDE.md "Kopfzeile ohne Hydration-Fehler").
+  if (hidden || !hydrated) return null;
 
   const tab = (href: NavItem["href"], label: string, extra?: ReactNode) => {
     const active = isNavActive(href, pathname);
@@ -171,9 +173,10 @@ export function BottomTabBar() {
           ) : (
           <>
           {tab("/", t("items.explore"))}
+          {tab("/places", t("items.places"))}
           {me ? (
             <>
-              {tab("/your-houses", t("items.yourHouses"))}
+              {tab("/manage", t("items.yourHouses"))}
               {/* Open a House: phones and tablets only (their header has none) – in the middle, never orange. */}
               <li className="flex flex-1 items-center justify-center split:hidden md:flex-none">
                 <Link href={openEntry.href} aria-label={openEntry.allowed ? t("openHouse") : openEntry.label} className="press flex h-10 w-14 items-center justify-center rounded-full bg-(--header-pill-active) text-ink md:h-8 md:w-11 transition-colors duration-150 active:bg-(--header-pill-hover)">
@@ -207,18 +210,15 @@ export function BottomTabBar() {
                   <span className="bar-label">{t("logIn")}</span>
                 </button>
               </li>
-              <li className="flex-1 md:flex-none">
-                <button type="button" onClick={() => requireAuth(undefined, { reason: "signup" })} className={cn(CELL, OFF)}>
-                  <UserPlus aria-hidden className="size-[22px] md:size-[18px]" strokeWidth={1.75} />
-                  <span className="bar-label">{tMenu("signUp")}</span>
-                </button>
-              </li>
             </>
           )}
           </>
           )}
           {/* Light ↔ dark at the end (CLAUDE.md "Hell/Dunkel in die Tab-Leiste"), after a fine upright line; the icon shows where it goes –
               the moon in the light mode, the sun in the dark one. From 744px; phones have it in Settings (no room). */}
+          {/* Back as it was (CLAUDE.md "Hell/Dunkel in der Tab-Leiste wieder da"): signed in and visitors alike; Settings › Appearance reads and
+              writes the same choice (the html's data-theme), so both stay in step. The bar draws only after mount – the icon is never in the
+              server's render. */}
           <li aria-hidden className="mx-1 h-5 w-px self-center bg-line max-md:hidden" />
           <li className="max-md:hidden">
             <ThemeToggleButton />
@@ -228,7 +228,7 @@ export function BottomTabBar() {
   );
   return (
     <>
-      {hydrated ? createPortal(bar, document.body) : bar}
+      {createPortal(bar, document.body)}
     </>
   );
 }

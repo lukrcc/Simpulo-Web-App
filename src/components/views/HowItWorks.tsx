@@ -121,7 +121,7 @@ export function HowItWorks() {
               id="landing-houses"
               title={rules.shelf === "examples" ? t("houses.examplesTitle") : t("houses.openTitle")}
               subline={rules.shelf === "examples" ? t("houses.examplesText") : t("houses.openText")}
-              seeAll={{ href: "/explore", label: t("houses.seeAll") }}
+              seeAll={{ href: "/houses", label: t("houses.seeAll") }}
             />
             <HouseShelf stays={shelf} />
           </Container>

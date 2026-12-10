@@ -52,7 +52,7 @@ export function PlacePage({ params }: { params: Promise<{ id: string }> }) {
   // A listed place (Simpulo Places) is public while live; everything else only for its owner.
   const visible = mine || place?.listing?.status === "live";
   useEffect(() => {
-    if (ready && !visible) router.replace("/your-houses");
+    if (ready && !visible) router.replace("/manage");
   }, [ready, visible, router]);
   if (!ready || !place || !visible) return <PageSkeleton />;
   if (place.listing) return <ListedPlace place={place} mine={mine} />;
@@ -64,7 +64,7 @@ export function PlacePage({ params }: { params: Promise<{ id: string }> }) {
   const kind = accommodationOf(place.accommodationType)?.type.label ?? "";
   return (
     <Container className="explore-width pb-16 pt-8 md:pt-10">
-      <BackLink href="/your-houses" className="inline-flex items-center gap-1 text-small font-semibold text-muted transition-colors hover:text-ink">
+      <BackLink href="/manage" className="inline-flex items-center gap-1 text-small font-semibold text-muted transition-colors hover:text-ink">
         <ChevronLeft aria-hidden className="size-4" />
         {t("back")}
       </BackLink>
@@ -156,7 +156,7 @@ function ListedPlace({ place, mine }: { place: Place; mine: boolean }) {
   return (
     <>
       <Container className="pt-6 md:pt-8">
-        <BackText fallback={mine ? "/owner/places" : "/explore?view=places"} />
+        <BackText fallback={mine ? "/owner/places" : "/places"} />
 
       </Container>
       {/* The photos as one row (PlacePhotoRow – the same for users and the owner): from the page's gutter to the window's right edge, so
@@ -285,7 +285,7 @@ function ListedPlace({ place, mine }: { place: Place; mine: boolean }) {
             cards={suggestions.map((stay) => ({ key: stay.id, node: <HouseCard variant="shelf" stay={stay} host={findUser(store, stay.hostId)} crew={getCrew(store, stay)} /> }))}
             cols={4}
             showCount={false}
-            seeAll="/explore"
+            seeAll="/houses"
           />
         </DarkBand>
       )}

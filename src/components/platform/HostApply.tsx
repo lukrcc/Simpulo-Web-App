@@ -76,7 +76,7 @@ export function ApplicationStatus({ application, justSent = false }: { applicati
         </Button>
       )}
       {application.status !== "yes" && (
-        <Button href="/explore" variant="secondary" className="mt-8">
+        <Button href="/houses" variant="secondary" className="mt-8">
           {t("back")}
         </Button>
       )}

@@ -170,7 +170,7 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
     ...(localStay
       ? [{ key: "local-draft", stay: localStay, waits: false, kind: "draft" as const, node: <DraftCard stay={localStay} href="/create" onDelete={() => { clearDraft(); setLocalDraft(null); }} /> }]
       : []),
-    ...drafts.map((stay) => ({ key: stay.id, stay, waits: false, kind: "draft" as const, node: <DraftCard stay={stay} href={`/your-houses/${stay.id}/edit`} onDelete={() => store.deleteDraft(stay.id)} /> })),
+    ...drafts.map((stay) => ({ key: stay.id, stay, waits: false, kind: "draft" as const, node: <DraftCard stay={stay} href={`/manage/${stay.id}/edit`} onDelete={() => store.deleteDraft(stay.id)} /> })),
     ...hosting.map((stay) => ({ key: stay.id, stay, waits: waits(stay), kind: "hosting" as const, node: <YourHouseCard stay={stay} now={now} /> })),
     ...joined.map(({ request, stay }) => ({ key: stay.id, stay, waits: waits(stay), kind: "joined" as const, node: <YourHouseCard stay={stay} now={now} request={request} /> })),
   ];
@@ -382,7 +382,7 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
   const myLifestyle = mostOf([...goingStays, ...livedIn, ...hosting].map((st) => lifestyleOf(st)));
   const exploreHref = (params: Record<string, string | undefined>) => {
     const q = new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => Boolean(e[1])));
-    return `/explore${q.size ? `?${q}` : ""}`;
+    return `/houses${q.size ? `?${q}` : ""}`;
   };
   const tNext = (row: string, key: "title" | "line", empty: boolean) => tDash(`nextStep.${row}.${empty ? `${key}Empty` : key}` as "nextStep.going.title");
   const nextCard = (row: "going" | "hosting" | "places" | "livedIn" | "saved", empty: boolean): { key: string; node: ReactNode } => {
@@ -397,7 +397,7 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
             : row === "livedIn"
               ? livedIn[0]
                 ? { href: withEntry(againHref(livedIn[0].id), "doItAgain"), icon: Repeat }
-                : { ...tracked("/explore"), icon: Repeat }
+                : { ...tracked("/houses"), icon: Repeat }
               : { ...tracked(exploreHref({ vibe: mostOf(savedStays.map((st) => st.vibe)), life: mostOf(savedStays.map((st) => lifestyleOf(st))) })), icon: Heart };
     return { key: `next-${row}`, node: <NextStepCard row={row} title={tNext(row, "title", empty)} line={tNext(row, "line", empty)} {...target} /> };
   };
@@ -417,7 +417,7 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
     sections.push({
       key: "getStarted",
       cards: [
-        { key: "find", node: <NextStepCard row="getStarted" href="/explore" icon={Compass} title={tDash("getStarted.find.title")} line={tDash("getStarted.find.line")} onClick={() => track("next_step_click", { row: "getStarted" })} /> },
+        { key: "find", node: <NextStepCard row="getStarted" href="/houses" icon={Compass} title={tDash("getStarted.find.title")} line={tDash("getStarted.find.line")} onClick={() => track("next_step_click", { row: "getStarted" })} /> },
         { key: "open", node: <NextStepCard row="getStarted" href={withEntry("/create", "firstHouse")} icon={HousePlus} title={tDash("getStarted.open.title")} line={tDash("getStarted.open.line")} /> },
         { key: "place", node: <NextStepCard row="getStarted" href={"/list-your-place"} icon={MapPinPlus} title={tDash("getStarted.place.title")} line={tDash("getStarted.place.line")} /> },
       ],
@@ -428,7 +428,7 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
     const row = rows.find((r) => r.key === group)!;
     return (
       <Container className="explore-width explore-root pb-16 pt-8 md:pt-10">
-        <BackLink href="/your-houses" className="inline-flex items-center gap-1 text-small font-semibold text-muted transition-colors hover:text-ink">
+        <BackLink href="/manage" className="inline-flex items-center gap-1 text-small font-semibold text-muted transition-colors hover:text-ink">
           <ChevronLeft aria-hidden className="size-4" />
           {tDash("rows.back")}
         </BackLink>
@@ -579,7 +579,7 @@ function HeroCard({ stay, now, placeId, fresh }: { stay?: Stay; now: string; pla
             <p className="text-h3 text-on-image">{fresh ? td("hero.firstTitle") : td("hero.nextTitle")}</p>
             {/* Dark glass capsules with light text – no white buttons (CLAUDE.md "Hero ohne Knopf"); "Find a House" with a small orange dot. */}
             <div className="flex flex-wrap gap-2">
-              <Link href="/explore" className="press inline-flex h-9 items-center gap-2 rounded-full bg-shade/45 px-4 text-body font-semibold text-on-image backdrop-blur-md transition-colors duration-150 hover:bg-shade/60">
+              <Link href="/houses" className="press inline-flex h-9 items-center gap-2 rounded-full bg-shade/45 px-4 text-body font-semibold text-on-image backdrop-blur-md transition-colors duration-150 hover:bg-shade/60">
                 <span aria-hidden className="size-1.5 rounded-full bg-(--brand-action)" />
                 {td("hero.find")}
               </Link>
@@ -641,7 +641,7 @@ function NextTripBand({ cards, cols, title }: { cards: { key: string; node: Reac
     // The page's end: the band reaches under the tab bar to the window's foot; its cards end --tabbar-safe above it (as far from the tab bar
     // as the tab bar from the edge).
     <DarkBand className="mb-[calc(-1*var(--tabbar-safe))] mt-(--section-gap)" padding="pt-10 md:pt-16 pb-(--tabbar-safe)" pageEnd>
-      <CardRow id="nextTrip" title={title} cards={cards} cols={cols} showCount={false} seeAll="/your-houses/all/nextTrip" />
+      <CardRow id="nextTrip" title={title} cards={cards} cols={cols} showCount={false} seeAll="/manage/all/nextTrip" />
     </DarkBand>
   );
 }

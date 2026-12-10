@@ -23,13 +23,11 @@ export interface TestRoute {
 
 export const TEST_ROUTES: readonly TestRoute[] = [
   // Explore and public pages
-  { route: "/", key: "start", label: "Start", skip: "dieselbe Seite wie /explore" },
-  { route: "/explore", key: "explore", label: "Explore", core: true },
+  { route: "/", key: "start", label: "Start", skip: "dieselbe Seite wie /houses" },
+  { route: "/houses", key: "explore", label: "Houses", core: true },
   { route: "/co-living/[city]", key: "stadt", label: "Stadtseite", example: "/co-living/lisbon" },
   { route: "/collections/[slug]", key: "sammlung", label: "Sammlung", example: "/collections/last-spot" },
-  { route: "/places", key: "orte", label: "Alle Orte" },
-  { route: "/themes", key: "themen", label: "Alle Themen" },
-  { route: "/themes/[theme]", key: "thema", label: "Themenseite", example: "/themes/fitness" },
+  { route: "/places", key: "orte", label: "Places" },
   { route: "/house/[slug]", key: "house", label: "House-Seite", example: "/house/surf-coach-house-ericeira", core: true },
   { route: "/house/[slug]", key: "anfrage", label: "Anfrage-Fenster", example: "/house/surf-coach-house-ericeira", action: "request", core: true },
   { route: "/h/[id]", key: "house-kurzlink", label: "House-Kurzlink", skip: "leitet Mitglieder und Host auf /houses/[id], sonst die öffentliche House-Seite" },
@@ -91,10 +89,10 @@ export const TEST_ROUTES: readonly TestRoute[] = [
   // Signed in
   { route: "/messages", key: "messages-liste", label: "Messages (Liste)", core: true },
   { route: "/messages/[threadId]", key: "messages-chat", label: "Messages (Chat)", example: "/messages/t-s1", core: true },
-  { route: "/your-houses", key: "your-houses", label: "Your houses", core: true },
-  { route: "/your-houses/[id]", key: "your-houses-house", label: "Your houses › House", skip: "leitet auf /h/[id] bzw. /h/[id]?tab=manage" },
-  { route: "/your-houses/[id]/edit", key: "house-bearbeiten", label: "House bearbeiten", example: "/your-houses/s1/edit" },
-  { route: "/your-houses/all/[group]", key: "your-houses-alle", label: "Your houses › See all", example: "/your-houses/all/hosting" },
+  { route: "/manage", key: "your-houses", label: "Manage", core: true },
+  { route: "/manage/[id]", key: "your-houses-house", label: "Manage › House", skip: "leitet auf /h/[id] bzw. /h/[id]?tab=manage" },
+  { route: "/manage/[id]/edit", key: "house-bearbeiten", label: "House bearbeiten", example: "/manage/s1/edit" },
+  { route: "/manage/all/[group]", key: "your-houses-alle", label: "Manage › See all", example: "/manage/all/hosting" },
   { route: "/money", key: "money", label: "Money" },
   { route: "/profile", key: "profil", label: "Profil", core: true },
   { route: "/saved", key: "saved", label: "Saved" },

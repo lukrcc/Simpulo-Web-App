@@ -46,7 +46,18 @@ let lastPush: { key: string; at: number } | null = null;
  */
 export function setExploreFilters(next: ExploreFilters, key = "") {
   const url = new URL(window.location.href);
-  const target = url.pathname + withFilters(url.searchParams, next) + url.hash;
+  pushSearch(withFilters(url.searchParams, next), key);
+}
+
+/** The URL's query string (empty on the server and while hydrating) – the Places view's filters read it (lib/placeFilters.ts). */
+export function useLocationSearch(): string {
+  return useSyncExternalStore(subscribe, () => window.location.search, () => "");
+}
+
+/** A new query string for this page: a history entry (or the same one again within a second for the same `key`), then every reader updates. */
+export function pushSearch(query: string, key = "") {
+  const url = new URL(window.location.href);
+  const target = url.pathname + query + url.hash;
   if (target === url.pathname + url.search + url.hash) return;
   const now = Date.now();
   const coalesce = key !== "" && lastPush?.key === key && now - lastPush.at < COALESCE_MS;

@@ -61,7 +61,7 @@ function DoneContent() {
         </section>
       )}
       <div className="mt-10 flex flex-wrap gap-3">
-        <Button href="/explore">{t("explore")}</Button>
+        <Button href="/houses">{t("explore")}</Button>
         <Button href="/profile" variant="secondary">
           {t("profile")}
         </Button>

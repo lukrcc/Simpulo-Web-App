@@ -71,7 +71,7 @@ export async function AnswerPage({ kind, facts, path, city }: { kind: AnswerKind
               );
             })}
           </ul>
-          <Link href={city ? `/co-living/${city.slug}` : "/explore"} className="mt-3 inline-block text-body font-semibold text-ink underline-offset-4 hover:underline">
+          <Link href={city ? `/co-living/${city.slug}` : "/houses"} className="mt-3 inline-block text-body font-semibold text-ink underline-offset-4 hover:underline">
             {city ? t("cityAll", { city: city.name }) : t("exploreAll")} →
           </Link>
         </section>
