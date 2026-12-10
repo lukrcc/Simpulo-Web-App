@@ -283,6 +283,11 @@ export const UPCOMING_POLICY = {
 } as const;
 
 /** Crew-ready (CLAUDE.md "Crew-ready-Standard"): what a place needs so a crew lives well there. */
+/** Open a House (CLAUDE.md "Open-a-House-Flow neu"): does the host pay the guests' 10 % on their own room? No – the one place in the code. */
+export const HOST_PAYS_FEE_ON_OWN_ROOM = false;
+/** The room tiers' weights for splitting the rent, and what an own bath adds. */
+export const ROOM_SPLIT = { small: 0.8, standard: 1, large: 1.2, ownBath: 0.15 } as const;
+
 export const CREW_READY = { minBedroomsWithDoor: 3, maxPeoplePerBathroom: 2, minWifiMbps: 50, minStayWeeks: 2 } as const;
 
 /** Owner view › Requests (CLAUDE.md "Besitzer-Ansicht"): an owner answers a crew's request for their place within this many hours. */

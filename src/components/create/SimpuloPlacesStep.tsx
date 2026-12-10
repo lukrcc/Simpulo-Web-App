@@ -20,6 +20,8 @@ import type { Place } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
 import { KindStep, type StepProps } from "./HouseSteps";
+import { FindOwnPlace } from "@/components/places/FindOwnPlace";
+import { WhereToLook } from "@/components/places/WhereToLook";
 import { fieldId, simpuloPick, simpuloRent, type FormState } from "./model";
 import { linkSourceOf, normalizeListing } from "@/lib/listings";
 
@@ -48,8 +50,8 @@ export function freeFor(place: Place, form: Pick<FormState, "month" | "monthEnd"
   return pickedMonths(form).every((m) => free.has(m));
 }
 
-export function SimpuloPlacesStep(props: StepProps) {
-  const { form, patch } = props;
+export function SimpuloPlacesStep(props: StepProps & { /** The new flow's "The place" (CLAUDE.md "Open-a-House-Flow neu"): only the list – no capsules, only places free in the months picked */ only?: boolean }) {
+  const { form, patch, only = false } = props;
   const t = useTranslations("simpuloPlaces.pick");
   const tCard = useTranslations("simpuloPlaces.card");
   const tOld = useTranslations("create.simpuloPlaces");
@@ -59,22 +61,23 @@ export function SimpuloPlacesStep(props: StepProps) {
   const now = useNow();
   const today = now === null ? "" : new Date(now).toISOString().slice(0, 10);
   const places = publicPlaces(store.places);
-  const [way, setWay] = useState<"simpulo" | "link">(form.simpuloPlaceId || places.length > 0 ? "simpulo" : "link");
+  const [way, setWay] = useState<"simpulo" | "link" | "find">(only || form.simpuloPlaceId || places.length > 0 ? "simpulo" : "link");
   const [query, setQuery] = useState(() => (form.simpuloPlaceId ? "" : form.city.trim()));
   const q = query.trim().toLowerCase();
   const shown = places
     .filter((p) => !q || [p.name, p.listing?.location.city, p.listing?.location.area, p.listing?.location.region, p.listing?.location.country].some((s) => s?.toLowerCase().includes(q)))
     // Free in the months picked first, the rest after.
+    .filter((p) => !only || freeFor(p, form) || form.simpuloPlaceId === p.id)
     .toSorted((a, b) => Number(freeFor(b, form)) - Number(freeFor(a, form)));
 
   const pick = (place: Place) => {
     const next = { ...form, ...simpuloPick(place, form) };
     patch({ ...simpuloPick(place, form), totalPrice: simpuloRent(place, next, today) });
   };
-  const switchWay = (next: "simpulo" | "link") => {
+  const switchWay = (next: "simpulo" | "link" | "find") => {
     setWay(next);
     // A link instead: the Simpulo Place is let go.
-    if (next === "link" && form.simpuloPlaceId) patch({ simpuloPlaceId: "", placeMode: "", totalPrice: "", roomTiers: [] });
+    if (next !== "simpulo" && form.simpuloPlaceId) patch({ simpuloPlaceId: "", placeMode: "", totalPrice: "", roomTiers: [] });
   };
   const freeLine = (place: Place) => {
     const months = availableMonthsOf(place);
@@ -83,17 +86,28 @@ export function SimpuloPlacesStep(props: StepProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div role="group" aria-label={t("label")} className="flex flex-wrap gap-2">
+      {!only && <div role="group" aria-label={t("label")} className="flex flex-wrap gap-2">
         <PanelCapsule on={way === "simpulo"} aria-pressed={way === "simpulo"} onClick={() => switchWay("simpulo")}>
           {t("simpulo")}
         </PanelCapsule>
         <PanelCapsule on={way === "link"} aria-pressed={way === "link"} onClick={() => switchWay("link")}>
           {t("link")}
         </PanelCapsule>
-      </div>
-      {way === "link" ? (
+        <PanelCapsule on={way === "find"} aria-pressed={way === "find"} onClick={() => switchWay("find")}>
+          {t("find")}
+        </PanelCapsule>
+      </div>}
+      {way === "find" ? (
+        <>
+          {/* "Find your own place" (CLAUDE.md): search the big sites, paste what you find – it lands on this House's shortlist. */}
+          <FindOwnPlace stayId={null} city={form.city} month={form.month} people={form.spotsTotal} />
+          <KindStep {...props} />
+        </>
+      ) : way === "link" ? (
         <>
           <LinkField {...props} />
+          {/* Where to look for this place (CLAUDE.md "Where to look"). */}
+          <WhereToLook city={form.city} month={form.month} people={form.spotsTotal} />
           <KindStep {...props} />
         </>
       ) : (
@@ -145,9 +159,9 @@ export function SimpuloPlacesStep(props: StepProps) {
         </>
       )}
       {/* An owner opening a House in their own place: list it on Simpulo instead (CLAUDE.md "List your place"). */}
-      <Link href="/list-your-place" className="self-start text-small text-muted underline-offset-4 hover:text-ink hover:underline">
+      {!only && <Link href="/list-your-place" className="self-start text-small text-muted underline-offset-4 hover:text-ink hover:underline">
         {tOld("ownThis")}
-      </Link>
+      </Link>}
     </div>
   );
 }

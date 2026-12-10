@@ -680,14 +680,16 @@ html.sim-standalone {
 [data-floating-header] [data-search-group] {
   display: none;
 }
-:root:has([data-search-page]) [data-floating-header] [data-search-group] {
+/* A page Next keeps mounted after leaving it is hidden (display: none on its top nodes) – its mark no longer counts (CLAUDE.md "Ortsseite"):
+   coming from /places to a place's page left an empty search capsule. */
+:root:has([data-search-page]:not([style*="display: none"], [style*="display: none"] *)) [data-floating-header] [data-search-group] {
   display: block;
 }
-:root:has([data-search-page="places"]) [data-floating-header] [data-open-house-capsule] {
+:root:has([data-search-page="places"]:not([style*="display: none"], [style*="display: none"] *)) [data-floating-header] [data-open-house-capsule] {
   display: none;
 }
 @media (min-width: 744px) {
-  :root:not(:has([data-search-page], [data-house-booking])) {
+  :root:not(:has([data-search-page]:not([style*="display: none"], [style*="display: none"] *), [data-house-booking], [data-place-capsule])) {
     --header-h: 0px;
     --header-total: var(--band-h);
     --header-open-total: var(--band-h);
@@ -1075,7 +1077,13 @@ html.sim-standalone {
     transition: none;
   }
 }
-/* The heart on a photo: no circle. White outline, a breath of black inside; saved: accent. */
+/* The heart on a photo: a dark glass circle behind it (CLAUDE.md "Houses-Hero" 7 - visible on light photos), white outline, a breath of
+   black inside; saved: accent. */
+.heart-glass {
+  background-color: var(--image-heart-circle);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+}
 .heart-on-image {
   width: 24px;
   height: 24px;
@@ -1857,9 +1865,23 @@ input[type="number"]::-webkit-inner-spin-button {
 .card-hover {
   transition: scale 200ms ease-out;
 }
+/* CLAUDE.md "Places-Karten neu" C: Houses' cards (the grid, the rows, the dark strips) only a hint – scale 0.995 and a slightly stronger
+   shadow on the picture; the Spotlight's cards (.cf-slide) keep their 0.98. Reduced motion: no scale, only the shadow. */
+.card-hover .card-depth {
+  border-radius: var(--card-radius);
+  transition: box-shadow 200ms ease-out;
+}
+@media (hover: hover) and (min-width: 46.5rem) {
+  .card-hover:is(:hover, :has(:focus-visible)) .card-depth {
+    box-shadow: var(--card-hover-lift);
+  }
+}
 @media (hover: hover) and (min-width: 46.5rem) and (prefers-reduced-motion: no-preference) {
   .card-hover:is(:hover, :has(:focus-visible)) {
-    scale: 1.02;
+    scale: 0.995;
+  }
+  .cf-slide .card-hover:is(:hover, :has(:focus-visible)) {
+    scale: 0.98;
   }
 }
 
@@ -2666,15 +2688,14 @@ body:has([data-last-tone="dark"]) footer.footer-dark {
   }
 }
 
-/* The Spotlight's head (CLAUDE.md "Spotlight-Kopftexte – feste Typo-Hierarchie", explore/SpotlightIntro.tsx): fixed sizes, no fitting. The
-   small lines 13px capitals, 0.08em, the secondary grey; the one large line 48px medium in --display-ink; the theme's sentence 22px medium, two lines kept
-   (--spot-line-box); its link 15px. */
+/* The Spotlight's head (CLAUDE.md "Houses-Hero - zwei Zeilen links, eine rechts"): fixed sizes, no fitting. The headline 38px medium
+   (20 % below the former 48px) in a horizontal gradient (--spot-title-from to --spot-title-to); right under it the changing theme sentence
+   20px regular in the secondary grey; on the right one link on the sentence's baseline. */
 :root {
   --spot-kicker-size: 13px;
-  --spot-title-size: 48px;
-  --spot-line-size: 22px;
+  --spot-title-size: 38px;
+  --spot-line-size: 20px;
   --spot-line-leading: 1.3;
-  --spot-line-box: calc(2 * var(--spot-line-size) * var(--spot-line-leading));
   --spot-link-size: 15px;
 }
 .spot-kicker {
@@ -2688,18 +2709,20 @@ body:has([data-last-tone="dark"]) footer.footer-dark {
 .spot-title {
   font-family: var(--font-display);
   font-size: var(--spot-title-size);
-  line-height: 1.05;
-  /* Calmer (CLAUDE.md "Hauptzeile ruhiger"): 48px medium, its own warm ink. */
+  line-height: 1.15;
   font-weight: 500;
   letter-spacing: -0.025em;
-  color: var(--display-ink);
+  color: var(--spot-title-from);
+  background-image: linear-gradient(90deg, var(--spot-title-from), var(--spot-title-to));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 .spot-line {
   font-size: var(--spot-line-size);
   line-height: var(--spot-line-leading);
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  color: var(--text);
+  font-weight: 400;
+  color: var(--text-muted);
 }
 .spot-link {
   font-size: var(--spot-link-size);

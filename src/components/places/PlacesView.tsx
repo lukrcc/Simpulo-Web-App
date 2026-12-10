@@ -7,9 +7,10 @@
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { ExploreTools, searchQuery, type SearchState } from "@/components/explore/ExploreSearch";
-import { Container } from "@/components/layout/Container";
-import { EXPLORE_GRID } from "@/config/explore";
-import { usePlatformPhase } from "@/config/platform";
+import { CyclingHead } from "@/components/explore/SpotlightIntro";
+import { placeById } from "@/lib/data/places";
+import { FindOwnPlace } from "./FindOwnPlace";
+import { MoreIn } from "./WhereToLook";
 import { pushSearch, useExploreFilters, useLocationSearch } from "@/lib/exploreFilterState";
 import { matchesPlace, parsePlaceFilters } from "@/lib/placeFilters";
 import { publicPlaces } from "@/lib/simpuloPlaces";
@@ -19,38 +20,40 @@ import { PlaceCard } from "./PlaceCard";
 export function PlacesView() {
   const t = useTranslations("simpuloPlaces");
   const store = useStore();
-  // Before the launch the places are examples, like the mock Houses (CLAUDE.md "Plattform-Phase").
-  const example = usePlatformPhase() === "prelaunch";
   const all = useMemo(() => publicPlaces(store.places), [store.places]);
   const ex = useExploreFilters();
   const search = useLocationSearch();
   const pf = useMemo(() => parsePlaceFilters(new URLSearchParams(search)), [search]);
   const state: SearchState = { ex, pf };
   const places = all.filter((p) => matchesPlace(p, ex, pf));
-  const countries = new Set(places.map((p) => p.listing?.location.country)).size;
+  const chosen = placeById(ex.place);
   const apply = (s: SearchState) => pushSearch(searchQuery(new URLSearchParams(window.location.search), s), "search");
   const count = (s: SearchState) => all.filter((p) => matchesPlace(p, s.ex, s.pf)).length;
   return (
     <div className="explore-root">
       <ExploreTools view="places" state={state} onApply={apply} count={count} />
-      <Container className="pb-16 pt-4 split:pt-(--section-gap) md:pt-8">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-section text-ink">{t("title")}</h1>
-          {places.length > 0 && <p className="text-body text-muted">{t("summary", { count: places.length, countries })}</p>}
+      {/* The head like Houses' (CLAUDE.md "Places-Überschrift wie auf Houses"): the headline, the changing grey sentence, on the right
+          "12 places →" (the filtered count) on the sentence's baseline; then the cards on the page grid, two a row from 744px. Below the
+          list "Find your own place" (CLAUDE.md "Find your own place"). */}
+      <div className="page-grid pb-16 pt-4 md:pt-2">
+        <CyclingHead title={t("hero.title")} sentences={[t("hero.s1"), t("hero.s2"), t("hero.s3"), t("hero.s4")]} link={t("hero.count", { count: places.length })} href="#places-list" />
+        {/* A place chosen in the search capsule: "More in {place}" and its links right under the grey line (CLAUDE.md "Where to look als Kapseln"). */}
+        {chosen && <MoreIn className="mt-4" place={chosen.name.split(",")[0]} country={chosen.country} q={{ city: chosen.name.split(",")[0], month: ex.month ?? "", people: pf.fits ?? 0 }} />}
+        <div id="places-list" className="mt-6 scroll-mt-24">
+          {places.length === 0 ? (
+            <p className="text-body text-muted">{t("empty")}</p>
+          ) : (
+            <ul className="grid gap-(--card-gap) md:grid-cols-2">
+              {places.map((place) => (
+                <li key={place.id} className="min-w-0">
+                  <PlaceCard place={place} />
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-        <p className="mt-2 max-w-[640px] text-body text-muted">{t("intro")}</p>
-        {places.length === 0 ? (
-          <p className="mt-8 text-body text-muted">{t("empty")}</p>
-        ) : (
-          <ul className={`${EXPLORE_GRID} mt-6`}>
-            {places.map((place) => (
-              <li key={place.id} className="min-w-0">
-                <PlaceCard place={place} example={example} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </Container>
+        <FindOwnPlace className="mt-(--section-gap)" city={chosen?.name.split(",")[0] ?? ""} month={ex.month ?? ""} people={pf.fits ?? 4} sources={chosen ? "none" : "countries"} key={chosen?.id ?? "none"} />
+      </div>
     </div>
   );
 }

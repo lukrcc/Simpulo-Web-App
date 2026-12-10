@@ -69,3 +69,16 @@ export function BackText({ fallback, className }: { fallback: string; className?
     </Link>
   );
 }
+
+/**
+ * The round back button (CLAUDE.md "Ortsseite – Kapsel oben"): the header capsules' glass (`.material`), 48px – as high as they are – with an
+ * arrow; history.back() when there's a page of ours behind, the parent otherwise. On every width (pages without a browser-bar back too).
+ */
+export function BackCircle({ fallback, label, className }: { fallback: string; label: string; className?: string }) {
+  const back = useBack(fallback);
+  return (
+    <Link href={fallback} onClick={back} aria-label={label} className={cn("material grid size-12 shrink-0 place-items-center rounded-full text-ink transition-transform duration-150 hover:scale-[0.97]", className)}>
+      <ArrowLeft className="size-5" aria-hidden />
+    </Link>
+  );
+}

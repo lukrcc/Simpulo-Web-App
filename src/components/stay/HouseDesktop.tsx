@@ -4,6 +4,7 @@
 // --page-gutter – columns 1–3 the content, column 4 the sticky join card. On top the photo card (the Explore card with the host in its notch,
 // the gallery with "1 / 3" and the heart) and the head beside it; then three cards Host · Crew · The place; then the text in two columns
 // (1–2 / 3). The dark strip over the full width is gone – price and actions live in the join card. Phones and tablets keep HouseHero.
+import { placeStatusOf } from "@/lib/placeStatus";
 import { ArrowUpRight, Check, Languages, MapPin, Share, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
@@ -220,6 +221,9 @@ function CrewLine({ stay, crew }: { stay: Stay; crew: User[] }) {
  */
 function PlaceSide({ stay, host }: { stay: Stay; host?: User }) {
   const t = useTranslations("house.page.desk");
+  // The place's honest status on the photo (CLAUDE.md "Open-a-House-Flow neu") – never "booked" before the host confirmed it.
+  const tStatus = useTranslations("create.newFlow.placeStatus");
+  const statusBadge = <span className={cn(PHOTO_BADGE, "absolute left-4 top-4")}>{tStatus(placeStatusOf(stay))}</span>;
   const library = useImageLibrary();
   const url = stay.listing?.url ?? stay.accommodationLink;
   const area = areaPhotoOf(stay, library);
@@ -231,6 +235,7 @@ function PlaceSide({ stay, host }: { stay: Stay; host?: User }) {
     return (
       <div data-place-side="simpulo" className="absolute inset-0">
         <PlacePhoto src={simpulo.photos[0]} sizes="(min-width: 1100px) 26vw, 100vw" />
+        {statusBadge}
         <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_45%,rgba(12,10,9,0.65)_100%)]" />
         <Link href={`/places/${simpulo.id}`} className={cn(PHOTO_BADGE, "absolute bottom-4 left-4 gap-1 hover:bg-ink/70")}>
           {t("simpuloPlace")}
@@ -245,6 +250,7 @@ function PlaceSide({ stay, host }: { stay: Stay; host?: User }) {
     return (
       <div data-place-side="fixed" className="absolute inset-0">
         {image ? <Img src={image} alt="" fill sizes="(min-width: 1100px) 26vw, 100vw" className="object-cover" /> : <MapPin aria-hidden className="absolute inset-0 m-auto size-6 text-muted" />}
+        {statusBadge}
         {/* A photo's gradient (CLAUDE.md "Farbsystem": photo gradients are the exception) so the link stays readable. */}
         <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_45%,rgba(12,10,9,0.65)_100%)]" />
         <a href={url} target="_blank" rel="noopener noreferrer" className="absolute bottom-4 left-4 inline-flex items-center gap-1 rounded-full bg-shade/55 px-3.5 py-2 text-small font-semibold text-on-image backdrop-blur-md transition-colors hover:bg-shade/70">
@@ -263,7 +269,7 @@ function PlaceSide({ stay, host }: { stay: Stay; host?: User }) {
         <img src={`/api/static-map?${map}`} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" />
       </span>
       <div className="shrink-0 p-4">
-        <p className="text-body font-semibold text-ink">{t("pickedTogether")}</p>
+        <p className="text-body font-semibold text-ink">{tStatus("crew_decides")}</p>
         <p className="mt-0.5 text-small text-muted">{t("shortlists", { host: host ? firstName(host) : "" })}</p>
       </div>
     </div>

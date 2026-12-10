@@ -644,6 +644,14 @@ export interface Stay {
   placeId?: string;
   /** A Simpulo place (CLAUDE.md "Open a House – Place aus Simpulo Places"): a listed place it's booked in, through Simpulo */
   simpuloPlaceId?: string;
+  /** Open a House (CLAUDE.md "Open-a-House-Flow neu"): how the crew lives together – each their own thing · balanced · together */
+  houseVibe?: "own" | "balanced" | "together";
+  /** Where the place comes from: a Simpulo Place · a link · one of the host's own places · the crew decides */
+  placeSource?: "simpulo" | "link" | "own" | "crew";
+  /** Honest status: chosen (not booked yet) · the crew decides · booked (only after the confirmation). New Houses never start "booked". */
+  placeStatus?: "chosen" | "crew_decides" | "booked";
+  /** The rooms with their rent and what each person pays (incl. the guests' fee) – the sum of the rents is the whole rent */
+  roomPrices?: { tier: "small" | "standard" | "large"; ownBath: boolean; rent: number; pays: number; host?: boolean }[];
   /** Practical things the host shares before the House (check-in, what to bring, the programme) */
   practical?: StayPractical;
   /** The arc's first night: when the host started it – the only thing kept of it (a signal, nothing that was said) */

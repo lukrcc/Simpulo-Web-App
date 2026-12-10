@@ -18,6 +18,7 @@ import type { PersonEntry } from "@/lib/store";
 import type { CrewVote, Currency, NewStayInput, Place, Stay, StayExtra, User, Vibe, VoteOption } from "@/lib/types";
 import { insideRental, maxCrewOf } from "@/lib/ownPlaces";
 import { windowRent } from "@/lib/price";
+import { splitRent, tiersFromPrices } from "@/lib/roomSplit";
 import { SIMPULO_PLACE_PARAM, publicPlaces, roomsOf, tiersOf } from "@/lib/simpuloPlaces";
 import { LANGUAGES, VIBES, addDays, currencyForCountry, findUrls, languageCode, nightsBetween } from "@/lib/utils";
 
@@ -245,6 +246,23 @@ export interface FormState {
   photoSources: Record<string, PhotoInfo>;
   /** The link's preview as read (title, image URL, domain, when) – saved with the House */
   linkPreview: { title: string; imageUrl: string; domain: string; fetchedAt: string } | null;
+  // ── The new flow (CLAUDE.md "Open-a-House-Flow neu") ──
+  /** "House vibe": each does their thing · balanced · together (we cook and plan together) */
+  houseVibe: "own" | "balanced" | "together";
+  /** Step 4 "The place": your places · a Simpulo Place · a link · the crew decides ("" = not answered) */
+  placeSource: "" | "own" | "simpulo" | "link" | "crew";
+  /** Step 3: how long ("" = the dates typed) – short 2–7 nights · 2 weeks · 1 month · 2 months · 3 months */
+  duration: "" | "short" | "2w" | "1m" | "2m" | "3m";
+  /** "I have a link": how many rooms (as typed) */
+  linkRooms: string;
+  /** "Are the rooms about the same?" – yes: an even split */
+  roomsSame: boolean;
+  /** No: each room's size and bath; Advanced: a rent by hand */
+  roomSplit: { tier: "small" | "standard" | "large"; ownBath: boolean; manual: string }[];
+  /** Advanced: the rents typed by hand */
+  roomsManual: boolean;
+  /** The host's own room (index) */
+  hostRoom: number;
 }
 
 export const initialForm: FormState = {
@@ -317,6 +335,14 @@ export const initialForm: FormState = {
   listingTitle: "",
   photoSources: {},
   linkPreview: null,
+  houseVibe: "balanced",
+  placeSource: "",
+  duration: "1m",
+  linkRooms: "",
+  roomsSame: true,
+  roomSplit: [],
+  roomsManual: false,
+  hostRoom: 0,
 };
 
 /** The edit page (and "Open again") start from the House as it is. */
@@ -693,7 +719,27 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
     simpuloPlaceId: form.simpuloPlaceId || editing?.simpuloPlaceId || undefined,
     interests: editing?.interests ?? [],
     houseRules: form.rulesText.split("\n").map((rule) => rule.trim()).filter(Boolean),
+    // The new flow (CLAUDE.md "Open-a-House-Flow neu"): the vibe, where the place comes from, its honest status (never "booked" on opening),
+    // the rooms with rent and what each pays.
+    houseVibe: form.houseVibe,
+    placeSource: form.placeSource || editing?.placeSource || (form.simpuloPlaceId ? "simpulo" : form.placeId ? "own" : form.placeMode === "together" ? "crew" : form.placeMode === "set" ? "link" : undefined),
+    placeStatus: editing?.placeStatus ?? (form.placeMode === "together" || form.placeSource === "crew" ? "crew_decides" : form.placeMode === "set" ? "chosen" : undefined),
+    roomPrices: roomPricesOf(form) ?? editing?.roomPrices,
   };
+}
+
+/** The rooms as saved: each with its rent and what its person pays (lib/roomSplit.ts); none while the crew decides. */
+export function roomPricesOf(form: FormState): NonNullable<Stay["roomPrices"]> | undefined {
+  const total = Math.round(Number(form.totalPrice));
+  if (form.placeMode !== "set" || !(total > 0)) return undefined;
+  const rooms = roomsInputOf(form);
+  const shares = splitRent(total, rooms, { same: form.roomsSame, manual: form.roomsManual, hostRoom: form.hostRoom });
+  return shares.length > 0 ? shares : undefined;
+}
+
+/** One room per person: the typed sizes, filled up with Standard rooms. */
+export function roomsInputOf(form: Pick<FormState, "roomSplit" | "spotsTotal">) {
+  return Array.from({ length: Math.max(1, form.spotsTotal) }, (_, i) => form.roomSplit[i] ?? { tier: "standard" as const, ownBath: false, manual: "" });
 }
 
 /** Hosts a crew group link may point to: WhatsApp (wa.me, chat.whatsapp.com) and Telegram (t.me). */
@@ -729,7 +775,8 @@ export type FieldError =
   | { key: "spotsRooms"; max: number }
   | { key: "placeMode" | "totalPrice" | "accommodationType" }
   | { key: "lifestyle" | "offerText" | "listingUrl" }
-  | { key: "hostFeeTooHigh"; max: number };
+  | { key: "hostFeeTooHigh"; max: number }
+  | { key: "roomsSum"; total: number };
 
 export type FieldErrors = Partial<Record<FieldKey, FieldError>>;
 
@@ -798,16 +845,23 @@ export function stepErrors(step: StepKey, context: ValidationContext): FieldErro
       break;
     case "vibe":
       if (form.customVibe !== null ? !form.customVibe.trim() : !form.vibe) errors.vibe = { key: "vibe" };
-      if (!form.lifestyle) errors.lifestyle = { key: "lifestyle" };
+      // The new flow asks no lifestyle (CLAUDE.md "Open-a-House-Flow neu"); editing keeps it.
+      if (editing && !form.lifestyle) errors.lifestyle = { key: "lifestyle" };
       break;
     case "houseType":
       if (form.houseType === "hosted" && !form.offerText.trim()) errors.offerText = { key: "offerText" };
+      // A Hosted House: its price per person (the host fee) in the new flow.
+      if (!editing && form.houseType === "hosted" && !(Math.round(Number(form.hostFee)) > 0)) errors.hostFee = { key: "hostFee" };
       break;
     case "where":
     case "when": {
       // A new House asks "Where?" and "When?" one at a time; editing keeps them together.
       if (step !== "when" && !form.region.trim()) errors.region = { key: "region" };
-      if (step === "where" && !editing) break;
+      // The new flow: "Where & when?" in one – the place, then the dates the duration suggested (always exact).
+      if (step === "where" && !editing) {
+        Object.assign(errors, datesErrors(context));
+        break;
+      }
       if (form.datesMode === "exact") Object.assign(errors, datesErrors(context));
       else if (!form.month) errors.month = { key: "month" };
       // A window of the host's own place lies inside their rental period.
@@ -819,7 +873,19 @@ export function stepErrors(step: StepKey, context: ValidationContext): FieldErro
       break;
     }
     case "place":
-      if (!form.placeMode) errors.placeMode = { key: "placeMode" };
+      // "The place" (CLAUDE.md "Open-a-House-Flow neu"): one of four ways, each with what it needs.
+      if (!form.placeSource) errors.placeMode = { key: "placeMode" };
+      else if (form.placeSource === "own" && !form.placeId) errors.placeMode = { key: "placeMode" };
+      else if (form.placeSource === "simpulo" && !form.simpuloPlaceId) errors.placeMode = { key: "placeMode" };
+      else if (form.placeSource === "link") {
+        if (!isLink(form.listingUrl.trim())) errors.listingUrl = { key: "listingUrl" };
+        if (!(Number(form.totalPrice) > 0)) errors.totalPrice = { key: "totalPrice" };
+      } else if (form.placeSource === "crew") {
+        const min = Number(form.budgetMin);
+        const max = Number(form.budgetMax);
+        if (!(min > 0) || !(max > 0)) errors.budget = { key: "budget" };
+        else if (max < min) errors.budget = { key: "budgetOrder" };
+      }
       break;
     case "placeSave":
       // A place to save: the rental period, the rent and the host's statement that they may host guests there.
@@ -839,8 +905,15 @@ export function stepErrors(step: StepKey, context: ValidationContext): FieldErro
       if (!(form.spotsTotal >= Math.max(SPOTS_MIN, minSpots))) errors.spotsTotal = { key: "spots", min: Math.max(SPOTS_MIN, minSpots) };
       // The host lives there and counts as one of the crew: at most the free rooms + the host.
       else if (form.placeId && place && form.spotsTotal > maxCrewOf(place)) errors.spotsTotal = { key: "spotsRooms", max: maxCrewOf(place) };
-      // A new House asks for the price on its own step.
-      if (!editing) break;
+      // A new House: hand-typed rents (Advanced) must add up to the whole rent.
+      if (!editing) {
+        const total = Math.round(Number(form.totalPrice));
+        if (form.placeMode === "set" && !form.roomsSame && form.roomsManual && total > 0) {
+          const typed = roomsInputOf(form).map((r) => Math.round(Number(r.manual)));
+          if (typed.every((n) => n > 0) && typed.reduce((a, b) => a + b, 0) !== total) errors.totalPrice = { key: "roomsSum", total };
+        }
+        break;
+      }
       Object.assign(errors, stepErrors("price", context));
       break;
     }
@@ -1229,7 +1302,11 @@ export function simpuloPick(place: Place, form: Pick<FormState, "photos">): Part
   const l = place.listing;
   return {
     simpuloPlaceId: place.id,
+    placeSource: "simpulo",
     placeMode: "set",
+    // Crew & rooms comes prefilled: the tiers from the rooms' prices (CLAUDE.md "Open-a-House-Flow neu").
+    roomsSame: new Set(roomsOf(place).map((r) => r.pricePerMonth)).size <= 1,
+    roomSplit: tiersFromPrices(roomsOf(place).map((r) => r.pricePerMonth)).map((tier, i) => ({ tier, ownBath: Boolean(roomsOf(place)[i]?.ensuite), manual: "" })),
     placeLink: "",
     currency: place.currency,
     accommodationType: type?.type.id ?? place.accommodationType,

@@ -12,8 +12,14 @@ import { use, useEffect } from "react";
 import { againHref, windowHref } from "@/components/create/model";
 import { Container } from "@/components/layout/Container";
 import { MyHouseTile } from "@/components/MyHouseTile";
-import { BackLink, BackText } from "@/components/ui/BackButton";
-import { PHOTO_BADGE } from "@/components/HouseCard";
+import { BackCircle, BackLink, BackText } from "@/components/ui/BackButton";
+import { headerActionPlus } from "@/components/ui/ActionButton";
+import { PersonPhoto } from "@/components/ui/PersonPhoto";
+import { usePageSlot } from "@/lib/headerSlot";
+import { createPortal } from "react-dom";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { FEE_MODEL } from "@/config/policies";
 import type { Place, Stay } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/ActionButton";
@@ -23,8 +29,8 @@ import { accommodationOf } from "@/config/accommodation";
 import { useFormat } from "@/i18n/format";
 import { areaHref } from "@/lib/houseTasks";
 import { placeById, windowsOf } from "@/lib/ownPlaces";
-import { findUser, getCrew, getCurrentUser, useStore } from "@/lib/store";
-import { Bath, BedDouble, CalendarDays, Check, Heart, Laptop, Plus, Waves, Wifi, type LucideIcon } from "lucide-react";
+import { findUser, getCrew, useStore } from "@/lib/store";
+import { Bath, BedDouble, CalendarDays, Check, Heart, Plus, Waves, Wifi, type LucideIcon } from "lucide-react";
 import { PlacePhotoRow } from "./PlacePhotoRow";
 import { DarkBand } from "@/components/ui/DarkBand";
 import { CardRow } from "@/components/ui/CardRow";
@@ -108,31 +114,24 @@ export function PlacePage({ params }: { params: Promise<{ id: string }> }) {
 const SUGGESTIONS = 12;
 
 /**
- * A listed place (CLAUDE.md "Places für Nutzer" › Place-Seite): calm and photo-led, cards with space on the page grid. Back · the photos (one
- * large left, four right, each a rounded card; a click opens the gallery; "Curated"/"Example" on the large one) · the title row (name, "Type ·
- * area"; right "Open a House here" + "Save" and under them the one quiet line that a Place is only lived in as a House) · the description
- * with the provider and "Exact address shared after booking" · six white fact cards with a quiet icon · the rooms as white cards · the free
- * months in one white card · "Join a House here" (only with Houses) · the dark band "Maybe for you" (Houses from Explore, the same region
- * first) · "Legal details" folded at the very end. The owner gets Edit and Pause instead of the buttons.
+ * A listed place (CLAUDE.md "Ortsseite – Kapsel oben, kompakter Kopf, Apple-Galerie"): the header shows no search capsule here but the
+ * place's own floating capsule (PlaceCapsule, the header's glass, 48px, centred, sticky) with the round back button on its left. Then the
+ * title (large, left), one grey line "Canggu, Bali · {short description}", the gallery, the facts in a row (Rooms · Baths · Wi-Fi · Pool ·
+ * Min. stay) and the small grey "Owner · Lukas · Exact address shared after booking". The rooms, the free months (each a way into Open a
+ * House with this place and month), "Join a House here", the dark band "Maybe for you", "Legal details"; the owner's "Contact Simpulo" at
+ * the very end.
  */
 function ListedPlace({ place, mine }: { place: Place; mine: boolean }) {
-  const t = useTranslations("listPlace.page");
-  const tl = useTranslations("listPlace");
   const tp = useTranslations("simpuloPlaces.page");
-  const tc = useTranslations("simpuloPlaces.card");
   const price = usePlacePrice();
   const monthName = useMonthName();
   const store = useStore();
-  const requireAuth = useRequireAuth();
   const phase = usePlatformPhase();
   const prelaunch = phase === "prelaunch";
   const today = useTodayIso();
+  const openHouse = useOpenHere(place);
   const l = place.listing!;
-  const paused = l.status === "paused";
   const provider = providerOf(place, store.users);
-  const me = getCurrentUser(store);
-  const saved = Boolean(me?.settings?.savedPlaceIds?.includes(place.id));
-  const joining = Boolean(me && place.wantToGo?.includes(me.id));
   const rooms = roomsOf(place);
   const baths = bathroomsOf(place);
   const months = availableMonthsOf(place);
@@ -148,95 +147,46 @@ function ListedPlace({ place, mine }: { place: Place; mine: boolean }) {
   const facts: { key: string; icon: LucideIcon; label: string; value: string }[] = [
     { key: "rooms", icon: BedDouble, label: tp("rooms"), value: String(rooms.length) },
     { key: "baths", icon: Bath, label: tp("baths"), value: baths !== null ? String(baths) : "–" },
-    { key: "work", icon: Laptop, label: tp("workspaces"), value: String(l.workspace.desks) },
     { key: "wifi", icon: Wifi, label: tp("wifi"), value: l.workspace.wifiMbps ? tp("wifiValue", { mbps: l.workspace.wifiMbps }) : "–" },
     { key: "pool", icon: Waves, label: tp("pool"), value: hasPool(place) ? tp("yes") : tp("no") },
     { key: "stay", icon: CalendarDays, label: tp("minStay"), value: tp("minStayValue", { weeks: l.minStayWeeks }) },
   ];
-  const badge = prelaunch ? tc("example") : l.curated ? tc("curated") : null;
   return (
     <>
-      <Container className="pt-6 md:pt-8">
-        <BackText fallback={mine ? "/owner/places" : "/places"} />
-
+      <PlaceCapsule place={place} mine={mine} />
+      <Container className="pt-6 md:pt-2">
+        {/* Phones: no floating header – the back link and the capsule's content in the page. */}
+        <BackText fallback={mine ? "/owner/places" : "/places"} className="md:hidden" />
+        <h1 className="text-h1 text-ink max-md:mt-4">{place.name}</h1>
+        <p className="mt-2 max-w-[760px] text-body-lg text-muted">{[placeLocation(place), l.shortDescription].filter(Boolean).join(" · ")}</p>
+        <div className="mt-4 md:hidden">
+          <CapsuleContent place={place} mine={mine} wrap />
+        </div>
       </Container>
-      {/* The photos as one row (PlacePhotoRow – the same for users and the owner): from the page's gutter to the window's right edge, so
-          outside the container; the badge only on the first. */}
-      <div className="mt-4">
-        <PlacePhotoRow photos={photos} name={place.name} badge={badge && <span className={cn(PHOTO_BADGE, "absolute left-4 top-4")}>{badge}</span>} />
+      <div className="mt-6">
+        <PlacePhotoRow photos={photos} name={place.name} />
       </div>
       <Container className="pb-(--section-gap)">
-
-        {/* Title row: the name and "Type · area" left; the actions right, the one quiet line under them. */}
-        <div className="mt-8 flex flex-wrap items-start justify-between gap-x-8 gap-y-5">
-          <div className="min-w-0">
-            <h1 className="text-h1 text-ink">{place.name}</h1>
-            <p className="mt-2 text-body-lg text-muted">{[tc(`types.${l.type}`), placeLocation(place)].join(" · ")}</p>
-          </div>
-          <div className="flex flex-col items-start gap-2 md:items-end">
-            {mine ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={cn(PHOTO_BADGE, "bg-ink/70")}>{tl(`status.${l.status}`)}</span>
-                <Button variant="secondary" href={`/places/new?edit=${place.id}`}>
-                  {t("edit")}
-                </Button>
-                {(l.status === "live" || paused) && (
-                  <Button variant="secondary" onClick={() => store.updatePlace(place.id, {}, { status: paused ? "live" : "paused" })}>
-                    {paused ? t("resume") : t("pause")}
-                  </Button>
-                )}
-                {/* Owners ask Simpulo about this place – behind OWNER_PLACES_ENABLED or a place the team listed (CLAUDE.md "Admin-Postfach"). */}
-                {ownerPartsFor(place) && <ContactSimpuloButton role="owner" placeId={place.id} className="ml-2" />}
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                {/* The page's one big "+ Open a House here" (CLAUDE.md "Places-Karten – Menschen im Ausschnitt") – Open a House with this place. */}
-                <Button href={prelaunch ? HOST_APPLY_HREF : openHereHref(place.id)}>
-                  {!prelaunch && <Plus aria-hidden className="size-4" strokeWidth={2.5} />}
-                  {prelaunch ? tp("applyHere") : tp("openHere")}
-                </Button>
-                {/* "I'd join": an opt-in, taken back any time – only then you show as "wants to go" on this place (never the saved heart). */}
-                <Button variant="secondary" aria-pressed={joining} onClick={() => requireAuth(() => store.toggleWantToGo(place.id), { reason: "save" })}>
-                  {joining && <Check aria-hidden className="size-4" strokeWidth={2.5} />}
-                  {joining ? tp("joinOn") : tp("join")}
-                </Button>
-                <Button variant="secondary" aria-pressed={saved} onClick={() => requireAuth(() => store.toggleSavedPlace(place.id), { reason: "save" })}>
-                  <Heart aria-hidden className={cn("size-4", saved && "fill-current")} />
-                  {saved ? tp("saved") : tp("save")}
-                </Button>
-              </div>
-            )}
-            {/* Only for users – the owner knows (CLAUDE.md "Places für Nutzer"). */}
-            {!mine && <p className="text-small text-muted">{prelaunch ? tp("example", { month: launch.targetMonth }) : tp("onlyAsHouse")}</p>}
-            {!mine && <p className="text-small text-muted">{tp("joinNote")}</p>}
-          </div>
-        </div>
-
-        {/* The description, then small: who offers it – and only the area, the address after booking. */}
-        <div className="mt-6 max-w-[680px]">
-          {l.shortDescription && <p className="text-body-lg text-ink">{l.shortDescription}</p>}
-          <p className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-small text-muted">
-            <span className="inline-flex items-center gap-1.5">
-              {provider.kind === "simpulo" ? tp("runBySimpulo") : provider.verified ? tp("verifiedOwner", { name: provider.firstName }) : tp("owner", { name: provider.firstName })}
-              {provider.kind === "owner" && provider.verified && <VerifiedBadge size={14} />}
-            </span>
-            <span aria-hidden>·</span>
-            <span>{tp("addressAfter")}</span>
-          </p>
-        </div>
-
-        {/* Six white fact cards, each with a quiet icon. */}
-        <ul className="mt-(--section-gap) grid grid-cols-2 gap-(--card-gap) sm:grid-cols-3 split:grid-cols-6">
+        {/* The facts in one row, each with a quiet icon. */}
+        <ul className="mt-6 grid grid-cols-2 gap-(--card-gap) sm:grid-cols-3 split:grid-cols-5">
           {facts.map(({ key, icon: Icon, label, value }) => (
-            <li key={key} className="flex min-w-0 flex-col gap-3 rounded-(--card-radius) bg-(--raised-plain) p-5">
-              <Icon aria-hidden className="size-5 text-muted" strokeWidth={1.75} />
-              <span className="flex min-w-0 flex-col gap-0.5">
+            <li key={key} className="flex min-w-0 items-center gap-3 rounded-(--card-radius) bg-(--raised-plain) px-5 py-4">
+              <Icon aria-hidden className="size-5 shrink-0 text-muted" strokeWidth={1.75} />
+              <span className="flex min-w-0 flex-col">
                 <span className="truncate text-h3 text-ink">{value}</span>
                 <span className="text-small text-muted">{label}</span>
               </span>
             </li>
           ))}
         </ul>
+        <p className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-small text-muted">
+          <span className="inline-flex items-center gap-1.5">
+            {provider.kind === "simpulo" ? tp("runBySimpulo") : provider.verified ? tp("verifiedOwner", { name: provider.firstName }) : tp("owner", { name: provider.firstName })}
+            {provider.kind === "owner" && provider.verified && <VerifiedBadge size={14} />}
+          </span>
+          <span aria-hidden>·</span>
+          <span>{tp("addressAfter")}</span>
+        </p>
 
         {/* The rooms: each a white card – name, size, ensuite or shared bath as a capsule, the price a month. */}
         <section className="mt-(--section-gap)">
@@ -258,17 +208,24 @@ function ListedPlace({ place, mine }: { place: Place; mine: boolean }) {
           <p className="mt-3 text-small text-muted">{tp("pricesNote")}</p>
         </section>
 
-        {/* The free months – capsules in one white card. */}
+        {/* The free months: each chip starts Open a House with this place and month (the owner sees them only). */}
         {months.length > 0 && (
           <section className="mt-(--section-gap)">
             <h2 className="text-row text-ink">{tp("availability")}</h2>
             <ul className="mt-4 flex flex-wrap gap-2 rounded-(--card-radius) bg-(--raised-plain) p-5">
               {months.map((m) => (
-                <li key={m} className="panel-cap pointer-events-none">
-                  {monthName(m, true)}
+                <li key={m}>
+                  {mine ? (
+                    <span className="panel-cap pointer-events-none">{monthName(m, true)}</span>
+                  ) : (
+                    <a href={openHouse.href(m)} onClick={(e) => openHouse.go(e, m)} className="panel-cap" aria-label={tp("startIn", { month: monthName(m, true) })}>
+                      {monthName(m, true)}
+                    </a>
+                  )}
                 </li>
               ))}
             </ul>
+            {!mine && <p className="mt-3 text-small text-muted">{prelaunch ? tp("example", { month: launch.targetMonth }) : tp("monthsNote")}</p>}
           </section>
         )}
 
@@ -301,19 +258,129 @@ function ListedPlace({ place, mine }: { place: Place; mine: boolean }) {
         </DarkBand>
       )}
 
-      {/* Folded away at the very end: the provider's legal details (mock). */}
-      {l.legal && (
-        <Container className="pb-16 pt-(--section-gap)">
-          <details className="group max-w-[680px]">
-            <summary className="cursor-pointer list-none text-small font-semibold text-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
-              {tp("legal")} <span aria-hidden className="inline-block transition-transform group-open:rotate-90">›</span>
-            </summary>
-            <p className="mt-3 text-small text-ink">{tp(`providerType.${l.legal.providerType}`)}</p>
-            <p className="mt-1 text-small text-muted">{l.legal.details}</p>
-          </details>
+      {/* At the very end: the provider's legal details (folded) and, for the owner, "Contact Simpulo". */}
+      {(l.legal || (mine && ownerPartsFor(place))) && (
+        <Container className="flex flex-col items-start gap-6 pb-16 pt-(--section-gap)">
+          {l.legal && (
+            <details className="group max-w-[680px]">
+              <summary className="cursor-pointer list-none text-small font-semibold text-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
+                {tp("legal")} <span aria-hidden className="inline-block transition-transform group-open:rotate-90">›</span>
+              </summary>
+              <p className="mt-3 text-small text-ink">{tp(`providerType.${l.legal.providerType}`)}</p>
+              <p className="mt-1 text-small text-muted">{l.legal.details}</p>
+            </details>
+          )}
+          {mine && ownerPartsFor(place) && <ContactSimpuloButton role="owner" placeId={place.id} />}
         </Container>
       )}
     </>
+  );
+}
+
+/** "Open a House" with this place (and a month): before the launch the host application; logged out the sign-in first, then on. */
+function useOpenHere(place: Place) {
+  const store = useStore();
+  const router = useRouter();
+  const requireAuth = useRequireAuth();
+  const prelaunch = usePlatformPhase() === "prelaunch";
+  const href = (month?: string) => (prelaunch ? HOST_APPLY_HREF : `${openHereHref(place.id)}${month ? `&month=${month}` : ""}`);
+  const go = (e: { preventDefault: () => void }, month?: string) => {
+    if (store.currentUserId) return;
+    e.preventDefault();
+    requireAuth(() => router.push(href(month)), { reason: "open" });
+  };
+  return { href, go, prelaunch };
+}
+
+/**
+ * The place's capsule in the header (from 744px): portalled into the header's page slot – the header's glass, 48px, centred, sticky with
+ * it – and the round back button floating on the left. Only while a place page is the page (Next keeps a left page mounted).
+ */
+function PlaceCapsule({ place, mine }: { place: Place; mine: boolean }) {
+  const tp = useTranslations("simpuloPlaces.page");
+  const slot = usePageSlot();
+  const pathname = usePathname();
+  if (!slot || !pathname.startsWith("/places/")) return null;
+  return createPortal(
+    <>
+      <BackCircle fallback={mine ? "/owner/places" : "/places"} label={tp("back")} className="pointer-events-auto fixed left-(--page-gutter) top-[calc(var(--band-h)+12px)]" />
+      <div data-place-capsule className="material flex h-12 max-w-[calc(100vw-2*var(--page-gutter)-128px)] items-center gap-3 rounded-full py-1 pl-5 pr-1">
+        <CapsuleContent place={place} mine={mine} />
+      </div>
+    </>,
+    slot,
+  );
+}
+
+/** What the capsule says, per role (CLAUDE.md "Ortsseite"): users and visitors the price range, rooms, who wants to go, "I'd join" and "+ Open
+ *  a House"; the owner the status, Edit and Pause. */
+function CapsuleContent({ place, mine, wrap = false }: { place: Place; mine: boolean; /** Phones: in the page, may wrap */ wrap?: boolean }) {
+  const t = useTranslations("listPlace.page");
+  const tl = useTranslations("listPlace");
+  const tp = useTranslations("simpuloPlaces.page");
+  const tc = useTranslations("simpuloPlaces.card");
+  const price = usePlacePrice();
+  const store = useStore();
+  const requireAuth = useRequireAuth();
+  const openHouse = useOpenHere(place);
+  const me = store.currentUserId;
+  const l = place.listing!;
+  const paused = l.status === "paused";
+  const line = cn("flex items-center gap-2", wrap ? "flex-wrap" : "min-w-0");
+  const button = "inline-flex h-10 shrink-0 items-center gap-2 rounded-full text-body font-semibold whitespace-nowrap transition-[filter,transform] duration-150 hover:brightness-95 active:scale-[0.97]";
+  if (mine) {
+    return (
+      <div className={line}>
+        <span className="inline-flex shrink-0 items-center gap-2 pr-1 text-body font-semibold text-ink">
+          <span aria-hidden className={cn("size-2 rounded-full", l.status === "live" ? "bg-success" : "bg-faint")} />
+          {tl(`status.${l.status}`)}
+        </span>
+        <Link href={`/places/new?edit=${place.id}`} className={cn(button, "bg-(--surface) px-4 text-ink ring-1 ring-ink/8")}>
+          {t("edit")}
+        </Link>
+        {(l.status === "live" || paused) && (
+          <button type="button" onClick={() => store.updatePlace(place.id, {}, { status: paused ? "live" : "paused" })} className={cn(button, "bg-(--surface) px-4 text-ink ring-1 ring-ink/8")}>
+            {paused ? t("resume") : t("pause")}
+          </button>
+        )}
+      </div>
+    );
+  }
+  const prices = roomsOf(place).map((r) => r.pricePerMonth * (1 + FEE_MODEL.serviceFeePercent / 100));
+  const low = prices.length ? Math.min(...prices) : 0;
+  const high = prices.length ? Math.max(...prices) : 0;
+  const going = (place.wantToGo ?? []).map((id) => findUser(store, id)).filter((u): u is NonNullable<typeof u> => Boolean(u));
+  const joining = Boolean(me && place.wantToGo?.includes(me));
+  return (
+    <div className={line}>
+      <span className={cn("flex items-center gap-2 text-body text-ink", wrap ? "flex-wrap" : "min-w-0 truncate")}>
+        {low > 0 && <span className="shrink-0 font-semibold tabular-nums">{low === high ? tp("capsulePriceOne", { price: price(low, place.currency) }) : tp("capsulePrice", { low: price(low, place.currency), high: price(high, place.currency) })}</span>}
+        <span aria-hidden className="text-muted">·</span>
+        <span className="shrink-0">{tc("rooms", { count: roomsOf(place).length })}</span>
+        {going.length > 0 && (
+          <>
+            <span aria-hidden className="text-muted">·</span>
+            <span aria-hidden className="flex shrink-0 -space-x-1.5">
+              {going.slice(0, 3).map((u) => (
+                <PersonPhoto key={u.id} src={u.photos[0]} alt="" name={u.name} size={22} className={cn("size-[22px] rounded-full ring-2 ring-(--surface)", !me && "blur-[2px]")} />
+              ))}
+            </span>
+            <span className="shrink-0 text-muted">{tc("wantCount", { count: going.length })}</span>
+          </>
+        )}
+      </span>
+      {/* "I'd join": public (it shows as "want to go" on the place's card), taken back with a click. Logged out: sign in first, then it's set. */}
+      <button type="button" aria-pressed={joining} onClick={() => requireAuth(() => store.toggleWantToGo(place.id), { reason: "save" })} className={cn(button, "bg-(--surface) px-4 text-ink ring-1 ring-ink/8")}>
+        {joining ? <Check aria-hidden className="size-4" strokeWidth={2.5} /> : <Heart aria-hidden className="size-4" />}
+        {joining ? tp("joinOn") : tp("join")}
+      </button>
+      <a href={openHouse.href()} onClick={(e) => openHouse.go(e)} className={cn(button, "bg-(--action-bg) pl-1 pr-4 text-(--action-text)")}>
+        <span aria-hidden className={headerActionPlus}>
+          <Plus strokeWidth={2.5} />
+        </span>
+        {openHouse.prelaunch ? tp("applyHere") : tp("openHouse")}
+      </a>
+    </div>
   );
 }
 

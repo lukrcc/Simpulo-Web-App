@@ -133,6 +133,8 @@ export interface AdminData {
   costEntries?: CostEntry[];
   /** Owner-Akquise (CLAUDE.md "Owner-Akquise"): the one pipeline of owners and agencies – Admin › Owner and Pre-Launch › Places read it */
   ownerLeads?: import("./ownerLeads").OwnerLead[];
+  /** Admin › Owner › Quellen (CLAUDE.md "Where to look"): the curated links per country/city, in their order; the users' "Where to look" reads them */
+  placeSources?: import("../placeSources").PlaceSource[];
   /** Admin › Owner › Vorlagen as edited (channel id → text); unset: the template */
   ownerTemplates?: Record<string, string>;
   /** Admin › Pre-Launch (CLAUDE.md "Admin › Pre-Launch"): the board's own lists – host and owner pipelines, posts, notes, ticks, pitches */

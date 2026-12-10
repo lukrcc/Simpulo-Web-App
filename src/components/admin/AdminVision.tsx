@@ -5,6 +5,8 @@ import { PYRAMID_LABELS } from "@/config/admin/pyramid";
 import { CompetitionView } from "@/components/admin/vision/Competition";
 import { FoundationView } from "./vision/Foundation";
 import { PrinciplesView } from "./vision/Principles";
+import { HeartView } from "./vision/HeartView";
+import { heart } from "@/config/admin/heart";
 import { foundation } from "@/config/admin/foundation";
 import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
 import { AdminCapsuleView } from "./AdminCapsuleView";
@@ -118,6 +120,8 @@ export function AdminVision() {
         <PyramidView key={focus ?? "pyramid"} inputs={inputs} focus={focus} />
       ) : view === "principles" ? (
         <PrinciplesView />
+      ) : view === "herz" ? (
+        <HeartView />
       ) : (
         // Every capsule but Überblick: its mini tiles on top, the chosen tile's detail under them (CLAUDE.md "Kapsel-Ansicht").
         <VisionOverview inputs={inputs} render={(tiles) => <AdminCapsuleView page="vision" capsule={view} tiles={tiles} fallback={view === "layers" ? (
@@ -310,6 +314,9 @@ function VisionOverview({ inputs, render }: { inputs: AdminInputs ; /** A capsul
     // Fundament: the guiding question small, then Wer · Dauer · Wo from config/admin/foundation.ts.
     fundament: { label: "", value: "", caption: foundation.leitfrage },
     ...Object.fromEntries(foundation.karte.map((r) => [`f${r.label}`, { label: r.label, value: r.value }])),
+    // Herzstück: the guiding question small, then Geld · Ort · Offen from config/admin/heart.ts.
+    herz: { label: "", value: "", caption: heart.leitfrage },
+    ...Object.fromEntries(heart.karte.map((r) => [`h${r.label}`, { label: r.label, value: r.value }])),
     nextStage: nextPhase ? { label: ts("nextStage"), value: nextPhase.title } : null,
     candidates: { label: ts("candidates"), value: num(LOCATION.candidates.rows.length) },
     met: { label: ts("met"), value: num(ready.met) },

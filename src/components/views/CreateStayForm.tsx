@@ -2,6 +2,9 @@
 
 
 import { SimpuloPlacesStep } from "@/components/create/SimpuloPlacesStep";
+import { CoverTitleStep, CrewRoomsStep, DURATIONS, PlaceSourceStep, WhereWhenStep } from "@/components/create/NewFlowSteps";
+import { roomPricesOf } from "@/components/create/model";
+import { verificationOf } from "@/lib/verification";
 import { confirmContact, patchOnboarding } from "@/lib/admin/store";
 import { cleanSpace } from "@/config/space";
 import { useDepthChoice } from "@/config/platform";
@@ -26,10 +29,8 @@ import {
   LanguagesDetail,
   LookingForDetail,
   PhotosDetail,
-  PlaceStep,
   HouseTypeStep,
   PlaceSaveStep,
-  PeopleStep,
   PriceStep,
   DepthStep,
   ProfileNote,
@@ -104,7 +105,6 @@ import { useHostShare } from "@/components/share/HostShareTools";
 import { BuildingCard } from "@/components/create/BuildingCard";
 import { OPEN_HOUSE_STEPS, SECONDS_PER_STEP, openHouseSteps } from "@/config/open-house-steps";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
-import { useViewerPrice } from "@/components/ui/PriceLine";
 import { HouseCard } from "@/components/HouseCard";
 import { PayoutSetupSheet } from "@/components/payouts/PayoutSetup";
 import { usePayoutAccount } from "@/lib/payments/hooks";
@@ -277,6 +277,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const bodyRef = useRef<HTMLDivElement>(null);
   const shownStep = useRef(step);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [payoutsLater, setPayoutsLater] = useState(false);
   // Read on the client only: the page is prerendered, and a clock value must not be baked into it.
   // "" (server / hydration) simply means "no earliest date yet".
   const today = useSyncExternalStore(noSubscribe, todayString, () => "");
@@ -300,7 +301,6 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const placeRecords = { places: store.places, stays: store.stays };
   // Built for someone else (admin mode): never the admin's own places.
   const myPlaces = editing || claimFor ? [] : placesOf(placeRecords, me?.id);
-  const hasSource = myPlaces.length > 0;
   const windowCounts = Object.fromEntries(myPlaces.map((p) => [p.id, windowsOf(placeRecords, p.id).length]));
   /** The newest window of a place – "Open a window" starts from its theme, title and texts. */
   const lastWindowOf = (placeId: string) => windowsOf(placeRecords, placeId).at(-1);
@@ -331,10 +331,8 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     setSourceAsked(true);
     setStep(startFor(filled));
   }
-  if (restore && !editing && !sourceAsked && !windowId && !againId && myPlaces.length > 0 && step === "vibe" && !hasContent(form)) {
-    setSourceAsked(true);
-    setStep(SOURCE_STEP);
-  }
+  // No start page "Host from your place?" any more (CLAUDE.md "Open-a-House-Flow neu"): saved places are a choice in "The place".
+  void sourceAsked;
   // ?invite=a,b ("Plan a House with {name}", the crew kept together): picked in "Fill your House".
   const linkedInvites = inviteIds.filter((id) => invitePeople.some((p) => p.user.id === id));
   if (linkedInvites.length > 0 && !inviteApplied) {
@@ -404,6 +402,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     if (error.key === "tooLong") return tErrors("tooLong", { max: error.max });
     if (error.key === "titleLength") return tErrors("titleLength", { min: error.min, max: error.max });
     if (error.key === "hostFeeTooHigh") return tErrors("hostFeeTooHigh", { max: format.price(error.max, previewStay.currency) });
+    if (error.key === "roomsSum") return tErrors("roomsSum", { total: format.price(error.total, previewStay.currency) });
     return tErrors(error.key);
   }
 
@@ -557,7 +556,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     }
     if (step === "ready") return open(editing ? "cover" : (flowSteps0.at(-1) ?? "vibe"));
     const i = flowSteps0.indexOf(step);
-    if (i <= 0) return hasSource ? open(SOURCE_STEP) : undefined;
+    if (i <= 0) return undefined;
     open(flowSteps0[i - 1]);
   }
 
@@ -609,8 +608,8 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const demand = useSearchDemand({ city: form.city, region: form.region, startDate: previewStay.startDate, endDate: previewStay.endDate, vibe: form.vibe });
   const themeName = form.customVibe?.trim() || (form.vibe ? format.vibe(form.vibe) : "");
   const tFlow = useTranslations("create.flow");
+  const tNew = useTranslations("create.newFlow");
   const tCommon = useTranslations("common");
-  const viewerPrice = useViewerPrice(previewStay);
   const share = placeShare(form);
   const tKind = useTranslations("create.kind");
   // "Host from your place": the rental period on "Where and when?", what the price came from on "Crew and price".
@@ -641,12 +640,21 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       showPrice={form.placeMode === "set" ? share !== null : form.placeMode === "together" && (form.budgetMin !== "" || form.budgetTbd)}
       showCrew
       fallbackImage={previewImage}
-      // "Place booked" only with a place of one's own; nothing otherwise ("est." says the price may move).
-      placeLabel={form.placeMode === "set" ? tFlow("cardBooked") : null}
+      // The honest status (CLAUDE.md "Open-a-House-Flow neu"): never "Place booked" when opening.
+      placeLabel={form.placeMode === "set" ? tNew("placeStatus.chosen") : form.placeMode === "together" ? tNew("placeStatus.crew_decides") : null}
       kindLabel={kindLine || null}
     />
   );
 
+  // "Check & open" (CLAUDE.md "Open-a-House-Flow neu"): the place's honest status, the rooms' prices, the host's own room, getting paid.
+  const placeStatusLine = form.placeSource === "simpulo" ? tNew("ready.placeSimpulo") : form.placeSource === "link" ? tNew("ready.placeLink") : form.placeSource === "own" ? tNew("ready.placeOwn") : form.placeSource === "crew" || form.placeMode === "together" ? tNew("ready.placeCrew") : placeLine;
+  const roomShares = roomPricesOf(form) ?? [];
+  const hostShare = roomShares.find((r) => r.host);
+  const guestPays = roomShares.filter((r) => !r.host).map((r) => r.pays);
+  const roomsLine = form.placeMode === "together"
+    ? form.budgetMin && form.budgetMax ? `${format.price(Number(form.budgetMin), previewStay.currency)}–${format.price(Number(form.budgetMax), previewStay.currency)} ${tCommon("pp")}` : ""
+    : guestPays.length ? (Math.min(...guestPays) === Math.max(...guestPays) ? format.price(guestPays[0], previewStay.currency) : `${format.price(Math.min(...guestPays), previewStay.currency)}–${format.price(Math.max(...guestPays), previewStay.currency)}`) : "";
+  const needsPayouts = !me || verificationOf(me).level !== "payouts_ready";
   const locked = editing?.accommodationStatus === "locked";
   const stepProps: StepProps = { form, patch, errorOf, touch };
   const invalid = steps.filter((key) => Object.keys(errorsOf(key)).length > 0 && (Boolean(editing) || isDetail(key)));
@@ -664,19 +672,21 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const body = (
     <>
       {step === SOURCE_STEP && <SourceStep {...stepProps} places={myPlaces} windows={windowCounts} />}
-      {step === "vibe" && <VibeStep {...stepProps} />}
-      {step === "place" && <PlaceStep {...stepProps} />}
+      {step === "vibe" && <VibeStep {...stepProps} editing={Boolean(editing)} />}
+      {step === "place" && !editing && <PlaceSourceStep {...stepProps} today={today} currency={previewStay.currency} myPlaces={myPlaces} />}
       {step === "placeSave" && <PlaceSaveStep {...stepProps} currency={previewStay.currency} />}
-      {step === "houseType" && <HouseTypeStep {...stepProps} />}
+      {step === "houseType" && <HouseTypeStep {...stepProps} currency={previewStay.currency} editing={Boolean(editing)} />}
       {step === "when" && <WhereStep {...stepProps} today={today} editing={false} rentalNote={rentalNote} part="when" allowedMonths={simpuloMonths} />}
       {step === "price" && <PriceStep {...stepProps} currency={previewStay.currency} rentNote={rentNote} previewStay={previewStay} hostFees={hostPremium} />}
       {step === "kind" && <SimpuloPlacesStep {...stepProps} />}
       {step === "depth" && depthOn && <DepthStep {...stepProps} locked={depthIsLocked} />}
       {step === EXTRAS_STEP && <ExtrasStep {...stepProps} />}
       {step === "space" && <SpaceStep {...stepProps} />}
-      {step === "where" && <WhereStep {...stepProps} today={today} editing={Boolean(editing)} rentalNote={rentalNote} part={editing ? "both" : "where"} allowedMonths={simpuloMonths} />}
-      {step === "cover" && <CoverStep {...stepProps} suggestions={suggestions} />}
-      {step === "crew" && !editing && <PeopleStep {...stepProps} minSpots={minSpots} maxSpots={form.placeId && ownPlace ? maxCrewOf(ownPlace) : undefined} />}
+      {step === "where" && editing && <WhereStep {...stepProps} today={today} editing rentalNote={rentalNote} part="both" allowedMonths={simpuloMonths} />}
+      {step === "where" && !editing && <WhereWhenStep {...stepProps} today={today} allowedMonths={simpuloMonths} />}
+      {step === "cover" && editing && <CoverStep {...stepProps} suggestions={suggestions} />}
+      {step === "cover" && !editing && <CoverTitleStep {...stepProps} suggestions={form.simpuloPlaceId || form.placeId ? [] : suggestions} />}
+      {step === "crew" && !editing && <CrewRoomsStep {...stepProps} currency={previewStay.currency} minSpots={minSpots} maxSpots={form.placeId && ownPlace ? maxCrewOf(ownPlace) : undefined} />}
       {step === "crew" && editing && <CrewStep {...stepProps} currency={previewStay.currency} locked={locked} minSpots={minSpots} editing={Boolean(editing)} rentNote={rentNote} maxSpots={form.placeId && ownPlace ? maxCrewOf(ownPlace) : undefined} />}
       {step === "title" && <TitleDetail {...stepProps} titleMax={titleMax} />}
       {step === "photos" && <PhotosDetail {...stepProps} />}
@@ -712,18 +722,41 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
             // A calm list, each row with "Edit" back to its step (and back here with "Done"). What's optional comes after opening, in Manage.
             rows={[
               { key: "theme", label: tReady("theme"), value: themeName, step: "vibe" as StepKey },
-              ...(form.placeId ? [] : [{ key: "place", label: tReady("place"), value: placeLine, step: "place" as StepKey }]),
-              // The House model: Crew or Hosted (with what's offered), the lifestyle and tags.
-              { key: "houseType", label: tReady("houseType"), value: [tModel(`type.${form.houseType}`), form.houseType === "hosted" ? form.offerText.trim() : "", form.lifestyle ? tModel(`lifestyles.${form.lifestyle}.name`) : "", ...form.tags].filter(Boolean).join(" · "), step: "houseType" as StepKey },
-              { key: "where", label: tReady("where"), value: format.placeLabel(previewStay), step: "where" as StepKey },
-              { key: "when", label: tReady("when"), value: form.datesMode === "exact" || form.monthEnd ? format.stayDatesLong(previewStay) : form.month ? monthName(form.month) : "", step: "when" as StepKey },
-              ...(form.placeId ? [] : [{ key: "kind", label: tReady("kind"), value: kindLine, step: "kind" as StepKey }]),
-              { key: "crew", label: tReady("crew"), value: format.people(form.spotsTotal), step: "crew" as StepKey },
-              { key: "price", label: tReady("price"), value: `${viewerPrice.label}${viewerPrice.estimated ? ` ${tCommon("estimated")}` : ""}`, step: "price" as StepKey },
-              { key: "cover", label: tReady("cover"), value: form.title.trim(), step: "cover" as StepKey },
+              { key: "vibe", label: tNew("ready.vibe"), value: tNew(`vibes.${form.houseVibe}.name`), step: "vibe" as StepKey },
+              { key: "houseType", label: tNew("ready.type"), value: [form.houseType === "hosted" ? tNew("hostedHouse") : tNew("crewHouse"), form.houseType === "hosted" ? form.offerText.trim() : ""].filter(Boolean).join(" · "), step: "houseType" as StepKey },
+              { key: "where", label: tNew("ready.where"), value: format.placeLabel(previewStay), step: "where" as StepKey },
+              { key: "when", label: tNew("ready.when"), value: [format.stayDatesLong(previewStay), (DURATIONS as readonly string[]).includes(form.duration) ? tNew(`durations.${form.duration as "1m"}`) : ""].filter(Boolean).join(" · "), step: "where" as StepKey },
+              { key: "place", label: tNew("ready.place"), value: placeStatusLine, step: "place" as StepKey },
+              { key: "crew", label: tNew("ready.crew"), value: format.people(form.spotsTotal), step: "crew" as StepKey },
+              { key: "rooms", label: tNew("ready.rooms"), value: roomsLine, step: "crew" as StepKey },
+              { key: "title", label: tNew("ready.title"), value: form.title.trim(), step: "cover" as StepKey },
               ...(depthOn ? [{ key: "depth", label: tReady("depth"), value: tDepth(`${form.depth ?? suggestedDepth(form.vibe || null)}.title`), step: "depth" as StepKey }] : []),
             ]}
           />
+          {/* What happens next (CLAUDE.md "Open-a-House-Flow neu"): the four steps; the host's own room; getting paid – opening needs no verification. */}
+          <section className="space-y-3">
+            <h2 className="text-body font-semibold text-ink">{tNew("ready.nextTitle")}</h2>
+            <ol className="space-y-2">
+              {(["next1", "next2", "next3", "next4"] as const).map((k, i) => (
+                <li key={k} className="flex items-baseline gap-3 text-body text-ink">
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-ink/8 text-small font-semibold tabular-nums">{i + 1}</span>
+                  {tNew(`ready.${k}`)}
+                </li>
+              ))}
+            </ol>
+            {hostShare && <p className="text-small text-muted">{tNew("ready.ownRoom", { amount: format.price(hostShare.pays, previewStay.currency) })}</p>}
+          </section>
+          {needsPayouts && !payoutsLater && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-(--create-option) px-4 py-3">
+              <p className="min-w-0 flex-1 text-small text-ink">{tNew("ready.getPaid")}</p>
+              <Link href="/settings/verification" className="text-small font-semibold text-ink underline-offset-4 hover:underline">
+                {tNew("ready.verifyNow")}
+              </Link>
+              <button type="button" onClick={() => setPayoutsLater(true)} className="text-small font-semibold text-muted hover:text-ink">
+                {tNew("ready.later")}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </>
@@ -731,7 +764,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
 
   const tVerify = useTranslations("verification");
   const stepValid = Object.keys(currentErrors).length === 0;
-  const canGoBack = step !== SOURCE_STEP && (step !== "vibe" || hasSource) && !(editing && step === "details");
+  const canGoBack = step !== SOURCE_STEP && step !== "vibe" && !(editing && step === "details");
   const onList = step === "details";
   // A new House: the thin line under the header (the share of steps done) and, small above the question, "The place · Step 4 of 10 ·
   // about 2 min left" (the steps left × SECONDS_PER_STEP). "I have a place" adds its step to the count.

@@ -30,6 +30,8 @@ const GAP = 24;
 const COPIES = 5;
 /** The smallest gap of the three around text and cards. */
 const MIN_GAP = 24;
+/** The cards 12 % below the former "three whole cards and two thirds" size (CLAUDE.md "Houses-Hero" 6): more of the side cards shows. */
+const CARD_SCALE = 0.88;
 
 export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero }: { stays: Stay[]; /** Open Houses of a category */ countOf: (vibe: Vibe) => number; onPickVibe: (vibe: Vibe) => void; /** Before the launch and in the beta: the launch hero instead of the greeting (components/explore/SpotlightIntro) */ launchHero?: LaunchHero }) {
   const t = useTranslations("explore");
@@ -96,7 +98,7 @@ export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero }: {
       const barTop = bar?.getBoundingClientRect().top ?? window.innerHeight;
       const reserve = Math.max(0, Math.round(window.innerHeight - barTop));
       const room = stage.clientHeight - text.offsetHeight - reserve;
-      let w = ((width - 4 * GAP) * 3) / 11;
+      let w = (((width - 4 * GAP) * 3) / 11) * CARD_SCALE;
       let h = (w * 5) / 4;
       if (h > room - 3 * MIN_GAP) {
         h = Math.max(0, room - 3 * MIN_GAP);

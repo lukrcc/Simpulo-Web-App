@@ -39,6 +39,6 @@ export function topicOfTab(page: TopicPage, tab: string, focus: string | null): 
 export function topicClashes(): string[] {
   return Object.entries(ADMIN_TOPICS)
     // Labore (its 3 × 3 board of labs) and Wachstum (with Plattformen) have nine; Geld (with Einnahmequellen and Rechner) and Übersicht (with Treppe until the launch and Anfragen) ten, 4 + 4 + 2.
-    .filter(([page, list]) => list.filter((x) => !x.hideCard && !x.swapsWith).length > (page === "money" || page === "overview" || page === "marketing" ? 10 : page === "labs" || page === "growth" ? 9 : TOPIC_PALETTE.length))
+    .filter(([page, list]) => list.filter((x) => !x.hideCard && !x.swapsWith).length > (page === "money" || page === "overview" || page === "marketing" ? 10 : page === "labs" || page === "growth" || page === "vision" ? 9 : TOPIC_PALETTE.length))
     .map(([page, list]) => `${page}: ${list.length} Themen, höchstens ${TOPIC_PALETTE.length}`);
 }

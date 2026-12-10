@@ -89,7 +89,7 @@ export type NewStayInput = Pick<
   | "interests"
   | "houseRules"
   | "hostNote"
-> & Partial<Pick<Stay, "waitlistMax" | "friendSpotsMax" | "verifiedGuestsOnly" | "accommodationPhoto" | "currency" | "customVibe" | "hostFeePerPerson" | "accommodationVote" | "datesVote" | "datesOpen" | "languages" | "photos" | "totalPrice" | "who" | "audience" | "ageRange" | "accommodationType" | "space" | "depth" | "placeId" | "simpuloPlaceId" | "houseType" | "offer" | "extras" | "lifestyle" | "tags" | "livingForm" | "photoInfo" | "listing" | "linkPreview" | "roomPlan" | "listingRef">>;
+> & Partial<Pick<Stay, "waitlistMax" | "friendSpotsMax" | "verifiedGuestsOnly" | "accommodationPhoto" | "currency" | "customVibe" | "hostFeePerPerson" | "accommodationVote" | "datesVote" | "datesOpen" | "languages" | "photos" | "totalPrice" | "who" | "audience" | "ageRange" | "accommodationType" | "space" | "depth" | "placeId" | "simpuloPlaceId" | "houseType" | "offer" | "extras" | "lifestyle" | "tags" | "livingForm" | "photoInfo" | "listing" | "linkPreview" | "roomPlan" | "listingRef" | "houseVibe" | "placeSource" | "placeStatus" | "roomPrices">>;
 
 /**
  * "Host from your place": a place the host lives in and saved (Your houses › Your places). Each House opened from it is a "window" in
@@ -491,3 +491,36 @@ export interface Withdrawal {
   note?: string;
 }
 
+
+/**
+ * "Find your own place" (CLAUDE.md "Find your own place"): a link a person found elsewhere and pasted, with what they typed about it – never
+ * anything fetched from the other site (no photos, no texts; the picture is the House's theme image). On a House's shortlist (`stayId`), or
+ * still waiting for the House being opened (`stayId` null – createStay attaches it). Admin › Owner › Gefundene Orte lists them all as
+ * contacts for a later word with the owners.
+ */
+export interface FoundPlace {
+  id: string;
+  url: string;
+  title: string;
+  /** Bedrooms with a door */
+  bedrooms: number;
+  bathrooms: number;
+  /** The whole price for the stay, in `currency` */
+  priceTotal: number;
+  currency: string;
+  /** Ticked by the person who pasted it */
+  commonArea: boolean;
+  kitchen: boolean;
+  wifiMbps: number | null;
+  /** What it was searched for */
+  city: string;
+  month: string;
+  people: number;
+  stayId: string | null;
+  addedBy: string;
+  createdAt: string;
+  /** Per member: 1 👍 · -1 👎 */
+  votes: Record<string, 1 | -1>;
+  /** The host's pick ("Chosen place") – one per House */
+  chosen?: boolean;
+}

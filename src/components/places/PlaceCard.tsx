@@ -1,36 +1,28 @@
 "use client";
 
-// A Simpulo Place as a card (CLAUDE.md "Places für Nutzer", "Places-Karten – Menschen im Ausschnitt"): the frame of Explore's House card
-// (notched, 4:5, the photo's darkening, the heart, the hover). The notch shows people, by priority –
-//   signed in: a) someone of Your people said "I'd join" ("Jonas wants to go") · b) others did ("Lena +2 want to go", 1–3 faces) · c) a
-//   personal match ("✦ Fits your Apr dates" – the months of your "I'm in for") · d) "● New" (listed < 14 days) · e) "✦ Be the first";
-//   visitors: no names, the faces blurred ("3 want to go"), no friend or match hint; "New" and "Be the first" alike.
-// Only an opt-in counts as "want to go" ("I'd join" on the place's page, Place.wantToGo) – a saved heart stays private and shows nowhere.
-// At the foot: the name, "5 bedrooms · pool · Bali", "~€550 pp · free Feb–Apr" (the month's rent ÷ n × the guests' fee). One photo, the
-// whole card leads to the place's page (its one big "+ Open a House here"). With a mouse, on hover a small orange + circle (40px) top right
-// starts the flow at once (visitors: the sign-in first, then on) – never on touch.
-import { Plus } from "lucide-react";
+// A Simpulo Place as a card (CLAUDE.md "Places-Karten neu"): wide (16:9), the frame of Explore's House card (notched, the photo's darkening)
+// – no heart, no badge, no hover button, no scale on hover (only the pointer). The notch always shows people:
+//   signed in: a) someone of Your people said "I'd join" ("Jonas wants to go") · b) others did (1–3 faces, "Marco +2 want to go") · c) nobody: the place "📍 Canggu" (then the line under the name has no place) – formerly
+//   "✦ Be the first to go"; visitors: the faces blurred, only the number ("3 want to go"), else the place too.
+// "want to go" is only who said "I'd join" on the place's page (public, opt-in, Place.wantToGo); a saved heart never shows.
+// At the foot, on the photo: the name, "5 bedrooms · pool · Bali", "~€530 pp · free Jan–Jun" (the month's rent ÷ n × the guests' fee).
+// The whole card leads to the place's page.
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useMemo, useRef } from "react";
-import { useRequireAuth } from "@/components/auth/AuthProvider";
-import { CARD_SIZES, CardStatusChip, shadeOf } from "@/components/HouseCard";
+import { CARD_SIZES, shadeOf } from "@/components/HouseCard";
 import { useMonthName } from "@/components/explore/SearchFields";
 import { CardTab } from "@/components/ui/CardTab";
 import { cardTitle, houseCardTextShadow } from "@/components/ui/glass";
 import { Img } from "@/components/ui/Img";
 import { useNotchClip } from "@/components/ui/notch";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
-import { SaveButton } from "@/components/ui/SaveButton";
 import { FEE_MODEL } from "@/config/policies";
 import { useFormat } from "@/i18n/format";
 import { convert, isCurrency } from "@/lib/currency";
-import { isActiveInFor } from "@/lib/inFor";
-import { availableMonthsOf, hasPool, openHereHref, roomsOf } from "@/lib/simpuloPlaces";
+import { availableMonthsOf, hasPool, roomsOf } from "@/lib/simpuloPlaces";
 import { findUser, useStore } from "@/lib/store";
 import type { Place, User } from "@/lib/types";
-import { useNow } from "@/lib/useNow";
 import { usePreferredCurrency } from "@/lib/usePreferredCurrency";
 import { cn, firstName } from "@/lib/utils";
 import { friendsOf, livedWithPeople } from "@/lib/yourPeople";
@@ -48,76 +40,37 @@ export function usePlacePrice() {
 
 /** Faces in the notch at most. */
 const FACES = 3;
-/** "New": listed less than this many days ago. */
-const NEW_DAYS = 14;
 
-type Notch =
-  | { kind: "people"; faces: User[]; text: string; blur: boolean }
-  | { kind: "match"; text: string }
-  | { kind: "new"; text: string }
-  | { kind: "first"; text: string };
+type Notch = { kind: "people"; faces: User[]; text: string; blur: boolean } | { kind: "place"; text: string };
 
-/** What the notch says (the priorities above). */
-function usePlaceNotch(place: Place): Notch {
+/** What the notch says: people when someone said "I'd join" (the priorities above), otherwise the place – "📍 Canggu". */
+function usePlaceNotch(place: Place, town: string): Notch {
   const t = useTranslations("simpuloPlaces.card");
   const store = useStore();
-  const monthName = useMonthName();
-  const now = useNow();
   const me = store.currentUserId;
   return useMemo(() => {
     const going = (place.wantToGo ?? []).filter((id) => id !== me).map((id) => findUser(store, id)).filter((u): u is User => u !== undefined);
-    if (!me) {
-      if (going.length > 0) return { kind: "people", faces: going.slice(0, FACES), text: t("wantCount", { count: going.length }), blur: true };
-    } else {
-      const mine = new Set([...livedWithPeople(store, me), ...friendsOf(store, me)].map((u) => u.id));
-      const friends = going.filter((u) => mine.has(u.id));
-      const lead = friends.length > 0 ? friends : going;
-      if (lead.length > 0) {
-        const ordered = [...lead, ...going.filter((u) => !lead.includes(u))];
-        const more = going.length - 1;
-        return { kind: "people", faces: ordered.slice(0, FACES), text: more > 0 ? t("wantMore", { name: firstName(ordered[0]), more }) : t("wantOne", { name: firstName(ordered[0]) }), blur: false };
-      }
-      // A personal match: a month of your "I'm in for" in which the place is free.
-      const free = new Set(availableMonthsOf(place));
-      const today = now === null ? null : new Date(now).toISOString().slice(0, 10);
-      const months = today ? store.inFor.filter((x) => x.userId === me && isActiveInFor(x, today)).flatMap((x) => monthsBetween(x.monthFrom, x.monthTo)) : [];
-      const hit = months.find((m) => free.has(m));
-      if (hit) return { kind: "match", text: t("fitsDates", { month: monthName(hit, "bare") }) };
-    }
-    if (now !== null && now - Date.parse(place.createdAt) < NEW_DAYS * 86_400_000) return { kind: "new", text: t("new") };
-    return { kind: "first", text: t("beFirstShort") };
-  }, [place, me, store, now, t, monthName]);
+    if (going.length === 0) return { kind: "place", text: town };
+    if (!me) return { kind: "people", faces: going.slice(0, FACES), text: t("wantCount", { count: going.length }), blur: true };
+    const mine = new Set([...livedWithPeople(store, me), ...friendsOf(store, me)].map((u) => u.id));
+    // Your people first, then the others.
+    const ordered = [...going.filter((u) => mine.has(u.id)), ...going.filter((u) => !mine.has(u.id))];
+    const more = going.length - 1;
+    return { kind: "people", faces: ordered.slice(0, FACES), text: more > 0 ? t("wantMore", { name: firstName(ordered[0]), more }) : t("wantOne", { name: firstName(ordered[0]) }), blur: false };
+  }, [place, me, store, t, town]);
 }
 
-/** "2027-03" … "2027-05" → each month in between. */
-function monthsBetween(from: string, to: string): string[] {
-  const out: string[] = [];
-  let [y, m] = from.split("-").map(Number);
-  const [ty, tm] = to.split("-").map(Number);
-  while (y < ty || (y === ty && m <= tm)) {
-    out.push(`${y}-${String(m).padStart(2, "0")}`);
-    m += 1;
-    if (m > 12) {
-      m = 1;
-      y += 1;
-    }
-    if (out.length > 24) break;
-  }
-  return out;
-}
-
-export function PlaceCard({ place, example = false, className }: { place: Place; example?: boolean; className?: string }) {
+export function PlaceCard({ place, className }: { place: Place; className?: string }) {
   const t = useTranslations("simpuloPlaces.card");
   const price = usePlacePrice();
   const monthName = useMonthName();
-  const store = useStore();
-  const router = useRouter();
-  const requireAuth = useRequireAuth();
   const l = place.listing;
   const frameRef = useRef<HTMLElement>(null);
   const clipRef = useRef<HTMLDivElement>(null);
   useNotchClip(frameRef, clipRef);
-  const notch = usePlaceNotch(place);
+  // The town for the notch (CLAUDE.md "Ausschnitt ohne Interessenten zeigt Ort"): the city, else the area.
+  const town = l?.location.city || l?.location.area || l?.location.region || place.address.city;
+  const notch = usePlaceNotch(place, town);
   const href = `/places/${place.id}`;
   const rooms = roomsOf(place);
   const n = rooms.length;
@@ -126,15 +79,10 @@ export function PlaceCard({ place, example = false, className }: { place: Place;
   const rent = rooms.reduce((sum, r) => sum + r.pricePerMonth, 0) || place.monthlyRent || 0;
   const perPerson = n > 0 ? (rent / n) * (1 + FEE_MODEL.serviceFeePercent / 100) : 0;
   const photo = place.photos[0];
-  const capsule = example ? t("example") : l?.curated ? t("curated") : undefined;
   const region = l?.location.region ?? l?.location.city ?? "";
-  const facts = [t("bedrooms", { count: n }), ...(hasPool(place) ? [t("pool")] : []), ...(region ? [region] : [])].join(" · ");
+  // With the place in the notch, the line under the name leaves it out ("5 bedrooms · pool").
+  const facts = [t("bedrooms", { count: n }), ...(hasPool(place) ? [t("pool")] : []), ...(region && notch.kind === "people" ? [region] : [])].join(" · ");
   const freeLine = months.length === 0 ? t("noMonths") : months.length === 1 ? t("freeOne", { month: monthName(months[0], "bare") }) : t("freeRange", { from: monthName(months[0], "bare"), to: monthName(months[months.length - 1], "bare") });
-  const openHere = () => {
-    const go = () => router.push(openHereHref(place.id));
-    if (store.currentUserId) go();
-    else requireAuth(go, { reason: "open" });
-  };
 
   const notchContent = (
     <>
@@ -145,13 +93,12 @@ export function PlaceCard({ place, example = false, className }: { place: Place;
           ))}
         </span>
       )}
-      {notch.kind === "new" && <span aria-hidden className="size-2 shrink-0 rounded-full bg-(--brand-action)" />}
-      <span className="min-w-0 truncate whitespace-nowrap text-nav text-ink">{notch.kind === "match" || notch.kind === "first" ? `✦ ${notch.text}` : notch.text}</span>
+      <span className="min-w-0 truncate whitespace-nowrap text-nav text-ink">{notch.kind === "place" ? `📍 ${notch.text}` : notch.text}</span>
     </>
   );
 
   return (
-    <article ref={frameRef} data-notch="pending" data-place-card={place.id} className={cn("notch-frame card-hover group relative isolate aspect-4/5", className)}>
+    <article ref={frameRef} data-notch="pending" data-place-card={place.id} className={cn("notch-frame group relative isolate aspect-video cursor-pointer", className)}>
       <div className="card-depth h-full w-full">
         <div ref={clipRef} data-notch-clip data-surface="dark" className="relative h-full w-full overflow-hidden rounded-3xl rounded-tl-none bg-surface">
           <Link href={href} aria-label={place.name} className="absolute inset-0 block outline-none">
@@ -159,24 +106,6 @@ export function PlaceCard({ place, example = false, className }: { place: Place;
             {photo && [1, 2, 3, 4].map((level) => <Img key={level} src={photo} alt="" aria-hidden fill sizes={CARD_SIZES} className={`card-blur-img card-blur-img-${level} object-cover`} />)}
             {photo && <span aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: shadeOf(photo) }} />}
           </Link>
-
-          {capsule && (
-            <span className="absolute left-4 top-14 z-10 [text-shadow:none]" {...(!example && { "data-tooltip-info": t("curatedInfo") })}>
-              <CardStatusChip>{capsule}</CardStatusChip>
-            </span>
-          )}
-          <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
-            {/* Mouse only, on hover: the orange + – Open a House with this place, at once. Never on touch. */}
-            <button
-              type="button"
-              onClick={openHere}
-              aria-label={t("openHere")}
-              className="flex size-10 items-center justify-center rounded-full bg-(--brand-action) text-on-signal opacity-0 shadow-(--shadow-sm) transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden max-md:hidden"
-            >
-              <Plus aria-hidden className="size-5" strokeWidth={2.5} />
-            </button>
-            <SaveButton stay={{ id: place.id, title: place.name }} place />
-          </div>
 
           {/* The name, the facts, the price and the free months. */}
           <div className={cn("pointer-events-none absolute inset-x-0 bottom-0 px-5 pb-5 text-on-image", houseCardTextShadow)}>

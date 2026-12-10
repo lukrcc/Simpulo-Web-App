@@ -1,5 +1,6 @@
 "use client";
 
+import { mockPlaceSources } from "../placeSources";
 import { AUDIENCE_OF_TYPE, chainIndex, onboardingOf, type AcquisitionOnboarding, type AcquisitionType, type QuickHouseAnswers } from "@/lib/acquisition";
 import { trackingLinkOf } from "@/lib/contentPlan";
 import { hostCardPiece } from "@/lib/contentPlan";
@@ -473,6 +474,26 @@ export function setRoadmapReached(id: string, reached: boolean) {
 export function addOwnerLead(lead: Omit<OwnerLead, "id" | "createdAt" | "lastContact" | "stage" | "channel" | "placeIds" | "next">): OwnerLead {
   const now = new Date().toISOString();
   const added: OwnerLead = { ...lead, id: newId("ol"), createdAt: now, lastContact: now, stage: "applied", channel: "owners", placeIds: [], next: "Call vereinbaren" };
+  write({ ...read(), ownerLeads: [...(read().ownerLeads ?? mockOwnerLeads()), added] });
+  return added;
+}
+
+/** Admin › Owner › Quellen (CLAUDE.md "Where to look"): the whole list, in its order. */
+export function setPlaceSources(list: import("../placeSources").PlaceSource[]) {
+  write({ ...read(), placeSources: list });
+}
+
+/** A user opened a source in "Where to look" – the mock count goes up (later counted on the server). */
+export function countSourceClick(id: string) {
+  const list = read().placeSources ?? mockPlaceSources();
+  write({ ...read(), placeSources: list.map((s) => (s.id === id ? { ...s, clicks: s.clicks + 1 } : s)) });
+}
+
+/** Admin › Owner › Gefundene Orte (CLAUDE.md "Find your own place"): a link a crew found becomes an owner contact – stage "Gefunden",
+ *  written to by hand later through the listing's contact form (never an automatic cold email). */
+export function addFoundOwnerLead(lead: Pick<OwnerLead, "name" | "city" | "country" | "bedrooms" | "link" | "message">): OwnerLead {
+  const now = new Date().toISOString();
+  const added: OwnerLead = { ...lead, id: newId("ol"), kind: "owner", type: "house", createdAt: now, lastContact: now, stage: "found", channel: "contactForm", placeIds: [], next: "Über das Inserat anschreiben" };
   write({ ...read(), ownerLeads: [...(read().ownerLeads ?? mockOwnerLeads()), added] });
   return added;
 }

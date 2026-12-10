@@ -23,6 +23,7 @@ import { crewInOf, findUser, getCrew, getCurrentUser, isCrewMember, settingsOf, 
 import type { ChatCard, Message, Stay, Thread, User } from "@/lib/types";
 import { cn, housePhotos } from "@/lib/utils";
 import { setChatInfoOpen } from "@/lib/messengerLayout";
+import { Shortlist } from "@/components/places/Shortlist";
 
 /** Scroll the chat to a card (its row carries id="msg-{id}") and let it glow for a moment. */
 function jumpToMessage(id: string) {
@@ -153,6 +154,8 @@ function HouseInfo({ thread, stay, onMedia }: { thread: Thread; stay: Stay; onMe
           </ul>
         )}
       </section>
+      {/* The crew's shortlist of places found elsewhere (CLAUDE.md "Find your own place") – only when there is one. */}
+      <Shortlist stay={stay} className={SECTION} />
       <section className={SECTION}>
         <h3 className={LABEL}>{t("crewTitle", { in: inCount, total: stay.spotsTotal })}</h3>
         {/* Faces and the open places (dashed circles). */}

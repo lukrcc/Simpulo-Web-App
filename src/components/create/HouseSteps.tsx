@@ -92,7 +92,7 @@ export interface StepProps {
 }
 
 /** A field's error line under a group of chips (FormField shows it for single fields). */
-function ErrorLine({ text }: { text: string | null }) {
+export function ErrorLine({ text }: { text: string | null }) {
   return text ? (
     <p role="alert" className="text-small text-danger">
       {text}
@@ -104,7 +104,7 @@ function ErrorLine({ text }: { text: string | null }) {
  * One choice out of a few (Who, Crew age, the waitlist, spots for friends, dates and place modes, host experience): the panels' capsules in a
  * row, chosen graphite (CLAUDE.md "Open a House Teil 2") – instead of a segmented bar. The chosen one stays chosen; a tap picks another.
  */
-function CapsuleChoice<T extends string | number | null>({ options, value, onChange, label, className }: { options: ReadonlyArray<{ value: T; label: ReactNode }>; value: T; onChange: (value: T) => void; label: string; className?: string }) {
+export function CapsuleChoice<T extends string | number | null>({ options, value, onChange, label, className }: { options: ReadonlyArray<{ value: T; label: ReactNode }>; value: T; onChange: (value: T) => void; label: string; className?: string }) {
   return (
     <div role="radiogroup" aria-label={label} className={cn("flex flex-wrap gap-2", className)}>
       {options.map((o) => (
@@ -131,8 +131,9 @@ const newId = () => `p-${Math.random().toString(36).slice(2, 9)}`;
 /* ───────────────────────── 1 · Theme ───────────────────────── */
 
 /** The categories as text chips, one sliding capsule (single select), plus "Custom", which opens a small field. */
-export function VibeStep({ form, patch, errorOf }: StepProps) {
+export function VibeStep({ form, patch, errorOf, editing = false }: StepProps & { /** Editing keeps the lifestyle and tags; the new flow asks the House vibe (CLAUDE.md "Open-a-House-Flow neu") */ editing?: boolean }) {
   const t = useTranslations("create.house");
+  const tNew = useTranslations("create.newFlow");
   const format = useFormat();
   const custom = form.customVibe !== null;
   return (
@@ -159,7 +160,24 @@ export function VibeStep({ form, patch, errorOf }: StepProps) {
         />
       )}
       <ErrorLine text={errorOf("vibe")} />
-      <LifestylePick form={form} patch={patch} errorOf={errorOf} />
+      {editing ? (
+        <LifestylePick form={form} patch={patch} errorOf={errorOf} />
+      ) : (
+        <div className="space-y-3 pt-2">
+          <p className="text-small font-semibold text-ink">{tNew("vibeLabel")}</p>
+          <div role="radiogroup" aria-label={tNew("vibeLabel")} className="grid gap-2 sm:grid-cols-3">
+            {(["own", "balanced", "together"] as const).map((v) => {
+              const on = form.houseVibe === v;
+              return (
+                <button key={v} type="button" role="radio" aria-checked={on} onClick={() => patch({ houseVibe: v })} className={cn("press flex flex-col items-start gap-0.5 rounded-2xl px-4 py-3 text-left transition-colors duration-150", on ? "bg-ink text-inverse" : "bg-(--create-option) text-ink hover:bg-(--create-option-hover)")}>
+                  <span className="text-body font-semibold">{tNew(`vibes.${v}.name`)}</span>
+                  <span className={cn("text-small", on ? "text-inverse/75" : "text-muted")}>{tNew(`vibes.${v}.line`)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -247,11 +265,12 @@ function LifestylePick({ form, patch, errorOf }: Pick<StepProps, "form" | "patch
  * Two large choices – "Just live together" (a Crew House, the default) and "I offer something" (a Hosted House); with the second what's
  * offered ("daily surf lessons") and the switch "Included in price".
  */
-export function HouseTypeStep({ form, patch, errorOf }: StepProps) {
+export function HouseTypeStep({ form, patch, errorOf, touch, currency, editing = false }: StepProps & { /** The new flow: the offer's price per person here (the host fee) */ currency?: Currency; editing?: boolean }) {
   const t = useTranslations("create.model");
+  const tNew = useTranslations("create.newFlow");
   const options = [
-    { value: "crew" as const, icon: Users, title: t("crewTitle"), text: t("crewText") },
-    { value: "hosted" as const, icon: Sparkles, title: t("hostedTitle"), text: t("hostedText") },
+    { value: "crew" as const, icon: Users, title: editing ? t("crewTitle") : tNew("crewHouse"), text: editing ? t("crewText") : tNew("crewHouseText") },
+    { value: "hosted" as const, icon: Sparkles, title: editing ? t("hostedTitle") : tNew("hostedHouse"), text: editing ? t("hostedText") : tNew("hostedHouseText") },
   ];
   return (
     <div id={fieldId("offerText")} className="space-y-4">
@@ -264,7 +283,7 @@ export function HouseTypeStep({ form, patch, errorOf }: StepProps) {
               type="button"
               role="radio"
               aria-checked={chosen}
-              onClick={() => patch({ houseType: value })}
+              onClick={() => patch({ houseType: value, ...(!editing && { hostExperience: value === "hosted" ? "program" : "rent", ...(value === "crew" && { hostFee: "" }) }) })}
               className={cn("press flex min-h-44 flex-col items-start gap-3 rounded-3xl p-6 text-left transition-colors duration-150", chosen ? "bg-ink text-inverse" : "bg-(--create-option) text-ink hover:bg-(--create-option-hover)")}
             >
               <Icon className={cn("size-6", chosen ? "text-inverse" : "text-muted")} aria-hidden />
@@ -274,7 +293,23 @@ export function HouseTypeStep({ form, patch, errorOf }: StepProps) {
           );
         })}
       </div>
-      {form.houseType === "hosted" && (
+      {form.houseType === "hosted" && !editing && (
+        // The new flow (CLAUDE.md "Open-a-House-Flow neu"): one field, included or optional, the price per person – no emoji, no extras.
+        <div className="space-y-3">
+          <label className="block space-y-1.5">
+            <span className="block text-small font-semibold text-ink">{tNew("offerLabel")}</span>
+            <input value={form.offerText} maxLength={80} onChange={(e) => patch({ offerText: e.target.value })} placeholder={tNew("offerPlaceholder")} className={cn(formInput, "max-w-md")} />
+          </label>
+          <ErrorLine text={errorOf("offerText")} />
+          <CapsuleChoice label={tNew("included")} value={form.offerIncluded ? "in" : "opt"} onChange={(v) => patch({ offerIncluded: v === "in" })} options={[{ value: "in", label: tNew("included") }, { value: "opt", label: tNew("optional") }]} />
+          <label className="block max-w-56 space-y-1.5" id={fieldId("hostFee")}>
+            <span className="block text-small font-semibold text-ink">{tNew("offerPrice")}</span>
+            <AmountInput value={form.hostFee} onChange={(v) => patch({ hostFee: v, hostExperience: "program" })} currency={currency ?? "EUR"} label={tNew("offerPrice")} invalid={Boolean(errorOf("hostFee"))} onBlur={() => touch("hostFee")} />
+          </label>
+          <ErrorLine text={errorOf("hostFee")} />
+        </div>
+      )}
+      {form.houseType === "hosted" && editing && (
         <div className="space-y-3">
           <label className="block space-y-1.5">
             <span className="block text-small font-semibold text-ink">{t("offerLabel")}</span>
@@ -790,7 +825,7 @@ export function WhereStep({ form, patch, errorOf, touch, today, editing, rentalN
   );
 }
 
-function ExactDates({ form, patch, errorOf, touch, today }: StepProps & { today: string }) {
+export function ExactDates({ form, patch, errorOf, touch, today }: StepProps & { today: string }) {
   const dateError = errorOf("startDate") ?? errorOf("endDate");
   return (
     <div id={fieldId("startDate")}>
@@ -1234,7 +1269,7 @@ function SetPrice({ form, patch, errorOf, touch, currency, rentNote }: StepProps
 }
 
 /** Typed amount with the currency symbol inside the field: digits only, no stepper. */
-function AmountInput({ id, value, onChange, currency, label, invalid, onBlur }: { id?: string; value: string; onChange: (value: string) => void; currency: Currency; label: string; invalid?: boolean; onBlur?: () => void }) {
+export function AmountInput({ id, value, onChange, currency, label, invalid, onBlur }: { id?: string; value: string; onChange: (value: string) => void; currency: Currency; label: string; invalid?: boolean; onBlur?: () => void }) {
   const format = useFormat();
   return (
     <span className="relative block">
@@ -1500,7 +1535,7 @@ export function SpaceStep({ form, patch }: StepProps) {
 const COVER_MAX_WIDTH = 1600;
 
 /** A picked photo as a data URL, scaled down: it has to survive in the draft. */
-async function fileToPhoto(file: File): Promise<string> {
+export async function fileToPhoto(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, COVER_MAX_WIDTH / bitmap.width);
   const canvas = document.createElement("canvas");

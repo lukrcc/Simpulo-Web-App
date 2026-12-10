@@ -1525,6 +1525,26 @@ export const ADMIN_DE = {
   /** Admin › Owner (CLAUDE.md "Owner-Akquise"): Owner und Agenturen – von Hand gefunden oder selbst beworben (/owners). */
   ownerLeads: {
     title: "Owner",
+    found: {
+      intro: "{count} Links, die Crews unter „Find your own place“ eingefügt haben – Kontakte für eine spätere Ansprache der Eigentümer. Nur, was die Leute eingetragen haben.",
+      empty: "Noch keine gefundenen Orte.",
+      place: "Ort",
+      where: "Wo · Monat",
+      rooms: "Zimmer",
+      roomsValue: "{bedrooms} Zimmer · {bathrooms} Bäder · {people} Personen",
+      price: "Preis gesamt",
+      pp: "{price} p. P.",
+      check: "Crew-ready",
+      ready: "erfüllt",
+      open: "{count} offen",
+      house: "House",
+      draft: "House wird eröffnet",
+      chosen: "Gewählt",
+      added: "Eingefügt",
+      toContact: "Als Kontakt anlegen",
+      isContact: "Schon Kontakt",
+      leadNote: "Von einer Crew gefunden ({house}).",
+    },
     card: {
       contacts: "Kontakte",
       agencies: "davon Agenturen",

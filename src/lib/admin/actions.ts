@@ -15,7 +15,7 @@ import { notify, notifyByEmail } from "@/lib/notify";
 import { tEn } from "@/lib/i18n/translate";
 import { waitlistStatus } from "@/lib/types";
 import type { ApplicationStatus, HostHelpItem, HostTier, HostApplication, PlatformPhase, Report, ReportOutcome, Stay, SupportTicket, TicketStatus } from "@/lib/types";
-import { addContentHouse, addHouseAction, addTeamMessage, markNudged, addMarketingContact, addMarketingPartner, deleteMarketingContact, deleteMarketingPartner, patchMarketingContact, patchMarketingPartner, setHouseDone, setMarketingClips, setMarketingStep, patchRoadmapTodo, setRoadmapReached, addCostEntry, deleteCostEntry, setLaunchTask, patchPrelaunchBoard, patchOwnerLead, setOwnerTemplate, addLaunchCustomTask, deleteLaunchCustomTask, addOwnTodo, patchRoadmapMilestone, addContentPost, patchContentPost, deleteContentPost, addContentPiece, patchContentPiece, deleteContentPiece, setGridOrder } from "./store";
+import { addContentHouse, addHouseAction, addTeamMessage, markNudged, addMarketingContact, addMarketingPartner, deleteMarketingContact, deleteMarketingPartner, patchMarketingContact, patchMarketingPartner, setHouseDone, setMarketingClips, setMarketingStep, patchRoadmapTodo, setRoadmapReached, addCostEntry, deleteCostEntry, setLaunchTask, patchPrelaunchBoard, patchOwnerLead, addFoundOwnerLead, setPlaceSources, setOwnerTemplate, addLaunchCustomTask, deleteLaunchCustomTask, addOwnTodo, patchRoadmapMilestone, addContentPost, patchContentPost, deleteContentPost, addContentPiece, patchContentPiece, deleteContentPiece, setGridOrder } from "./store";
 import { claimToken } from "@/lib/growth";
 import type { AcquisitionOnboarding } from "@/lib/acquisition";
 import type { ChannelAccount } from "@/config/channels";
@@ -577,6 +577,16 @@ export function useAdminActions() {
     /** A due milestone whose to-dos are all done (logged once, when the last one is ticked). */
     logRoadmapMilestone(label: string) {
       appendAdminLog("roadmap_milestone", `${label} · erreicht`, by);
+    },
+    /** Admin › Owner › Quellen: the list changed – `what` for the log ("Bali · Airbnb · bearbeitet"). */
+    setPlaceSources(list: import("../placeSources").PlaceSource[], what: string) {
+      setPlaceSources(list);
+      appendAdminLog("owner_lead", what, by);
+    },
+    /** Admin › Owner › Gefundene Orte: a found link as an owner contact (stage "Gefunden"). */
+    addFoundOwnerLead(lead: Parameters<typeof addFoundOwnerLead>[0]) {
+      addFoundOwnerLead(lead);
+      appendAdminLog("owner_lead", `${lead.name} · aus Gefundene Orte angelegt`, by);
     },
     /** Admin › Owner: an owner changed – `what` for the log ("Ana · Prüfung"). */
     patchOwnerLead(id: string, patch: Partial<OwnerLead>, what: string) {

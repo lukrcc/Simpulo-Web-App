@@ -7,7 +7,7 @@ export const OPEN_HOUSE_PARTS = ["idea", "place", "crew"] as const;
 export type OpenHousePart = (typeof OPEN_HOUSE_PARTS)[number];
 
 export interface OpenHouseStep {
-  id: "vibe" | "place" | "placeSave" | "houseType" | "where" | "when" | "kind" | "crew" | "price" | "depth" | "cover" | "ready";
+  id: "vibe" | "houseType" | "where" | "place" | "crew" | "depth" | "cover" | "ready";
   part: OpenHousePart;
   /** Key under create.questions */
   title: string;
@@ -17,17 +17,15 @@ export interface OpenHouseStep {
   when?: "set" | "notOwn" | "depth";
 }
 
+// The new flow (CLAUDE.md "Open-a-House-Flow neu"): three parts, seven steps, every question once – the idea (theme + vibe, Crew or Hosted),
+// where & when (place, month, duration → dates; the place: your places · a Simpulo Place · a link · the crew decides), crew & price (people
+// and rooms with the rent per room; cover and title; check and open).
 export const OPEN_HOUSE_STEPS: readonly OpenHouseStep[] = [
   { id: "vibe", part: "idea", title: "vibe", required: true, component: "VibeStep" },
-  { id: "place", part: "idea", title: "place", required: true, component: "PlaceStep", when: "notOwn" },
-  { id: "placeSave", part: "idea", title: "placeSave", required: true, component: "PlaceSaveStep", when: "set" },
-  // The House model (CLAUDE.md "House-Modell für Nutzer"): "Just live together" (Crew House) or "I offer something" (Hosted House).
-  { id: "houseType", part: "idea", title: "houseType", required: true, component: "HouseTypeStep" },
-  { id: "where", part: "place", title: "whereOnly", required: true, component: "WhereStep (where)" },
-  { id: "when", part: "place", title: "when", required: true, component: "WhereStep (when)" },
-  { id: "kind", part: "place", title: "kind", required: true, component: "KindStep", when: "notOwn" },
-  { id: "crew", part: "crew", title: "people", required: true, component: "PeopleStep" },
-  { id: "price", part: "crew", title: "price", required: true, component: "PriceStep" },
+  { id: "houseType", part: "idea", title: "houseTypeNew", required: true, component: "HouseTypeStep" },
+  { id: "where", part: "place", title: "whereWhen", required: true, component: "WhereWhenStep" },
+  { id: "place", part: "place", title: "thePlace", required: true, component: "PlaceSourceStep" },
+  { id: "crew", part: "crew", title: "crewRooms", required: true, component: "CrewRoomsStep" },
   { id: "depth", part: "crew", title: "depth", required: true, component: "DepthStep", when: "depth" },
   { id: "cover", part: "crew", title: "cover", required: true, component: "CoverStep" },
   { id: "ready", part: "crew", title: "ready", required: false, component: "ReadySummary" },
@@ -39,7 +37,7 @@ export const SECONDS_PER_STEP = 20;
 export const PEOPLE_MIN = 2;
 export const PEOPLE_MAX = 30;
 
-/** The steps that apply to this form: the place's own steps only with "I have a place", the place and its kind not for a window of one's own place. */
-export function openHouseSteps({ placeMode, ownPlace, simpuloPlace = false, depthOn }: { placeMode: string; ownPlace: boolean; /** A Simpulo Place picked – nothing of one's own to save */ simpuloPlace?: boolean; depthOn: boolean }): OpenHouseStep[] {
-  return OPEN_HOUSE_STEPS.filter((s) => (s.when === "set" ? placeMode === "set" && !ownPlace && !simpuloPlace : s.when === "notOwn" ? !ownPlace : s.when === "depth" ? depthOn : true));
+/** The steps that apply: all seven (the depth only while its choice is on). */
+export function openHouseSteps({ depthOn }: { placeMode?: string; ownPlace?: boolean; simpuloPlace?: boolean; depthOn: boolean }): OpenHouseStep[] {
+  return OPEN_HOUSE_STEPS.filter((s) => (s.when === "depth" ? depthOn : true));
 }

@@ -23,9 +23,11 @@ import { cn } from "@/lib/utils";
 import { AdminButton } from "./AdminButton";
 import { AdminShell } from "./AdminShell";
 import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
+import { FoundPlaces } from "./AdminFoundPlaces";
+import { PlaceSources } from "./AdminPlaceSources";
 
-type Tab = "overview" | "pipeline" | "templates" | "automation" | "reminders";
-const TABS: readonly Tab[] = ["overview", "pipeline", "templates", "automation", "reminders"];
+type Tab = "overview" | "pipeline" | "templates" | "automation" | "reminders" | "found" | "sources";
+const TABS: readonly Tab[] = ["overview", "pipeline", "templates", "automation", "reminders", "found", "sources"];
 const DAY_MS = 86_400_000;
 
 /** The one list – Admin › Owner and Pre-Launch › Places read it (CLAUDE.md "Owner-Akquise"). */
@@ -55,6 +57,8 @@ export function AdminOwners() {
       {tab === "templates" && <Templates />}
       {tab === "automation" && <Automation />}
       {tab === "reminders" && <Reminders />}
+      {tab === "found" && <FoundPlaces />}
+      {tab === "sources" && <PlaceSources />}
     </AdminShell>
   );
 }

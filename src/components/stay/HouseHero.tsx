@@ -1,5 +1,6 @@
 "use client";
 
+import { placeStatusOf } from "@/lib/placeStatus";
 import { houseTypeOf, includedOfferOf, lifestyleOf, livingOf, optionalExtrasOf, tagsOf } from "@/lib/houseModel";
 import { coverListing } from "@/lib/housePhotos";
 import { CardPrice } from "@/components/ui/PriceLine";
@@ -98,7 +99,9 @@ export function HouseHero({ archive = false, stay, host, crew, cta, secondary, a
   const tPlatform = useTranslations("platform");
   const format = useFormat();
   const languages = [...new Set([stay.language, ...(stay.languages ?? [])].filter(Boolean).map(format.language))].slice(0, 3);
-  const booked = stay.accommodationStatus === "locked";
+  // The place's honest status (CLAUDE.md "Open-a-House-Flow neu"): chosen · crew decides · booked (only once confirmed).
+  const placeStatus = placeStatusOf(stay);
+  const tPlaceStatus = useTranslations("create.newFlow.placeStatus");
   const women = stay.who === "women" || stay.audience === "women";
   const payBy = stage === "payment_due" && stay.paymentDueAt;
   // Where, short: "Roma Norte, Mexico City" (the area and the city), else the city – never the country.
@@ -160,7 +163,7 @@ export function HouseHero({ archive = false, stay, host, crew, cta, secondary, a
         {/* "‹ Back" (CLAUDE.md "Zurück-Navigation einheitlich"): no page of ours before – Explore. */}
         <BackText fallback="/houses" />
         <p className="min-w-0 flex-1 truncate text-eyebrow uppercase text-ink/60">
-          {stay.customVibe?.trim() || format.vibe(stay.vibe)} · {booked ? tHero("placeBooked") : tHero("pickingTogether")}
+          {stay.customVibe?.trim() || format.vibe(stay.vibe)} · {tPlaceStatus(placeStatus)}
         </p>
         {actions}
       </div>
