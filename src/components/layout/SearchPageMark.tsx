@@ -1,0 +1,6 @@
+// Marks a page that carries the header's search capsule (CLAUDE.md "Header-Kapseln nur auf Houses/Places"). Rendered by the route on the
+// server, so CSS decides – before any JavaScript, identical on server and client – whether the floating capsules show and how much room the
+// page keeps on top (globals.css: :root:has([data-search-page])). "houses" also shows "+ Open a House"; "places" only the search.
+export function SearchPageMark({ page }: { page: "houses" | "places" }) {
+  return <span hidden data-search-page={page} />;
+}

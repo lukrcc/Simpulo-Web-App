@@ -156,6 +156,19 @@ const LISTED_TOO: Record<string, Omit<PlaceListing, "rooms" | "status">> = {
   "pl-chiangmai": { type: "house", location: { city: "Chiang Mai", area: "Mae Rim", country: "Thailand" }, roomKinds: ["private", "private", "private", "private", "private", "private"], beds: 6, workspace: { wifiMbps: 150, desks: 6 }, extras: ["Big garden", "Mountain view"], minStayWeeks: 3, availability: [{ from: "2026-12-01", to: "2027-06-30" }], price: { mode: "room", amount: 0 }, ownerHosts: true, licenseConfirmed: true },
 };
 
+/**
+ * ⚠ MOCK (CLAUDE.md "Places-Karten – Menschen im Ausschnitt"): who said "I'd join" (the opt-in on the place's page) – so every variant of the
+ * card's notch shows: a friend of Lukas (u12, u15 → "Kai wants to go"), others ("Lena +2 want to go"), one person; the rest without anyone.
+ * Two places listed less than 14 days ago ("New"). Saved hearts never feed this – they stay private.
+ */
+const WANT_TO_GO: Record<string, string[]> = {
+  "pl-bali-canggu": ["u12", "u30", "u24"],
+  "pl-bali-ubud": ["u25", "u31", "u33"],
+  "pl-bkk-ari": ["u26"],
+  "pl-lisbon": ["u15", "u27"],
+};
+const LISTED_AT: Record<string, string> = { "pl-kpg": "2026-12-02T09:00:00.000Z", "pl-tenerife": "2026-12-06T09:00:00.000Z" };
+
 /** The users' view of a place: the type, region, line, Curated, outdoor space, the rooms (EUR → the place's currency) and the rent as their sum. */
 function forUsers(place: Place): Place {
   const seed = FOR_USERS[place.id];
@@ -168,6 +181,8 @@ function forUsers(place: Place): Place {
   const area = `${base.location.city}, ${seed.region}`;
   return {
     ...place,
+    ...(WANT_TO_GO[place.id] && { wantToGo: [...WANT_TO_GO[place.id]] }),
+    ...(LISTED_AT[place.id] && { createdAt: LISTED_AT[place.id] }),
     // Local paths by the scheme /mock/places/<id>/01.jpg … 05.jpg – while a file is missing, the page tone shows (places/PlacePhoto.tsx).
     photos: [1, 2, 3, 4, 5].map((n) => `/mock/places/${place.id}/0${n}.jpg`),
     monthlyRent,

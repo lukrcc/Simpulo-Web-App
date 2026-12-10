@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 import { HeaderBack } from "@/components/layout/HeaderBack";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
 import { CompactSearch } from "./CompactSearch";
-import { ExploreBarNav } from "@/components/explore/ExploreSearch";
 import { HeaderPanelShell } from "./HeaderPanel";
 import { setHeaderSlot, setPageSlot, setRightSlot } from "@/lib/headerSlot";
 
@@ -79,10 +78,6 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
   const hydrated = useHydrated();
   const route = hydrated ? pathname : null;
   const explorePage = route === "/houses" || route === "/places" || route === "/" || Boolean(route?.startsWith("/collections/"));
-  // The middle (Short Trips · Search · Themes · Filters) only where you look for Houses (CLAUDE.md "Profilseite neu"): the start page, Explore and
-  // the result pages (collections, cities, themes). Everywhere else – profile, Your houses, Messages, the House page, Settings, Open a House – it
-  // stays empty.
-  const discoveryPage = route === "/" || Boolean(route && /^\/(houses|places|collections|co-living)$|^\/(collections|co-living)\//.test(route));
   // The admin: the same compact bar (--header-bar-h, data-admin → --header-h in globals.css) – no search in it (removed).
   const adminPage = pathname === "/admin" || Boolean(pathname?.startsWith("/admin/"));
   // At the very top (scrollY < 8) the glass is a little more opaque: an IntersectionObserver on AppShell's 1px mark – no scroll listener; only
@@ -131,9 +126,12 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
   if (!adminPage)
     return (
       <header data-site-header data-floating-header className="pointer-events-none fixed inset-x-0 top-[calc(var(--band-h)+12px)] z-40 hidden [text-shadow:none] md:block">
-        <div className="mx-auto flex w-fit max-w-[calc(100vw-32px)] items-center justify-center gap-2">
+        {/* Only on Houses and Places (CLAUDE.md "Header-Kapseln nur auf Houses/Places"): shown by CSS when the page carries its server-rendered
+            mark (layout/SearchPageMark) – no route check in JS, so server and client draw the same. The search capsule itself is centred on the
+            window (the tab bar's axis); "+ Open a House" hangs 8px to its right without moving it – only on Houses. */}
+        <div data-search-group className="relative mx-auto w-fit max-w-[calc(100vw-32px)]">
           {/* The search capsule: its panels open 8px under it, exactly as wide (they position against this box). */}
-          <div data-search-capsule className="glass-float pointer-events-auto relative flex h-11 min-w-0 items-center rounded-full p-1 shadow-(--shadow-float) max-split:w-[calc(100vw-32px-200px)] split:w-[clamp(640px,54vw,820px)]">
+          <div data-search-capsule className="glass-float pointer-events-auto relative flex h-11 min-w-0 items-center rounded-full p-1 shadow-(--shadow-float) max-split:w-[calc(100vw-32px)] split:w-[clamp(640px,54vw,820px)]">
             <HeaderBack className="ml-1" />
             {/* "simpulo": to /houses with nothing set, at its top. Hover a little darker. */}
             <Link
@@ -145,16 +143,16 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
               <Wordmark />
             </Link>
             <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-line" />
-            {/* The fields: Houses and Places portal their own here (ExploreTools); every other page gets the same capsule, leading to /houses.
-                Decided only after mount (CLAUDE.md "Kopfzeile ohne Hydration-Fehler") – the first render is the empty slot, the same room. */}
-            <div ref={setHeaderSlot} data-explore-slot className="flex min-w-0 flex-1 items-center">
-              {hydrated && !explorePage && <ExploreBarNav />}
-            </div>
+            {/* The fields: Houses and Places portal their own here (ExploreTools). */}
+            <div ref={setHeaderSlot} data-explore-slot className="flex min-w-0 flex-1 items-center" />
           </div>
-          <div className="pointer-events-auto shrink-0">{openHouse}</div>
-          <div ref={setPageSlot} data-center-slot className="pointer-events-auto flex shrink-0 items-center empty:hidden" />
-          <span ref={setRightSlot} data-right-slot className="pointer-events-auto flex items-center empty:hidden" />
+          {/* Below 1100px the tab bar's "+" is the way in – the capsule from 1100px. */}
+          <div data-open-house-capsule className="pointer-events-auto absolute left-full top-0 ml-2 max-split:hidden">
+            {openHouse}
+          </div>
         </div>
+        {/* The House page's booking capsule (CLAUDE.md "Buchen in der Kopfleisten-Mitte") – the one page capsule left, centred, only when there. */}
+        <div ref={setPageSlot} data-center-slot className="pointer-events-auto mx-auto flex w-fit items-center empty:hidden" />
         <HeaderPanelShell />
       </header>
     );
@@ -184,7 +182,6 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
         ) : (
           // The page's own views (HeaderViews portal here) – or, on the pages that look for Houses, the entries leading to Explore.
           <div ref={setPageSlot} data-center-slot className="flex min-w-0 flex-1 items-center justify-center max-split:hidden split:justify-self-center">
-            {discoveryPage && <ExploreBarNav />}
           </div>
         )}
         {/* Below 1100px (tablets): ONE light search field across the width with the filter button inside (CompactSearch) – Explore's quick

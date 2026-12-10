@@ -674,6 +674,25 @@ html.sim-standalone {
 /* The site header: ONE bar, fixed and static (never moves while scrolling), the same on every page (SiteHeader.tsx); the page's content gets
    exactly its height as padding-top. Tablets (744–1099px) 64px; from 1100px (the desktop bar) 48px – the same as the admin's (CLAUDE.md
    "Header"). Everything that sits under it reads --header-h / --header-total. */
+/* The header's capsules only on Houses and Places (CLAUDE.md "Header-Kapseln nur auf Houses/Places"): the route's server-rendered mark
+   ([data-search-page], layout/SearchPageMark) shows them – pure CSS, the same on server and client; Places without "+ Open a House". Every
+   other page keeps no room on top for them (--header-h 0 from 744px) – except the House page while its booking capsule floats there. */
+[data-floating-header] [data-search-group] {
+  display: none;
+}
+:root:has([data-search-page]) [data-floating-header] [data-search-group] {
+  display: block;
+}
+:root:has([data-search-page="places"]) [data-floating-header] [data-open-house-capsule] {
+  display: none;
+}
+@media (min-width: 744px) {
+  :root:not(:has([data-search-page], [data-house-booking])) {
+    --header-h: 0px;
+    --header-total: var(--band-h);
+    --header-open-total: var(--band-h);
+  }
+}
 /* The product's header floats (CLAUDE.md "Header als schwebende Kapseln"): two capsules as high as the tab bar (44px) 12px under the top; the
    page keeps 44 + 12 + 16px free on top so the first row isn't covered when it loads. The admin keeps its bar (the block for data-admin above). */
 @media (min-width: 744px) {

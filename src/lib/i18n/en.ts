@@ -1548,6 +1548,8 @@ const en = {
       "searchPlaces": "Search places",
       "andMore": "{first} +{count}",
       "clearField": "Clear {label}",
+      "nothingFits": "Nothing fits? Open your own House.",
+      "openYourOwn": "Open a House here",
       "popular": "Popular places",
       "places": "Places",
       "themes": "Themes",
@@ -3665,6 +3667,7 @@ const en = {
     "home": {
       "unreadNews": "Unread news",
       "dash": {
+        "openCard": { "title": "Open a House", "line": "Pick a place and the dates, then invite your people." },
         "nextStep": {
           "going": { "title": "Find your next House", "line": "Matched to where you go next", "titleEmpty": "Your next House is out there", "lineEmpty": "Matched to where you go next" },
           "hosting": { "title": "Open another House", "line": "Starts with your last one", "titleEmpty": "Open your first House", "lineEmpty": "Share a place, find your people" },
@@ -8164,7 +8167,19 @@ const en = {
       "startHere": "Start a House here →",
       "roomFor": "{count, plural, one {Room for #} other {Room for #}}",
       "moreSpots": "+{count}",
-      "perPersonMonth": "~{price} pp / month"
+      "perPersonMonth": "~{price} pp / month",
+      "openHere": "Open a House here",
+      "wantOne": "{name} wants to go",
+      "wantMore": "{name} +{more} want to go",
+      "wantCount": "{count, plural, one {# wants to go} other {# want to go}}",
+      "fitsDates": "Fits your {month} dates",
+      "new": "New",
+      "beFirstShort": "Be the first",
+      "bedrooms": "{count, plural, one {# bedroom} other {# bedrooms}}",
+      "pool": "pool",
+      "approxPp": "~{price} pp",
+      "freeOne": "free {month}",
+      "freeRange": "free {from}–{to}"
     },
     "page": {
       "facts": "At a glance",
@@ -8191,7 +8206,10 @@ const en = {
       "pricesNote": "Prices per room are set by size and bathroom.",
       "openPhoto": "Photo {number} of {count}",
       "beFirst": "No House here yet. Be the first.",
-      "openHere": "Start a House here →",
+      "openHere": "Open a House here",
+      "join": "I'd join",
+      "joinOn": "You'd join",
+      "joinNote": "“I'd join” shows you as wanting to go on this place – take it back any time. Saving stays private.",
       "save": "Save",
       "saved": "Saved",
       "owner": "Owner · {name}",

@@ -125,6 +125,9 @@ export interface Place {
   createdAt: string;
   /** An owner's listing (CLAUDE.md "Simpulo Places"): a place only ever booked as a House (Crew/Hosted) – no night calendar, no single guests */
   listing?: PlaceListing;
+  /** "I'd join" (CLAUDE.md "Places-Karten – Menschen im Ausschnitt"): people who said they'd join a House here – an opt-in on the place's
+   *  page, taken back any time. Only they show as "want to go"; a saved heart never does (it stays private). */
+  wantToGo?: string[];
 }
 
 export type PlaceType = "villa" | "apartment" | "coliving" | "house" | "loft";

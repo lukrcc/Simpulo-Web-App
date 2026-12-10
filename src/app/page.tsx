@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { CONTACT_EMAIL } from "@/components/layout/secondaryLinks";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { HomeEntry } from "@/components/views/HomeEntry";
+import { SearchPageMark } from "@/components/layout/SearchPageMark";
 import { absoluteUrl, pageMetadata, SITE_NAME } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -38,6 +39,7 @@ export default async function HomePage() {
   return (
     <>
       <JsonLd data={[organization, website]} />
+      <SearchPageMark page="houses" />
       <HomeEntry />
     </>
   );

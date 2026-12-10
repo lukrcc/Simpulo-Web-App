@@ -28,6 +28,11 @@ import { canPay, launch, showsExamples, showsPersonalRows, useDepthChoice, usePl
 import { HOST_APPLY_HREF, useJoinWaitlist } from "@/components/platform/useJoinWaitlist";
 import { LaunchIntro } from "@/components/explore/SpotlightIntro";
 import { useMonthName } from "@/components/explore/SearchFields";
+import Link from "next/link";
+import { Plus } from "lucide-react";
+import { headerActionPlus, openHouseCapsule } from "@/components/ui/ActionButton";
+import { createHrefOf } from "@/components/create/model";
+import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
 import { SpotlightHero } from "@/components/SpotlightHero";
 import { HouseCard } from "@/components/HouseCard";
 import { FullBleedSection } from "@/components/ui/FullBleedSection";
@@ -444,7 +449,8 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
               {results.length === 0 ? (
                 // Nothing: open this House, or save the search – and what's closest.
                 // Before the launch and in the beta: "Be the first here" (the waitlist, host here) instead of "No House here yet".
-                showsExamples(phase) ? <BeFirstHere draft={draft} onClear={filtered ? clearFilters : undefined} /> : <NoHouseYet draft={draft} stays={base} title={searched ? undefined : t("noResults.title")} onClear={filtered ? clearFilters : undefined} />
+                // Houses itself (CLAUDE.md "Header-Kapseln nur auf Houses/Places"): "Nothing fits? Open your own House." + the capsule.
+                !scoped ? <NothingFits draft={draft} /> : showsExamples(phase) ? <BeFirstHere draft={draft} onClear={filtered ? clearFilters : undefined} /> : <NoHouseYet draft={draft} stays={base} title={searched ? undefined : t("noResults.title")} onClear={filtered ? clearFilters : undefined} />
               ) : (
                 <>
                   <FeedGrid items={chunks[0] ?? []} fresh={paging.fresh} />
@@ -520,6 +526,23 @@ function FeedGrid({ items, fresh }: { items: readonly FeedItem[]; /** The page t
           <HouseCard stay={stay} host={findUser(store, stay.hostId)} crew={getCrew(store, stay)} wide={wide} className={cn(wide && "col-span-2", fresh?.has(stay.id) && "animate-page-in")} />
         </Fragment>
       ))}
+    </div>
+  );
+}
+
+/** Houses with no match: one calm line and the light capsule with the orange plus – Open a House with the search's place, month and theme. */
+function NothingFits({ draft }: { draft: Parameters<typeof createHrefOf>[0] }) {
+  const t = useTranslations("explore.searchBar");
+  const entry = useOpenHouseEntry();
+  return (
+    <div className="flex flex-col items-center gap-5 py-16 text-center">
+      <h2 className="text-h2 text-ink">{t("nothingFits")}</h2>
+      <Link href={entry.allowed ? createHrefOf(draft) : entry.href} data-preview-action className={openHouseCapsule}>
+        <span aria-hidden className={cn(headerActionPlus, "size-7")}>
+          <Plus strokeWidth={2.5} />
+        </span>
+        <span className="text-(--text)!">{entry.allowed ? t("openYourOwn") : entry.label}</span>
+      </Link>
     </div>
   );
 }

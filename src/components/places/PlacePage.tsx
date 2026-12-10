@@ -24,7 +24,7 @@ import { useFormat } from "@/i18n/format";
 import { areaHref } from "@/lib/houseTasks";
 import { placeById, windowsOf } from "@/lib/ownPlaces";
 import { findUser, getCrew, getCurrentUser, useStore } from "@/lib/store";
-import { Bath, BedDouble, CalendarDays, Heart, Laptop, Waves, Wifi, type LucideIcon } from "lucide-react";
+import { Bath, BedDouble, CalendarDays, Check, Heart, Laptop, Plus, Waves, Wifi, type LucideIcon } from "lucide-react";
 import { PlacePhotoRow } from "./PlacePhotoRow";
 import { DarkBand } from "@/components/ui/DarkBand";
 import { CardRow } from "@/components/ui/CardRow";
@@ -132,6 +132,7 @@ function ListedPlace({ place, mine }: { place: Place; mine: boolean }) {
   const provider = providerOf(place, store.users);
   const me = getCurrentUser(store);
   const saved = Boolean(me?.settings?.savedPlaceIds?.includes(place.id));
+  const joining = Boolean(me && place.wantToGo?.includes(me.id));
   const rooms = roomsOf(place);
   const baths = bathroomsOf(place);
   const months = availableMonthsOf(place);
@@ -189,7 +190,16 @@ function ListedPlace({ place, mine }: { place: Place; mine: boolean }) {
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
-                <Button href={prelaunch ? HOST_APPLY_HREF : openHereHref(place.id)}>{prelaunch ? tp("applyHere") : tp("openHere")}</Button>
+                {/* The page's one big "+ Open a House here" (CLAUDE.md "Places-Karten – Menschen im Ausschnitt") – Open a House with this place. */}
+                <Button href={prelaunch ? HOST_APPLY_HREF : openHereHref(place.id)}>
+                  {!prelaunch && <Plus aria-hidden className="size-4" strokeWidth={2.5} />}
+                  {prelaunch ? tp("applyHere") : tp("openHere")}
+                </Button>
+                {/* "I'd join": an opt-in, taken back any time – only then you show as "wants to go" on this place (never the saved heart). */}
+                <Button variant="secondary" aria-pressed={joining} onClick={() => requireAuth(() => store.toggleWantToGo(place.id), { reason: "save" })}>
+                  {joining && <Check aria-hidden className="size-4" strokeWidth={2.5} />}
+                  {joining ? tp("joinOn") : tp("join")}
+                </Button>
                 <Button variant="secondary" aria-pressed={saved} onClick={() => requireAuth(() => store.toggleSavedPlace(place.id), { reason: "save" })}>
                   <Heart aria-hidden className={cn("size-4", saved && "fill-current")} />
                   {saved ? tp("saved") : tp("save")}
@@ -198,6 +208,7 @@ function ListedPlace({ place, mine }: { place: Place; mine: boolean }) {
             )}
             {/* Only for users – the owner knows (CLAUDE.md "Places für Nutzer"). */}
             {!mine && <p className="text-small text-muted">{prelaunch ? tp("example", { month: launch.targetMonth }) : tp("onlyAsHouse")}</p>}
+            {!mine && <p className="text-small text-muted">{tp("joinNote")}</p>}
           </div>
         </div>
 
