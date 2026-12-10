@@ -472,7 +472,7 @@ function PlansCard({ group }: { group: { placeId: string; place: string; month: 
   const href = `/create?${new URLSearchParams({ place: group.placeId, month: group.month.slice(0, 7), invite: users.map((u) => u.id).join(","), entry: "planWith" }).toString()}`;
   const look = REASON_LOOK.plans;
   return (
-    // The one dark card of the profile's discover rows (CLAUDE.md "Light Mode – dunkle Inseln"): --surface-dark, the button in it light.
+    // A dark card among the profile's discover rows: --surface-dark, the button in it light.
     <div data-discover-card="plans" className={cn(DISCOVER_CARD, "ground-dark")}>
       <ul className="flex flex-wrap gap-1.5">
         {users.map((u) => (

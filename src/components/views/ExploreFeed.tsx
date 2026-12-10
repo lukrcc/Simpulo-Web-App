@@ -412,7 +412,7 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
         <div data-explore-blocks>
           {showPeople && browsing && (
             // Under the Spotlight's stage, below the first screen (CLAUDE.md "Startseite – Bühne nach oben, unten hell").
-            <RowTile dark>
+            <RowTile>
               <PeopleGoingRow />
             </RowTile>
           )}
@@ -583,7 +583,7 @@ type Band = { key: string; kind: "people" } | { key: string; kind: "collection";
 
 function BandRow({ band }: { band: Band }) {
   // Every row but "Your people are going" in a light tile (CLAUDE.md "Rhythmus aus Raster und Reihen").
-  return <RowTile dark={band.kind === "people"}>{band.kind === "people" ? <PeopleGoingRow /> : <CollectionRow collection={band.shelf.collection} stays={band.shelf.stays} />}</RowTile>;
+  return <RowTile>{band.kind === "people" ? <PeopleGoingRow /> : <CollectionRow collection={band.shelf.collection} stays={band.shelf.stays} />}</RowTile>;
 }
 
 /** A view's search text against a House: its title, short name, place, theme, host and its months ("mar", "march"). */

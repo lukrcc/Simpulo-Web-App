@@ -168,10 +168,9 @@ function ListedPlace({ place, mine }: { place: Place; mine: boolean }) {
       </div>
       <Container className="pb-(--section-gap)">
         {/* The facts in one row, each with a quiet icon. */}
-        {/* The facts as ONE dark rounded bar (CLAUDE.md "Light Mode – dunkle Inseln"): light numbers, grey labels. */}
-        <ul data-facts-bar className="ground-dark mt-6 grid grid-cols-2 gap-x-6 gap-y-4 rounded-(--card-radius) px-6 py-5 sm:grid-cols-3 split:grid-cols-6">
+        <ul className="mt-6 grid grid-cols-2 gap-(--card-gap) sm:grid-cols-3 split:grid-cols-5">
           {facts.map(({ key, icon: Icon, label, value }) => (
-            <li key={key} className="flex min-w-0 items-center gap-3">
+            <li key={key} className="flex min-w-0 items-center gap-3 rounded-(--card-radius) bg-(--raised-plain) px-5 py-4">
               <Icon aria-hidden className="size-5 shrink-0 text-muted" strokeWidth={1.75} />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-h3 text-ink">{value}</span>

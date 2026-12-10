@@ -2089,6 +2089,21 @@ main:has([data-preview-gate]) {
   font-variation-settings: "opsz" 32;
   font-weight: 700;
 }
+/* The wordmark in the header's search capsule (CLAUDE.md "Logo in der Such-Kapsel optisch zentriert"): line-height 1, no padding or margin
+   above or below, and its box trimmed to the lowercase letters (baseline → x-height), so the flex row centres the middle of "simpulo" – not
+   the line box with its room for the "p"'s descender – on the capsule's middle. The orange dot stays on the baseline. */
+.logo-centered {
+  display: block;
+  line-height: 1;
+  margin-block: 0;
+  padding-block: 0;
+  text-box: trim-both ex alphabetic;
+}
+@supports not (text-box: trim-both ex alphabetic) {
+  .logo-centered {
+    transform: translateY(-0.06em);
+  }
+}
 /* At this tightness a space would nearly close. */
 .text-stage {
   word-spacing: 0.06em;
@@ -2615,6 +2630,11 @@ body:has([data-last-tone="dark"]) footer.footer-dark {
 .row-strip,
 :root[data-theme="dark"] .row-strip {
   background: linear-gradient(90deg, var(--row-strip-from), var(--row-strip-to));
+}
+/* Light mode: every dark strip (Explore's rows, the dark bands) in the one dark surface, flat, edge to edge (CLAUDE.md "Dunkle Streifen
+   wiederhergestellt"). Dark mode unchanged. */
+:root:not([data-theme="dark"]) :is(.row-strip, .band-dark) {
+  background: var(--surface-dark);
 }
 
 /* The tab bar and the header: ONE fixed glass per mode, no switching (CLAUDE.md "Tab-Leiste und Kopfleiste – festes Glas", from 1100px):
@@ -3395,9 +3415,3 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   color: var(--text);
 }
 
-/* "Your people are going" as a rounded dark band on the page gutter (CLAUDE.md "Light Mode – dunkle Inseln"): its row stays inside the band –
-   the first card on the band's inner edge, no bleed to the window. */
-[data-row-dark] .shelf-frame {
-  margin-inline: 0;
-  --row-gutter: 0px;
-}

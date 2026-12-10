@@ -142,7 +142,7 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
               onClick={() => window.scrollTo({ top: 0 })}
               className="flex h-9 shrink-0 items-center rounded-full px-3 focus-visible:outline-2 focus-visible:outline-(--focus-ring)"
             >
-              <Wordmark size="sm" />
+              <Wordmark size="sm" className="logo-centered" />
             </Link>
             {/* One fine line after the wordmark – the only divider in the capsule. */}
             <span aria-hidden className="mr-1 h-5 w-px shrink-0 bg-ink/12" />

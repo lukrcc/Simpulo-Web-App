@@ -205,7 +205,7 @@
   /* Words on a dark fill (CLAUDE.md "Schrift auf dunklen Flächen"): always light – a chosen chip, the primary button. */
   --on-dark: #ffffff;
   --on-dark-muted: rgba(255, 255, 255, 0.65);
-  /* The one warm dark surface of the light mode (CLAUDE.md "Light Mode – dunkle Inseln"): the profile's head, To do, the House's info block,
+  /* The one warm dark surface of the light mode (CLAUDE.md "Light Mode – mehr Kontrast"): the profile's head, To do, the House's info block,
      the chat's dark cards, your own messages, the primary button. White words on it 17 : 1, white 65 % 6.8 : 1. */
   --surface-dark: #1d1b1a;
   /* A chosen chip in the search's panels: dark with white words (dark mode: light with dark words). */
