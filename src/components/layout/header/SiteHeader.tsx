@@ -131,18 +131,17 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
             window (the tab bar's axis); "+ Open a House" hangs 8px to its right without moving it – only on Houses. */}
         <div data-search-group className="relative mx-auto w-fit max-w-[calc(100vw-32px)]">
           {/* The search capsule: its panels open 8px under it, exactly as wide (they position against this box). */}
-          <div data-search-capsule className="glass-float pointer-events-auto relative flex h-11 min-w-0 items-center rounded-full p-1 shadow-(--shadow-float) max-split:w-[calc(100vw-32px)] split:w-[clamp(640px,54vw,820px)]">
+          <div data-search-capsule className="material pointer-events-auto relative flex h-12 min-w-0 items-center rounded-full p-1 max-split:w-[calc(100vw-32px)] split:w-[clamp(640px,54vw,820px)]">
             <HeaderBack className="ml-1" />
-            {/* "simpulo": to /houses with nothing set, at its top. Hover a little darker. */}
+            {/* "simpulo": to /houses with nothing set, at its top. No hover effect. */}
             <Link
               href="/houses"
               aria-label={tNav("home")}
               onClick={() => window.scrollTo({ top: 0 })}
-              className="flex h-9 shrink-0 items-center rounded-full px-3 transition-opacity duration-150 hover:opacity-70 focus-visible:outline-2 focus-visible:outline-(--focus-ring)"
+              className="flex h-10 shrink-0 items-center rounded-full px-3 focus-visible:outline-2 focus-visible:outline-(--focus-ring)"
             >
               <Wordmark />
             </Link>
-            <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-line" />
             {/* The fields: Houses and Places portal their own here (ExploreTools). */}
             <div ref={setHeaderSlot} data-explore-slot className="flex min-w-0 flex-1 items-center" />
           </div>

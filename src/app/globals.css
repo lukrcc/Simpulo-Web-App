@@ -697,7 +697,7 @@ html.sim-standalone {
    page keeps 44 + 12 + 16px free on top so the first row isn't covered when it loads. The admin keeps its bar (the block for data-admin above). */
 @media (min-width: 744px) {
   :root {
-    --header-float-h: calc(44px + 12px + 16px);
+    --header-float-h: calc(48px + 12px + 16px);
     --header-h: var(--header-float-h);
     --header-total: calc(var(--header-float-h) + var(--band-h));
     --band-h: calc(var(--demo-band-h) + var(--safe-top));
@@ -3201,11 +3201,13 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
    glass – light white ~80 % with a fine dark edge (6 %), dark a dark glass; the blur only in the bar. The page you're on: no pill, bold at
    full strength; hover a soft ground, 150ms. */
 @media (min-width: 46.5rem) {
+  /* The one material (CLAUDE.md "Header final" D): the same as the search capsule, "Open a House" and the panels. */
   html[data-bottom-bar="auto"] :is([data-tab-bar], [data-page-actions]) {
-    background: var(--bottom-bar-auto-bg) !important;
-    -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
-    backdrop-filter: blur(20px) saturate(160%) !important;
-    border: 1px solid var(--bottom-bar-auto-edge) !important;
+    background: var(--material-bg) !important;
+    -webkit-backdrop-filter: var(--material-filter) !important;
+    backdrop-filter: var(--material-filter) !important;
+    border: 0 !important;
+    box-shadow: var(--material-shadow) !important;
   }
   html[data-bottom-bar="auto"] :is([data-tab-bar], [data-page-actions]) .bar-cell {
     transition: color 150ms ease-out, background-color 150ms ease-out;
@@ -3253,4 +3255,22 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 [data-header-center] .panel-cap[data-on] {
   background-color: var(--text);
   color: var(--text-inverse);
+}
+
+/* The one material (CLAUDE.md "Header final" D): the search capsule, "Open a House", the tab bar (via --glass-float-*) and the panels. */
+.material,
+.material-panel {
+  background-color: var(--material-bg);
+  -webkit-backdrop-filter: var(--material-filter);
+  backdrop-filter: var(--material-filter);
+  box-shadow: var(--material-shadow);
+}
+.material-panel {
+  box-shadow: var(--material-panel-shadow);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .material,
+  .material-panel {
+    background-color: var(--glass-float-solid);
+  }
 }

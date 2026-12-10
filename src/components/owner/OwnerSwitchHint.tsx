@@ -34,7 +34,7 @@ function HintCard({ className }: { className?: string }) {
   );
 }
 
-/** From 744px: above the capsule (window's right edge, 8px over the tab bar). Mounted where the switch is (profile and owner layouts). */
+/** From 744px: centred over the tab bar, 8px above it. Mounted where the switch is (profile and owner layouts). */
 export function OwnerSwitchHint() {
   const due = useOwnerHintDue();
   const pathname = usePathname();
@@ -42,7 +42,8 @@ export function OwnerSwitchHint() {
   const here = pathname === "/profile" || pathname.startsWith("/owner/");
   if (!due || !here || !geo) return null;
   return createPortal(
-    <div className="fixed right-4 z-40 hidden md:block" style={{ bottom: geo.bottom + 8 }}>
+    // Centred over the tab bar (CLAUDE.md "Header final" E) – never on top of "Owner view", which stays bottom right.
+    <div className="fixed inset-x-0 z-40 mx-auto hidden w-fit max-w-[calc(100vw-32px)] md:block" style={{ bottom: geo.bottom + 8 }}>
       <HintCard />
     </div>,
     document.body,

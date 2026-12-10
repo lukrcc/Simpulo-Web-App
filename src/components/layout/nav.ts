@@ -58,7 +58,8 @@ function hasOwnHead(pathname: string): boolean {
 
 /** The mobile header: everywhere except where a flow brings its own head. */
 export function hidesMobileHeader(pathname: string): boolean {
-  return hasOwnHead(pathname);
+  // No header on Manage, Messages, Profile and Settings (CLAUDE.md "Header final" A): the content starts at the top – phones too.
+  return hasOwnHead(pathname) || /^\/(manage|messages|profile|settings)(\/|$)/.test(pathname);
 }
 
 /**

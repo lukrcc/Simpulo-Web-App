@@ -3667,7 +3667,6 @@ const en = {
     "home": {
       "unreadNews": "Unread news",
       "dash": {
-        "openCard": { "title": "Open a House", "line": "Pick a place and the dates, then invite your people." },
         "nextStep": {
           "going": { "title": "Find your next House", "line": "Matched to where you go next", "titleEmpty": "Your next House is out there", "lineEmpty": "Matched to where you go next" },
           "hosting": { "title": "Open another House", "line": "Starts with your last one", "titleEmpty": "Open your first House", "lineEmpty": "Share a place, find your people" },

@@ -10,7 +10,7 @@ import { profileHref } from "@/lib/privacy";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
 import { useReloadOnReturn } from "@/lib/useReloadOnReturn";
 import { BackLink } from "@/components/ui/BackButton";
-import { Camera, ChevronLeft, ChevronRight, MessageCircle, Compass, Heart, HousePlus, MapPinPlus, Repeat, ShieldCheck, Sparkles, UserPlus, UserRound, Wallet } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, MessageCircle, Plus, Compass, Heart, HousePlus, MapPinPlus, Repeat, ShieldCheck, Sparkles, UserPlus, UserRound, Wallet } from "lucide-react";
 import { NextStepCard } from "@/components/yourhouses/NextStepCard";
 import { track } from "@/lib/analytics";
 import { activeInForOf } from "@/lib/inFor";
@@ -459,10 +459,12 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
             (.page-tokens: the page's own colours on the dark ground). It starts right under the header. */}
         {/* CLAUDE.md "Coming up breit, Money als eine Zeile": the band flat graphite (the profile capsule's tone), "Overview", the hero
             (column 1) and Coming up over columns 2–4 – --page-gutter between them, like the window edge → hero; its last line the money line. */}
-        {/* "Open a House" at the top (CLAUDE.md "Header-Kapseln nur auf Houses/Places"): the header has no capsule here – a card in the
-            NextStepCard's look (off-white, the orange icon circle) starts the flow. */}
-        <OpenHouseTopCard />
-        <DarkBand inner="page-grid" className="ground-dark mb-0" padding="pt-10 pb-10 md:pt-14 md:pb-14">
+        {/* The dark band right at the top (CLAUDE.md "Header final" A4: no header on Manage); "+ Open a House" as a light capsule at its top
+            right. */}
+        <DarkBand inner="page-grid" className="ground-dark -mt-(--section-gap) mb-0" padding="pt-6 pb-10 md:pt-8 md:pb-14">
+        <div className="mb-6 flex justify-end">
+          <OpenHouseBandCapsule />
+        </div>
         <section aria-labelledby="overview-title" data-overview-band className="@container">
           {/* No visible heading (CLAUDE.md "Overview kompakter") – only for screen readers. */}
           <h2 id="overview-title" className="sr-only">
@@ -1015,25 +1017,20 @@ function SavedPeople() {
   );
 }
 
-/** Manage's top card: off-white like the NextStepCards, an orange icon circle, "Open a House" and one line – the whole card starts the flow
- *  (before the launch without an accepted application "Apply to host"). */
-function OpenHouseTopCard() {
-  const t = useTranslations("houses.home.dash.openCard");
+/** Manage's "+ Open a House" in the dark band: a light capsule (the white plate, dark words fixed in both modes – the band is dark), the
+ *  orange circle with the white plus; before the launch "Apply to host". */
+function OpenHouseBandCapsule() {
   const entry = useOpenHouseEntry();
   return (
     <Link
       href={entry.href}
       data-preview-action
-      className="group flex items-center gap-4 rounded-(--card-radius) bg-(--next-step-bg) p-4 pr-6 shadow-[inset_0_0_0_1px_var(--next-step-edge)] transition-[scale] duration-150 hover:scale-[0.99] motion-reduce:hover:scale-100 md:p-5"
+      className="inline-flex h-12 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full bg-plate p-1 pr-5 text-nav font-bold text-(--plate-ink) shadow-(--shadow-sm) transition-[scale] duration-150 hover:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) motion-reduce:hover:scale-100"
     >
-      <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full bg-(--next-step-circle) text-(--brand-action) transition-colors group-hover:bg-(--next-step-circle-hover)">
-        <HousePlus className="size-6" strokeWidth={1.75} />
+      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-(--brand-action) text-on-signal">
+        <Plus className="size-5" strokeWidth={2.5} />
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-h3 text-ink">{entry.allowed ? t("title") : entry.label}</span>
-        <span className="mt-0.5 block text-body text-muted">{t("line")}</span>
-      </span>
-      <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
+      {entry.label}
     </Link>
   );
 }
