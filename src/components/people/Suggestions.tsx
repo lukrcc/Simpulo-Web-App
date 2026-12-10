@@ -405,7 +405,7 @@ const FOR_YOU_LOOK: Record<Exclude<SuggestionReason["kind"], "plans">, { icon: L
  * line 1 the coloured reason, line 2 the detail; every source mixed by score, paged like Your people (at most 3 pages); on hover a small 🏠+
  * (Plan a House together); a click on the person opens their profile.
  */
-export function DiscoverMore({ me, today }: { me: string; today: string }) {
+export function DiscoverMore({ me, today, part }: { me: string; today: string; /** Only one block (the profile puts the Spotlight between them) */ part?: "heading" | "forYou" }) {
   const t = useTranslations("profile.grid.discover");
   const store = useStore();
   const suggestions = suggestionsFor(store, me, today);
@@ -423,10 +423,12 @@ export function DiscoverMore({ me, today }: { me: string; today: string }) {
   const heading = [...groups.values()].toSorted((a, b) => b.score - a.score);
   // People for you: everyone with a reason beyond plans, by score.
   const forYou = suggestions.filter((s) => s.reasons.some((r) => r.kind !== "plans")).toSorted((a, b) => b.score - a.score);
-  if (heading.length === 0 && forYou.length === 0) return null;
+  const showHeading = part !== "forYou" && heading.length > 0;
+  const showForYou = part !== "heading" && forYou.length > 0;
+  if (!showHeading && !showForYou) return null;
   return (
     <div data-spotlight data-discover className="flex flex-col gap-(--section-gap)">
-      {heading.length > 0 && (
+      {showHeading && (
         <section aria-labelledby="heading-title" data-discover-block="heading">
           <h2 id="heading-title" className="text-row text-ink">
             {t("headingYourWay")}
@@ -438,7 +440,7 @@ export function DiscoverMore({ me, today }: { me: string; today: string }) {
           </Shelf>
         </section>
       )}
-      {forYou.length > 0 && (
+      {showForYou && (
         <section aria-labelledby="for-you-title" data-discover-block="forYou">
           <h2 id="for-you-title" className="text-row text-ink">
             {t("peopleForYou")}

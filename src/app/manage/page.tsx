@@ -7,8 +7,8 @@ import { PRIVATE_ROBOTS } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta.pages");
-  // Logged-in area: never indexed (the category pages under /houses/… are public, so this page says it itself).
-  return { title: t("houses"), robots: PRIVATE_ROBOTS };
+  // "Manage · Simpulo" (it said "Houses" – the page was once /your-houses, "Houses" in the tab bar). Logged-in area: never indexed (the category pages under /houses/… are public, so this page says it itself).
+  return { title: t("manage"), robots: PRIVATE_ROBOTS };
 }
 
 /** Your houses: everything at a glance (the money: /money). */

@@ -87,10 +87,12 @@ export interface ExploreFilters {
   houseType: HouseTypeKey | null;
   /** Only Houses with someone from Your people inside (?friends=1) – who's inside comes from the caller (matchesFilters' `friendHouses`) */
   friendsInside: boolean;
+  /** Only the Houses you saved (?saved=1, the ♡ beside the header's search) – which ones comes from the caller (matchesFilters' `savedHouses`) */
+  savedOnly: boolean;
   sort: SortKey;
 }
 
-export const EMPTY_FILTERS: ExploreFilters = { vibes: [], place: null, month: null, languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, lifestyles: [], hostOffers: false, depth: null, sub: null, text: null, host: null, houseType: null, friendsInside: false, sort: "forYou" };
+export const EMPTY_FILTERS: ExploreFilters = { vibes: [], place: null, month: null, languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, lifestyles: [], hostOffers: false, depth: null, sub: null, text: null, host: null, houseType: null, friendsInside: false, savedOnly: false, sort: "forYou" };
 
 /** "Bali, Indonesia" → "Indonesia" */
 export const countryOf = (stay: Pick<Stay, "region">) => stay.region.split(",").at(-1)?.trim() ?? stay.region;
@@ -125,6 +127,7 @@ export function parseFilters(params: URLSearchParams, knownVibes: readonly strin
     host: params.get("host")?.trim() || null,
     houseType: HOUSE_TYPE_KEYS.find((key) => key === params.get("type")) ?? null,
     friendsInside: params.get("friends") === "1",
+    savedOnly: params.get("saved") === "1",
     sort: SORT_KEYS.find((key) => key === params.get("sort")) ?? "forYou",
   };
 }
@@ -156,6 +159,7 @@ export function withFilters(params: URLSearchParams, filters: ExploreFilters): s
   set("host", filters.host ? [filters.host] : []);
   set("type", filters.houseType ? [filters.houseType] : []);
   set("friends", filters.friendsInside ? ["1"] : []);
+  set("saved", filters.savedOnly ? ["1"] : []);
   set("sort", filters.sort === "forYou" ? [] : [filters.sort]);
   const query = next.toString();
   return query ? `?${query.replace(/%2C/g, ",")}` : "";
@@ -184,7 +188,8 @@ export function activeCount(filters: ExploreFilters): number {
     (filters.text ? 1 : 0) +
     (filters.host ? 1 : 0) +
     (filters.houseType ? 1 : 0) +
-    (filters.friendsInside ? 1 : 0)
+    (filters.friendsInside ? 1 : 0) +
+    (filters.savedOnly ? 1 : 0)
   );
 }
 
@@ -242,7 +247,7 @@ type FilterKey = Exclude<keyof ExploreFilters, "sort">;
 
 /** OR within a filter, AND across them. `except` leaves one filter out – for the counts next to its own options. `verifiedHosts`: who's verified, from the people. */
 /** `friendHouses`: the Houses with someone from Your people inside (for "Friends inside"). */
-export function matchesFilters(stay: Stay, filters: ExploreFilters, except?: FilterKey, verifiedHosts?: ReadonlySet<string>, friendHouses?: ReadonlySet<string>): boolean {
+export function matchesFilters(stay: Stay, filters: ExploreFilters, except?: FilterKey, verifiedHosts?: ReadonlySet<string>, friendHouses?: ReadonlySet<string>, savedHouses?: ReadonlySet<string>): boolean {
   if (except !== "vibes" && filters.vibes.length > 0 && !filters.vibes.includes(stay.vibe)) return false;
   if (except !== "place" && filters.place) {
     const place = placeById(filters.place);
@@ -268,6 +273,7 @@ export function matchesFilters(stay: Stay, filters: ExploreFilters, except?: Fil
   if (except !== "depth" && filters.depth && (stay.depth ?? DEFAULT_DEPTH) !== filters.depth) return false;
   if (except !== "host" && filters.host && stay.hostId !== filters.host) return false;
   if (except !== "friendsInside" && filters.friendsInside && friendHouses && !friendHouses.has(stay.id)) return false;
+  if (except !== "savedOnly" && filters.savedOnly && !savedHouses?.has(stay.id)) return false;
   if (except !== "houseType" && filters.houseType && houseTypeOf(stay) !== filters.houseType) return false;
   if (except !== "sub" && filters.sub && filters.vibes.includes(SUB_THEMES.find((x) => x.id === filters.sub)?.parent as never) && subThemeOf(stay)?.id !== filters.sub) return false;
   return true;

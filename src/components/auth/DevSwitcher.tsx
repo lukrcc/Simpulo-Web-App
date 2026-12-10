@@ -84,6 +84,7 @@ function DevSwitcherInner() {
   const simOffline = useDevSetting("simOffline");
   const pageToneSim = useDevSetting("pageTone");
   const bottomBarSim = useDevSetting("bottomBar");
+  const nowTileSim = useDevSetting("nowTile");
   const consentBump = useDevSetting("consentBump");
   const adminRole = useDevSetting("adminRole");
   const phase = usePlatformPhase();
@@ -259,6 +260,10 @@ function DevSwitcherInner() {
                   </a>
                 </DevRow>
                 {/* The light page ground (config/theme.ts): a · b · c · d to compare; Auto = the configured one. */}
+                {/* Manage's "Now" tile (CLAUDE.md "Manage – Now-Zustände"): the real one, or force now · next · none. */}
+                <DevRow label={t("nowTile")}>
+                  <CapsuleGroup size="sm" label={t("nowTile")} value={nowTileSim} onChange={(value) => setDevSetting("nowTile", value)} options={(["auto", "now", "next", "none"] as const).map((value) => ({ value, content: t(`nowTile_${value}`) }))} />
+                </DevRow>
                 <DevRow label={t("bottomBar")}>
                   <CapsuleGroup size="sm" label={t("bottomBar")} value={bottomBarSim ?? bottomBarStyle} onChange={(value) => setDevSetting("bottomBar", value)} options={(["dark", "auto"] as const).map((value) => ({ value, content: t(value === "dark" ? "bottomBarDark" : "bottomBarAuto") }))} />
                 </DevRow>

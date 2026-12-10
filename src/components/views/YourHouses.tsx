@@ -6,26 +6,27 @@ import { useHouseMoneyCtx } from "@/lib/payments/money/useHouseMoney";
 import { tierOf } from "@/lib/payments/money/client";
 import { useRoomFactors } from "@/lib/houses/useRoomFactors";
 import { clockNow } from "@/lib/clock";
-import { profileHref } from "@/lib/privacy";
-import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
 import { useReloadOnReturn } from "@/lib/useReloadOnReturn";
 import { BackLink } from "@/components/ui/BackButton";
-import { Camera, ChevronLeft, ChevronRight, MessageCircle, Plus, Compass, Heart, HousePlus, MapPinPlus, Repeat, ShieldCheck, Sparkles, UserPlus, UserRound, Wallet } from "lucide-react";
-import { NextStepCard } from "@/components/yourhouses/NextStepCard";
-import { track } from "@/lib/analytics";
-import { activeInForOf } from "@/lib/inFor";
-import { lifestyleOf } from "@/lib/houseModel";
-import { Shelf } from "@/components/ui/Shelf";
+import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
+import { CalendarDays, Camera, ChevronLeft, ChevronRight, House, Luggage, Plus, X, type LucideIcon, ShieldCheck, Sparkles, UserPlus, UserRound, Wallet } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useMediaQuery } from "@/lib/useMediaQuery";
+import { MEDIA } from "@/config/breakpoints";
+import { useFormatLocale } from "@/i18n/formatLocale";
 import { useTranslations } from "next-intl";
 import { checkoutHref, checkoutQuote, startCheckDate } from "@/lib/checkout";
-import { Fragment, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { NotchedCard } from "@/components/ui/NotchedCard";
+import { CardTab } from "@/components/ui/CardTab";
+import { PanelCapsule } from "@/components/ui/PanelCapsule";
+import { Fragment, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useDevSetting } from "@/lib/devSettings";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { clearDraft, readDraft, toInput } from "@/components/create/model";
-import { CardStatusAction, CardStatusChip, HouseCard, PHOTO_BADGE } from "@/components/HouseCard";
+import { CardStatusAction, CardStatusChip, HouseCard } from "@/components/HouseCard";
 import { Container } from "@/components/layout/Container";
-import { upNextOf } from "@/config/upnext";
+import { UP_NEXT_EMPTY_IMAGE } from "@/config/upnext";
 import { PayoutSetupSheet } from "@/components/payouts/PayoutSetup";
 import { RoundTaskSheet, type RoundTask } from "@/components/houses/RoundTaskSheet";
 import { clockIso } from "@/lib/clock";
@@ -36,17 +37,12 @@ import { TODO_GROUP, type TodoKind } from "@/config/todo";
 import { activitySummary, isDiscovery } from "@/config/activity";
 import { useNotifications } from "@/components/notifications/useNotifications";
 import { livingOf } from "@/config/living";
-import { CardTab, cornerBelow, cornerRight } from "@/components/ui/CardTab";
-import { NotchedCard } from "@/components/ui/NotchedCard";
-import { placeImageOf } from "@/config/place-images";
-import { getPlaceImage } from "@/lib/data/placeImage";
-import { ACTION_OF, ComingUp, UpCircle, type UpLine } from "@/components/yourhouses/ComingUp";
+import { ACTION_OF, ComingRow, type UpLine } from "@/components/yourhouses/ComingUp";
 import { getUpcoming } from "@/lib/upcoming";
 import { Sheet } from "@/components/ui/Sheet";
-import { DarkBand } from "@/components/ui/DarkBand";
 import { canPay, usePlatformPhase } from "@/config/platform";
 import { getVisibleHouses } from "@/lib/data/visibleHouses";
-import { CardRow, RowHead } from "@/components/ui/CardRow";
+import { RowHead } from "@/components/ui/CardRow";
 import { convertApprox } from "@/lib/rates";
 import { usePreferredCurrency } from "@/lib/usePreferredCurrency";
 import type { Currency } from "@/lib/mock";
@@ -57,17 +53,16 @@ import { MoreMenu } from "@/components/ui/MoreMenu";
 import { useToast } from "@/components/ui/Toast";
 import { EXPLORE_GRID } from "@/config/explore";
 import type { YourRowKey } from "@/config/yourHouses";
-import { placeShortOf, shortNameOf } from "@/lib/shortName";
+import { shortNameOf } from "@/lib/shortName";
 import { useFormat } from "@/i18n/format";
 import { locationOf } from "@/lib/catalog";
 import { earningsFor } from "@/lib/earnings";
 import { hostStatsFor } from "@/lib/hostStats";
 import { areaHref, focusOfTask, hostManageHref, stepHref } from "@/lib/houseTasks";
-import { Avatar } from "@/components/ui/Avatar";
 import { useCardTask, useNeedsYou } from "@/lib/needsYou";
 import { useGridColumns } from "@/lib/useGridColumns";
 import { didntWorkOut } from "@/lib/requests";
-import { crewInOf, crewThreadId, findUser, getCrew, getCrewThread, getCurrentUser, getMyPayment, isCrewMember, settingsOf, useStore } from "@/lib/store";
+import { crewInOf, crewThreadId, findUser, getCrew, getCrewThread, getCurrentUser, getMyPayment, isCrewMember, useStore } from "@/lib/store";
 import type { JoinRequest, Stay } from "@/lib/types";
 import { cn, housePhotos, openSpots } from "@/lib/utils";
 import { waitlistPosition } from "@/lib/waitlist";
@@ -176,8 +171,16 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
   ];
   // Up next: exactly one House (config/upnext.ts) – on right now, else the next to start; no carousel.
   // The hero (CLAUDE.md "Your houses: Overview"): a House on right now or starting within HERO_SOON_DAYS – else the Simpulo card.
-  const upNextAny = upNextOf([...hosting, ...joined.filter((j) => j.request.status === "accepted").map((j) => j.stay)], today);
-  const upNext = upNextAny && (upNextAny.startDate <= today || (Date.parse(upNextAny.startDate) - Date.parse(today)) / 86_400_000 <= HERO_SOON_DAYS) ? upNextAny : undefined;
+  // "Now" (CLAUDE.md "Manage – Now-Zustände"): the House you're in right now, else the next one (hosting or accepted); the Dev menu can force
+  // each state (Data & look › "Now tile").
+  const mineNow = [...hosting, ...joined.filter((j) => j.request.status === "accepted").map((j) => j.stay)];
+  // All Houses whose dates contain today (several: the tile pages through them); none – the next one.
+  const realNow = mineNow.filter((s) => s.startDate <= today && s.endDate >= today).toSorted((a, b) => a.endDate.localeCompare(b.endDate));
+  const realNext = mineNow.filter((s) => s.startDate > today).toSorted((a, b) => a.startDate.localeCompare(b.startDate))[0];
+  const nowTile = useDevSetting("nowTile");
+  const anyStay = realNow[0] ?? realNext ?? store.stays.find((s) => !s.isExample && s.status === "published");
+  const stayNow: Stay[] = nowTile === "none" || nowTile === "next" ? [] : nowTile === "now" ? (realNow.length > 0 ? realNow : anyStay ? [anyStay] : []) : realNow;
+  const stayNext = nowTile === "none" || nowTile === "now" ? undefined : nowTile === "next" ? (realNext ?? anyStay) : realNext;
   // Each House's news of the last days (config/activity.ts): for its card's line, dot and ring – and the order.
   const notifications = repo.list({ limit: Number.MAX_SAFE_INTEGER }).items;
   const activity = new Map(items.map((item) => [item.stay.id, activitySummary(notifications.filter((n) => n.stayId === item.stay.id), now)]));
@@ -188,7 +191,7 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
   const nextTrip = useNextTripPicks();
   // How many cards a row shows at once: the grid's real column count (4 at 1440px) – "See all" only with more.
   const [columnProbe, setColumnProbe] = useState<HTMLDivElement | null>(null);
-  const cols = useGridColumns(columnProbe) || 4;
+  useGridColumns(columnProbe);
   const probe = <div ref={setColumnProbe} aria-hidden className={cn(EXPLORE_GRID, "h-0")} />;
   // Saved: the Houses you hearted, as the same compact tile as your own (CLAUDE.md "Ein Seiten-Gerüst") – no large Explore cards; "See all" → /saved.
   const savedCards = (store.users.find((u) => u.id === me)?.savedStayIds ?? [])
@@ -331,20 +334,6 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
   // Still to pay this month: the Pay lines due this month (or without a date / overdue).
   const month = today.slice(0, 7);
   const hostStats = hostStatsFor(store, earnings, me ?? "", today);
-  // A refund on the way: my refunded payments for a House that isn't over yet (mock – the provider will say when it arrives).
-  const refundOnTheWay = store.payments
-    .filter((p) => p.userId === me && p.status === "refunded")
-    .reduce((sum, p) => {
-      const stay = store.stays.find((st) => st.id === p.stayId);
-      return stay && stay.endDate >= today ? sum + convertApprox(p.refundedAmount ?? p.total, stay.currency, viewer) : sum;
-    }, 0);
-  // A deposit held until move-in: paid, the rest still to come, the House not started yet.
-  const depositHeld = store.payments
-    .filter((p) => p.userId === me && p.checkout && p.checkout.restStatus !== "paid")
-    .reduce((sum, p) => {
-      const stay = store.stays.find((st) => st.id === p.stayId);
-      return stay && stay.startDate > today ? sum + convertApprox(p.checkout!.deposit, stay.currency, viewer) : sum;
-    }, 0);
 
   // Your houses in three groups (empty ones hidden): Hosting (yours, drafts too), Going (accepted – paid and booked as well), Waiting
   // (requested, invited, on the waitlist). In each, what asks something of you first, then by start date.
@@ -373,55 +362,57 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
   // "+ Open another House" at the end of Hosting (CLAUDE.md "Einstiege in Open a House" g): Open a House from the last hosted House (its
   // values, no crew invited) – only for whoever hosts.
   const lastHosted = hosting.toSorted((a, b) => (b.createdAt || b.startDate).localeCompare(a.createdAt || a.startDate))[0];
-  // Every row ends with its next step (CLAUDE.md "Your houses – Nächster Schritt"), alone in an empty row – it replaces "+ Open another House".
-  // Explore with a filter → the event next_step_click (the row); Open a House → ?entry= (open_house_entry).
-  const savedStays = (store.users.find((u) => u.id === me)?.savedStayIds ?? []).flatMap((id) => store.stays.filter((st) => st.id === id));
-  const goingStays = groups.find((g) => g.key === "going")!.items.map((item) => item.stay);
-  const mostOf = <T extends string>(list: T[]) => [...list.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map<T, number>())].sort((a, b) => b[1] - a[1])[0]?.[0];
-  const next = me ? activeInForOf(store.inFor, me, today)[0] : undefined;
-  const myLifestyle = mostOf([...goingStays, ...livedIn, ...hosting].map((st) => lifestyleOf(st)));
-  const exploreHref = (params: Record<string, string | undefined>) => {
-    const q = new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => Boolean(e[1])));
-    return `/houses${q.size ? `?${q}` : ""}`;
+  const hostAnotherHref = lastHosted ? withEntry(`${againHref(lastHosted.id)}&${WITH_PARAM}=`, "hostAnother") : withEntry("/create", "firstHouse");
+  // The dashboard's lists (CLAUDE.md "Manage als Dashboard"): To do = lines with an action, Coming up = dates; Hosting = yours and drafts;
+  // Going = accepted, asked, invited, waitlisted.
+  const todoLines = coming.filter((l) => l.action);
+  const dateLines = coming.filter((l) => !l.action);
+  const hostingItems = groups.find((g) => g.key === "hosting")!.items;
+  const goingItems = [...groups.find((g) => g.key === "going")!.items, ...groups.find((g) => g.key === "waiting")!.items];
+  // Money in EUR only, by role (CLAUDE.md "Manage – Money nach Rolle"): You pay – the Houses you're a guest in (open or paid, the deadline);
+  // You earn – the Houses you host (next payout, paid out). The House's own currency small under a converted value.
+  const earnedEur = hostStats.type === "pro" ? hostStats.earningsThisYear : convertApprox(earnings.thisYear, earnings.currency, "EUR");
+  const nameOf = (stay?: Stay, fallback = "") => (stay ? shortNameOf(stay) : fallback);
+  const payBy = new Map<string, PayRow>();
+  const payRow = (key: string, name: string, stay?: Stay) => {
+    const row = payBy.get(key) ?? { key, name, currency: stay?.currency ?? ("EUR" as Currency), open: 0, paid: 0, paidOrig: 0, due: undefined as string | undefined, past: stay ? stay.endDate < today : false };
+    payBy.set(key, row);
+    return row;
   };
-  const tNext = (row: string, key: "title" | "line", empty: boolean) => tDash(`nextStep.${row}.${empty ? `${key}Empty` : key}` as "nextStep.going.title");
-  const nextCard = (row: "going" | "hosting" | "places" | "livedIn" | "saved", empty: boolean): { key: string; node: ReactNode } => {
-    const tracked = (href: string) => ({ href, onClick: () => track("next_step_click", { row }) });
-    const target =
-      row === "going"
-        ? { ...tracked(exploreHref({ place: next?.placeId, month: next?.monthFrom, life: myLifestyle })), icon: Compass }
-        : row === "hosting"
-          ? { href: lastHosted ? withEntry(`${againHref(lastHosted.id)}&${WITH_PARAM}=`, "hostAnother") : withEntry("/create", "firstHouse"), icon: HousePlus }
-          : row === "places"
-            ? { href: "/list-your-place", icon: MapPinPlus }
-            : row === "livedIn"
-              ? livedIn[0]
-                ? { href: withEntry(againHref(livedIn[0].id), "doItAgain"), icon: Repeat }
-                : { ...tracked("/houses"), icon: Repeat }
-              : { ...tracked(exploreHref({ vibe: mostOf(savedStays.map((st) => st.vibe)), life: mostOf(savedStays.map((st) => lifestyleOf(st))) })), icon: Heart };
-    return { key: `next-${row}`, node: <NextStepCard row={row} title={tNext(row, "title", empty)} line={tNext(row, "line", empty)} {...target} /> };
+  for (const e of tasks.filter((x) => x.kind === "pay" && x.money)) {
+    const stay = e.houseId ? store.stays.find((st) => st.id === e.houseId) : undefined;
+    const row = payRow(e.houseId ?? e.key, e.short ?? e.sub ?? "", stay);
+    row.open += convertApprox(e.money ?? 0, viewer, "EUR");
+    if (e.due && (!row.due || e.due < row.due)) row.due = e.due;
+  }
+  for (const p of store.payments.filter((x) => x.userId === me && x.status === "paid")) {
+    const stay = store.stays.find((st) => st.id === p.stayId);
+    if (!stay || stay.hostId === me) continue;
+    const row = payRow(stay.id, nameOf(stay), stay);
+    row.paid += convertApprox(p.total, stay.currency, "EUR");
+    row.paidOrig += p.total;
+  }
+  const earnRows: EarnRow[] = earnings.rows.map((r) => ({
+    key: r.stay?.id ?? r.id,
+    name: nameOf(r.stay, r.title),
+    currency: r.currency,
+    next: r.status !== "paid" ? { amount: convertApprox(r.payout, r.currency, "EUR"), date: r.payoutDate } : null,
+    paidOut: r.status === "paid" ? convertApprox(r.payout, r.currency, "EUR") : 0,
+    paidOutOrig: r.status === "paid" ? r.payout : 0,
+    past: r.endDate < today,
+  }));
+  const year = today.slice(0, 4);
+  const openPays = [...payBy.values()].filter((r) => Math.round(r.open) > 0);
+  const nextRow = earnings.rows.filter((r) => r.status !== "paid").toSorted((a, b) => a.payoutDate.localeCompare(b.payoutDate))[0];
+  const dashMoney: DashMoney = {
+    toPay: { total: openPays.reduce((sum, r) => sum + r.open, 0), houses: openPays.length },
+    earned: hasHosted && payOk ? { total: earnedEur, houses: new Set(earnings.rows.filter((r) => r.status === "paid" && r.payoutDate.startsWith(year)).map((r) => r.stay?.id ?? r.id)).size } : null,
+    next: earnings.next ? { amount: convertApprox(earnings.next.amount, earnings.next.currency, "EUR"), date: earnings.next.date, house: nextRow ? nameOf(nextRow.stay, nextRow.title) : "" } : null,
+    pay: [...payBy.values()],
+    earn: earnRows,
   };
-  const withNext = (row: "going" | "hosting" | "places" | "livedIn" | "saved", cards: { key: string; node: ReactNode }[]) => [...cards, nextCard(row, cards.length === 0)];
-  // The rows only with content (CLAUDE.md "Your houses als Verwaltungsseite"); each ends with its next step. Nothing at all yet: one row
-  // "Get started" with three next steps – Find a House · Open a House · Add a place.
-  const withContent = (row: "going" | "hosting" | "places" | "livedIn" | "saved", cards: { key: string; node: ReactNode }[]) => (cards.length > 0 ? [{ key: row, cards: withNext(row, cards) }] : []);
-  const sections: { key: "going" | "hosting" | "places" | "livedIn" | "saved" | "getStarted"; cards: { key: string; node: ReactNode }[] }[] = [
-    // The hero card's House ("Happening now" / "In {n} days") isn't shown in Going a second time.
-    ...withContent("hosting", groupCards("hosting")),
-    ...withContent("going", [...groupCards("going"), ...groupCards("waiting")].filter((c) => c.key !== upNext?.id)),
-    // Your places live in the Owner view now (CLAUDE.md "Besitzer-Ansicht"); Hosted Houses stay in Hosting.
-    ...withContent("livedIn", rows.find((row) => row.key === "livedIn")!.cards),
-    ...withContent("saved", savedCards),
-  ];
-  if (sections.length === 0)
-    sections.push({
-      key: "getStarted",
-      cards: [
-        { key: "find", node: <NextStepCard row="getStarted" href="/houses" icon={Compass} title={tDash("getStarted.find.title")} line={tDash("getStarted.find.line")} onClick={() => track("next_step_click", { row: "getStarted" })} /> },
-        { key: "open", node: <NextStepCard row="getStarted" href={withEntry("/create", "firstHouse")} icon={HousePlus} title={tDash("getStarted.open.title")} line={tDash("getStarted.open.line")} /> },
-        { key: "place", node: <NextStepCard row="getStarted" href={"/list-your-place"} icon={MapPinPlus} title={tDash("getStarted.place.title")} line={tDash("getStarted.place.line")} /> },
-      ],
-    });
+  // The big Going / Hosting view's "Past": the Houses that are over (their archive), the newest first.
+  const pastItems: DashItem[] = past.toSorted((a, b) => b.startDate.localeCompare(a.startDate)).map((stay) => ({ key: `past-${stay.id}`, stay, kind: "past" }));
 
   // "See all": one row as a grid, under the way back.
   if (group) {
@@ -450,206 +441,38 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
       {/* One page grid (CLAUDE.md "Seitenraster"): everything flush with --page-gutter, blocks --section-gap apart, cards --card-gap. */}
       {/* The column probe outside the stack – as a child it would take a --section-gap of its own. */}
       <div className="page-grid h-0 overflow-hidden">{probe}</div>
-      <div data-your-houses data-yh-rows className="page-grid flex flex-col gap-(--section-gap) pt-(--section-gap)">
-        {/* Rules (CLAUDE.md "Your houses neu geordnet"): Eine Reihe hat eine Höhe. Kein leerer Kasten. Max. 6 Kästen über dem ersten Scroll.
-            The top row at the standard card height (--card-h-standard, a House card of Explore): Up next (column 1) · To do (2–4). */}
-        {/* "Coming up" over the whole row (hero card and list), at the page edge – the same heading and 16px below it as "Going". */}
-        {/* The cockpit in a dark band (CLAUDE.md "Your houses Overview: dunkler Streifen"): the same band as "For your next trip" – full width, the
-            same room inside, the heading light; on the page grid, so its columns line up with the rows below. The cards stay white
-            (.page-tokens: the page's own colours on the dark ground). It starts right under the header. */}
-        {/* CLAUDE.md "Coming up breit, Money als eine Zeile": the band flat graphite (the profile capsule's tone), "Overview", the hero
-            (column 1) and Coming up over columns 2–4 – --page-gutter between them, like the window edge → hero; its last line the money line. */}
-        {/* The dark band right at the top (CLAUDE.md "Header final" A4: no header on Manage); "+ Open a House" as a light capsule at its top
-            right. */}
-        <DarkBand inner="page-grid" className="ground-dark -mt-(--section-gap) mb-0" padding="pt-6 pb-10 md:pt-8 md:pb-14">
-        <div className="mb-6 flex justify-end">
-          <OpenHouseBandCapsule />
-        </div>
-        <section aria-labelledby="overview-title" data-overview-band className="@container">
-          {/* No visible heading (CLAUDE.md "Overview kompakter") – only for screen readers. */}
-          <h2 id="overview-title" className="sr-only">
-            {tDash("overview")}
-          </h2>
-          <div
-            data-top-row
-            className="grid gap-(--card-gap) split:grid-cols-[calc((100cqw-3*var(--card-gap))/4)_minmax(0,1fr)] split:gap-x-(--page-gutter)"
-            style={{ ["--card-h-standard" as string]: "calc((100cqw - 3 * var(--card-gap)) / 4 * 1.25)" }}
-          >
-            <div data-up-next className="min-w-0 split:h-(--card-h-standard)">
-              <HeroCard stay={upNext} now={now} placeId={next?.placeId} fresh={livedIn.length === 0 && !hasHosted && joined.length === 0} />
-            </div>
-            {/* At least the hero's height; Coming up opened grows it (the band grows with it, the hero stays on top). */}
-            <div className="min-w-0 split:min-h-(--card-h-standard)">
-              <ComingUp
-                lines={coming}
-                now={now}
-                bare
-                footer={
-                  <MoneyLine
-                    host={hasHosted && payOk}
-                    refund={refundOnTheWay}
-                    held={depositHeld}
-                    earned={convertApprox(hostStats.type === "pro" ? hostStats.earningsThisYear : earnings.thisYear, "EUR", viewer)}
-                  />
-                }
-              />
-            </div>
-          </div>
-        </section>
-        </DarkBand>
-        {/* No second row of cards (CLAUDE.md "Your houses als Verwaltungsseite"): the host's money and level are one line over Hosting. */}
-        {sections.map((section) => (
-          <SectionRow
-            key={section.key}
-            id={section.key}
-            title={tDash(`rows.${section.key}`)}
-            cards={section.cards}
+      {/* CLAUDE.md "Manage – Kacheln füllen den Bildschirm": no head, no dark band – the page's own ground (light the grey of /houses, dark
+          dark). From 1100 × 760 the 3 × 2 tiles fill the window: 24px above, left, right and between them, the grid ending 24px over the tab
+          bar (it sits 12px inside --tabbar-safe), both rows equally high. Smaller: the tiles one under the other, the page scrolls. */}
+      <div data-your-houses data-no-header className="px-6 pt-6 max-md:px-(--page-margin)">
+        <div data-manage-dashboard className="flex flex-col fit:h-[calc(100dvh-var(--band-h,0px)-var(--tabbar-safe)+12px-48px)]">
+          <Dashboard
+            now={now}
+            meName={meUser?.name.split(" ")[0] ?? null}
+            running={stayNow}
+            next={stayNext}
+            todo={todoLines}
+            dates={dateLines}
+            hosting={hostingItems}
+            going={goingItems}
+            pastHosting={pastItems.filter((i) => i.stay.hostId === me)}
+            pastGoing={pastItems.filter((i) => i.stay.hostId !== me)}
+            requestOf={requestOf}
+            hostAnotherHref={hostAnotherHref}
+            money={dashMoney}
           />
-        ))}
-        <SavedPeople />
+        </div>
       </div>
       <PayoutSetupSheet open={payoutSheet} onClose={() => setPayoutSheet(false)} />
       <PickOneSheet pairs={picking} onClose={() => setPicking(null)} />
       <RoundTaskSheet task={roundTask} onClose={() => setRoundTask(null)} />
-      {nextTripCards.length > 0 && <NextTripBand cards={nextTripCards} cols={cols} title={tDash("rows.nextTrip")} />}
     </>
   );
 }
 
-/**
- * A section of Your houses (CLAUDE.md "Your houses – Reihen vereinheitlicht"): its heading, then the one carousel of the app (ui/Shelf – the
- * same as "For your next trip"): the first card on the page grid's edge, the row running on to the window's right edge (and back to its left
- * when scrolled), no fade, the arrows over the cards only on hover and only where it can go, snap points on the cards; it only scrolls sideways
- * (the cards' notch has room above). No card motion here.
- */
-function SectionRow({ id, title, cards, aside }: { id: string; title: string; cards: { key: string; node: ReactNode }[]; /** Right of the heading (Hosting: "Host level ●●●○○ →") */ aside?: ReactNode }) {
-  // Opened with #row-{id} (the profile's Houses → Lived in): the rows render after the data – go there once they're here.
-  const sectionRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (window.location.hash === `#row-${id}`) sectionRef.current?.scrollIntoView({ block: "start" });
-  }, [id]);
-  return (
-    <section ref={sectionRef} aria-labelledby={`row-${id}-title`} id={`row-${id}`} className="scroll-mt-24">
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 id={`row-${id}-title`} className="text-row text-ink">
-          {title}
-        </h2>
-        {aside}
-      </div>
-      <Shelf variant="flat" hoverArrows top="mt-4">
-        {cards.map((c) => (
-          <div key={c.key} className="yh-slide shrink-0">
-            {c.node}
-          </div>
-        ))}
-      </Shelf>
-    </section>
-  );
-}
 
 
-/**
- * The hero card (CLAUDE.md "Your houses als Verwaltungsseite"), always a House card's size, by the situation:
- *   · in a House: "Happening now", "Day {x} of {y}", tonight's next item ("Tonight: {item} {time}"), "Open chat";
- *   · a House ahead: "In {n} days", "Check-in {date}" (+ the host's check-in time), within 14 days "Rent: {x} of {y} paid", "Open chat";
- *   · nothing: a Simpulo card – the wordmark in the notch, a place photo (the curated place images, else a House's cover there), "Your first
- *     House is out there", "Find a House" (→ Explore) and "Open a House".
- */
-function HeroCard({ stay, now, placeId, fresh }: { stay?: Stay; now: string; placeId?: string; /** Nothing ever: "Your first House …" */ fresh: boolean }) {
-  const td = useTranslations("houses.home.dash");
-  const f = useFormat();
-  const store = useStore();
-  const openEntry = useOpenHouseEntry();
-  const today = now.slice(0, 10);
-  const shade = "absolute inset-0 bg-[linear-gradient(to_bottom,transparent_35%,rgba(12,10,9,0.78)_100%)]";
-  if (!stay) {
-    const photo = [placeId, "canggu", "bali", "lisbon"].flatMap((id) => (id ? [placeImageOf(id) ?? getPlaceImage(id, store.stays)] : [])).find(Boolean) ?? null;
-    return (
-      <NotchedCard
-        className="aspect-4/5 w-full split:aspect-auto split:h-full"
-        clipClassName="rounded-(--card-radius) bg-stage"
-        tab={
-          <div data-card-tab aria-hidden style={{ "--tab-bg": "var(--bg)" } as React.CSSProperties} className={cn("card-tab pointer-events-none absolute left-0 top-0 z-10 flex h-10 items-center rounded-br-[20px] bg-(--tab-bg) py-1.5 pl-4 pr-3.5", cornerRight, cornerBelow)}>
-            {/* The wordmark (brand – the one place its words stay in code). */}
-            <span className="text-nav font-bold tracking-tight text-ink">
-              simpulo<span className="text-(--brand-action)">.</span>
-            </span>
-          </div>
-        }
-      >
-        <div data-hero="empty" className="relative flex h-full flex-col justify-end">
-          {photo && <Img src={photo} alt="" fill sizes="(min-width: 1100px) 25vw, 100vw" className="object-cover" />}
-          <span aria-hidden className={shade} />
-          <div className="relative flex flex-col gap-3 p-5">
-            <p className="text-h3 text-on-image">{fresh ? td("hero.firstTitle") : td("hero.nextTitle")}</p>
-            {/* Dark glass capsules with light text – no white buttons (CLAUDE.md "Hero ohne Knopf"); "Find a House" with a small orange dot. */}
-            <div className="flex flex-wrap gap-2">
-              <Link href="/houses" className="press inline-flex h-9 items-center gap-2 rounded-full bg-shade/45 px-4 text-body font-semibold text-on-image backdrop-blur-md transition-colors duration-150 hover:bg-shade/60">
-                <span aria-hidden className="size-1.5 rounded-full bg-(--brand-action)" />
-                {td("hero.find")}
-              </Link>
-              <Link href={openEntry.href} className="press inline-flex h-9 items-center rounded-full bg-shade/45 px-4 text-body font-semibold text-on-image backdrop-blur-md transition-colors duration-150 hover:bg-shade/60">
-                {openEntry.allowed ? td("hero.open") : openEntry.label}
-              </Link>
-            </div>
-          </div>
-        </div>
-      </NotchedCard>
-    );
-  }
-  const days = Math.round((Date.parse(stay.startDate) - Date.parse(today)) / 86_400_000);
-  const running = stay.startDate <= today;
-  const endsIn = Math.round((Date.parse(stay.endDate) - Date.parse(today)) / 86_400_000);
-  const chat = getCrewThread(store, stay.id) ? `/messages/${crewThreadId(stay.id)}` : `/houses/${stay.id}?tab=chat`;
-  const host = findUser(store, stay.hostId);
-  const photo = housePhotos(stay, host)[0];
-  // Only the label, the name, "dates · place" and "Open chat" (CLAUDE.md "Your houses: eine Liste").
-  const lines = [`${f.stayDates(stay)} · ${placeShortOf(stay)}`];
-  return (
-    <NotchedCard
-      className="aspect-4/5 w-full transition-transform duration-150 hover:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:scale-100 split:aspect-auto split:h-full"
-      clipClassName="rounded-(--card-radius) bg-stage"
-      tabKey={stay.id}
-      tab={host ? <CardTab host={host} bg="var(--bg)" /> : null}
-    >
-      <Link href={`/houses/${stay.id}`} data-hero={running ? "now" : "soon"} className="relative flex h-full flex-col justify-end">
-        {photo && <Img src={photo} alt="" fill sizes="(min-width: 1100px) 25vw, 100vw" className="object-cover" />}
-        <span aria-hidden className={shade} />
-        <span className={cn(PHOTO_BADGE, "absolute right-4 top-4")}>
-          {/* Concrete (CLAUDE.md "Your houses Overview – Feinschliff"): Check-in today · In n days · Ends in n days · Move out today. */}
-          {days === 0 ? td("hero.checkInToday") : !running ? td("hero.inDays", { days }) : endsIn <= 0 ? td("hero.moveOutToday") : td("hero.endsIn", { days: endsIn })}
-        </span>
-        <span className="relative flex flex-col gap-1 p-5 pr-16">
-          <span className="line-clamp-2 text-card-title text-on-image">{stay.title}</span>
-          {lines.filter(Boolean).map((line) => (
-            <span key={line} className="truncate text-small text-on-image/85">
-              {line}
-            </span>
-          ))}
-        </span>
-      </Link>
-      {/* No button (CLAUDE.md "Hero ohne Knopf"): the whole card opens the House's overview; only the chat as a dark glass circle – a
-          shortcut to the House chat in Messages. */}
-      <Link href={chat} aria-label={td("hero.openChat")} className="press absolute bottom-5 right-5 z-10 grid size-10 place-items-center rounded-full bg-shade/45 text-on-image backdrop-blur-md transition-colors duration-150 hover:bg-shade/60">
-        <MessageCircle aria-hidden className="size-[18px]" />
-      </Link>
-    </NotchedCard>
-  );
-}
 
-/**
- * "For your next trip": the last section, a dark band like Explore's (ui/DarkBand – hard edges, 64px inside, title and "See all" cream), 64px of
- * the light page above it; no count beside the title.
- */
-function NextTripBand({ cards, cols, title }: { cards: { key: string; node: ReactNode }[]; cols: number; title: string }) {
-  return (
-    // The page's end: the band reaches under the tab bar to the window's foot; its cards end --tabbar-safe above it (as far from the tab bar
-    // as the tab bar from the edge).
-    <DarkBand className="mb-[calc(-1*var(--tabbar-safe))] mt-(--section-gap)" padding="pt-10 md:pt-16 pb-(--tabbar-safe)" pageEnd>
-      <CardRow id="nextTrip" title={title} cards={cards} cols={cols} showCount={false} seeAll="/manage/all/nextTrip" />
-    </DarkBand>
-  );
-}
 
 /** The one grid of your own tiles: equal columns, 4 · 3 · 2. */
 const MY_GRID = "grid grid-cols-2 gap-x-(--explore-gap) gap-y-8 md:grid-cols-3 split:grid-cols-4";
@@ -809,8 +632,6 @@ interface TodoEntry {
 }
 
 
-/** The hero shows a House starting within this many days; later ones wait in Going. */
-const HERO_SOON_DAYS = 14;
 const dayOf = (date: string) => date.slice(0, 10);
 
 /**
@@ -855,38 +676,6 @@ function useComingUp(todo: TodoEntry[], houses: Stay[], now: string, store: Retu
   });
 }
 
-/**
- * Money as one Coming-up row (CLAUDE.md "Money als Zeile"), 24px above it: "Money" in the date column, the green square, the text a step larger
- * and bolder than the other rows, "›"; the glass capsule on hover; → /money. At most two parts, by priority: an open payment "€x due {date}" ·
- * a refund "€x refund on the way" · a deposit held "€x deposit held until move-in" · hosts only "€x earned · next payout {date}". None of it:
- * "All paid ✓". Never "€0".
- */
-function MoneyLine({ host, refund, held, earned }: { host: boolean; refund: number; held: number; earned: number }) {
-  const td = useTranslations("houses.home.dash.money");
-  const f = useFormat();
-  const viewer = usePreferredCurrency();
-  const euro = (n: number) => f.price(Math.round(n), viewer);
-  const some = (n: number) => Math.round(n) > 0;
-  // Only an overview (CLAUDE.md "Your houses Overview – Feinschliff"): what's due stays a Pay line in the list – "€174 held · €918 earned",
-  // the parts without a value left out.
-  const parts = [
-    ...(some(held) ? [td("held", { amount: euro(held) })] : []),
-    ...(host && some(earned) ? [td("lineEarned", { amount: euro(earned) })] : []),
-    ...(some(refund) ? [td("refundShort", { amount: euro(refund) })] : []),
-  ];
-  // Only when something is due, held or earned (CLAUDE.md "Logik der Overview-Liste").
-  if (parts.length === 0) return null;
-  return (
-    <div className="-mx-3 px-3">
-      <Link href="/money" data-money-line className="-mx-3 flex h-12 w-[calc(100%+24px)] items-center gap-3 rounded-full px-3 transition-colors duration-150 hover:bg-(--header-pill) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)">
-        <span className="w-[110px] shrink-0 text-body text-muted">{td("title")}</span>
-        <UpCircle icon={Wallet} tone="money" />
-        <span className="min-w-0 flex-1 truncate text-body text-ink">{parts.join(" · ")}</span>
-        <ChevronRight aria-hidden className="size-4 shrink-0 text-muted" />
-      </Link>
-    </div>
-  );
-}
 
 /**
  * Lived in: the one HouseCard (the host's tab, or "You"), footer "memory": left the crew's faces and "Lived with · Nov 2026", right the light
@@ -993,44 +782,582 @@ function PickOneSheet({ pairs, onClose }: { pairs: [Stay, Stay][] | null; onClos
 }
 
 
-/** "Saved people" (Save on a profile – private): avatars 56px with the first name, each to their profile. Only when there's someone. */
-function SavedPeople() {
-  const tRows = useTranslations("houses.rows");
-  const store = useStore();
-  const me = getCurrentUser(store);
-  const saved = (settingsOf(me).savedPeopleIds ?? []).flatMap((id) => findUser(store, id) ?? []);
-  if (saved.length === 0) return null;
+
+
+
+/** A House row of the dashboard: the kind the page groups it under, and its stay. */
+type DashItem = { key: string; stay: Stay; kind: "draft" | "hosting" | "joined" | "past" };
+/** You pay: a House you're a guest in – what's open (and by when), what you paid (EUR; the House's own currency kept). */
+type PayRow = { key: string; name: string; currency: Currency; open: number; paid: number; paidOrig: number; due?: string; past: boolean };
+/** You earn: a House you host – the next payout, what's paid out (EUR; the House's own currency kept). */
+type EarnRow = { key: string; name: string; currency: Currency; next: { amount: number; date: string } | null; paidOut: number; paidOutOrig: number; past: boolean };
+type DashMoney = {
+  toPay: { total: number; houses: number };
+  earned: { total: number; houses: number } | null;
+  next: { amount: number; date: string; house: string } | null;
+  pay: PayRow[];
+  earn: EarnRow[];
+};
+type TileKey = "todo" | "coming" | "hosting" | "going" | "money";
+const TILE_KEYS: readonly TileKey[] = ["todo", "coming", "hosting", "going", "money"];
+
+/** The light tiles' colours (tokens in tokens.css): a soft tint in the head, a round icon in full colour; To do stays the one dark tile. */
+const TILE_COLOR: Record<Exclude<TileKey, "todo">, string> = { going: "var(--tile-going)", hosting: "var(--tile-hosting)", coming: "var(--tile-coming)", money: "var(--tile-money)" };
+const TILE_ICON: Record<Exclude<TileKey, "todo">, LucideIcon> = { going: Luggage, hosting: House, coming: CalendarDays, money: Wallet };
+
+/** Light: white with a fine shadow; dark: the raised grey (--surface). "To do" the one dark tile (.ground-dark – its text light in both modes;
+ *  dark mode a step lighter than the others). Every tile sets its own text tokens – no dark words on dark. */
+const TILE = "relative flex min-h-[220px] min-w-0 flex-col overflow-hidden rounded-(--card-radius) p-5 text-ink fit:min-h-0";
+const TILE_PLAIN = "bg-(--surface) shadow-(--shadow-sm)";
+const tileSurface = (key: TileKey) => (key === "todo" ? "ground-dark" : TILE_PLAIN);
+const tileStyle = (key: TileKey): CSSProperties | undefined => (key === "todo" ? undefined : ({ "--tile-c": TILE_COLOR[key] } as CSSProperties));
+/** Without the whole window (below fit): a fixed number of rows. */
+const TILE_DEFAULT_ROWS = { todo: 4, coming: 4, hosting: 3, going: 3 } as const;
+/** A row's height (px, with its gap): the task/date rows 40px, a House row 56px + 4px. */
+const ROW_H = { todo: 40, coming: 40, hosting: 60, going: 60 } as const;
+const GROW_MS = 350;
+const GROW_EASE = "cubic-bezier(.2,.8,.2,1)";
+
+/** How many rows fit into a box (its measured height); all of them, or fewer with one slot kept for "+ n more". `reserved`: rows that always stay. */
+function useFitRows(total: number, rowH: number, fallback: number, reserved = 0): { ref: (el: HTMLDivElement | null) => void; shown: number } {
+  const fit = useMediaQuery(MEDIA.fit);
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const [h, setH] = useState(0);
+  useEffect(() => {
+    if (!el) return;
+    const ro = new ResizeObserver(() => setH(el.clientHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el]);
+  const slots = Math.max(1, (fit && h > 0 ? Math.floor(h / rowH) : fallback) - reserved);
+  return { ref: setEl, shown: total <= slots ? total : Math.max(0, slots - 1) };
+}
+
+/** The head of a light tile (CLAUDE.md "Manage – Farbköpfe"): a soft tint (8 %) of the tile's colour over the full width, a round icon in its
+ *  full colour, the title – a button with › only when there's more than fits. */
+function TileHead({ tileKey, title, onOpen }: { tileKey: TileKey; title: string; onOpen?: () => void }) {
+  const Icon = tileKey === "todo" ? null : TILE_ICON[tileKey];
+  const label = (
+    <>
+      {Icon && (
+        <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-(--tile-c) text-white">
+          <Icon className="size-4" strokeWidth={2} />
+        </span>
+      )}
+      <span className="truncate">{title}</span>
+      {onOpen && <ChevronRight aria-hidden className="size-4 shrink-0 text-muted transition-transform duration-150 group-hover/tile:translate-x-0.5" />}
+    </>
+  );
   return (
-    <section aria-labelledby="row-savedPeople">
-      <RowHead id="row-savedPeople" title={tRows("savedPeople")} count={saved.length} />
-      <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-5">
-        {saved.map((user) => (
-          <li key={user.id}>
-            <Link href={profileHref(user.id)} className="flex w-20 flex-col items-center text-center">
-              <Avatar user={user} size="lg" />
-              <span className="mt-2 max-w-full truncate text-body font-semibold text-ink">{user.name.split(" ")[0]}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+    <h2 id={`tile-${tileKey}`} data-tile-head className={cn("-mx-5 -mt-5 mb-3 flex shrink-0 items-center px-5 py-3", tileKey !== "todo" && "bg-[color-mix(in_oklab,var(--tile-c)_8%,var(--surface))]")}>
+      {onOpen ? (
+        <button type="button" onClick={onOpen} className="group/tile inline-flex min-w-0 items-center gap-2 text-body-lg font-semibold text-ink">
+          {label}
+        </button>
+      ) : (
+        <span className="inline-flex min-w-0 items-center gap-2 text-body-lg font-semibold text-ink">{label}</span>
+      )}
+    </h2>
+  );
+}
+
+/**
+ * Manage as a dashboard (CLAUDE.md "Manage – Kacheln vergrößern sich", "Manage – Feinschliff"): row 1 (≈ 55 %) Now (40 %) · To do (60 %);
+ * row 2 (≈ 45 %) Going · Hosting · Coming up · Money (no Hosting without hosted Houses). Each tile shows as many rows as fit, the rest as
+ * "+ n more". The title or "+ n more" grows the tile from its own place over the whole grid (FLIP, transform, 350ms); the others fade and
+ * shrink to .98, the content comes in after 150ms; ✕, Esc and the browser's back run it backwards (?open=…). A row opens its House directly.
+ */
+function Dashboard({ now, meName, running, next, todo, dates, hosting, going, pastHosting, pastGoing, requestOf, hostAnotherHref, money }: { now: string; meName: string | null; running: Stay[]; next?: Stay; todo: UpLine[]; dates: UpLine[]; hosting: DashItem[]; going: DashItem[]; pastHosting: DashItem[]; pastGoing: DashItem[]; requestOf: (stay: Stay) => JoinRequest | undefined; hostAnotherHref: string; money: DashMoney }) {
+  const t = useTranslations("houses.home.dash.tiles");
+  const router = useRouter();
+  const params = useSearchParams();
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const raw = params.get("open");
+  const open = TILE_KEYS.includes(raw as TileKey) ? (raw as TileKey) : null;
+  const boxRef = useRef<HTMLDivElement>(null);
+  const pushed = useRef(false);
+  // The grown tile (FLIP): it lies over the whole grid; `from` is the transform that puts it back on its own tile, `full` drops it.
+  const [anim, setAnim] = useState<{ key: TileKey; from: string; full: boolean } | null>(null);
+  const transformOf = (key: TileKey) => {
+    const box = boxRef.current?.getBoundingClientRect();
+    const tile = boxRef.current?.querySelector<HTMLElement>(`[data-tile="${key}"]`)?.getBoundingClientRect();
+    if (!box || !tile || box.width === 0 || box.height === 0) return "none";
+    return `translate(${tile.left - box.left}px, ${tile.top - box.top}px) scale(${tile.width / box.width}, ${tile.height / box.height})`;
+  };
+  // Follow the URL: ?open=x grows x; without it the grown tile runs back to its place, then goes.
+  useEffect(() => {
+    if (open) {
+      if (anim?.key === open && anim.full) return;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the tile's place is only known in the browser, when the URL opens it
+      setAnim({ key: open, from: transformOf(open), full: false });
+      const id = requestAnimationFrame(() => requestAnimationFrame(() => setAnim((a) => (a ? { ...a, full: true } : a))));
+      return () => cancelAnimationFrame(id);
+    }
+    if (!anim) return;
+    setAnim((a) => (a ? { ...a, from: transformOf(a.key), full: false } : a));
+    const id = setTimeout(() => setAnim(null), GROW_MS);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the URL decides
+  }, [open]);
+  const openTile = (key: TileKey) => {
+    pushed.current = true;
+    const q = new URLSearchParams(params.toString());
+    q.set("open", key);
+    router.push(`?${q}`, { scroll: false });
+  };
+  const close = () => {
+    if (pushed.current) {
+      pushed.current = false;
+      router.back();
+      return;
+    }
+    const q = new URLSearchParams(params.toString());
+    q.delete("open");
+    router.replace(q.size ? `?${q}` : "/manage", { scroll: false });
+  };
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- close reads the current URL
+  }, [open]);
+
+  const withHosting = hosting.length > 0;
+  const titleOf = (key: TileKey) => (key === "money" ? t("money.title") : key === "coming" ? t("coming.title") : t(`${key}.title`, { count: key === "todo" ? todo.length : key === "hosting" ? hosting.length : going.length }));
+  const faded = anim !== null && (anim.full || !reduced);
+  const others = cn(
+    "grid gap-6 transition-[opacity,scale] motion-reduce:transition-opacity",
+    faded && anim?.full && "pointer-events-none scale-[.98] opacity-0",
+  );
+  const othersStyle: CSSProperties = { transitionDuration: `${GROW_MS}ms`, transitionTimingFunction: GROW_EASE };
+  const another = (
+    <Link href={hostAnotherHref} className="-mx-2 flex items-center gap-3 rounded-[14px] px-2 py-1">
+      <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-(--fill) text-muted">
+        <Plus className="size-5" strokeWidth={2} />
+      </span>
+      <span className="text-body font-medium text-ink">{t("hosting.another")}</span>
+    </Link>
+  );
+  return (
+    <div ref={boxRef} data-dashboard className="relative flex min-h-0 flex-1 flex-col gap-6">
+      <div className={cn(others, "md:grid-cols-[2fr_3fr] fit:min-h-0 fit:flex-[55_1_0]")} style={othersStyle}>
+        <NowTile running={running} next={next} now={now} meName={meName} />
+        <ListTile tileKey="todo" title={titleOf("todo")} total={todo.length} onOpen={openTile} empty={t("todo.empty")} render={(n) => todo.slice(0, n).map((l) => <ComingRow key={l.key} line={l} now={now} bare dense />)} />
+      </div>
+      <div className={cn(others, "md:grid-cols-2 fit:min-h-0 fit:flex-[45_1_0]", withHosting ? "fit:grid-cols-4" : "fit:grid-cols-3")} style={othersStyle}>
+        <ListTile
+          tileKey="going"
+          title={titleOf("going")}
+          total={going.length}
+          onOpen={openTile}
+          forceOpen={pastGoing.length > 0}
+          empty={
+            <>
+              {t("going.empty")} ·{" "}
+              <Link href="/houses" className="font-semibold text-ink hover:underline">
+                {t("going.emptyAction")}
+              </Link>
+            </>
+          }
+          render={(n) => going.slice(0, n).map((item) => <DashHouseRow key={item.key} item={item} now={now} request={requestOf(item.stay)} />)}
+        />
+        {withHosting && (
+          <ListTile tileKey="hosting" title={titleOf("hosting")} total={hosting.length} onOpen={openTile} forceOpen={pastHosting.length > 0} reserved={1} after={another} render={(n) => hosting.slice(0, n).map((item) => <DashHouseRow key={item.key} item={item} now={now} request={requestOf(item.stay)} />)} />
+        )}
+        <ListTile tileKey="coming" title={titleOf("coming")} total={dates.length} onOpen={openTile} empty={t("coming.empty")} render={(n) => dates.slice(0, n).map((l) => <ComingRow key={l.key} line={l} now={now} dense />)} />
+        <MoneyTile money={money} title={titleOf("money")} onOpen={openTile} />
+      </div>
+      {anim && (
+        // The grown tile: laid over the whole grid, moved and scaled from its own tile and back (transform only), the tile's tint.
+        <section
+          aria-labelledby={`grown-${anim.key}`}
+          data-tile-grown={anim.key}
+          data-dash-tile
+          className={cn(TILE, anim.key === "todo" ? "ground-dark" : "shadow-(--shadow-md)", "absolute inset-0 z-10 origin-top-left")}
+          style={{
+            ...tileStyle(anim.key),
+            ...(anim.key === "todo" ? {} : { backgroundColor: "color-mix(in oklab, var(--tile-c) 8%, var(--surface))" }),
+            transform: reduced || anim.full ? "none" : anim.from,
+            opacity: reduced && !anim.full ? 0 : 1,
+            transition: reduced ? `opacity ${GROW_MS}ms ease` : `transform ${GROW_MS}ms ${GROW_EASE}`,
+          }}
+        >
+          <div className="mb-4 flex shrink-0 items-center justify-between gap-4">
+            <h2 id={`grown-${anim.key}`} className="flex items-center gap-2 text-h3 text-ink">
+              {anim.key !== "todo" &&
+                (() => {
+                  const Icon = TILE_ICON[anim.key];
+                  return (
+                    <span aria-hidden className="grid size-8 place-items-center rounded-full bg-(--tile-c) text-white">
+                      <Icon className="size-4" strokeWidth={2} />
+                    </span>
+                  );
+                })()}
+              {titleOf(anim.key)}
+            </h2>
+            <button type="button" onClick={close} aria-label={t("close")} className="grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-ink/8 hover:text-ink">
+              <X aria-hidden className="size-5" />
+            </button>
+          </div>
+          {/* The content after 150ms (in) – out at once (back). */}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain transition-opacity duration-200" style={{ opacity: anim.full ? 1 : 0, transitionDelay: anim.full ? "150ms" : "0ms" }}>
+            {anim.key === "todo" && (
+              <ul data-grown-list className="flex flex-col gap-2">
+                {todo.map((l) => (
+                  <li key={l.key}>
+                    <ComingRow line={l} now={now} bare />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {anim.key === "coming" && <ComingByMonth lines={dates} now={now} />}
+            {anim.key === "going" && <HouseHistory current={going} past={pastGoing} now={now} requestOf={requestOf} />}
+            {anim.key === "hosting" && <HouseHistory current={hosting} past={pastHosting} now={now} requestOf={requestOf} after={another} />}
+            {anim.key === "money" && <MoneyByRole money={money} />}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** A list tile: its coloured head (› only when there's more than fits), as many rows as fit, "+ n more", optional rows that always stay. */
+function ListTile({ tileKey, title, total, onOpen, render, empty, after, reserved = 0, forceOpen = false }: { tileKey: Exclude<TileKey, "money">; title: string; total: number; onOpen: (key: TileKey) => void; render: (n: number) => ReactNode[]; empty?: ReactNode; /** A last row that always shows ("+ Open another House") */ after?: ReactNode; reserved?: number; /** Openable even when everything fits (Going/Hosting with a past) */ forceOpen?: boolean }) {
+  const t = useTranslations("houses.home.dash.tiles");
+  const { ref, shown } = useFitRows(total, ROW_H[tileKey], TILE_DEFAULT_ROWS[tileKey], reserved);
+  const more = total - shown;
+  const openable = more > 0 || forceOpen;
+  return (
+    <section aria-labelledby={`tile-${tileKey}`} data-tile={tileKey} data-dash-tile className={cn(TILE, tileSurface(tileKey))} style={tileStyle(tileKey)}>
+      <TileHead tileKey={tileKey} title={title} onOpen={openable ? () => onOpen(tileKey) : undefined} />
+      <div ref={ref} className="min-h-0 flex-1 overflow-hidden">
+        {total === 0 && !after ? (
+          <p className="text-body text-muted">{empty}</p>
+        ) : (
+          <ul className={cn("flex flex-col", tileKey === "going" || tileKey === "hosting" ? "gap-1" : "")}>
+            {render(shown).map((node, i) => (
+              <li key={i}>{node}</li>
+            ))}
+            {more > 0 && (
+              <li className="flex h-10 items-center">
+                <button type="button" onClick={() => onOpen(tileKey)} className="text-small font-semibold text-muted hover:text-ink">
+                  {t("more", { count: more })}
+                </button>
+              </li>
+            )}
+            {after && <li>{after}</li>}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }
 
-/** Manage's "+ Open a House" in the dark band: a light capsule (the white plate, dark words fixed in both modes – the band is dark), the
- *  orange circle with the white plus; before the launch "Apply to host". */
-function OpenHouseBandCapsule() {
-  const entry = useOpenHouseEntry();
+/** Going / Hosting grown: "Current · Past" as capsules, the Houses as white rounded rows (64px circles), 8px apart; Past = the archive. */
+function HouseHistory({ current, past, now, requestOf, after }: { current: DashItem[]; past: DashItem[]; now: string; requestOf: (stay: Stay) => JoinRequest | undefined; after?: ReactNode }) {
+  const t = useTranslations("houses.home.dash.tiles");
+  const [view, setView] = useState<"current" | "past">("current");
+  const items = view === "current" ? current : past;
   return (
-    <Link
-      href={entry.href}
-      data-preview-action
-      className="inline-flex h-12 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full bg-plate p-1 pr-5 text-nav font-bold text-(--plate-ink) shadow-(--shadow-sm) transition-[scale] duration-150 hover:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) motion-reduce:hover:scale-100"
+    <div className="flex flex-col gap-4">
+      <div className="flex gap-2">
+        {(["current", "past"] as const).map((v) => (
+          <PanelCapsule key={v} on={view === v} onClick={() => setView(v)}>
+            {t(`history.${v}`)}
+          </PanelCapsule>
+        ))}
+      </div>
+      {items.length === 0 ? (
+        <p className="text-body text-muted">{t(`history.${view}Empty`)}</p>
+      ) : (
+        <ul data-grown-list className="grid gap-2 md:grid-cols-2">
+          {items.map((item) => (
+            <li key={item.key}>
+              <DashHouseRow item={item} now={now} request={requestOf(item.stay)} large />
+            </li>
+          ))}
+          {view === "current" && after && <li>{after}</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Coming up grown: every date, grouped by month, as white rounded rows. */
+function ComingByMonth({ lines, now }: { lines: UpLine[]; now: string }) {
+  const locale = useFormatLocale();
+  const groups = new Map<string, UpLine[]>();
+  for (const l of lines) {
+    const key = (l.date ?? "").slice(0, 7) || "—";
+    groups.set(key, [...(groups.get(key) ?? []), l]);
+  }
+  return (
+    <div className="flex flex-col gap-6">
+      {[...groups].map(([month, items]) => (
+        <section key={month}>
+          <h3 className="mb-2 text-small font-semibold uppercase tracking-[0.08em] text-muted">
+            {month === "—" ? "" : new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`))}
+          </h3>
+          <ul data-grown-list className="flex flex-col gap-2">
+            {items.map((l) => (
+              <li key={l.key}>
+                <ComingRow line={l} now={now} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * "Now" (CLAUDE.md "Manage – Now-Zustände", "Feinschliff"): the notch top left with the host (avatar + name, like the House cards). a) every
+ * House whose dates contain today – "NOW", title, "Ends in X days", "Open chat"; several: pages sideways (swipe, arrows), dots bottom right;
+ * b) else the next one – "NEXT", "Starts in X days"; c) none – a light theme image, "No House yet", "Find a House" and "Open a House". Under the
+ * label small "Welcome back, {name}".
+ */
+function NowTile({ running, next, now, meName }: { running: Stay[]; next?: Stay; now: string; meName: string | null }) {
+  const t = useTranslations("houses.home.dash.tiles");
+  const td = useTranslations("houses.home.dash");
+  const store = useStore();
+  const openEntry = useOpenHouseEntry();
+  const stays = running.length > 0 ? running : next ? [next] : [];
+  const [index, setIndex] = useState(0);
+  const touchX = useRef<number | null>(null);
+  const welcome = meName ? <p className="mt-0.5 text-small">{t("now.welcome", { name: meName })}</p> : null;
+  if (stays.length === 0)
+    return (
+      <section data-tile="now" data-now-state="none" className="relative min-h-[220px] overflow-hidden rounded-(--card-radius) bg-(--surface) shadow-(--shadow-sm)">
+        {UP_NEXT_EMPTY_IMAGE && <Img src={UP_NEXT_EMPTY_IMAGE} alt="" fill sizes="(min-width: 1100px) 40vw, 100vw" className="object-cover opacity-90" />}
+        {/* Light over the photo: the tile's ground fades in from the bottom, so the dark words stay readable. */}
+        <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_20%,var(--surface)_78%)]" />
+        <div className="relative flex h-full flex-col justify-between p-5 text-ink">
+          <div>
+            <p className="text-small font-semibold uppercase tracking-[0.08em] text-muted">{t("now.labelNow")}</p>
+            {welcome && <div className="text-muted">{welcome}</div>}
+          </div>
+          <div>
+            <p className="text-h3 text-ink">{t("now.empty")}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link href="/houses" className="press inline-flex h-9 items-center rounded-full bg-ink px-4 text-nav font-semibold text-inverse transition-[scale] hover:scale-[0.98]">
+                {t("now.emptyAction")}
+              </Link>
+              <Link href={openEntry.href} className="press inline-flex h-9 items-center rounded-full bg-(--fill) px-4 text-nav font-semibold text-ink transition-[scale] hover:scale-[0.98]">
+                {openEntry.label}
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  const i = Math.min(index, stays.length - 1);
+  const stay = stays[i];
+  const isNow = running.length > 0;
+  const host = findUser(store, stay.hostId);
+  const today = now.slice(0, 10);
+  const days = Math.max(0, Math.round((Date.parse(stay.startDate) - Date.parse(today)) / 86_400_000));
+  const endsIn = Math.round((Date.parse(stay.endDate) - Date.parse(today)) / 86_400_000);
+  const cover = housePhotos(stay, host)[0];
+  const chat = getCrewThread(store, stay.id) ? `/messages/${crewThreadId(stay.id)}` : `/houses/${stay.id}?tab=chat`;
+  const go = (d: number) => setIndex((x) => (Math.min(x, stays.length - 1) + d + stays.length) % stays.length);
+  return (
+    <NotchedCard
+      className="group/now min-h-[220px] w-full fit:h-full"
+      clipClassName="rounded-(--card-radius) bg-(--stage-bg)"
+      tabKey={stay.id}
+      tab={host ? <CardTab host={host} bg="var(--bg)" /> : null}
     >
-      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-(--brand-action) text-on-signal">
-        <Plus className="size-5" strokeWidth={2.5} />
+      <div
+        data-tile="now"
+        data-now-state={isNow ? "now" : "next"}
+        className="relative h-full min-h-[220px]"
+        onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
+        onTouchEnd={(e) => {
+          if (touchX.current === null || stays.length < 2) return;
+          const dx = e.changedTouches[0].clientX - touchX.current;
+          if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
+          touchX.current = null;
+        }}
+      >
+        {cover && <Img key={stay.id} src={cover} alt="" fill sizes="(min-width: 1100px) 40vw, 100vw" className="object-cover" />}
+        <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_30%,rgba(12,10,9,0.82)_100%)]" />
+        <Link href={`/houses/${stay.id}`} aria-label={stay.title} className="absolute inset-0 z-[1]" />
+        {stays.length > 1 && (
+          <>
+            <button type="button" onClick={() => go(-1)} aria-label={t("now.prev")} className="spot-arrow absolute left-3 top-1/2 z-[3] grid size-9 -translate-y-1/2 place-items-center rounded-full opacity-0 transition-opacity group-hover/now:opacity-100 pointer-coarse:hidden">
+              <ChevronLeft aria-hidden className="size-5" />
+            </button>
+            <button type="button" onClick={() => go(1)} aria-label={t("now.next")} className="spot-arrow absolute right-3 top-1/2 z-[3] grid size-9 -translate-y-1/2 place-items-center rounded-full opacity-0 transition-opacity group-hover/now:opacity-100 pointer-coarse:hidden">
+              <ChevronRight aria-hidden className="size-5" />
+            </button>
+            <span className="absolute bottom-5 right-5 z-[3] flex gap-1.5">
+              {stays.map((s, n) => (
+                <button key={s.id} type="button" onClick={() => setIndex(n)} aria-label={s.title} aria-current={n === i || undefined} data-tap="none" className={cn("size-2 rounded-full transition-colors", n === i ? "bg-on-image" : "bg-on-image/45")} />
+              ))}
+            </span>
+          </>
+        )}
+        <div className="pointer-events-none absolute inset-x-5 bottom-5 z-[2] min-w-0 pr-16 text-on-image">
+          <p className="text-small font-semibold uppercase tracking-[0.08em] text-on-image">{isNow ? t("now.labelNow") : t("now.labelNext")}</p>
+          <div className="text-on-image/85">{welcome}</div>
+          <p className="mt-2 line-clamp-2 text-h3 text-on-image">{stay.title}</p>
+          <p className="text-small text-on-image/85">{isNow ? (endsIn <= 0 ? td("hero.moveOutToday") : td("hero.endsIn", { days: endsIn })) : t("now.startsIn", { days })}</p>
+          <Link href={chat} className="press pointer-events-auto relative z-[3] mt-3 inline-flex h-9 items-center rounded-full bg-plate px-4 text-nav font-semibold text-(--plate-ink) transition-[scale] hover:scale-[0.98]">
+            {td("hero.openChat")}
+          </Link>
+        </div>
+      </div>
+    </NotchedCard>
+  );
+}
+
+/** A House's line in Hosting or Going: where it leads, its state, its photo (CLAUDE.md "Klare Ziele für alle House-Karten"). */
+function useDashHouse(item: DashItem, now: string, request?: JoinRequest) {
+  const t = useTranslations("houses.home");
+  const f = useFormat();
+  const store = useStore();
+  const statusText = useStatusText();
+  const taskLabel = useTaskLabel();
+  const taskOf = useCardTask();
+  const { stay } = item;
+  const draft = item.kind === "draft";
+  const past = item.kind === "past";
+  const hosting = stay.hostId === store.currentUserId;
+  const task = draft || past || (request && didntWorkOut(request)) ? null : taskOf(stay, now);
+  const going = request?.status === "accepted";
+  const days = stay.startDate ? Math.round((Date.parse(stay.startDate) - Date.parse(now.slice(0, 10))) / 86_400_000) : null;
+  const status = past
+    ? f.stayDates(stay)
+    : draft
+      ? t("tiles.draft")
+      : hosting
+        ? [`${crewInOf(store, stay)}/${stay.spotsTotal}`, ...(task ? [taskLabel(task, now)] : [])].join(" · ")
+        : task
+          ? taskLabel(task, now)
+          : going && days !== null && days > 0
+            ? t("tileInDays", { days })
+            : statusText(stay, now, request);
+  // A past House its archive; a draft into the flow; hosting the House's area (Manage); going the area; asked, invited, waitlisted the page.
+  const href = past ? `/house/${stay.slug}?archive=1` : draft ? (item.key === "local-draft" ? "/create" : `/manage/${stay.id}/edit`) : hosting ? hostManageHref(stay, task ? focusOfTask(task.kind) : undefined) : going ? areaHref(stay, task ? undefined : "chat", task ? focusOfTask(task.kind) : undefined) : `/house/${stay.slug}`;
+  return { href, status, task, title: stay.title || t("tiles.untitled"), cover: housePhotos(stay, findUser(store, stay.hostId))[0] };
+}
+
+/** A House in Hosting or Going: a round picture (48px, grown 64px), the title, its state ("5/5 · Review 4 requests", "Draft", "in 70 days"). */
+function DashHouseRow({ item, now, request, large = false }: { item: DashItem; now: string; request?: JoinRequest; large?: boolean }) {
+  const house = useDashHouse(item, now, request);
+  return (
+    <Link href={house.href} className="-mx-2 flex items-center gap-3 rounded-[14px] px-2 py-1">
+      <span className={cn("relative shrink-0 overflow-hidden rounded-full bg-(--fill)", large ? "size-16" : "size-12")}>{house.cover && <Img src={house.cover} alt="" fill sizes={large ? "64px" : "48px"} className="object-cover" />}</span>
+      <span className="min-w-0 flex-1">
+        <span className={cn("block font-medium text-ink", large ? "text-body-lg" : "truncate text-body")}>{house.title}</span>
+        <span className={cn("block text-small", !large && "truncate", house.task ? "text-(--brand-action)" : "text-muted")}>{house.status}</span>
       </span>
-      {entry.label}
     </Link>
+  );
+}
+
+/** Money in EUR (CLAUDE.md "Manage – Money nach Rolle"): To pay (sum, "2 Houses"), Earned (sum, "from 3 Houses"), Next payout (amount · date,
+ *  the House) – no long lists of names. */
+function MoneyTile({ money, title, onOpen }: { money: DashMoney; title: string; onOpen: (key: TileKey) => void }) {
+  const t = useTranslations("houses.home.dash.tiles.money");
+  const f = useFormat();
+  const eur = (n: number) => f.price(Math.round(n), "EUR");
+  const figures: { key: string; label: string; value: string; from: string }[] = [
+    { key: "pay", label: t("toPay"), value: eur(money.toPay.total), from: money.toPay.houses > 0 ? t("houses", { count: money.toPay.houses }) : "" },
+    ...(money.earned ? [{ key: "earned", label: t("earned"), value: eur(money.earned.total), from: money.earned.houses > 0 ? t("fromHouses", { count: money.earned.houses }) : "" }] : []),
+    { key: "next", label: t("nextPayout"), value: money.next ? `${eur(money.next.amount)} · ${f.day(money.next.date)}` : "–", from: money.next?.house ?? "" },
+  ];
+  const openable = money.pay.length > 0 || money.earn.length > 0;
+  return (
+    <section aria-labelledby="tile-money" data-tile="money" data-dash-tile className={cn(TILE, TILE_PLAIN)} style={tileStyle("money")}>
+      <TileHead tileKey="money" title={title} onOpen={openable ? () => onOpen("money") : undefined} />
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
+        {figures.map((x) => (
+          <div key={x.key} className="min-w-0">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-body text-muted">{x.label}</span>
+              <span className="text-body-lg font-semibold tabular-nums text-ink">{x.value}</span>
+            </div>
+            {x.from && <p className="text-right text-small text-muted">{x.from}</p>}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Money grown: "Current · Past", then "You pay" (Houses as a guest: amount, open/paid, deadline) and "You earn" (Houses as host: next payout,
+ *  paid out); EUR, the House's own currency small under it; at the foot "Payment methods & payouts". */
+function MoneyByRole({ money }: { money: DashMoney }) {
+  const t = useTranslations("houses.home.dash.tiles");
+  const tm = useTranslations("houses.home.dash.tiles.money");
+  const f = useFormat();
+  const [view, setView] = useState<"current" | "past">("current");
+  const eur = (n: number) => f.price(Math.round(n), "EUR");
+  const own = (n: number, c: Currency) => (c !== "EUR" && Math.round(n) > 0 ? <span className="block text-small text-muted">{f.price(Math.round(n), c)}</span> : null);
+  const pay = money.pay.filter((r) => (view === "past") === r.past);
+  const earn = money.earn.filter((r) => (view === "past") === r.past);
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex gap-2">
+        {(["current", "past"] as const).map((v) => (
+          <PanelCapsule key={v} on={view === v} onClick={() => setView(v)}>
+            {t(`history.${v}`)}
+          </PanelCapsule>
+        ))}
+      </div>
+      <section>
+        <h3 className="mb-2 text-body-lg font-semibold text-ink">{tm("youPay")}</h3>
+        {pay.length === 0 ? (
+          <p className="text-body text-muted">{tm("nothingToPay")}</p>
+        ) : (
+          <ul data-grown-list className="flex flex-col gap-2">
+            {pay.map((r) => (
+              <li key={r.key} className="flex items-center justify-between gap-4 px-4 py-3">
+                <span className="min-w-0">
+                  <span className="block font-medium text-ink">{r.name}</span>
+                  <span className="block text-small text-muted">{Math.round(r.open) > 0 ? (r.due ? tm("openBy", { date: f.day(r.due) }) : tm("openNow")) : tm("paidState")}</span>
+                </span>
+                <span className="text-right tabular-nums">
+                  <span className={cn("block font-semibold", Math.round(r.open) > 0 ? "text-(--brand-action)" : "text-ink")}>{eur(Math.round(r.open) > 0 ? r.open : r.paid)}</span>
+                  {Math.round(r.open) === 0 && own(r.paidOrig, r.currency)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {money.earn.length > 0 && (
+        <section>
+          <h3 className="mb-2 text-body-lg font-semibold text-ink">{tm("youEarn")}</h3>
+          {earn.length === 0 ? (
+            <p className="text-body text-muted">{tm("nothingEarned")}</p>
+          ) : (
+            <ul data-grown-list className="flex flex-col gap-2">
+              {earn.map((r) => (
+                <li key={r.key} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-6 px-4 py-3">
+                  <span className="min-w-0 font-medium text-ink">{r.name}</span>
+                  <span className="text-right tabular-nums">
+                    <span className="block text-small text-muted">{tm("nextPayout")}</span>
+                    <span className="block font-semibold text-ink">{r.next ? `${eur(r.next.amount)} · ${f.day(r.next.date)}` : "–"}</span>
+                  </span>
+                  <span className="text-right tabular-nums">
+                    <span className="block text-small text-muted">{tm("paidOut")}</span>
+                    <span className="block font-semibold text-ink">{Math.round(r.paidOut) > 0 ? eur(r.paidOut) : "–"}</span>
+                    {own(r.paidOutOrig, r.currency)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      <Link href="/money#accounts" className="inline-flex items-center gap-1 self-start text-body font-semibold text-ink hover:underline">
+        {tm("methods")}
+        <ChevronRight aria-hidden className="size-4" />
+      </Link>
+    </div>
   );
 }

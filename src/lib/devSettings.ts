@@ -30,9 +30,11 @@ export interface DevSettings {
   viewAs: "anonymous" | "signedIn" | "host" | "crew" | "friend" | null;
   /** "Bottom bar": the bottom bars always dark or the earlier look; null = config/theme.ts bottomBarStyle */
   bottomBar: "dark" | "auto" | null;
+  /** "Now tile" (Manage, CLAUDE.md "Manage – Now-Zustände"): force a) now · b) next · c) none; "auto" = the real one */
+  nowTile: "auto" | "now" | "next" | "none";
 }
 
-const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, pageTone: null, viewAs: null, bottomBar: null };
+const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, pageTone: null, viewAs: null, bottomBar: null, nowTile: "auto" };
 export const DEV_SETTINGS_KEY = "simpulo:dev";
 const DEV = APP_MODE === "dev";
 

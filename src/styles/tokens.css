@@ -15,6 +15,13 @@
 
 /* ── Constants ── */
 :root {
+  /* Manage's light tiles (CLAUDE.md "Manage – Farbköpfe"): a soft tint in the head, a round icon in full colour – the same in both modes. */
+  --tile-going: #3b82f6;
+  --tile-hosting: #14b8a6;
+  --tile-coming: #8b5cf6;
+  --tile-money: #22a06b;
+}
+:root {
   /* The home page's large line "Where to next, {Name}?" (CLAUDE.md "Hauptzeile ruhiger"): a warm dark grey instead of near-black. Not called
      --text-display – that's the display font size (Tailwind's text-display); one name for both would make the size a colour. */
   --display-ink: #1d1d1f;

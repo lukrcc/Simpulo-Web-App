@@ -23,6 +23,8 @@ export const BREAKPOINTS = {
   desktop: 1100,
   nav: 1200,
   wide: 1440,
+  /** fit: the least window height (with desktop's width) for layouts that need the whole window – the same as @custom-variant fit */
+  fitHeight: 760,
 } as const;
 
 /** Media queries built from the values above – for matchMedia, useMediaQuery and <img sizes>. */
@@ -32,4 +34,5 @@ export const MEDIA = {
   belowLg: `(max-width: ${BREAKPOINTS.lg - 0.02}px)`,
   desktop: `(min-width: ${BREAKPOINTS.desktop}px)`,
   wide: `(min-width: ${BREAKPOINTS.wide}px)`,
+  fit: `(min-width: ${BREAKPOINTS.desktop}px) and (min-height: ${BREAKPOINTS.fitHeight}px)`,
 } as const;

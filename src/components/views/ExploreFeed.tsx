@@ -199,6 +199,8 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the people and the Houses decide it
   }, [people, base, store.joinRequests]);
   const me = getCurrentUser(store);
+  // "Saved" (the ♡ beside the header's search, ?saved=1): only the Houses you saved.
+  const savedHouses = useMemo(() => new Set(me?.savedStayIds ?? []), [me?.savedStayIds]);
   const forYou = useMemo(() => {
     const themes = new Set<string>([
       ...(me?.interests ?? []),
@@ -220,7 +222,7 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   const scoreOf = (s: Stay) => forYou.get(s.id) ?? 0;
   const order: SortKey = !scope && activeCount(filters) === 0 ? "forYou" : filters.sort;
   const results = base
-    .filter((s) => matchesFilters(s, filters, undefined, verifiedHosts, friendHouses) && (!text || matchesText(s, text, format.vibe(s.vibe), findUser(store, s.hostId)?.name)))
+    .filter((s) => matchesFilters(s, filters, undefined, verifiedHosts, friendHouses, savedHouses) && (!text || matchesText(s, text, format.vibe(s.vibe), findUser(store, s.hostId)?.name)))
     .toSorted(
       (a, b) =>
         // Real Houses before the examples (the beta's founding Houses first; live has no examples), then the ones not taking requests after
@@ -234,7 +236,7 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   const searchState: SearchState = { ex: filters, pf: EMPTY_PLACE_FILTERS };
   const countFor = (st: SearchState) => {
     const q = st.ex.text?.trim().toLowerCase() ?? "";
-    return base.filter((s) => matchesFilters(s, st.ex, undefined, verifiedHosts, friendHouses) && (!q || matchesText(s, q, format.vibe(s.vibe), findUser(store, s.hostId)?.name))).length;
+    return base.filter((s) => matchesFilters(s, st.ex, undefined, verifiedHosts, friendHouses, savedHouses) && (!q || matchesText(s, q, format.vibe(s.vibe), findUser(store, s.hostId)?.name))).length;
   };
   const applySearch = (st: SearchState) => {
     pushSearch(searchQuery(new URLSearchParams(window.location.search), st), "search");
@@ -422,6 +424,15 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
                 {/* THE results head (explore/ActiveFilters ResultsHead): title + grey summary + sort; the active filters; one line of
                     description ("See all" pages: the collection's line). */}
                 <div ref={headRef} data-results-head>
+                  {/* "Saved" on (CLAUDE.md "Inhalte umziehen"): one line over the head – "Saved Houses · {n}" and "Show all". */}
+                  {filters.savedOnly && (
+                    <p data-saved-hint className="mb-3 flex flex-wrap items-baseline gap-x-3 text-body text-muted">
+                      <span className="font-semibold text-ink">{t("savedHint", { count: results.length })}</span>
+                      <button type="button" onClick={() => update({ savedOnly: false })} className="font-semibold text-ink underline-offset-4 hover:underline">
+                        {t("savedShowAll")}
+                      </button>
+                    </p>
+                  )}
                   {/* Unfiltered Explore (CLAUDE.md "Startseite-Raster ohne Zahlen und Sortierung"): the title alone, small and calm – no count, no
                       sort menu, the order is "For you". Results and "See all" pages: title, "N houses · M countries" and the sort. */}
                   <ResultsHead

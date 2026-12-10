@@ -1,4 +1,6 @@
 "use client";
+
+import { SavedToggle } from "./SavedToggle";
 import { useViewMode } from "@/lib/viewMode";
 import { useRouter } from "next/navigation";
 import { useRequireAuth } from "@/components/auth/AuthProvider";
@@ -146,8 +148,16 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
             <div ref={setHeaderSlot} data-explore-slot className="flex min-w-0 flex-1 items-center" />
           </div>
           {/* Below 1100px the tab bar's "+" is the way in – the capsule from 1100px. */}
-          <div data-open-house-capsule className="pointer-events-auto absolute left-full top-0 ml-2 max-split:hidden">
-            {openHouse}
+          {/* Right of the capsule, 8px apart: on Houses the ♡ "Saved" filter (CLAUDE.md "Inhalte umziehen"), then "+ Open a House". */}
+          <div className="pointer-events-none absolute left-full top-0 ml-2 flex items-center gap-2">
+            <div data-saved-capsule className="pointer-events-auto">
+              <Suspense fallback={<span aria-hidden className="block size-12" />}>
+                <SavedToggle />
+              </Suspense>
+            </div>
+            <div data-open-house-capsule className="pointer-events-auto max-split:hidden">
+              {openHouse}
+            </div>
           </div>
         </div>
         {/* The House page's booking capsule (CLAUDE.md "Buchen in der Kopfleisten-Mitte") – the one page capsule left, centred, only when there. */}

@@ -685,8 +685,18 @@ html.sim-standalone {
 :root:has([data-search-page]:not([style*="display: none"], [style*="display: none"] *)) [data-floating-header] [data-search-group] {
   display: block;
 }
-:root:has([data-search-page="places"]:not([style*="display: none"], [style*="display: none"] *)) [data-floating-header] [data-open-house-capsule] {
+:root:has([data-search-page="places"]:not([style*="display: none"], [style*="display: none"] *)) [data-floating-header] :is([data-open-house-capsule], [data-saved-capsule]) {
   display: none;
+}
+/* Manage has no header at all (CLAUDE.md "Manage – Kopf entfernen"): its mark hides the floating capsules (also while scrolling) and keeps no
+   room on top – the dark band starts at the window's edge. A page Next keeps hidden doesn't count. */
+:root:has([data-no-header]:not([style*="display: none"], [style*="display: none"] *)) {
+  --header-h: 0px !important;
+  --header-total: var(--band-h) !important;
+  --header-open-total: var(--band-h) !important;
+}
+:root:has([data-no-header]:not([style*="display: none"], [style*="display: none"] *)) [data-floating-header] {
+  display: none !important;
 }
 @media (min-width: 744px) {
   :root:not(:has([data-search-page]:not([style*="display: none"], [style*="display: none"] *), [data-house-booking], [data-place-capsule])) {
@@ -1658,12 +1668,28 @@ html[data-dialog-open] :is([data-tab-bar], [data-page-actions]) {
 [data-yh-rows] .shelf-frame,
 [data-people-row] .shelf-frame /* the profile's people (CLAUDE.md "Profile neu angeordnet") */,
 [data-suggestions] .shelf-frame /* Your people's suggestion rows (CLAUDE.md "Your people: vier Kreise") */,
-[data-spotlight] .shelf-frame /* the profile's Spotlight: its first circle exactly on --page-gutter, flush with its heading */ {
+[data-spotlight] .shelf-frame /* the profile's Spotlight: its first circle exactly on --page-gutter, flush with its heading */,
+[data-lived-in] .shelf-frame /* the profile's Lived in (CLAUDE.md "Profil – Lived in als Hauskarten") – without --yh-w its cards were 0 wide */ {
   --row-gutter: max(var(--page-gutter), calc((100vw - var(--scrollbar-w, 0px) - 1600px) / 2));
   --yh-w: min(100vw - var(--scrollbar-w, 0px) - 2 * var(--page-gutter), 1600px);
 }
-[data-yh-rows] .shelf-track {
+[data-yh-rows] .shelf-track,
+[data-lived-in] .shelf-track {
   gap: var(--card-gap);
+}
+/* The profile's Lived in: about 70 % of a Houses card (a quarter of the grid from 1100px, 2.4 on a tablet, 85 % on a phone). */
+.lived-slide {
+  width: calc(var(--yh-w) * 0.6);
+}
+@media (min-width: 46.5rem) {
+  .lived-slide {
+    width: calc((var(--yh-w) - 2 * var(--card-gap)) / 2.4 * 0.7);
+  }
+}
+@media (min-width: 68.75rem) {
+  .lived-slide {
+    width: calc((var(--yh-w) - 3 * var(--card-gap)) / 4 * 0.7);
+  }
 }
 .yh-slide {
   width: calc(var(--yh-w) * 0.85);
@@ -3091,19 +3117,38 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 }
 /* The sidebar (CLAUDE.md "Messages als Seitenleiste + Chat"): the open chat a subtle background, hover half of it. */
 [data-messenger] .chat-row:hover {
-  background-color: color-mix(in oklab, var(--text) 3%, transparent);
+  background-color: color-mix(in oklab, var(--text) 4%, transparent);
 }
+/* CLAUDE.md "Messages – ruhigere Chatliste": the chosen chat has no fill – a 2px ring round its circle (RowPicture); hover only a light fill. */
 [data-messenger] .chat-row[aria-current="page"] {
-  background-color: color-mix(in oklab, var(--text) 12%, transparent);
+  background-color: transparent;
+}
+[data-messenger] .chat-row[aria-current="page"]:hover {
+  background-color: color-mix(in oklab, var(--text) 4%, transparent);
 }
 
 /* Messages from 744px (CLAUDE.md "Messages breiter und ruhiger"): the messages over the full width between the page's edges – the others' at the
    left edge, yours at the right; time and system lines centred. */
 /* CLAUDE.md "Messages Desktop korrigiert": no max width – the others' messages 24px from the chat area's left edge, yours 24px from its right
    (bubbles at most 60 %), following the sidebar when it folds. */
+/* CLAUDE.md "Messages – Tab-Leiste in der Chatliste": the messages and the composer at most 760px, centred in the chat area again. */
 [data-messenger] [data-message-list-inner] {
-  max-width: none;
+  max-width: 760px;
   padding-inline: 24px;
+  position: relative;
+  left: calc(-1 * var(--axis-shift, 0px));
+}
+/* CLAUDE.md "Messages – Chat auf Fensterachse": messages, title capsule and composer on the WINDOW's middle – the tab bar's axis – not the
+   chat area's: shifted left by half the list's width, as far as the chat area allows (a 760px column + 24px on each side); too narrow, the
+   chat area's own middle. */
+[data-messenger] {
+  --axis-shift: max(0px, min(calc(var(--msg-left, 0px) / 2), calc((100vw - var(--msg-left, 0px) - 808px) / 2)));
+}
+/* Phones: an open chat is its own screen – no tab bar (the round back button top left leads to the list). */
+@media (max-width: 743.98px) {
+  html:has([data-app-pane="always"][data-chat-theme]) [data-tab-bar] {
+    display: none;
+  }
 }
 
 /* Messages as an app (CLAUDE.md "Messages Desktop als App-Layout"), from 744px: no page header – list and chat reach the window's top; the
@@ -3111,10 +3156,6 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 @media (min-width: 744px) {
   /* The header floats everywhere now, Messages and the profile included (CLAUDE.md "Header als schwebende Kapseln"): they keep its room on
      top like every page – no app-layout exception any more. */
-  /* The list hidden: the chat's head makes room for the toggle at its left. */
-  [data-sidebar-closed] [data-chat-head] {
-    padding-left: 56px;
-  }
 }
 /* A card jumped to from "Pinned": a soft glow for a moment. */
 [data-messenger] [id^="msg-"][data-flash] {
@@ -3296,4 +3337,27 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   .material-panel {
     background-color: var(--glass-float-solid);
   }
+}
+
+/* Manage's tiles (CLAUDE.md "Manage – Farbköpfe"): rows hover with a soft rounded fill in the tile's colour (~10 %, To do: the text 8 %),
+   150ms; grown, the entries are white rounded rows 8px apart on the tile's tint (To do keeps its dark ground: a light film). */
+[data-dash-tile] li > :is(a, button):not([data-tile-head] *) {
+  border-radius: 14px;
+  transition: background-color 150ms ease-out;
+}
+[data-dash-tile] li > :is(a, button):hover {
+  background-color: color-mix(in oklab, var(--tile-c, var(--text)) 10%, transparent);
+}
+[data-tile-grown]:not([data-tile-grown="todo"]) [data-grown-list] > li {
+  border-radius: 14px;
+  background-color: var(--surface);
+}
+[data-tile-grown] [data-grown-list] > li > :is(a, button) {
+  margin-inline: 0;
+  width: 100%;
+  padding-inline: 12px;
+}
+[data-tile-grown="todo"] [data-grown-list] > li {
+  border-radius: 14px;
+  background-color: color-mix(in oklab, var(--text) 6%, transparent);
 }

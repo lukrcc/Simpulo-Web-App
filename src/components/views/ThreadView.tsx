@@ -12,7 +12,9 @@ import { DoItAgainCard } from "@/components/chat/ChatCards";
 import { Composer, type ReplyDraft } from "@/components/chat/Composer";
 import { MessageList, NewestFirstContext } from "@/components/chat/MessageList";
 import { DEFAULT_CHAT_COLOR, OwnChatColorContext, useChatColor, type ChatColor } from "@/lib/chatColors";
-import { CrewHeader, DirectHeader, OwnerChatHeader } from "@/components/chat/ThreadHeader";
+import { ChatTitleBar, CrewChatMenu } from "@/components/chat/ThreadHeader";
+import { SafetyMenu } from "@/components/safety/SafetyMenu";
+import { useRouter } from "next/navigation";
 import { useOfferInstall } from "@/components/installPromptContext";
 import { Container } from "@/components/layout/Container";
 import { Button } from "@/components/ui/ActionButton";
@@ -26,11 +28,10 @@ import { InboxList } from "@/components/views/InboxList";
 import { MEDIA } from "@/config/breakpoints";
 import { addTicketFollowUp } from "@/lib/admin/store";
 import { SUPPORT_THREAD_ID, useSupportThread } from "@/lib/support/conversation";
-import { LifeBuoy } from "lucide-react";
 import { useVisualViewport } from "@/lib/useVisualViewport";
 import { MESSENGER } from "@/config/messenger";
 import { ChatInfoPanel } from "@/components/chat/ChatInfoPanel";
-import { INFO_W, setChatInfoOpen, useChatInfoOpen } from "@/lib/messengerLayout";
+import { setChatInfoOpen, useChatInfoOpen } from "@/lib/messengerLayout";
 
 /** /messages/[threadId] – every open chat has its own URL (CLAUDE.md "Zurück-Navigation einheitlich"): phones the chat as its own page;
  *  from 744px the list and this chat side by side (the same InboxList as /messages). */
@@ -76,17 +77,7 @@ function SupportContent({ embedded }: { embedded: boolean }) {
   return (
     <ThreadFrame
       embedded={embedded}
-      head={
-        <div className="flex h-16 items-center gap-3 border-b border-ink/8 px-5">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-inverse">
-            <LifeBuoy aria-hidden className="size-5" />
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-body font-semibold text-ink">{t("title")}</span>
-            <span className="block truncate text-small text-muted">{t("subtitle")}</span>
-          </span>
-        </div>
-      }
+      head={<ChatTitleBar embedded={embedded} />}
       composer={
         <Composer
           threadId={SUPPORT_THREAD_ID}
@@ -171,7 +162,7 @@ function UpdatesContent({ thread, embedded }: { thread: Thread; embedded: boolea
     markThreadRead(thread.id);
   }, [messageCount, thread.id, markThreadRead]);
   return (
-    <ThreadFrame embedded={embedded} head={embedded ? undefined : <p className="flex h-16 items-center px-5 text-h3 text-ink">{t("inbox.updates")}</p>}>
+    <ThreadFrame embedded={embedded} head={embedded ? undefined : <p className="glass-float pointer-events-auto flex h-10 items-center rounded-full px-4 text-body font-semibold text-ink shadow-(--shadow-float)">{t("inbox.updates")}</p>}>
       <MessageList thread={thread} emptyText={t("thread.notFound")} onReply={() => {}} />
     </ThreadFrame>
   );
@@ -181,7 +172,7 @@ function UpdatesContent({ thread, embedded }: { thread: Thread; embedded: boolea
  * The chat: messages over the whole height, the glass head and the floating glass composer over them. Both can grow (a pinned vote, a reply
  * being written), so their heights are measured and the messages keep clear of them (--chat-top, --chat-bottom).
  */
-function ThreadFrame({ embedded, head, tabs, composer, children, color, aside }: { embedded: boolean; /** From 744px: the info column on the right (ChatInfoPanel) */ aside?: ReactNode; /** The chat colour (lib/chatColors.ts) – own bubbles, send, a faint glow */ color?: ChatColor; head?: ReactNode; /** Later: Chat · Crew · Plan · Moments · Me – a row under the head, inside the glass (not built yet) */ tabs?: ReactNode; composer?: ReactNode; children: ReactNode }) {
+function ThreadFrame({ embedded, head, tabs, composer, children, color, aside }: { embedded: boolean; /** The info panel over the chat (ChatInfoPanel) */ aside?: ReactNode; /** The chat colour (lib/chatColors.ts) – own bubbles, send, a faint glow */ color?: ChatColor; head?: ReactNode; /** Later: Chat · Crew · Plan · Moments · Me – a row under the head, inside the glass (not built yet) */ tabs?: ReactNode; composer?: ReactNode; children: ReactNode }) {
   // ONE calm background (CLAUDE.md "Messenger ruhig"): the "cream" tokens – light, and their dark variant in dark mode; no backgrounds to pick.
   const theme = "cream";
   // From 744px (list and chat side by side) the variant of config/messenger.ts: 'top' – the input line at the top, the newest message right
@@ -202,7 +193,7 @@ function ThreadFrame({ embedded, head, tabs, composer, children, color, aside }:
       // The input's glass reaches the window's bottom (its padding holds the tab bar's room): its height is all the messages keep clear of.
       stage.style.setProperty("--chat-bottom", top ? "0px" : `${h}px`);
       // From 744px the soft 16px step over the solid surface: the last message rests 16px above it (CLAUDE.md "Messages – feste Fläche unten").
-      stage.style.setProperty("--chat-edge-step", embedded && !top ? "16px" : "0px");
+      stage.style.setProperty("--chat-edge-step", embedded && !top ? "64px" : "0px");
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -241,7 +232,8 @@ function ThreadFrame({ embedded, head, tabs, composer, children, color, aside }:
     <div ref={stageRef} className="relative flex h-full min-h-0 flex-col overflow-hidden">
       {/* The head (phones: back, the House or person, "…"; from 744px only what's pinned) – solid, the messages scroll under it. */}
       {(head || tabs) && (
-        <div ref={headRef} className="chat-glass absolute inset-x-0 top-0 z-20 flex flex-col">
+        // No head bar (CLAUDE.md "Messages – Titel-Kapsel"): the title capsule floats at the top centre, the messages scroll visibly behind it.
+        <div ref={headRef} className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col items-center gap-2 pt-3 pr-[calc(2*var(--axis-shift,0px))] max-md:pt-[calc(var(--safe-top)+8px)]">
           {head}
           {tabs && <div data-chat-tabs>{tabs}</div>}
         </div>
@@ -255,10 +247,13 @@ function ThreadFrame({ embedded, head, tabs, composer, children, color, aside }:
         <div
           ref={composerRef}
           data-composer-bar
-          className={cn("absolute inset-x-0 z-20", embedded ? "chat-glass bottom-0 px-6 pb-(--tabbar-safe) pt-3" : "bottom-0 bg-(--chat-bg) px-4 pb-[max(12px,var(--safe-bottom))] pt-1")}
+          className={cn("absolute inset-x-0 z-20", embedded ? "bottom-0 bg-(--chat-bg) pb-(--tabbar-safe) pr-[calc(2*var(--axis-shift,0px))] pt-2" : "bottom-0 bg-(--chat-bg) px-4 pb-[max(12px,var(--safe-bottom))] pt-1")}
         >
-          {/* From 744px it floats (no ground): three glass parts over the messages, which scroll on under it and the tab bar. */}
-          <div className={cn(embedded ? "pointer-events-auto w-full" : "mx-auto max-w-[760px]")}>{composer}</div>
+          {/* CLAUDE.md "Messages – Tab-Leiste in der Chatliste": at the very bottom of the chat area, 16px to the window's edge, nothing under
+              it (the tab bar sits in the chat list); at most 760px, centred like the messages. */}
+          {/* The messages fade out softly (80px) before they run behind the composer and the tab bar. */}
+          {embedded && <span aria-hidden className="pointer-events-none absolute inset-x-0 -top-20 h-20 bg-[linear-gradient(to_bottom,transparent,var(--chat-bg)_90%)]" />}
+          <div className={cn("pointer-events-auto mx-auto w-full max-w-[760px]", embedded && "px-6")}>{composer}</div>
         </div>
       )}
     </div>
@@ -267,8 +262,10 @@ function ThreadFrame({ embedded, head, tabs, composer, children, color, aside }:
   if (embedded)
     return (
       <div data-chat-theme={theme} data-chat-color={color ?? DEFAULT_CHAT_COLOR} className="chat-dark flex h-full min-h-0 bg-(--chat-bg)">
-        <div className="relative h-full min-h-0 min-w-0 flex-1">{stage}</div>
-        {aside}
+        <div className="relative h-full min-h-0 min-w-0 flex-1">
+          {stage}
+          {aside}
+        </div>
       </div>
     );
 
@@ -281,7 +278,10 @@ function ThreadFrame({ embedded, head, tabs, composer, children, color, aside }:
       data-chat-theme={theme}
       className="chat-dark relative z-41 overflow-hidden bg-(--chat-bg) max-md:fixed max-md:inset-x-0 max-md:top-(--vv-top,0px) max-md:h-(--vv-h,100dvh) md:h-[calc(100dvh-var(--header-total)-var(--tabbar-safe))]"
     >
-      <div className="mx-auto h-full min-h-0 w-full max-w-3xl pt-(--safe-top) md:pt-0">{stage}</div>
+      <div className="relative mx-auto h-full min-h-0 w-full max-w-3xl">
+        {stage}
+        {aside}
+      </div>
     </div>
   );
 }
@@ -318,17 +318,13 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
   const guestIn = guestId !== undefined && stay !== undefined && isCrewMember(store, stay, guestId);
   const guestName = guestId ? findUser(store, guestId)?.name.split(" ")[0] : undefined;
 
-  // The info column (CLAUDE.md "Messages Desktop als App-Layout"): ⓘ or the title opens it on the right; the tab bar centres over the rest.
+  // The info (CLAUDE.md "Messages – Titel-Kapsel"): the title capsule opens it as a panel over the chat – the chat keeps its width. Closed
+  // again when the chat changes.
   const infoOpen = useChatInfoOpen();
-  const showInfo = embedded && !inline && infoOpen;
-  useEffect(() => {
-    if (!showInfo) return;
-    document.documentElement.style.setProperty("--msg-right", `${INFO_W}px`);
-    return () => {
-      document.documentElement.style.removeProperty("--msg-right");
-    };
-  }, [showInfo]);
-  const onInfo = embedded && !inline ? () => setChatInfoOpen(!infoOpen) : undefined;
+  const showInfo = !inline && infoOpen;
+  useEffect(() => () => setChatInfoOpen(false), [thread.id]);
+  const onInfo = inline ? undefined : () => setChatInfoOpen(!infoOpen);
+  const router = useRouter();
   // The chat colour of this person for this chat (lib/chatColors.ts, CLAUDE.md "Chat-Farben pro Chat").
   const [color] = useChatColor(store.currentUserId, thread.id);
   // A direct message without a tie is a request (lib/messageRequest.ts): the person it's to decides first; the sender waits.
@@ -338,7 +334,7 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
   const toName = request ? (findUser(store, request.toId)?.name.split(" ")[0] ?? "") : "";
   const requestBar =
     request && request.toId === me && request.state === "pending" ? (
-      <div data-message-request className="flex flex-wrap items-center justify-center gap-3 px-4 py-3">
+      <div data-message-request className="glass-float pointer-events-auto mx-4 flex flex-wrap items-center justify-center gap-3 rounded-[24px] px-4 py-2.5 shadow-(--shadow-float)">
         <p className="text-body text-ink">{t("requestFrom", { name: fromName })}</p>
         <span className="flex gap-2">
           <PanelCapsule on onClick={() => store.answerMessageRequest(thread.id, true)}>
@@ -371,17 +367,23 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
       // From 744px the House or person, the crew, settings and "…" are the info bar under list and chat (ChatInfoBar); phones keep the head.
       head={
         <>
-          {/* From 744px no head (CLAUDE.md "Messages breiter und ruhiger"): the chosen chat is marked in the strip, its colours and "···"
-              sit at the strip's right end (ChatTools). Phones keep their own head. */}
-          {/* The chat's head (CLAUDE.md "Messages als Seitenleiste + Chat"): picture, name, the House's dates, "···" – phones with the back arrow. */}
-          {thread.type === "owner" ? (
-            <OwnerChatHeader threadId={thread.id} embedded={embedded} />
-          ) : thread.type === "house" && stay ? (
-            <CrewHeader stay={stay} embedded={embedded} threadId={thread.id} onInfo={onInfo} infoOpen={showInfo} />
-          ) : (
-            <DirectHeader stay={stay} other={other} embedded={embedded} threadId={thread.id} onInfo={onInfo} infoOpen={showInfo} />
-          )}
-          {thread.type === "house" && stay && <CrewVotes stay={stay} pinned />}
+          {/* The title capsule (CLAUDE.md "Messages – Titel-Kapsel"): picture, name, for a House "· 3/5", a chevron – it opens the info. */}
+          <ChatTitleBar
+            thread={thread}
+            stay={stay}
+            other={other}
+            embedded={embedded}
+            onInfo={onInfo}
+            infoOpen={showInfo}
+            menu={
+              thread.type === "house" && stay ? (
+                <CrewChatMenu stay={stay} threadId={thread.id} />
+              ) : other ? (
+                <SafetyMenu target={{ kind: "user", id: other.id }} user={other} onBlocked={() => router.push("/messages")} />
+              ) : undefined
+            }
+          />
+          {thread.type === "house" && stay && <div className="pointer-events-auto w-full">{<CrewVotes stay={stay} pinned />}</div>}
           {requestBar}
         </>
       }

@@ -282,7 +282,7 @@ function groupsOf(lines: UpLine[], now: string): { key: "thisWeek" | "nextWeek" 
   return (["thisWeek", "nextWeek", "later"] as const).filter((k) => groups[k].length > 0).map((k) => ({ key: k, lines: groups[k] }));
 }
 
-function ComingRow({ line, now, bare = false, noDate = false }: { line: UpLine; now: string; bare?: boolean; /** The empty line, or the same date as the line before: no date column text */ noDate?: boolean }) {
+export function ComingRow({ line, now, bare = false, noDate = false, dense = false }: { line: UpLine; now: string; bare?: boolean; /** The empty line, or the same date as the line before: no date column text */ noDate?: boolean; /** Manage's tiles: 40px rows, a narrower date column */ dense?: boolean }) {
   const td = useTranslations("houses.home.dash.coming");
   const f = useFormat();
   const locale = useFormatLocale();
@@ -294,7 +294,7 @@ function ComingRow({ line, now, bare = false, noDate = false }: { line: UpLine; 
   const label = typeOf(line) !== "date" && diff !== null && diff > 1 ? td("by", { date: when }) : when;
   const body = (
     <>
-      <span className={cn("shrink-0 truncate text-body text-muted tabular-nums", bare ? "w-[110px]" : "w-[120px]")}>{noDate ? "" : label}</span>
+      <span className={cn("shrink-0 truncate text-body text-muted tabular-nums", dense ? "w-[84px]" : bare ? "w-[110px]" : "w-[120px]")}>{noDate ? "" : label}</span>
       <UpCircle icon={line.icon ?? UP_KIND[line.kind].icon} tone={line.kind === "explore" ? "date" : typeOf(line)} />
       <span className="min-w-0 flex-1 truncate text-body text-ink">
         {line.house ? `${line.text} · ${line.house}` : line.text}
@@ -303,7 +303,7 @@ function ComingRow({ line, now, bare = false, noDate = false }: { line: UpLine; 
       {(line.href || line.onClick) && <ChevronRight aria-hidden className="size-4 shrink-0 text-muted" />}
     </>
   );
-  const cls = cn("flex items-center gap-3", bare ? "h-12" : "h-14");
+  const cls = cn("flex items-center gap-3", dense ? "h-10" : bare ? "h-12" : "h-14");
   // The whole line is the target (the payment, the requests, the House): on hover a soft round fill over its full width (radius 14).
   // On the dark band: the chevron at the column's end, the light glass capsule (white 8 %) over the whole line up to it.
   const act = bare

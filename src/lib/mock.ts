@@ -6,7 +6,7 @@ import type { HouseSpace } from "@/config/space";
 
 /** Admin › Houses › Host helfen: what Simpulo suggests, from the comparison with similar full Houses (lib/houseHelp.ts) */
 export type HostHelpItem = "price" | "photos" | "text" | "answers";
-import { shortNameOf } from './shortName';
+import { SHORT_NAME_MAX, shortNameOf } from './shortName';
 // src/lib/mock.ts – Simpulo mock data (no backend)
 // Images: local WebP files in public/mock, fetched once from Pixabay by scripts/fetch-mock-images.ts (queries and
 // paths in ./mock-images). Map placeholders still come from picsum.photos (next.config: images.remotePatterns).
@@ -2112,7 +2112,51 @@ const withPriceCap = (stay: Stay): Stay => (stay.accommodationStatus !== 'locked
   base.minRoomsToStart = 5;
 }
 
-export const stays: Stay[] = [...coreStays, ...extraHouses.map(houseToStay)].map(withFoundation).map(withPriceCap).map(inLocalCurrency).map((stay) => ({ ...stay, shortName: stay.shortName ?? shortNameOf(stay) })).map(withMockListing).map(withRoomPlan);
+export const stays: Stay[] = withUniqueNames([...coreStays, ...extraHouses.map(houseToStay)].map(withFoundation).map(withPriceCap).map(inLocalCurrency).map((stay) => ({ ...stay, shortName: stay.shortName ?? shortNameOf(stay) })).map(withMockListing).map(withRoomPlan));
+
+/**
+ * Unique, consistent names (CLAUDE.md "Manage – Feinschliff" 14): no two Houses share a title or a short name – the rounds of one place keep
+ * their common name (same placeId). A repeated title gets "II", "III"; the short name is the title's first telling word and its place
+ * (≤ SHORT_NAME_MAX, never cut with "…"), else another of its words, else the word with a numeral – deterministic, in data order.
+ */
+function withUniqueNames(list: Stay[]): Stay[] {
+  const FILL = new Set(["house", "houses", "coliving", "co-living", "week", "weeks", "retreat", "camp", "villa", "club", "trip", "the", "a", "&", "and", "of", "in", "at", "month", "my", "–", "-", "—"]);
+  const ROMAN = ["", " II", " III", " IV", " V", " VI"];
+  // A round's family: the first round it follows (previousRoundId), else its place – the rounds of one place share one name.
+  const byId = new Map(list.map((s) => [s.id, s]));
+  const familyOf = (s: Stay): string => {
+    let cur = s;
+    for (let n = 0; n < 10 && cur.previousRoundId && byId.has(cur.previousRoundId); n++) cur = byId.get(cur.previousRoundId)!;
+    return cur.placeId ?? cur.id;
+  };
+  const titleSeen = new Map<string, string[]>();
+  const shortSeen = new Map<string, string>();
+  return list.map((stay) => {
+    if (stay.isExample) return stay;
+    // The title: a repeat (another place) gets a numeral.
+    const families = titleSeen.get(stay.title) ?? [];
+    let title = stay.title;
+    if (!families.includes(familyOf(stay))) {
+      if (families.length > 0) title = `${stay.title}${ROMAN[Math.min(families.length, ROMAN.length - 1)]}`;
+      titleSeen.set(stay.title, [...families, familyOf(stay)]);
+    }
+    // The short name from the (unique) title: a telling word + the place, whole.
+    const city = stay.location.city.split(",")[0].trim();
+    const words = title.split(/\s+/).filter((w) => w && !FILL.has(w.toLowerCase()) && !city.toLowerCase().includes(w.toLowerCase()) && !/^(II|III|IV|V|VI)$/.test(w));
+    const numeral = title.match(/ (II|III|IV|V|VI)$/)?.[1];
+    const candidates = [
+      ...words.map((w) => `${w} ${city}`),
+      ...(numeral ? words.map((w) => `${w} ${numeral}`) : []),
+      ...words,
+      ...words.flatMap((w) => [2, 3, 4].map((n) => `${w} ${city.split(" ")[0]} ${n}`)),
+      ...words.flatMap((w) => [2, 3, 4].map((n) => `${w} ${n}`)),
+    ].filter((c) => c.length <= SHORT_NAME_MAX);
+    const free = (c: string) => !shortSeen.has(c) || shortSeen.get(c) === familyOf(stay);
+    const shortName = candidates.find(free) ?? stay.shortName;
+    if (shortName) shortSeen.set(shortName, familyOf(stay));
+    return { ...stay, title, shortName };
+  });
+}
 
 export const joinRequests: JoinRequest[] = [
   { id: 'r1', stayId: 's1', userId: 'u4', message: 'Physio, train 6×/week, can cook for five. In if you\'ll have me.', status: 'accepted', createdAt: '2026-10-18T12:00:00Z' },

@@ -70,5 +70,8 @@ export function hidesMobileHeader(pathname: string): boolean {
 export function hidesTabBar(pathname: string, loggedIn = false): boolean {
   // The public House page: signed in the tab bar stays (CLAUDE.md "Öffentliche House-Seite im Karten-Stil"; below 1100px its booking bar
   // still takes the bar's place – html[data-house-bar]); logged out none.
-  return hasOwnHead(pathname) || (pathname.startsWith("/house/") && !loggedIn) || pathname === "/get" || pathname === "/welcome" || pathname === "/preview" || (pathname === "/list-your-place" && !loggedIn);
+  // An open chat (CLAUDE.md "Messages – Tab-Leiste in der Chatliste"): from 744px the list stands beside it with the compact bar; phones
+  // hide the bar there by CSS (the chat's own screen, globals.css) – so the chat routes don't hide it here.
+  const chat = /^\/(owner\/)?messages\/[^/]+/.test(pathname);
+  return (hasOwnHead(pathname) && !chat) || (pathname.startsWith("/house/") && !loggedIn) || pathname === "/get" || pathname === "/welcome" || pathname === "/preview" || (pathname === "/list-your-place" && !loggedIn);
 }

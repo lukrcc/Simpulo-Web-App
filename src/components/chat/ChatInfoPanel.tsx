@@ -7,7 +7,7 @@
 // the profile card (avatar, name, the Good-to-know line, View profile ›), the Houses you shared, Media; below Mute and Block.
 import { ArrowUpRight, Ban, Bell, BellOff, ChevronLeft, ChevronRight, LogOut, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ConfirmSheet } from "@/components/ui/ConfirmSheet";
 import { useToast } from "@/components/ui/Toast";
 import Link from "next/link";
@@ -69,24 +69,49 @@ function InfoBody({ thread, stay, other }: { thread: Thread; stay?: Stay; other?
           <PersonInfo thread={thread} other={other} onMedia={() => setMedia(true)} />
         )}
       </div>
-      <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-[linear-gradient(to_bottom,transparent,var(--chat-bg))]" />
     </div>
   );
 }
 
 export function ChatInfoPanel({ thread, stay, other }: { thread: Thread; stay?: Stay; other?: User }) {
   const t = useTranslations("messages.thread.info");
+  const ref = useRef<HTMLElement>(null);
+  // Closes with ✕, a click beside it (not on the title capsule, which toggles it itself) or Esc – no blur, no dimming of the chat.
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (!target || ref.current?.contains(target) || target.closest("[data-chat-capsule]")) return;
+      // Menus, sheets and dialogs opened from the panel live in portals – a click in them isn't "beside".
+      if (target.closest('[role="dialog"], [role="menu"], [data-menu-layer]')) return;
+      setChatInfoOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector('[role="dialog"]')) setChatInfoOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
   return (
-    <aside aria-label={t("title")} data-chat-info className="flex h-full w-[340px] shrink-0 flex-col border-l border-line bg-(--chat-bg)">
-      <div className="flex h-16 shrink-0 items-center justify-between border-b border-ink/8 px-5">
+    // A panel ON the chat (CLAUDE.md "Messages – Titel-Kapsel"): right, the tab bar's glass with a shadow; the chat keeps its width.
+    <aside
+      ref={ref}
+      aria-label={t("title")}
+      data-chat-info
+      className="glass-float absolute bottom-[calc(var(--tabbar-safe)+12px)] right-3 top-3 z-30 flex w-[min(360px,calc(100%-24px))] flex-col overflow-hidden rounded-[24px] shadow-(--shadow-float) max-md:inset-x-2 max-md:bottom-[max(8px,var(--safe-bottom))] max-md:top-[calc(var(--safe-top)+8px)] max-md:w-auto"
+    >
+      <div className="flex h-14 shrink-0 items-center justify-between border-b border-ink/8 px-5">
         <h2 className="text-body font-semibold text-ink">{t("title")}</h2>
         <button type="button" onClick={() => setChatInfoOpen(false)} aria-label={t("close")} className="grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink">
           <X aria-hidden className="size-5" />
         </button>
       </div>
-      {/* The content scrolls (a slim scrollbar, always there); a soft fade at its foot; the actions stay fixed below. */}
+      {/* The content scrolls (a slim scrollbar, always there); the actions stay fixed below. */}
       <InfoBody thread={thread} stay={stay} other={other} />
-      <div data-info-actions className="shrink-0 border-t border-ink/8 px-5 pb-[calc(var(--tabbar-safe)+8px)] pt-2">
+      <div data-info-actions className="shrink-0 border-t border-ink/8 px-5 pb-3 pt-2">
         <MuteRow threadId={thread.id} />
         {thread.type === "house" && stay ? <LeaveRow stay={stay} /> : other && <BlockRow other={other} />}
       </div>

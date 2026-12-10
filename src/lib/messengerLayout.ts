@@ -1,16 +1,21 @@
 "use client";
 
-// Messages as an app (CLAUDE.md "Messages Desktop als App-Layout"): from 744px the chat list (sidebar) can be shown or hidden – remembered on
-// this device (localStorage, try/catch; the first render shows it) – and the open chat's info column (House info / the person) opens on the
-// right. One state for the list, the chat and the tab bar, which centres over the chat area (--msg-left / --msg-right on <html>).
+// Messages as an app (CLAUDE.md "Messages – Titel-Kapsel, ziehbare Trennlinie"): from 744px the chat list's width is set by dragging the line
+// between list and chat – remembered on this device (localStorage, try/catch). The first render (server and hydration) uses the default; the
+// saved width comes right after the mount. 0 = folded (a narrow grip stays at the edge). The open chat's info lies as a panel over the chat.
 import { useSyncExternalStore } from "react";
 
-const KEY = "simpulo:messages:sidebar";
-/** The sidebar's and the info column's width (px). */
-export const SIDEBAR_W = 340;
-export const INFO_W = 340;
+const KEY = "simpulo:messages:list-width";
+/** The list's default width (px) – double-click on the line returns to it. */
+export const LIST_DEFAULT_W = 360;
+/** The narrowest the list gets while open (px). */
+export const LIST_MIN_W = 240;
+/** The widest (px). */
+export const LIST_MAX_W = 560;
+/** Dragged narrower than this (px), the list folds away. */
+export const LIST_FOLD_W = 160;
 
-let sidebarOpen = true;
+let listWidth = LIST_DEFAULT_W;
 let loaded = false;
 let infoOpen = false;
 const listeners = new Set<() => void>();
@@ -20,12 +25,16 @@ const subscribe = (l: () => void) => {
   if (!loaded) {
     loaded = true;
     try {
-      if (localStorage.getItem(KEY) === "closed") {
-        sidebarOpen = false;
-        queueMicrotask(emit);
+      const saved = localStorage.getItem(KEY);
+      if (saved !== null) {
+        const n = Number(saved);
+        if (Number.isFinite(n)) {
+          listWidth = n === 0 ? 0 : clampListWidth(n);
+          queueMicrotask(emit);
+        }
       }
     } catch {
-      // stays open
+      // the default
     }
   }
   return () => {
@@ -33,12 +42,17 @@ const subscribe = (l: () => void) => {
   };
 };
 
-export function setSidebarOpen(open: boolean) {
-  sidebarOpen = open;
-  try {
-    localStorage.setItem(KEY, open ? "open" : "closed");
-  } catch {
-    // not remembered
+export const clampListWidth = (w: number) => Math.max(LIST_MIN_W, Math.min(LIST_MAX_W, Math.round(w)));
+
+/** Set the width (0 = folded); `save` false while dragging (stored once on release). */
+export function setListWidth(w: number, save = true) {
+  listWidth = w <= 0 ? 0 : clampListWidth(w);
+  if (save) {
+    try {
+      localStorage.setItem(KEY, String(listWidth));
+    } catch {
+      // not remembered
+    }
   }
   emit();
 }
@@ -49,5 +63,6 @@ export function setChatInfoOpen(open: boolean) {
   emit();
 }
 
-export const useSidebarOpen = () => useSyncExternalStore(subscribe, () => sidebarOpen, () => true);
+/** The list's width – the default in the first render, the saved one after the mount. */
+export const useListWidth = () => useSyncExternalStore(subscribe, () => listWidth, () => LIST_DEFAULT_W);
 export const useChatInfoOpen = () => useSyncExternalStore(subscribe, () => infoOpen, () => false);

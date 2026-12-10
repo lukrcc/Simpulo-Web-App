@@ -1,12 +1,13 @@
 "use client";
 
 import { buttonStyles } from "@/components/ui/ActionButton";
-import { HousesRow, ProfileMainCard } from "@/components/profile/ProfileCards";
+import { ProfileMainCard } from "@/components/profile/ProfileCards";
 import { ProfileSocials } from "@/components/profile/ProfileSocials";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
 import { useNow } from "@/lib/useNow";
 import { DiscoverMore, SpotlightRow } from "@/components/people/Suggestions";
 import { PeopleContent } from "@/components/views/YourPeople";
+import { LivedInRow } from "@/components/profile/LivedIn";
 import { CapsuleEditor, EditProgress } from "@/components/profile/ProfileEditor";
 import { setProfileEditing, useProfileEditing, useProfileJustSaved } from "@/lib/profileEdit";
 import { canSee, hostsPublicly, locationLabel, photoHiddenFor, userByProfileId, viewAsContext, viewContextOf, visibleHostedHouses, type ViewContext } from "@/lib/privacy";
@@ -381,15 +382,18 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
         {!preview && editing && <ProfileSocials user={user} isMe={isMe} editing />}
         {!preview &&
           (isMe ? (
+            // CLAUDE.md "Profil – Lived in als Hauskarten": head · Lived in · Your people · Heading your way · Spotlight · People for you.
             today && (
               <>
-                <SpotlightRow me={user.id} today={today} />
+                <LivedInRow userId={user.id} today={today} isMe />
                 <PeopleContent />
-                <DiscoverMore me={user.id} today={today} />
+                <DiscoverMore me={user.id} today={today} part="heading" />
+                <SpotlightRow me={user.id} today={today} />
+                <DiscoverMore me={user.id} today={today} part="forYou" />
               </>
             )
           ) : (
-            canSee(store, user, "numbers", ctx) && <HousesRow user={user} today={today} />
+            today && canSee(store, user, "numbers", ctx) && <LivedInRow userId={user.id} today={today} isMe={false} />
           ))}
       </div>
       {/* The header bar's middle stays empty on Profile (CLAUDE.md "Profile: Kopfleiste leer"). Your own: Edit · Settings in the glass capsule

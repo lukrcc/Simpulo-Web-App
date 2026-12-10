@@ -124,7 +124,7 @@ export function BottomTabBar() {
     const Icon = active ? filledIconOf(item(href)) : item(href).icon;
     return (
       <li key={href} className="flex-1 md:flex-none">
-        <Link href={href} aria-current={active ? "page" : undefined} aria-label={extra ? t("itemUnreadCount", { label, count: unread }) : undefined} className={cn(CELL, active ? ON : OFF)}>
+        <Link href={href} aria-current={active ? "page" : undefined} aria-label={extra ? t("itemUnreadCount", { label, count: unread }) : undefined} data-tooltip={label} className={cn(CELL, active ? ON : OFF)}>
           <span className="relative flex">
             <Icon aria-hidden className="size-[22px] md:size-[18px]" strokeWidth={active ? 1.5 : 1.75} />
             {extra}
@@ -138,7 +138,7 @@ export function BottomTabBar() {
     const active = pathname === href || pathname.startsWith(`${href}/`) || (key === "places" && pathname.startsWith("/places/"));
     return (
       <li key={href} className="flex-1 md:flex-none">
-        <Link href={href} aria-current={active ? "page" : undefined} className={cn(CELL, active ? ON : OFF)}>
+        <Link href={href} aria-current={active ? "page" : undefined} data-tooltip={t(`owner.${key}`)} className={cn(CELL, active ? ON : OFF)}>
           <span className="relative flex">
             <Icon aria-hidden className="size-[22px] md:size-[18px]" strokeWidth={active ? 2.25 : 1.75} />
             {extra}
@@ -193,6 +193,7 @@ export function BottomTabBar() {
                 <Link
                   href="/profile"
                   aria-current={isNavActive("/profile", pathname) || pathname === "/me" ? "page" : undefined}
+                  data-tooltip={t("items.profile")}
                   className={cn(CELL, isNavActive("/profile", pathname) || pathname === "/me" ? ON : OFF)}
                 >
                   <span className={cn("flex size-6 overflow-hidden rounded-full transition-shadow md:size-[22px]", isNavActive("/profile", pathname) && "ring-2 ring-ink/40")}>
@@ -205,7 +206,7 @@ export function BottomTabBar() {
           ) : (
             <>
               <li className="flex-1 md:flex-none">
-                <button type="button" onClick={() => requireAuth(undefined, { reason: "login" })} className={cn(CELL, OFF)}>
+                <button type="button" onClick={() => requireAuth(undefined, { reason: "login" })} data-tooltip={t("logIn")} className={cn(CELL, OFF)}>
                   <LogIn aria-hidden className="size-[22px] md:size-[18px]" strokeWidth={1.75} />
                   <span className="bar-label">{t("logIn")}</span>
                 </button>

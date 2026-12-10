@@ -2,7 +2,7 @@
 
 import { messagesBase, useMessagesScope } from "@/lib/messagesScope";
 import { useReloadOnReturn } from "@/lib/useReloadOnReturn";
-import { ChevronRight, LifeBuoy, MessageCircle, PanelLeft, Search } from "lucide-react";
+import { ChevronRight, LifeBuoy, MessageCircle, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSearchParams } from "next/navigation";
@@ -27,7 +27,7 @@ import { DIRECT_MESSAGE_POLICY } from "@/config/policies";
 import { shortNameOf } from "@/lib/shortName";
 import { messageRequestOf } from "@/lib/messageRequest";
 import { cn, housePhotos } from "@/lib/utils";
-import { SIDEBAR_W, setSidebarOpen, useSidebarOpen } from "@/lib/messengerLayout";
+import { LIST_DEFAULT_W, LIST_FOLD_W, LIST_MIN_W, clampListWidth, setListWidth, useListWidth } from "@/lib/messengerLayout";
 
 interface ThreadRow {
   thread: Thread;
@@ -200,41 +200,91 @@ function InboxContent({ selected }: { selected?: string }) {
   const searchRef = useRef<HTMLInputElement>(null);
   // CLAUDE.md "Messages Desktop als App-Layout": from 744px no page header (html[data-app-layout], globals.css) – list and chat reach the
   // window's top; the tab bar centres over the chat area (--msg-left, and --msg-right while the info column is open – ThreadView).
-  const sidebarOpen = useSidebarOpen();
+  // The list's width (CLAUDE.md "Messages – Titel-Kapsel, ziehbare Trennlinie"): dragged at the line, 0 = folded; the default in the first
+  // render, the saved width after the mount. The tab bar centres over the chat area (--msg-left).
+  const savedWidth = useListWidth();
+  const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const listW = dragWidth ?? savedWidth;
+  const folded = listW === 0;
   useEffect(() => {
     if (!isDesktop) return;
     const root = document.documentElement;
     root.dataset.appLayout = "messages";
-    root.style.setProperty("--msg-left", sidebarOpen ? `${SIDEBAR_W}px` : "0px");
+    root.style.setProperty("--msg-left", `${listW}px`);
     return () => {
       delete root.dataset.appLayout;
       root.style.removeProperty("--msg-left");
     };
-  }, [isDesktop, sidebarOpen]);
+  }, [isDesktop, listW]);
   useEffect(() => {
     if (!isDesktop) return;
-    // ⌘K / Ctrl+K: into the sidebar's search.
+    // ⌘K / Ctrl+K: into the list's search (a folded list opens at its default width).
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (!sidebarOpen) setSidebarOpen(true);
+        if (folded) setListWidth(LIST_DEFAULT_W);
         requestAnimationFrame(() => searchRef.current?.focus());
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isDesktop, sidebarOpen]);
-  const toggle = (
-    <button
-      type="button"
-      onClick={() => setSidebarOpen(!sidebarOpen)}
-      aria-label={sidebarOpen ? t("collapseList") : t("expandList")}
-      aria-expanded={sidebarOpen}
-      data-tooltip={sidebarOpen ? t("collapseList") : t("expandList")}
-      className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink"
+  }, [isDesktop, folded]);
+  const paneRef = useRef<HTMLDivElement>(null);
+  // Dragging the line: the width follows the pointer (min 240px); narrower than 160px folds the list; stored once on release.
+  const startDrag = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const left = paneRef.current?.getBoundingClientRect().left ?? 0;
+    const target = e.currentTarget;
+    target.setPointerCapture(e.pointerId);
+    let last = listW;
+    const widthAt = (x: number) => (x - left < LIST_FOLD_W ? 0 : clampListWidth(Math.max(LIST_MIN_W, x - left)));
+    const move = (ev: PointerEvent) => {
+      last = widthAt(ev.clientX);
+      setDragWidth(last);
+    };
+    const up = () => {
+      target.removeEventListener("pointermove", move);
+      target.removeEventListener("pointerup", up);
+      target.removeEventListener("pointercancel", up);
+      document.documentElement.style.removeProperty("cursor");
+      setListWidth(last);
+      setDragWidth(null);
+    };
+    document.documentElement.style.cursor = "col-resize";
+    target.addEventListener("pointermove", move);
+    target.addEventListener("pointerup", up);
+    target.addEventListener("pointercancel", up);
+  };
+  const onKeyResize = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowLeft") setListWidth(listW - 24 < LIST_FOLD_W ? 0 : listW - 24);
+    else if (e.key === "ArrowRight") setListWidth(folded ? LIST_MIN_W : listW + 24);
+    else return;
+    e.preventDefault();
+  };
+  const handle = (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={t("resizeList")}
+      aria-valuenow={listW}
+      aria-valuemin={0}
+      aria-valuemax={560}
+      tabIndex={0}
+      data-tap="none"
+      onPointerDown={startDrag}
+      onDoubleClick={() => setListWidth(LIST_DEFAULT_W)}
+      onKeyDown={onKeyResize}
+      className={cn(
+        "group/handle absolute inset-y-0 z-30 flex w-3 cursor-col-resize touch-none justify-center outline-none",
+        folded ? "left-0" : "-translate-x-1/2",
+      )}
+      style={folded ? undefined : { left: listW }}
     >
-      <PanelLeft aria-hidden className="size-5" />
-    </button>
+      {/* The line itself; on hover, focus or while dragging the grip shows (a darker line and a small pill). */}
+      <span aria-hidden className={cn("h-full w-px bg-line transition-colors duration-150 group-hover/handle:bg-ink/25 group-focus-visible/handle:bg-ink/40", dragWidth !== null && "bg-ink/40", folded && "bg-transparent")} />
+      <span aria-hidden className={cn("absolute top-1/2 h-10 w-1.5 -translate-y-1/2 rounded-full bg-ink/30 opacity-0 transition-opacity duration-150 group-hover/handle:opacity-100 group-focus-visible/handle:opacity-100", (dragWidth !== null || folded) && "opacity-100")} />
+    </div>
   );
 
   return (
@@ -243,13 +293,10 @@ function InboxContent({ selected }: { selected?: string }) {
       <div className="md:hidden">
         <MasterDetail title={t("title")} fullHeight list={<div className="[--bleed-l:var(--page-margin)] [--bleed-r:var(--page-margin)]">{chats}</div>} detail={null} />
       </div>
-      <div data-messenger data-app-pane="desktop" data-chat-color={chatColor} data-sidebar-closed={sidebarOpen ? undefined : ""} className="relative hidden h-[calc(100dvh-var(--header-h)-var(--band-h))] min-h-0 md:flex">
-        {/* Hidden list: the toggle stays at the chat head's left (its head makes room – globals.css [data-sidebar-closed]). */}
-        {!sidebarOpen && <div className="absolute left-3 top-3.5 z-30">{toggle}</div>}
-        <aside aria-label={t("title")} data-chat-sidebar className={cn("w-[340px] shrink-0 flex-col border-r border-line", sidebarOpen ? "flex" : "hidden")}>
-          {/* The toggle and the search on one line, as high as the chat's head (64px). */}
-          <div className="flex h-16 shrink-0 items-center gap-2 border-b border-ink/8 px-3">
-            {toggle}
+      <div ref={paneRef} data-messenger data-app-pane="desktop" data-chat-color={chatColor} data-list-folded={folded ? "" : undefined} className="relative hidden h-[calc(100dvh-var(--header-h)-var(--band-h))] min-h-0 md:flex">
+        <aside aria-label={t("title")} data-chat-sidebar className={cn("shrink-0 flex-col", folded ? "hidden" : "flex")} style={{ width: listW }}>
+          {/* The search on top of the list, as high as the chat's head (64px). */}
+          <div className="flex h-16 shrink-0 items-center gap-2 px-3">
             <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-(--fill) px-4 transition-shadow focus-within:shadow-[0_0_0_1.5px_var(--text)]">
               <Search className="size-4 shrink-0 text-muted" aria-hidden />
               <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchPlaceholder")} aria-label={t("searchLabel")} className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted" />
@@ -258,6 +305,8 @@ function InboxContent({ selected }: { selected?: string }) {
           {/* The list scrolls on its own; it ends above the tab bar. */}
           <div className="scroll-pane min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(var(--tabbar-safe)+8px)] pt-2 [--bleed-l:0px] [--bleed-r:0px]">{chats}</div>
         </aside>
+        {/* The line between list and chat: drag to resize, double-click for the default, a narrow grip at the edge when folded. */}
+        {handle}
         {/* Mounted from 744px only: on phones it would mark the chat as read without anyone seeing it. */}
         <div className="min-h-0 min-w-0 flex-1">{isDesktop && deskActive && <ThreadPanel threadId={deskActive} />}</div>
       </div>
@@ -311,9 +360,9 @@ function useRowInfo(thread: Thread) {
 }
 
 /** The row's picture: Simpulo Support's mark, a person in a circle (with the House's badge), or the House in a rounded square – 48px. */
-function RowPicture({ row, size = 48 }: { row: ThreadRow; /** 48px in the lists, 40px in the chat strip, 32px in its open capsule */ size?: 32 | 40 | 48 }) {
+function RowPicture({ row, size = 48, active = false }: { row: ThreadRow; /** 48px in the lists, 40px in the chat strip, 32px in its open capsule */ size?: 32 | 40 | 48; /** The open chat: a 2px ring round the circle (dark: light) */ active?: boolean }) {
   const { avatar, cover } = row;
-  const box = size === 32 ? "size-8" : size === 40 ? "size-10" : "size-12";
+  const box = cn(size === 32 ? "size-8" : size === 40 ? "size-10" : "size-12", active && "rounded-full ring-2 ring-(--text) ring-offset-2 ring-offset-(--chat-bg)");
   if (row.support)
     return (
       <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-ink text-inverse", box)}>
@@ -336,11 +385,11 @@ function RowPicture({ row, size = 48 }: { row: ThreadRow; /** 48px in the lists,
   if (cover)
     return (
       // House chats: the House's photo in a rounded square 48px (radius 12).
-      <span className={cn("relative shrink-0 overflow-hidden rounded-xl bg-line", box)}>
+      <span className={cn("relative shrink-0 overflow-hidden rounded-full bg-line", box)}>
         <Img src={cover} alt="" fill sizes={`${size}px`} className="object-cover" />
       </span>
     );
-  return <span className={cn("shrink-0 rounded-xl bg-surface", box)} />;
+  return <span className={cn("shrink-0 rounded-full bg-surface", box)} />;
 }
 
 function ThreadRowLink({ row, active }: { row: ThreadRow; active: boolean }) {
@@ -359,12 +408,12 @@ function ThreadRowLink({ row, active }: { row: ThreadRow; active: boolean }) {
       className="chat-row -ml-(--bleed-l) -mr-(--bleed-r) block pl-(--bleed-l) pr-(--bleed-r)"
     >
       <span className="flex items-center gap-3 px-3 py-2.5">
-        <RowPicture row={row} />
+        <RowPicture row={row} active={active} />
         {/* Two lines: name left and the time grey right; the last message one line grey, the unread count as a badge beside it
             (CLAUDE.md "Messages als Seitenleiste + Chat": unread = name bold + count). */}
         <span className="block min-w-0 flex-1">
-          <span className={cn("block truncate text-body text-ink", unread ? "font-semibold" : "font-medium")}>{title}</span>
-          <span className="block truncate text-small text-muted">{preview}</span>
+          <span className={cn("block truncate text-body text-ink", unread ? "font-semibold" : "font-normal")}>{title}</span>
+          <span className={cn("block truncate text-small", unread ? "text-ink" : "text-muted")}>{preview}</span>
         </span>
         {/* The right column, the same in every row: the time on top, the unread badge under it (its place kept when read). */}
         <span className="flex shrink-0 flex-col items-end gap-1 self-stretch justify-center">

@@ -19,6 +19,7 @@ const en = {
       "createHouse": "Open a House",
       "editHouse": "Edit House",
       "houses": "Houses",
+      "manage": "Manage",
       "manageHouse": "Manage House",
       "messages": "Messages",
       "chat": "Chat",
@@ -579,6 +580,11 @@ const en = {
       "simOffline": "Simulate offline",
       "pageTone": "Page tone",
       "bottomBar": "Bottom bar",
+      "nowTile": "Now tile",
+      "nowTile_auto": "Auto",
+      "nowTile_now": "Now",
+      "nowTile_next": "Next",
+      "nowTile_none": "None",
       "bottomBarDark": "Dark",
       "bottomBarAuto": "Auto",
       "pageToneAuto": "Auto",
@@ -1434,6 +1440,10 @@ const en = {
     "title": "Open Houses",
     "allEyebrow": "All houses",
     "summary": "{houses} · {countries}",
+    "savedHint": "Saved Houses · {count}",
+    "savedShowAll": "Show all",
+    "savedToggle": "Saved Houses",
+    "savedToggleOn": "Show all Houses",
     "startDate": "Start date",
     "sort": "Sort",
     "startFilters": {
@@ -4028,6 +4038,33 @@ const en = {
         "groupEmpty": "Nothing here right now.",
         "openForRequests": "Open for requests",
         "comingUp": "Coming up",
+        "upNextHead": "Up next, {name}",
+        "upNextHeadAnon": "Up next",
+        "upNextTodo": "{count, plural, one {# thing to do} other {# things to do}}",
+        "upNextAllDone": "All done",
+        "upNextDates": "{count, plural, one {# date coming up} other {# dates coming up}}",
+        "upNextNothing": "Nothing coming up",
+        "hostAnotherLine": "Open another House · starts with your last one",
+        "tiles": {
+          "more": "+ {count} more",
+          "close": "Close",
+          "history": { "current": "Current", "past": "Past", "currentEmpty": "Nothing right now", "pastEmpty": "No past Houses yet" },
+          "now": { "title": "Now", "labelNow": "Now", "labelNext": "Next", "prev": "Previous House", "next": "Next House", "welcome": "Welcome back, {name}", "startsIn": "Starts in {days, plural, one {# day} other {# days}}", "empty": "No House yet", "emptyAction": "Find a House" },
+          "todo": { "title": "To do · {count}", "empty": "All done ✓" },
+          "coming": { "title": "Coming up", "empty": "No dates coming up" },
+          "hosting": { "title": "Hosting · {count}", "empty": "Not hosting yet", "emptyAction": "Open a House", "another": "Open another House" },
+          "going": { "title": "Going · {count}", "empty": "Not going anywhere yet", "emptyAction": "Find a House" },
+          "money": { "title": "Money", "toPay": "To pay", "earned": "Earned", "nextPayout": "Next payout", "paidOut": "Paid out", "houses": "{count, plural, one {# House} other {# Houses}}", "fromHouses": "from {count, plural, one {# House} other {# Houses}}", "youPay": "You pay", "youEarn": "You earn", "openBy": "Open · by {date}", "openNow": "Open", "paidState": "Paid", "nothingToPay": "Nothing to pay", "nothingEarned": "Nothing here", "methods": "Payment methods & payouts" }
+        },
+        "calendar": {
+          "add": "Add to calendar",
+          "apple": "Apple Calendar",
+          "google": "Google Calendar",
+          "outlook": "Outlook",
+          "copy": "Copy link",
+          "copied": "Copied ✓",
+          "note": "All your check-ins, move-outs and payment dates – updates automatically."
+        },
         "comingUpAll": "See all",
         "comingUpLess": "Show less",
         "allCaughtUp": "All caught up",
@@ -4333,6 +4370,7 @@ const en = {
       },
       "crewChipsIn": "Your crew chips in",
       "tileInDays": "{days, plural, =0 {Today} one {Tomorrow} other {in # days}}",
+      "tiles": { "draft": "Draft", "untitled": "Untitled House" },
       "tileCrewIn": "{filled} of {total} in",
       "tileOpen": "Open for requests",
       "draftLabel": "Draft"
@@ -5019,8 +5057,7 @@ const en = {
       "searchChats": "Search chats",
       "moreChats": "{count, plural, one {# more chat} other {# more chats}}",
       "searchTitle": "All chats",
-      "collapseList": "Hide chats",
-      "expandList": "Show chats",
+      "resizeList": "Resize the chat list",
       "cardPreview": "Simpulo: {title}",
       "cardPreviewBy": "{author}: {title}"
     },
@@ -5029,6 +5066,7 @@ const en = {
       "toNewest": "Go to the newest message",
       "info": {
         "open": "Chat info",
+        "openFor": "Info about {name}",
         "close": "Close info",
         "title": "Info",
         "pinned": "Pinned",
@@ -5273,6 +5311,13 @@ const en = {
     }
   },
   "profile": {
+    "livedIn": {
+      "title": "Lived in",
+      "summary": "{houses, plural, one {# House} other {# Houses}} · {people, plural, one {# person} other {# people}}",
+      "doItAgain": "Do it again",
+      "thereToo": "You were there too",
+      "hosted": "Hosted · {month}"
+    },
     "inline": {
       "progress": "{done} of {total} done",
       "changePhoto": "Change photo",
