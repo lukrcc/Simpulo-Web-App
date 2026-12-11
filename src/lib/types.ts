@@ -322,6 +322,7 @@ export interface AdminLogEntry {
 }
 
 export type AdminAction =
+  | "group_proposed"
   | "phase_changed"
   | "places"
   | "application_decided"

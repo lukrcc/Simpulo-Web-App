@@ -12,7 +12,7 @@ import { useHydrated } from "@/lib/useHydrated";
 import { useRequireAuth } from "@/components/auth/AuthProvider";
 import { useMessagesUnread } from "@/components/notifications/useNotifications";
 import { Avatar } from "@/components/ui/Avatar";
-import { getCurrentUser, isThreadUnread, useStore } from "@/lib/store";
+import { getCurrentUser, isThreadUnread, simpuloUnreadCount, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { filledIconOf } from "./header/FilledNavIcons";
 import { hidesTabBar, isNavActive, NAV_ITEMS, type NavItem } from "./nav";
@@ -94,6 +94,7 @@ export function BottomTabBar() {
   const owner = Boolean(me) && (viewMode === "owner" || pathname.startsWith("/owner"));
   // Unread owner chats (the travel badge counts the other chats).
   const ownerUnread = store.threads.filter((th) => th.type === "owner" && Boolean(me) && th.participantIds.includes(me?.id ?? "") && isThreadUnread(store, th)).length;
+  const plansUnread = simpuloUnreadCount(store);
   // Open requests whose 48 h haven't run out (expired ones aren't waiting any more).
   const nowMs = useNow();
   const pendingRequests = store.placeRequests.filter((r) => r.status === "pending" && (nowMs === null || Date.parse(r.createdAt) + PLACE_REQUEST_HOURS * 3_600_000 > nowMs) && store.places.some((p) => p.id === r.placeId && p.ownerId === me?.id)).length;
@@ -172,11 +173,12 @@ export function BottomTabBar() {
             </>
           ) : (
           <>
-          {tab("/", t("items.explore"))}
+          {/* Unread notices about your plans (CLAUDE.md "Benachrichtigungen bei Intent-Treffern"): a badge on Houses and Manage. */}
+          {tab("/", t("items.explore"), me && plansUnread > 0 ? <UnreadBadge count={plansUnread} /> : undefined)}
           {tab("/places", t("items.places"))}
           {me ? (
             <>
-              {tab("/manage", t("items.yourHouses"))}
+              {tab("/manage", t("items.yourHouses"), plansUnread > 0 ? <UnreadBadge count={plansUnread} /> : undefined)}
               {/* Open a House: phones and tablets only (their header has none) – in the middle, never orange. */}
               <li className="flex flex-1 items-center justify-center split:hidden md:flex-none">
                 <Link href={openEntry.href} aria-label={openEntry.allowed ? t("openHouse") : openEntry.label} className="press flex h-10 w-14 items-center justify-center rounded-full bg-(--header-pill-active) text-ink md:h-8 md:w-11 transition-colors duration-150 active:bg-(--header-pill-hover)">

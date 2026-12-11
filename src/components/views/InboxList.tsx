@@ -1,5 +1,7 @@
 "use client";
 
+import { contactsUnlocked, maskContacts } from "@/lib/contactFilter";
+import { isSimpuloThread } from "@/lib/store";
 import { messagesBase, useMessagesScope } from "@/lib/messagesScope";
 import { useReloadOnReturn } from "@/lib/useReloadOnReturn";
 import { ChevronRight, LifeBuoy, MessageCircle, MoreHorizontal, Search } from "lucide-react";
@@ -70,6 +72,7 @@ function InboxContent({ selected }: { selected?: string }) {
   // The installed app coming back to the front: read again (no pull-to-refresh there).
   useReloadOnReturn();
   const t = useTranslations("messages.inbox");
+  const tCrew = useTranslations("messages.crewChat");
   const store = useStore();
   const me = store.currentUserId;
   // List and chat side by side from 744px (Tablet and Desktop); phones: the list, a chat opens as its own page.
@@ -102,6 +105,10 @@ function InboxContent({ selected }: { selected?: string }) {
       if (!request || !place) return [];
       return [{ thread, title: request.houseTitle, subtitle: place.name, cover: place.photos[0], past: request.to < today }];
     }
+    // A crew in the making (CLAUDE.md "I'm in → Crew in the making"): its title ("Bali · March crew"), "Picking a place" – the House's ring.
+    if (thread.type === "crew") return [{ thread, title: thread.title ?? t("unknown"), subtitle: tCrew("subtitle"), past: false }];
+    // Your "Simpulo" chat – notices about your plans (CLAUDE.md "Benachrichtigungen bei Intent-Treffern"): Simpulo's orange ring.
+    if (isSimpuloThread(thread)) return [{ thread, title: tCrew("simpulo"), subtitle: tCrew("simpuloLine"), support: true, past: false }];
     const stay = store.stays.find((s) => s.id === thread.houseId);
     // A direct chat between two people, about no House (CLAUDE.md "Direktnachrichten"): the person, "Lived with" or "Friend" under the name.
     if (!stay) {
@@ -264,10 +271,13 @@ function useRowInfo(thread: Thread) {
   const f = useFormat();
   const messageText = useMessageText();
   const store = useStore();
+  const tThread = useTranslations("messages.thread");
 
   /** Photos and files get a hint instead of an empty preview; event lines are translated. */
   function previewText(message: Message): string {
-    const text = messageText(message);
+    // Contact details masked here too until the viewer paid in the House (lib/contactFilter).
+    const raw = messageText(message);
+    const text = contactsUnlocked(store, store.threads.find((th) => th.id === message.threadId), store.currentUserId) ? raw : maskContacts(raw, tThread("contactsMask")).text;
     const images = message.attachments?.filter((a) => a.kind === "image").length ?? 0;
     const file = message.attachments?.find((a) => a.kind === "file");
     if (images > 0) return text ? `📷 ${text}` : t("photos", { count: images });
@@ -380,7 +390,7 @@ function ThreadRowLink({ row, active }: { row: ThreadRow; active: boolean }) {
 }
 
 /** The rail's colour ring per kind of chat (tokens.css): a House blue, a person violet, Simpulo orange. */
-const RING_OF = (row: ThreadRow) => (row.support ? "var(--ring-simpulo)" : row.thread.type === "house" || row.thread.type === "owner" ? "var(--ring-house)" : "var(--ring-person)");
+const RING_OF = (row: ThreadRow) => (row.support ? "var(--ring-simpulo)" : row.thread.type === "house" || row.thread.type === "owner" || row.thread.type === "crew" ? "var(--ring-house)" : "var(--ring-person)");
 
 function ChatRail({ rows, activeId, panelOpen, setPanelOpen, onSearch, onPast, children }: { rows: ThreadRow[]; activeId: string | null; panelOpen: boolean; setPanelOpen: (open: boolean) => void; onSearch: () => void; onPast: () => void; /** The panel's content: the search and the whole list */ children: ReactNode }) {
   const t = useTranslations("messages.inbox");

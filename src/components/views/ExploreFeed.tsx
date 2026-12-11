@@ -16,13 +16,15 @@ import { SpotlightCoverflow } from "@/components/SpotlightCoverflow";
 import { LoadMore } from "@/components/ui/LoadMore";
 import { usePagedList } from "@/lib/usePagedList";
 import { CollectionRow } from "@/components/explore/CollectionRow";
-import { PeopleGoingRow, usePeopleGoing } from "@/components/explore/PeopleGoingRow";
+import { PeopleGoingRow } from "@/components/explore/PeopleGoingRow";
 import { SortCapsule, SortList } from "@/components/explore/Filters";
 import { EXPLORE_COUNTS, EXPLORE_GRID, EXPLORE_RHYTHM, EXPLORE_SPACING, explorePageSize, HIGHLIGHT_MIN_COLS, SPOTLIGHT_MIN } from "@/config/explore";
 import { Container } from "@/components/layout/Container";
 import { scrollUnderHeader } from "@/lib/scrollUnderHeader";
 import { ExplorePrelaunch } from "@/components/explore/ExplorePrelaunch";
 import { BeFirstHere, NearbyShelf, NoHouseYet, NotifyLine } from "@/components/explore/NoHouseYet";
+import { IntentResults } from "@/components/explore/IntentResults";
+import { IntentStrip, useIntentStrip } from "@/components/explore/IntentStrip";
 import { getVisibleHouses } from "@/lib/data/visibleHouses";
 import { canPay, launch, showsExamples, showsPersonalRows, useDepthChoice, usePlatformPhase } from "@/config/platform";
 import { HOST_APPLY_HREF, useJoinWaitlist } from "@/components/platform/useJoinWaitlist";
@@ -270,10 +272,11 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
 
   // Under the Spotlight, before the grid: at most two shelves – "Your people are going" (from one House), then one by state (Just opened, else
   // Starting soon, else Short trips; from 4). Only while browsing: searching (a chip or filter on), or a scoped page, has none.
-  const peopleGoing = usePeopleGoing();
+  // The dark strip under the Spotlight (CLAUDE.md "Intent-Streifen auf /houses"): "People going your way" / "Groups forming now" – no Houses in it.
+  const intentStrip = useIntentStrip();
   // Not during the prerender (the shelves read the clock): only once the browser's clock is there.
   const browsing = !scoped && !filtered && !headless && today !== null;
-  const showPeople = browsing && peopleGoing.length > 0 && showsPersonalRows(phase);
+  const showPeople = browsing && intentStrip !== null && showsPersonalRows(phase);
   const joinWaitlist = useJoinWaitlist({ from: "landing" });
   const launchHero = showsExamples(phase) ? { label: launch.targetLabel, onJoin: joinWaitlist, hostHref: HOST_APPLY_HREF } : undefined;
   // The bands between the grid's rows (browsing only): Just opened, then Short trips – never the same House in two of them.
@@ -281,17 +284,19 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   const bands = useMemo((): Band[] => {
     if (!browsing) return [];
     const sorted = base.toSorted((a, b) => Number(!a.acceptingRequests) - Number(!b.acceptingRequests) || compareBy("soonest", a, b, shiftDaysOf));
-    const taken = new Set(showPeople ? peopleGoing.map((s) => s.id) : []);
+    const taken = new Set<string>();
     return EXPLORE_RHYTHM.shelves.flatMap((id): Band[] => {
       const shelf = shelfFor(id, sorted, taken);
       if (!shelf) return [];
       shelf.stays.forEach((s) => taken.add(s.id));
       return [{ key: id, kind: "collection", shelf }];
     });
-  }, [browsing, base, shiftDaysOf, showPeople, peopleGoing]);
+  }, [browsing, base, shiftDaysOf]);
   // What this search would be saved as ("Notify me").
   const draft = useMemo(() => ({ place: placeById(filters.place), month: filters.month, category: filters.vibes[0] ?? null }), [filters.place, filters.month, filters.vibes]);
   const searched = draft.place !== null || draft.month !== null;
+  // The search as an intent (CLAUDE.md "Suche = Intent auf /houses"): Houses only – not a scoped page (city, theme, collection), not Places.
+  const intentSearch = !scoped && !headless && !placesView && searched;
 
   const clearFilters = () => setFilters({ ...EMPTY_FILTERS, sort: filters.sort });
   // Explore searching: the count as the title, the active filters as chips (each removable), "Clear all".
@@ -350,7 +355,7 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   const chunk = EXPLORE_RHYTHM.rowsPerBlock * (cols || 4);
   const interleave = browsing && cards.length > chunk && !few;
   const isWide = (stay: Stay) => cols >= HIGHLIGHT_MIN_COLS && canPay(phase) && !stay.isExample && openSpots(stay) === 1;
-  const peopleIds = useMemo(() => new Set(showPeople ? peopleGoing.map((s) => s.id) : []), [showPeople, peopleGoing]);
+  const peopleIds = useMemo(() => new Set<string>(), []);
   const chunks: FeedItem[][] =
     browsing && !few && cols > 0
       ? feedLayout(cards, cols, interleave ? EXPLORE_RHYTHM.rowsPerBlock : Number.POSITIVE_INFINITY, isWide, {
@@ -413,7 +418,7 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
           {showPeople && browsing && (
             // Under the Spotlight's stage, below the first screen (CLAUDE.md "Startseite – Bühne nach oben, unten hell").
             <RowTile>
-              <PeopleGoingRow />
+              {intentStrip && <IntentStrip data={intentStrip} />}
             </RowTile>
           )}
           <FullBleedSection inner={headless ? undefined : "explore-width"} padding={cn(showSpotlight && !(showPeople && browsing) ? EXPLORE_SPACING.underHero : showPeople && browsing ? "pt-0" : EXPLORE_SPACING.scopedTop, interleave ? "pb-0" : EXPLORE_SPACING.feedEnd)}>
@@ -457,7 +462,25 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
                 when the cards change (CLAUDE.md "Filtern ohne Springen"). */}
             <div ref={resultsRef} data-explore-results className={cn(!headless && EXPLORE_SPACING.headContent, searchView && "min-h-[calc(100svh-var(--header-total)-160px)]")}>
               <div ref={setColumnProbe} aria-hidden className={cn(EXPLORE_GRID, "h-0")} />
-              {results.length === 0 ? (
+              {intentSearch ? (
+                // Houses with a place or a month (CLAUDE.md "Suche = Intent auf /houses"): Open Houses · Groups forming · People going your
+                // way, "Save this trip"; all empty: "No one yet – be the first." with the Open-your-own capsule under it.
+                <IntentResults
+                  place={draft.place}
+                  month={draft.month}
+                  vibes={filters.vibes}
+                  empty={<NothingFits draft={draft} />}
+                  houses={
+                    results.length === 0 ? null : (
+                      <>
+                        <FeedGrid items={chunks[0] ?? []} fresh={paging.fresh} />
+                        {few && <NearbyShelf draft={draft} stays={base} results={results} />}
+                        {gridEnd()}
+                      </>
+                    )
+                  }
+                />
+              ) : results.length === 0 ? (
                 // Nothing: open this House, or save the search – and what's closest.
                 // Before the launch and in the beta: "Be the first here" (the waitlist, host here) instead of "No House here yet".
                 // Houses itself (CLAUDE.md "Header-Kapseln nur auf Houses/Places"): "Nothing fits? Open your own House." + the capsule.
@@ -469,7 +492,7 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
                   {few && <NearbyShelf draft={draft} stays={base} results={results} />}
                 </>
               )}
-              {!interleave && gridEnd()}
+              {!interleave && !intentSearch && gridEnd()}
             </div>
           </FullBleedSection>
           {/* The rhythm: a band, then the next cards – as long as there are cards (and after "Show 24 more" too); the list's end last. */}

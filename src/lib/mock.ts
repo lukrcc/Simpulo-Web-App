@@ -141,7 +141,7 @@ export interface User extends Attribution {
   /** `paused`: Settings › Privacy & safety › Your data › Pause account – profile and Houses invisible to others, nothing deleted (pausedAt: when) */
   /** `nearby`: Your people see when you're in the same city (lib/nearby.ts) – consent, off by default */
   /** `messages`: who can start a direct chat (lib/messagePermission.ts) – none: "Everyone after a request" */
-  privacy?: { showOnHousePages?: boolean; showAge?: boolean; hidePhotoUntilAccepted?: boolean; hostPageInSearch?: boolean; paused?: boolean; pausedAt?: string; nearby?: boolean; messages?: "crew" | "people" | "afterRequest"; /** Others see your full lists of people on your profile (Lived with, Friends) – default off: only shared acquaintances and a number */ showPeople?: boolean; /** "Show me on profiles": your face may appear on others' profiles (Lived with, Friends) – unset = yes */ showOnProfiles?: boolean; /** Show me on profiles, split (CLAUDE.md "Sichtbarkeit aller Profil-Angaben"): to people who know them as Lived with (default off) and as Friends (default on) */ onProfilesLived?: boolean; onProfilesFriends?: boolean; /** "Show where I am": city · country (default) · hidden – only to crew, Lived with, friends */ showWhere?: "city" | "country" | "hidden"; /** Hosts: "Show socials publicly" (default off) */ socialsPublic?: boolean; /** "Open to new crews" (CLAUDE.md "Your people: vier Kreise"): be suggested to people through your people (default on) and to people with the same plans (default off) */ openToNewCrews?: { through?: boolean; plans?: boolean }; /** Edit profile › Your Houses: Houses hidden from your profile's cover row (CLAUDE.md "Profil: gestapelte House-Cover") – they don't count either */ hiddenHouses?: string[] };
+  privacy?: { /** "Show my plans to others" (CLAUDE.md "Intent im Profil + Sichtbarkeit") – unset = on */ showPlans?: boolean; showOnHousePages?: boolean; showAge?: boolean; hidePhotoUntilAccepted?: boolean; hostPageInSearch?: boolean; paused?: boolean; pausedAt?: string; nearby?: boolean; messages?: "crew" | "people" | "afterRequest"; /** Others see your full lists of people on your profile (Lived with, Friends) – default off: only shared acquaintances and a number */ showPeople?: boolean; /** "Show me on profiles": your face may appear on others' profiles (Lived with, Friends) – unset = yes */ showOnProfiles?: boolean; /** Show me on profiles, split (CLAUDE.md "Sichtbarkeit aller Profil-Angaben"): to people who know them as Lived with (default off) and as Friends (default on) */ onProfilesLived?: boolean; onProfilesFriends?: boolean; /** "Show where I am": city · country (default) · hidden – only to crew, Lived with, friends */ showWhere?: "city" | "country" | "hidden"; /** Hosts: "Show socials publicly" (default off) */ socialsPublic?: boolean; /** "Open to new crews" (CLAUDE.md "Your people: vier Kreise"): be suggested to people through your people (default on) and to people with the same plans (default off) */ openToNewCrews?: { through?: boolean; plans?: boolean }; /** Edit profile › Your Houses: Houses hidden from your profile's cover row (CLAUDE.md "Profil: gestapelte House-Cover") – they don't count either */ hiddenHouses?: string[] };
   /** Friends: connected by hand through an invite (CLAUDE.md "Profil als Netzwerk-Seite") – both ways, unlike Lived with (from shared Houses) */
   friendIds?: string[];
   deletedAt?: string;       // mock "Delete account"
@@ -258,6 +258,8 @@ export interface UserSettings {
   notifications: Record<NotificationGroup, { push: boolean; email: boolean; inApp: boolean }>;
   /** Quiet hours (Settings › Notifications): push waits until they end – config/notifications.ts */
   quietHours?: QuietHours;
+  /** Notices about your plans (CLAUDE.md "Benachrichtigungen bei Intent-Treffern"), each unset = on */
+  intentAlerts?: { groups?: boolean; houses?: boolean; weekly?: boolean };
   /** Email consents (config/email.ts): lifecycle on by default, news only after an opt-in; transactional always. Unset = the defaults. */
   emailConsent?: import("@/config/email").EmailConsent;
   /**
@@ -915,7 +917,10 @@ export type ChatCard =
   | { kind: 'checkin'; address?: string; time?: string; access?: string; bring?: string; gotIt: string[] }
   /** "Plan a House together" (CLAUDE.md "Direktnachrichten"): in a direct chat, optional place (name) and month; the other person answers
    *  "I'm in" (`answer: "in"` – the sender opens the House as host with them invited) or "Not now". */
-  | { kind: 'plan'; place?: string; month?: string; answer?: 'in' | 'notNow' };
+  | { kind: 'plan'; place?: string; month?: string; answer?: 'in' | 'notNow' }
+  /** A Simpulo notice about your plans (CLAUDE.md "Benachrichtigungen bei Intent-Treffern"): a group forming or a House matches your intent,
+   *  or your plan's month is over – words from en.ts (messages.thread.cards.notice), the link to act. */
+  | { kind: 'notice'; notice: 'group' | 'house' | 'expired'; where: string; month: string; href: string; count?: number; size?: number };
 
 /**
  * App-generated line in a House thread: a translation key plus its values. Membership and the House's milestones only
@@ -941,7 +946,10 @@ export interface MessageEvent {
 export interface Thread {
   id: string;
   /** 'owner': the owner of a listed place ↔ the crew that booked it (CLAUDE.md "Owner view – Messages") – apart from the crew's own chat */
-  type: 'house' | 'direct' | 'updates' | 'support' | 'owner';
+  type: 'house' | 'direct' | 'updates' | 'support' | 'owner' | 'crew';
+  /** A crew in the making (CLAUDE.md "I'm in → Crew in the making"): its group forming (lib/intents) and title ("Bali · March crew") */
+  groupId?: string;
+  title?: string;
   /** An owner chat: its request (PlaceRequest) and place */
   placeRequestId?: string;
   placeId?: string;

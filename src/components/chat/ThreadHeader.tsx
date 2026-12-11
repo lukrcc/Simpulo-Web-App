@@ -2,7 +2,7 @@
 
 import { messagesBase, useMessagesScope } from "@/lib/messagesScope";
 import { useBack } from "@/components/ui/BackButton";
-import { ArrowLeft, BellOff, ChevronRight, LifeBuoy } from "lucide-react";
+import { ArrowLeft, BellOff, ChevronRight, LifeBuoy, MapPin, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { openGetHelp } from "@/lib/support/feedback";
@@ -10,7 +10,7 @@ import { useResolvedTheme } from "@/lib/theme";
 import { CrewMenu } from "@/components/stay/CrewMenu";
 import { Avatar } from "@/components/ui/Avatar";
 import { Img } from "@/components/ui/Img";
-import { crewInOf, findUser, getCurrentUser, settingsOf, useStore } from "@/lib/store";
+import { crewInOf, findUser, getCurrentUser, isSimpuloThread, settingsOf, useStore } from "@/lib/store";
 import { useToast } from "@/components/ui/Toast";
 import type { Stay, Thread, User } from "@/lib/types";
 import type { MoreMenuItem } from "@/components/ui/MoreMenu";
@@ -49,6 +49,22 @@ function TitleCapsule({ thread, stay, other, onInfo, infoOpen }: { thread?: Thre
     const place = store.places.find((p) => p.id === thread.placeId);
     name = request?.houseTitle ?? t("unknown");
     picture = <span className="relative size-8 shrink-0 overflow-hidden rounded-full bg-line">{place?.photos[0] && <Img src={place.photos[0]} alt="" fill sizes="32px" className="object-cover" />}</span>;
+  } else if (thread && isSimpuloThread(thread)) {
+    // Your Simpulo chat: the mark in Simpulo's orange.
+    name = tSupport("simpulo");
+    picture = (
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--brand-action) text-on-signal">
+        <Sparkles aria-hidden className="size-4" />
+      </span>
+    );
+  } else if (thread?.type === "crew") {
+    // A crew in the making: its title, a pin in a circle (no House photo yet).
+    name = thread.title ?? t("unknown");
+    picture = (
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--chip-bg) text-ink">
+        <MapPin aria-hidden className="size-4" />
+      </span>
+    );
   } else if (thread?.type === "house" && stay) {
     const cover = housePhotos(stay, findUser(store, stay.hostId))[0];
     name = stay.title;

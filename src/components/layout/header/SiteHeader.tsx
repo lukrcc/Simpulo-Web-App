@@ -17,6 +17,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect } from "react";
 import { headerActionPlus, headerActionStyles } from "@/components/ui/ActionButton";
+import { GoSomewhereButton } from "./GoSomewhereButton";
 import { Logo, Wordmark } from "@/components/layout/Logo";
 import { useStore } from "@/lib/store";
 import { useHydrated } from "@/lib/useHydrated";
@@ -104,21 +105,8 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
       <span className="text-(--text)!">{tOwner("addPlace")}</span>
     </Link>
   ) : (
-    <Link
-      href={openEntry.href}
-      className={headerActionStyles}
-      // Logged out: the sign-in panel first, then on to Open a House (CLAUDE.md "Nicht eingeloggte Besucher").
-      onClick={(e) => {
-        if (store.currentUserId) return;
-        e.preventDefault();
-        requireAuth(() => router.push(openEntry.href), { reason: "open" });
-      }}
-    >
-      <span aria-hidden className={headerActionPlus}>
-        <Plus strokeWidth={2.5} />
-      </span>
-      <span className="text-(--text)!">{openEntry.label}</span>
-    </Link>
+    // "+ Go somewhere" (CLAUDE.md "Go somewhere"): a panel with two ways – find people to go with (/go) or Open a House.
+    <GoSomewhereButton />
   );
   // The product's header (CLAUDE.md "Header als schwebende Kapseln"): no bar – no ground, no line. Two capsules float 12px under the top,
   // fixed, the page scrolls visibly behind them (like the tab bar): the search capsule (the wordmark · a fine line · the fields and ⚙, the

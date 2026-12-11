@@ -53,7 +53,8 @@ export function isNavActive(href: NavItem["href"], pathname: string | null): boo
  */
 /** Focus flows with their own head: Open a House (FocusHeader), editing a House, Edit profile / onboarding, an open chat. */
 function hasOwnHead(pathname: string): boolean {
-  return pathname === "/create" || /^\/(owner\/)?messages\/[^/]+/.test(pathname) || /^\/manage\/[^/]+\/edit$/.test(pathname) || pathname === "/settings/profile";
+  // /waitlist: a page of its own, no header, no tab bar (CLAUDE.md "Warteliste-Seite").
+  return pathname === "/create" || pathname === "/waitlist" || /^\/(owner\/)?messages\/[^/]+/.test(pathname) || /^\/manage\/[^/]+\/edit$/.test(pathname) || pathname === "/settings/profile";
 }
 
 /** The mobile header: everywhere except where a flow brings its own head. */

@@ -1,3 +1,4 @@
+import { CrewBridge } from "@/components/intents/CrewBridge";
 import { STANDALONE_SCRIPT } from "@/lib/install";
 import { bottomBarStyle, pageTone } from "@/config/theme";
 import { THEME_COLOR, THEME_SCRIPT } from "@/lib/themeScript";
@@ -106,6 +107,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               <NotifyBridge />
               <EmailBridge />
               <CheckoutBridge />
+              <CrewBridge />
               <SearchMailBridge />
               <AppBadge />
               <StandaloneWelcome />

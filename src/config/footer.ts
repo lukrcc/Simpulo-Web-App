@@ -17,7 +17,7 @@ export type FooterVariant = "large" | "slim" | "legal" | "none";
 const NONE_EXACT = ["/create", "/welcome", "/preview", "/invite", "/me"];
 /** The footer only on public pages (CLAUDE.md "Footer nur auf öffentlichen Seiten"): your own areas have none – the profile (yours and
  *  others'), Your houses, a House's members' area (/h/…), Messages, Settings, Your people, Saved, decisions about you, Open a House. */
-const NONE_PREFIXES = ["/messages", "/admin", "/profile", "/u", "/manage", "/h", "/houses", "/settings", "/people", "/saved", "/notices", "/create", "/welcome", "/checkout", "/owner"];
+const NONE_PREFIXES = ["/messages", "/admin", "/profile", "/u", "/manage", "/h", "/houses", "/settings", "/people", "/saved", "/notices", "/create", "/welcome", "/checkout", "/owner", "/go", "/waitlist"];
 
 /**
  * The footer of a page (CLAUDE.md "Footer unter Explore + SEO"): the large footer at the end of Explore (signed in too) and of every public

@@ -2,11 +2,12 @@
 
 import { useFormatLocale } from "@/i18n/formatLocale";
 import { DIRECT_MESSAGE_POLICY } from "@/config/policies";
-import { Receipt, ArrowUp, ShieldCheck, ClipboardList, CreditCard, FileText, Home, HousePlus, Paperclip, Plus, Reply, Smile, Vote, X, type LucideIcon } from "lucide-react";
+import { Receipt, ArrowUp, ShieldCheck, ClipboardList, CreditCard, FileText, Home, HousePlus, Paperclip, Plus, Reply, Smile, Vote, X, type LucideIcon, Sparkles } from "lucide-react";
 import { ChatCardSheet, type ChatCardKind } from "./ChatCardSheet";
 
-const CARD_ICONS: Record<ChatCardKind, LucideIcon> = { place: Home, poll: Vote, payment: CreditCard, cost: Receipt, checkin: ClipboardList, deposit: ShieldCheck, plan: HousePlus };
+const CARD_ICONS: Record<ChatCardKind, LucideIcon> = { place: Home, poll: Vote, payment: CreditCard, cost: Receipt, checkin: ClipboardList, deposit: ShieldCheck, plan: HousePlus, notice: Sparkles };
 import { useTranslations } from "next-intl";
+import { contactsUnlocked, hasContacts } from "@/lib/contactFilter";
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { LinkPreview } from "@/components/ui/PlacePreview";
 import { IconButton } from "@/components/ui/IconButton";
@@ -65,6 +66,8 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
   const cardKinds: ChatCardKind[] = thread?.type === "house" ? ["place", "poll", "cost", ...(isHost ? (["checkin"] as const) : [])] : direct ? ["plan", "poll"] : [];
   const [cardForm, setCardForm] = useState<ChatCardKind | null>(null);
   const [text, setText] = useState("");
+  // Contact details while still locked (CLAUDE.md "Kontaktdaten in Messages erst nach Zahlung"): a small inline hint, no popup.
+  const contactHint = hasContacts(text) && !contactsUnlocked(store, thread, store.currentUserId);
   const [files, setFiles] = useState<PendingFile[]>([]);
   // The link whose preview the sender removed ("×") – it goes as text only.
   const [removedUrl, setRemovedUrl] = useState<string | null>(null);
@@ -178,6 +181,11 @@ export function Composer({ threadId, placeholder, replyTo, onCancelReply, onSend
 
   return (
     <div>
+      {contactHint && (
+        <p data-contact-hint role="status" className="mb-2 px-3 text-small text-muted">
+          {t("contactsHint")}
+        </p>
+      )}
       {replyTo && (
         <div className="mb-2 flex items-center gap-2 rounded-2xl bg-ink/5 py-1.5 pl-3 pr-1.5">
           <Reply className="size-4 shrink-0 text-muted" aria-hidden />

@@ -2,6 +2,7 @@
 
 import { Check, CheckCheck, Flag, Reply, SmilePlus } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { contactsUnlocked, maskContacts } from "@/lib/contactFilter";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { useMessageText } from "@/i18n/events";
@@ -69,7 +70,9 @@ export function MessageBubble(props: MessageBubbleProps) {
     return () => document.removeEventListener("pointerdown", onDown);
   }, [picking, onTogglePicker]);
 
-  const text = messageText(message);
+  // Contact details masked until this viewer paid in the House (CLAUDE.md "Kontaktdaten in Messages erst nach Zahlung").
+  const unlocked = contactsUnlocked(store, store.threads.find((th) => th.id === message.threadId), store.currentUserId);
+  const text = unlocked ? messageText(message) : maskContacts(messageText(message), t("contactsMask")).text;
   const images = message.attachments?.filter((a) => a.kind === "image") ?? [];
   const files = message.attachments?.filter((a) => a.kind === "file") ?? [];
   // The preview of the FIRST link only (CLAUDE.md "Link-Vorschauen in beide Richtungen"), unless the sender removed it before sending.
@@ -131,7 +134,7 @@ export function MessageBubble(props: MessageBubbleProps) {
           <span className={cn("block truncate text-small font-semibold", mine ? "text-ink" : "text-ink")}>
             {replyTo.author?.name.split(" ")[0] ?? t("unknown")}
           </span>
-          <span className={cn("line-clamp-1 text-small leading-[18px]", mine ? "text-ink/70" : "text-ink/80")}>{quoteText(replyTo.message, messageText(replyTo.message), t)}</span>
+          <span className={cn("line-clamp-1 text-small leading-[18px]", mine ? "text-ink/70" : "text-ink/80")}>{quoteText(replyTo.message, unlocked ? messageText(replyTo.message) : maskContacts(messageText(replyTo.message), t("contactsMask")).text, t)}</span>
         </>
       )}
     </button>
@@ -208,7 +211,6 @@ export function MessageBubble(props: MessageBubbleProps) {
           )}
           {/* Under the text, as wide as the bubble may be – the same card in your bubbles and the others'. */}
           {firstLink && <LinkPreview url={firstLink} className="w-full" />}
-          {message.contactsHidden && <p className="px-1 text-right text-small text-muted">{t("contactsHidden")}</p>}
           {images.length > 0 && (
             <ImageGrid
               images={images}

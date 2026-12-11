@@ -6,6 +6,11 @@ import { CompetitionView } from "@/components/admin/vision/Competition";
 import { FoundationView } from "./vision/Foundation";
 import { PrinciplesView } from "./vision/Principles";
 import { HeartView } from "./vision/HeartView";
+import { IntentEngineView } from "./vision/IntentEngineView";
+import { LaunchStrategyView } from "./vision/LaunchStrategyView";
+import { launchGoalOf, launchStrategy } from "@/config/admin/launchStrategy";
+import { launchStrategyNumbers } from "@/lib/mock-launchStrategy";
+import { intentEngine } from "@/config/admin/intentEngine";
 import { heart } from "@/config/admin/heart";
 import { foundation } from "@/config/admin/foundation";
 import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
@@ -122,6 +127,10 @@ export function AdminVision() {
         <PrinciplesView />
       ) : view === "herz" ? (
         <HeartView />
+      ) : view === "intent" ? (
+        <IntentEngineView />
+      ) : view === "launchplan" ? (
+        <LaunchStrategyView />
       ) : (
         // Every capsule but Überblick: its mini tiles on top, the chosen tile's detail under them (CLAUDE.md "Kapsel-Ansicht").
         <VisionOverview inputs={inputs} render={(tiles) => <AdminCapsuleView page="vision" capsule={view} tiles={tiles} fallback={view === "layers" ? (
@@ -298,6 +307,7 @@ function VisionOverview({ inputs, render }: { inputs: AdminInputs ; /** A capsul
   const ts = useTranslations("admin.topicCards.sub");
   // Pyramide (CLAUDE.md "Vision › Pyramide"): the foundation's share of all Houses big, the active levels under it.
   const pyramid = pyramidOf(inputs);
+  const lsNow = launchStrategyNumbers();
   const pool = numberPool(tiles, {
     pyramid: { label: PYRAMID_LABELS.card.foundationShare, value: share(pyramid[0].share) },
     pyramidActive: { label: PYRAMID_LABELS.card.activeLevels, value: PYRAMID_LABELS.card.activeValue.replace("{n}", String(pyramid.filter((l) => l.status === "active").length)) },
@@ -317,6 +327,16 @@ function VisionOverview({ inputs, render }: { inputs: AdminInputs ; /** A capsul
     // Herzstück: the guiding question small, then Geld · Ort · Offen from config/admin/heart.ts.
     herz: { label: "", value: "", caption: heart.leitfrage },
     ...Object.fromEntries(heart.karte.map((r) => [`h${r.label}`, { label: r.label, value: r.value }])),
+    // Intent-Engine: the guiding question small, then Schichten · Ab · Start from config/admin/intentEngine.ts.
+    intent: { label: "", value: "", caption: intentEngine.leitfrage },
+    iSchichten: { label: intentEngine.karte[0].label, value: intentEngine.karte[0].value },
+    iAb: { label: intentEngine.karte[1].label, value: intentEngine.karte[1].value },
+    iStart: { label: intentEngine.karte[2].label, value: intentEngine.karte[2].value },
+    // Launch-Strategie: the guiding question small, then Intents · Gruppen · Houses (mock) against their goals.
+    launchplan: { label: "", value: "", caption: launchStrategy.leitfrage },
+    lsIntents: { label: launchStrategy.ist.intents, value: `${num(lsNow.intents)} / ${num(launchGoalOf("intents"))}` },
+    lsGroups: { label: launchStrategy.ist.groups, value: `${num(lsNow.groups)} / ${num(launchGoalOf("groups"))}` },
+    lsHouses: { label: launchStrategy.ist.houses, value: `${num(lsNow.houses)} / ${num(launchGoalOf("houses"))}` },
     nextStage: nextPhase ? { label: ts("nextStage"), value: nextPhase.title } : null,
     candidates: { label: ts("candidates"), value: num(LOCATION.candidates.rows.length) },
     met: { label: ts("met"), value: num(ready.met) },

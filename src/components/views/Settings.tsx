@@ -411,6 +411,12 @@ function NotificationsArea({ me }: { me: User }) {
           control={<Switch label={t("emailPeople")} on={email.people !== false} onChange={(on) => { store.setEmailConsent({ people: on }); saved(); }} />}
         />
       </SettingsGroup>
+      {/* Your plans (CLAUDE.md "Benachrichtigungen bei Intent-Treffern"): a switch per kind, each on by default. */}
+      <SettingsGroup title={t("plansTitle")} footer={t("plansText")}>
+        {(["groups", "houses", "weekly"] as const).map((k) => (
+          <SettingsRow key={k} title={t(`plans.${k}`)} control={<Switch label={t(`plans.${k}`)} on={settings.intentAlerts?.[k] !== false} onChange={(on) => (store.setIntentAlerts({ [k]: on }), saved())} />} />
+        ))}
+      </SettingsGroup>
       <SettingsGroup title={t("quietTitle")} footer={t("quietText")}>
         <SettingsRow title={t("quiet")} control={<Switch on={quiet.on} label={t("quiet")} onChange={(on) => (store.setQuietHours({ ...quiet, on }), saved())} />} />
         {quiet.on && (
@@ -487,6 +493,8 @@ function PrivacyArea({ me }: { me: User }) {
     hostPageInSearch: hostPageInSearch(me),
     nearby: Boolean(me.privacy?.nearby),
     showPeople: Boolean(me.privacy?.showPeople),
+    // "Show my plans to others" (CLAUDE.md "Intent im Profil + Sichtbarkeit"): unset = on.
+    showPlans: me.privacy?.showPlans !== false,
   };
   // The host page switch only for people who host publicly (lib/privacy.ts).
   const hosts = hostsPublicly(store, me.id);
@@ -543,6 +551,8 @@ function PrivacyArea({ me }: { me: User }) {
         <SettingsRow title={t("showOnHousePages")} subtitle={t("showOnHousePagesText")} control={<Switch on={privacy.showOnHousePages} label={t("showOnHousePages")} onChange={(on) => setPrivacy({ showOnHousePages: on })} />} />
         <SettingsRow title={t("showAge")} subtitle={t("showAgeText")} control={<Switch on={privacy.showAge} label={t("showAge")} onChange={(on) => setPrivacy({ showAge: on })} />} />
         <SettingsRow title={t("hidePhoto")} subtitle={t("hidePhotoText")} control={<Switch on={privacy.hidePhotoUntilAccepted} label={t("hidePhoto")} onChange={(on) => setPrivacy({ hidePhotoUntilAccepted: on })} />} />
+        {/* Your next plan ("Next: Bali · March") and "People going your way" (CLAUDE.md "Intent im Profil + Sichtbarkeit"). */}
+        <SettingsRow title={t("showPlans")} subtitle={t("showPlansText")} control={<Switch on={privacy.showPlans} label={t("showPlans")} onChange={(on) => setPrivacy({ showPlans: on })} />} />
         {/* Your lists of people on your profile (CLAUDE.md "Profil als Netzwerk-Seite"): private by default. */}
         <SettingsRow title={t("showPeople")} subtitle={t("showPeopleText")} control={<Switch on={privacy.showPeople} label={t("showPeople")} onChange={(on) => setPrivacy({ showPeople: on })} />} />
         {hosts && <SettingsRow title={t("hostPage")} subtitle={t("hostPageText")} control={<Switch on={privacy.hostPageInSearch} label={t("hostPage")} onChange={(on) => setPrivacy({ hostPageInSearch: on })} />} />}

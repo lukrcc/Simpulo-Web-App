@@ -1,6 +1,8 @@
 "use client";
 
 
+import { useMonthName } from "@/components/explore/SearchFields";
+import { useIntentState } from "@/lib/intents/store";
 import { rentStatus } from "@/lib/payments/money";
 import { useHouseMoneyCtx } from "@/lib/payments/money/useHouseMoney";
 import { tierOf } from "@/lib/payments/money/client";
@@ -641,6 +643,9 @@ const dayOf = (date: string) => date.slice(0, 10);
 function useComingUp(todo: TodoEntry[], houses: Stay[], now: string, store: ReturnType<typeof useStore>): UpLine[] {
   const td = useTranslations("houses.home.dash.coming");
   const tC = useTranslations("houses.home.dash");
+  const tIntent = useTranslations("explore.intent");
+  const monthName = useMonthName();
+  const { groups } = useIntentState();
   const today = dayOf(now);
   const me = store.currentUserId;
   if (!me) return [];
@@ -652,7 +657,23 @@ function useComingUp(todo: TodoEntry[], houses: Stay[], now: string, store: Retu
     restOn: (stay, p) => p.checkout?.restOn ?? startCheckDate(stay),
   });
   const entry = new Map(todo.map((e) => [e.key, e]));
-  return items.map((item): UpLine => {
+  // Groups forming and crews in the making you're in (CLAUDE.md "I'm in → Crew in the making"): "Group forming · 3 of 5 · expires in 5 days"
+  // (until its expiry), "Crew · picking a place" (to its chat).
+  const groupLines = groups.flatMap((g): UpLine[] => {
+    if (!g.memberIds.includes(me)) return [];
+    const where = g.criteria.where.type === "open" ? tIntent("anywhere") : g.criteria.where.label;
+    const month = g.criteria.months[0] ? monthName(g.criteria.months[0]) : tIntent("anyMonth");
+    if (g.status === "forming") {
+      const days = Math.max(1, Math.ceil((Date.parse(g.expiresAt) - Date.parse(now)) / 86_400_000));
+      return [{ key: `group:${g.id}`, date: g.expiresAt, dueAt: g.expiresAt, type: "date", text: tC("coming.groupForming", { count: g.memberIds.length, size: g.targetSize, days }), house: tIntent("where", { where, month }), kind: "decide" }];
+    }
+    if (g.status === "crew") {
+      const thread = store.threads.find((th) => th.type === "crew" && th.groupId === g.id);
+      return [{ key: `crew:${g.id}`, date: today, type: "action", text: tC("coming.crewPicking"), house: tIntent("where", { where, month }), kind: "decide", href: thread ? `/messages/${thread.id}` : "/messages" }];
+    }
+    return [];
+  });
+  return [...items.map((item): UpLine => {
     const e = entry.get(item.key);
     const stay = item.houseId ? houses.find((h) => h.id === item.houseId) ?? store.stays.find((h) => h.id === item.houseId) : undefined;
     const base = { key: item.key, date: item.dueAt ? (dayOf(item.dueAt) < today ? today : item.dueAt) : undefined, dueAt: item.dueAt, type: item.type, push: item.push, houseId: item.houseId };
@@ -673,7 +694,7 @@ function useComingUp(todo: TodoEntry[], houses: Stay[], now: string, store: Retu
       href: e?.href,
       onClick: e?.onClick,
     };
-  });
+  }), ...groupLines];
 }
 
 

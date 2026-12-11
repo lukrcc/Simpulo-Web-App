@@ -292,7 +292,7 @@ export function MessageList({ thread, emptyText, onReply, footer }: MessageListP
               mine={message.senderId === me}
               first={row.first}
               last={row.last}
-              showName={thread.type === "house" && message.senderId !== me}
+              showName={(thread.type === "house" || thread.type === "crew") && message.senderId !== me}
               read={message.senderId === me && lastOtherAt !== null && message.createdAt <= lastOtherAt}
               showRead={message.id === lastOwnId}
               replyTo={

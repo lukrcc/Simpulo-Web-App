@@ -1,5 +1,7 @@
 "use client";
 
+import { CrewPlaceCard } from "@/components/chat/CrewPlaceCard";
+import { isSimpuloThread } from "@/lib/store";
 import { messageRequestOf, requestsSentToday, wouldBeRequest } from "@/lib/messageRequest";
 import { DIRECT_MESSAGE_POLICY } from "@/config/policies";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
@@ -109,7 +111,7 @@ function ChatGate({ threadId, embedded, inline = false }: { threadId: string; em
 
   // Crew threads open up only after acceptance (participants), direct threads only to the two people in them.
   // A direct chat between two people needs no House (CLAUDE.md "Direktnachrichten": Lived with, Friends, a message request).
-  if (!thread || (!stay && thread.type !== "direct" && thread.type !== "owner") || !store.currentUserId || !thread.participantIds.includes(store.currentUserId)) {
+  if (!thread || (!stay && thread.type !== "direct" && thread.type !== "owner" && thread.type !== "crew" && !isSimpuloThread(thread)) || !store.currentUserId || !thread.participantIds.includes(store.currentUserId)) {
     const empty = (
       <EmptyState
         icon={SearchX}
@@ -386,14 +388,17 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
             }
           />
           {thread.type === "house" && stay && <div className="pointer-events-auto w-full">{<CrewVotes stay={stay} pinned />}</div>}
+          {/* A crew in the making: "Next step: pick a place" (CLAUDE.md "I'm in → Crew in the making"). */}
+          {thread.type === "crew" && thread.groupId && <div className="pointer-events-auto w-full"><CrewPlaceCard groupId={thread.groupId} /></div>}
           {requestBar}
         </>
       }
-      composer={lockedLine !== null ? (lockedLine ? <p data-request-locked className={cn("mx-auto w-fit rounded-full px-5 py-3 text-center text-body text-muted", !embedded && "glass-float")}>{lockedLine}</p> : undefined) : <Composer threadId={thread.id} placeholder={thread.type === "house" || thread.type === "owner" ? t("composerCrew") : t("composerDirect", { name: otherName ?? "" })} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} capsule={embedded} />}
+      // Your Simpulo chat is read-only (notices only).
+      composer={isSimpuloThread(thread) ? undefined : lockedLine !== null ? (lockedLine ? <p data-request-locked className={cn("mx-auto w-fit rounded-full px-5 py-3 text-center text-body text-muted", !embedded && "glass-float")}>{lockedLine}</p> : undefined) : <Composer threadId={thread.id} placeholder={thread.type === "house" || thread.type === "owner" || thread.type === "crew" ? t("composerCrew") : t("composerDirect", { name: otherName ?? "" })} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} capsule={embedded} />}
     >
       <MessageList
         thread={thread}
-        emptyText={thread.type === "house" || thread.type === "owner" ? t("sayHiCrew") : otherName ? t("sayHiDirect", { name: otherName }) : t("sayHiDirectUnknown")}
+        emptyText={thread.type === "house" || thread.type === "owner" || thread.type === "crew" ? t("sayHiCrew") : otherName ? t("sayHiDirect", { name: otherName }) : t("sayHiDirectUnknown")}
         onReply={setReplyTo}
         footer={
           ended && stay ? (

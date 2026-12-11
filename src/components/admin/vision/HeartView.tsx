@@ -1,7 +1,7 @@
 // Admin › Vision › Herzstück (?topic=herz, CLAUDE.md "Vision › Herzstück: Geldfluss & Ort"): display only. The flow as a small graphic (five
-// steps with arrows, the lock until the receipt), then place, price, risks and protection, later and open – calm, only spacing and fine
+// steps with arrows, without the receipt a lock + warning), fees, who picks the villa, roles, then place, price, risks and protection, later and open – calm, only spacing and fine
 // lines, the page colour only on the flow's steps. Words from config/admin/heart.ts.
-import { ArrowRight, Lock, LockOpen } from "lucide-react";
+import { ArrowDown, ArrowRight, TriangleAlert } from "lucide-react";
 import { heart } from "@/config/admin/heart";
 
 const H = "mb-3 text-small font-semibold uppercase tracking-wide text-(--adm-label)";
@@ -11,9 +11,12 @@ export function HeartView() {
     <div data-heart className="flex max-w-[1100px] flex-col gap-(--adm-section)">
       <p className="text-adm-motto text-ink">{heart.leitfrage}</p>
 
-      {/* a) Ablauf: five steps, the payout locked until the receipt. */}
+      {/* a) Ablauf (DECISIONS.md, vorläufig): pool full → payout → receipt within 72 h, otherwise a lock + a warning. */}
       <section aria-label="Ablauf">
-        <h3 className={H}>Ablauf</h3>
+        <div className="mb-3 flex items-center gap-3">
+          <h3 className={H.replace("mb-3 ", "")}>Ablauf</h3>
+          <span className="rounded-full bg-ink/8 px-2.5 py-0.5 text-small font-semibold text-muted">{heart.ablaufStatus}</span>
+        </div>
         <ol className="flex flex-col gap-2 split:flex-row split:items-stretch">
           {heart.ablauf.map((s, i) => (
             <li key={s.label} className="flex items-center gap-2 split:flex-1">
@@ -21,8 +24,6 @@ export function HeartView() {
                 <span className="flex items-center gap-1.5 text-body font-semibold text-ink">
                   <span className="text-small tabular-nums text-(--adm-page-color)">{i + 1}</span>
                   {s.label}
-                  {i === 1 && <Lock aria-label="gesperrt" className="size-3.5 text-muted" />}
-                  {i === heart.ablauf.length - 1 && <LockOpen aria-label="frei" className="size-3.5 text-muted" />}
                 </span>
                 <span className="text-small text-muted">{s.detail}</span>
               </div>
@@ -30,7 +31,67 @@ export function HeartView() {
             </li>
           ))}
         </ol>
+        {/* Without the receipt: lock + warning, under the last step. */}
+        <div className="mt-2 flex flex-col items-end gap-1">
+          <ArrowDown aria-hidden className="mr-8 size-4 text-muted" />
+          <div className="flex items-start gap-2 rounded-xl border border-ink/10 px-3 py-2.5 split:w-[calc((100%-3*1.5rem)/4)]">
+            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-muted" />
+            <div className="flex flex-col gap-0.5">
+              <span className="text-body font-semibold text-ink">{heart.ohneNachweis.titel}</span>
+              {heart.ohneNachweis.folgen.map((f) => (
+                <span key={f} className="text-small text-muted">→ {f}</span>
+              ))}
+            </div>
+          </div>
+        </div>
       </section>
+
+      {/* Gebühren: everyone 10 %, the host too; Hosted House +10 % on the host's earnings. */}
+      <section aria-label="Gebühren">
+        <h3 className={H}>Gebühren</h3>
+        <ul className="grid gap-2 split:grid-cols-3">
+          {heart.gebuehren.map((g) => (
+            <li key={g.wer} className="flex flex-col gap-1 rounded-xl border border-ink/10 px-3 py-2.5">
+              <span className="text-body font-semibold text-ink">{g.wer}</span>
+              <span className="text-small text-muted">{g.was}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="grid gap-(--adm-section) split:grid-cols-2">
+        {/* Wer wählt die Villa: host OR crew (shortlist → 48 h vote → most votes). */}
+        <section aria-label="Wer wählt die Villa">
+          <h3 className={H}>Wer wählt die Villa</h3>
+          <div className="flex flex-col gap-2">
+            <div className="rounded-xl border border-(--adm-page-color)/40 bg-(--adm-page-color)/8 px-3 py-2.5 text-body font-semibold text-ink">{heart.villa.host}</div>
+            <p className="text-small font-semibold uppercase tracking-wide text-muted">oder</p>
+            <ol className="flex flex-wrap items-center gap-2">
+              {heart.villa.crew.map((c, i) => (
+                <li key={c} className="flex items-center gap-2">
+                  <span className="rounded-xl border border-(--adm-page-color)/40 bg-(--adm-page-color)/8 px-3 py-2.5 text-body text-ink">{c}</span>
+                  {i < heart.villa.crew.length - 1 && <ArrowRight aria-hidden className="size-4 text-muted" />}
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+        {/* Rollen im House: v1 without money, later optionally paid from the pool. */}
+        <section aria-label="Rollen im House">
+          <h3 className={H}>Rollen im House</h3>
+          <ol className="flex flex-wrap items-center gap-2">
+            {heart.rollen.map((r, i) => (
+              <li key={r.stufe} className="flex items-center gap-2">
+                <span className="flex flex-col gap-0.5 rounded-xl border border-ink/10 px-3 py-2.5">
+                  <span className="text-body font-semibold text-ink">{r.stufe}</span>
+                  <span className="text-small text-muted">{r.text}</span>
+                </span>
+                {i < heart.rollen.length - 1 && <ArrowRight aria-hidden className="size-4 text-muted" />}
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
 
       <div className="grid gap-(--adm-section) split:grid-cols-2">
         {/* b) Ort */}
@@ -98,7 +159,7 @@ export function HeartView() {
 }
 
 /** Königsweg (CLAUDE.md "Vision › Herzstück"): the virtual card per House – before and after as two rows of steps, the advantages, the costs,
- *  the open questions and when to start. Status capsule "Später". Display only. */
+ *  the open questions and when to start. Status capsule "Ziel". Display only. */
 function Koenigsweg() {
   const k = heart.koenigsweg;
   const flow = (steps: readonly string[], tone: "before" | "after") => (

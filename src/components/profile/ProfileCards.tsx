@@ -20,6 +20,7 @@ import { usePlanTogether } from "@/components/people/InviteToHousePanel";
 import { inviteHref } from "@/components/create/model";
 import { findUser, getCrew, useStore } from "@/lib/store";
 import type { User } from "@/lib/types";
+import { NextPlan } from "./NextPlan";
 import { cn, firstName } from "@/lib/utils";
 
 export const CARD = "relative rounded-(--card-radius) bg-surface p-6";
@@ -109,6 +110,8 @@ export function ProfileMainCard({ user, isMe, viewerId, photo, nowIn, ctx, bare 
         )}
       </p>
       {nowIn && <p className="-mt-2 text-body text-muted">{t("nowIn", { place: nowIn })}</p>}
+      {/* "Next: Bali · March" – the next intent (CLAUDE.md "Intent im Profil + Sichtbarkeit"). */}
+      <NextPlan user={user} isMe={isMe} className="-mt-2" />
       {socials.length > 0 && <SocialLinks user={user} variant="full" max={3} large tone={centered ? "light" : "image"} className={centered ? "justify-center" : undefined} />}
       {/* Someone else's: Message · Plan a House together · "···" under the details (never squeezing the name). */}
       {actions && <div className={centered ? "flex justify-center" : undefined}>{actions}</div>}
@@ -173,6 +176,7 @@ export function ProfileMainCard({ user, isMe, viewerId, photo, nowIn, ctx, bare 
           {isVerified(user) && <BadgeCheck aria-label={t("verified")} className="size-6 shrink-0 text-accent" />}
           {nameExtra}
         </p>
+        <NextPlan user={user} isMe={isMe} className="-mt-1" />
         {user.bio && see("bio") ? (
           <p className="max-w-[680px] text-body text-ink">
             <span data-bio className="line-clamp-3 whitespace-pre-line">{user.bio}</span>

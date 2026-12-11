@@ -50,7 +50,6 @@ import type { HostTier, PlatformPhase } from "./types";
 import { roomsOf as roomsOfRound, holds as holdsRoom } from "./houses/rules";
 import { crewAtEnd, nextHostAsk } from "./houses/rounds";
 import { defaultUserId, getClaimableHouses, getData, getSavedSearches, growthEventsFor, paidUsersOf, previewForUrl, readPlatformPhase, withAttribution, withChatHistory, withPlaces, type AppData } from "./data";
-import { contactsAllowed, maskContacts } from "./contactFilter";
 import { withLaunchVisibility } from "./launch";
 import { crewThreadId } from "./links";
 import type { AppNotification, NotifyEventKey } from "./data/notifications";
@@ -251,6 +250,9 @@ type StoreAction =
   | { type: "declineRequest"; requestId: string }
   | { type: "sendMessage"; threadId: string; message: Omit<Message, "senderId" | "threadId"> }
   | { type: "createThread"; thread: Thread }
+  | { type: "setIntentAlerts"; patch: { groups?: boolean; houses?: boolean; weekly?: boolean } }
+  /** A Simpulo notice about your plans into your own "Simpulo" chat (CLAUDE.md "Benachrichtigungen bei Intent-Treffern") – once per id */
+  | { type: "simpuloNotice"; id: string; card: ChatCard; at: string }
   | { type: "markThreadRead"; threadId: string; at: string }
   | { type: "setChatTheme"; threadId: string | null; theme: ChatThemeId | null }
   | { type: "markHintSeen"; hint: string }
@@ -496,6 +498,12 @@ interface StoreActions {
    * blocked either way).
    */
   openPersonThread: (userId: string) => string;
+  /** A crew in the making (CLAUDE.md "I'm in → Crew in the making"): its group chat, once – by groupId. Returns its id. */
+  openCrewThread: (groupId: string, title: string, memberIds: readonly string[]) => string;
+  /** A Simpulo notice about your plans (once per id) – into your "Simpulo" chat. */
+  addSimpuloNotice: (id: string, card: ChatCard) => void;
+  /** Settings › Notifications › Your plans: group forming, matching Houses, weekly update */
+  setIntentAlerts: (patch: { groups?: boolean; houses?: boolean; weekly?: boolean }) => void;
   markThreadRead: (threadId: string, at?: string) => void;
   /** The chat background (config/chat-themes.ts): `threadId` null – for all chats; a chat's own; `theme` null – that chat follows the one for all */
   setChatTheme: (threadId: string | null, theme: ChatThemeId | null) => void;
@@ -2367,6 +2375,18 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
     case "createThread":
       return { ...state, threads: [...state.threads, action.thread] };
 
+    case "simpuloNotice": {
+      if (!me) return state;
+      const id = `${SIMPULO_THREAD_ID}-${me}`;
+      const existing = state.threads.find((t) => t.id === id);
+      if (existing?.messages.some((m) => m.id === action.id)) return state;
+      const message: Message = { id: action.id, threadId: id, senderId: "system", text: "", card: action.card, createdAt: action.at };
+      const threads = existing
+        ? updateThread(state.threads, id, (t) => ({ ...t, messages: [...t.messages, message] }))
+        : [...state.threads, { id, type: "support" as const, participantIds: [me], messages: [message] }];
+      return { ...state, threads };
+    }
+
     case "setWhoLived": {
       // Only the House's host; the step is done once.
       const stay = state.stays.find((s) => s.id === action.houseId);
@@ -3076,6 +3096,11 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
     case "setEmailConsent": {
       if (!me) return state;
       return { ...state, users: state.users.map((u) => (u.id === me ? { ...u, settings: { ...settingsOf(u), emailConsent: { ...DEFAULT_EMAIL_CONSENT, ...settingsOf(u).emailConsent, ...action.patch } } } : u)) };
+    }
+
+    case "setIntentAlerts": {
+      if (!me) return state;
+      return { ...state, users: state.users.map((u) => (u.id === me ? { ...u, settings: { ...settingsOf(u), intentAlerts: { ...settingsOf(u).intentAlerts, ...action.patch } } } : u)) };
     }
 
     case "setQuietHours": {
@@ -3810,10 +3835,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (threadId: string, text: string, extra: { attachments?: Attachment[]; replyToId?: string; noPreview?: boolean } = {}) => {
       const written = text.trim();
       if (!written && !extra.attachments?.length) return;
-      const sentIn = threads.find((t) => t.id === threadId);
-      const filter = sentIn && !contactsAllowed(sentIn, stays.find((st) => st.id === sentIn.houseId)) ? maskContacts(written) : { text: written, masked: false };
-      const trimmed = filter.text;
-      const message: Omit<Message, "senderId" | "threadId"> = { id: makeId("m"), text: trimmed, ...(filter.masked && { contactsHidden: true }), createdAt: new Date().toISOString(), ...extra };
+      // Contact details stay in the text: each viewer sees them masked until they paid in this House (lib/contactFilter contactsUnlocked).
+      const message: Omit<Message, "senderId" | "threadId"> = { id: makeId("m"), text: written, createdAt: new Date().toISOString(), ...extra };
       dispatch({ type: "sendMessage", threadId, message: { ...message, type: messageType({ ...message, threadId, senderId: "" }) } });
 
       // Dev only: someone else in the crew "types" and answers, so the chat feels alive while testing.
@@ -3882,6 +3905,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     [threads, stays, state, currentUserId],
   );
+
+  const openCrewThread = useCallback(
+    (groupId: string, title: string, memberIds: readonly string[]): string => {
+      const existing = threads.find((t) => t.type === "crew" && t.groupId === groupId);
+      if (existing) return existing.id;
+      const thread: Thread = { id: `crew-${groupId}`, type: "crew", groupId, title, participantIds: [...memberIds], messages: [] };
+      dispatch({ type: "createThread", thread });
+      return thread.id;
+    },
+    [threads],
+  );
+
+  const setIntentAlerts = useCallback((patch: { groups?: boolean; houses?: boolean; weekly?: boolean }) => dispatch({ type: "setIntentAlerts", patch }), []);
+  const addSimpuloNotice = useCallback((id: string, card: ChatCard) => dispatch({ type: "simpuloNotice", id, card, at: new Date().toISOString() }), []);
 
   const openPersonThread = useCallback(
     (userId: string): string => {
@@ -4197,6 +4234,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       sendMessage,
       openDirectThread,
       openPersonThread,
+      openCrewThread,
+      addSimpuloNotice,
+      setIntentAlerts,
       markThreadRead,
       setChatTheme,
       markHintSeen,
@@ -4297,7 +4337,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       decideAppeal,
       decideReport,
     }),
-    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
+    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
@@ -4439,6 +4479,19 @@ export function getCrewThread(store: Pick<StoreState, "threads">, stayId: string
 
 /** Unread = the newest message is from someone else (or the system) and newer than the last read mark. */
 /** Unread = the chat's lastMessageAt is after my lastReadAt (and the newest message isn't my own). */
+/** Your own "Simpulo" chat (notices about your plans): `${SIMPULO_THREAD_ID}-{userId}`, type "support". */
+export const SIMPULO_THREAD_ID = "simpulo";
+export const isSimpuloThread = (thread: Pick<Thread, "id" | "type">) => thread.type === "support" && thread.id.startsWith(`${SIMPULO_THREAD_ID}-`);
+
+/** Unread Simpulo notices – the badge on Houses and Manage. */
+export function simpuloUnreadCount(store: Pick<StoreState, "lastReadAt" | "currentUserId" | "threads">): number {
+  const me = store.currentUserId;
+  const thread = me ? store.threads.find((t) => t.id === `${SIMPULO_THREAD_ID}-${me}`) : undefined;
+  if (!thread || !me) return 0;
+  const mark = [thread.lastReadAt?.[me], store.lastReadAt[thread.id]].filter((m): m is string => Boolean(m)).sort().at(-1) ?? "";
+  return thread.messages.filter((m) => m.createdAt > mark).length;
+}
+
 export function isThreadUnread(store: Pick<StoreState, "lastReadAt" | "currentUserId">, thread: Thread): boolean {
   const last = thread.messages.at(-1);
   const me = store.currentUserId;

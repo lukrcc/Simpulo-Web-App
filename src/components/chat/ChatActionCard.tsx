@@ -2,7 +2,7 @@
 
 import { PlacePreview } from "@/components/ui/PlacePreview";
 import { lifestyleOf } from "@/lib/houseModel";
-import { Check, ClipboardList, CreditCard, Home, HousePlus, Receipt, ShieldCheck, Vote, type LucideIcon } from "lucide-react";
+import { Check, ClipboardList, CreditCard, Home, HousePlus, Receipt, ShieldCheck, Sparkles, Vote, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { inviteHref } from "@/components/create/model";
 import { withEntry } from "@/config/open-house-entries";
@@ -33,6 +33,7 @@ export const KIND: Record<ChatCard["kind"], { icon: LucideIcon; tone: CardTone }
   checkin: { icon: ClipboardList, tone: "teal" },
   deposit: { icon: ShieldCheck, tone: "green" },
   plan: { icon: HousePlus, tone: "orange" },
+  notice: { icon: Sparkles, tone: "orange" },
 };
 
 /** A few faces in a row – who agreed, voted, paid. */
@@ -84,6 +85,7 @@ export function ChatActionCard({ thread, message, mine, nested = false }: { thre
         {card.kind === "checkin" && <CheckinBody thread={thread} message={message} card={card} />}
         {card.kind === "deposit" && <DepositBody card={card} />}
         {card.kind === "plan" && <PlanBody thread={thread} message={message} card={card} />}
+        {card.kind === "notice" && <NoticeBody card={card} />}
         </div>
       </section>
       {counters.map((m) => (
@@ -465,6 +467,21 @@ function PlanBody({ thread, message, card }: { thread: Thread; message: Message;
       ) : (
         <p className="text-small text-ink">{t("plan.waiting", { name: other ? firstName(other) : "" })}</p>
       )}
+    </div>
+  );
+}
+
+/** A Simpulo notice about your plans (CLAUDE.md "Benachrichtigungen bei Intent-Treffern"): one line, one button – "See group", "See House"
+ *  or "Update plan". Only month + place. */
+function NoticeBody({ card }: { card: Extract<ChatCard, { kind: "notice" }> }) {
+  const t = useTranslations("messages.thread.cards.notice");
+  const action = card.notice === "group" ? "seeGroup" : card.notice === "house" ? "seeHouse" : "updatePlan";
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-body text-ink">{t(card.notice, { where: card.where, month: card.month, count: card.count ?? 0, size: card.size ?? 0 })}</p>
+      <Link href={card.href} className="w-fit rounded-full bg-(--action-bg) px-4 py-2 text-body font-semibold text-(--action-text) transition-opacity hover:opacity-90">
+        {t(action)}
+      </Link>
     </div>
   );
 }
