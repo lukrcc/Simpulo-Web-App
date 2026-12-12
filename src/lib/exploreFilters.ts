@@ -102,6 +102,8 @@ export interface ExploreFilters {
   durations: DurationKey[];
   /** Work setup (?work=) */
   work: WorkKey[];
+  /** Starting soon (?soon=YYYY-MM-DD_YYYY-MM-DD) – the search panel's "Starting soon": Houses that start in these days (CLAUDE.md "Such-Panel") */
+  soon: { from: string; to: string } | null;
   /** Crew – free spots or just opened (?free=) */
   free: FreeKey[];
   /** Only Houses with someone from Your people inside (?friends=1) – who's inside comes from the caller (matchesFilters' `friendHouses`) */
@@ -111,7 +113,7 @@ export interface ExploreFilters {
   sort: SortKey;
 }
 
-export const EMPTY_FILTERS: ExploreFilters = { vibes: [], place: null, month: null, languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, lifestyles: [], hostOffers: false, depth: null, sub: null, text: null, host: null, houseTypes: [], regions: [], when: null, durations: [], work: [], free: [], friendsInside: false, savedOnly: false, sort: "forYou" };
+export const EMPTY_FILTERS: ExploreFilters = { vibes: [], place: null, month: null, languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, lifestyles: [], hostOffers: false, depth: null, sub: null, text: null, host: null, houseTypes: [], regions: [], when: null, durations: [], work: [], soon: null, free: [], friendsInside: false, savedOnly: false, sort: "forYou" };
 
 /** "Bali, Indonesia" → "Indonesia" */
 export const countryOf = (stay: Pick<Stay, "region">) => stay.region.split(",").at(-1)?.trim() ?? stay.region;
@@ -153,6 +155,10 @@ export function parseFilters(params: URLSearchParams, knownVibes: readonly strin
     durations: DURATION_KEYS.filter((key) => list(params.get("dur")).includes(key)),
     work: WORK_KEYS.filter((key) => list(params.get("work")).includes(key)),
     free: FREE_KEYS.filter((key) => list(params.get("free")).includes(key)),
+    soon: (() => {
+      const [from, to] = (params.get("soon") ?? "").split("_");
+      return from && to && /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) && to >= from ? { from, to } : null;
+    })(),
     friendsInside: params.get("friends") === "1",
     savedOnly: params.get("saved") === "1",
     sort: SORT_KEYS.find((key) => key === params.get("sort")) ?? "forYou",
@@ -178,6 +184,7 @@ export function withFilters(params: URLSearchParams, filters: ExploreFilters): s
   set("verified", filters.verifiedOnly ? ["1"] : []);
   set("life", filters.lifestyles);
   set("offers", filters.hostOffers ? ["1"] : []);
+  set("soon", filters.soon ? [`${filters.soon.from}_${filters.soon.to}`] : []);
   set("depth", filters.depth ? [filters.depth] : []);
   // A sub theme only beside its own top theme (another theme picked elsewhere drops it).
   const subParent = SUB_THEMES.find((x) => x.id === filters.sub)?.parent;
@@ -215,6 +222,7 @@ export function activeCount(filters: ExploreFilters): number {
     (filters.verifiedOnly ? 1 : 0) +
     filters.lifestyles.length +
     (filters.hostOffers ? 1 : 0) +
+    (filters.soon ? 1 : 0) +
     (filters.depth ? 1 : 0) +
     (filters.sub ? 1 : 0) +
     (filters.text ? 1 : 0) +
@@ -232,7 +240,7 @@ export function activeCount(filters: ExploreFilters): number {
 
 /** The filter panel's filters that are on – one each, however many values (not the category chips, not sort). */
 export function panelFilterCount(filters: ExploreFilters): number {
-  return [filters.place !== null, filters.month !== null, filters.lengths.length > 0, filters.budget !== null, filters.spots !== null, filters.languages.length > 0, filters.crewSizes.length > 0, filters.who !== null, filters.age !== null, filters.accommodation !== null, filters.hostExperience !== null, filters.verifiedOnly, filters.lifestyles.length > 0, filters.hostOffers, filters.depth !== null, filters.houseTypes.length > 0, filters.regions.length > 0, filters.when !== null, filters.durations.length > 0, filters.work.length > 0, filters.free.length > 0].filter(Boolean).length;
+  return [filters.place !== null, filters.month !== null, filters.lengths.length > 0, filters.budget !== null, filters.spots !== null, filters.languages.length > 0, filters.crewSizes.length > 0, filters.who !== null, filters.age !== null, filters.accommodation !== null, filters.hostExperience !== null, filters.verifiedOnly, filters.lifestyles.length > 0, filters.hostOffers, filters.soon !== null, filters.depth !== null, filters.houseTypes.length > 0, filters.regions.length > 0, filters.when !== null, filters.durations.length > 0, filters.work.length > 0, filters.free.length > 0].filter(Boolean).length;
 }
 
 const DAY_MS = 86_400_000;
@@ -333,6 +341,7 @@ export function matchesFilters(stay: Stay, filters: ExploreFilters, except?: Fil
   if (except !== "hostExperience" && filters.hostExperience && Boolean(stay.hostFeePerPerson) !== (filters.hostExperience === "included")) return false;
   if (except !== "verifiedOnly" && filters.verifiedOnly && verifiedHosts && !verifiedHosts.has(stay.hostId)) return false;
   if (except !== "hostOffers" && filters.hostOffers && houseTypeOf(stay) !== "hosted") return false;
+  if (except !== "soon" && filters.soon && !(stay.startDate && stay.startDate >= filters.soon.from && stay.startDate <= filters.soon.to)) return false;
   if (except !== "depth" && filters.depth && (stay.depth ?? DEFAULT_DEPTH) !== filters.depth) return false;
   if (except !== "host" && filters.host && stay.hostId !== filters.host) return false;
   if (except !== "friendsInside" && filters.friendsInside && friendHouses && !friendHouses.has(stay.id)) return false;

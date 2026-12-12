@@ -274,6 +274,7 @@ const en = {
   "nav": {
     "items": {
       "explore": "Houses",
+      "exploreWide": "Explore",
       "places": "Places",
       "howItWorks": "How it works",
       "houses": "Houses",
@@ -614,7 +615,9 @@ const en = {
       "logoVariant": "Logo",
       "logoVariants": { "a": "A", "b": "B" },
       "searchLabel": "Search label",
-      "searchLabels": { "none": "none", "sans": "sans", "script": "script" }
+      "searchLabels": { "none": "none", "sans": "sans", "script": "script" },
+      "barMaterial": "Bar material",
+      "barMaterials": { "solid": "Solid", "glass": "Glass" }
     },
     "welcome": {
       "title": "Welcome back.",
@@ -1590,6 +1593,7 @@ const en = {
       "findPeopleShort": "Find people",
       "openHouse": "Open a House",
       "openHouseShort": "Open House",
+      "places": "Places",
       "openHere": "Open a House here"
     },
     "intent": {
@@ -1684,6 +1688,22 @@ const en = {
         "searchLabel": "Search a city, theme or host",
         "searchPlaceholder": "Search a city, theme or host…",
         "searchNone": "Nothing found – try another word",
+        "searchPlaceholderAll": "Where to, who with, what vibe?",
+        "placesPlaceholder": "Where do you want to stay?",
+        "placesNone": "No Places in {term} yet.",
+        "recent": "Recent",
+        "recentFilters": "{count, plural, one {# filter} other {# filters}}",
+        "popularNow": "Popular now",
+        "startingSoon": "Starting soon",
+        "startingSoonCount": "{count, plural, one {# House} other {# Houses}} in the next {days} days",
+        "groupPlaces": "Cities",
+        "groupSimpuloPlaces": "Places",
+        "groupThemes": "Themes",
+        "groupHosts": "Hosts",
+        "groupHouses": "Houses",
+        "noneIn": "No Houses in {term} yet.",
+        "openIn": "Open a House in {place}",
+        "findPeopleFor": "Find my people for {place}",
         "kindCity": "City",
         "kindTheme": "Theme",
         "kindHost": "Host",
@@ -6073,6 +6093,7 @@ const en = {
       "done": "Done",
       "saved": "Saved ✓",
       "settingsWord": "Settings",
+      "listPlace": "List your place",
       "peopleOnly": "{count, plural, one {# person} other {# people}}",
       "friendsOnly": "{count, plural, one {# friend} other {# friends}}",
       "livedAndFriends": "{lived} lived with · {friends, plural, one {# friend} other {# friends}}",
@@ -8171,7 +8192,7 @@ const en = {
     "statusYesText": "Your application is accepted. You can open your House now.",
       "statusNo": "Not this time",
       "statusNoText": "Thank you for applying. We can't take every host yet – we'll write when that changes.",
-      "openHouse": "Open a House",
+      "openHouse": "Open a House here",
       "applied": "Applied {date}",
       "accountGroup": "Hosting",
       "accountRow": "Host application"

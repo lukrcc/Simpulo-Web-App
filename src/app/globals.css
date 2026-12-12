@@ -686,11 +686,23 @@ html.sim-standalone {
    stale or missing rule can't stack its parts (CLAUDE.md "Obere Leiste – eine Zeile"). */
 :root:not(:has([data-search-page]:not([style*="display: none"], [style*="display: none"] *))) [data-floating-header] [data-search-group] {
   display: none;
+  opacity: 0;
 }
 /* A page Next keeps mounted after leaving it is hidden (display: none on its top nodes) – its mark no longer counts (CLAUDE.md "Ortsseite"):
    coming from /places to a place's page left an empty search capsule. */
-:root:has([data-search-page="places"]:not([style*="display: none"], [style*="display: none"] *)) [data-floating-header] :is([data-open-house-capsule], [data-saved-capsule]) {
+:root:has([data-search-page="places"]:not([style*="display: none"], [style*="display: none"] *)) [data-floating-header] [data-open-house-capsule] {
   display: none;
+}
+/* Tab to tab (CLAUDE.md "Obere Leiste kontextabhängig"): the top bar fades in and out (opacity, 150ms) – fixed, so nothing below moves. */
+@media (min-width: 46.5rem) {
+  [data-floating-header] [data-search-group] {
+    transition: opacity 150ms ease-out, display 150ms allow-discrete;
+  }
+  @starting-style {
+    [data-floating-header] [data-search-group] {
+      opacity: 0;
+    }
+  }
 }
 /* Manage has no header at all (CLAUDE.md "Manage – Kopf entfernen"): its mark hides the floating capsules (also while scrolling) and keeps no
    room on top – the dark band starts at the window's edge. A page Next keeps hidden doesn't count. */
@@ -3368,6 +3380,21 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: var(--float-ring), var(--float-shadow);
+}
+/* Material der schwebenden Leisten (CLAUDE.md): "glass" (Dev menu › Testing › Bar material, html[data-bar-material]) – the top bar's capsules
+   and circles and the tab bar alike: a translucent surface + blur; the hairline and --float-shadow as in solid. Without backdrop-filter they
+   stay solid. Not the search panel or any other surface. The hover tint and the dark states (open search capsule, active ♡) keep working. */
+@media (min-width: 46.5rem) {
+  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    html[data-bar-material="glass"] :is([data-floating-header] .material:not([aria-expanded="true"], [aria-pressed="true"]), [data-tab-bar]) {
+      background-color: var(--float-glass) !important;
+      -webkit-backdrop-filter: var(--float-glass-filter) !important;
+      backdrop-filter: var(--float-glass-filter) !important;
+    }
+    html[data-bar-material="glass"] [data-floating-header] .float-press.float-press:not([aria-expanded="true"], [aria-pressed="true"]):hover {
+      background-color: var(--float-glass-hover) !important;
+    }
+  }
 }
 /* Interaktion schwebende Elemente (CLAUDE.md): the top bar (search capsule, Find my people, Open a House, ♡, ✕/←) and the tab bar's entries
    – ONE behaviour, no exceptions: hover only a light tint of the surface (--float-hover: light black ≈ 4 %, dark white ≈ 6 %, 120ms), no

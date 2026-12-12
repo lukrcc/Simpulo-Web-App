@@ -8,7 +8,7 @@ import { Bell, Mail } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
-import { Suspense, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Switch } from "@/components/ui/Switch";
 import { PLATFORM_PHASES, setPlatformPhase, usePlatformPhase } from "@/config/platform";
 import { useFormat } from "@/i18n/format";
@@ -65,6 +65,12 @@ function DevSwitcherInner() {
   const consentBump = useDevSetting("consentBump");
   const logoVariant = useDevSetting("logoVariant");
   const searchLabel = useDevSetting("searchLabel");
+  const barMaterial = useDevSetting("barMaterial");
+  // The floating bars' material on <html> (CLAUDE.md "Material der schwebenden Leisten") – CSS reads data-bar-material; solid = none.
+  useEffect(() => {
+    if (barMaterial === "glass") document.documentElement.dataset.barMaterial = "glass";
+    else delete document.documentElement.dataset.barMaterial;
+  }, [barMaterial]);
   const phase = usePlatformPhase();
   const reminders = currentUserId ? computeReminders(store, currentUserId) : [];
   const outboxCount = useOutbox().length;
@@ -164,6 +170,9 @@ function DevSwitcherInner() {
                     </DevRow>
                     <DevRow label={t("searchLabel")}>
                       <DevCapsules label={t("searchLabel")} value={searchLabel} onChange={(value) => setDevSetting("searchLabel", value)} options={(["none", "sans", "script"] as const).map((value) => ({ value, content: t(`searchLabels.${value}`) }))} />
+                    </DevRow>
+                    <DevRow label={t("barMaterial")}>
+                      <DevCapsules label={t("barMaterial")} value={barMaterial} onChange={(value) => setDevSetting("barMaterial", value)} options={(["solid", "glass"] as const).map((value) => ({ value, content: t(`barMaterials.${value}`) }))} />
                     </DevRow>
                     <DevRow label={t("simOffline")}>
                       <Switch on={simOffline} label={t("simOffline")} onChange={(on) => setDevSetting("simOffline", on)} />

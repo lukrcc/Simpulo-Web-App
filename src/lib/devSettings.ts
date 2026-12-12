@@ -31,9 +31,11 @@ export interface DevSettings {
   logoVariant: "a" | "b";
   /** The label after it: none · "search" in the app's type · "search" in script (Caveat) */
   searchLabel: "none" | "sans" | "script";
+  /** The floating bars' material (CLAUDE.md "Material der schwebenden Leisten"): solid (default) · glass – top bar and tab bar alike */
+  barMaterial: "solid" | "glass";
 }
 
-const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, viewAs: null, nowTile: "auto", logoVariant: "b", searchLabel: "sans" };
+const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, viewAs: null, nowTile: "auto", logoVariant: "b", searchLabel: "sans", barMaterial: "solid" };
 export const DEV_SETTINGS_KEY = "simpulo:dev";
 const DEV = APP_MODE === "dev";
 

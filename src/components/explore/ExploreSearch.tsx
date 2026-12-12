@@ -37,14 +37,14 @@ import { themeColor } from "@/config/theme-colors";
 import { themeOptionsOf } from "@/lib/themeOptions";
 import { DURATION_KEYS, eurRange, EMPTY_FILTERS, FREE_KEYS, HOUSE_TYPE_KEYS, regionOfStay, SEARCH_LENGTH_KEYS, WORK_KEYS, withFilters, type ExploreFilters, type LengthKey } from "@/lib/exploreFilters";
 import { useHeaderSlot } from "@/lib/headerSlot";
-import { useBack } from "@/components/ui/BackButton";
 import { FLOAT_CAPSULE } from "@/components/ui/floatCapsule";
 import { useFlowBack } from "@/lib/flowSteps";
 import { LogoSearchMark } from "@/components/layout/LogoSearchMark";
+import { PanelSearch, rememberSearch, useSearchLabel } from "@/components/explore/PanelSearch";
 import { useHydrated } from "@/lib/useHydrated";
 import { DESK_MINS, EMPTY_PLACE_FILTERS, FITS_SIZES, PLACE_TYPE_KEYS, placeDetailCount, ROOM_MINS, ROOM_PRICE_STEPS, withPlaceFilters, type PlaceFilters } from "@/lib/placeFilters";
 import { publicPlaces } from "@/lib/simpuloPlaces";
-import { findUser, useStore } from "@/lib/store";
+import { useStore } from "@/lib/store";
 import type { Vibe } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
@@ -279,7 +279,7 @@ function useDetailSections(view: SearchView, state: SearchState): Section[] {
 export function detailCount(view: SearchView, s: SearchState): number {
   if (view === "places") return placeDetailCount(s.pf);
   const e = s.ex;
-  return [e.regions.length > 0, e.when !== null, e.host !== null, e.durations.length > 0, e.work.length > 0, e.free.length > 0, e.budget !== null, e.spots !== null, e.houseTypes.length > 0, e.languages.length > 0, e.who !== null, e.age !== null, e.accommodation !== null, e.hostExperience !== null, e.verifiedOnly, e.lifestyles.length > 0 || e.vibes.length > 0, e.hostOffers, e.depth !== null, e.crewSizes.length > 0, e.friendsInside].filter(Boolean).length;
+  return [e.regions.length > 0, e.when !== null, e.host !== null, e.durations.length > 0, e.work.length > 0, e.free.length > 0, e.budget !== null, e.spots !== null, e.houseTypes.length > 0, e.languages.length > 0, e.who !== null, e.age !== null, e.accommodation !== null, e.hostExperience !== null, e.verifiedOnly, e.lifestyles.length > 0 || e.vibes.length > 0, e.hostOffers, e.soon !== null, e.depth !== null, e.crewSizes.length > 0, e.friendsInside].filter(Boolean).length;
 }
 
 /** The ⚙ filters cleared (the fields stay). */
@@ -409,13 +409,7 @@ function CountBadge({ n }: { n: number }) {
 /** The header's capsule (from 744px): three fields and ⚙. */
 export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailOpen }: ToolsProps & { detailOpen: boolean; setDetailOpen: (open: boolean) => void }) {
   const t = useTranslations("explore.searchBar");
-  const searchWrap = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    if (searchWrap.current && Date.now() - flowLeftAt < 3000) {
-      flowLeftAt = 0;
-      fadeSearch(searchWrap.current, "in");
-    }
-  }, []);
+  const router = useRouter();
   const tc = useTranslations("explore.capsule");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<FieldKey | null>(null);
@@ -430,6 +424,10 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
     // One choice closes its panel; themes take several.
     if (open !== "theme") setOpen(null);
   };
+  // Find my people / Open a House lead away – the open panel closes with the click (CLAUDE.md "Such-Panel").
+  const closeOnLeave = () => {
+    if (detailOpen) setDetailOpen(false);
+  };
   const n = detailCount(view, state);
   /** The open Houses panel's animated close (set by it) – the search capsule closes through it. */
   const closePanel = useRef<(() => void) | null>(null);
@@ -438,8 +436,6 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
     // shared capsule with two equal halves, Houses "Find my people" (→ /go, or the trip's summary) · "Open a House", Places "Find a place"
     // (the place search's panel) · "Open a House here". The floating surface, --float-height high; the ♡ follows in SiteHeader.
     <div ref={rootRef} role="search" className="pointer-events-auto flex min-w-0 flex-nowrap items-center gap-2">
-      {/* Back from a flow: the search capsule fades in again (opacity + width, 200ms – CLAUDE.md "Tab-Leiste in den Abläufen"). */}
-      <span ref={searchWrap} className="flex shrink-0">
       <button
         type="button"
         data-filter-toggle
@@ -464,27 +460,24 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
         </span>
         {n > 0 && <CountBadge n={n} />}
       </button>
-      </span>
       {/* The shared capsule – two shapes with a slanted gap (CLAUDE.md "Geteilte Kapsel – zwei Formen"), the one component, also in the flows. */}
       {/* Two capsules of their own (CLAUDE.md "Obere Leiste – zwei Kapseln"): "Find my people" (Places "Find a place") and "Open a House". */}
-      <div data-action-capsule className={FLOAT_CAPSULE}>
+      {/* The same row everywhere (CLAUDE.md "Navigation umbauen"): [Places] [Find my people] [Open a House] – on Explore and on /places. */}
+      <div data-action-capsule onClickCapture={closeOnLeave} className={FLOAT_CAPSULE}>
+        <PlacesSegment />
+      </div>
+      <div data-action-capsule onClickCapture={closeOnLeave} className={FLOAT_CAPSULE}>
         {view === "houses" ? (
           <IntentSummary state={state} onApply={onApply} />
         ) : (
-          <button
-            type="button"
-            aria-expanded={open === "where"}
-            aria-haspopup="dialog"
-            onClick={() => (setOpen(open === "where" ? null : "where"), setQuery(""), setDetailOpen(false))}
-            className={cn(FLOAT_SEGMENT, fields[0].value && "font-semibold")}
-          >
-            <MapPin aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
-            <span className="truncate">{fields[0].value ?? tc("findPlace")}</span>
+          <button type="button" onClick={() => router.push("/go")} className={FLOAT_SEGMENT}>
+            <PeopleAccent aria-hidden className="size-4 shrink-0" />
+            <span className="truncate">{tc("findPeople")}</span>
           </button>
         )}
       </div>
-      <div data-action-capsule className={FLOAT_CAPSULE}>
-        <OpenSegment here={view === "places"} place={state.ex.place} wide />
+      <div data-action-capsule onClickCapture={closeOnLeave} className={FLOAT_CAPSULE}>
+        <OpenSegment here={false} place={null} wide />
       </div>
       {field && (
         <div role="dialog" aria-label={field.title} className={PANEL}>
@@ -509,6 +502,18 @@ const FLOAT_SEGMENT = "relative z-10 flex h-8 w-full min-w-0 shrink-0 items-cent
 
 /** One door of the capsule: as tall as the field row, normal text colour, its own light tint on hover. */
 const SEGMENT = "flex h-9 min-w-0 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-body text-ink transition-colors duration-150 hover:bg-(--search-field-hover) focus-visible:outline-2 focus-visible:outline-(--focus-ring)";
+
+/** "Places" in the top bar (CLAUDE.md "Navigation umbauen"): the map pin, the same capsule – to /places. */
+function PlacesSegment() {
+  const tc = useTranslations("explore.capsule");
+  const router = useRouter();
+  return (
+    <button type="button" onClick={() => router.push("/places")} className={FLOAT_SEGMENT}>
+      <MapPin aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
+      <span className="truncate">{tc("places")}</span>
+    </button>
+  );
+}
 
 /** The capsule's second door: "Open a House" (Places: "… here", with the chosen place) – the existing flow (before the launch "Apply to host");
  *  signed out the sign-in first, then on. Phones: the short label. */
@@ -620,11 +625,63 @@ function DetailPanel({ view, state, onApply, count, onClose, anchor, closeRef }:
   );
 }
 
+/** Places' search (CLAUDE.md "Obere Leiste kontextabhängig"): only Places – their name, town or area; a hit opens the place's page. */
+function PlaceStaySearch() {
+  const t = useTranslations("explore.searchBar.detail");
+  const store = useStore();
+  const router = useRouter();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [q, setQ] = useState("");
+  useEffect(() => inputRef.current?.focus({ preventScroll: true }), []);
+  const text = foldPlace(q.trim().toLowerCase());
+  const hits = useMemo(() => {
+    if (!text) return [];
+    return publicPlaces(store.places)
+      .filter((p) => [p.name, p.listing?.location.city, p.listing?.location.area, p.listing?.location.region, p.address.city].some((v) => v && foldPlace(v.toLowerCase()).includes(text)))
+      .slice(0, 6);
+  }, [text, store.places]);
+  return (
+    <div className="mb-5 flex flex-col gap-2">
+      <label className="relative block">
+        <span className="sr-only">{t("placesPlaceholder")}</span>
+        <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted" strokeWidth={2} />
+        <input
+          ref={inputRef}
+          type="search"
+          value={q}
+          onChange={(ev) => setQ(ev.target.value)}
+          onKeyDown={(ev) => {
+            if (ev.key === "Enter" && hits[0]) router.push(`/places/${hits[0].id}`);
+          }}
+          placeholder={t("placesPlaceholder")}
+          className="h-12 w-full rounded-full bg-(--search-chip) pl-12 pr-5 text-body-lg text-ink outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-(--focus-ring) [&::-webkit-search-cancel-button]:hidden"
+        />
+      </label>
+      {text !== "" &&
+        (hits.length ? (
+          <ul className="flex flex-col">
+            {hits.map((p) => (
+              <li key={p.id}>
+                <button type="button" onClick={() => router.push(`/places/${p.id}`)} className="flex w-full items-center justify-between gap-4 rounded-full px-4 py-2 text-left text-body text-ink hover:bg-(--search-chip)">
+                  <span className="truncate">{p.name}</span>
+                  <span className="shrink-0 text-small text-muted">{p.listing?.location.city ?? p.address.city}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="px-4 text-body text-muted">{t("placesNone", { term: q.trim() })}</p>
+        ))}
+    </div>
+  );
+}
+
 /** The Places' ⚙ panel – its content unchanged (two columns, a draft until "Show n"). */
 function PlacesPanel({ view, draft, setDraft, sections, n, onApply }: { view: SearchView; draft: SearchState; setDraft: (s: SearchState) => void; sections: Section[]; n: number; onApply: () => void }) {
   const t = useTranslations("explore.searchBar");
   return (
     <div role="dialog" aria-label={t("filters")} className="material-panel max-h-[min(70vh,640px)] w-[min(520px,calc(100vw-32px))] overflow-y-auto rounded-(--card-radius) p-5 text-left">
+      {view === "places" && <PlaceStaySearch />}
       <div className="mb-4">
         <h2 className="text-h3 text-ink">{view === "places" ? t("filters") : t("filterHouses")}</h2>
         {view !== "places" && <p className="mt-0.5 text-small text-muted">{t("filterHousesNote")}</p>}
@@ -667,7 +724,6 @@ const MORPH_MS = 320;
 const CONTENT_DELAY_MS = 80;
 /** The budget's steps: €100 a bar from €300, the last "€1,500+". */
 const BUDGET = { min: 300, max: 1500, step: 50, bucket: 100 } as const;
-const SUGGESTIONS = 6;
 
 /**
  * The Houses' search and filter panel (CLAUDE.md "Such- und Filter-Panel", from 744px). It lies UNDER the top bar (12px below it; the
@@ -724,6 +780,15 @@ function HousesPanel({ draft, setDraft, sections, n, onApply, onClose, anchor, c
     };
   });
   useOutside(true, () => close(), anchor, panelRef);
+  // The page behind stays put while the panel is open (wheel and trackpad too); closing restores the scroll exactly (lockScroll).
+  useEffect(() => lockScroll(), []);
+  // Any navigation closes it (CLAUDE.md "Such-Panel"): the browser's back/forward at once – coming back, it is closed.
+  useEffect(() => {
+    const pop = () => onClose();
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, [onClose]);
+  const searchLabel = useSearchLabel();
 
   const section = (key: string) => sections.find((x) => x.key === key);
   const group = (key: string): ReactNode => {
@@ -790,7 +855,7 @@ function HousesPanel({ draft, setDraft, sections, n, onApply, onClose, anchor, c
             <button type="button" onClick={() => setDraft(clearDetail("houses", draft))} className="text-body text-muted underline-offset-4 hover:text-ink hover:underline">
               {t("clear")}
             </button>
-            <Button disabled={n === 0} onClick={() => close(() => (onApply(), onClose()))}>
+            <Button disabled={n === 0} onClick={() => (rememberSearch({ label: searchLabel(draft.ex), ex: draft.ex }), close(() => (onApply(), onClose())))}>
               {t("showHouses", { count: n })}
             </Button>
           </div>
@@ -798,75 +863,6 @@ function HousesPanel({ draft, setDraft, sections, n, onApply, onClose, anchor, c
       </div>
     </>,
     document.body,
-  );
-}
-
-/** The panel's search: a big capsule field; typing lists cities, themes and hosts from the Houses – a pick sets the filter (into the draft). */
-function PanelSearch({ draft, setDraft }: { draft: SearchState; setDraft: (s: SearchState) => void }) {
-  const t = useTranslations("explore.searchBar.detail");
-  const tModel = useTranslations("house.model");
-  const format = useFormat();
-  const store = useStore();
-  const phase = usePlatformPhase();
-  const [q, setQ] = useState("");
-  const houses = useMemo(() => getVisibleHouses(store.stays, phase), [store.stays, phase]);
-  const e = draft.ex;
-  const hits = useMemo(() => {
-    const text = foldPlace(q.trim().toLowerCase());
-    if (!text) return [];
-    const has = (label: string) => foldPlace(label.toLowerCase()).includes(text);
-    const cities = [...new Set(houses.map(regionOfStay))].filter(has).map((c) => ({ key: `city-${c}`, kind: t("kindCity"), label: c, patch: ex({ regions: e.regions.includes(c) ? e.regions : [...e.regions, c] }) }));
-    const themes = themeOptionsOf(houses)
-      .map((o) => ({ o, label: o.lifestyle ? tModel(`lifestyles.${o.lifestyle}.name`) : format.vibe(o.vibe!) }))
-      .filter(({ label }) => has(label))
-      .map(({ o, label }) => ({ key: `theme-${o.id}`, kind: t("kindTheme"), label, patch: ex({ lifestyles: o.lifestyle && !e.lifestyles.includes(o.lifestyle) ? [...e.lifestyles, o.lifestyle] : e.lifestyles, vibes: o.vibe && !e.vibes.includes(o.vibe) ? [...e.vibes, o.vibe] : e.vibes, sub: null }) }));
-    const hostIds = [...new Set(houses.map((h) => h.hostId))];
-    const hosts = hostIds
-      .map((id) => findUser(store, id))
-      .filter((u): u is NonNullable<typeof u> => !!u && has(u.name))
-      .map((u) => ({ key: `host-${u.id}`, kind: t("kindHost"), label: u.name.split(" ")[0], patch: ex({ host: u.id }) }));
-    return [...cities, ...themes, ...hosts].slice(0, SUGGESTIONS);
-  }, [q, houses, e, store, t, tModel, format]);
-  const pick = (patch: Patch) => {
-    setDraft(patch(draft));
-    setQ("");
-  };
-  return (
-    <div className="relative">
-      <label className="relative block">
-        <span className="sr-only">{t("searchLabel")}</span>
-        <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted" strokeWidth={2} />
-        <input
-          type="search"
-          value={q}
-          onChange={(ev) => setQ(ev.target.value)}
-          onKeyDown={(ev) => {
-            if (ev.key === "Enter" && hits[0]) {
-              ev.preventDefault();
-              pick(hits[0].patch);
-            }
-          }}
-          placeholder={t("searchPlaceholder")}
-          className="h-12 w-full rounded-full bg-(--search-chip) pl-12 pr-5 text-body-lg text-ink outline-none transition-colors placeholder:text-muted focus-visible:ring-2 focus-visible:ring-(--focus-ring) [&::-webkit-search-cancel-button]:hidden"
-        />
-      </label>
-      {q.trim() !== "" && (
-        <ul className="absolute inset-x-0 top-[calc(100%+6px)] z-10 overflow-hidden rounded-(--card-radius) bg-(--surface) py-2 shadow-(--shadow-float)">
-          {hits.length === 0 ? (
-            <li className="px-5 py-2 text-body text-muted">{t("searchNone")}</li>
-          ) : (
-            hits.map((h) => (
-              <li key={h.key}>
-                <button type="button" onClick={() => pick(h.patch)} className="flex w-full items-center justify-between gap-4 px-5 py-2.5 text-left text-body text-ink hover:bg-(--search-chip)">
-                  {h.label}
-                  <span className="text-small text-muted">{h.kind}</span>
-                </button>
-              </li>
-            ))
-          )}
-        </ul>
-      )}
-    </div>
   );
 }
 
@@ -1142,49 +1138,36 @@ export function ExploreBarNav() {
 }
 
 /**
- * The top bar inside the two flows (CLAUDE.md "Obere Leiste in den Abläufen", "Tab-Leiste in den Abläufen", from 744px): the same row as on
- * Explore – [Find my people · Open a House] (♡) – portalled into the header's slot; the flow's own half pressed in. The search capsule fades
- * out on arrival (opacity + width, 200ms) and back in on Houses when the flow is left; the rest stays centred. The other half switches straight
- * to the other flow; the pressed one leaves the flow (to Houses) – Open a House's draft saves itself, so there is no question.
+ * The top bar inside the two flows (CLAUDE.md "Navigation umbauen", from 744px): exactly the row of Explore – [simpulo search] [Places]
+ * [Find my people] [Open a House] (♡) – portalled into the header's slot. The flow's own capsule does nothing; everything else leaves the flow
+ * (Open a House's draft saves itself). Top left a round ← from the second step (one step back), nothing at the first.
  */
 export function FlowBar({ flow }: { flow: "go" | "create" }) {
   const t = useTranslations("explore.capsule");
   const tFlow = useTranslations("explore.flowBar");
   const router = useRouter();
   const headerSlot = useHeaderSlot();
-  const searchRef = useRef<HTMLSpanElement>(null);
-  // ✕ (CLAUDE.md "Obere Leiste – zwei Kapseln"): leave the flow back to where you came from, else Houses. Open a House's draft saves itself.
-  const close = useBack("/houses");
+  // One step back (CLAUDE.md "Navigation umbauen"): at the first step nothing top left; from the second a round ← like the ♡.
   const stepBack = useFlowBack();
   const header = headerSlot?.closest<HTMLElement>("[data-floating-header]") ?? null;
-  // Out on arrival; marks the way back so Houses fades it in again.
-  useLayoutEffect(() => {
-    const el = searchRef.current;
-    // From the other flow (a switch Find my people ↔ Open a House): already out – no animation, nothing moves (CLAUDE.md "Obere Leiste
-    // Feinschliff" › Wechsel).
-    if (el) fadeSearch(el, "out", Date.now() - flowLeftAt < 3000);
-    return () => {
-      flowLeftAt = Date.now();
-    };
-  }, [headerSlot]);
   if (!headerSlot) return null;
   return createPortal(
     <div role="navigation" aria-label={tFlow("label")} className="pointer-events-auto flex min-w-0 flex-nowrap items-center gap-2">
-      <span ref={searchRef} inert className="flex shrink-0">
-        <button
-          type="button"
-          data-search-toggle
-          tabIndex={-1}
-          aria-label={tFlow("search")}
-          onClick={() => router.push("/houses?open=filters")}
-          className="group material relative flex h-(--float-height) shrink-0 items-center rounded-full px-1.5 text-(--text)!"
-        >
-          <span className="flex h-8 items-center px-3.5">
-            <LogoSearchMark />
-          </span>
-        </button>
-      </span>
-      {/* The flow's own capsule: a click only bounces (you're already here); the other one switches to its flow. */}
+      <button
+        type="button"
+        data-search-toggle
+        aria-label={tFlow("search")}
+        onClick={() => router.push("/houses?open=filters")}
+        className={cn("group", FLOAT_CAPSULE, "shrink-0 text-(--text)! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)")}
+      >
+        <span className="flex h-8 items-center px-3.5">
+          <LogoSearchMark />
+        </span>
+      </button>
+      <div data-action-capsule className={FLOAT_CAPSULE}>
+        <PlacesSegment />
+      </div>
+      {/* The flow's own capsule: a click does nothing (you're already here); the other one switches to its flow. */}
       <div data-action-capsule className={FLOAT_CAPSULE}>
         <button type="button" aria-current={flow === "go" ? "page" : undefined} onClick={() => flow !== "go" && router.push("/go")} className={FLOAT_SEGMENT}>
           <PeopleAccent aria-hidden className="size-4 shrink-0" />
@@ -1202,20 +1185,17 @@ export function FlowBar({ flow }: { flow: "go" | "create" }) {
         )}
       </div>
       {header &&
+        stepBack &&
         createPortal(
-          // Top left on the page's edge, level with the bar: a round button like the ♡ (its height, surface, shadow and hover). At the flow's
-          // first step ✕ – leave the flow (back to where you came from; Open a House's draft saves itself) –, from the second ← one step back
-          // (CLAUDE.md "Obere Leiste Feinschliff" › Zurück-Logik); the icon cross-fades.
+          // Top left on the page's edge, level with the bar: a round ← like the ♡ (its height, surface, shadow and interaction) – one step back.
           <button
             type="button"
             data-flow-close
-            aria-label={stepBack ? tFlow("back") : tFlow("close")}
-           
-            onClick={() => (stepBack ? stepBack() : close())}
+            aria-label={tFlow("back")}
+            onClick={() => stepBack()}
             className="material float-press pointer-events-auto absolute left-(--page-gutter) top-0 grid size-(--float-height) place-items-center rounded-full text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)"
           >
-            <X aria-hidden className={cn("col-start-1 row-start-1 size-5 transition-opacity duration-150 md:size-[18px]", stepBack ? "opacity-0" : "opacity-100")} strokeWidth={2} />
-            <ArrowLeft aria-hidden className={cn("col-start-1 row-start-1 size-5 transition-opacity duration-150 md:size-[18px]", stepBack ? "opacity-100" : "opacity-0")} strokeWidth={2} />
+            <ArrowLeft aria-hidden className="size-5 md:size-[18px]" strokeWidth={2} />
           </button>,
           header,
         )}
@@ -1224,18 +1204,4 @@ export function FlowBar({ flow }: { flow: "go" | "create" }) {
   );
 }
 
-/** When a flow's bar went away last – Houses fades its search capsule back in if that was just now (a client navigation). */
-let flowLeftAt = 0;
-
-/** The search capsule out of (or back into) the row: opacity and width, 200ms; the row's 8px gap goes with it. Reduced motion: at once. */
-function fadeSearch(el: HTMLElement, dir: "out" | "in", instant = false) {
-  const w = el.scrollWidth;
-  const open = { width: `${w}px`, opacity: 1, marginRight: "0px" };
-  const shut = { width: "0px", opacity: 0, marginRight: "-8px" };
-  const frames = dir === "out" ? [open, shut] : [shut, open];
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  el.style.overflow = "hidden";
-  const anim = el.animate(frames, { duration: reduce || instant ? 0 : 200, easing: "ease-out", fill: dir === "out" ? "forwards" : "none" });
-  if (dir === "in") anim.onfinish = () => (el.style.overflow = "");
-}
 

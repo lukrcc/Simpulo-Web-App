@@ -124,15 +124,15 @@ export function BottomTabBar() {
   // Suspense fallback and browser – is the same (nothing), whatever the login, the view or the route (CLAUDE.md "Kopfzeile ohne Hydration-Fehler").
   if (hidden || !hydrated) return null;
 
-  const tab = (href: NavItem["href"], label: string, extra?: ReactNode) => {
+  const tab = (href: NavItem["href"], label: string, extra?: ReactNode, liClass = "", wide?: string) => {
     const active = isNavActive(href, pathname);
     // Houses, Places and Manage carry ONE accent detail on the page you're on (CLAUDE.md "Akzentfarbe Orange als System": the door, the pin's
     // dot, the tick – from 744px); Messages keeps its filled bubble in the text colour (its accent is the badge); inactive all grey.
     const Accent = ACCENT_TABS[href];
     const Icon = active ? filledIconOf(item(href)) : item(href).icon;
     return (
-      <li key={href} className="flex-1 md:flex-none">
-        <Link href={href} aria-current={active ? "page" : undefined} aria-label={extra ? t("itemUnreadCount", { label, count: unread }) : undefined} data-tooltip={label} className={cn(CELL, active ? ON : OFF)}>
+      <li key={href} className={cn("flex-1 md:flex-none", liClass)}>
+        <Link href={href} aria-current={active ? "page" : undefined} aria-label={extra ? t("itemUnreadCount", { label, count: unread }) : undefined} data-tooltip={wide ?? label} className={cn(CELL, active ? ON : OFF)}>
           <span className="relative flex">
             {Accent ? (
               <Accent aria-hidden active={active} className="size-[22px] md:size-[18px]" strokeWidth={active ? 1.5 : 1.75} />
@@ -141,7 +141,14 @@ export function BottomTabBar() {
             )}
             {extra}
           </span>
-          <span className="bar-label">{label}</span>
+          {wide ? (
+            <span className="bar-label">
+              <span className="md:hidden">{label}</span>
+              <span className="max-md:hidden">{wide}</span>
+            </span>
+          ) : (
+            <span className="bar-label">{label}</span>
+          )}
         </Link>
       </li>
     );
@@ -185,8 +192,10 @@ export function BottomTabBar() {
           ) : (
           <>
           {/* Unread notices about your plans (CLAUDE.md "Benachrichtigungen bei Intent-Treffern"): a badge on Houses and Manage. */}
-          {tab("/", t("items.explore"), me && plansUnread > 0 ? <UnreadBadge count={plansUnread} /> : undefined)}
-          {tab("/places", t("items.places"))}
+          {/* From 744px (CLAUDE.md "Navigation umbauen"): Explore · Manage · Messages · Profile – Places lives in the top bar; phones keep "Houses"
+              and their Places tab. */}
+          {tab("/", t("items.explore"), me && plansUnread > 0 ? <UnreadBadge count={plansUnread} /> : undefined, "", t("items.exploreWide"))}
+          {tab("/places", t("items.places"), undefined, "md:hidden")}
           {me ? (
             <>
               {tab("/manage", t("items.yourHouses"), plansUnread > 0 ? <UnreadBadge count={plansUnread} /> : undefined)}

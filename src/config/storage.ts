@@ -25,6 +25,7 @@ export const STORAGE: readonly StorageEntry[] = [
   { name: "simpulo_preview", kind: "cookie", purpose: "Vor dem Launch: Passwort richtig eingegeben (signiert, nie das Passwort; 90 Tage)", necessary: true, scope: "product" },
   { name: "simpulo_demo", kind: "cookie", purpose: "Demo: Passwort richtig eingegeben (30 Tage)", necessary: true, scope: "mock" },
   // ── localStorage ──
+  { name: "simpulo:mock:recent-searches:v1", kind: "localStorage", purpose: "Such-Panel: die letzten 3 Suchen (nur Mock, dev/demo)", necessary: true, scope: "mock" },
   { name: "simpulo:currency", kind: "localStorage", purpose: "Selbst gewählte Währung", necessary: true, scope: "product" },
   { name: "simpulo:currency-hint", kind: "localStorage", purpose: "Hinweis „Prices in …“ schon gezeigt", necessary: true, scope: "product" },
   { name: "simpulo:owner-hint-seen", kind: "localStorage", purpose: "Hinweis „Your places live here now“ schon gesehen (nie wieder zeigen)", necessary: true, scope: "product" },

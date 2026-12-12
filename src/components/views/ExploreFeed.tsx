@@ -318,6 +318,7 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
     ...(filters.verifiedOnly ? [{ key: "verified", label: tf("verifiedChip"), patch: { verifiedOnly: false } }] : []),
     ...filters.lifestyles.map((l) => ({ key: `life-${l}`, label: tModel(`lifestyles.${l}.name`), patch: { lifestyles: filters.lifestyles.filter((x) => x !== l) } })),
     ...(filters.hostOffers ? [{ key: "offers", label: tf("hostOffersChip"), patch: { hostOffers: false } }] : []),
+    ...(filters.soon ? [{ key: "soon", label: tSearch("detail.startingSoon"), patch: { soon: null } }] : []),
     ...(filters.depth ? [{ key: "depth", label: `${tf("depth")} · ${tf(`depthOptions.${filters.depth}`)}`, patch: { depth: null } }] : []),
     ...(filters.friendsInside ? [{ key: "friends", label: tSearch("detail.friendsInside"), patch: { friendsInside: false } }] : []),
     ...filters.houseTypes.map((k) => ({ key: `type-${k}`, label: tSearch(`detail.${k}`), patch: { houseTypes: filters.houseTypes.filter((x) => x !== k) } })),
