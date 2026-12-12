@@ -816,7 +816,8 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     ) : null
   ) : step === "ready" ? (
     <Button size="md" onClick={publish} disabled={!profileReady}>
-      {t("publish.button")}
+      {/* Guests ran the whole flow (CLAUDE.md "Gäste"): they join here – the draft stays and is opened right after signing in. */}
+      {store.currentUserId ? t("publish.button") : t("publish.joinToOpen")}
     </Button>
   ) : (
     <>

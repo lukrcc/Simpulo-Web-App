@@ -6,7 +6,7 @@ import { ProfileSocials } from "@/components/profile/ProfileSocials";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
 import { useNow } from "@/lib/useNow";
 import { DiscoverMore, SpotlightRow } from "@/components/people/Suggestions";
-import { PeopleContent } from "@/components/views/YourPeople";
+import { YourPeoplePreview } from "@/components/views/PeopleHub";
 import { LivedInRow } from "@/components/profile/LivedIn";
 import { CapsuleEditor, EditProgress } from "@/components/profile/ProfileEditor";
 import { setProfileEditing, useProfileEditing, useProfileJustSaved } from "@/lib/profileEdit";
@@ -386,7 +386,7 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
             today && (
               <>
                 <LivedInRow userId={user.id} today={today} isMe />
-                <PeopleContent />
+                <YourPeoplePreview />
                 <DiscoverMore me={user.id} today={today} part="heading" />
                 <SpotlightRow me={user.id} today={today} />
                 <DiscoverMore me={user.id} today={today} part="forYou" />

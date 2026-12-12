@@ -1,6 +1,8 @@
 "use client";
 
 import { SavedToggle } from "./SavedToggle";
+import { DesktopAccount } from "./DesktopNav";
+import { GlobalBar } from "@/components/explore/ExploreSearch";
 import { useViewMode } from "@/lib/viewMode";
 import { useRouter } from "next/navigation";
 import { useRequireAuth } from "@/components/auth/AuthProvider";
@@ -127,15 +129,23 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
             [simpulo. 🔍] [Find my people · Open a House] (♡) – all --float-height high, the same surface and shadow (CLAUDE.md "Obere
             Leiste final"). Fixed with the header
             (it floats over the page while it scrolls, no bar behind). The panels open under it. */}
-        <div data-search-group className="pointer-events-none relative mx-auto flex w-fit max-w-[calc(100vw-32px)] flex-nowrap items-center gap-2">
+        <div data-search-group className="pointer-events-none relative mx-auto flex w-fit max-w-[calc(100vw-32px)] flex-nowrap items-center gap-2 lg:gap-3">
           <HeaderBack className="material float-press pointer-events-auto size-(--float-height) rounded-full" />
           {/* [simpulo. 🔍] and the shared action capsule – Houses and Places portal them here; the panels position against this box. */}
           <div ref={setHeaderSlot} data-search-capsule data-explore-slot className="relative flex min-w-0 flex-nowrap items-center gap-2" />
-          <div data-saved-capsule className="pointer-events-auto shrink-0">
+          {/* From 1024px the bar is on every page (CLAUDE.md "Desktop-Navigation oben"): pages without their own bar get GlobalBar's. */}
+          <Suspense fallback={null}>
+            <GlobalBar />
+          </Suspense>
+          {/* Saved: signed in only from 1024px (guests have Log in · Join there). */}
+          <div data-saved-capsule className={cn("pointer-events-auto shrink-0", !store.currentUserId && "lg:hidden")}>
             <Suspense fallback={<span aria-hidden className="block size-(--float-height)" />}>
               <SavedToggle />
             </Suspense>
           </div>
+          <Suspense fallback={null}>
+            <DesktopAccount />
+          </Suspense>
           {openHouse && (
             <div data-open-house-capsule className="pointer-events-auto shrink-0 max-split:hidden">
               {openHouse}

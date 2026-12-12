@@ -95,7 +95,10 @@ export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero }: {
       const bar = document.querySelector<HTMLElement>("[data-tab-bar]");
       // The bar mounts a moment after the page (a portal once hydrated): measure again once it is there.
       if (!bar && tries++ < 30) retry = window.setTimeout(fit, 100);
-      const barTop = bar?.getBoundingClientRect().top ?? window.innerHeight;
+      // From 1024px the tab bar is in the DOM but hidden (display: none – CLAUDE.md "Desktop-Navigation oben"): its rect is all 0, its top
+      // would read as the window's top and leave the cards no room (height 0). A hidden bar reserves nothing.
+      const rect = bar?.getBoundingClientRect();
+      const barTop = rect && rect.height > 0 ? rect.top : window.innerHeight;
       const reserve = Math.max(0, Math.round(window.innerHeight - barTop));
       // The first screen under the header (the stage itself is only as tall as its content – CLAUDE.md "Leerraum auf Houses": no empty
       // stage below the cards, the next section follows 64px under them).

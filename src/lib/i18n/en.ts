@@ -272,6 +272,27 @@ const en = {
     }
   },
   "nav": {
+    "desktop": {
+      "label": "Main",
+      "explore": "Explore",
+      "people": "People",
+      "messages": "Messages",
+      "manage": "Manage",
+      "howItWorks": "How it works",
+      "owners": "For owners",
+      "logIn": "Log in",
+      "join": "Join",
+      "account": "Account menu",
+      "profile": "Profile",
+      "settings": "Settings",
+      "listPlace": "List your place",
+      "ownerView": "Owner view",
+      "appearance": "Appearance",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System",
+      "logOut": "Log out"
+    },
     "items": {
       "explore": "Houses",
       "exploreWide": "Explore",
@@ -282,6 +303,7 @@ const en = {
       "profile": "Profile",
       "host": "Host",
       "yourHouses": "Manage",
+      "people": "People",
       "saved": "Saved"
     },
     "logIn": "Log in",
@@ -583,6 +605,12 @@ const en = {
       "nowTile_now": "Now",
       "nowTile_next": "Next",
       "nowTile_none": "None",
+      "authState": "Auth state",
+      "authState_in": "Signed in",
+      "authState_guest": "Guest",
+      "manageEmpty": "Manage: empty state",
+      "manageEmpty_off": "Off",
+      "manageEmpty_on": "On",
       "consent": "Agreements",
       "consentVersions": { "current": "Current", "terms": "New Terms", "code": "New guidelines" },
       "consentMine": "My agreements",
@@ -1566,6 +1594,10 @@ const en = {
       "matches": "{count, plural, one {# person matches} other {# people match}}",
       "next": "Next",
       "find": "Find my people",
+      "joinToSave": "Join to save your plan",
+      "guestResult": "{count, plural, =0 {Be the first who wants {where} in {month}.} one {# person wants {where} in {month} too.} other {# people want {where} in {month} too.}}",
+      "guestAnywhere": "anywhere",
+      "guestAnyMonth": "any month",
       "saved": "Saved. We'll let you know when people match – usually within a few days.",
       "soFar": "{count, plural, one {So far: # person wants {where} in {month}.} other {So far: # people want {where} in {month}.}}"
     },
@@ -1594,6 +1626,8 @@ const en = {
       "openHouse": "Open a House",
       "openHouseShort": "Open House",
       "places": "Places",
+      "houses": "Houses",
+      "viewSwitch": "Houses or Places",
       "openHere": "Open a House here"
     },
     "intent": {
@@ -1830,6 +1864,7 @@ const en = {
       "whereNextName": "Where to next, {name}?",
       "hi": "Hi {name}.",
       "whereNext": "Where to next?",
+      "guestTitle": "Find your people. Share a House.",
       "open": "{count, plural, one {# house open} other {# houses open}} →",
       "seeHouses": "See houses →",
       "themeHouses": "{count} {theme} {count, plural, one {House} other {Houses}} →",
@@ -3114,6 +3149,7 @@ const en = {
     "next": "Next",
     "publish": {
       "button": "Open House",
+      "joinToOpen": "Join to open your House",
       "inviteCrew": "Invite {count, plural, one {# person} other {# people}} you lived with",
       "saveTemplate": "Save as template",
       "profile": {
@@ -4174,11 +4210,11 @@ const en = {
           "more": "+ {count} more",
           "close": "Close",
           "history": { "current": "Current", "past": "Past", "currentEmpty": "Nothing right now", "pastEmpty": "No past Houses yet" },
-          "now": { "title": "Now", "labelNow": "Now", "labelNext": "Next", "prev": "Previous House", "next": "Next House", "welcome": "Welcome back, {name}", "startsIn": "Starts in {days, plural, one {# day} other {# days}}", "empty": "No House yet", "emptyAction": "Find a House" },
-          "todo": { "title": "To do · {count}", "empty": "All done ✓" },
-          "coming": { "title": "Coming up", "empty": "No dates coming up" },
-          "hosting": { "title": "Hosting · {count}", "empty": "Not hosting yet", "emptyAction": "Open a House", "another": "Open another House" },
-          "going": { "title": "Going · {count}", "empty": "Not going anywhere yet", "emptyAction": "Find a House" },
+          "now": { "nowLine": "Now · {house}", "nextLine": "Next · {house} · starts in {days, plural, =0 {today} one {# day} other {# days}}" },
+          "next": { "title": "Next up" },
+          "hosting": { "title": "Hosting", "another": "Open another House", "draft": "Draft: {name}", "continue": "Continue →" },
+          "going": { "title": "Going", "empty": "Not going anywhere yet" },
+          "plans": { "title": "Plans", "found": "{count} of {size} found", "crew": "Crew found", "waiting": "waiting" },
           "money": { "title": "Money", "toPay": "To pay", "earned": "Earned", "nextPayout": "Next payout", "paidOut": "Paid out", "houses": "{count, plural, one {# House} other {# Houses}}", "fromHouses": "from {count, plural, one {# House} other {# Houses}}", "youPay": "You pay", "youEarn": "You earn", "openBy": "Open · by {date}", "openNow": "Open", "paidState": "Paid", "nothingToPay": "Nothing to pay", "nothingEarned": "Nothing here", "methods": "Payment methods & payouts" }
         },
         "calendar": {
@@ -4189,6 +4225,14 @@ const en = {
           "copy": "Copy link",
           "copied": "Copied ✓",
           "note": "All your check-ins, move-outs and payment dates – updates automatically."
+        },
+        "empty": {
+          "title": "Nothing planned yet.",
+          "find": "Find my people",
+          "findText": "Tell us where & when — we find your crew",
+          "open": "Open a House",
+          "openText": "Pick a place, invite your people",
+          "goingSoon": "Going soon from your people"
         },
         "comingUpAll": "See all",
         "comingUpLess": "Show less",
@@ -7524,6 +7568,19 @@ const en = {
     "loginTitle": "Log in to invite friends"
   },
   "people": {
+    "hub": {
+      "yourPeople": "Your people · {count}",
+      "loginTitle": "Log in to see your people",
+      "loginText": "The people you lived with and who's going soon show up here.",
+      "count": "{count, plural, one {# person} other {# people}} in your network",
+      "goingSoon": "Going soon",
+      "goingWhere": "{place} · {month}",
+      "views": "People views",
+      "viewPeople": "Your people",
+      "viewSuggested": "Suggested",
+      "openTogether": "Open a House together",
+      "suggested": "Suggested for you"
+    },
     "suggest": {
       "invitesTitle": "Invites",
       "invites": "{name} invites you to {house}",

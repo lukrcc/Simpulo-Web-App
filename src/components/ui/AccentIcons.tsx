@@ -79,3 +79,30 @@ export function ManageTab({ active, ...props }: Props) {
     </Svg>
   );
 }
+
+/** Explore (tab, from 744px): the compass, its needle the accent (CLAUDE.md "Obere Leiste final"). */
+export function CompassTab({ active, ...props }: Props) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="12" r="10" />
+      <path className={tabAccent(active)} d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z" />
+    </Svg>
+  );
+}
+
+/** People (tab, from 744px – CLAUDE.md "People-Tab"): three people (Lucide's users-round group), the one in the middle the accent. Unlike
+ *  Find my people's two people side by side. */
+export function PeopleTab({ active, ...props }: Props) {
+  return (
+    <Svg {...props}>
+      <path d="M22 10.5a3.5 3.5 0 0 0-5.507-2.868" />
+      <circle cx="18.5" cy="4.5" r="2.5" />
+      <path d="M7.507 7.632A3.5 3.5 0 0 0 2 10.5" />
+      <circle cx="5.5" cy="4.5" r="2.5" />
+      <g className={tabAccent(active)}>
+        <path d="M17 21a5 5 0 0 0-10 0" />
+        <circle cx="12" cy="13" r="3" />
+      </g>
+    </Svg>
+  );
+}

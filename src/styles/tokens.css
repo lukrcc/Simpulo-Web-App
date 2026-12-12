@@ -1390,6 +1390,8 @@
   /* The floating elements' hover tint (CLAUDE.md "Interaktion schwebende Elemente"): black ≈ 4 % over the surface. */
   --float-hover: color-mix(in srgb, var(--float-surface) 96%, #000);
   /* The floating bars as glass (CLAUDE.md "Material der schwebenden Leisten", Dev menu "Bar material"). */
+  /* Houses | Places: the active half (CLAUDE.md "Obere Leiste final") – light the page tone, dark a step lighter than the capsule. */
+  --view-switch-on: var(--surface-page);
   --float-glass: rgb(255 255 255 / 0.78);
   --float-glass-filter: blur(20px) saturate(180%);
   --float-glass-hover: color-mix(in srgb, var(--float-glass) 96%, #000);
@@ -1410,6 +1412,7 @@
   --float-surface: #2c2c2e;
   --float-surface-hover: #3a3a3c;
   --float-hover: color-mix(in srgb, var(--float-surface) 94%, #fff);
+  --view-switch-on: color-mix(in srgb, var(--float-surface) 88%, #fff);
   --float-glass: rgb(30 30 32 / 0.72);
   --float-glass-filter: blur(20px) saturate(160%);
   --float-glass-hover: color-mix(in srgb, var(--float-glass) 94%, #fff);

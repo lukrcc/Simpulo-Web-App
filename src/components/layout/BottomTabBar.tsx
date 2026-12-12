@@ -15,7 +15,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { getCurrentUser, isThreadUnread, simpuloUnreadCount, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { filledIconOf } from "./header/FilledNavIcons";
-import { HouseTab, ManageTab, PlaceTab } from "@/components/ui/AccentIcons";
+import { CompassTab, HouseTab, ManageTab, PeopleTab, PlaceTab } from "@/components/ui/AccentIcons";
 import { hidesTabBar, isNavActive, NAV_ITEMS, type NavItem } from "./nav";
 import { useViewMode } from "@/lib/viewMode";
 import { useNow } from "@/lib/useNow";
@@ -81,6 +81,7 @@ function UnreadBadge({ count }: { count: number }) {
 
 export function BottomTabBar() {
   const pathname = usePathname();
+  const peopleActive = pathname === "/people" || pathname.startsWith("/people/");
   const store = useStore();
   const me = getCurrentUser(store);
   const requireAuth = useRequireAuth();
@@ -130,12 +131,16 @@ export function BottomTabBar() {
     // dot, the tick – from 744px); Messages keeps its filled bubble in the text colour (its accent is the badge); inactive all grey.
     const Accent = ACCENT_TABS[href];
     const Icon = active ? filledIconOf(item(href)) : item(href).icon;
+    // Explore from 744px (CLAUDE.md "Obere Leiste final"): the compass, active on the feed, /places and in the flows (phones keep the house).
+    const explore = href === "/";
+    const wideActive = explore && (active || /^\/(places|go|create)(\/|$)/.test(pathname));
     return (
       <li key={href} className={cn("flex-1 md:flex-none", liClass)}>
-        <Link href={href} aria-current={active ? "page" : undefined} aria-label={extra ? t("itemUnreadCount", { label, count: unread }) : undefined} data-tooltip={wide ?? label} className={cn(CELL, active ? ON : OFF)}>
+        <Link href={href} aria-current={active ? "page" : undefined} aria-label={extra ? t("itemUnreadCount", { label, count: unread }) : undefined} data-tooltip={wide ?? label} className={cn(CELL, active ? ON : OFF, !active && wideActive && "md:font-semibold md:text-ink")}>
           <span className="relative flex">
+            {explore && <CompassTab aria-hidden active={wideActive} className="size-[22px] max-md:hidden md:size-[18px]" strokeWidth={wideActive ? 1.5 : 1.75} />}
             {Accent ? (
-              <Accent aria-hidden active={active} className="size-[22px] md:size-[18px]" strokeWidth={active ? 1.5 : 1.75} />
+              <Accent aria-hidden active={active} className={cn("size-[22px] md:size-[18px]", explore && "md:hidden")} strokeWidth={active ? 1.5 : 1.75} />
             ) : (
               <Icon aria-hidden className="size-[22px] md:size-[18px]" strokeWidth={active ? 1.5 : 1.75} />
             )}
@@ -194,13 +199,22 @@ export function BottomTabBar() {
           {/* Unread notices about your plans (CLAUDE.md "Benachrichtigungen bei Intent-Treffern"): a badge on Houses and Manage. */}
           {/* From 744px (CLAUDE.md "Navigation umbauen"): Explore · Manage · Messages · Profile – Places lives in the top bar; phones keep "Houses"
               and their Places tab. */}
-          {tab("/", t("items.explore"), me && plansUnread > 0 ? <UnreadBadge count={plansUnread} /> : undefined, "", t("items.exploreWide"))}
+          {tab("/", t("items.explore"), me && plansUnread > 0 ? <UnreadBadge count={plansUnread} /> : undefined, "md:order-1", t("items.exploreWide"))}
           {tab("/places", t("items.places"), undefined, "md:hidden")}
           {me ? (
             <>
-              {tab("/manage", t("items.yourHouses"), plansUnread > 0 ? <UnreadBadge count={plansUnread} /> : undefined)}
+              {/* From 744px (CLAUDE.md "People-Tab"): Explore · People · Messages · Manage · Profile (md:order); phones keep their order. */}
+              <li className="max-md:hidden md:order-2">
+                <Link href="/people" aria-current={peopleActive ? "page" : undefined} data-tooltip={t("items.people")} className={cn(CELL, peopleActive ? ON : OFF)}>
+                  <span className="relative flex">
+                    <PeopleTab aria-hidden active={peopleActive} className="size-[18px]" strokeWidth={peopleActive ? 1.5 : 1.75} />
+                  </span>
+                  <span className="bar-label">{t("items.people")}</span>
+                </Link>
+              </li>
+              {tab("/manage", t("items.yourHouses"), plansUnread > 0 ? <UnreadBadge count={plansUnread} /> : undefined, "md:order-4")}
               {/* Open a House: phones and tablets only (their header has none) – in the middle, never orange. */}
-              <li className="flex flex-1 items-center justify-center split:hidden md:flex-none">
+              <li className="flex flex-1 items-center justify-center split:hidden md:order-5 md:flex-none">
                 <Link href={openEntry.href} aria-label={openEntry.allowed ? t("openHouse") : openEntry.label} className="press flex h-10 w-14 items-center justify-center rounded-full bg-(--header-pill-active) text-ink md:h-8 md:w-11 transition-colors duration-150 active:bg-(--header-pill-hover)">
                   <Plus aria-hidden className="size-6" strokeWidth={2.25} />
                 </Link>
@@ -209,9 +223,10 @@ export function BottomTabBar() {
                 "/messages",
                 t("items.messages"),
                 unread > 0 ? <UnreadBadge count={unread} /> : undefined,
+                "md:order-3",
               )}
               {/* Profile: straight to your own profile page – the centre for your account (CLAUDE.md "Profil ohne Pop-up"), no menu. */}
-              <li className="flex-1 md:flex-none">
+              <li className="flex-1 md:order-6 md:flex-none">
                 <Link
                   href="/profile"
                   aria-current={isNavActive("/profile", pathname) || pathname === "/me" ? "page" : undefined}
@@ -237,13 +252,11 @@ export function BottomTabBar() {
           )}
           </>
           )}
-          {/* Light ↔ dark at the end (CLAUDE.md "Hell/Dunkel in die Tab-Leiste"), after a fine upright line; the icon shows where it goes –
-              the moon in the light mode, the sun in the dark one. From 744px; phones have it in Settings (no room). */}
-          {/* Back as it was (CLAUDE.md "Hell/Dunkel in der Tab-Leiste wieder da"): signed in and visitors alike; Settings › Appearance reads and
-              writes the same choice (the html's data-theme), so both stay in step. The bar draws only after mount – the icon is never in the
-              server's render. */}
-          <li aria-hidden className="mx-1 h-5 w-px self-center bg-line max-md:hidden" />
-          <li className="max-md:hidden">
+          {/* Light ↔ dark at the end (CLAUDE.md "Hell/Dunkel in der Tab-Leiste wieder da"), after "Profile" and a fine upright line; the icon
+              shows where it goes – the moon in the light mode, the sun in the dark one. From 744px; phones have it in Settings (no room).
+              The one place for it (the profile's gear menu has no Appearance). md:order keeps it last behind the reordered tabs. */}
+          <li aria-hidden className="mx-1 h-5 w-px self-center bg-line max-md:hidden md:order-7" />
+          <li className="max-md:hidden md:order-8">
             <ThemeToggleButton />
           </li>
         </ul>

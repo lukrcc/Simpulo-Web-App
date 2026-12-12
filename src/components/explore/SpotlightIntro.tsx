@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { HousesPlacesTabs } from "./HousesPlacesTabs";
 import { useSpotlightThemeLines } from "./themeLines";
 import { useFormat } from "@/i18n/format";
 import { EMPTY_FILTERS, withFilters } from "@/lib/exploreFilters";
@@ -53,19 +54,21 @@ export function SpotlightGreeting({ name, vibes, countOf, onPick, launch }: Gree
   const format = useFormat();
   const { lines } = useSpotlightThemeLines(name === null);
   const { index, out, pause } = useThemeClock(launch ? 0 : vibes.length);
-  const title = launch ? tIntro("second") : name ? t("whereNextName", { name }) : t("whereNext");
+  const title = launch ? tIntro("second") : name ? t("whereNextName", { name }) : t("guestTitle");
   const shown = vibes[index % Math.max(1, vibes.length)];
   const { intents } = useIntentState();
   const store = useStore();
   const crowd = countMatching({ where: null, months: null, weeks: null, vibes: null }, intents, store.currentUserId);
   const fade = cn("transition-opacity duration-[250ms] ease-in-out motion-reduce:transition-none", out && "opacity-0");
   return (
-    <div data-spotlight-greeting className="pointer-events-none relative grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6">
+    <div data-spotlight-greeting className="pointer-events-none relative grid motion-safe:animate-[fade-in_150ms_ease-out] grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6">
       {launch && <p className="spot-kicker col-span-2 mb-2">{launch.label}</p>}
       {/* The headline (CLAUDE.md "Korrektur Einstieg"): "Where to next, {Name}?" back in its place; before the launch the launch title. */}
       <h2 data-spot-title className="spot-title col-span-2 truncate">
         {title}
       </h2>
+      {/* Houses · Places right under the heading (CLAUDE.md "Drei Ebenen") – the same place and size as on /places. */}
+      <HousesPlacesTabs active="houses" className="col-span-2 mt-3" />
       {launch ? (
         <>
           <p data-theme-sentence className="spot-line mt-1 truncate">
@@ -171,12 +174,13 @@ export function LaunchIntro({ launch, className }: { launch: LaunchHero; classNa
  * The same head on another tab (CLAUDE.md "Places-Überschrift wie auf Houses"): the headline (size and gradient of "Where to next"), the
  * changing grey sentence under it on the same clock and fade, on the right one link on the sentence's baseline.
  */
-export function CyclingHead({ title, sentences, link, href }: { title: string; sentences: readonly string[]; link: string; href: string }) {
+export function CyclingHead({ title, sentences, link, href, below }: { title: string; sentences: readonly string[]; link: string; href: string; /** Right under the heading (the view switch) */ below?: ReactNode }) {
   const { index, out, pause } = useThemeClock(sentences.length);
   const sentence = sentences[index % Math.max(1, sentences.length)] ?? "";
   return (
-    <div data-cycling-head className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6">
+    <div data-cycling-head className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 motion-safe:animate-[fade-in_150ms_ease-out]">
       <h1 className="spot-title col-span-2 truncate">{title}</h1>
+      {below && <div className="col-span-2 mt-3">{below}</div>}
       <p aria-live="polite" className={cn("spot-line mt-1 truncate transition-opacity duration-[250ms] ease-in-out motion-reduce:transition-none", out && "opacity-0")}>
         {sentence}
       </p>

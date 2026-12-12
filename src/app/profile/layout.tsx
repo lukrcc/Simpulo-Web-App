@@ -11,7 +11,8 @@ export default function ProfileLayout({ children }: { children: ReactNode }) {
   return (
     <>
       {children}
-      {/* Edit · Settings beside the tab bar – fixed here in the profile's layout (CLAUDE.md "Profilkopf als Kapsel"). */}
+      {/* The gear menu only on tablets (744–1023px): from 1024px it's gone – Settings, List your place and Appearance live in the avatar's menu
+          (CLAUDE.md "Desktop-Navigation oben"). */}
       {/* usePathname inside (PageActionCapsule): its own Suspense boundary; fixed at the window's edge, so the empty fallback moves nothing. */}
       <Suspense fallback={null}>
         <ProfilePageActions />

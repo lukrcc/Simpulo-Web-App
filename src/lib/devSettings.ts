@@ -27,6 +27,8 @@ export interface DevSettings {
   viewAs: "anonymous" | "signedIn" | "host" | "crew" | "friend" | null;
   /** "Now tile" (Manage, CLAUDE.md "Manage – Now-Zustände"): force a) now · b) next · c) none; "auto" = the real one */
   nowTile: "auto" | "now" | "next" | "none";
+  /** "Manage: empty state" (CLAUDE.md "Manage überarbeitet"): show Manage as for someone with no Houses, plans or tasks */
+  manageEmpty: boolean;
   /** The search capsule's wordmark (CLAUDE.md "Logo-Varianten"): A "simpulo" + the orange dot · B the last "o" orange, no dot */
   logoVariant: "a" | "b";
   /** The label after it: none · "search" in the app's type · "search" in script (Caveat) */
@@ -35,7 +37,7 @@ export interface DevSettings {
   barMaterial: "solid" | "glass";
 }
 
-const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, viewAs: null, nowTile: "auto", logoVariant: "b", searchLabel: "sans", barMaterial: "solid" };
+const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, viewAs: null, nowTile: "auto", manageEmpty: false, logoVariant: "b", searchLabel: "sans", barMaterial: "solid" };
 export const DEV_SETTINGS_KEY = "simpulo:dev";
 const DEV = APP_MODE === "dev";
 

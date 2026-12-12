@@ -11,6 +11,7 @@
  *   nav-text  1024px = header tabs as words from here, icons below (= Tailwind lg)
  *   split     1100px = start of Desktop: two-column layouts, the stage side by side, master–detail
  *   nav       1200px = the header's wider spacing
+ *   xl        1280px = the desktop top bar's areas with words from here, icons only below (Tailwind xl)
  *   wide      1440px = the Explore grid's 4th column
  *   fit       ≥ 1100px wide AND ≥ 760px high (@custom-variant fit): layouts that need the whole window
  */
@@ -22,6 +23,8 @@ export const BREAKPOINTS = {
   /** Desktop starts here (split) */
   desktop: 1100,
   nav: 1200,
+  /** = Tailwind xl: the top bar's areas with words */
+  xl: 1280,
   wide: 1440,
   /** fit: the least window height (with desktop's width) for layouts that need the whole window – the same as @custom-variant fit */
   fitHeight: 760,

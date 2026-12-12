@@ -186,6 +186,7 @@
   --breakpoint-split: 68.75rem; /* 1100px: Desktop – multi-column areas side by side, the stage, master–detail */
   --breakpoint-nav: 75rem; /* 1200px: the header's nav at full size */
   --breakpoint-nav-text: 64rem; /* 1024px: header tabs as words from here, icons below (word as tooltip) */
+  --breakpoint-xl: 80rem; /* 1280px: the desktop top bar's areas with their words from here, icons only below (CLAUDE.md "Desktop-Navigation oben") */
   /* Plain @media rules below use the same values: 46.5rem, 64rem, 68.75rem, 90rem (1440px, the Explore grid's 4th column). */
   /* The admin overview: profit and shared nights 40px, the four areas 28px. */
   --text-adm-hero: 40px;
@@ -3440,7 +3441,7 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   [data-floating-header] {
     --float-height: var(--float-height-top, 32px);
   }
-  [data-floating-header] :is([data-search-toggle], [data-action-capsule], [data-saved-toggle], [data-header-back], [data-flow-close]) {
+  [data-floating-header] :is([data-search-toggle], [data-action-capsule], [data-saved-toggle], [data-header-back], [data-flow-close], [data-account-capsule]) {
     zoom: var(--float-top-zoom, 1.1);
   }
 }
@@ -3633,5 +3634,33 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   :root:has([data-search-page="create"]) {
     --tabbar-clear: 0px;
     --tabbar-safe: 0px;
+  }
+}
+
+/* Desktop: ONE top bar on every page (CLAUDE.md "Desktop-Navigation oben – eine Leiste", from 1024px): it shows everywhere the floating
+   header is (not the admin, not pages with a head of their own), the page keeps its room on top, Manage's "no header" no longer applies, and
+   the bottom tab bar is hidden (its code stays for phones and tablets). Pages end with a little air instead of the tab bar's room. */
+@media (min-width: 64rem) {
+  :root:has([data-floating-header]):not(:has(header[data-admin])) {
+    --header-h: var(--header-float-h) !important;
+    --header-total: calc(var(--header-float-h) + var(--band-h)) !important;
+    --header-open-total: calc(var(--header-float-h) + var(--band-h)) !important;
+    --tabbar-clear: 0px !important;
+    --tabbar-safe: 24px !important;
+  }
+  :root [data-floating-header] [data-search-group] {
+    display: flex !important;
+    opacity: 1;
+  }
+  :root:has([data-no-header]:not([style*="display: none"], [style*="display: none"] *)) [data-floating-header] {
+    display: block !important;
+  }
+  [data-tab-bar] {
+    display: none !important;
+  }
+  /* The House page's booking capsule now stands in a second row under the bar: the page keeps room for both. */
+  :root:has([data-floating-header]):has([data-house-booking]):not(:has(header[data-admin])) {
+    --header-h: calc(var(--header-float-h) + var(--float-top-h) + 8px) !important;
+    --header-total: calc(var(--header-float-h) + var(--float-top-h) + 8px + var(--band-h)) !important;
   }
 }

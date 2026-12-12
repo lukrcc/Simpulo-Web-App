@@ -62,6 +62,7 @@ function DevSwitcherInner() {
   const [confirmReset, setConfirmReset] = useState(false);
   const simOffline = useDevSetting("simOffline");
   const nowTileSim = useDevSetting("nowTile");
+  const manageEmpty = useDevSetting("manageEmpty");
   const consentBump = useDevSetting("consentBump");
   const logoVariant = useDevSetting("logoVariant");
   const searchLabel = useDevSetting("searchLabel");
@@ -163,6 +164,13 @@ function DevSwitcherInner() {
                     {/* Manage's "Now" tile: the real one, or force now · next · none. */}
                     <DevRow label={t("nowTile")}>
                       <DevCapsules label={t("nowTile")} value={nowTileSim} onChange={(value) => setDevSetting("nowTile", value)} options={(["auto", "now", "next", "none"] as const).map((value) => ({ value, content: t(`nowTile_${value}`) }))} />
+                    </DevRow>
+                    {/* Auth state (CLAUDE.md "Gäste"): signed in as the dev user (Lukas, u1) or a guest – the desktop bar, the flows' ends. */}
+                    <DevRow label={t("authState")}>
+                      <DevCapsules label={t("authState")} value={currentUserId ? "in" : "guest"} onChange={(value) => (value === "in" ? store.login("u1") : store.logout())} options={(["in", "guest"] as const).map((value) => ({ value, content: t(`authState_${value}`) }))} />
+                    </DevRow>
+                    <DevRow label={t("manageEmpty")}>
+                      <DevCapsules label={t("manageEmpty")} value={manageEmpty ? "on" : "off"} onChange={(value) => setDevSetting("manageEmpty", value === "on")} options={(["off", "on"] as const).map((value) => ({ value, content: t(`manageEmpty_${value}`) }))} />
                     </DevRow>
                     {/* The search capsule's wordmark and label (CLAUDE.md "Logo-Varianten"). */}
                     <DevRow label={t("logoVariant")}>

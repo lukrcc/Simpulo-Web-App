@@ -2,6 +2,9 @@
 
 
 import { useMonthName } from "@/components/explore/SearchFields";
+import { GoingSoonCard, useGoingSoon } from "@/components/views/PeopleHub";
+import { HousePlusAccent, PeopleAccent } from "@/components/ui/AccentIcons";
+import { placeByName } from "@/lib/data/places";
 import { useIntentState } from "@/lib/intents/store";
 import { rentStatus } from "@/lib/payments/money";
 import { useHouseMoneyCtx } from "@/lib/payments/money/useHouseMoney";
@@ -11,16 +14,13 @@ import { clockNow } from "@/lib/clock";
 import { useReloadOnReturn } from "@/lib/useReloadOnReturn";
 import { BackLink } from "@/components/ui/BackButton";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
-import { CalendarDays, Camera, ChevronLeft, ChevronRight, House, Luggage, Plus, X, type LucideIcon, ShieldCheck, Sparkles, UserPlus, UserRound, Wallet } from "lucide-react";
+import { CalendarClock, Camera, ChevronLeft, ChevronRight, House, Luggage, Plus, X, type LucideIcon, ShieldCheck, Sparkles, UserPlus, UserRound, UsersRound, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { MEDIA } from "@/config/breakpoints";
 import { useFormatLocale } from "@/i18n/formatLocale";
 import { useTranslations } from "next-intl";
 import { checkoutHref, checkoutQuote, startCheckDate } from "@/lib/checkout";
-import { NotchedCard } from "@/components/ui/NotchedCard";
-import { CardTab } from "@/components/ui/CardTab";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { Fragment, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useDevSetting } from "@/lib/devSettings";
@@ -28,7 +28,6 @@ import { RequireLogin } from "@/components/auth/RequireLogin";
 import { clearDraft, readDraft, toInput } from "@/components/create/model";
 import { CardStatusAction, CardStatusChip, HouseCard } from "@/components/HouseCard";
 import { Container } from "@/components/layout/Container";
-import { UP_NEXT_EMPTY_IMAGE } from "@/config/upnext";
 import { PayoutSetupSheet } from "@/components/payouts/PayoutSetup";
 import { RoundTaskSheet, type RoundTask } from "@/components/houses/RoundTaskSheet";
 import { clockIso } from "@/lib/clock";
@@ -55,7 +54,7 @@ import { MoreMenu } from "@/components/ui/MoreMenu";
 import { useToast } from "@/components/ui/Toast";
 import { EXPLORE_GRID } from "@/config/explore";
 import type { YourRowKey } from "@/config/yourHouses";
-import { shortNameOf } from "@/lib/shortName";
+import { placeShortOf, shortNameOf } from "@/lib/shortName";
 import { useFormat } from "@/i18n/format";
 import { locationOf } from "@/lib/catalog";
 import { earningsFor } from "@/lib/earnings";
@@ -367,8 +366,6 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
   const hostAnotherHref = lastHosted ? withEntry(`${againHref(lastHosted.id)}&${WITH_PARAM}=`, "hostAnother") : withEntry("/create", "firstHouse");
   // The dashboard's lists (CLAUDE.md "Manage als Dashboard"): To do = lines with an action, Coming up = dates; Hosting = yours and drafts;
   // Going = accepted, asked, invited, waitlisted.
-  const todoLines = coming.filter((l) => l.action);
-  const dateLines = coming.filter((l) => !l.action);
   const hostingItems = groups.find((g) => g.key === "hosting")!.items;
   const goingItems = [...groups.find((g) => g.key === "going")!.items, ...groups.find((g) => g.key === "waiting")!.items];
   // Money in EUR only, by role (CLAUDE.md "Manage – Money nach Rolle"): You pay – the Houses you're a guest in (open or paid, the deadline);
@@ -447,14 +444,12 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
           dark). From 1100 × 760 the 3 × 2 tiles fill the window: 24px above, left, right and between them, the grid ending 24px over the tab
           bar (it sits 12px inside --tabbar-safe), both rows equally high. Smaller: the tiles one under the other, the page scrolls. */}
       <div data-your-houses data-no-header className="px-6 pt-6 max-md:px-(--page-margin)">
-        <div data-manage-dashboard className="flex flex-col fit:h-[calc(100dvh-var(--band-h,0px)-var(--tabbar-safe)+12px-48px)]">
+        <div data-manage-dashboard className="flex flex-col pb-6">
           <Dashboard
             now={now}
-            meName={meUser?.name.split(" ")[0] ?? null}
             running={stayNow}
             next={stayNext}
-            todo={todoLines}
-            dates={dateLines}
+            upNext={coming.toSorted((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"))}
             hosting={hostingItems}
             going={goingItems}
             pastHosting={pastItems.filter((i) => i.stay.hostId === me)}
@@ -819,85 +814,95 @@ type DashMoney = {
   pay: PayRow[];
   earn: EarnRow[];
 };
-type TileKey = "todo" | "coming" | "hosting" | "going" | "money";
-const TILE_KEYS: readonly TileKey[] = ["todo", "coming", "hosting", "going", "money"];
+type TileKey = "next" | "hosting" | "going" | "plans" | "money";
+const TILE_KEYS: readonly TileKey[] = ["next", "hosting", "going", "plans", "money"];
 
-/** The light tiles' colours (tokens in tokens.css): a soft tint in the head, a round icon in full colour; To do stays the one dark tile. */
-const TILE_COLOR: Record<Exclude<TileKey, "todo">, string> = { going: "var(--tile-going)", hosting: "var(--tile-hosting)", coming: "var(--tile-coming)", money: "var(--tile-money)" };
-const TILE_ICON: Record<Exclude<TileKey, "todo">, LucideIcon> = { going: Luggage, hosting: House, coming: CalendarDays, money: Wallet };
-
-/** Light: white with a fine shadow; dark: the raised grey (--surface). "To do" the one dark tile (.ground-dark – its text light in both modes;
- *  dark mode a step lighter than the others). Every tile sets its own text tokens – no dark words on dark. */
-const TILE = "relative flex min-h-[220px] min-w-0 flex-col overflow-hidden rounded-(--card-radius) p-5 text-ink fit:min-h-0";
-const TILE_PLAIN = "bg-(--surface) shadow-(--shadow-card)";
-const tileSurface = (key: TileKey) => (key === "todo" ? "ground-dark" : TILE_PLAIN);
-const tileStyle = (key: TileKey): CSSProperties | undefined => (key === "todo" ? undefined : ({ "--tile-c": TILE_COLOR[key] } as CSSProperties));
-/** Without the whole window (below fit): a fixed number of rows. */
-const TILE_DEFAULT_ROWS = { todo: 4, coming: 4, hosting: 3, going: 3 } as const;
-/** A row's height (px, with its gap): the task/date rows 40px, a House row 56px + 4px. */
-const ROW_H = { todo: 40, coming: 40, hosting: 60, going: 60 } as const;
+/** Every tile the same (CLAUDE.md "Manage überarbeitet"): neutral – light white, dark the raised graphite; the head an icon in the normal icon
+ *  colour, the title, the count, ›. No colour of its own; orange only on open tasks inside. */
+const TILE_ICON: Record<TileKey, LucideIcon> = { next: CalendarClock, going: Luggage, hosting: House, plans: UsersRound, money: Wallet };
+const TILE = "relative flex min-h-[200px] min-w-0 flex-col overflow-hidden rounded-(--card-radius) bg-(--surface) p-5 text-ink shadow-(--shadow-card)";
+/** Rows a tile shows before "+ n more". */
+const TILE_ROWS: Record<Exclude<TileKey, "money">, number> = { next: 5, going: 3, hosting: 3, plans: 3 };
 const GROW_MS = 350;
 const GROW_EASE = "cubic-bezier(.2,.8,.2,1)";
 
-/** How many rows fit into a box (its measured height); all of them, or fewer with one slot kept for "+ n more". `reserved`: rows that always stay. */
-function useFitRows(total: number, rowH: number, fallback: number, reserved = 0): { ref: (el: HTMLDivElement | null) => void; shown: number } {
-  const fit = useMediaQuery(MEDIA.fit);
-  const [el, setEl] = useState<HTMLDivElement | null>(null);
-  const [h, setH] = useState(0);
-  useEffect(() => {
-    if (!el) return;
-    const ro = new ResizeObserver(() => setH(el.clientHeight));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [el]);
-  const slots = Math.max(1, (fit && h > 0 ? Math.floor(h / rowH) : fallback) - reserved);
-  return { ref: setEl, shown: total <= slots ? total : Math.max(0, slots - 1) };
+/** A saved "Find my people" plan (lib/intents): where · month and its state – a group with you in it ("3 of 5 found", "Crew found"), else waiting. */
+type PlanRow = { key: string; place: string; month: string; status: string; found: boolean; href: string };
+
+function usePlans(): PlanRow[] {
+  const t = useTranslations("houses.home.dash.tiles.plans");
+  const tIntent = useTranslations("explore.intent");
+  const monthName = useMonthName();
+  const store = useStore();
+  const { intents, groups } = useIntentState();
+  const me = store.currentUserId;
+  if (!me) return [];
+  return intents
+    .filter((i) => i.userId === me && i.status !== "expired")
+    .toSorted((a, b) => (a.months[0] ?? "").localeCompare(b.months[0] ?? ""))
+    .map((i) => {
+      const group = groups.find((g) => g.memberIds.includes(me) && g.status !== "expired" && g.criteria.where.label === i.where.label && g.criteria.months.some((m) => i.months.includes(m)));
+      const place = i.where.type === "open" ? tIntent("anywhere") : i.where.label;
+      const q = new URLSearchParams();
+      const id = i.where.type === "open" ? null : placeByName(i.where.label)?.id;
+      if (id) q.set("place", id);
+      if (i.months[0]) q.set("month", i.months[0]);
+      if (i.vibes.length) q.set("vibe", i.vibes.join(","));
+      return {
+        key: i.id,
+        place,
+        month: i.months[0] ? monthName(i.months[0], "bare") : tIntent("anyMonth"),
+        status: group ? (group.status === "crew" ? t("crew") : t("found", { count: group.memberIds.length, size: group.targetSize })) : t("waiting"),
+        found: Boolean(group),
+        href: `/go${q.size ? `?${q}` : ""}`,
+      };
+    });
 }
 
-/** The head of a light tile (CLAUDE.md "Manage – Farbköpfe"): a soft tint (8 %) of the tile's colour over the full width, a round icon in its
- *  full colour, the title – a button with › only when there's more than fits. */
-function TileHead({ tileKey, title, onOpen }: { tileKey: TileKey; title: string; onOpen?: () => void }) {
-  const Icon = tileKey === "todo" ? null : TILE_ICON[tileKey];
+/** The head of a tile: icon (normal icon colour), title, count, › – a button when the tile can grow. */
+function TileHead({ tileKey, title, count, onOpen }: { tileKey: TileKey; title: string; count?: number; onOpen?: () => void }) {
+  const Icon = TILE_ICON[tileKey];
   const label = (
     <>
-      {Icon && (
-        <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-(--tile-c) text-white">
-          <Icon className="size-4" strokeWidth={2} />
-        </span>
-      )}
+      <Icon aria-hidden className="size-[18px] shrink-0 text-muted" strokeWidth={1.75} />
       <span className="truncate">{title}</span>
+      {count !== undefined && count > 0 && <span className="font-normal tabular-nums text-muted">{count}</span>}
       {onOpen && <ChevronRight aria-hidden className="size-4 shrink-0 text-muted transition-transform duration-150 group-hover/tile:translate-x-0.5" />}
     </>
   );
+  const cls = "inline-flex min-w-0 items-center gap-2 text-body-lg font-semibold text-ink";
   return (
-    <h2 id={`tile-${tileKey}`} data-tile-head={tileKey === "todo" ? "dark" : ""} className="-mx-5 -mt-5 mb-2 flex h-14 shrink-0 items-center px-5">
+    <h2 id={`tile-${tileKey}`} className="mb-2 flex h-8 shrink-0 items-center">
       {onOpen ? (
-        <button type="button" onClick={onOpen} data-tile-title className="group/tile inline-flex min-w-0 items-center gap-2 text-body-lg font-semibold text-ink">
+        <button type="button" onClick={onOpen} data-tile-title className={cn("group/tile", cls)}>
           {label}
         </button>
       ) : (
-        <span data-tile-title className="inline-flex min-w-0 items-center gap-2 text-body-lg font-semibold text-ink">{label}</span>
+        <span data-tile-title className={cls}>
+          {label}
+        </span>
       )}
     </h2>
   );
 }
 
 /**
- * Manage as a dashboard (CLAUDE.md "Manage – Kacheln vergrößern sich", "Manage – Feinschliff"): row 1 (≈ 55 %) Now (40 %) · To do (60 %);
- * row 2 (≈ 45 %) Going · Hosting · Coming up · Money (no Hosting without hosted Houses). Each tile shows as many rows as fit, the rest as
- * "+ n more". The title or "+ n more" grows the tile from its own place over the whole grid (FLIP, transform, 350ms); the others fade and
- * shrink to .98, the content comes in after 150ms; ✕, Esc and the browser's back run it backwards (?open=…). A row opens its House directly.
+ * Manage (CLAUDE.md "Manage überarbeitet"): top left "Now" as a compact strip (only with a House now or next), top right "Next up" (tasks and
+ * dates mixed by date, at most 5, "+ n more"); below four neutral tiles Going · Hosting · Plans · Money – an empty one left out. Nothing at all
+ * (no Houses, no plans, no tasks – or the Dev menu's "Manage: empty state"): "Nothing planned yet." with Find my people · Open a House and
+ * "Going soon from your people". A tile's title or "+ n more" grows it over the whole grid (FLIP, transform, 350ms); ✕, Esc, back run it back.
  */
-function Dashboard({ now, meName, running, next, todo, dates, hosting, going, pastHosting, pastGoing, requestOf, hostAnotherHref, money }: { now: string; meName: string | null; running: Stay[]; next?: Stay; todo: UpLine[]; dates: UpLine[]; hosting: DashItem[]; going: DashItem[]; pastHosting: DashItem[]; pastGoing: DashItem[]; requestOf: (stay: Stay) => JoinRequest | undefined; hostAnotherHref: string; money: DashMoney }) {
+function Dashboard({ now, running, next, upNext, hosting, going, pastHosting, pastGoing, requestOf, hostAnotherHref, money }: { now: string; running: Stay[]; next?: Stay; upNext: UpLine[]; hosting: DashItem[]; going: DashItem[]; pastHosting: DashItem[]; pastGoing: DashItem[]; requestOf: (stay: Stay) => JoinRequest | undefined; hostAnotherHref: string; money: DashMoney }) {
   const t = useTranslations("houses.home.dash.tiles");
   const router = useRouter();
   const params = useSearchParams();
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const forceEmpty = useDevSetting("manageEmpty");
+  const plans = usePlans();
   const raw = params.get("open");
   const open = TILE_KEYS.includes(raw as TileKey) ? (raw as TileKey) : null;
   const boxRef = useRef<HTMLDivElement>(null);
   const pushed = useRef(false);
-  // The grown tile (FLIP): it lies over the whole grid; `from` is the transform that puts it back on its own tile, `full` drops it.
   const [anim, setAnim] = useState<{ key: TileKey; from: string; full: boolean } | null>(null);
   const transformOf = (key: TileKey) => {
     const box = boxRef.current?.getBoundingClientRect();
@@ -905,7 +910,6 @@ function Dashboard({ now, meName, running, next, todo, dates, hosting, going, pa
     if (!box || !tile || box.width === 0 || box.height === 0) return "none";
     return `translate(${tile.left - box.left}px, ${tile.top - box.top}px) scale(${tile.width / box.width}, ${tile.height / box.height})`;
   };
-  // Follow the URL: ?open=x grows x; without it the grown tile runs back to its place, then goes.
   useEffect(() => {
     if (open) {
       if (anim?.key === open && anim.full) return;
@@ -944,13 +948,15 @@ function Dashboard({ now, meName, running, next, todo, dates, hosting, going, pa
     // eslint-disable-next-line react-hooks/exhaustive-deps -- close reads the current URL
   }, [open]);
 
-  const withHosting = hosting.length > 0;
-  const titleOf = (key: TileKey) => (key === "money" ? t("money.title") : key === "coming" ? t("coming.title") : t(`${key}.title`, { count: key === "todo" ? todo.length : key === "hosting" ? hosting.length : going.length }));
+  const strip = running[0] ?? next;
+  const noHouses = !strip && hosting.length === 0 && going.length === 0;
+  if (forceEmpty || (noHouses && plans.length === 0 && upNext.length === 0)) return <ManageEmpty />;
+
+  const hasMoney = money.toPay.total > 0 || (money.earned?.total ?? 0) > 0 || money.next !== null;
+  const titleOf = (key: TileKey) => t(`${key}.title`);
+  const countOf: Record<TileKey, number | undefined> = { next: upNext.length, going: going.length, hosting: hosting.length, plans: plans.length, money: undefined };
   const faded = anim !== null && (anim.full || !reduced);
-  const others = cn(
-    "grid gap-6 transition-[opacity,scale] motion-reduce:transition-opacity",
-    faded && anim?.full && "pointer-events-none scale-[.98] opacity-0",
-  );
+  const others = cn("grid gap-6 transition-[opacity,scale] motion-reduce:transition-opacity", faded && anim?.full && "pointer-events-none scale-[.98] opacity-0");
   const othersStyle: CSSProperties = { transitionDuration: `${GROW_MS}ms`, transitionTimingFunction: GROW_EASE };
   const another = (
     <Link href={hostAnotherHref} className="-mx-2 flex items-center gap-3 rounded-[14px] px-2 py-1">
@@ -960,54 +966,42 @@ function Dashboard({ now, meName, running, next, todo, dates, hosting, going, pa
       <span className="text-body font-medium text-ink">{t("hosting.another")}</span>
     </Link>
   );
+  // The lower row: only what has something (a partly empty Manage hides its empty tiles instead of empty boxes).
+  const lower: ReactNode[] = [];
+  if (going.length > 0 || pastGoing.length > 0)
+    lower.push(
+      <ListTile key="going" tileKey="going" title={titleOf("going")} count={countOf.going} total={going.length} onOpen={openTile} forceOpen={pastGoing.length > 0} empty={t("going.empty")} render={(n) => going.slice(0, n).map((item) => <DashHouseRow key={item.key} item={item} now={now} request={requestOf(item.stay)} />)} />,
+    );
+  if (hosting.length > 0 || pastHosting.length > 0)
+    lower.push(
+      <ListTile key="hosting" tileKey="hosting" title={titleOf("hosting")} count={countOf.hosting} total={hosting.length} onOpen={openTile} forceOpen={pastHosting.length > 0} after={another} render={(n) => hosting.slice(0, n).map((item) => <DashHouseRow key={item.key} item={item} now={now} request={requestOf(item.stay)} />)} />,
+    );
+  if (plans.length > 0)
+    lower.push(<ListTile key="plans" tileKey="plans" title={titleOf("plans")} count={countOf.plans} total={plans.length} onOpen={openTile} render={(n) => plans.slice(0, n).map((p) => <PlanLine key={p.key} plan={p} />)} />);
+  if (hasMoney) lower.push(<MoneyTile key="money" money={money} title={titleOf("money")} onOpen={openTile} />);
+  const LOWER_COLS = ["", "split:grid-cols-1", "split:grid-cols-2", "split:grid-cols-3", "split:grid-cols-4"];
   return (
-    <div ref={boxRef} data-dashboard className="relative flex min-h-0 flex-1 flex-col gap-6">
-      {/* Four equal columns, 24px apart, in both rows (CLAUDE.md "Manage – Raster symmetrisch"): Now over 1–2, To do over 3–4 – every upright
-          edge lines up with the row below. */}
-      <div className={cn(others, "md:grid-cols-2 fit:min-h-0 fit:flex-[55_1_0] fit:grid-cols-4")} style={othersStyle}>
-        <div className="grid min-h-0 min-w-0 fit:col-span-2">
-          <NowTile running={running} next={next} now={now} meName={meName} />
+    <div ref={boxRef} data-dashboard className="relative flex flex-col gap-6">
+      {(strip || upNext.length > 0) && (
+        <div className={cn(others, strip && upNext.length > 0 && "split:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]", "items-start")} style={othersStyle}>
+          {strip && <NowStrip stay={strip} isNow={running.length > 0} now={now} />}
+          {upNext.length > 0 && (
+            <ListTile tileKey="next" title={titleOf("next")} count={countOf.next} total={upNext.length} onOpen={openTile} render={(n) => upNext.slice(0, n).map((l) => <ComingRow key={l.key} line={l} now={now} dense />)} />
+          )}
         </div>
-        <div className="grid min-h-0 min-w-0 fit:col-span-2">
-          <ListTile tileKey="todo" title={titleOf("todo")} total={todo.length} onOpen={openTile} empty={t("todo.empty")} render={(n) => todo.slice(0, n).map((l) => <ComingRow key={l.key} line={l} now={now} bare dense />)} />
+      )}
+      {lower.length > 0 && (
+        <div className={cn(others, "md:grid-cols-2", LOWER_COLS[lower.length])} style={othersStyle}>
+          {lower}
         </div>
-      </div>
-      <div className={cn(others, "md:grid-cols-2 fit:min-h-0 fit:flex-[45_1_0] fit:grid-cols-4")} style={othersStyle}>
-        <ListTile
-          tileKey="going"
-          title={titleOf("going")}
-          total={going.length}
-          onOpen={openTile}
-          forceOpen={pastGoing.length > 0}
-          empty={
-            <>
-              {t("going.empty")} ·{" "}
-              <Link href="/houses" className="font-semibold text-ink hover:underline">
-                {t("going.emptyAction")}
-              </Link>
-            </>
-          }
-          render={(n) => going.slice(0, n).map((item) => <DashHouseRow key={item.key} item={item} now={now} request={requestOf(item.stay)} />)}
-        />
-        {withHosting && (
-          <ListTile tileKey="hosting" title={titleOf("hosting")} total={hosting.length} onOpen={openTile} forceOpen={pastHosting.length > 0} reserved={1} after={another} render={(n) => hosting.slice(0, n).map((item) => <DashHouseRow key={item.key} item={item} now={now} request={requestOf(item.stay)} />)} />
-        )}
-        <ListTile tileKey="coming" title={titleOf("coming")} total={dates.length} onOpen={openTile} empty={t("coming.empty")} render={(n) => dates.slice(0, n).map((l) => <ComingRow key={l.key} line={l} now={now} dense />)} />
-        {/* Without Hosting Money takes columns 3–4 – the middle edge still lines up with row 1's. */}
-        <div className={cn("grid min-h-0 min-w-0", !withHosting && "fit:col-span-2")}>
-          <MoneyTile money={money} title={titleOf("money")} onOpen={openTile} />
-        </div>
-      </div>
+      )}
       {anim && (
-        // The grown tile: laid over the whole grid, moved and scaled from its own tile and back (transform only), the tile's tint.
         <section
           aria-labelledby={`grown-${anim.key}`}
           data-tile-grown={anim.key}
           data-dash-tile
-          className={cn(TILE, anim.key === "todo" ? "ground-dark" : "shadow-(--shadow-md)", "absolute inset-0 z-10 origin-top-left")}
+          className={cn(TILE, "absolute inset-0 z-10 min-h-[480px] origin-top-left shadow-(--shadow-md)")}
           style={{
-            ...tileStyle(anim.key),
-            ...(anim.key === "todo" ? {} : { backgroundColor: "color-mix(in oklab, var(--tile-c) 8%, var(--surface))" }),
             transform: reduced || anim.full ? "none" : anim.from,
             opacity: reduced && !anim.full ? 0 : 1,
             transition: reduced ? `opacity ${GROW_MS}ms ease` : `transform ${GROW_MS}ms ${GROW_EASE}`,
@@ -1015,35 +1009,29 @@ function Dashboard({ now, meName, running, next, todo, dates, hosting, going, pa
         >
           <div className="mb-4 flex shrink-0 items-center justify-between gap-4">
             <h2 id={`grown-${anim.key}`} className="flex items-center gap-2 text-h3 text-ink">
-              {anim.key !== "todo" &&
-                (() => {
-                  const Icon = TILE_ICON[anim.key];
-                  return (
-                    <span aria-hidden className="grid size-8 place-items-center rounded-full bg-(--tile-c) text-white">
-                      <Icon className="size-4" strokeWidth={2} />
-                    </span>
-                  );
-                })()}
+              {(() => {
+                const Icon = TILE_ICON[anim.key];
+                return <Icon aria-hidden className="size-5 text-muted" strokeWidth={1.75} />;
+              })()}
               {titleOf(anim.key)}
             </h2>
             <button type="button" onClick={close} aria-label={t("close")} className="grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-ink/8 hover:text-ink">
               <X aria-hidden className="size-5" />
             </button>
           </div>
-          {/* The content after 150ms (in) – out at once (back). */}
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain transition-opacity duration-200" style={{ opacity: anim.full ? 1 : 0, transitionDelay: anim.full ? "150ms" : "0ms" }}>
-            {anim.key === "todo" && (
-              <ul data-grown-list className="flex flex-col gap-2">
-                {todo.map((l) => (
-                  <li key={l.key}>
-                    <ComingRow line={l} now={now} bare />
+            {anim.key === "next" && <ComingByMonth lines={upNext} now={now} />}
+            {anim.key === "going" && <HouseHistory current={going} past={pastGoing} now={now} requestOf={requestOf} />}
+            {anim.key === "hosting" && <HouseHistory current={hosting} past={pastHosting} now={now} requestOf={requestOf} after={another} />}
+            {anim.key === "plans" && (
+              <ul className="flex flex-col gap-1">
+                {plans.map((p) => (
+                  <li key={p.key}>
+                    <PlanLine plan={p} />
                   </li>
                 ))}
               </ul>
             )}
-            {anim.key === "coming" && <ComingByMonth lines={dates} now={now} />}
-            {anim.key === "going" && <HouseHistory current={going} past={pastGoing} now={now} requestOf={requestOf} />}
-            {anim.key === "hosting" && <HouseHistory current={hosting} past={pastHosting} now={now} requestOf={requestOf} after={another} />}
             {anim.key === "money" && <MoneyByRole money={money} />}
           </div>
         </section>
@@ -1052,16 +1040,30 @@ function Dashboard({ now, meName, running, next, todo, dates, hosting, going, pa
   );
 }
 
-/** A list tile: its coloured head (› only when there's more than fits), as many rows as fit, "+ n more", optional rows that always stay. */
-function ListTile({ tileKey, title, total, onOpen, render, empty, after, reserved = 0, forceOpen = false }: { tileKey: Exclude<TileKey, "money">; title: string; total: number; onOpen: (key: TileKey) => void; render: (n: number) => ReactNode[]; empty?: ReactNode; /** A last row that always shows ("+ Open another House") */ after?: ReactNode; reserved?: number; /** Openable even when everything fits (Going/Hosting with a past) */ forceOpen?: boolean }) {
+/** A plan: "Chiang Mai · Feb", its state ("3 of 5 found" in the text colour, "waiting" grey) – a click edits it (/go with its answers). */
+function PlanLine({ plan }: { plan: PlanRow }) {
+  return (
+    <Link href={plan.href} className="-mx-2 flex h-12 items-center gap-3 rounded-[14px] px-2 transition-colors duration-150 hover:bg-(--fill)">
+      <span className="min-w-0 flex-1 truncate text-body font-medium text-ink">
+        {plan.place} · {plan.month}
+      </span>
+      <span className={cn("shrink-0 text-small", plan.found ? "font-semibold text-ink" : "text-muted")}>{plan.status}</span>
+      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted" />
+    </Link>
+  );
+}
+
+/** A list tile: the neutral head (› only when it can grow), up to its rows, "+ n more", optional rows that always stay. */
+function ListTile({ tileKey, title, count, total, onOpen, render, empty, after, forceOpen = false }: { tileKey: Exclude<TileKey, "money">; title: string; count?: number; total: number; onOpen: (key: TileKey) => void; render: (n: number) => ReactNode[]; empty?: ReactNode; /** A last row that always shows ("+ Open another House") */ after?: ReactNode; /** Openable even when everything fits (Going/Hosting with a past) */ forceOpen?: boolean }) {
   const t = useTranslations("houses.home.dash.tiles");
-  const { ref, shown } = useFitRows(total, ROW_H[tileKey], TILE_DEFAULT_ROWS[tileKey], reserved);
+  const max = TILE_ROWS[tileKey];
+  const shown = total <= max ? total : max;
   const more = total - shown;
   const openable = more > 0 || forceOpen;
   return (
-    <section aria-labelledby={`tile-${tileKey}`} data-tile={tileKey} data-dash-tile className={cn(TILE, tileSurface(tileKey))} style={tileStyle(tileKey)}>
-      <TileHead tileKey={tileKey} title={title} onOpen={openable ? () => onOpen(tileKey) : undefined} />
-      <div ref={ref} className="min-h-0 flex-1 overflow-hidden">
+    <section aria-labelledby={`tile-${tileKey}`} data-tile={tileKey} data-dash-tile className={TILE}>
+      <TileHead tileKey={tileKey} title={title} count={count} onOpen={openable ? () => onOpen(tileKey) : undefined} />
+      <div className="min-h-0 flex-1">
         {total === 0 && !after ? (
           <p className="text-body text-muted">{empty}</p>
         ) : (
@@ -1143,103 +1145,79 @@ function ComingByMonth({ lines, now }: { lines: UpLine[]; now: string }) {
 }
 
 /**
- * "Now" (CLAUDE.md "Manage – Now-Zustände", "Feinschliff"): the notch top left with the host (avatar + name, like the House cards). a) every
- * House whose dates contain today – "NOW", title, "Ends in X days", "Open chat"; several: pages sideways (swipe, arrows), dots bottom right;
- * b) else the next one – "NEXT", "Starts in X days"; c) none – a light theme image, "No House yet", "Find a House" and "Open a House". Under the
- * label small "Welcome back, {name}".
+ * "Now" as a compact strip (CLAUDE.md "Manage überarbeitet"): a small rounded picture, "Now · {House}" or "Next · {House} · starts in X days",
+ * a short line (dates · place), "Open chat". The whole strip opens the House; none now or next – no strip.
  */
-function NowTile({ running, next, now, meName }: { running: Stay[]; next?: Stay; now: string; meName: string | null }) {
-  const t = useTranslations("houses.home.dash.tiles");
+function NowStrip({ stay, isNow, now }: { stay: Stay; isNow: boolean; now: string }) {
+  const t = useTranslations("houses.home.dash.tiles.now");
   const td = useTranslations("houses.home.dash");
   const store = useStore();
-  const openEntry = useOpenHouseEntry();
-  const stays = running.length > 0 ? running : next ? [next] : [];
-  const [index, setIndex] = useState(0);
-  const touchX = useRef<number | null>(null);
-  const welcome = meName ? <p className="mt-0.5 text-small">{t("now.welcome", { name: meName })}</p> : null;
-  if (stays.length === 0)
-    return (
-      <section data-tile="now" data-now-state="none" className="relative min-h-[220px] overflow-hidden rounded-(--card-radius) bg-(--surface) shadow-(--shadow-card)">
-        {UP_NEXT_EMPTY_IMAGE && <Img src={UP_NEXT_EMPTY_IMAGE} alt="" fill sizes="(min-width: 1100px) 40vw, 100vw" className="object-cover opacity-90" />}
-        {/* Light over the photo: the tile's ground fades in from the bottom, so the dark words stay readable. */}
-        <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_20%,var(--surface)_78%)]" />
-        <div className="relative flex h-full flex-col justify-between p-5 text-ink">
-          <div>
-            <p className="text-small font-semibold uppercase tracking-[0.08em] text-muted">{t("now.labelNow")}</p>
-            {welcome && <div className="text-muted">{welcome}</div>}
-          </div>
-          <div>
-            <p className="text-h3 text-ink">{t("now.empty")}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Link href="/houses" className="press inline-flex h-9 items-center rounded-full bg-ink px-4 text-nav font-semibold text-inverse transition-[scale] hover:scale-[0.98]">
-                {t("now.emptyAction")}
-              </Link>
-              <Link href={openEntry.href} className="press inline-flex h-9 items-center rounded-full bg-(--fill) px-4 text-nav font-semibold text-ink transition-[scale] hover:scale-[0.98]">
-                {openEntry.label}
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-    );
-  const i = Math.min(index, stays.length - 1);
-  const stay = stays[i];
-  const isNow = running.length > 0;
-  const host = findUser(store, stay.hostId);
+  const f = useFormat();
   const today = now.slice(0, 10);
   const days = Math.max(0, Math.round((Date.parse(stay.startDate) - Date.parse(today)) / 86_400_000));
-  const endsIn = Math.round((Date.parse(stay.endDate) - Date.parse(today)) / 86_400_000);
-  const cover = housePhotos(stay, host)[0];
+  const cover = housePhotos(stay, findUser(store, stay.hostId))[0];
   const chat = getCrewThread(store, stay.id) ? `/messages/${crewThreadId(stay.id)}` : `/houses/${stay.id}?tab=chat`;
-  const go = (d: number) => setIndex((x) => (Math.min(x, stays.length - 1) + d + stays.length) % stays.length);
+  const name = shortNameOf(stay);
   return (
-    <NotchedCard
-      className="group/now min-h-[220px] w-full fit:h-full"
-      clipClassName="rounded-(--card-radius) bg-(--stage-bg)"
-      tabKey={stay.id}
-      tab={host ? <CardTab host={host} /> : null}
-    >
-      <div
-        data-tile="now"
-        data-now-state={isNow ? "now" : "next"}
-        className="relative h-full min-h-[220px]"
-        onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
-        onTouchEnd={(e) => {
-          if (touchX.current === null || stays.length < 2) return;
-          const dx = e.changedTouches[0].clientX - touchX.current;
-          if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
-          touchX.current = null;
-        }}
-      >
-        {cover && <Img key={stay.id} src={cover} alt="" fill sizes="(min-width: 1100px) 40vw, 100vw" className="object-cover" />}
-        <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_30%,rgba(12,10,9,0.82)_100%)]" />
-        <Link href={`/houses/${stay.id}`} aria-label={stay.title} className="absolute inset-0 z-[1]" />
-        {stays.length > 1 && (
-          <>
-            <button type="button" onClick={() => go(-1)} aria-label={t("now.prev")} className="spot-arrow absolute left-3 top-1/2 z-[3] grid size-9 -translate-y-1/2 place-items-center rounded-full opacity-0 transition-opacity group-hover/now:opacity-100 pointer-coarse:hidden">
-              <ChevronLeft aria-hidden className="size-5" />
-            </button>
-            <button type="button" onClick={() => go(1)} aria-label={t("now.next")} className="spot-arrow absolute right-3 top-1/2 z-[3] grid size-9 -translate-y-1/2 place-items-center rounded-full opacity-0 transition-opacity group-hover/now:opacity-100 pointer-coarse:hidden">
-              <ChevronRight aria-hidden className="size-5" />
-            </button>
-            <span className="absolute bottom-5 right-5 z-[3] flex gap-1.5">
-              {stays.map((s, n) => (
-                <button key={s.id} type="button" onClick={() => setIndex(n)} aria-label={s.title} aria-current={n === i || undefined} data-tap="none" className={cn("size-2 rounded-full transition-colors", n === i ? "bg-on-image" : "bg-on-image/45")} />
-              ))}
-            </span>
-          </>
-        )}
-        <div className="pointer-events-none absolute inset-x-5 bottom-5 z-[2] min-w-0 pr-16 text-on-image">
-          <p className="text-small font-semibold uppercase tracking-[0.08em] text-on-image">{isNow ? t("now.labelNow") : t("now.labelNext")}</p>
-          <div className="text-on-image/85">{welcome}</div>
-          <p className="mt-2 line-clamp-2 text-h3 text-on-image">{stay.title}</p>
-          <p className="text-small text-on-image/85">{isNow ? (endsIn <= 0 ? td("hero.moveOutToday") : td("hero.endsIn", { days: endsIn })) : t("now.startsIn", { days })}</p>
-          <Link href={chat} className="press pointer-events-auto relative z-[3] mt-3 inline-flex h-9 items-center rounded-full bg-plate px-4 text-nav font-semibold text-(--plate-ink) transition-[scale] hover:scale-[0.98]">
-            {td("hero.openChat")}
-          </Link>
-        </div>
+    <section data-tile="now" data-now-state={isNow ? "now" : "next"} className="relative flex min-w-0 items-center gap-4 rounded-(--card-radius) bg-(--surface) p-4 shadow-(--shadow-card)">
+      <Link href={`/houses/${stay.id}`} aria-label={stay.title} className="absolute inset-0 rounded-(--card-radius)" />
+      <span className="relative size-16 shrink-0 overflow-hidden rounded-2xl bg-(--fill)">{cover && <Img src={cover} alt="" fill sizes="64px" className="object-cover" />}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-body-lg font-semibold text-ink">{isNow ? t("nowLine", { house: name }) : t("nextLine", { house: name, days })}</span>
+        <span className="block truncate text-small text-muted">
+          {f.stayDates(stay)} · {placeShortOf(stay)}
+        </span>
+      </span>
+      <Link href={chat} className="press relative inline-flex h-9 shrink-0 items-center rounded-full bg-(--chip-bg) px-4 text-nav font-medium text-ink transition-colors duration-150 hover:bg-(--chip-bg-hover)">
+        {td("hero.openChat")}
+      </Link>
+    </section>
+  );
+}
+
+/**
+ * Nothing at all (CLAUDE.md "Manage überarbeitet"): "Nothing planned yet.", two large cards that start the flows – Find my people (/go) and
+ * Open a House – and under them "Going soon from your people" (1–3, with "Open a House together").
+ */
+function ManageEmpty() {
+  const t = useTranslations("houses.home.dash.empty");
+  const openEntry = useOpenHouseEntry();
+  const going = useGoingSoon(3);
+  const card = "press group flex min-h-[180px] flex-col justify-between gap-6 rounded-(--card-radius) bg-(--surface) p-6 shadow-(--shadow-card) transition-[scale] duration-150 hover:scale-[0.99]";
+  return (
+    <div data-manage-empty className="flex flex-col gap-6">
+      <h1 className="text-h2 text-ink">{t("title")}</h1>
+      <div className="grid gap-6 md:grid-cols-2">
+        <Link href="/go" className={card}>
+          <PeopleAccent aria-hidden className="size-8 text-ink" />
+          <span>
+            <span className="block text-h3 text-ink">{t("find")}</span>
+            <span className="mt-1 block text-body text-muted">{t("findText")}</span>
+          </span>
+        </Link>
+        <Link href={openEntry.href} className={card}>
+          <HousePlusAccent aria-hidden className="size-8 text-ink" />
+          <span>
+            <span className="block text-h3 text-ink">{openEntry.allowed ? t("open") : openEntry.label}</span>
+            <span className="mt-1 block text-body text-muted">{t("openText")}</span>
+          </span>
+        </Link>
       </div>
-    </NotchedCard>
+      {going.length > 0 && (
+        <section aria-labelledby="manage-going-soon">
+          <h2 id="manage-going-soon" className="text-row text-ink">
+            {t("goingSoon")}
+          </h2>
+          <ul className="mt-4 grid gap-(--card-gap) md:grid-cols-2 split:grid-cols-3">
+            {going.map(({ user, plan }) => (
+              <li key={`${user.id}-${plan.id}`}>
+                <GoingSoonCard user={user} plan={plan} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
   );
 }
 
@@ -1276,7 +1254,16 @@ function useDashHouse(item: DashItem, now: string, request?: JoinRequest) {
 
 /** A House in Hosting or Going: a round picture (48px, grown 64px), the title, its state ("5/5 · Review 4 requests", "Draft", "in 70 days"). */
 function DashHouseRow({ item, now, request, large = false }: { item: DashItem; now: string; request?: JoinRequest; large?: boolean }) {
+  const t = useTranslations("houses.home.dash.tiles.hosting");
   const house = useDashHouse(item, now, request);
+  // A draft from Open a House (CLAUDE.md "Manage überarbeitet"): "Draft: {name} · Continue →" – back into the flow where it stopped.
+  if (item.kind === "draft")
+    return (
+      <Link href={house.href} className="-mx-2 flex h-12 items-center gap-2 rounded-[14px] px-2 transition-colors duration-150 hover:bg-(--fill)">
+        <span className="min-w-0 flex-1 truncate text-body text-ink">{t("draft", { name: house.title })}</span>
+        <span className="shrink-0 text-small font-semibold text-muted">{t("continue")}</span>
+      </Link>
+    );
   return (
     <Link href={house.href} className="-mx-2 flex items-center gap-3 rounded-[14px] px-2 py-1">
       <span className={cn("relative shrink-0 overflow-hidden rounded-full bg-(--fill)", large ? "size-16" : "size-12")}>{house.cover && <Img src={house.cover} alt="" fill sizes={large ? "64px" : "48px"} className="object-cover" />}</span>
@@ -1301,7 +1288,7 @@ function MoneyTile({ money, title, onOpen }: { money: DashMoney; title: string; 
   ];
   const openable = money.pay.length > 0 || money.earn.length > 0;
   return (
-    <section aria-labelledby="tile-money" data-tile="money" data-dash-tile className={cn(TILE, TILE_PLAIN)} style={tileStyle("money")}>
+    <section aria-labelledby="tile-money" data-tile="money" data-dash-tile className={TILE}>
       <TileHead tileKey="money" title={title} onOpen={openable ? () => onOpen("money") : undefined} />
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
         {figures.map((x) => (

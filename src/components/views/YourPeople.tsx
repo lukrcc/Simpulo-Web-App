@@ -46,7 +46,7 @@ interface Person {
  * in the same order: "Your people · {n}" with the search, the invites, the people's cards, the suggestions' rows. No page of its own (/people
  * leads to /profile#spotlight).
  */
-export function PeopleContent() {
+export function PeopleContent({ belowTitle }: { /** Right under the section's heading (People's view switch) */ belowTitle?: ReactNode } = {}) {
   const t = useTranslations("people.page");
   const store = useStore();
   // The one clock (lib/useNow.ts – in dev with the Clock's time travel).
@@ -114,6 +114,7 @@ export function PeopleContent() {
           />
         </label>
       </div>
+      {belowTitle}
       {/* Invites from people beyond Your people (CLAUDE.md "Your people: vier Kreise", 6). */}
       <PeopleInvites />
       {people.length === 0 ? (

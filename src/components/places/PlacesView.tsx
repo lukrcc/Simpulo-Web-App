@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { ExploreTools, searchQuery, type SearchState } from "@/components/explore/ExploreSearch";
 import { CyclingHead } from "@/components/explore/SpotlightIntro";
+import { HousesPlacesTabs } from "@/components/explore/HousesPlacesTabs";
 import { placeById } from "@/lib/data/places";
 import { FindOwnPlace } from "./FindOwnPlace";
 import { MoreIn } from "./WhereToLook";
@@ -36,7 +37,7 @@ export function PlacesView() {
           "12 places →" (the filtered count) on the sentence's baseline; then the cards on the page grid, two a row from 744px. Below the
           list "Find your own place" (CLAUDE.md "Find your own place"). */}
       <div className="page-grid pb-16 pt-4 md:pt-2">
-        <CyclingHead title={t("hero.title")} sentences={[t("hero.s1"), t("hero.s2"), t("hero.s3"), t("hero.s4")]} link={t("hero.count", { count: places.length })} href="#places-list" />
+        <CyclingHead title={t("hero.title")} sentences={[t("hero.s1"), t("hero.s2"), t("hero.s3"), t("hero.s4")]} link={t("hero.count", { count: places.length })} href="#places-list" below={<HousesPlacesTabs active="places" />} />
         {/* A place chosen in the search capsule: "More in {place}" and its links right under the grey line (CLAUDE.md "Where to look als Kapseln"). */}
         {chosen && <MoreIn className="mt-4" place={chosen.name.split(",")[0]} country={chosen.country} q={{ city: chosen.name.split(",")[0], month: ex.month ?? "", people: pf.fits ?? 0 }} />}
         <div id="places-list" className="mt-6 scroll-mt-24">

@@ -99,7 +99,7 @@ export const TEST_ROUTES: readonly TestRoute[] = [
   { route: "/profile", key: "profil", label: "Profil", core: true },
   { route: "/saved", key: "saved", label: "Saved" },
   { route: "/go", key: "go", label: "Go somewhere (Intent)" },
-  { route: "/people", key: "people-find", label: "Find my people (Ergebnisse)" },
+  { route: "/people", key: "people-find", label: "People-Tab (Your people · Going soon · Suggested; mit ?place= die Ergebnisse von Find my people)" },
   { route: "/invite", key: "invite-friends", label: "Invite friends", skip: "leitet auf /profile?invite=1 (das Fenster „Invite friends“)" },
   { route: "/settings", key: "settings", label: "Settings", core: true },
   { route: "/settings/[...path]", key: "settings-bereich", label: "Settings › Bereich", example: "/settings/account" },

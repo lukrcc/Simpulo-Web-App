@@ -27,6 +27,7 @@ import { saveIntent, useIntentState } from "@/lib/intents/store";
 import type { Intent, IntentWhere } from "@/lib/intents/types";
 import type { Vibe } from "@/lib/mock";
 import { useStore } from "@/lib/store";
+import { useRequireAuth } from "@/components/auth/AuthProvider";
 import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +43,7 @@ export function GoSomewhere() {
   const store = useStore();
   const now = useNow();
   const monthName = useMonthName();
+  const requireAuth = useRequireAuth();
   const { intents } = useIntentState();
   const params = useSearchParams();
   const [step, setStep] = useState(0);
@@ -75,20 +77,20 @@ export function GoSomewhere() {
   const key = GO_STEPS[step];
   const last = step === GO_STEPS.length - 1;
 
-  const finish = () => {
+  const finish = (uid: string | null = store.currentUserId) => {
     const d = GO_DURATIONS.find((x) => x.key === duration);
     // The intent (signed out too: without a user) – where, months, length, vibes.
     if (now !== null) {
       const intent: Intent = {
-        id: `int-go-${store.currentUserId ?? "anon"}-${now.toString(36)}`,
-        userId: store.currentUserId ?? "",
+        id: `int-go-${uid ?? "anon"}-${now.toString(36)}`,
+        userId: uid ?? "",
         source: "go",
         where: where?.where ?? { type: "open", label: t("anywhere") },
         months: months?.length ? months : monthsList.slice(0, 6),
         durationWeeks: d ? { ...d.weeks } : { min: 1, max: 13 },
         vibes: vibes ?? [],
         budget: { min: 0, max: 1_000_000, currency: "EUR" },
-        visible: Boolean(store.currentUserId),
+        visible: Boolean(uid),
         createdAt: new Date(now).toISOString(),
         status: "active",
       };
@@ -101,7 +103,10 @@ export function GoSomewhere() {
     if (vibes?.length) q.set("vibe", vibes.join(","));
     router.push(`/people${q.size ? `?${q.toString()}` : ""}`);
   };
-  const next = () => (last ? finish() : setStep(step + 1));
+  // Guests (CLAUDE.md "Gäste"): the whole flow, then at the end the result and "Join to save your plan" – after signing in (mock) the plan is
+  // saved and sent on, as for anyone signed in.
+  const guest = !store.currentUserId;
+  const next = () => (last ? (guest ? requireAuth((uid) => finish(uid), { reason: "save" }) : finish()) : setStep(step + 1));
   // One step back lives top left in the bar (CLAUDE.md "Obere Leiste Feinschliff" › Zurück-Logik): ← from the second step, ✕ at the first;
   // every step its own address (?at=), so the browser's back goes step by step too.
   const stepBack = useStepHistory(String(step + 1), (raw) => {
@@ -128,9 +133,15 @@ export function GoSomewhere() {
 
   const bar = (
     <>
-      <MatchFaces count={match.count} userIds={match.userIds} ring="var(--ring-bg)" label={(n) => t("matches", { count: n })} className="min-w-0 text-small font-semibold text-ink" />
+      <MatchFaces
+        count={match.count}
+        userIds={match.userIds}
+        ring="var(--ring-bg)"
+        label={(n) => (last && guest ? t("guestResult", { count: n, where: anywhere || !where ? t("guestAnywhere") : where.where.label, month: months?.length ? monthName([...months].sort()[0]) : t("guestAnyMonth") }) : t("matches", { count: n }))}
+        className="min-w-0 text-small font-semibold text-ink"
+      />
       <Button onClick={next} disabled={needsAnswer} className="shrink-0">
-        {last ? t("find") : t("next")}
+        {last ? (guest ? t("joinToSave") : t("find")) : t("next")}
       </Button>
     </>
   );
