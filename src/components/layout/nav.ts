@@ -74,5 +74,7 @@ export function hidesTabBar(pathname: string, loggedIn = false): boolean {
   // An open chat (CLAUDE.md "Messages – Tab-Leiste in der Chatliste"): from 744px the list stands beside it with the compact bar; phones
   // hide the bar there by CSS (the chat's own screen, globals.css) – so the chat routes don't hide it here.
   const chat = /^\/(owner\/)?messages\/[^/]+/.test(pathname);
-  return (hasOwnHead(pathname) && !chat) || (pathname.startsWith("/house/") && !loggedIn) || pathname === "/get" || pathname === "/welcome" || pathname === "/preview" || (pathname === "/list-your-place" && !loggedIn);
+  // Open a House (CLAUDE.md "Tab-Leiste in den Abläufen"): the bar stays from 744px (the flow saves its draft itself); phones hide it by CSS
+  // (globals.css, [data-search-page="create"]) – their focus head and Back/Next bar stay as they were.
+  return (hasOwnHead(pathname) && !chat && pathname !== "/create") || (pathname.startsWith("/house/") && !loggedIn) || pathname === "/get" || pathname === "/welcome" || pathname === "/preview" || (pathname === "/list-your-place" && !loggedIn);
 }

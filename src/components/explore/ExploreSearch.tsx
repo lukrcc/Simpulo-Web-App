@@ -37,8 +37,6 @@ import { themeColor } from "@/config/theme-colors";
 import { themeOptionsOf } from "@/lib/themeOptions";
 import { DURATION_KEYS, eurRange, EMPTY_FILTERS, FREE_KEYS, HOUSE_TYPE_KEYS, regionOfStay, SEARCH_LENGTH_KEYS, WORK_KEYS, withFilters, type ExploreFilters, type LengthKey } from "@/lib/exploreFilters";
 import { useHeaderSlot } from "@/lib/headerSlot";
-import { Sheet } from "@/components/ui/Sheet";
-import { clearDraft, readDraft } from "@/components/create/model";
 import { LogoSearchMark } from "@/components/layout/LogoSearchMark";
 import { useHydrated } from "@/lib/useHydrated";
 import { DESK_MINS, EMPTY_PLACE_FILTERS, FITS_SIZES, PLACE_TYPE_KEYS, placeDetailCount, ROOM_MINS, ROOM_PRICE_STEPS, withPlaceFilters, type PlaceFilters } from "@/lib/placeFilters";
@@ -397,8 +395,9 @@ interface ToolsProps {
 
 function CountBadge({ n }: { n: number }) {
   return (
-    // The one badge (CLAUDE.md "Akzentfarbe Orange als System"): from 744px --accent, a white number, no ring, nudged into the circle.
-    <span aria-hidden className="absolute -right-1.5 -top-1.5 md:right-0.5 md:top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-(--brand-action-fill) md:bg-(--accent) px-1 text-badge font-semibold leading-none tabular-nums text-on-signal shadow-[0_0_0_2px_var(--plate)] md:shadow-none">
+    // The one badge (CLAUDE.md "Akzentfarbe Orange als System"): from 744px --accent, a white number, no ring; its centre exactly on the
+    // round end's edge at 45° top right (CLAUDE.md "Geteilte Kapsel als Yin-Yang" › Badge) – half in, half out; the same on every round button.
+    <span aria-hidden className="absolute -right-1.5 -top-1.5 md:right-auto md:left-[calc(100%-0.1464*var(--float-height))] md:top-[calc(0.1464*var(--float-height))] md:-translate-x-1/2 md:-translate-y-1/2 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-(--brand-action-fill) md:bg-(--accent) px-1 text-badge font-semibold leading-none tabular-nums text-on-signal shadow-[0_0_0_2px_var(--plate)] md:shadow-none">
       {n}
     </span>
   );
@@ -407,6 +406,13 @@ function CountBadge({ n }: { n: number }) {
 /** The header's capsule (from 744px): three fields and ⚙. */
 export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailOpen }: ToolsProps & { detailOpen: boolean; setDetailOpen: (open: boolean) => void }) {
   const t = useTranslations("explore.searchBar");
+  const searchWrap = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (searchWrap.current && Date.now() - flowLeftAt < 3000) {
+      flowLeftAt = 0;
+      fadeSearch(searchWrap.current, "in");
+    }
+  }, []);
   const tc = useTranslations("explore.capsule");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<FieldKey | null>(null);
@@ -442,6 +448,8 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
     // shared capsule with two equal halves, Houses "Find my people" (→ /go, or the trip's summary) · "Open a House", Places "Find a place"
     // (the place search's panel) · "Open a House here". The floating surface, --float-height high; the ♡ follows in SiteHeader.
     <div ref={rootRef} role="search" className="pointer-events-auto flex min-w-0 flex-nowrap items-center gap-2">
+      {/* Back from a flow: the search capsule fades in again (opacity + width, 200ms – CLAUDE.md "Tab-Leiste in den Abläufen"). */}
+      <span ref={searchWrap} className="flex shrink-0">
       <button
         type="button"
         data-filter-toggle
@@ -465,7 +473,8 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
         </span>
         {n > 0 && <CountBadge n={n} />}
       </button>
-      {/* The shared capsule with the slanted cut (CLAUDE.md "Geteilte Kapsel mit schrägem Schnitt") – the one component, also in the flows. */}
+      </span>
+      {/* The shared capsule – two shapes with a slanted gap (CLAUDE.md "Geteilte Kapsel – zwei Formen"), the one component, also in the flows. */}
       <SplitCapsule
         leftPressed={leftPressed}
         rightPressed={nav === "right"}
@@ -766,7 +775,7 @@ function HousesPanel({ draft, setDraft, sections, n, onApply, onClose, anchor, c
         aria-modal="true"
         aria-label={t("filterHouses")}
         data-houses-filter
-        className="fixed bottom-(--tabbar-safe) left-1/2 top-[calc(var(--band-h)+12px+var(--float-height)+12px)] z-[39] flex w-[min(1600px,calc(100vw-2*var(--page-gutter)))] -translate-x-1/2 flex-col overflow-hidden rounded-(--card-radius) bg-(--surface) text-left shadow-(--shadow-float)"
+        className="fixed bottom-(--tabbar-safe) left-1/2 top-[calc(var(--band-h)+12px+var(--float-top-h,var(--float-height))+12px)] z-[39] flex w-[min(1600px,calc(100vw-2*var(--page-gutter)))] -translate-x-1/2 flex-col overflow-hidden rounded-(--card-radius) bg-(--surface) text-left shadow-(--shadow-float)"
       >
         <div ref={contentRef} className="flex min-h-0 flex-1 flex-col">
           <div className="shrink-0 px-8 pt-5">
@@ -1148,33 +1157,43 @@ export function ExploreBarNav() {
 }
 
 /**
- * The top bar inside the two flows (CLAUDE.md "Obere Leiste in den Abläufen", from 744px): the same row as on Explore – [simpulo·lens]
- * [Find my people · Open a House] (♡) – portalled into the header's slot; the flow's own half pressed in. The other half switches straight to
- * the other flow; the pressed one leaves the flow (to Houses) – Open a House asks first "Save draft?" (Save keeps it, Discard drops it; with
- * nothing to save, or once the House is open, it just leaves). The search capsule leads to Houses with the search and filter panel open.
+ * The top bar inside the two flows (CLAUDE.md "Obere Leiste in den Abläufen", "Tab-Leiste in den Abläufen", from 744px): the same row as on
+ * Explore – [Find my people · Open a House] (♡) – portalled into the header's slot; the flow's own half pressed in. The search capsule fades
+ * out on arrival (opacity + width, 200ms) and back in on Houses when the flow is left; the rest stays centred. The other half switches straight
+ * to the other flow; the pressed one leaves the flow (to Houses) – Open a House's draft saves itself, so there is no question.
  */
 export function FlowBar({ flow }: { flow: "go" | "create" }) {
   const t = useTranslations("explore.capsule");
-  const tDraft = useTranslations("explore.flowBar");
+  const tFlow = useTranslations("explore.flowBar");
   const router = useRouter();
   const headerSlot = useHeaderSlot();
-  const [ask, setAsk] = useState(false);
+  const searchRef = useRef<HTMLSpanElement>(null);
   const leave = () => router.push("/houses");
-  const leaveCreate = () => (readDraft() && !document.querySelector("[data-flow-done]") ? setAsk(true) : leave());
+  // Out on arrival; marks the way back so Houses fades it in again.
+  useLayoutEffect(() => {
+    const el = searchRef.current;
+    if (el) fadeSearch(el, "out");
+    return () => {
+      flowLeftAt = Date.now();
+    };
+  }, [headerSlot]);
   if (!headerSlot) return null;
   return createPortal(
-    <div role="navigation" aria-label={tDraft("label")} className="pointer-events-auto flex min-w-0 flex-nowrap items-center gap-2">
-      <button
-        type="button"
-        data-search-toggle
-        aria-label={tDraft("search")}
-        onClick={() => router.push("/houses?open=filters")}
-        className="group material relative flex h-(--float-height) shrink-0 items-center rounded-full px-1.5 text-(--text)! transition-[scale,background-color] duration-150 hover:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) motion-reduce:hover:scale-100"
-      >
-        <span className="flex h-8 items-center px-3.5">
-          <LogoSearchMark />
-        </span>
-      </button>
+    <div role="navigation" aria-label={tFlow("label")} className="pointer-events-auto flex min-w-0 flex-nowrap items-center gap-2">
+      <span ref={searchRef} inert className="flex shrink-0">
+        <button
+          type="button"
+          data-search-toggle
+          tabIndex={-1}
+          aria-label={tFlow("search")}
+          onClick={() => router.push("/houses?open=filters")}
+          className="group material relative flex h-(--float-height) shrink-0 items-center rounded-full px-1.5 text-(--text)!"
+        >
+          <span className="flex h-8 items-center px-3.5">
+            <LogoSearchMark />
+          </span>
+        </button>
+      </span>
       <SplitCapsule
         leftPressed={flow === "go"}
         rightPressed={flow === "create"}
@@ -1186,7 +1205,7 @@ export function FlowBar({ flow }: { flow: "go" | "create" }) {
         }
         right={
           flow === "create" ? (
-            <button type="button" aria-pressed onClick={leaveCreate} className={FLOAT_SEGMENT}>
+            <button type="button" aria-pressed onClick={leave} className={FLOAT_SEGMENT}>
               <HousePlusAccent aria-hidden className="size-4 shrink-0" />
               <span className="truncate">{t("openHouse")}</span>
             </button>
@@ -1195,82 +1214,110 @@ export function FlowBar({ flow }: { flow: "go" | "create" }) {
           )
         }
       />
-      <Sheet open={ask} onClose={() => setAsk(false)} title={tDraft("saveTitle")}>
-        <p className="text-small leading-relaxed text-muted">{tDraft("saveText")}</p>
-        <div className="mt-6 flex justify-end gap-3">
-          <Button
-            variant="secondary"
-            onClick={() => {
-              clearDraft();
-              setAsk(false);
-              leave();
-            }}
-          >
-            {tDraft("discard")}
-          </Button>
-          <Button
-            onClick={() => {
-              setAsk(false);
-              leave();
-            }}
-          >
-            {tDraft("save")}
-          </Button>
-        </div>
-      </Sheet>
     </div>,
     headerSlot,
   );
 }
 
-/**
- * The shared capsule's cut (CLAUDE.md "Geteilte Kapsel mit schrägem Schnitt"): a slanted "/" over the full height – at the top 2 % right of
- * the middle, at the foot 2 % left of it; 1px, quiet (--split-line).
- */
-function SplitCut() {
-  return (
-    <svg aria-hidden className="pointer-events-none absolute inset-0 z-20 size-full" preserveAspectRatio="none" viewBox="0 0 100 100">
-      <line x1="52" y1="0" x2="48" y2="100" stroke="var(--split-line)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
+/** When a flow's bar went away last – Houses fades its search capsule back in if that was just now (a client navigation). */
+let flowLeftAt = 0;
+
+/** The search capsule out of (or back into) the row: opacity and width, 200ms; the row's 8px gap goes with it. Reduced motion: at once. */
+function fadeSearch(el: HTMLElement, dir: "out" | "in") {
+  const w = el.scrollWidth;
+  const open = { width: `${w}px`, opacity: 1, marginRight: "0px" };
+  const shut = { width: "0px", opacity: 0, marginRight: "-8px" };
+  const frames = dir === "out" ? [open, shut] : [shut, open];
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.style.overflow = "hidden";
+  const anim = el.animate(frames, { duration: reduce ? 0 : 200, easing: "ease-out", fill: dir === "out" ? "forwards" : "none" });
+  if (dir === "in") anim.onfinish = () => (el.style.overflow = "");
 }
 
 /**
- * The shared capsule (CLAUDE.md "Geteilte Kapsel mit schrägem Schnitt") – ONE component for Explore (Houses, Places) and both flows (FlowBar):
- * two equal halves, the slanted cut "/" between them, each half with its own face. A pressed half (its flow open) draws its face in.
+ * The shared capsule (CLAUDE.md "Geteilte Kapsel als Yin-Yang") – ONE component for Explore (Houses, Places) and both flows (FlowBar): two
+ * shapes that interlock like a lying yin-yang – fully round outside, inside a soft S-curve (from 4 % right of the middle at the top, swinging
+ * right in the upper half and left in the lower, to 4 % left of it at the foot), an even 4px gap along it. The paths are computed from the
+ * capsule's own width and height (ResizeObserver, local px – also under the top bar's zoom); each shape its own SVG, the shadow a
+ * drop-shadow on it so it follows the curve exactly (globals.css .split-shape). The pressed half (its flow open; or the click itself) shrinks
+ * to 0.94 round its own middle – shape, words and icon together – with a weaker shadow; 180ms ease-out.
  */
 function SplitCapsule({ left, right, leftPressed, rightPressed, onPressLeft, onPressRight }: { left: ReactNode; right: ReactNode; leftPressed: boolean; rightPressed: boolean; onPressLeft?: () => void; onPressRight?: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setSize((s) => (s && s.w === el.offsetWidth && s.h === el.offsetHeight ? s : { w: el.offsetWidth, h: el.offsetHeight }));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const paths = size ? yinYangPaths(size.w, size.h) : null;
   return (
-    <div data-action-capsule className="material relative grid h-(--float-height) min-w-0 grid-cols-2 items-stretch overflow-hidden rounded-full">
-      <SplitCut />
-      <div data-split-half data-pressed={leftPressed || undefined} onClickCapture={onPressLeft} className="split-half relative flex min-w-0 items-center">
-        <SplitFace side="left" pressed={leftPressed} />
+    <div ref={ref} data-action-capsule className="relative grid h-(--float-height) min-w-0 grid-cols-2">
+      <SplitHalf side="left" pressed={leftPressed} onPress={onPressLeft} path={paths?.left} size={size}>
         {left}
-      </div>
-      <div data-split-half data-pressed={rightPressed || undefined} onClickCapture={onPressRight} className="split-half relative flex min-w-0 items-center">
-        <SplitFace side="right" pressed={rightPressed} />
+      </SplitHalf>
+      <SplitHalf side="right" pressed={rightPressed} onPress={onPressRight} path={paths?.right} size={size}>
         {right}
-      </div>
+      </SplitHalf>
     </div>
   );
 }
 
+/** The gap between the two shapes along the curve, px. */
+const SPLIT_GAP = 4;
+
+/** The two shapes' outlines in the capsule's own coordinates (w × h): round ends, the S-curve between them, the gap split half and half. */
+function yinYangPaths(w: number, h: number): { left: string; right: string } {
+  const r = h / 2;
+  const x0 = w / 2;
+  const a = 0.04 * w; // top 4 % right of the middle, foot 4 % left
+  const k = 0.35 * h; // how far the curve swings out
+  const d = 0.5 * k; // the tangent through the middle
+  const e = 0.15 * h;
+  const g = SPLIT_GAP / 2;
+  const f = (n: number) => Math.round(n * 100) / 100;
+  const curve = (o: number) => ({
+    t: [x0 + a + o, 0],
+    c1: [x0 + a + k + o, 0.15 * h],
+    c2: [x0 + d + o, r - e],
+    m: [x0 + o, r],
+    c3: [x0 - d + o, r + e],
+    c4: [x0 - a - k + o, 0.85 * h],
+    b: [x0 - a + o, h],
+  });
+  const L = curve(-g);
+  const R = curve(g);
+  const p = (pt: number[]) => `${f(pt[0])} ${f(pt[1])}`;
+  const left = `M ${p([r, 0])} L ${p(L.t)} C ${p(L.c1)} ${p(L.c2)} ${p(L.m)} C ${p(L.c3)} ${p(L.c4)} ${p(L.b)} L ${p([r, h])} A ${f(r)} ${f(r)} 0 0 1 ${p([r, 0])} Z`;
+  const right = `M ${p(R.t)} L ${p([w - r, 0])} A ${f(r)} ${f(r)} 0 0 1 ${p([w - r, h])} L ${p(R.b)} C ${p(R.c4)} ${p(R.c3)} ${p(R.m)} C ${p(R.c2)} ${p(R.c1)} ${p(R.t)} Z`;
+  return { left, right };
+}
+
 /**
- * A half's own surface: from the outer edge to the cut (each half is 50 % of the capsule, the cut runs 52 % → 48 %, so a face reaches 4 % of
- * the half over the middle and its inner edge slants by 8 % of the half). Its shape – the slanted polygon – is ALWAYS its clip-path, also
- * pressed: pressed only moves the edges 4px in (--face-in: top, bottom, the outer side and the cut), so it stays the same slanted, outside
- * round shape, smaller. Shape inline (not only in globals.css – the dev server serves that a save late); hover, the click (:active, 100ms)
- * and the dark ground in globals.css (.split-face).
+ * One half: its column holds the words (centred in the half); its shape is an SVG as wide as the whole capsule, anchored at the half's outer
+ * side, so the path's capsule coordinates fit. Shape inline (the dev server serves globals.css a save late); shadow, hover and motion in
+ * globals.css (.split-half, .split-shape).
  */
-function SplitFace({ side, pressed }: { side: "left" | "right"; pressed: boolean }) {
-  const inset = "var(--face-in, 0px)";
-  const style: CSSProperties = {
-    top: inset,
-    bottom: inset,
-    ...(side === "left"
-      ? { left: inset, right: `calc(-4% + ${inset})`, borderRadius: "999px 0 0 999px", clipPath: "polygon(0 0, 100% 0, 92.3% 100%, 0 100%)" }
-      : { left: `calc(-4% + ${inset})`, right: inset, borderRadius: "0 999px 999px 0", clipPath: "polygon(7.7% 0, 100% 0, 100% 100%, 0 100%)" }),
-    ...(pressed ? ({ "--face-in": "4px" } as CSSProperties) : null),
-  };
-  return <span aria-hidden data-side={side} data-pressed={pressed || undefined} style={style} className="split-face pointer-events-none absolute z-0" />;
+function SplitHalf({ side, pressed, onPress, path, size, children }: { side: "left" | "right"; pressed: boolean; onPress?: () => void; path?: string; size: { w: number; h: number } | null; children: ReactNode }) {
+  return (
+    <div
+      data-split-half
+      data-side={side}
+      data-pressed={pressed || undefined}
+      onClickCapture={onPress}
+      style={pressed ? { transform: "scale(0.94)" } : undefined}
+      className="split-half relative flex min-w-0 items-center"
+    >
+      {path && size && (
+        <svg aria-hidden className="split-shape pointer-events-none absolute top-0 z-0 overflow-visible" style={{ [side]: 0, width: size.w, height: size.h }} viewBox={`0 0 ${size.w} ${size.h}`}>
+          <path d={path} fill="var(--split-face-bg, var(--float-surface))" />
+        </svg>
+      )}
+      {children}
+    </div>
+  );
 }

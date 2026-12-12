@@ -716,9 +716,15 @@ html.sim-standalone {
     /* The tab bar's height – the header capsules take the same value (CLAUDE.md "Such-Kapsel kompakt und dezent", "Schwebende Elemente
        vereinheitlicht": --float-height). */
     /* From 744px the floating elements flatter (CLAUDE.md "Obere Leiste Feinschliff": 36px): the top bar and the tab bar alike. */
-    --float-height: 36px;
+    /* The tab bar 32px (CLAUDE.md "Geteilte Kapsel als Yin-Yang" › Größen: 4px under its former 36px; its words and icons as they were). */
+    --float-height: 32px;
     --bar-h: var(--float-height);
-    --header-float-h: calc(var(--bar-h) + 12px + 16px);
+    /* The top bar: its capsules are laid out at 32px (--float-height-top) and drawn 10 % larger (zoom 1.1 – words and icons in proportion):
+       35.2px. The page keeps that free on top. */
+    --float-height-top: 32px;
+    --float-top-zoom: 1.1;
+    --float-top-h: calc(var(--float-height-top) * var(--float-top-zoom));
+    --header-float-h: calc(var(--float-top-h) + 12px + 16px);
     --header-h: var(--header-float-h);
     --header-total: calc(var(--header-float-h) + var(--band-h));
     --band-h: calc(var(--demo-band-h) + var(--safe-top));
@@ -3273,7 +3279,7 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
     background: var(--float-surface) !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
-    box-shadow: var(--float-shadow) !important;
+    box-shadow: var(--float-ring), var(--float-shadow) !important;
   }
   html :is([data-tab-bar], [data-page-actions]) .bar-cell {
     transition: color 150ms ease-out, background-color 150ms ease-out;
@@ -3340,7 +3346,17 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   background-color: var(--float-surface);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  box-shadow: var(--float-shadow);
+  box-shadow: var(--float-ring), var(--float-shadow);
+}
+/* The top bar (from 744px): every capsule and round button in it laid out at --float-height-top and drawn 10 % larger (zoom – the words,
+   icons and badges in proportion; the panels beside them stay as they were). */
+@media (min-width: 46.5rem) {
+  [data-floating-header] {
+    --float-height: var(--float-height-top, 32px);
+  }
+  [data-floating-header] :is([data-search-toggle], [data-action-capsule], [data-saved-toggle], [data-header-back]) {
+    zoom: var(--float-top-zoom, 1.1);
+  }
 }
 /* The ♡ "Saved Houses" (CLAUDE.md "Saved-Herz als runder Button"): hover a touch lighter like the other capsules; active (?saved=1) the dark
    surface, the heart white and filled. */
@@ -3527,46 +3543,41 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   outline-offset: 2px;
 }
 
-/* The shared capsule's halves (CLAUDE.md "Geteilte Kapsel mit schrägem Schnitt"): each a face of its own behind its words – from the outer
-   edge to the slanted cut (each half is 50 % of the capsule, the cut runs from 52 % at the top to 48 % at the foot, so a face reaches 4 % of
-   the half over the middle and its inner edge slants by 8 % of its own width). Hover a light fill. Pressed – the half's flow is open
-   ([data-pressed]) or the click itself (:active, 100ms) – the whole face draws in by 4px from the edge and the cut, still round outside,
-   a darker ground (light the page tone, dark a step under the capsule) and a soft inner shadow on top; 180ms ease-out. */
-.split-face {
-  background-color: transparent;
-  transition: top 180ms ease-out, bottom 180ms ease-out, left 180ms ease-out, right 180ms ease-out, background-color 180ms ease-out, box-shadow 180ms ease-out;
+/* The shared capsule's halves (CLAUDE.md "Geteilte Kapsel als Yin-Yang"): each shape an SVG path (inline in SplitHalf), the float surface,
+   no hairline; the shadow a drop-shadow on the SVG so it follows the S-curve exactly. Hover the surface a touch darker. Pressed (its flow
+   open – the transform inline – or the click itself): scale(0.94) round its own middle, a weaker shadow; 180ms ease-out. */
+.split-half {
+  transition: transform 180ms ease-out;
 }
-.split-half:hover .split-face {
-  background-color: var(--search-field-hover);
-}
-/* Pressed: the same slanted face (its clip-path stays – set inline), 4px in; the click itself presses for 100ms too. */
-.split-half:active .split-face {
-  --face-in: 4px;
+.split-half:active {
+  transform: scale(0.94);
   transition-duration: 100ms;
 }
-.split-face[data-pressed],
-.split-half:active .split-face {
-  background-color: var(--surface-page);
-  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.1);
+.split-half:hover {
+  --split-face-bg: var(--float-surface-hover);
 }
-:root[data-theme="dark"] .split-face[data-pressed],
-:root[data-theme="dark"] .split-half:active .split-face {
-  background-color: color-mix(in srgb, var(--float-surface) 78%, #000);
-  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.45);
+.split-shape {
+  filter: var(--split-drop);
+  transition: filter 180ms ease-out;
+}
+.split-half:is([data-pressed], :active) .split-shape {
+  filter: var(--split-drop-pressed);
 }
 @media (prefers-reduced-motion: reduce) {
-  .split-face {
+  .split-half,
+  .split-half:active,
+  .split-shape {
     transition: none;
   }
 }
 
-/* The flows (CLAUDE.md "Obere Leiste in den Abläufen"): /go and /create show the top bar, the tab bar hides from 744px – their Next,
-   "Open to anywhere" … have the bottom free. Phones unchanged. */
-@media (min-width: 46.5rem) {
-  :root:has([data-search-page="go"], [data-search-page="create"]) [data-tab-bar] {
+/* The flows (CLAUDE.md "Tab-Leiste in den Abläufen"): from 744px the tab bar stays in /go and /create like everywhere – their Next and Back
+   sit above it (--tabbar-safe). Phones in Open a House as before: no tab bar (the focus head and the fixed Back/Next bar). */
+@media (max-width: 46.49rem) {
+  :root:has([data-search-page="create"]) [data-tab-bar] {
     display: none;
   }
-  :root:has([data-search-page="go"], [data-search-page="create"]) {
+  :root:has([data-search-page="create"]) {
     --tabbar-clear: 0px;
     --tabbar-safe: 0px;
   }

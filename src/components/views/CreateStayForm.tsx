@@ -821,14 +821,9 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     </>
   );
 
-  // Coming back to a draft: once, a toast with the way to start over (instead of a line over the steps).
-  const draftToast = useEffectEvent(() => showToast(tFlow("draftRestored"), undefined, undefined, { action: { label: tFlow("startOver"), onClick: () => startOver() }, ms: 6000, onlyOn: "/create" }));
-  useEffect(() => {
-    if (continuing !== null && !editing && !conflict) draftToast();
-    // Only on arrival.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
+  // Coming back to a draft (CLAUDE.md "Tab-Leiste in den Abläufen"): a quiet line at the top – "Continue your draft" with Continue (the line
+  // goes) and Start over. The draft saves itself, so leaving the flow (a tab, the capsule) needs no question.
+  const [draftOffer, setDraftOffer] = useState(() => continuing !== null && !editing && !conflict);
   // No box: the question lies free on the page. Each new one cross-fades in (200ms; the key restarts it). Back and Next always sit in one
   // row at the bottom of the column – level with the card's bottom edge while the question is shorter than the card.
   const question = (
@@ -853,7 +848,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       </div>
       {/* Back and Next: a fixed bar at the bottom on every width (CLAUDE.md "Open a House – gemeinsame UI-Regel"), always at the same place –
           the page's tone, no line; its buttons on the question's column. Phones: over the safe area and, with the keyboard open, right on it. */}
-      <div data-create-bar className="fixed inset-x-0 bottom-(--vv-kb,0px) z-30 bg-(--bg) pb-[max(12px,var(--safe-bottom))] pt-3 md:pb-4 md:pt-4">
+      <div data-create-bar className="fixed inset-x-0 bottom-(--vv-kb,0px) z-30 bg-(--bg) pb-[max(12px,var(--safe-bottom))] pt-3 md:bottom-(--tabbar-safe) md:pb-4 md:pt-4">
         <div className="mx-auto w-[min(100%-2*var(--page-margin),1200px)] md:max-split:w-[min(100%-2*var(--page-margin),640px)] split:grid split:grid-cols-[62fr_38fr] split:gap-16">
           <div className="flex flex-nowrap items-center gap-3">
             {canGoBack && (
@@ -903,6 +898,17 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
         }
       >
         {/* A link with answers of its own while a draft came back: which it'll be. */}
+        {draftOffer && continuing !== null && !conflict && !editing && (
+          <div data-draft-offer className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted">
+            <span>{tFlow("continueDraft")}</span>
+            <button type="button" onClick={() => setDraftOffer(false)} className="font-semibold text-ink underline-offset-4 hover:underline">
+              {tFlow("continue")}
+            </button>
+            <button type="button" onClick={() => (setDraftOffer(false), startOver())} className="font-semibold text-ink underline-offset-4 hover:underline">
+              {tFlow("startOver")}
+            </button>
+          </div>
+        )}
         {conflict && continuing !== null && !editing && <DraftLine savedAt={continuing} conflict={conflict} onKeep={() => setConflict(null)} onStartOver={startOver} />}
         {/* Phones and narrow windows: the live preview behind a button. */}
         <div className="mb-4 flex justify-end split:hidden">
@@ -947,12 +953,12 @@ function CreateLayout({ aside, children, bar = false }: { aside: ReactNode; chil
   return (
     <div
       // Phones: room under the last line for the fixed Back / Next bar. Tablet: one centred column, at most 640px (the preview behind "Preview").
-      className="create-flow mx-auto w-[min(100%-2*var(--page-margin),1200px)] pb-32 pt-6 md:max-split:w-[min(100%-2*var(--page-margin),640px)] split:grid split:grid-cols-[62fr_38fr] split:gap-16 split:py-0 split:pb-(--create-bar-h)"
+      className="create-flow mx-auto w-[min(100%-2*var(--page-margin),1200px)] pb-32 pt-6 md:max-split:w-[min(100%-2*var(--page-margin),640px)] split:grid split:grid-cols-[62fr_38fr] split:gap-16 split:py-0 split:pb-[calc(var(--create-bar-h)+var(--tabbar-safe))]"
       style={{ ["--create-card-h" as string]: `${(CARD_W * 5) / 4}px`, ["--create-bar-h" as string]: bar ? "76px" : "0px" }}
     >
-      <div className="flex min-w-0 flex-col justify-center split:min-h-[calc(100dvh-var(--header-total)-16px-var(--create-bar-h))] split:py-10">{children}</div>
+      <div className="flex min-w-0 flex-col justify-center split:min-h-[calc(100dvh-var(--header-total)-16px-var(--create-bar-h)-var(--tabbar-safe))] split:py-10">{children}</div>
       <aside className="hidden split:block">
-        <div className="sticky top-[calc(var(--header-total)+16px)] flex h-[calc(100dvh-var(--header-total)-16px-var(--create-bar-h))] items-center justify-center">
+        <div className="sticky top-[calc(var(--header-total)+16px)] flex h-[calc(100dvh-var(--header-total)-16px-var(--create-bar-h)-var(--tabbar-safe))] items-center justify-center">
           <div className="w-full">{aside}</div>
         </div>
       </aside>

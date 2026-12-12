@@ -3653,6 +3653,8 @@ const en = {
       "skip": "Skip for now",
       "draftRestored": "Draft restored",
       "startOver": "Start over",
+      "continueDraft": "Continue your draft",
+      "continue": "Continue",
       "placeSet": "Place booked · {total} total",
       "placeTogether": "Finding it together",
       "optionalLine": "Optional details · {count} of {total} added",

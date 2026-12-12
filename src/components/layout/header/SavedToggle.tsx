@@ -45,7 +45,7 @@ export function SavedToggle() {
       <Heart aria-hidden className={cn("size-5 md:size-[18px]", on && "fill-current")} strokeWidth={2} />
       {count > 0 && (
         // Outside the circle's top-right edge, never over the heart: 16px, orange, a 2px white ring (CLAUDE.md "Saved-Herz als runder Button").
-        <span aria-hidden className="absolute -right-1.5 -top-1.5 md:right-0.5 md:top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-(--brand-action-fill) md:bg-(--accent) px-1 text-badge font-semibold leading-none tabular-nums text-on-signal shadow-[0_0_0_2px_var(--plate)] md:shadow-none">
+        <span aria-hidden className="absolute -right-1.5 -top-1.5 md:right-auto md:left-[calc(100%-0.1464*var(--float-height))] md:top-[calc(0.1464*var(--float-height))] md:-translate-x-1/2 md:-translate-y-1/2 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-(--brand-action-fill) md:bg-(--accent) px-1 text-badge font-semibold leading-none tabular-nums text-on-signal shadow-[0_0_0_2px_var(--plate)] md:shadow-none">
           {count > 9 ? "9+" : count}
         </span>
       )}

@@ -1379,15 +1379,29 @@
 
 /* The floating elements (CLAUDE.md "Schwebende Elemente vereinheitlicht"): the header's two capsules, its round buttons (filter, ♡) and the
    tab bar – one opaque surface (light white, dark graphite), one soft shadow, equally calm in both modes; no edge, no inner highlight. */
+/* Clearly the front layer (CLAUDE.md "Schwebende Elemente klarer abheben"): a two-layer shadow (contact + ambient) and a 0.5px hairline inside
+   (--float-ring, an inset shadow – no border, nothing changes size). */
 :root {
   --float-surface: #ffffff;
   --float-surface-hover: #f2f2f4;
-  --float-shadow: 0 4px 16px rgb(0 0 0 / 0.08);
+  --float-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 8px 24px rgb(0 0 0 / 0.08);
+  --float-ring: inset 0 0 0 0.5px rgb(0 0 0 / 0.06);
+  /* The same shadow as a filter – for shapes cut by a clip-path (the shared capsule's halves); pressed only the contact. */
+  --float-drop: drop-shadow(0 1px 1px rgb(0 0 0 / 0.08)) drop-shadow(0 8px 12px rgb(0 0 0 / 0.08));
+  --float-drop-pressed: drop-shadow(0 1px 1px rgb(0 0 0 / 0.08));
+  /* The shared capsule's yin-yang shapes (CLAUDE.md "Geteilte Kapsel als Yin-Yang"): contact + ambient as drop-shadows; pressed weaker. */
+  --split-drop: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.12)) drop-shadow(0 6px 14px rgb(0 0 0 / 0.08));
+  --split-drop-pressed: drop-shadow(0 1px 1px rgb(0 0 0 / 0.1));
 }
 :root[data-theme="dark"] {
   --float-surface: #2c2c2e;
   --float-surface-hover: #3a3a3c;
-  --float-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
+  --float-shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 24px rgb(0 0 0 / 0.45);
+  --float-ring: inset 0 0 0 0.5px rgb(255 255 255 / 0.08);
+  --float-drop: drop-shadow(0 1px 1px rgb(0 0 0 / 0.5)) drop-shadow(0 8px 12px rgb(0 0 0 / 0.45));
+  --float-drop-pressed: drop-shadow(0 1px 1px rgb(0 0 0 / 0.5));
+  --split-drop: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.55)) drop-shadow(0 6px 14px rgb(0 0 0 / 0.45));
+  --split-drop-pressed: drop-shadow(0 1px 1px rgb(0 0 0 / 0.45));
 }
 
 /* One calm colour per theme (CLAUDE.md "Such- und Filter-Panel" › Farbe bei Theme; ids in config/theme-colors.ts). Light: deep enough for
