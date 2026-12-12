@@ -719,9 +719,10 @@ html.sim-standalone {
     /* The tab bar 32px (CLAUDE.md "Geteilte Kapsel als Yin-Yang" › Größen: 4px under its former 36px; its words and icons as they were). */
     --float-height: 32px;
     --bar-h: var(--float-height);
-    /* The top bar: its capsules are laid out at 32px (--float-height-top) and drawn 10 % larger (zoom 1.1 – words and icons in proportion):
-       35.2px. The page keeps that free on top. */
-    --float-height-top: 32px;
+    /* The top bar: its capsules are laid out at --float-height-top and drawn 10 % larger (zoom 1.1 – words and icons in proportion):
+       39.2px. The page keeps that free on top. */
+    /* (CLAUDE.md "Geteilte Kapsel – Fassung" › Höhe: +4px – 39.2px drawn.) */
+    --float-height-top: calc(39.2px / 1.1);
     --float-top-zoom: 1.1;
     --float-top-h: calc(var(--float-height-top) * var(--float-top-zoom));
     --header-float-h: calc(var(--float-top-h) + 12px + 16px);
@@ -1722,11 +1723,19 @@ html[data-dialog-open] :is([data-tab-bar], [data-page-actions]) {
 [data-yh-rows] .card-hover.card-hover:is(:hover, :has(:focus-visible)) {
   scale: 1;
 }
-.shelf-frame[data-hover-arrows] [data-shelf-arrow] {
-  visibility: hidden;
-}
-.shelf-frame[data-hover-arrows]:is(:hover, :focus-within) [data-shelf-arrow]:not([aria-hidden="true"]) {
-  visibility: visible;
+/* Every carousel's arrows (CLAUDE.md "Carousel-Pfeile nur bei Hover"): the round glass arrows only while the mouse is over that carousel (or
+   focus is in it) – fading in in 150ms –, and only where it can go (the left one gone at the start, the right one at the end: aria-hidden,
+   Shelf). Touch: none (swipe; Shelf hides them on pointer-coarse). Vertically on the middle of the cards' pictures (Shelf measures it). */
+@media (hover: hover) {
+  .shelf-frame [data-shelf-arrow] {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms ease-out;
+  }
+  .shelf-frame:is(:hover, :focus-within) [data-shelf-arrow]:not([aria-hidden="true"]) {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 .shelf-track a,
 .shelf-track img {
@@ -1908,13 +1917,25 @@ input[type="number"]::-webkit-inner-spin-button {
 }
 /* CLAUDE.md "Places-Karten neu" C: Houses' cards (the grid, the rows, the dark strips) only a hint – scale 0.995 and a slightly stronger
    shadow on the picture; the Spotlight's cards (.cf-slide) keep their 0.98. Reduced motion: no scale, only the shadow. */
+/* House cards with the notch (CLAUDE.md "House-Karten mit Aussparung"): the wrappers (the frame, the depth layer, the tab) never carry a
+   background, box-shadow, outline or ring – in no state (hover, focus, active) – so the notch always shows the ground behind the card. The
+   hover shadow is a filter: drop-shadow on the depth layer: it follows the clipped shape, notch included. */
+.notch-frame,
+.notch-frame:is(:hover, :focus, :focus-within, :active),
+.card-depth,
+.card-depth:is(:hover, :focus, :focus-within, :active),
+.notch-frame .card-tab,
+.notch-frame:is(:hover, :focus-within) .card-tab {
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
 .card-hover .card-depth {
-  border-radius: var(--card-radius);
-  transition: box-shadow 200ms ease-out;
+  transition: filter 200ms ease-out;
 }
 @media (hover: hover) and (min-width: 46.5rem) {
   .card-hover:is(:hover, :has(:focus-visible)) .card-depth {
-    box-shadow: var(--card-hover-lift);
+    filter: var(--card-hover-drop);
   }
 }
 @media (hover: hover) and (min-width: 46.5rem) and (prefers-reduced-motion: no-preference) {
@@ -3285,7 +3306,7 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
     transition: color 150ms ease-out, background-color 150ms ease-out;
   }
   html :is([data-tab-bar], [data-page-actions]) .bar-cell:hover {
-    background-color: var(--bottom-bar-auto-hover);
+    background-color: var(--float-hover);
   }
   html :is([data-tab-bar], [data-page-actions]) .bar-cell[aria-current="page"] {
     background-color: transparent;
@@ -3348,22 +3369,57 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   backdrop-filter: none;
   box-shadow: var(--float-ring), var(--float-shadow);
 }
+/* Interaktion schwebende Elemente (CLAUDE.md): the top bar (search capsule, Find my people, Open a House, ♡, ✕/←) and the tab bar's entries
+   – ONE behaviour, no exceptions: hover only a light tint of the surface (--float-hover: light black ≈ 4 %, dark white ≈ 6 %, 120ms), no
+   scale, no shadow change; pressed scale 0.98 only while held (100ms), back on release; no bounce. From 744px (phones as they were). */
+@media (min-width: 46.5rem) {
+  html .float-press.float-press {
+    transition: background-color 120ms ease-out, scale 100ms ease-out, color 150ms ease-out;
+  }
+  html .float-press.float-press:hover {
+    background-color: var(--float-hover);
+  }
+  html .float-press.float-press:active {
+    scale: 0.98;
+    filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html .float-press.float-press:active {
+    scale: none;
+  }
+}
+/* "Find my people" and "Open a House" as calm as the tab bar's labels (CLAUDE.md "Obere Leiste Feinschliff"): its type size, weight and icon
+   size – divided by the top bar's zoom, so they come out exactly as the tab bar's (14px, 500, 18px); the padding in proportion. */
+@media (min-width: 46.5rem) {
+  [data-floating-header] [data-action-capsule] :is(button, a) {
+    font-size: calc(var(--text-nav) / var(--float-top-zoom, 1.1));
+    gap: calc(8px / var(--float-top-zoom, 1.1));
+    padding-inline: calc(14px / var(--float-top-zoom, 1.1));
+  }
+  [data-floating-header] [data-action-capsule] svg {
+    width: calc(18px / var(--float-top-zoom, 1.1));
+    height: calc(18px / var(--float-top-zoom, 1.1));
+  }
+}
+/* The flows (CLAUDE.md "Obere Leiste Feinschliff" › Wechsel): a stable scrollbar gutter, so switching between them (a short page, a long one)
+   never shifts the content or the bar sideways. */
+:root:has([data-search-page="go"], [data-search-page="create"]) {
+  scrollbar-gutter: stable;
+}
 /* The top bar (from 744px): every capsule and round button in it laid out at --float-height-top and drawn 10 % larger (zoom – the words,
    icons and badges in proportion; the panels beside them stay as they were). */
 @media (min-width: 46.5rem) {
   [data-floating-header] {
     --float-height: var(--float-height-top, 32px);
   }
-  [data-floating-header] :is([data-search-toggle], [data-action-capsule], [data-saved-toggle], [data-header-back]) {
+  [data-floating-header] :is([data-search-toggle], [data-action-capsule], [data-saved-toggle], [data-header-back], [data-flow-close]) {
     zoom: var(--float-top-zoom, 1.1);
   }
 }
 /* The ♡ "Saved Houses" (CLAUDE.md "Saved-Herz als runder Button"): hover a touch lighter like the other capsules; active (?saved=1) the dark
    surface, the heart white and filled. */
 /* The round filter button beside it (CLAUDE.md "Filter-Button neben Saved"): the same hover; open (the panel) graphite with a white icon. */
-[data-floating-header] [data-filter-toggle]:hover {
-  background-color: var(--float-surface-hover);
-}
 [data-floating-header] [data-filter-toggle][aria-expanded="true"],
 [data-floating-header] [data-filter-toggle][aria-expanded="true"]:hover {
   background-color: var(--surface-dark);
@@ -3389,9 +3445,6 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   .filter-grow {
     animation: filter-grow-fade 150ms ease-out both;
   }
-}
-[data-floating-header] [data-saved-toggle]:hover {
-  background-color: var(--float-surface-hover);
 }
 [data-floating-header] [data-saved-toggle][aria-pressed="true"],
 [data-floating-header] [data-saved-toggle][aria-pressed="true"]:hover {
@@ -3543,33 +3596,6 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   outline-offset: 2px;
 }
 
-/* The shared capsule's halves (CLAUDE.md "Geteilte Kapsel als Yin-Yang"): each shape an SVG path (inline in SplitHalf), the float surface,
-   no hairline; the shadow a drop-shadow on the SVG so it follows the S-curve exactly. Hover the surface a touch darker. Pressed (its flow
-   open – the transform inline – or the click itself): scale(0.94) round its own middle, a weaker shadow; 180ms ease-out. */
-.split-half {
-  transition: transform 180ms ease-out;
-}
-.split-half:active {
-  transform: scale(0.94);
-  transition-duration: 100ms;
-}
-.split-half:hover {
-  --split-face-bg: var(--float-surface-hover);
-}
-.split-shape {
-  filter: var(--split-drop);
-  transition: filter 180ms ease-out;
-}
-.split-half:is([data-pressed], :active) .split-shape {
-  filter: var(--split-drop-pressed);
-}
-@media (prefers-reduced-motion: reduce) {
-  .split-half,
-  .split-half:active,
-  .split-shape {
-    transition: none;
-  }
-}
 
 /* The flows (CLAUDE.md "Tab-Leiste in den Abläufen"): from 744px the tab bar stays in /go and /create like everywhere – their Next and Back
    sit above it (--tabbar-safe). Phones in Open a House as before: no tab bar (the focus head and the fixed Back/Next bar). */

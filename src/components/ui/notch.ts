@@ -42,8 +42,8 @@ export function notchPath(w: number, h: number, tabW: number, tabH: number, r: n
  * Clips `clipRef` (the card's image, gradient and overlays – one element) to the notched silhouette around the host
  * tab ([data-card-tab]) inside `frameRef`. The tab is a sibling of the clipped element, on the page background; the
  * frame is what scales on hover, so card and notch always move as one. Measured (and re-measured on resize) in the
- * frame's own, untransformed coordinates (offset sizes, so a scale or 3D rotation on the way doesn't count); Until then (server render, before hydration) `data-notch` is "pending" and the
- * tab keeps its old page-coloured corner pieces (globals.css).
+ * frame's own, untransformed coordinates (offset sizes, so a scale or 3D rotation on the way doesn't count). Until then (server render,
+ * before hydration) `data-notch` is "pending" and the card leaves its top 40px out (globals.css) – nothing page-coloured covers anything.
  */
 export function useNotchClip(
   frameRef: RefObject<HTMLElement | null>,
@@ -70,6 +70,16 @@ export function useNotchClip(
       }
       const path = notchPath(w, h, tabW, tabH, Math.min(radius, w / 2, h / 2));
       clip.style.clipPath = `path("${path}")`;
+      // The same path as a mask (CLAUDE.md "Aussparung der House-Karten ist eine echte Maske"): a mask also cuts composited content inside
+      // the card (the photo scroller, the blurred copies) while the frame scales on hover – the notch never shows the card's own surface.
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'><path d='${path}'/></svg>`;
+      const mask = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+      clip.style.setProperty("mask-image", mask);
+      clip.style.setProperty("-webkit-mask-image", mask);
+      clip.style.setProperty("mask-size", "100% 100%");
+      clip.style.setProperty("-webkit-mask-size", "100% 100%");
+      clip.style.setProperty("mask-repeat", "no-repeat");
+      clip.style.setProperty("-webkit-mask-repeat", "no-repeat");
       // The card's inner edge (HouseCard's [data-card-edge]): the same outline, in the same pixels.
       const edge = clip.querySelector<SVGSVGElement>(":scope > [data-card-edge]");
       if (edge) {

@@ -6,9 +6,7 @@
 // line at the bottom. The whole card is the link; hover 0.98 like the other cards, no border. Alone in an empty row, with its own words.
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { cornerBelow, cornerRight } from "@/components/ui/CardTab";
 import { NotchedCard } from "@/components/ui/NotchedCard";
-import { cn } from "@/lib/utils";
 
 
 export function NextStepCard({ href, icon: Icon, title, line, row, onClick }: { href: string; icon: LucideIcon; title: string; line: string; /** The row – data attribute and event source */ row: string; onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void }) {
@@ -21,8 +19,7 @@ export function NextStepCard({ href, icon: Icon, title, line, row, onClick }: { 
           <div
             data-card-tab
             aria-hidden
-            style={{ "--tab-bg": "var(--bg)" } as React.CSSProperties}
-            className={cn("card-tab pointer-events-none absolute left-0 top-0 z-10 flex h-10 items-center rounded-br-[20px] bg-(--tab-bg) py-1.5 pl-4 pr-3.5", cornerRight, cornerBelow)}
+            className="card-tab pointer-events-none absolute left-0 top-0 z-10 flex h-10 items-center py-1.5 pl-4 pr-3.5"
           >
             {/* The wordmark (brand – the one place its words stay in code). */}
             <span className="text-nav font-bold tracking-tight text-ink">

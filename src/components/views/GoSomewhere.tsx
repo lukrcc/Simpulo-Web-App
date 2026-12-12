@@ -12,7 +12,8 @@
 import { ArrowLeft, Check, Globe } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { setFlowBack, useStepHistory } from "@/lib/flowSteps";
 import { useMonthName } from "@/components/explore/SearchFields";
 import { MatchFaces } from "@/components/explore/MatchFaces";
 import { Button } from "@/components/ui/ActionButton";
@@ -101,7 +102,19 @@ export function GoSomewhere() {
     router.push(`/people${q.size ? `?${q.toString()}` : ""}`);
   };
   const next = () => (last ? finish() : setStep(step + 1));
-  const back = () => (step > 0 ? setStep(step - 1) : router.back());
+  // One step back lives top left in the bar (CLAUDE.md "Obere Leiste Feinschliff" › Zurück-Logik): ← from the second step, ✕ at the first;
+  // every step its own address (?at=), so the browser's back goes step by step too.
+  const stepBack = useStepHistory(String(step + 1), (raw) => {
+    const n = Number(raw) - 1;
+    if (Number.isInteger(n) && n >= 0 && n < GO_STEPS.length) setStep(n);
+  });
+  const backRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    backRef.current = () => stepBack(String(step));
+  });
+  const goBack = useCallback(() => backRef.current(), []);
+  useEffect(() => setFlowBack(step > 0 ? goBack : null), [step, goBack]);
+  useEffect(() => () => setFlowBack(null), []);
   // Step 1 is a single choice: a tap picks and moves on after 300ms. The steps with several answers wait for one before "Next".
   const advance = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(advance.current), []);
@@ -123,10 +136,11 @@ export function GoSomewhere() {
   );
 
   return (
-    <div data-go className="mx-auto flex w-full max-w-[880px] flex-col px-(--page-margin) pb-[calc(var(--tabbar-clear)+(var(--bar-h,44px)+32px))] pt-[calc(var(--safe-top)+12px)] md:pb-16 md:pt-8">
-      {/* Top: back (44px glass circle) · four dots · Skip – in the flow, it scrolls with the page. */}
+    <div data-go className="animate-[fade-in_150ms_ease-out] motion-reduce:animate-none mx-auto flex w-full max-w-[880px] flex-col px-(--page-margin) pb-[calc(var(--tabbar-clear)+(var(--bar-h,44px)+32px))] pt-[calc(var(--safe-top)+12px)] md:pb-16 md:pt-8">
+      {/* Top: four dots · Skip – in the flow, it scrolls with the page. */}
       <div className="grid grid-cols-[44px_1fr_44px] items-center">
-        <button type="button" onClick={back} aria-label={t("back")} className="material grid size-11 place-items-center rounded-full text-ink transition-transform hover:scale-[0.97]">
+        {/* From 744px no ← here: one step back is the bar's button top left (its place kept, so the dots stay centred). Phones keep it. */}
+        <button type="button" onClick={() => (step > 0 ? goBack() : router.back())} aria-label={t("back")} className="material grid size-11 place-items-center rounded-full text-ink transition-transform hover:scale-[0.97] md:invisible">
           <ArrowLeft aria-hidden className="size-5" />
         </button>
         <ol aria-label={t("progress", { step: step + 1, total: GO_STEPS.length })} className="flex items-center justify-center gap-2">

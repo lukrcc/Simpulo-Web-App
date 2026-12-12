@@ -128,7 +128,7 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
             Leiste final"). Fixed with the header
             (it floats over the page while it scrolls, no bar behind). The panels open under it. */}
         <div data-search-group className="pointer-events-none relative mx-auto flex w-fit max-w-[calc(100vw-32px)] flex-nowrap items-center gap-2">
-          <HeaderBack className="material pointer-events-auto size-(--float-height) rounded-full" />
+          <HeaderBack className="material float-press pointer-events-auto size-(--float-height) rounded-full" />
           {/* [simpulo. 🔍] and the shared action capsule – Houses and Places portal them here; the panels position against this box. */}
           <div ref={setHeaderSlot} data-search-capsule data-explore-slot className="relative flex min-w-0 flex-nowrap items-center gap-2" />
           <div data-saved-capsule className="pointer-events-auto shrink-0">

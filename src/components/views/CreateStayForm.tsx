@@ -1,6 +1,7 @@
 "use client";
 
 
+import { setFlowBack, useStepHistory } from "@/lib/flowSteps";
 import { SimpuloPlacesStep } from "@/components/create/SimpuloPlacesStep";
 import { CoverTitleStep, CrewRoomsStep, DURATIONS, PlaceSourceStep, WhereWhenStep } from "@/components/create/NewFlowSteps";
 import { roomPricesOf } from "@/components/create/model";
@@ -14,7 +15,7 @@ import Link from "next/link";
 import { Eye, UserPlus } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMessages, useTranslations } from "next-intl";
-import { Suspense, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { useRequireAuth } from "@/components/auth/AuthProvider";
 import {
   AccommodationDetail,
@@ -246,6 +247,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const [sourceAsked, setSourceAsked] = useState(false);
   // A field to focus once the step it is on has rendered (set from event handlers).
   const pendingFocus = useRef<string | null>(null);
+  const priceLinkRead = useRef(false);
   function readLinkParams(params: URLSearchParams) {
     setAgainId(params.get(AGAIN_PARAM));
     setAgainWith(params.get(WITH_PARAM)?.split(",").filter(Boolean) ?? null);
@@ -257,7 +259,9 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     }
     setWindowId(params.get(WINDOW_PARAM));
     // "Add a host fee" (Payouts, share hosts): straight to "Crew and price", the host fee field focused.
-    if (params.get("step") === "price" && !editing) {
+    // Once – the address changes with every step now (?at=), and this runs again on each change.
+    if (params.get("step") === "price" && !editing && !priceLinkRead.current) {
+      priceLinkRead.current = true;
       pendingFocus.current = fieldId("hostFee");
       setStep("price");
     }
@@ -424,6 +428,9 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     setStep(target);
     if (target !== step) window.scrollTo({ top: 0, behavior: "smooth" });
   }
+  // Each step its own address (?at=) and history entry – the browser's back goes step by step (CLAUDE.md "Obere Leiste Feinschliff").
+  // Only the flow, not editing an open House.
+  const stepBack = useStepHistory(step, (raw) => open(raw as StepKey), !editing);
 
   /** First invalid step jumps into view with its errors; true when everything is valid. */
   function validateAll(): boolean {
@@ -548,16 +555,16 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     open(following);
   }
 
-  /** Back one step – every answer stays. */
+  /** Back one step – every answer stays. In the flow through the history (CLAUDE.md "Obere Leiste Feinschliff": each step its own address). */
   function back() {
     if (isDetail(step) || fromList || step === EXTRAS_STEP) {
       setFromList(false);
-      return open(home);
+      return stepBack(home);
     }
-    if (step === "ready") return open(editing ? "cover" : (flowSteps0.at(-1) ?? "vibe"));
+    if (step === "ready") return stepBack(editing ? "cover" : (flowSteps0.at(-1) ?? "vibe"));
     const i = flowSteps0.indexOf(step);
     if (i <= 0) return undefined;
-    open(flowSteps0[i - 1]);
+    stepBack(flowSteps0[i - 1]);
   }
 
   /** The card needs a face photo and a name – publishing waits for them (logged out: checked after login). */
@@ -765,6 +772,16 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const tVerify = useTranslations("verification");
   const stepValid = Object.keys(currentErrors).length === 0;
   const canGoBack = step !== SOURCE_STEP && step !== "vibe" && !(editing && step === "details");
+  // The top bar's ← (from the second step; at the first its ✕ leaves the flow).
+  const backRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    backRef.current = back;
+  });
+  const flowBack = useCallback(() => backRef.current(), []);
+  useEffect(() => {
+    if (!editing) setFlowBack(canGoBack ? flowBack : null);
+  }, [canGoBack, editing, flowBack]);
+  useEffect(() => () => setFlowBack(null), []);
   const onList = step === "details";
   // A new House: the thin line under the header (the share of steps done) and, small above the question, "The place · Step 4 of 10 ·
   // about 2 min left" (the steps left × SECONDS_PER_STEP). "I have a place" adds its step to the count.
@@ -953,7 +970,7 @@ function CreateLayout({ aside, children, bar = false }: { aside: ReactNode; chil
   return (
     <div
       // Phones: room under the last line for the fixed Back / Next bar. Tablet: one centred column, at most 640px (the preview behind "Preview").
-      className="create-flow mx-auto w-[min(100%-2*var(--page-margin),1200px)] pb-32 pt-6 md:max-split:w-[min(100%-2*var(--page-margin),640px)] split:grid split:grid-cols-[62fr_38fr] split:gap-16 split:py-0 split:pb-[calc(var(--create-bar-h)+var(--tabbar-safe))]"
+      className="create-flow animate-[fade-in_150ms_ease-out] motion-reduce:animate-none mx-auto w-[min(100%-2*var(--page-margin),1200px)] pb-32 pt-6 md:max-split:w-[min(100%-2*var(--page-margin),640px)] split:grid split:grid-cols-[62fr_38fr] split:gap-16 split:py-0 split:pb-[calc(var(--create-bar-h)+var(--tabbar-safe))]"
       style={{ ["--create-card-h" as string]: `${(CARD_W * 5) / 4}px`, ["--create-bar-h" as string]: bar ? "76px" : "0px" }}
     >
       <div className="flex min-w-0 flex-col justify-center split:min-h-[calc(100dvh-var(--header-total)-16px-var(--create-bar-h)-var(--tabbar-safe))] split:py-10">{children}</div>

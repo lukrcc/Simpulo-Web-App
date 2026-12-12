@@ -38,7 +38,7 @@ export function SavedToggle() {
       data-tooltip={t("savedToggle")}
       onClick={() => (store.currentUserId ? toggle() : requireAuth(toggle, { reason: "save" }))}
       className={cn(
-        "material relative grid size-(--float-height) shrink-0 place-items-center rounded-full transition-[scale,background-color] duration-150 hover:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) motion-reduce:hover:scale-100",
+        "material float-press relative grid size-(--float-height) shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)",
         on ? "text-(--on-dark)!" : "text-(--text)!",
       )}
     >

@@ -37,7 +37,7 @@ const ACCENT_TABS: Partial<Record<NavItem["href"], typeof HouseTab>> = { "/": Ho
 
 /** Phones: one cell, the icon over its word (13px), centred. From 744px: a capsule entry, the icon beside its word. */
 export const CELL =
-  "press bar-cell flex h-full w-full flex-col items-center justify-center gap-1 text-small transition-colors duration-200 md:h-8 md:w-auto md:flex-row md:gap-2 md:rounded-full md:px-3.5 md:text-nav focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)";
+  "press float-press bar-cell flex h-full w-full flex-col items-center justify-center gap-1 text-small transition-colors duration-200 md:h-8 md:w-auto md:flex-row md:gap-2 md:rounded-full md:px-3.5 md:text-nav focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)";
 /** The page you're on: the primary text colour with a soft surface (from 744px); the others grey. */
 /** The page you're on: only the primary text colour and the filled icon – no surface (CLAUDE.md "Tab-Leiste im iOS-Glas-Stil"). */
 const ON = "font-semibold text-ink";

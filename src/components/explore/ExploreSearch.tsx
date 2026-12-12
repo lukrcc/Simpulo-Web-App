@@ -13,7 +13,7 @@ import { ArrowLeft, CirclePlus, MapPin, Search, SlidersHorizontal, Users, X } fr
 import { HousePlusAccent, PeopleAccent } from "@/components/ui/AccentIcons";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMonthName } from "@/components/explore/SearchFields";
 import { SavedToggle } from "@/components/layout/header/SavedToggle";
@@ -37,6 +37,9 @@ import { themeColor } from "@/config/theme-colors";
 import { themeOptionsOf } from "@/lib/themeOptions";
 import { DURATION_KEYS, eurRange, EMPTY_FILTERS, FREE_KEYS, HOUSE_TYPE_KEYS, regionOfStay, SEARCH_LENGTH_KEYS, WORK_KEYS, withFilters, type ExploreFilters, type LengthKey } from "@/lib/exploreFilters";
 import { useHeaderSlot } from "@/lib/headerSlot";
+import { useBack } from "@/components/ui/BackButton";
+import { FLOAT_CAPSULE } from "@/components/ui/floatCapsule";
+import { useFlowBack } from "@/lib/flowSteps";
 import { LogoSearchMark } from "@/components/layout/LogoSearchMark";
 import { useHydrated } from "@/lib/useHydrated";
 import { DESK_MINS, EMPTY_PLACE_FILTERS, FITS_SIZES, PLACE_TYPE_KEYS, placeDetailCount, ROOM_MINS, ROOM_PRICE_STEPS, withPlaceFilters, type PlaceFilters } from "@/lib/placeFilters";
@@ -430,19 +433,6 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
   const n = detailCount(view, state);
   /** The open Houses panel's animated close (set by it) – the search capsule closes through it. */
   const closePanel = useRef<(() => void) | null>(null);
-  // The shared capsule's pressed half (CLAUDE.md "Obere Leiste Feinschliff"): the half whose flow is open – Places' place search while its
-  // panel is open; a half that leads away (/go, Open a House, the sign-in first) from the click until the page changes (at most PRESS_MS).
-  const [nav, setNav] = useState<"left" | "right" | null>(null);
-  useEffect(() => {
-    if (!nav) return;
-    const id = window.setTimeout(() => setNav(null), PRESS_MS);
-    return () => window.clearTimeout(id);
-  }, [nav]);
-  const press = (half: "left" | "right") => {
-    if (half === "left" && view === "places") return;
-    setNav(half);
-  };
-  const leftPressed = (view === "places" && open === "where") || nav === "left";
   return (
     // The top bar's own part (CLAUDE.md "Obere Leiste final"): [simpulo. 🔍] – one capsule that opens the search and filter panel – and ONE
     // shared capsule with two equal halves, Houses "Find my people" (→ /go, or the trip's summary) · "Open a House", Places "Find a place"
@@ -456,13 +446,14 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
         data-search-toggle
         aria-label={n ? t("filtersCount", { count: n }) : t("openSearch")}
         aria-expanded={detailOpen}
+       
         onClick={() => {
           setOpen(null);
           if (detailOpen && closePanel.current) closePanel.current();
           else setDetailOpen(!detailOpen);
         }}
         className={cn(
-          "group material relative flex h-(--float-height) shrink-0 items-center rounded-full px-1.5 transition-[scale,background-color] duration-150 hover:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) motion-reduce:hover:scale-100",
+          "group", FLOAT_CAPSULE, "shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)",
           detailOpen ? "text-(--on-dark)! [--text:var(--on-dark)]" : "text-(--text)!",
         )}
       >
@@ -475,13 +466,8 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
       </button>
       </span>
       {/* The shared capsule – two shapes with a slanted gap (CLAUDE.md "Geteilte Kapsel – zwei Formen"), the one component, also in the flows. */}
-      <SplitCapsule
-        leftPressed={leftPressed}
-        rightPressed={nav === "right"}
-        onPressLeft={() => press("left")}
-        onPressRight={() => press("right")}
-        left={
-          <>
+      {/* Two capsules of their own (CLAUDE.md "Obere Leiste – zwei Kapseln"): "Find my people" (Places "Find a place") and "Open a House". */}
+      <div data-action-capsule className={FLOAT_CAPSULE}>
         {view === "houses" ? (
           <IntentSummary state={state} onApply={onApply} />
         ) : (
@@ -496,10 +482,10 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
             <span className="truncate">{fields[0].value ?? tc("findPlace")}</span>
           </button>
         )}
-          </>
-        }
-        right={<OpenSegment here={view === "places"} place={state.ex.place} wide />}
-      />
+      </div>
+      <div data-action-capsule className={FLOAT_CAPSULE}>
+        <OpenSegment here={view === "places"} place={state.ex.place} wide />
+      </div>
       {field && (
         <div role="dialog" aria-label={field.title} className={PANEL}>
           {field.key === "where" && (
@@ -519,7 +505,6 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
 /** A half of the top bar's shared capsule (from 744px, CLAUDE.md "Obere Leiste = Tab-Leiste"): a tab bar entry's size – 32px, its padding,
  *  its label size and weight, its icon size. */
 /** How long a half that leads away stays pressed if nothing navigates (the sign-in sheet in between). */
-const PRESS_MS = 1500;
 const FLOAT_SEGMENT = "relative z-10 flex h-8 w-full min-w-0 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3.5 text-nav font-medium text-ink focus-visible:outline-2 focus-visible:outline-(--focus-ring) [&_svg]:size-[18px]";
 
 /** One door of the capsule: as tall as the field row, normal text colour, its own light tint on hover. */
@@ -538,7 +523,7 @@ function OpenSegment({ here, place, phone = false, wide = false }: { here: boole
   return (
     <button type="button" data-open-segment onClick={() => (store.currentUserId ? go() : requireAuth(go, { reason: "open" }))} className={wide ? FLOAT_SEGMENT : cn(SEGMENT, phone && "flex-1 px-2")}>
       {phone ? <CirclePlus aria-hidden className="size-4 shrink-0" strokeWidth={1.75} /> : <HousePlusAccent aria-hidden className="size-4 shrink-0" />}
-      <span className="truncate">{phone ? tc("openHouseShort") : here ? tc("openHere") : tc("openHouse")}</span>
+      <span data-split-label className="truncate">{phone ? tc("openHouseShort") : here ? tc("openHere") : tc("openHouse")}</span>
     </button>
   );
 }
@@ -587,7 +572,7 @@ function IntentSummary({ state, onApply, phone = false }: { state: SearchState; 
       // Door one: "Find my people" (→ /go) – icon + words, no faces (the hero has them). Its own hover tint; no inner field.
       <button type="button" data-go-open onClick={() => router.push("/go")} aria-label={tc("open")} className={phone ? cn(SEGMENT, "flex-1 px-2") : FLOAT_SEGMENT}>
         {phone ? <Users aria-hidden className="size-4 shrink-0" strokeWidth={1.75} /> : <PeopleAccent aria-hidden className="size-4 shrink-0" />}
-        <span className="truncate">{phone ? tc("findPeopleShort") : tc("findPeople")}</span>
+        <span data-split-label className="truncate">{phone ? tc("findPeopleShort") : tc("findPeople")}</span>
       </button>
     );
   }
@@ -1168,11 +1153,16 @@ export function FlowBar({ flow }: { flow: "go" | "create" }) {
   const router = useRouter();
   const headerSlot = useHeaderSlot();
   const searchRef = useRef<HTMLSpanElement>(null);
-  const leave = () => router.push("/houses");
+  // ✕ (CLAUDE.md "Obere Leiste – zwei Kapseln"): leave the flow back to where you came from, else Houses. Open a House's draft saves itself.
+  const close = useBack("/houses");
+  const stepBack = useFlowBack();
+  const header = headerSlot?.closest<HTMLElement>("[data-floating-header]") ?? null;
   // Out on arrival; marks the way back so Houses fades it in again.
   useLayoutEffect(() => {
     const el = searchRef.current;
-    if (el) fadeSearch(el, "out");
+    // From the other flow (a switch Find my people ↔ Open a House): already out – no animation, nothing moves (CLAUDE.md "Obere Leiste
+    // Feinschliff" › Wechsel).
+    if (el) fadeSearch(el, "out", Date.now() - flowLeftAt < 3000);
     return () => {
       flowLeftAt = Date.now();
     };
@@ -1194,26 +1184,41 @@ export function FlowBar({ flow }: { flow: "go" | "create" }) {
           </span>
         </button>
       </span>
-      <SplitCapsule
-        leftPressed={flow === "go"}
-        rightPressed={flow === "create"}
-        left={
-          <button type="button" aria-pressed={flow === "go"} onClick={() => (flow === "go" ? leave() : router.push("/go"))} className={FLOAT_SEGMENT}>
-            <PeopleAccent aria-hidden className="size-4 shrink-0" />
-            <span className="truncate">{t("findPeople")}</span>
+      {/* The flow's own capsule: a click only bounces (you're already here); the other one switches to its flow. */}
+      <div data-action-capsule className={FLOAT_CAPSULE}>
+        <button type="button" aria-current={flow === "go" ? "page" : undefined} onClick={() => flow !== "go" && router.push("/go")} className={FLOAT_SEGMENT}>
+          <PeopleAccent aria-hidden className="size-4 shrink-0" />
+          <span className="truncate">{t("findPeople")}</span>
+        </button>
+      </div>
+      <div data-action-capsule className={FLOAT_CAPSULE}>
+        {flow === "create" ? (
+          <button type="button" aria-current="page" className={FLOAT_SEGMENT}>
+            <HousePlusAccent aria-hidden className="size-4 shrink-0" />
+            <span className="truncate">{t("openHouse")}</span>
           </button>
-        }
-        right={
-          flow === "create" ? (
-            <button type="button" aria-pressed onClick={leave} className={FLOAT_SEGMENT}>
-              <HousePlusAccent aria-hidden className="size-4 shrink-0" />
-              <span className="truncate">{t("openHouse")}</span>
-            </button>
-          ) : (
-            <OpenSegment here={false} place={null} wide />
-          )
-        }
-      />
+        ) : (
+          <OpenSegment here={false} place={null} wide />
+        )}
+      </div>
+      {header &&
+        createPortal(
+          // Top left on the page's edge, level with the bar: a round button like the ♡ (its height, surface, shadow and hover). At the flow's
+          // first step ✕ – leave the flow (back to where you came from; Open a House's draft saves itself) –, from the second ← one step back
+          // (CLAUDE.md "Obere Leiste Feinschliff" › Zurück-Logik); the icon cross-fades.
+          <button
+            type="button"
+            data-flow-close
+            aria-label={stepBack ? tFlow("back") : tFlow("close")}
+           
+            onClick={() => (stepBack ? stepBack() : close())}
+            className="material float-press pointer-events-auto absolute left-(--page-gutter) top-0 grid size-(--float-height) place-items-center rounded-full text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)"
+          >
+            <X aria-hidden className={cn("col-start-1 row-start-1 size-5 transition-opacity duration-150 md:size-[18px]", stepBack ? "opacity-0" : "opacity-100")} strokeWidth={2} />
+            <ArrowLeft aria-hidden className={cn("col-start-1 row-start-1 size-5 transition-opacity duration-150 md:size-[18px]", stepBack ? "opacity-100" : "opacity-0")} strokeWidth={2} />
+          </button>,
+          header,
+        )}
     </div>,
     headerSlot,
   );
@@ -1223,101 +1228,14 @@ export function FlowBar({ flow }: { flow: "go" | "create" }) {
 let flowLeftAt = 0;
 
 /** The search capsule out of (or back into) the row: opacity and width, 200ms; the row's 8px gap goes with it. Reduced motion: at once. */
-function fadeSearch(el: HTMLElement, dir: "out" | "in") {
+function fadeSearch(el: HTMLElement, dir: "out" | "in", instant = false) {
   const w = el.scrollWidth;
   const open = { width: `${w}px`, opacity: 1, marginRight: "0px" };
   const shut = { width: "0px", opacity: 0, marginRight: "-8px" };
   const frames = dir === "out" ? [open, shut] : [shut, open];
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   el.style.overflow = "hidden";
-  const anim = el.animate(frames, { duration: reduce ? 0 : 200, easing: "ease-out", fill: dir === "out" ? "forwards" : "none" });
+  const anim = el.animate(frames, { duration: reduce || instant ? 0 : 200, easing: "ease-out", fill: dir === "out" ? "forwards" : "none" });
   if (dir === "in") anim.onfinish = () => (el.style.overflow = "");
 }
 
-/**
- * The shared capsule (CLAUDE.md "Geteilte Kapsel als Yin-Yang") – ONE component for Explore (Houses, Places) and both flows (FlowBar): two
- * shapes that interlock like a lying yin-yang – fully round outside, inside a soft S-curve (from 4 % right of the middle at the top, swinging
- * right in the upper half and left in the lower, to 4 % left of it at the foot), an even 4px gap along it. The paths are computed from the
- * capsule's own width and height (ResizeObserver, local px – also under the top bar's zoom); each shape its own SVG, the shadow a
- * drop-shadow on it so it follows the curve exactly (globals.css .split-shape). The pressed half (its flow open; or the click itself) shrinks
- * to 0.94 round its own middle – shape, words and icon together – with a weaker shadow; 180ms ease-out.
- */
-function SplitCapsule({ left, right, leftPressed, rightPressed, onPressLeft, onPressRight }: { left: ReactNode; right: ReactNode; leftPressed: boolean; rightPressed: boolean; onPressLeft?: () => void; onPressRight?: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = () => setSize((s) => (s && s.w === el.offsetWidth && s.h === el.offsetHeight ? s : { w: el.offsetWidth, h: el.offsetHeight }));
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const paths = size ? yinYangPaths(size.w, size.h) : null;
-  return (
-    <div ref={ref} data-action-capsule className="relative grid h-(--float-height) min-w-0 grid-cols-2">
-      <SplitHalf side="left" pressed={leftPressed} onPress={onPressLeft} path={paths?.left} size={size}>
-        {left}
-      </SplitHalf>
-      <SplitHalf side="right" pressed={rightPressed} onPress={onPressRight} path={paths?.right} size={size}>
-        {right}
-      </SplitHalf>
-    </div>
-  );
-}
-
-/** The gap between the two shapes along the curve, px. */
-const SPLIT_GAP = 4;
-
-/** The two shapes' outlines in the capsule's own coordinates (w × h): round ends, the S-curve between them, the gap split half and half. */
-function yinYangPaths(w: number, h: number): { left: string; right: string } {
-  const r = h / 2;
-  const x0 = w / 2;
-  const a = 0.04 * w; // top 4 % right of the middle, foot 4 % left
-  const k = 0.35 * h; // how far the curve swings out
-  const d = 0.5 * k; // the tangent through the middle
-  const e = 0.15 * h;
-  const g = SPLIT_GAP / 2;
-  const f = (n: number) => Math.round(n * 100) / 100;
-  const curve = (o: number) => ({
-    t: [x0 + a + o, 0],
-    c1: [x0 + a + k + o, 0.15 * h],
-    c2: [x0 + d + o, r - e],
-    m: [x0 + o, r],
-    c3: [x0 - d + o, r + e],
-    c4: [x0 - a - k + o, 0.85 * h],
-    b: [x0 - a + o, h],
-  });
-  const L = curve(-g);
-  const R = curve(g);
-  const p = (pt: number[]) => `${f(pt[0])} ${f(pt[1])}`;
-  const left = `M ${p([r, 0])} L ${p(L.t)} C ${p(L.c1)} ${p(L.c2)} ${p(L.m)} C ${p(L.c3)} ${p(L.c4)} ${p(L.b)} L ${p([r, h])} A ${f(r)} ${f(r)} 0 0 1 ${p([r, 0])} Z`;
-  const right = `M ${p(R.t)} L ${p([w - r, 0])} A ${f(r)} ${f(r)} 0 0 1 ${p([w - r, h])} L ${p(R.b)} C ${p(R.c4)} ${p(R.c3)} ${p(R.m)} C ${p(R.c2)} ${p(R.c1)} ${p(R.t)} Z`;
-  return { left, right };
-}
-
-/**
- * One half: its column holds the words (centred in the half); its shape is an SVG as wide as the whole capsule, anchored at the half's outer
- * side, so the path's capsule coordinates fit. Shape inline (the dev server serves globals.css a save late); shadow, hover and motion in
- * globals.css (.split-half, .split-shape).
- */
-function SplitHalf({ side, pressed, onPress, path, size, children }: { side: "left" | "right"; pressed: boolean; onPress?: () => void; path?: string; size: { w: number; h: number } | null; children: ReactNode }) {
-  return (
-    <div
-      data-split-half
-      data-side={side}
-      data-pressed={pressed || undefined}
-      onClickCapture={onPress}
-      style={pressed ? { transform: "scale(0.94)" } : undefined}
-      className="split-half relative flex min-w-0 items-center"
-    >
-      {path && size && (
-        <svg aria-hidden className="split-shape pointer-events-none absolute top-0 z-0 overflow-visible" style={{ [side]: 0, width: size.w, height: size.h }} viewBox={`0 0 ${size.w} ${size.h}`}>
-          <path d={path} fill="var(--split-face-bg, var(--float-surface))" />
-        </svg>
-      )}
-      {children}
-    </div>
-  );
-}

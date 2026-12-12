@@ -129,7 +129,7 @@ function AreaHero({ stay, today }: { stay: Stay; today: string }) {
   // The House chat lives in Messages only.
   const chat = getCrewThread(store, stay.id) ? `/messages/${crewThreadId(stay.id)}` : "/messages";
   return (
-    <NotchedCard className="aspect-4/5 w-full split:aspect-auto split:h-full" clipClassName="rounded-(--card-radius) bg-stage" tabKey={stay.id} tab={host ? <CardTab host={host} bg="var(--bg)" /> : null}>
+    <NotchedCard className="aspect-4/5 w-full split:aspect-auto split:h-full" clipClassName="rounded-(--card-radius) bg-stage" tabKey={stay.id} tab={host ? <CardTab host={host} /> : null}>
       <div data-area-hero className="relative flex h-full flex-col justify-end">
         {photo && <Img src={photo} alt="" fill sizes="(min-width: 1100px) 25vw, 100vw" className="object-cover" />}
         <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_35%,rgba(12,10,9,0.78)_100%)]" />

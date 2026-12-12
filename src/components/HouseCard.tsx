@@ -278,8 +278,10 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
 
         {/* The Spotlight: black over the whole card, the further from the centre the more (set per frame). */}
 
+        {/* The heart (CLAUDE.md "Herz auf House-Karten"): only on the House page's card (gallery) – from 744px no other card has one, in no
+            state; saving lives on the House page. Phones unchanged. */}
         {!preview && !calm && (
-          <div className="absolute right-2 top-2 z-10 flex">
+          <div className={cn("absolute right-2 top-2 z-10 flex", !gallery && "md:hidden")}>
             <SaveButton stay={stay} />
           </div>
         )}

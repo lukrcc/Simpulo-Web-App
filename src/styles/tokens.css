@@ -300,6 +300,8 @@
   --search-field-hover: rgb(0 0 0 / 0.04);
   /* A House card under the pointer: a slightly stronger shadow on its picture (CLAUDE.md "Places-Karten neu" C). */
   --card-hover-lift: 0 10px 28px rgb(0 0 0 / 0.14);
+  /* The same as a filter – it follows a notched card's shape (CLAUDE.md "House-Karten mit Aussparung"). */
+  --card-hover-drop: drop-shadow(0 10px 14px rgb(0 0 0 / 0.14));
   --search-field-open: #ffffff;
   --search-field-open-shadow: 0 1px 3px rgb(0 0 0 / 0.1), 0 1px 1px rgb(0 0 0 / 0.04);
   --glass-float-bg: var(--material-bg);
@@ -431,6 +433,7 @@
   --search-capsule-shadow: var(--material-shadow);
   --search-field-hover: rgb(255 255 255 / 0.06);
   --card-hover-lift: 0 10px 28px rgb(0 0 0 / 0.5);
+  --card-hover-drop: drop-shadow(0 10px 14px rgb(0 0 0 / 0.5));
   --search-field-open: #3a3a3c;
   --search-field-open-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
   --glass-float-bg: var(--material-bg);
@@ -1384,7 +1387,11 @@
 :root {
   --float-surface: #ffffff;
   --float-surface-hover: #f2f2f4;
-  --float-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 8px 24px rgb(0 0 0 / 0.08);
+  /* The floating elements' hover tint (CLAUDE.md "Interaktion schwebende Elemente"): black ≈ 4 % over the surface. */
+  --float-hover: color-mix(in srgb, var(--float-surface) 96%, #000);
+  /* More floating (CLAUDE.md "Obere Leiste Feinschliff"): staggered – contact, near, far. */
+  --float-shadow: 0 1px 2px rgb(0 0 0 / 0.1), 0 6px 16px rgb(0 0 0 / 0.1), 0 16px 40px rgb(0 0 0 / 0.08);
+  --float-shadow-soft: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.06);
   --float-ring: inset 0 0 0 0.5px rgb(0 0 0 / 0.06);
   /* The same shadow as a filter – for shapes cut by a clip-path (the shared capsule's halves); pressed only the contact. */
   --float-drop: drop-shadow(0 1px 1px rgb(0 0 0 / 0.08)) drop-shadow(0 8px 12px rgb(0 0 0 / 0.08));
@@ -1392,16 +1399,21 @@
   /* The shared capsule's yin-yang shapes (CLAUDE.md "Geteilte Kapsel als Yin-Yang"): contact + ambient as drop-shadows; pressed weaker. */
   --split-drop: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.12)) drop-shadow(0 6px 14px rgb(0 0 0 / 0.08));
   --split-drop-pressed: drop-shadow(0 1px 1px rgb(0 0 0 / 0.1));
+  /* The shared capsule's setting behind its halves (CLAUDE.md "Geteilte Kapsel – Fassung"): light the page tone, dark a step under them. */
+  --split-setting: var(--surface-page);
 }
 :root[data-theme="dark"] {
   --float-surface: #2c2c2e;
   --float-surface-hover: #3a3a3c;
-  --float-shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 24px rgb(0 0 0 / 0.45);
+  --float-hover: color-mix(in srgb, var(--float-surface) 94%, #fff);
+  --float-shadow: 0 1px 2px rgb(0 0 0 / 0.55), 0 6px 16px rgb(0 0 0 / 0.5), 0 16px 40px rgb(0 0 0 / 0.45);
+  --float-shadow-soft: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.3);
   --float-ring: inset 0 0 0 0.5px rgb(255 255 255 / 0.08);
   --float-drop: drop-shadow(0 1px 1px rgb(0 0 0 / 0.5)) drop-shadow(0 8px 12px rgb(0 0 0 / 0.45));
   --float-drop-pressed: drop-shadow(0 1px 1px rgb(0 0 0 / 0.5));
   --split-drop: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.55)) drop-shadow(0 6px 14px rgb(0 0 0 / 0.45));
   --split-drop-pressed: drop-shadow(0 1px 1px rgb(0 0 0 / 0.45));
+  --split-setting: #1c1c1e;
 }
 
 /* One calm colour per theme (CLAUDE.md "Such- und Filter-Panel" › Farbe bei Theme; ids in config/theme-colors.ts). Light: deep enough for

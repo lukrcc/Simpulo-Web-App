@@ -1567,6 +1567,8 @@ const en = {
       "soFar": "{count, plural, one {So far: # person wants {where} in {month}.} other {So far: # people want {where} in {month}.}}"
     },
     "flowBar": {
+      "close": "Close",
+      "back": "One step back",
       "label": "Simpulo",
       "search": "Search Houses",
       "saveTitle": "Save draft?",

@@ -1197,7 +1197,7 @@ function NowTile({ running, next, now, meName }: { running: Stay[]; next?: Stay;
       className="group/now min-h-[220px] w-full fit:h-full"
       clipClassName="rounded-(--card-radius) bg-(--stage-bg)"
       tabKey={stay.id}
-      tab={host ? <CardTab host={host} bg="var(--bg)" /> : null}
+      tab={host ? <CardTab host={host} /> : null}
     >
       <div
         data-tile="now"
