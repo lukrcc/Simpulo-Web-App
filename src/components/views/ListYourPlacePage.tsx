@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/ActionButton";
 import { Input } from "@/components/ui/Input";
 import { FEE_MODEL } from "@/config/policies";
 import { useFormat } from "@/i18n/format";
+import { feeForMonth } from "@/lib/fees";
 
 const CARDS = [
   { key: "zero", icon: Percent },
@@ -41,7 +42,7 @@ export function ListYourPlacePage() {
   };
   const [price, setPrice] = useState("3000");
   const amount = Number(price.replace(/[^\d]/g, "")) || 0;
-  const crewsPay = Math.round(amount * (1 + FEE_MODEL.serviceFeePercent / 100));
+  const crewsPay = Math.round(amount + feeForMonth(1, amount));
   const airbnb = Math.round(amount * FEE_MODEL.airbnbOwnerShare);
   return (
     <div data-list-your-place className="pb-16">

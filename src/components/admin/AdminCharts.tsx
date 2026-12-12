@@ -189,8 +189,9 @@ const TONE_VAR: Record<ChartTone, string> = { primary: "var(--adm-chart-primary)
 /** A tone's light fill (22 %), hover (45 %) and running fill (8 %) – the same steps as --adm-chart-fill*, mixed from the tone's colour. */
 const toneFill = (tone: ChartTone, percent: 22 | 45 | 8) => (tone === "primary" ? `var(${percent === 22 ? "--adm-chart-fill" : percent === 45 ? "--adm-chart-fill-hover" : "--adm-chart-fill-current"})` : `color-mix(in srgb, ${TONE_VAR[tone]} ${percent}%, transparent)`);
 
-function ComboTooltip({ active, payload, label, series, format }: { active?: boolean; payload?: { dataKey?: string | number; value?: number }[]; label?: string; series: readonly ComboSeries[]; format: (v: number) => string }) {
+function ComboTooltip({ active, payload, label, series, format, extra }: { active?: boolean; payload?: { dataKey?: string | number; value?: number; payload?: Record<string, unknown> }[]; label?: string; series: readonly ComboSeries[]; format: (v: number) => string; extra?: readonly { key: string; label: string }[] }) {
   if (!active || !payload?.length) return null;
+  const row = payload[0]?.payload;
   return (
     <AdminTooltipBox title={label}>
       <span className="flex flex-col gap-1">
@@ -203,6 +204,14 @@ function ComboTooltip({ active, payload, label, series, format }: { active?: boo
             </span>
           ) : null;
         })}
+        {extra?.map((x) => {
+          const v = row?.[x.key];
+          return typeof v === "number" ? (
+            <span key={x.key}>
+              {x.label} · <span className="admin-tooltip-value">{format(v)}</span>
+            </span>
+          ) : null;
+        })}
       </span>
     </AdminTooltipBox>
   );
@@ -212,7 +221,7 @@ function ComboTooltip({ active, payload, label, series, format }: { active?: boo
  * Grouped bars over a time axis (Geld › Überblick: Umsatz, Kosten and Gewinn side by side – never a line, Regel „Admin-Diagramme“): each
  * series in its slot, the edge over the light fill, the running period in the "current" style (dashed edge, faint fill) with „läuft“ under the axis; a legend under it.
  */
-export function ComboChart({ data, series, label, height = 260, format }: { data: readonly (Record<string, number | string | null | undefined> & { label: string; current?: "running" | "today" | null })[]; series: readonly ComboSeries[]; label: string; height?: number; format: (v: number) => string }) {
+export function ComboChart({ data, series, label, height = 260, format, extra }: { data: readonly (Record<string, number | string | null | undefined> & { label: string; current?: "running" | "today" | null })[]; series: readonly ComboSeries[]; label: string; height?: number; format: (v: number) => string; /** More values of a row in the tooltip only (no bar) – e.g. Saison's "Lücke" */ extra?: readonly { key: string; label: string }[] }) {
   const points: ChartPoint[] = data.map((d) => ({ label: d.label, value: 0, current: d.current ?? null }));
   const hasCurrent = points.some((p) => p.current);
   const scale = niceScale(data.flatMap((d) => series.map((s) => Number(d[s.key] ?? 0))));
@@ -224,7 +233,7 @@ export function ComboChart({ data, series, label, height = 260, format }: { data
             <CartesianGrid vertical={false} stroke={GRID} />
             <XAxis dataKey="label" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={6} height={hasCurrent ? 36 : 30} tick={<TimeTick points={points} />} />
             <YAxis tickLine={false} axisLine={false} tick={AXIS} tickFormatter={format} width={24 + Math.max(format(scale.max).length, format(scale.min).length) * 7.5} domain={[scale.min, scale.max]} ticks={scale.ticks} />
-            <Tooltip cursor={{ fill: "var(--text)", fillOpacity: 0.04 }} content={<ComboTooltip series={series} format={format} />} isAnimationActive={false} />
+            <Tooltip cursor={{ fill: "var(--text)", fillOpacity: 0.04 }} content={<ComboTooltip series={series} format={format} extra={extra} />} isAnimationActive={false} />
             {scale.min < 0 && <ReferenceLine y={0} stroke="var(--adm-chart-compare)" />}
             {series.map((s) => (
               <Bar key={s.key} dataKey={s.key} radius={BAR_RADIUS} maxBarSize={22} isAnimationActive={false} activeBar={{ fill: toneFill(s.tone, 45), stroke: TONE_VAR[s.tone], strokeWidth: 1.5 }}>

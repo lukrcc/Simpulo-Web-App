@@ -2,7 +2,6 @@
 
 // Dev-only switches that aren't feature flags (Dev menu › Scenario / Data & look), kept in this browser (localStorage, try/catch). Outside
 // APP_MODE "dev" every reader gets the defaults – nothing here ever changes what users see.
-import { bottomBarStyle, pageTone } from "@/config/theme";
 import { useSyncExternalStore } from "react";
 import { APP_MODE } from "./appMode";
 
@@ -24,17 +23,17 @@ export interface DevSettings {
   simOffline: boolean;
   /** "Agreements" (lib/consent.ts): simulate a new version of the Terms or of the community guidelines – everyone has to agree again */
   consentBump: "terms" | "code" | null;
-  /** "Page tone" (config/theme.ts): compare the light page grounds a · b · c · d; null = the configured one */
-  pageTone: "a" | "b" | "c" | "d" | null;
   /** "View as" (lib/privacy.ts canSee): someone else's profile seen from this context; null = the real one */
   viewAs: "anonymous" | "signedIn" | "host" | "crew" | "friend" | null;
-  /** "Bottom bar": the bottom bars always dark or the earlier look; null = config/theme.ts bottomBarStyle */
-  bottomBar: "dark" | "auto" | null;
   /** "Now tile" (Manage, CLAUDE.md "Manage – Now-Zustände"): force a) now · b) next · c) none; "auto" = the real one */
   nowTile: "auto" | "now" | "next" | "none";
+  /** The search capsule's wordmark (CLAUDE.md "Logo-Varianten"): A "simpulo" + the orange dot · B the last "o" orange, no dot */
+  logoVariant: "a" | "b";
+  /** The label after it: none · "search" in the app's type · "search" in script (Caveat) */
+  searchLabel: "none" | "sans" | "script";
 }
 
-const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, pageTone: null, viewAs: null, bottomBar: null, nowTile: "auto" };
+const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, viewAs: null, nowTile: "auto", logoVariant: "b", searchLabel: "sans" };
 export const DEV_SETTINGS_KEY = "simpulo:dev";
 const DEV = APP_MODE === "dev";
 
@@ -72,8 +71,6 @@ export function setDevSetting<K extends keyof DevSettings>(key: K, value: DevSet
     // not saved – still switched for this visit
   }
   if (key === "installedApp") applyInstalledApp(value as boolean);
-  if (key === "pageTone") document.documentElement.setAttribute("data-page-tone", (value as DevSettings["pageTone"]) ?? pageTone);
-  if (key === "bottomBar") document.documentElement.setAttribute("data-bottom-bar", (value as DevSettings["bottomBar"]) ?? bottomBarStyle);
   for (const listener of listeners) listener();
 }
 

@@ -17,8 +17,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect } from "react";
 import { headerActionPlus, headerActionStyles } from "@/components/ui/ActionButton";
-import { GoSomewhereButton } from "./GoSomewhereButton";
-import { Logo, Wordmark } from "@/components/layout/Logo";
+import { Logo } from "@/components/layout/Logo";
 import { useStore } from "@/lib/store";
 import { useHydrated } from "@/lib/useHydrated";
 
@@ -47,7 +46,16 @@ export function SiteHeader() {
 function SiteHeaderByRoute() {
   const pathname = usePathname();
   // Open a House is a focus mode: only the logo and the way out. /get (getting the app) shows only the logo.
-  if (pathname === "/create") return <FocusHeader />;
+  // From 744px the flow shows the top bar (CLAUDE.md "Obere Leiste in den Abläufen", FlowBar); phones keep the focus head.
+  if (pathname === "/create")
+    return (
+      <>
+        <div className="md:hidden">
+          <FocusHeader />
+        </div>
+        <SiteHeaderView pathname={pathname} />
+      </>
+    );
   // Phones keep their own MobileHeader on /get – the focus header only from md (it showed the wordmark twice).
   if (pathname === "/get" || pathname === "/get/card")
     return (
@@ -66,7 +74,6 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
   const viewMode = useViewMode();
   const ownerView = Boolean(store.currentUserId) && (viewMode === "owner" || Boolean(pathname?.startsWith("/owner")));
   const tOwner = useTranslations("owner");
-  const tNav = useTranslations("nav");
   const router = useRouter();
   const requireAuth = useRequireAuth();
   // Explore's header (its quick search in the bar's slot): /explore, and / once signed in – visitors get the start page there (Landing), with
@@ -104,10 +111,9 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
       </span>
       <span className="text-(--text)!">{tOwner("addPlace")}</span>
     </Link>
-  ) : (
-    // "+ Go somewhere" (CLAUDE.md "Go somewhere"): a panel with two ways – find people to go with (/go) or Open a House.
-    <GoSomewhereButton />
-  );
+  ) : null;
+  // No travel capsule next to the search any more (CLAUDE.md "Such-Kapsel als Einstieg"): the search capsule itself is the way in (/go);
+  // Open a House from /go's first step, Places and Manage.
   // The product's header (CLAUDE.md "Header als schwebende Kapseln"): no bar – no ground, no line. Two capsules float 12px under the top,
   // fixed, the page scrolls visibly behind them (like the tab bar): the search capsule (the wordmark · a fine line · the fields and ⚙, the
   // tab bar's glass, 52px) and, 8px to its right, "+ Open a House" (52px). Together centred on the window – the tab bar's axis. A page's own
@@ -116,39 +122,25 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
   if (!adminPage)
     return (
       <header data-site-header data-floating-header className="pointer-events-none fixed inset-x-0 top-[calc(var(--band-h)+12px)] z-40 hidden [text-shadow:none] md:block">
-        {/* Only on Houses and Places (CLAUDE.md "Header-Kapseln nur auf Houses/Places"): shown by CSS when the page carries its server-rendered
-            mark (layout/SearchPageMark) – no route check in JS, so server and client draw the same. The search capsule itself is centred on the
-            window (the tab bar's axis); "+ Open a House" hangs 8px to its right without moving it – only on Houses. */}
-        <div data-search-group className="relative mx-auto w-fit max-w-[calc(100vw-32px)]">
-          {/* The search capsule: its panels open 8px under it, exactly as wide (they position against this box). */}
-          <div data-search-capsule className="material pointer-events-auto relative flex h-(--bar-h) min-w-0 max-w-[calc(100vw-32px)] items-center rounded-full p-1">
-            <HeaderBack className="ml-1" />
-            {/* "simpulo": to /houses with nothing set, at its top. No hover effect. */}
-            <Link
-              href="/houses"
-              aria-label={tNav("home")}
-              onClick={() => window.scrollTo({ top: 0 })}
-              className="flex h-9 shrink-0 items-center rounded-full px-3 focus-visible:outline-2 focus-visible:outline-(--focus-ring)"
-            >
-              <Wordmark size="sm" className="logo-centered" />
-            </Link>
-            {/* One fine line after the wordmark – the only divider in the capsule. */}
-            <span aria-hidden className="mr-1 h-5 w-px shrink-0 bg-ink/12" />
-            {/* The fields: Houses and Places portal their own here (ExploreTools). */}
-            <div ref={setHeaderSlot} data-explore-slot className="flex min-w-0 items-center" />
+        {/* The top bar (CLAUDE.md "Obere Leiste – eine Zeile"): only on Houses and Places (hidden by CSS without the page's mark,
+            layout/SearchPageMark – no route check in JS). ONE row, no wrap, centred on the window, 8px between everything:
+            [simpulo. 🔍] [Find my people · Open a House] (♡) – all --float-height high, the same surface and shadow (CLAUDE.md "Obere
+            Leiste final"). Fixed with the header
+            (it floats over the page while it scrolls, no bar behind). The panels open under it. */}
+        <div data-search-group className="pointer-events-none relative mx-auto flex w-fit max-w-[calc(100vw-32px)] flex-nowrap items-center gap-2">
+          <HeaderBack className="material pointer-events-auto size-(--float-height) rounded-full" />
+          {/* [simpulo. 🔍] and the shared action capsule – Houses and Places portal them here; the panels position against this box. */}
+          <div ref={setHeaderSlot} data-search-capsule data-explore-slot className="relative flex min-w-0 flex-nowrap items-center gap-2" />
+          <div data-saved-capsule className="pointer-events-auto shrink-0">
+            <Suspense fallback={<span aria-hidden className="block size-(--float-height)" />}>
+              <SavedToggle />
+            </Suspense>
           </div>
-          {/* Below 1100px the tab bar's "+" is the way in – the capsule from 1100px. */}
-          {/* Right of the capsule, 8px apart: on Houses the ♡ "Saved" filter (CLAUDE.md "Inhalte umziehen"), then "+ Open a House". */}
-          <div className="pointer-events-none absolute left-full top-0 ml-2 flex items-center gap-2">
-            <div data-saved-capsule className="pointer-events-auto">
-              <Suspense fallback={<span aria-hidden className="block size-(--bar-h)" />}>
-                <SavedToggle />
-              </Suspense>
-            </div>
-            <div data-open-house-capsule className="pointer-events-auto max-split:hidden">
+          {openHouse && (
+            <div data-open-house-capsule className="pointer-events-auto shrink-0 max-split:hidden">
               {openHouse}
             </div>
-          </div>
+          )}
         </div>
         {/* The House page's booking capsule (CLAUDE.md "Buchen in der Kopfleisten-Mitte") – the one page capsule left, centred, only when there. */}
         <div ref={setPageSlot} data-center-slot className="pointer-events-auto mx-auto flex w-fit items-center empty:hidden" />
@@ -223,3 +215,4 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
     </header>
   );
 }
+

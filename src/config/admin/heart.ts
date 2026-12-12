@@ -14,12 +14,8 @@ export const heart = {
   /** What happens when the receipt doesn't come within 72 h. */
   ohneNachweis: { titel: "Kein Nachweis nach 72 h", folgen: ["Sperre des Hosts", "Warnung im Frühwarnsystem (Houses › Braucht Hilfe)"] },
   ablaufStatus: "Vorläufig",
-  /** The fees: everyone pays 10 % on their share, the host too; a Hosted House adds 10 % on what the host earns. */
-  gebuehren: [
-    { wer: "Jedes Mitglied", was: "10 % auf den eigenen Anteil" },
-    { wer: "Host", was: "10 % auf das eigene Zimmer – wie alle" },
-    { wer: "Hosted House", was: "+10 % auf den Verdienst des Hosts (Gebühr, Extras)" },
-  ],
+  /** Fees: only a link – the page Admin › Gebühren (/admin/fees) shows them. */
+  gebuehrenLink: "Gebühren →",
   /** b) Where the place comes from */
   ort: [
     { weg: "Weg A", text: "Host fügt den Ort beim Eröffnen ein." },

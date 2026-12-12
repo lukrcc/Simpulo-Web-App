@@ -880,8 +880,9 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
         </Suspense>
       )}
       {progress !== null && (
-        // Phones: along the foot of the focus bar (56px under the status bar's strip).
-        <div aria-hidden className="fixed inset-x-0 top-(--header-total) z-30 h-0.5 bg-ink/8 max-md:top-[calc(var(--header-total)+3.5rem-2px)] max-md:z-41">
+        // Phones only: along the foot of the focus bar (56px under the status bar's strip). From 744px the flow has the floating top bar –
+        // no full-width line under it (CLAUDE.md "Geteilte Kapsel mit schrägem Schnitt"); "Step 4 of 9 · about 2 min left" stays.
+        <div aria-hidden className="fixed inset-x-0 top-(--header-total) z-30 h-0.5 bg-ink/8 max-md:top-[calc(var(--header-total)+3.5rem-2px)] max-md:z-41 md:hidden">
           <div className="h-full bg-ink transition-[width] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none" style={{ width: `${progress * 100}%` }} />
         </div>
       )}

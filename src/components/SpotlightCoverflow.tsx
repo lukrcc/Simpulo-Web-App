@@ -103,11 +103,12 @@ export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero }: {
       const room = window.innerHeight - top - text.offsetHeight - reserve;
       let w = (((width - 4 * GAP) * 3) / 11) * CARD_SCALE;
       let h = (w * 5) / 4;
-      if (h > room - 3 * MIN_GAP) {
-        h = Math.max(0, room - 3 * MIN_GAP);
+      if (h > room - 3 * (MIN_GAP + 8)) {
+        h = Math.max(0, room - 3 * (MIN_GAP + 8));
         w = (h * 4) / 5;
       }
-      const gap = Math.max(MIN_GAP, (room - h) / 3);
+      // Fixed, normal spacing (CLAUDE.md "Korrektur Einstieg"): no stretched empty band above the text – the cards follow it directly.
+      const gap = MIN_GAP + 8;
       const side = (width - 3 * w - 2 * GAP) / 2;
       stage.style.setProperty("--spot-w", `${Math.round(w)}px`);
       stage.style.setProperty("--spot-h", `${Math.round(h)}px`);

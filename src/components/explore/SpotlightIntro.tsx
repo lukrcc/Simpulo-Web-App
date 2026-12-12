@@ -9,6 +9,10 @@ import { EMPTY_FILTERS, withFilters } from "@/lib/exploreFilters";
 import type { Vibe } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/ActionButton";
+import { MatchFaces } from "./MatchFaces";
+import { countMatching } from "@/lib/intents/crowd";
+import { useIntentState } from "@/lib/intents/store";
+import { useStore } from "@/lib/store";
 
 interface GreetingProps {
   /** Signed in: "Where to next, {name}?"; null (visitors): "Where to next?" */
@@ -47,15 +51,18 @@ export function SpotlightGreeting({ name, vibes, countOf, onPick, launch }: Gree
   const tIntro = useTranslations("explore.spotlightIntro");
   const tPlatform = useTranslations("platform");
   const format = useFormat();
-  const { lines, fallback } = useSpotlightThemeLines(name === null);
+  const { lines } = useSpotlightThemeLines(name === null);
   const { index, out, pause } = useThemeClock(launch ? 0 : vibes.length);
   const title = launch ? tIntro("second") : name ? t("whereNextName", { name }) : t("whereNext");
   const shown = vibes[index % Math.max(1, vibes.length)];
+  const { intents } = useIntentState();
+  const store = useStore();
+  const crowd = countMatching({ where: null, months: null, weeks: null, vibes: null }, intents, store.currentUserId);
   const fade = cn("transition-opacity duration-[250ms] ease-in-out motion-reduce:transition-none", out && "opacity-0");
-  if (!launch && !shown) return null;
   return (
     <div data-spotlight-greeting className="pointer-events-none relative grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6">
       {launch && <p className="spot-kicker col-span-2 mb-2">{launch.label}</p>}
+      {/* The headline (CLAUDE.md "Korrektur Einstieg"): "Where to next, {Name}?" back in its place; before the launch the launch title. */}
       <h2 data-spot-title className="spot-title col-span-2 truncate">
         {title}
       </h2>
@@ -69,11 +76,20 @@ export function SpotlightGreeting({ name, vibes, countOf, onPick, launch }: Gree
           </div>
         </>
       ) : (
-        shown && (
-          <>
-            <p data-theme-sentence aria-live="polite" className={cn("spot-line mt-1 truncate", fade)}>
-              {lines[shown] ?? fallback(countOf(shown))}
-            </p>
+        <>
+          {/* Under the headline: faces + how many plan their next trip (a link to /go – the capsule is the main way in). Right: the theme link on its clock. */}
+          {/* The one place with the faces: "{n} people are planning their next trip · Find yours →" – a link to /go. */}
+          <Link href="/go" data-hero-people className="group pointer-events-auto mt-3 w-fit">
+            <MatchFaces
+              count={crowd.count}
+              userIds={crowd.userIds}
+              size={28}
+              ring="var(--bg)"
+              label={(n) => `${t("planning", { count: n })} · ${t("findYours")}`}
+              className="text-body text-muted transition-colors duration-150 group-hover:text-ink [&>span:last-child]:underline-offset-4 group-hover:[&>span:last-child]:underline"
+            />
+          </Link>
+          {shown && (
             <Link
               href={`/houses${withFilters(new URLSearchParams(), { ...EMPTY_FILTERS, vibes: [shown] })}`}
               onClick={(e) => {
@@ -83,12 +99,13 @@ export function SpotlightGreeting({ name, vibes, countOf, onPick, launch }: Gree
               onMouseEnter={() => pause(true)}
               onMouseLeave={() => pause(false)}
               data-theme-link
-              className={cn("spot-link pointer-events-auto whitespace-nowrap pr-8 underline-offset-4 hover:underline", fade)}
+              aria-live="polite"
+              className={cn("spot-link pointer-events-auto col-start-2 self-end whitespace-nowrap pr-8 underline-offset-4 hover:underline", fade)}
             >
               {lines[shown] ? t("themeHouses", { count: countOf(shown), theme: format.vibe(shown) }) : t("housesOpen", { count: countOf(shown) })}
             </Link>
-          </>
-        )
+          )}
+        </>
       )}
     </div>
   );

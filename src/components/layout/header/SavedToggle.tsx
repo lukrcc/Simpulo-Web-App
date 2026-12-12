@@ -38,14 +38,14 @@ export function SavedToggle() {
       data-tooltip={t("savedToggle")}
       onClick={() => (store.currentUserId ? toggle() : requireAuth(toggle, { reason: "save" }))}
       className={cn(
-        "material relative grid size-(--bar-h) shrink-0 place-items-center rounded-full transition-[scale,background-color] duration-150 hover:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) motion-reduce:hover:scale-100",
+        "material relative grid size-(--float-height) shrink-0 place-items-center rounded-full transition-[scale,background-color] duration-150 hover:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) motion-reduce:hover:scale-100",
         on ? "text-(--on-dark)!" : "text-(--text)!",
       )}
     >
-      <Heart aria-hidden className={cn("size-5", on && "fill-current")} strokeWidth={2} />
+      <Heart aria-hidden className={cn("size-5 md:size-[18px]", on && "fill-current")} strokeWidth={2} />
       {count > 0 && (
         // Outside the circle's top-right edge, never over the heart: 16px, orange, a 2px white ring (CLAUDE.md "Saved-Herz als runder Button").
-        <span aria-hidden className="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-(--brand-action-fill) px-1 text-badge font-semibold tabular-nums text-on-signal shadow-[0_0_0_2px_var(--plate)]">
+        <span aria-hidden className="absolute -right-1.5 -top-1.5 md:right-0.5 md:top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-(--brand-action-fill) md:bg-(--accent) px-1 text-badge font-semibold leading-none tabular-nums text-on-signal shadow-[0_0_0_2px_var(--plate)] md:shadow-none">
           {count > 9 ? "9+" : count}
         </span>
       )}

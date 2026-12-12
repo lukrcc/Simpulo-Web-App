@@ -22,6 +22,8 @@ export const ADMIN_PAGE_STYLE = {
   inquiries: { color: "cyan", icon: "MessagesSquare" },
   zeitplan: { color: "red", icon: "CalendarRange" },
   money: { color: "green", icon: "Wallet" },
+  // Gebühren shares Geld's green – the fee rules belong to the money (all thirteen colours are taken).
+  fees: { color: "green", icon: "Percent" },
   growth: { color: "blue", icon: "TrendingUp" },
   // Intents shares Wachstum's blue – demand before a House exists (all thirteen colours are taken).
   intents: { color: "blue", icon: "Target" },
@@ -49,6 +51,7 @@ export const ADMIN_PAGE_HREF: Readonly<Record<AdminPageKey, string>> = {
   inquiries: "/admin/anfragen",
   zeitplan: "/admin/zeitplan",
   money: "/admin/money",
+  fees: "/admin/fees",
   growth: "/admin/growth",
   intents: "/admin/intents",
   topics: "/admin/topics",

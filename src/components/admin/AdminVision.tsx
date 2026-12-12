@@ -8,6 +8,11 @@ import { PrinciplesView } from "./vision/Principles";
 import { HeartView } from "./vision/HeartView";
 import { IntentEngineView } from "./vision/IntentEngineView";
 import { LaunchStrategyView } from "./vision/LaunchStrategyView";
+import { CityView } from "./vision/CityView";
+import { city } from "@/lib/admin/city";
+import Link from "next/link";
+import { MarketsView } from "./vision/MarketsView";
+import { markets } from "@/lib/admin/markets";
 import { launchGoalOf, launchStrategy } from "@/config/admin/launchStrategy";
 import { launchStrategyNumbers } from "@/lib/mock-launchStrategy";
 import { intentEngine } from "@/config/admin/intentEngine";
@@ -131,6 +136,10 @@ export function AdminVision() {
         <IntentEngineView />
       ) : view === "launchplan" ? (
         <LaunchStrategyView />
+      ) : view === "city" ? (
+        <CityView />
+      ) : view === "markets" ? (
+        <MarketsView />
       ) : (
         // Every capsule but Überblick: its mini tiles on top, the chosen tile's detail under them (CLAUDE.md "Kapsel-Ansicht").
         <VisionOverview inputs={inputs} render={(tiles) => <AdminCapsuleView page="vision" capsule={view} tiles={tiles} fallback={view === "layers" ? (
@@ -332,6 +341,15 @@ function VisionOverview({ inputs, render }: { inputs: AdminInputs ; /** A capsul
     iSchichten: { label: intentEngine.karte[0].label, value: intentEngine.karte[0].value },
     iAb: { label: intentEngine.karte[1].label, value: intentEngine.karte[1].value },
     iStart: { label: intentEngine.karte[2].label, value: intentEngine.karte[2].value },
+    // Simpulo City: the guiding sentence small, then Prinzip · Dauer · Wann.
+    city: { label: "", value: "", caption: city.untertitel },
+    cPrinzip: { label: city.karte[0].label, value: city.karte[0].value },
+    cDauer: { label: city.karte[1].label, value: city.karte[1].value },
+    cWann: { label: city.karte[2].label, value: city.karte[2].value },
+    markets: { label: "", value: "", caption: markets.untertitel },
+    mKern: { label: markets.karte[0].label, value: markets.karte[0].value },
+    mRing: { label: markets.karte[1].label, value: markets.karte[1].value },
+    mStand: { label: markets.karte[2].label, value: markets.karte[2].value },
     // Launch-Strategie: the guiding question small, then Intents · Gruppen · Houses (mock) against their goals.
     launchplan: { label: "", value: "", caption: launchStrategy.leitfrage },
     lsIntents: { label: launchStrategy.ist.intents, value: `${num(lsNow.intents)} / ${num(launchGoalOf("intents"))}` },
@@ -1184,6 +1202,13 @@ function SegmentsView() {
   const phaseName = (phase: SegmentPhase) => SEGMENTS.find((s) => s.phase === phase)?.phaseLabel ?? phase;
   return (
     <>
+      {/* The local branch (CLAUDE.md "Vision › Simpulo City"): living together at home, not only travelling. */}
+      <p data-city-branch className="mb-(--adm-section) rounded-xl border border-dashed border-ink/20 px-3 py-2.5 text-body text-ink">
+        <span className="font-semibold">{city.zweig.titel}</span> <span className="text-muted">– {city.zweig.text}</span>{" "}
+        <Link href="/admin/vision?topic=markets&tab=markets" className="font-semibold underline-offset-4 hover:underline">
+          {markets.marktSicht}: {markets.title} →
+        </Link>
+      </p>
       <section aria-label={T.graphTitle}>
         <h2 className="text-eyebrow uppercase text-(--adm-label)">{T.graphTitle}</h2>
         <ul className="mt-4 flex flex-col gap-3">

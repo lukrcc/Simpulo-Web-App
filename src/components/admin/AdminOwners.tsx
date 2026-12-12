@@ -1,6 +1,6 @@
 "use client";
 
-// /admin/owners – owner acquisition (CLAUDE.md "Owner-Akquise"). Eight cards on the overview, each to its capsule: Pipeline (Gefunden →
+// /admin/owners – owner acquisition (CLAUDE.md "Owner-Akquise"). Nine cards on the overview (Saison first, AdminSeason.tsx), each to its capsule: Pipeline (Gefunden →
 // Angesprochen → Bewerbung → Prüfung → Live, Abgelehnt beside; agencies stand out – one contact, many places) · Vorlagen (per channel, copied
 // and sent by hand – never automatic cold emails) · Automatik (the email flow, only after an application on /owners; sending simulated) ·
 // Erinnerungen (owners quiet for 3/7 days). One list (AdminData.ownerLeads) – Pre-Launch › Places reads it too.
@@ -25,9 +25,10 @@ import { AdminShell } from "./AdminShell";
 import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
 import { FoundPlaces } from "./AdminFoundPlaces";
 import { PlaceSources } from "./AdminPlaceSources";
+import { SeasonView, useSeasonNumbers } from "./AdminSeason";
 
-type Tab = "overview" | "pipeline" | "templates" | "automation" | "reminders" | "found" | "sources";
-const TABS: readonly Tab[] = ["overview", "pipeline", "templates", "automation", "reminders", "found", "sources"];
+type Tab = "overview" | "season" | "pipeline" | "templates" | "automation" | "reminders" | "found" | "sources";
+const TABS: readonly Tab[] = ["overview", "season", "pipeline", "templates", "automation", "reminders", "found", "sources"];
 const DAY_MS = 86_400_000;
 
 /** The one list – Admin › Owner and Pre-Launch › Places read it (CLAUDE.md "Owner-Akquise"). */
@@ -53,6 +54,7 @@ export function AdminOwners() {
   return (
     <AdminShell title={t("title")} tabs={<TopicHeader page="owners" title={t("title")} />}>
       {tab === "overview" && <Overview />}
+      {tab === "season" && <SeasonView />}
       {tab === "pipeline" && <Pipeline focus={focus} />}
       {tab === "templates" && <Templates />}
       {tab === "automation" && <Automation />}
@@ -81,8 +83,13 @@ function Overview() {
   const flows = leads.filter((l) => l.channel === "owners" && l.stage !== "live" && l.stage !== "rejected");
   const next = flows.map((l) => ({ l, n: nextEmailOf(l, now) })).filter((x) => x.n?.at).toSorted((a, b) => a.n!.at!.localeCompare(b.n!.at!))[0];
   const stale = staleLeads(leads, now);
+  const season = useSeasonNumbers();
+  const ts = useTranslations("admin.ownerLeads.season");
   const topChannels = rates.rows.filter((r) => r.rate !== null).toSorted((a, b) => (b.rate ?? 0) - (a.rate ?? 0));
   const pool = numberPool([], {
+    offSeason: { label: tc("offSeason"), value: num(season.offSeason) },
+    freeMonths6: { label: tc("freeMonths6"), value: num(season.freeMonths6) },
+    biggestGap: season.biggestGap ? { label: tc("biggestGap"), value: `${ts(`regions.${season.biggestGap.region.id}` as "regions.bali")} · ${num(season.biggestGap.gap)}` } : null,
     contacts: { label: tc("contacts"), value: num(leads.length) },
     agencies: { label: tc("agencies"), value: num(agencies.length) },
     agencyPlaces: { label: tc("agencyPlaces"), value: num(agencies.reduce((s, l) => s + (l.properties ?? 0), 0)) },

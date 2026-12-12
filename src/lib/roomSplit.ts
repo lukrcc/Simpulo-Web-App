@@ -2,7 +2,8 @@
 // large 1.2, an own bath +0.15 – config/policies.ts ROOM_SPLIT), the rents add up to the whole rent exactly (the rounding rest goes to the
 // largest room), each guest pays their rent + the guests' fee, the host their own rent (HOST_PAYS_FEE_ON_OWN_ROOM). Manual rents (Advanced)
 // replace the split when every room has one.
-import { FEE_MODEL, HOST_PAYS_FEE_ON_OWN_ROOM, ROOM_SPLIT } from "@/config/policies";
+import { HOST_PAYS_FEE_ON_OWN_ROOM, ROOM_SPLIT } from "@/config/policies";
+import { feeForStay } from "@/lib/fees";
 
 export type RoomTierKey = "small" | "standard" | "large";
 export interface RoomInput {
@@ -20,7 +21,7 @@ export interface RoomShare {
 }
 
 export const weightOf = (r: Pick<RoomInput, "tier" | "ownBath">) => ROOM_SPLIT[r.tier] + (r.ownBath ? ROOM_SPLIT.ownBath : 0);
-export const withFee = (rent: number) => Math.round(rent * (1 + FEE_MODEL.serviceFeePercent / 100));
+export const withFee = (rent: number, months = 1) => Math.round(rent + feeForStay(rent, months));
 
 /** The rooms' rents and what each pays. `same`: an even split (every room standard, no bath). */
 export function splitRent(total: number, rooms: readonly RoomInput[], { same, manual, hostRoom }: { same: boolean; manual: boolean; hostRoom: number }): RoomShare[] {

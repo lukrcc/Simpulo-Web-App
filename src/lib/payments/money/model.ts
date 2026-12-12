@@ -28,7 +28,7 @@ export interface HouseMoneyPlan {
   hostFeePerPerson: number;
   /** Optional extras (CLAUDE.md "Move-in-Konfigurator"): each guest adds what they want – its price per person goes to the host fee */
   extras?: { id: string; price: number }[];
-  /** Simpulo's fee on every payment (default 10 %) */
+  /** Simpulo's fee on every payment – the stay's blended percent from the fee steps (lib/fees.ts feeForStay; 10 % up to three months) */
   feePercent: number;
   hostId: string;
   /** The free-withdrawal window after a deposit (48 h) */

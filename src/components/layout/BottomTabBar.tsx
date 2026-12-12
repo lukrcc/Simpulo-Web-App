@@ -15,6 +15,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { getCurrentUser, isThreadUnread, simpuloUnreadCount, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { filledIconOf } from "./header/FilledNavIcons";
+import { HouseTab, ManageTab, PlaceTab } from "@/components/ui/AccentIcons";
 import { hidesTabBar, isNavActive, NAV_ITEMS, type NavItem } from "./nav";
 import { useViewMode } from "@/lib/viewMode";
 import { useNow } from "@/lib/useNow";
@@ -31,10 +32,12 @@ const OWNER_TABS: readonly { href: string; key: "places" | "calendar" | "request
 const OWNER_MESSAGES = { href: "/owner/messages", key: "messages" as const, icon: MessageCircle };
 
 const item = (href: NavItem["href"]) => NAV_ITEMS.find((i) => i.href === href)!;
+/** The tabs drawn with an accent detail (components/ui/AccentIcons). */
+const ACCENT_TABS: Partial<Record<NavItem["href"], typeof HouseTab>> = { "/": HouseTab, "/places": PlaceTab, "/manage": ManageTab };
 
 /** Phones: one cell, the icon over its word (13px), centred. From 744px: a capsule entry, the icon beside its word. */
 export const CELL =
-  "press bar-cell flex h-full w-full flex-col items-center justify-center gap-1 text-small transition-colors duration-200 md:h-9 md:w-auto md:flex-row md:gap-2 md:rounded-full md:px-3.5 md:text-nav focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)";
+  "press bar-cell flex h-full w-full flex-col items-center justify-center gap-1 text-small transition-colors duration-200 md:h-8 md:w-auto md:flex-row md:gap-2 md:rounded-full md:px-3.5 md:text-nav focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)";
 /** The page you're on: the primary text colour with a soft surface (from 744px); the others grey. */
 /** The page you're on: only the primary text colour and the filled icon – no surface (CLAUDE.md "Tab-Leiste im iOS-Glas-Stil"). */
 const ON = "font-semibold text-ink";
@@ -66,7 +69,8 @@ function UnreadBadge({ count }: { count: number }) {
       data-unread-badge
       className={cn(
         // 14px high; one digit a circle, "9+" a capsule with 4px each side; the number exactly centred (flex, line height 1 – text-badge).
-        "absolute -right-[5px] -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-(--badge-bg) text-badge font-semibold text-(--badge-fg) tabular-nums",
+        // From 744px the one badge (CLAUDE.md "Akzentfarbe Orange als System"): --accent, a white number, no ring, nudged into the icon.
+        "absolute -right-[5px] -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-(--badge-bg) text-badge font-semibold text-(--badge-fg) tabular-nums md:-right-1 md:-top-0.5 md:h-4 md:min-w-4 md:bg-(--accent) md:text-on-signal",
         count > 9 && "px-1",
       )}
     >
@@ -122,12 +126,19 @@ export function BottomTabBar() {
 
   const tab = (href: NavItem["href"], label: string, extra?: ReactNode) => {
     const active = isNavActive(href, pathname);
+    // Houses, Places and Manage carry ONE accent detail on the page you're on (CLAUDE.md "Akzentfarbe Orange als System": the door, the pin's
+    // dot, the tick – from 744px); Messages keeps its filled bubble in the text colour (its accent is the badge); inactive all grey.
+    const Accent = ACCENT_TABS[href];
     const Icon = active ? filledIconOf(item(href)) : item(href).icon;
     return (
       <li key={href} className="flex-1 md:flex-none">
         <Link href={href} aria-current={active ? "page" : undefined} aria-label={extra ? t("itemUnreadCount", { label, count: unread }) : undefined} data-tooltip={label} className={cn(CELL, active ? ON : OFF)}>
           <span className="relative flex">
-            <Icon aria-hidden className="size-[22px] md:size-[18px]" strokeWidth={active ? 1.5 : 1.75} />
+            {Accent ? (
+              <Accent aria-hidden active={active} className="size-[22px] md:size-[18px]" strokeWidth={active ? 1.5 : 1.75} />
+            ) : (
+              <Icon aria-hidden className="size-[22px] md:size-[18px]" strokeWidth={active ? 1.5 : 1.75} />
+            )}
             {extra}
           </span>
           <span className="bar-label">{label}</span>

@@ -3,6 +3,7 @@
 // lines, the page colour only on the flow's steps. Words from config/admin/heart.ts.
 import { ArrowDown, ArrowRight, TriangleAlert } from "lucide-react";
 import { heart } from "@/config/admin/heart";
+import Link from "next/link";
 
 const H = "mb-3 text-small font-semibold uppercase tracking-wide text-(--adm-label)";
 
@@ -46,18 +47,10 @@ export function HeartView() {
         </div>
       </section>
 
-      {/* Gebühren: everyone 10 %, the host too; Hosted House +10 % on the host's earnings. */}
-      <section aria-label="Gebühren">
-        <h3 className={H}>Gebühren</h3>
-        <ul className="grid gap-2 split:grid-cols-3">
-          {heart.gebuehren.map((g) => (
-            <li key={g.wer} className="flex flex-col gap-1 rounded-xl border border-ink/10 px-3 py-2.5">
-              <span className="text-body font-semibold text-ink">{g.wer}</span>
-              <span className="text-small text-muted">{g.was}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {/* Gebühren: their own page (Admin › Gebühren) – here only the link. */}
+      <Link href="/admin/fees" className="w-fit text-body font-semibold text-ink underline-offset-4 hover:underline">
+        {heart.gebuehrenLink}
+      </Link>
 
       <div className="grid gap-(--adm-section) split:grid-cols-2">
         {/* Wer wählt die Villa: host OR crew (shortlist → 48 h vote → most votes). */}
@@ -244,3 +237,4 @@ function Koenigsweg() {
     </section>
   );
 }
+

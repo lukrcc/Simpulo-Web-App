@@ -3,7 +3,7 @@
 // shared and survives a reload.
 import { SUB_THEMES } from "@/config/themes";
 import { subThemeOf } from "@/lib/themes";
-import { withGuestFee } from "@/lib/fees";
+import { stayMonths, withGuestFee } from "@/lib/fees";
 import { DEFAULT_DEPTH, DEPTHS, type Depth } from "@/config/depth";
 import { placeById, placeByName } from "./data/places";
 import { runsIn, stayInPlace } from "./savedSearches";
@@ -27,6 +27,15 @@ const ALL_LENGTH_KEYS: readonly LengthKey[] = [...LENGTH_KEYS, ...SEARCH_LENGTH_
 /** Crew House (the host earns nothing) or Hosted House (the host offers something) – lib/houseModel.ts houseTypeOf. */
 export type HouseTypeKey = "crew" | "hosted";
 export const HOUSE_TYPE_KEYS: readonly HouseTypeKey[] = ["crew", "hosted"];
+/** The ⚙ panel's "Stay" (CLAUDE.md "Filter Houses"): 1 month (21–45 nights) · 2–3 months (46–100) · 3+ months (over 100). */
+export type DurationKey = "1m" | "2-3m" | "3m+";
+export const DURATION_KEYS: readonly DurationKey[] = ["1m", "2-3m", "3m+"];
+/** "Work setup", read from the House's own line (Stay.workSetup): fast Wi-Fi · a desk in the room · coworking nearby. */
+export type WorkKey = "wifi" | "desk" | "cowork";
+export const WORK_KEYS: readonly WorkKey[] = ["wifi", "desk", "cowork"];
+/** "Crew": at least 1 / 3 free spots · just opened (only the host inside, as the cards' label). */
+export type FreeKey = "1" | "3" | "new";
+export const FREE_KEYS: readonly FreeKey[] = ["1", "3", "new"];
 /** Open spots at least this many. */
 export type SpotsMin = 1 | 3;
 export const SPOTS_MINS: readonly SpotsMin[] = [1, 3];
@@ -83,8 +92,18 @@ export interface ExploreFilters {
   text: string | null;
   /** One host's Houses (?host=, a user id) – picked from the search's suggestions */
   host: string | null;
-  /** Crew House or Hosted House (?type=) */
-  houseType: HouseTypeKey | null;
+  /** Crew House or Hosted House (?type=) – one or both */
+  houseTypes: HouseTypeKey[];
+  /** Where – the region (the House's city: Bali, Chiang Mai …), one or more (?region=) */
+  regions: string[];
+  /** When – a range of months YYYY-MM (?when=2027-01_2027-03): Houses whose dates overlap it */
+  when: { from: string; to: string } | null;
+  /** Stay – how long (?dur=) */
+  durations: DurationKey[];
+  /** Work setup (?work=) */
+  work: WorkKey[];
+  /** Crew – free spots or just opened (?free=) */
+  free: FreeKey[];
   /** Only Houses with someone from Your people inside (?friends=1) – who's inside comes from the caller (matchesFilters' `friendHouses`) */
   friendsInside: boolean;
   /** Only the Houses you saved (?saved=1, the ♡ beside the header's search) – which ones comes from the caller (matchesFilters' `savedHouses`) */
@@ -92,7 +111,7 @@ export interface ExploreFilters {
   sort: SortKey;
 }
 
-export const EMPTY_FILTERS: ExploreFilters = { vibes: [], place: null, month: null, languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, lifestyles: [], hostOffers: false, depth: null, sub: null, text: null, host: null, houseType: null, friendsInside: false, savedOnly: false, sort: "forYou" };
+export const EMPTY_FILTERS: ExploreFilters = { vibes: [], place: null, month: null, languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, lifestyles: [], hostOffers: false, depth: null, sub: null, text: null, host: null, houseTypes: [], regions: [], when: null, durations: [], work: [], free: [], friendsInside: false, savedOnly: false, sort: "forYou" };
 
 /** "Bali, Indonesia" → "Indonesia" */
 export const countryOf = (stay: Pick<Stay, "region">) => stay.region.split(",").at(-1)?.trim() ?? stay.region;
@@ -125,7 +144,15 @@ export function parseFilters(params: URLSearchParams, knownVibes: readonly strin
     // ?q= is a place when it names one (above), else the search's free text.
     text: !placeByName(params.get("q")) && params.get("q")?.trim() ? params.get("q")!.trim().slice(0, 80) : null,
     host: params.get("host")?.trim() || null,
-    houseType: HOUSE_TYPE_KEYS.find((key) => key === params.get("type")) ?? null,
+    houseTypes: HOUSE_TYPE_KEYS.filter((key) => list(params.get("type")).includes(key)),
+    regions: list(params.get("region")).slice(0, 12),
+    when: (() => {
+      const [from, to] = (params.get("when") ?? "").split("_");
+      return from && MONTH.test(from) && (!to || MONTH.test(to)) ? { from, to: to && to >= from ? to : from } : null;
+    })(),
+    durations: DURATION_KEYS.filter((key) => list(params.get("dur")).includes(key)),
+    work: WORK_KEYS.filter((key) => list(params.get("work")).includes(key)),
+    free: FREE_KEYS.filter((key) => list(params.get("free")).includes(key)),
     friendsInside: params.get("friends") === "1",
     savedOnly: params.get("saved") === "1",
     sort: SORT_KEYS.find((key) => key === params.get("sort")) ?? "forYou",
@@ -157,7 +184,12 @@ export function withFilters(params: URLSearchParams, filters: ExploreFilters): s
   set("sub", filters.sub && subParent && filters.vibes.includes(subParent) ? [filters.sub] : []);
   set("q", filters.text ? [filters.text] : []);
   set("host", filters.host ? [filters.host] : []);
-  set("type", filters.houseType ? [filters.houseType] : []);
+  set("type", filters.houseTypes);
+  set("region", filters.regions);
+  set("when", filters.when ? [filters.when.from === filters.when.to ? filters.when.from : `${filters.when.from}_${filters.when.to}`] : []);
+  set("dur", filters.durations);
+  set("work", filters.work);
+  set("free", filters.free);
   set("friends", filters.friendsInside ? ["1"] : []);
   set("saved", filters.savedOnly ? ["1"] : []);
   set("sort", filters.sort === "forYou" ? [] : [filters.sort]);
@@ -187,7 +219,12 @@ export function activeCount(filters: ExploreFilters): number {
     (filters.sub ? 1 : 0) +
     (filters.text ? 1 : 0) +
     (filters.host ? 1 : 0) +
-    (filters.houseType ? 1 : 0) +
+    filters.houseTypes.length +
+    filters.regions.length +
+    (filters.when ? 1 : 0) +
+    filters.durations.length +
+    filters.work.length +
+    filters.free.length +
     (filters.friendsInside ? 1 : 0) +
     (filters.savedOnly ? 1 : 0)
   );
@@ -195,7 +232,7 @@ export function activeCount(filters: ExploreFilters): number {
 
 /** The filter panel's filters that are on – one each, however many values (not the category chips, not sort). */
 export function panelFilterCount(filters: ExploreFilters): number {
-  return [filters.place !== null, filters.month !== null, filters.lengths.length > 0, filters.budget !== null, filters.spots !== null, filters.languages.length > 0, filters.crewSizes.length > 0, filters.who !== null, filters.age !== null, filters.accommodation !== null, filters.hostExperience !== null, filters.verifiedOnly, filters.lifestyles.length > 0, filters.hostOffers, filters.depth !== null, filters.houseType !== null].filter(Boolean).length;
+  return [filters.place !== null, filters.month !== null, filters.lengths.length > 0, filters.budget !== null, filters.spots !== null, filters.languages.length > 0, filters.crewSizes.length > 0, filters.who !== null, filters.age !== null, filters.accommodation !== null, filters.hostExperience !== null, filters.verifiedOnly, filters.lifestyles.length > 0, filters.hostOffers, filters.depth !== null, filters.houseTypes.length > 0, filters.regions.length > 0, filters.when !== null, filters.durations.length > 0, filters.work.length > 0, filters.free.length > 0].filter(Boolean).length;
 }
 
 const DAY_MS = 86_400_000;
@@ -218,13 +255,36 @@ export function hasLength(stay: Pick<Stay, "startDate" | "endDate">, length: Len
 export { runsIn };
 
 /** A House's price per person in EUR as a range (a fixed price is a range of one); null without a price. */
-export function eurRange(stay: Pick<Stay, "pricePerPerson" | "budgetPerPerson" | "currency">): { min: number; max: number } | null {
+export function eurRange(stay: Pick<Stay, "pricePerPerson" | "budgetPerPerson" | "currency"> & Partial<Pick<Stay, "startDate" | "endDate">>): { min: number; max: number } | null {
   const toEur = (amount: number) => Math.round(convertApprox(amount, stay.currency, "EUR"));
   // Including the service fee – the same number the cards show (lib/fees.ts withGuestFee).
-  const all = (n: number) => toEur(withGuestFee(n, stay.currency));
+  const all = (n: number) => toEur(withGuestFee(n, stay.currency, stayMonths(stay)));
   if (stay.pricePerPerson) return { min: all(stay.pricePerPerson), max: all(stay.pricePerPerson) };
   if (stay.budgetPerPerson) return { min: all(stay.budgetPerPerson.min), max: all(stay.budgetPerPerson.max) };
   return null;
+}
+
+/** The region a House belongs to – its city ("Bali", "Chiang Mai"), the Where of the ⚙ panel. */
+export const regionOfStay = (stay: Pick<Stay, "location" | "city">) => stay.location?.city ?? stay.city;
+
+function hasDuration(stay: Pick<Stay, "startDate" | "endDate">, key: DurationKey): boolean {
+  const nights = nightsOf(stay);
+  if (nights === null) return false;
+  if (key === "1m") return nights >= 21 && nights <= 45;
+  if (key === "2-3m") return nights >= 46 && nights <= 100;
+  return nights > 100;
+}
+
+function hasWork(stay: Pick<Stay, "workSetup">, key: WorkKey): boolean {
+  const line = (stay.workSetup ?? "").toLowerCase();
+  if (key === "wifi") return /(fast|fibre|fiber) wi-fi|wi-fi \d/.test(line);
+  if (key === "desk") return line.includes("desk") && (line.includes("every room") || line.includes("in the room"));
+  return line.includes("cowork");
+}
+
+function hasFree(stay: Stay, key: FreeKey): boolean {
+  if (key === "new") return stay.spotsFilled === 1;
+  return openSpots(stay) >= Number(key);
 }
 
 function hasCrewSize(stay: Pick<Stay, "spotsTotal">, size: CrewSizeKey): boolean {
@@ -248,7 +308,11 @@ type FilterKey = Exclude<keyof ExploreFilters, "sort">;
 /** OR within a filter, AND across them. `except` leaves one filter out – for the counts next to its own options. `verifiedHosts`: who's verified, from the people. */
 /** `friendHouses`: the Houses with someone from Your people inside (for "Friends inside"). */
 export function matchesFilters(stay: Stay, filters: ExploreFilters, except?: FilterKey, verifiedHosts?: ReadonlySet<string>, friendHouses?: ReadonlySet<string>, savedHouses?: ReadonlySet<string>): boolean {
-  if (except !== "vibes" && filters.vibes.length > 0 && !filters.vibes.includes(stay.vibe)) return false;
+  // Theme (CLAUDE.md "Filter Houses"): themes and lifestyles are one section – OR across both.
+  const themed = filters.vibes.length > 0 || filters.lifestyles.length > 0;
+  if (except !== "vibes" && except !== "lifestyles" && themed && !filters.vibes.includes(stay.vibe) && !filters.lifestyles.includes(lifestyleOf(stay))) return false;
+  if (except === "lifestyles" && filters.vibes.length > 0 && !filters.vibes.includes(stay.vibe)) return false;
+  if (except === "vibes" && filters.lifestyles.length > 0 && !filters.lifestyles.includes(lifestyleOf(stay))) return false;
   if (except !== "place" && filters.place) {
     const place = placeById(filters.place);
     if (place && !stayInPlace(stay, place)) return false;
@@ -268,13 +332,18 @@ export function matchesFilters(stay: Stay, filters: ExploreFilters, except?: Fil
   if (except !== "accommodation" && filters.accommodation && (stay.accommodationStatus === "locked") !== (filters.accommodation === "booked")) return false;
   if (except !== "hostExperience" && filters.hostExperience && Boolean(stay.hostFeePerPerson) !== (filters.hostExperience === "included")) return false;
   if (except !== "verifiedOnly" && filters.verifiedOnly && verifiedHosts && !verifiedHosts.has(stay.hostId)) return false;
-  if (except !== "lifestyles" && filters.lifestyles.length > 0 && !filters.lifestyles.includes(lifestyleOf(stay))) return false;
   if (except !== "hostOffers" && filters.hostOffers && houseTypeOf(stay) !== "hosted") return false;
   if (except !== "depth" && filters.depth && (stay.depth ?? DEFAULT_DEPTH) !== filters.depth) return false;
   if (except !== "host" && filters.host && stay.hostId !== filters.host) return false;
   if (except !== "friendsInside" && filters.friendsInside && friendHouses && !friendHouses.has(stay.id)) return false;
   if (except !== "savedOnly" && filters.savedOnly && !savedHouses?.has(stay.id)) return false;
-  if (except !== "houseType" && filters.houseType && houseTypeOf(stay) !== filters.houseType) return false;
+  if (except !== "houseTypes" && filters.houseTypes.length > 0 && !filters.houseTypes.includes(houseTypeOf(stay))) return false;
+  if (except !== "regions" && filters.regions.length > 0 && !filters.regions.includes(regionOfStay(stay))) return false;
+  // When: the House's dates overlap the months (first day of `from` … last day of `to`).
+  if (except !== "when" && filters.when && !(stay.startDate && stay.endDate && stay.startDate <= `${filters.when.to}-31` && stay.endDate >= `${filters.when.from}-01`)) return false;
+  if (except !== "durations" && filters.durations.length > 0 && !filters.durations.some((d) => hasDuration(stay, d))) return false;
+  if (except !== "work" && filters.work.length > 0 && !filters.work.some((w) => hasWork(stay, w))) return false;
+  if (except !== "free" && filters.free.length > 0 && !filters.free.some((f) => hasFree(stay, f))) return false;
   if (except !== "sub" && filters.sub && filters.vibes.includes(SUB_THEMES.find((x) => x.id === filters.sub)?.parent as never) && subThemeOf(stay)?.id !== filters.sub) return false;
   return true;
 }

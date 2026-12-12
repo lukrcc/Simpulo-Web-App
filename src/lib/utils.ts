@@ -1,4 +1,4 @@
-import { guestFee, withGuestFee } from "./fees";
+import { guestFee, stayMonths, withGuestFee } from "./fees";
 import { CURRENCY_CODES } from "./currency";
 import { VIBES } from "./catalog";
 import type { Currency, Stay, TypicalDayStop, User } from "./types";
@@ -82,7 +82,7 @@ export function firstName(user: Pick<User, "name">): string {
   return user.name.split(" ")[0];
 }
 
-type PricedStay = Pick<Stay, "accommodationStatus" | "pricePerPerson" | "budgetPerPerson" | "currency">;
+type PricedStay = Pick<Stay, "accommodationStatus" | "pricePerPerson" | "budgetPerPerson" | "currency"> & Partial<Pick<Stay, "startDate" | "endDate">>;
 
 export type StayPrice =
   /** amount: the total per person including the service fee; share: the rent share alone; fee: the service fee */
@@ -96,10 +96,10 @@ export type StayPrice =
  */
 export function stayPrice(stay: PricedStay): StayPrice {
   if (stay.accommodationStatus === "locked" && stay.pricePerPerson) {
-    const fee = guestFee(stay.pricePerPerson, stay.currency);
+    const fee = guestFee(stay.pricePerPerson, stay.currency, stayMonths(stay));
     return { kind: "price", amount: stay.pricePerPerson + fee, share: stay.pricePerPerson, fee };
   }
-  if (stay.budgetPerPerson) return { kind: "budget", min: withGuestFee(stay.budgetPerPerson.min, stay.currency), max: withGuestFee(stay.budgetPerPerson.max, stay.currency) };
+  if (stay.budgetPerPerson) return { kind: "budget", min: withGuestFee(stay.budgetPerPerson.min, stay.currency, stayMonths(stay)), max: withGuestFee(stay.budgetPerPerson.max, stay.currency, stayMonths(stay)) };
   return { kind: "tbd" };
 }
 

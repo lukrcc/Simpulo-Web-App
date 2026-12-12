@@ -10,7 +10,7 @@ import { Select } from "@/components/ui/Select";
 import { ModalFooter, Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { useFormat } from "@/i18n/format";
-import { paymentSplit } from "@/lib/fees";
+import { paymentSplit, stayMonths } from "@/lib/fees";
 import { defaultPayBy, getCrew, getCrewLinks, useStore } from "@/lib/store";
 import type { Currency, Stay } from "@/lib/types";
 import { CURRENCIES, cn } from "@/lib/utils";
@@ -52,7 +52,7 @@ export function LockSheet({ stay, link, onClose }: { stay: Stay; link?: string; 
   const totalValue = Math.round(Number(total));
   const perPerson = totalValue > 0 ? Math.ceil(totalValue / spots) : 0;
   // A guest's payment: stay share + host programme (capped at 30 % of the share) + guest fee.
-  const split = paymentSplit(perPerson, stay.hostFeePerPerson, stay.currency);
+  const split = paymentSplit(perPerson, stay.hostFeePerPerson, stay.currency, stayMonths(stay));
   const programmeCapped = perPerson > 0 && stay.hostFeePerPerson !== undefined && split.hostFee < stay.hostFeePerPerson;
   const canSubmit = urlValid && perPerson > 0 && payBy !== "" && !busy;
   const spotChoices = Array.from({ length: maxSpots - crewSize + 1 }, (_, i) => crewSize + i);

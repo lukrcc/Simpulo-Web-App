@@ -15,6 +15,7 @@ import { CardTab } from "@/components/ui/CardTab";
 import { NotchedCard } from "@/components/ui/NotchedCard";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { publicName } from "@/config/privacy";
+import { countMatching } from "@/lib/intents/crowd";
 import { matchIntent, matchingCount, showsPlans } from "@/lib/intents/match";
 import { answerGroup, passGroup, saveIntent, useIntentState } from "@/lib/intents/store";
 import type { GroupForming, Intent, IntentWhere } from "@/lib/intents/types";
@@ -46,7 +47,7 @@ function criteriaOf(place: SearchPlace | null, month: string | null, vibes: read
   return { where, months, durationWeeks: { min: 2, max: 8 }, vibes: [...vibes], budget: { min: 0, max: 1_000_000, currency: "EUR" } };
 }
 
-export function IntentResults({ place, month, vibes, houses, empty }: {
+export function IntentResults({ place, month, vibes, houses, empty, only }: {
   place: SearchPlace | null;
   month: string | null;
   vibes: readonly Vibe[];
@@ -54,6 +55,9 @@ export function IntentResults({ place, month, vibes, houses, empty }: {
   houses: ReactNode | null;
   /** Under the empty state: what the feed shows without results (Open your own House) */
   empty?: ReactNode;
+  /** "houses": /houses – only Open Houses (groups and people belong to "Find my people", CLAUDE.md "Houses aufräumen"); "people": /people – only
+   *  Groups forming and People going your way. Without: all three. */
+  only?: "houses" | "people";
 }) {
   const t = useTranslations("explore.intent");
   const store = useStore();
@@ -76,11 +80,12 @@ export function IntentResults({ place, month, vibes, houses, empty }: {
       return user && isVerified(user) && showsPlans(user) && !user.privacy?.paused && (!me || !blockedEitherWay(store, me.id, i.userId));
     });
     const m = matchIntent(self, { houses: [], groups, intents: visibleIntents }, now);
+    if (only === "houses") return { groups: [], people: [] };
     return {
       groups: m.groups.map((g) => g.item).filter((g) => !passed.has(g.id)),
       people: m.people.map((p) => ({ intent: p.item, userId: p.item.userId })),
     };
-  }, [criteria, now, intents, groups, store, me, passed]);
+  }, [criteria, now, intents, groups, store, me, passed, only]);
 
   const save = () =>
     requireAuth(
@@ -98,11 +103,13 @@ export function IntentResults({ place, month, vibes, houses, empty }: {
   const soFar = saved && criteria ? matchingCount(criteria, intents, me?.id ?? null) : 0;
   const soFarLine = soFar > 0 && criteria ? t("soFar", { count: soFar, where: criteria.where.type === "open" ? t("anywhere") : criteria.where.label, month: monthName(criteria.months[0]) }) : null;
   const nothing = houses === null && found.groups.length === 0 && found.people.length === 0;
+  // No Houses (CLAUDE.md "Such-Kapsel als Einstieg"): "No Houses yet – {n} people want this too. We'll let you know." (lib/intents/crowd).
+  const wanting = countMatching({ where: criteria && criteria.where.type !== "open" ? criteria.where : null, months: month ? [month] : null, weeks: null, vibes: vibes.length ? [...vibes] : null }, intents, me?.id ?? null).count;
 
   if (nothing) {
     return (
       <div data-intent-empty className="flex flex-col items-center gap-4 py-16 text-center">
-        <h2 className="text-h2 text-ink">{t("emptyTitle")}</h2>
+        <h2 className="max-w-[560px] text-h2 text-ink">{t("noHouses", { count: wanting })}</h2>
         {saved ? <SavedLine text={t("saved")} sub={soFarLine} /> : <Button variant="secondary" onClick={save}>{t("emptySave")}</Button>}
         {empty}
       </div>
@@ -121,7 +128,8 @@ export function IntentResults({ place, month, vibes, houses, empty }: {
           </button>
         )}
       </div>
-      {houses !== null && (
+      {houses === null && only !== "people" && <p className="text-body-lg text-ink">{t("noHouses", { count: wanting })}</p>}
+      {houses !== null && only !== "people" && (
         <section aria-label={t("openHouses")} className="flex flex-col gap-4">
           <h2 className={H2}>{t("openHouses")}</h2>
           {houses}

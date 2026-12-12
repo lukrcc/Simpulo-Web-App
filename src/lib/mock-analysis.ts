@@ -3,6 +3,7 @@
 // per stay; short trips bring people back more often; pro and anchor hosts add a host fee and fill faster. About 60 % share, 35 % pro and
 // 5 % anchor hosts. The real source derives the same records from its Houses (lib/admin/metrics.ts outcomesFromRecords).
 import type { Depth } from "@/config/depth";
+import { GUEST_FEE_RATE, PLATFORM_COMMISSION_RATE, SERVICE_FEE_LIMITS } from "@/lib/fees";
 import type { HouseOutcome } from "./data/adapter";
 import { stays as mockStays, users as mockUsers } from "./mock";
 import { mockAudienceSize, mockRunsAsPro } from "./mock-admin";
@@ -209,7 +210,7 @@ export function mockHouseOutcomes(): HouseOutcome[] {
 
     // What Simpulo kept: 10 % service fee per guest (min €5, no cap – config/policies.ts FEE_MODEL), and 10 % of the host fee (pro 18 %, anchor 25 % of the share).
     const share = (NIGHTLY[category] ?? 50) * nights * (TOPIC_PRICE[topic] ?? 1) * (HUB_PRICE[hub] ?? 1) * (0.85 + rand() * 0.3);
-    const fee = Math.max(5, share * 0.1);
+    const fee = Math.max(SERVICE_FEE_LIMITS.minEur, share * GUEST_FEE_RATE);
     const hostFee = host.tier === "anchor" ? share * 0.25 : host.tier === "pro" ? share * 0.18 : 0;
     out.push({
       id: `o-${n + 1}`,
@@ -226,7 +227,7 @@ export function mockHouseOutcomes(): HouseOutcome[] {
       guestIds,
       guestCountries: guestIds.map(mockGuestCountry),
       serviceFee: Math.round(fee * guestIds.length),
-      hostFeeShare: Math.round(hostFee * 0.1 * guestIds.length),
+      hostFeeShare: Math.round(hostFee * PLATFORM_COMMISSION_RATE * guestIds.length),
       daysToFull,
       fillRate: (guestIds.length + 1) / crewSize,
       depth,

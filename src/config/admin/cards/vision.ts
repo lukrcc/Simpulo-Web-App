@@ -1,6 +1,6 @@
 import type { CardDef } from "./types";
 
-/** Vision: Schichten · Pyramide (Verbindung only in the topic row) · Kontinuum · Markt · Fundament · Herzstück · Intent-Engine · Launch-Strategie · Roadmap · Standort · Finanzierung (→ Finanzierung) – eleven cards, 4 + 4 + 3. */
+/** Vision: Schichten · Pyramide (Verbindung only in the topic row) · Kontinuum · Markt · Fundament · Herzstück · Intent-Engine · Launch-Strategie · Simpulo City · Märkte · Roadmap · Standort · Finanzierung (→ Finanzierung) – thirteen cards, 4 columns. */
 export const VISION_CARDS: readonly CardDef[] = [
   { topic: "layers", icon: "Layers", tab: "layers", main: "layers", subs: ["nextLayer", "release"] },
   // Verbindung stays in the topic row only (it is a focus of Schichten) – its place went to the Pyramide (eight cards at most).
@@ -18,6 +18,10 @@ export const VISION_CARDS: readonly CardDef[] = [
   { topic: "intent", icon: "Network", tab: "intent", main: "intent", subs: ["iSchichten", "iAb", "iStart"], target: false },
   // Launch-Strategie (CLAUDE.md "Vision › Launch-Strategie"): Season 1 – display only, Ist numbers mock (lib/mock-launchStrategy.ts).
   { topic: "launchplan", icon: "Rocket", tab: "launchplan", main: "launchplan", subs: ["lsIntents", "lsGroups", "lsHouses"], target: false },
+  // Simpulo City (CLAUDE.md "Vision › Simpulo City"): living together locally – display only (lib/admin/city.ts).
+  { topic: "city", icon: "Building2", tab: "city", main: "city", subs: ["cPrinzip", "cDauer", "cWann"], target: false },
+  // Märkte & Gewinnbeitrag (CLAUDE.md "Vision › Märkte & Gewinnbeitrag"): segments, market size per ring, key figures – display only (lib/admin/markets.ts).
+  { topic: "markets", icon: "PieChart", tab: "markets", main: "markets", subs: ["mKern", "mRing", "mStand"], target: false },
   { topic: "roadmap", icon: "Map", tab: "roadmap", main: "roadmap", subs: ["nextStage"] },
   { topic: "location", icon: "MapPin", tab: "location", main: "location", subs: ["candidates"] },
   // Grundsätze (CLAUDE.md "Vision › Grundsätze"): fixed guiding thoughts – in the topic row only (eight cards at most).

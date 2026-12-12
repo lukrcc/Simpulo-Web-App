@@ -28,7 +28,7 @@ import { MOCK_USER_KEY, OPEN_AS_PARAM, TAB_USER_KEY } from "./authHint";
 import { APP_MODE, USES_MOCK_DATA } from "./appMode";
 import { DEFAULT_FLAGS, useFeatureFlag } from "./featureFlags";
 import { useHydrated } from "./useHydrated";
-import { guestFee, paymentSplit } from "./fees";
+import { guestFee, paymentSplit, stayMonths } from "./fees";
 import {
   attributionOf,
   claimToken,
@@ -744,7 +744,7 @@ export const feeFor = guestFee;
 /** One crew member's payment: everyone pays the same share; guests add the service fee (and a host fee, if set) – the host doesn't. */
 function paymentFor(stay: Stay, userId: string, share: number, attribution: Attribution): Omit<Payment, "id" | "status"> {
   const host = userId === stay.hostId;
-  const split = paymentSplit(share, host ? 0 : (stay.hostFeePerPerson ?? 0), stay.currency);
+  const split = paymentSplit(share, host ? 0 : (stay.hostFeePerPerson ?? 0), stay.currency, stayMonths(stay));
   return {
     stayId: stay.id,
     userId,
@@ -836,7 +836,7 @@ function mockDeposits(stays: Stay[], requests: JoinRequest[], seeded: Payment[])
     const mine = accepted.filter((o) => o.userId === r.userId && o.stayId !== stay.id).map((o) => stayOf(o.stayId)).filter((s): s is Stay => Boolean(s?.startDate) && s!.hostId !== r.userId);
     if (mine.some((o) => overlapping(o, stay))) return [];
     const share = stay.pricePerPerson ?? stay.budgetPerPerson?.min ?? 600;
-    const fee = Math.max(5, Math.round(share * 0.1));
+    const fee = guestFee(share, stay.currency, stayMonths(stay));
     const total = share + fee;
     const deposit = Math.round(total * 0.2);
     const paidAt = r.createdAt;

@@ -1,191 +1,235 @@
 "use client";
 
-// /go – "Find people to go with" (CLAUDE.md "Go somewhere"; DECISIONS.md "Zwei Türen": the search is the intent). One short page: Where (a
-// city or region, or open to anywhere) · When (one month) · How long · Vibe (up to 3) · Budget per person and month – "Save" stores the
-// intent (lib/intents) and goes back to /houses with that search set. Signed out: the sign-in sheet on "Save", then on.
-import { MapPin, X } from "lucide-react";
+// /go – "Where to next?" (CLAUDE.md "Such-Kapsel als Einstieg", "Korrektur Einstieg"): one question per step, mobile first; about 880px wide
+// on bigger screens; no modal, no blur, the tab bar stays. On top – scrolling with the page, never fixed over pictures: the round 44px glass
+// back button, four progress dots, "Skip". Steps: Where to? (six picture tiles 4:5, four a row from 744px, two on phones; under them the
+// pill "Open to anywhere" (Open a House is the capsule's second door); a tap picks and moves on after 300ms) · When? (the next 12 months, several + "I'm
+// flexible") · How long? · What's your vibe? (several) – on the steps with several answers "Next" waits for one. The counter with three
+// faces ("214 people match", it shrinks, the number rolls) and "Next": from 744px in the flow under the content with a thin line above,
+// on phones floating 12px over the tab bar in the tab bar's own surface (the page keeps room). Then the intent is
+// saved (lib/intents; without an account too – then without a user) and /houses opens with the search set (place, month, length, vibe).
+// Prefilled from the URL (the capsule's summary opens it with the answers). Works without logging in.
+import { ArrowLeft, Check, Globe } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useId, useMemo, useState } from "react";
-import { useRequireAuth } from "@/components/auth/AuthProvider";
-import { PlaceCombobox } from "@/components/explore/PlaceCombobox";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMonthName } from "@/components/explore/SearchFields";
+import { MatchFaces } from "@/components/explore/MatchFaces";
 import { Button } from "@/components/ui/ActionButton";
-import { BackText } from "@/components/ui/BackButton";
-import { Input } from "@/components/ui/Input";
-import { PanelCapsule } from "@/components/ui/PanelCapsule";
+import { Img } from "@/components/ui/Img";
+import { GO_DESTINATIONS, GO_DURATIONS, GO_STEPS, type GoDurationKey } from "@/config/go";
 import { VIBES } from "@/lib/catalog";
-import { matchingCount } from "@/lib/intents/match";
+import { getPlaceImage } from "@/lib/data/placeImage";
+import { placeById } from "@/lib/data/places";
+import { countMatching, type GoAnswers } from "@/lib/intents/crowd";
 import { saveIntent, useIntentState } from "@/lib/intents/store";
-import type { Intent } from "@/lib/intents/types";
+import type { Intent, IntentWhere } from "@/lib/intents/types";
 import type { Vibe } from "@/lib/mock";
-import type { SearchPlace } from "@/lib/savedSearches";
-import { getCurrentUser, useStore } from "@/lib/store";
+import { useStore } from "@/lib/store";
 import { useNow } from "@/lib/useNow";
-import { usePreferredCurrency } from "@/lib/usePreferredCurrency";
+import { cn } from "@/lib/utils";
 
-/** How long → weeks (lib/intents durationWeeks). */
-const LENGTHS = { short: { min: 1, max: 2 }, few: { min: 2, max: 4 }, month: { min: 4, max: 5 }, long: { min: 8, max: 13 } } as const;
-type LengthKey = keyof typeof LENGTHS;
-const MAX_VIBES = 3;
-const H = "text-small font-semibold text-ink";
-
-/** The next 12 months ("YYYY-MM") from `now`. */
-const nextMonths = (now: number) =>
-  Array.from({ length: 12 }, (_, i) => {
-    const d = new Date(now);
-    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + i, 1)).toISOString().slice(0, 7);
-  });
+const TILE = "relative flex items-end overflow-hidden rounded-(--card-radius) text-left transition-transform duration-150 hover:scale-[0.98] focus-visible:outline-2 focus-visible:outline-(--focus-ring)";
+const CHOICE = "flex min-h-12 items-center justify-center rounded-2xl px-3 text-body transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-(--focus-ring)";
+const ON = "bg-(--chip-on-bg) text-(--chip-on-text) font-semibold";
+const OFF = "bg-(--search-chip) text-ink hover:bg-(--search-chip-hover)";
 
 export function GoSomewhere() {
   const t = useTranslations("explore.go");
   const tVibe = useTranslations("common.vibes");
-  const id = useId();
+  const router = useRouter();
   const store = useStore();
-  const requireAuth = useRequireAuth();
   const now = useNow();
-  const currency = usePreferredCurrency();
   const monthName = useMonthName();
-
-  const [place, setPlace] = useState<SearchPlace | null>(null);
-  const [anywhere, setAnywhere] = useState(false);
-  const [month, setMonth] = useState<string | null>(null);
-  const [length, setLength] = useState<LengthKey>("month");
-  const [vibes, setVibes] = useState<Vibe[]>([]);
-  const [budget, setBudget] = useState({ min: "", max: "" });
-  // After "Save": the inline confirmation (CLAUDE.md "Benachrichtigungen bei Intent-Treffern") – no redirect.
-  const [saved, setSaved] = useState<{ href: string; count: number; where: string; month: string } | null>(null);
   const { intents } = useIntentState();
-  // The months only once the browser's clock is there (the first render: none – CLAUDE.md "Hydration").
-  const months = useMemo(() => (now === null ? [] : nextMonths(now)), [now]);
+  const params = useSearchParams();
+  const [step, setStep] = useState(0);
+  // Prefilled from the URL (the capsule's summary opens /go with the answers); null = not answered (yet); [] for months = flexible.
+  const [where, setWhere] = useState<{ where: IntentWhere; placeId: string | null } | null>(() => {
+    const place = placeById(params.get("place"));
+    return place ? { where: { type: place.id.includes(":") ? "region" : "city", label: place.name.split(",")[0] }, placeId: place.id } : null;
+  });
+  const [months, setMonths] = useState<string[] | null>(() => {
+    const m = params.get("month");
+    return m && /^\d{4}-\d{2}$/.test(m) ? [m] : null;
+  });
+  const [duration, setDuration] = useState<GoDurationKey | null>(() => GO_DURATIONS.find((x) => x.length === params.get("len"))?.key ?? null);
+  const [vibes, setVibes] = useState<Vibe[] | null>(() => {
+    const v = params.get("vibe")?.split(",").filter((x): x is Vibe => VIBES.some((y) => y.key === x));
+    return v?.length ? v : null;
+  });
 
-  const ready = (place !== null || anywhere) && month !== null;
-  const toggleVibe = (v: Vibe) => setVibes((list) => (list.includes(v) ? list.filter((x) => x !== v) : list.length < MAX_VIBES ? [...list, v] : list));
+  const monthsList = useMemo(
+    () =>
+      now === null
+        ? []
+        : Array.from({ length: 12 }, (_, i) => {
+            const d = new Date(now);
+            return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + i, 1)).toISOString().slice(0, 7);
+          }),
+    [now],
+  );
+  const answers: GoAnswers = { where: where?.where ?? null, months, weeks: duration ? GO_DURATIONS.find((d) => d.key === duration)!.weeks : null, vibes };
+  const match = countMatching(answers, intents, store.currentUserId);
+  const key = GO_STEPS[step];
+  const last = step === GO_STEPS.length - 1;
 
-  const save = () => {
-    if (!ready) return;
-    requireAuth(
-      () => {
-        const user = getCurrentUser(store);
-        if (!user || !month) return;
-        const min = Number(budget.min) || 0;
-        const max = Number(budget.max) || 1_000_000;
-        const intent: Intent = {
-          id: `int-${user.id}-${Date.now().toString(36)}`,
-          userId: user.id,
-          where: place ? { type: place.id.includes(":") ? "region" : "city", label: place.name.split(",")[0] } : { type: "open", label: t("anywhere") },
-          months: [month],
-          durationWeeks: { ...LENGTHS[length] },
-          vibes,
-          budget: { min: Math.min(min, max), max: Math.max(min, max), currency },
-          visible: true,
-          createdAt: new Date().toISOString(),
-          status: "active",
-        };
-        saveIntent(intent);
-        // The confirmation here, with how many match so far; "See who's going" leads to Houses with the search set.
-        const q = new URLSearchParams();
-        if (place) q.set("place", place.id);
-        q.set("month", month);
-        if (vibes.length) q.set("vibe", vibes.join(","));
-        setSaved({ href: `/houses?${q.toString()}`, count: matchingCount(intent, intents, user.id), where: intent.where.label, month: monthName(month) });
-      },
-      { reason: "save" },
-    );
+  const finish = () => {
+    const d = GO_DURATIONS.find((x) => x.key === duration);
+    // The intent (signed out too: without a user) – where, months, length, vibes.
+    if (now !== null) {
+      const intent: Intent = {
+        id: `int-go-${store.currentUserId ?? "anon"}-${now.toString(36)}`,
+        userId: store.currentUserId ?? "",
+        source: "go",
+        where: where?.where ?? { type: "open", label: t("anywhere") },
+        months: months?.length ? months : monthsList.slice(0, 6),
+        durationWeeks: d ? { ...d.weeks } : { min: 1, max: 13 },
+        vibes: vibes ?? [],
+        budget: { min: 0, max: 1_000_000, currency: "EUR" },
+        visible: Boolean(store.currentUserId),
+        createdAt: new Date(now).toISOString(),
+        status: "active",
+      };
+      saveIntent(intent);
+    }
+    const q = new URLSearchParams();
+    if (where?.placeId) q.set("place", where.placeId);
+    if (months?.length) q.set("month", [...months].sort()[0]);
+    if (d) q.set("len", d.length);
+    if (vibes?.length) q.set("vibe", vibes.join(","));
+    router.push(`/people${q.size ? `?${q.toString()}` : ""}`);
   };
+  const next = () => (last ? finish() : setStep(step + 1));
+  const back = () => (step > 0 ? setStep(step - 1) : router.back());
+  // Step 1 is a single choice: a tap picks and moves on after 300ms. The steps with several answers wait for one before "Next".
+  const advance = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(advance.current), []);
+  const pickWhere = (value: { where: IntentWhere; placeId: string | null } | null) => {
+    setWhere(value);
+    window.clearTimeout(advance.current);
+    if (value) advance.current = window.setTimeout(() => setStep((s) => (s === 0 ? 1 : s)), 300);
+  };
+  const needsAnswer = (key === "when" && months === null) || (key === "vibe" && !vibes?.length);
+  const anywhere = where?.where.type === "open";
+
+  const bar = (
+    <>
+      <MatchFaces count={match.count} userIds={match.userIds} ring="var(--ring-bg)" label={(n) => t("matches", { count: n })} className="min-w-0 text-small font-semibold text-ink" />
+      <Button onClick={next} disabled={needsAnswer} className="shrink-0">
+        {last ? t("find") : t("next")}
+      </Button>
+    </>
+  );
 
   return (
-    <div data-go-somewhere className="page-grid flex flex-col gap-8 pb-16 pt-(--section-gap)">
-      <BackText fallback="/houses" />
-      <header className="flex max-w-[640px] flex-col gap-2">
-        <h1 className="text-h1 text-ink">{t("title")}</h1>
-        <p className="text-body-lg text-muted">{t("sub")}</p>
-      </header>
+    <div data-go className="mx-auto flex w-full max-w-[880px] flex-col px-(--page-margin) pb-[calc(var(--tabbar-clear)+(var(--bar-h,44px)+32px))] pt-[calc(var(--safe-top)+12px)] md:pb-16 md:pt-8">
+      {/* Top: back (44px glass circle) · four dots · Skip – in the flow, it scrolls with the page. */}
+      <div className="grid grid-cols-[44px_1fr_44px] items-center">
+        <button type="button" onClick={back} aria-label={t("back")} className="material grid size-11 place-items-center rounded-full text-ink transition-transform hover:scale-[0.97]">
+          <ArrowLeft aria-hidden className="size-5" />
+        </button>
+        <ol aria-label={t("progress", { step: step + 1, total: GO_STEPS.length })} className="flex items-center justify-center gap-2">
+          {GO_STEPS.map((st, i) => (
+            <li key={st} aria-current={i === step ? "step" : undefined} className={cn("size-2 rounded-full transition-colors duration-150", i <= step ? "bg-ink" : "bg-ink/20")} />
+          ))}
+        </ol>
+        <button type="button" onClick={next} className="justify-self-end text-body font-semibold text-muted hover:text-ink">
+          {t("skip")}
+        </button>
+      </div>
 
-      <div className="flex max-w-[640px] flex-col gap-8">
-        {/* Where: a city or region – or open to anywhere. */}
-        <section aria-labelledby={`${id}-where`} className="flex flex-col gap-3">
-          <h2 id={`${id}-where`} className={H}>{t("where")}</h2>
-          {place ? (
-            <span className="flex w-fit items-center gap-2 rounded-full bg-(--chip-bg) py-1.5 pl-3 pr-1.5 text-body text-ink">
-              <MapPin aria-hidden className="size-4" />
-              {place.name.split(",")[0]}
-              <button type="button" aria-label={t("change")} onClick={() => setPlace(null)} className="grid size-7 place-items-center rounded-full hover:bg-ink/8">
-                <X aria-hidden className="size-4" />
-              </button>
-            </span>
-          ) : (
-            <>
-              {!anywhere && <PlaceCombobox id={`${id}-place`} label={t("where")} placeholder={t("wherePlaceholder")} limit={5} onPick={(p) => setPlace(p)} />}
-              <PanelCapsule on={anywhere} aria-pressed={anywhere} onClick={() => setAnywhere((a) => !a)} className="w-fit">
-                {t("anywhere")}
-              </PanelCapsule>
-            </>
-          )}
-        </section>
+      <h1 className="mb-6 mt-8 text-h1 text-ink">{t(`steps.${key}`)}</h1>
 
-        {/* When: one month of the next 12. */}
-        <section aria-labelledby={`${id}-when`} className="flex flex-col gap-3">
-          <h2 id={`${id}-when`} className={H}>{t("when")}</h2>
-          <div className="flex flex-wrap gap-2">
-            {months.map((m) => (
-              <PanelCapsule key={m} on={month === m} aria-pressed={month === m} onClick={() => setMonth(month === m ? null : m)}>
+      {key === "where" && (
+        <div className="flex flex-col items-start gap-5">
+          <ul className="grid w-full grid-cols-2 gap-3 md:grid-cols-4">
+            {GO_DESTINATIONS.map((d) => {
+              const on = where?.placeId === d.placeId;
+              const image = (d.image as string | null) ?? getPlaceImage(d.placeId, store.stays);
+              return (
+                <li key={d.placeId}>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => pickWhere(on ? null : { where: { type: d.type, label: d.label }, placeId: d.placeId })}
+                    className={cn(TILE, "aspect-4/5 w-full bg-(--fill)", on && "ring-[3px] ring-ink ring-offset-2 ring-offset-(--bg)")}
+                  >
+                    {image && <Img src={image} alt="" fill sizes="(min-width: 744px) 200px, 45vw" className="object-cover" />}
+                    <span aria-hidden className="absolute inset-0 bg-linear-to-t from-black/55 via-black/10 to-transparent" />
+                    {on && (
+                      <span aria-hidden className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-(--plate) text-(--plate-ink)">
+                        <Check className="size-4" strokeWidth={3} />
+                      </span>
+                    )}
+                    <span className="relative p-3 text-body font-semibold text-on-image">{d.label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {/* Open to anywhere: a slim pill under the grid, picked like the tiles. */}
+          <button
+            type="button"
+            aria-pressed={anywhere}
+            onClick={() => pickWhere(anywhere ? null : { where: { type: "open", label: t("anywhere") }, placeId: null })}
+            className={cn("flex h-10 items-center gap-2 rounded-full px-4 text-body font-semibold transition-colors duration-150", anywhere ? ON : OFF)}
+          >
+            <Globe aria-hidden className="size-4" strokeWidth={1.75} />
+            {t("anywhere")}
+            {anywhere && <Check aria-hidden className="size-4" strokeWidth={2.5} />}
+          </button>
+        </div>
+      )}
+
+      {key === "when" && (
+        <div className="grid grid-cols-3 gap-2 md:grid-cols-6">
+          {monthsList.map((m) => {
+            const on = months?.includes(m) ?? false;
+            return (
+              <button key={m} type="button" aria-pressed={on} onClick={() => setMonths(on ? (months ?? []).filter((x) => x !== m) : [...(months ?? []), m])} className={cn(CHOICE, on ? ON : OFF)}>
                 {monthName(m, true)}
-              </PanelCapsule>
-            ))}
-          </div>
-        </section>
+              </button>
+            );
+          })}
+          <button type="button" aria-pressed={months !== null && months.length === 0} onClick={() => setMonths(months !== null && months.length === 0 ? null : [])} className={cn(CHOICE, "col-span-3 md:col-span-6", months !== null && months.length === 0 ? ON : OFF)}>
+            {t("flexible")}
+          </button>
+        </div>
+      )}
 
-        {/* How long. */}
-        <section aria-labelledby={`${id}-long`} className="flex flex-col gap-3">
-          <h2 id={`${id}-long`} className={H}>{t("howLong")}</h2>
-          <div className="flex flex-wrap gap-2">
-            {(Object.keys(LENGTHS) as LengthKey[]).map((k) => (
-              <PanelCapsule key={k} on={length === k} aria-pressed={length === k} onClick={() => setLength(k)}>
-                {t(`lengths.${k}`)}
-              </PanelCapsule>
-            ))}
-          </div>
-        </section>
+      {key === "long" && (
+        <div className="flex max-w-[560px] flex-col gap-2">
+          {GO_DURATIONS.map((d) => (
+            <button key={d.key} type="button" aria-pressed={duration === d.key} onClick={() => setDuration(duration === d.key ? null : d.key)} className={cn(CHOICE, "justify-start px-4", duration === d.key ? ON : OFF)}>
+              {t(`durations.${d.key}`)}
+            </button>
+          ))}
+        </div>
+      )}
 
-        {/* Vibe: up to three. */}
-        <section aria-labelledby={`${id}-vibe`} className="flex flex-col gap-3">
-          <h2 id={`${id}-vibe`} className={H}>
-            {t("vibe")} <span className="font-normal text-muted">· {t("vibeHint")}</span>
-          </h2>
-          <div className="flex flex-wrap gap-2">
-            {VIBES.map(({ key }) => (
-              <PanelCapsule key={key} on={vibes.includes(key)} aria-pressed={vibes.includes(key)} onClick={() => toggleVibe(key)}>
-                {tVibe(key)}
-              </PanelCapsule>
-            ))}
-          </div>
-        </section>
+      {key === "vibe" && (
+        <div className="flex flex-wrap gap-2">
+          {VIBES.map(({ key: v }) => {
+            const on = vibes?.includes(v) ?? false;
+            return (
+              <button key={v} type="button" aria-pressed={on} onClick={() => setVibes(on ? (vibes ?? []).filter((x) => x !== v) : [...(vibes ?? []), v])} className={cn("h-10 rounded-full px-4 text-nav font-medium transition-colors duration-150", on ? ON : OFF)}>
+                {tVibe(v)}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
-        {/* Budget per person and month, in the viewer's currency. */}
-        <section aria-labelledby={`${id}-budget`} className="flex flex-col gap-3">
-          <h2 id={`${id}-budget`} className={H}>
-            {t("budget")} <span className="font-normal text-muted">· {currency}</span>
-          </h2>
-          <div className="grid max-w-[360px] grid-cols-2 gap-3">
-            <Input inputMode="numeric" aria-label={t("budgetFrom")} placeholder={t("budgetFrom")} value={budget.min} onChange={(e) => setBudget((b) => ({ ...b, min: e.target.value.replace(/\D/g, "") }))} />
-            <Input inputMode="numeric" aria-label={t("budgetTo")} placeholder={t("budgetTo")} value={budget.max} onChange={(e) => setBudget((b) => ({ ...b, max: e.target.value.replace(/\D/g, "") }))} />
-          </div>
-        </section>
-
-        {saved ? (
-          <div role="status" className="flex flex-col gap-2">
-            <p className="text-body font-semibold text-ink">{t("saved")}</p>
-            {saved.count > 0 && <p className="text-body text-muted">{t("soFar", { count: saved.count, where: saved.where, month: saved.month })}</p>}
-            <Button href={saved.href} variant="secondary" className="mt-2 w-fit">
-              {t("seeMatches")}
-            </Button>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-4">
-            <Button onClick={save} disabled={!ready}>{t("save")}</Button>
-            {!ready && <p className="text-small text-muted">{t("needWhereWhen")}</p>}
-          </div>
-        )}
+      {/* From 744px: the counter and Next in the flow, a thin line above – no box. */}
+      <div data-go-bar className="mt-10 hidden items-center justify-between gap-3 border-t border-(--line) pt-5 [--ring-bg:var(--bg)] md:flex">
+        {bar}
+      </div>
+      {/* Phones: floating 12px over the tab bar, in the tab bar's own surface (the dark ground's tokens inside). */}
+      <div data-go-bar-phone className="fixed inset-x-0 bottom-[calc(var(--tabbar-clear)+12px)] z-30 px-(--page-margin) md:hidden">
+        <div className="ground-dark flex items-center justify-between gap-3 rounded-full py-2 pl-4 pr-2 shadow-(--shadow-float) [--ring-bg:var(--header-surface-mobile)]" style={{ background: "var(--header-surface-mobile)" }}>
+          {bar}
+        </div>
       </div>
     </div>
   );

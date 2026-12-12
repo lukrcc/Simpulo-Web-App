@@ -326,6 +326,11 @@
   --text-logo-sm--line-height: 1;
   --text-logo-sm--font-weight: 700;
   --text-logo-sm--letter-spacing: -0.03em;
+  /* The floating header's wordmark (CLAUDE.md "Obere Leiste = Tab-Leiste"): 16.5px – its x-height (≈ 9.0px) 18 % above "Find my people" (text-nav 14px, ≈ 7.6px), CLAUDE.md "Wortmarke größer". */
+  --text-logo-xs: 16.5px;
+  --text-logo-xs--line-height: 1;
+  --text-logo-xs--font-weight: 700;
+  --text-logo-xs--letter-spacing: -0.03em;
   --text-logo-lg: 37px;
   --text-logo-lg--line-height: 1;
   --text-logo-lg--font-weight: 700;
@@ -677,14 +682,13 @@ html.sim-standalone {
 /* The header's capsules only on Houses and Places (CLAUDE.md "Header-Kapseln nur auf Houses/Places"): the route's server-rendered mark
    ([data-search-page], layout/SearchPageMark) shows them – pure CSS, the same on server and client; Places without "+ Open a House". Every
    other page keeps no room on top for them (--header-h 0 from 744px) – except the House page while its booking capsule floats there. */
-[data-floating-header] [data-search-group] {
+/* Hidden unless the page carries the mark – only "display: none" here: the group's own row (flex, one line) never comes from this rule, so a
+   stale or missing rule can't stack its parts (CLAUDE.md "Obere Leiste – eine Zeile"). */
+:root:not(:has([data-search-page]:not([style*="display: none"], [style*="display: none"] *))) [data-floating-header] [data-search-group] {
   display: none;
 }
 /* A page Next keeps mounted after leaving it is hidden (display: none on its top nodes) – its mark no longer counts (CLAUDE.md "Ortsseite"):
    coming from /places to a place's page left an empty search capsule. */
-:root:has([data-search-page]:not([style*="display: none"], [style*="display: none"] *)) [data-floating-header] [data-search-group] {
-  display: block;
-}
 :root:has([data-search-page="places"]:not([style*="display: none"], [style*="display: none"] *)) [data-floating-header] :is([data-open-house-capsule], [data-saved-capsule]) {
   display: none;
 }
@@ -709,8 +713,11 @@ html.sim-standalone {
    page keeps 44 + 12 + 16px free on top so the first row isn't covered when it loads. The admin keeps its bar (the block for data-admin above). */
 @media (min-width: 744px) {
   :root {
-    /* The tab bar's height – the header capsules take the same value (CLAUDE.md "Such-Kapsel kompakt und dezent"). */
-    --bar-h: 44px;
+    /* The tab bar's height – the header capsules take the same value (CLAUDE.md "Such-Kapsel kompakt und dezent", "Schwebende Elemente
+       vereinheitlicht": --float-height). */
+    /* From 744px the floating elements flatter (CLAUDE.md "Obere Leiste Feinschliff": 36px): the top bar and the tab bar alike. */
+    --float-height: 36px;
+    --bar-h: var(--float-height);
     --header-float-h: calc(var(--bar-h) + 12px + 16px);
     --header-h: var(--header-float-h);
     --header-total: calc(var(--header-float-h) + var(--band-h));
@@ -3233,40 +3240,6 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   .confetti { display: none; }
 }
 
-/* The bottom bars always dark (CLAUDE.md "Tab-Bar und untere Capsules immer dunkel", a test): from 744px the tab bar, the page action capsule
-   (Settings · Requests · Manage) and the House's booking bar wear dark glass in both modes – tokens --bottom-bar-* (tokens.css); the switch
-   html[data-bottom-bar] (config/theme.ts bottomBarStyle, Dev-Menü "Bottom bar"; "auto" = the earlier look). Phones keep their graphite bar. */
-@media (min-width: 46.5rem) {
-  html:not([data-bottom-bar="auto"]) :is([data-tab-bar], [data-page-actions], [data-house-action-bar], [data-composer-capsule]) {
-    --bar-text: var(--bottom-bar-text);
-    --bar-muted: var(--bottom-bar-muted);
-    --text: var(--bottom-bar-text);
-    --text-muted: var(--bottom-bar-muted);
-    --header-fg: var(--bottom-bar-text);
-    --line: var(--bottom-bar-edge);
-    --badge-bg: var(--bottom-bar-badge-bg);
-    --badge-fg: var(--bottom-bar-badge-fg);
-    background: var(--bottom-bar-bg) !important;
-    -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
-    backdrop-filter: blur(20px) saturate(160%) !important;
-    border: 1px solid var(--bottom-bar-edge) !important;
-    box-shadow: var(--bottom-bar-shadow) !important;
-    text-shadow: none !important;
-  }
-  /* The page you're on: no pill – only the filled icon and its word white and bold (CLAUDE.md "Tab-Bar – aktive Pille entfernen").
-     Inactive white 60 %; hover a soft light ground (white 8 %), 150ms – the tab bar and the page action capsule alike. */
-  html:not([data-bottom-bar="auto"]) :is([data-tab-bar], [data-page-actions]) .bar-cell {
-    transition: color 150ms ease-out, background-color 150ms ease-out;
-  }
-  html:not([data-bottom-bar="auto"]) :is([data-tab-bar], [data-page-actions]) .bar-cell:hover {
-    color: var(--bottom-bar-text);
-    background-color: var(--bottom-bar-hover);
-  }
-  html:not([data-bottom-bar="auto"]) :is([data-tab-bar], [data-page-actions]) .bar-cell[aria-current="page"] {
-    background-color: transparent;
-  }
-}
-
 /* The info column's content (CLAUDE.md "Messages – Info-Spalte"): a slim scrollbar, always there (not only while scrolling). */
 .info-scroll {
   scrollbar-width: thin;
@@ -3288,20 +3261,27 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
    full strength; hover a soft ground, 150ms. */
 @media (min-width: 46.5rem) {
   /* The one material (CLAUDE.md "Header final" D): the same as the search capsule, "Open a House" and the panels. */
-  html[data-bottom-bar="auto"] :is([data-tab-bar], [data-page-actions], [data-composer-capsule]) {
+  html :is([data-tab-bar], [data-page-actions], [data-composer-capsule]) {
     background: var(--material-bg) !important;
     -webkit-backdrop-filter: var(--material-filter) !important;
     backdrop-filter: var(--material-filter) !important;
     border: 0 !important;
     box-shadow: var(--material-shadow) !important;
   }
-  html[data-bottom-bar="auto"] :is([data-tab-bar], [data-page-actions]) .bar-cell {
+  /* The tab bar: the floating elements' one surface and shadow, no edge, no highlight (CLAUDE.md "Schwebende Elemente vereinheitlicht"). */
+  html [data-tab-bar] {
+    background: var(--float-surface) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: var(--float-shadow) !important;
+  }
+  html :is([data-tab-bar], [data-page-actions]) .bar-cell {
     transition: color 150ms ease-out, background-color 150ms ease-out;
   }
-  html[data-bottom-bar="auto"] :is([data-tab-bar], [data-page-actions]) .bar-cell:hover {
+  html :is([data-tab-bar], [data-page-actions]) .bar-cell:hover {
     background-color: var(--bottom-bar-auto-hover);
   }
-  html[data-bottom-bar="auto"] :is([data-tab-bar], [data-page-actions]) .bar-cell[aria-current="page"] {
+  html :is([data-tab-bar], [data-page-actions]) .bar-cell[aria-current="page"] {
     background-color: transparent;
   }
 }
@@ -3354,15 +3334,48 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 .material-panel {
   box-shadow: var(--material-panel-shadow);
 }
-/* The header's capsules (CLAUDE.md "Such-Kapsel kompakt und dezent"): the same material, lighter and with a softer drop. */
+/* The floating elements (CLAUDE.md "Schwebende Elemente vereinheitlicht"): the header's capsules and round buttons – one opaque surface
+   (light white, dark graphite), one soft shadow, no edge, no inner highlight, no glass. The tab bar takes the same (below). */
 [data-floating-header] .material {
-  background-color: var(--search-capsule-bg);
-  box-shadow: var(--search-capsule-shadow);
+  background-color: var(--float-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: var(--float-shadow);
 }
 /* The ♡ "Saved Houses" (CLAUDE.md "Saved-Herz als runder Button"): hover a touch lighter like the other capsules; active (?saved=1) the dark
    surface, the heart white and filled. */
+/* The round filter button beside it (CLAUDE.md "Filter-Button neben Saved"): the same hover; open (the panel) graphite with a white icon. */
+[data-floating-header] [data-filter-toggle]:hover {
+  background-color: var(--float-surface-hover);
+}
+[data-floating-header] [data-filter-toggle][aria-expanded="true"],
+[data-floating-header] [data-filter-toggle][aria-expanded="true"]:hover {
+  background-color: var(--surface-dark);
+}
+/* The filter panel grows out of the top bar's row as a whole: clipped open downward from its top edge, 260ms; reduced motion only fades. */
+@keyframes filter-grow {
+  from {
+    clip-path: inset(0 0 100% 0 round var(--card-radius));
+  }
+  to {
+    clip-path: inset(0 0 0 0 round var(--card-radius));
+  }
+}
+@keyframes filter-grow-fade {
+  from {
+    opacity: 0;
+  }
+}
+.filter-grow {
+  animation: filter-grow 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .filter-grow {
+    animation: filter-grow-fade 150ms ease-out both;
+  }
+}
 [data-floating-header] [data-saved-toggle]:hover {
-  background-color: color-mix(in srgb, var(--search-capsule-bg) 70%, var(--plate));
+  background-color: var(--float-surface-hover);
 }
 [data-floating-header] [data-saved-toggle][aria-pressed="true"],
 [data-floating-header] [data-saved-toggle][aria-pressed="true"]:hover {
@@ -3415,3 +3428,146 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   color: var(--text);
 }
 
+
+/* The search capsule on phones (CLAUDE.md "Such-Kapsel als Einstieg"): at the bottom, right over the tab bar – one height everywhere
+   (--bar-h, set here for phones too), and the page keeps room for it so nothing ends under it. */
+:root {
+  /* ONE height for every floating element – the header's capsules, its round buttons, the tab bar (CLAUDE.md "Schwebende Elemente vereinheitlicht"). */
+  --float-height: 44px;
+  --bar-h: var(--float-height);
+  /* The tab bar's labels and icons (from 744px) – the top bar's capsules take the same (CLAUDE.md "Obere Leiste = Tab-Leiste"). */
+  --float-font-size: var(--text-nav);
+  --float-icon-size: 18px;
+  /* The inner padding: the bar's own (6px) and an entry's (14px). */
+  --float-pad: 6px;
+  --float-item-pad: 14px;
+}
+@media (max-width: 46.49rem) {
+  html[data-bottom-capsule] main {
+    padding-bottom: calc(var(--tabbar-clear) + var(--bar-h) + 40px) !important;
+  }
+  html[data-bottom-capsule] .h-\(--tabbar-safe\) {
+    height: calc(var(--tabbar-safe) + var(--bar-h) + 16px);
+  }
+}
+
+/* A theme capsule (CLAUDE.md "Such- und Filter-Panel" › Farbe bei Theme): --c is the theme's token. Unpicked a light tint of it with words in
+   a dark shade of the same colour; picked the full colour with white words. Dark: a deeper tint, the colour's light shade for the words;
+   picked a dark shade of it with white words. */
+.theme-chip {
+  background-color: color-mix(in srgb, var(--c) 13%, var(--surface));
+  color: color-mix(in srgb, var(--c) 82%, #000);
+}
+.theme-chip:hover {
+  background-color: color-mix(in srgb, var(--c) 20%, var(--surface));
+}
+.theme-chip[data-on] {
+  background-color: var(--c);
+  color: #ffffff;
+}
+:root[data-theme="dark"] .theme-chip {
+  background-color: color-mix(in srgb, var(--c) 20%, var(--surface));
+  color: var(--c);
+}
+:root[data-theme="dark"] .theme-chip:hover {
+  background-color: color-mix(in srgb, var(--c) 28%, var(--surface));
+}
+:root[data-theme="dark"] .theme-chip[data-on] {
+  background-color: color-mix(in srgb, var(--c) 62%, #000);
+  color: #ffffff;
+}
+
+/* The budget's range slider (CLAUDE.md "Such- und Filter-Panel"): two native ranges on one track, only their thumbs take the pointer; the
+   track and the picked part drawn under them. Graphite, no colour accent. */
+.range-dual {
+  position: relative;
+  height: 24px;
+}
+.range-dual input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  background: transparent;
+  pointer-events: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.range-dual input[type="range"]::-webkit-slider-runnable-track {
+  background: transparent;
+  height: 24px;
+}
+.range-dual input[type="range"]::-moz-range-track {
+  background: transparent;
+}
+.range-dual input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  pointer-events: auto;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 2px solid var(--text);
+  box-shadow: var(--shadow-sm);
+  cursor: grab;
+}
+.range-dual input[type="range"]::-moz-range-thumb {
+  pointer-events: auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 2px solid var(--text);
+  box-shadow: var(--shadow-sm);
+  cursor: grab;
+}
+.range-dual input[type="range"]:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* The shared capsule's halves (CLAUDE.md "Geteilte Kapsel mit schrägem Schnitt"): each a face of its own behind its words – from the outer
+   edge to the slanted cut (each half is 50 % of the capsule, the cut runs from 52 % at the top to 48 % at the foot, so a face reaches 4 % of
+   the half over the middle and its inner edge slants by 8 % of its own width). Hover a light fill. Pressed – the half's flow is open
+   ([data-pressed]) or the click itself (:active, 100ms) – the whole face draws in by 4px from the edge and the cut, still round outside,
+   a darker ground (light the page tone, dark a step under the capsule) and a soft inner shadow on top; 180ms ease-out. */
+.split-face {
+  background-color: transparent;
+  transition: top 180ms ease-out, bottom 180ms ease-out, left 180ms ease-out, right 180ms ease-out, background-color 180ms ease-out, box-shadow 180ms ease-out;
+}
+.split-half:hover .split-face {
+  background-color: var(--search-field-hover);
+}
+/* Pressed: the same slanted face (its clip-path stays – set inline), 4px in; the click itself presses for 100ms too. */
+.split-half:active .split-face {
+  --face-in: 4px;
+  transition-duration: 100ms;
+}
+.split-face[data-pressed],
+.split-half:active .split-face {
+  background-color: var(--surface-page);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.1);
+}
+:root[data-theme="dark"] .split-face[data-pressed],
+:root[data-theme="dark"] .split-half:active .split-face {
+  background-color: color-mix(in srgb, var(--float-surface) 78%, #000);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.45);
+}
+@media (prefers-reduced-motion: reduce) {
+  .split-face {
+    transition: none;
+  }
+}
+
+/* The flows (CLAUDE.md "Obere Leiste in den Abläufen"): /go and /create show the top bar, the tab bar hides from 744px – their Next,
+   "Open to anywhere" … have the bottom free. Phones unchanged. */
+@media (min-width: 46.5rem) {
+  :root:has([data-search-page="go"], [data-search-page="create"]) [data-tab-bar] {
+    display: none;
+  }
+  :root:has([data-search-page="go"], [data-search-page="create"]) {
+    --tabbar-clear: 0px;
+    --tabbar-safe: 0px;
+  }
+}

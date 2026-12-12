@@ -2,8 +2,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
-type LogoSize = "sm" | "bar" | "md" | "lg";
-const SIZE: Record<LogoSize, string> = { sm: "text-logo-sm", bar: "text-logo-bar", md: "text-logo", lg: "text-logo-lg" };
+type LogoSize = "xs" | "sm" | "bar" | "md" | "lg";
+const SIZE: Record<LogoSize, string> = { xs: "text-logo-xs", sm: "text-logo-sm", bar: "text-logo-bar", md: "text-logo", lg: "text-logo-lg" };
 
 /**
  * The logo: the wordmark "simpulo." in Inter Display (Inter at opsz 32), bold 700, ink – the dot in the accent orange (the one place that

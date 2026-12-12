@@ -24,9 +24,8 @@ import { scrollUnderHeader } from "@/lib/scrollUnderHeader";
 import { ExplorePrelaunch } from "@/components/explore/ExplorePrelaunch";
 import { BeFirstHere, NearbyShelf, NoHouseYet, NotifyLine } from "@/components/explore/NoHouseYet";
 import { IntentResults } from "@/components/explore/IntentResults";
-import { IntentStrip, useIntentStrip } from "@/components/explore/IntentStrip";
 import { getVisibleHouses } from "@/lib/data/visibleHouses";
-import { canPay, launch, showsExamples, showsPersonalRows, useDepthChoice, usePlatformPhase } from "@/config/platform";
+import { canPay, launch, showsExamples, useDepthChoice, usePlatformPhase } from "@/config/platform";
 import { HOST_APPLY_HREF, useJoinWaitlist } from "@/components/platform/useJoinWaitlist";
 import { LaunchIntro } from "@/components/explore/SpotlightIntro";
 import { useMonthName } from "@/components/explore/SearchFields";
@@ -273,10 +272,8 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   // Under the Spotlight, before the grid: at most two shelves – "Your people are going" (from one House), then one by state (Just opened, else
   // Starting soon, else Short trips; from 4). Only while browsing: searching (a chip or filter on), or a scoped page, has none.
   // The dark strip under the Spotlight (CLAUDE.md "Intent-Streifen auf /houses"): "People going your way" / "Groups forming now" – no Houses in it.
-  const intentStrip = useIntentStrip();
   // Not during the prerender (the shelves read the clock): only once the browser's clock is there.
   const browsing = !scoped && !filtered && !headless && today !== null;
-  const showPeople = browsing && intentStrip !== null && showsPersonalRows(phase);
   const joinWaitlist = useJoinWaitlist({ from: "landing" });
   const launchHero = showsExamples(phase) ? { label: launch.targetLabel, onJoin: joinWaitlist, hostHref: HOST_APPLY_HREF } : undefined;
   // The bands between the grid's rows (browsing only): Just opened, then Short trips – never the same House in two of them.
@@ -323,7 +320,12 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
     ...(filters.hostOffers ? [{ key: "offers", label: tf("hostOffersChip"), patch: { hostOffers: false } }] : []),
     ...(filters.depth ? [{ key: "depth", label: `${tf("depth")} · ${tf(`depthOptions.${filters.depth}`)}`, patch: { depth: null } }] : []),
     ...(filters.friendsInside ? [{ key: "friends", label: tSearch("detail.friendsInside"), patch: { friendsInside: false } }] : []),
-    ...(filters.houseType ? [{ key: "type", label: tSearch(`detail.${filters.houseType}`), patch: { houseType: null } }] : []),
+    ...filters.houseTypes.map((k) => ({ key: `type-${k}`, label: tSearch(`detail.${k}`), patch: { houseTypes: filters.houseTypes.filter((x) => x !== k) } })),
+    ...filters.regions.map((r) => ({ key: `region-${r}`, label: r, patch: { regions: filters.regions.filter((x) => x !== r) } })),
+    ...(filters.when ? [{ key: "when", label: filters.when.from === filters.when.to ? monthName(filters.when.from, true) : tSearch("detail.monthRange", { from: monthName(filters.when.from, true), to: monthName(filters.when.to, true) }), patch: { when: null } }] : []),
+    ...filters.durations.map((d) => ({ key: `dur-${d}`, label: tSearch(`detail.dur.${d}`), patch: { durations: filters.durations.filter((x) => x !== d) } })),
+    ...filters.work.map((w) => ({ key: `work-${w}`, label: tSearch(`detail.work.${w}`), patch: { work: filters.work.filter((x) => x !== w) } })),
+    ...filters.free.map((f) => ({ key: `free-${f}`, label: tSearch(`detail.free.${f}`), patch: { free: filters.free.filter((x) => x !== f) } })),
     ...(filters.text ? [{ key: "q", label: tSearch("textChip", { text: filters.text }), patch: { text: null } }] : []),
     ...(filters.host ? [{ key: "host", label: findUser(store, filters.host)?.name.split(" ")[0] ?? filters.host, patch: { host: null } }] : []),
   ];
@@ -415,13 +417,9 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
           count, the active filters as chips and the grid. All spacing: EXPLORE_SPACING. */}
       <Wrap>
         <div data-explore-blocks>
-          {showPeople && browsing && (
-            // Under the Spotlight's stage, below the first screen (CLAUDE.md "Startseite – Bühne nach oben, unten hell").
-            <RowTile>
-              {intentStrip && <IntentStrip data={intentStrip} />}
-            </RowTile>
-          )}
-          <FullBleedSection inner={headless ? undefined : "explore-width"} padding={cn(showSpotlight && !(showPeople && browsing) ? EXPLORE_SPACING.underHero : showPeople && browsing ? "pt-0" : EXPLORE_SPACING.scopedTop, interleave ? "pb-0" : EXPLORE_SPACING.feedEnd)}>
+          {/* Groups and people belong to "Find my people" (CLAUDE.md "Houses aufräumen"): the intent strip ("Groups forming now", "People going
+              your way") lives on /people now – /houses keeps Houses only. */}
+          <FullBleedSection inner={headless ? undefined : "explore-width"} padding={cn(showSpotlight ? EXPLORE_SPACING.underHero : EXPLORE_SPACING.scopedTop, interleave ? "pb-0" : EXPLORE_SPACING.feedEnd)}>
             {!headless && (
               <>
                 {/* The page's one H1 (Explore is the home page; a /collections page is titled by its collection). Right on its baseline the
@@ -466,6 +464,7 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
                 // Houses with a place or a month (CLAUDE.md "Suche = Intent auf /houses"): Open Houses · Groups forming · People going your
                 // way, "Save this trip"; all empty: "No one yet – be the first." with the Open-your-own capsule under it.
                 <IntentResults
+                  only="houses"
                   place={draft.place}
                   month={draft.month}
                   vibes={filters.vibes}

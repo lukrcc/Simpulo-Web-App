@@ -17,7 +17,6 @@ import { cardTitle, houseCardTextShadow } from "@/components/ui/glass";
 import { Img } from "@/components/ui/Img";
 import { useNotchClip } from "@/components/ui/notch";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
-import { FEE_MODEL } from "@/config/policies";
 import { useFormat } from "@/i18n/format";
 import { convert, isCurrency } from "@/lib/currency";
 import { availableMonthsOf, hasPool, roomsOf } from "@/lib/simpuloPlaces";
@@ -26,6 +25,7 @@ import type { Place, User } from "@/lib/types";
 import { usePreferredCurrency } from "@/lib/usePreferredCurrency";
 import { cn, firstName } from "@/lib/utils";
 import { friendsOf, livedWithPeople } from "@/lib/yourPeople";
+import { feeForMonth } from "@/lib/fees";
 
 /** A price a month in the viewer's currency, rounded to a calm figure. */
 export function usePlacePrice() {
@@ -75,9 +75,9 @@ export function PlaceCard({ place, className }: { place: Place; className?: stri
   const rooms = roomsOf(place);
   const n = rooms.length;
   const months = availableMonthsOf(place);
-  // The month's rent ÷ n × the guests' service fee (FEE_MODEL.serviceFeePercent).
+  // The month's rent ÷ n + the first month's fee (lib/fees.ts feeForMonth).
   const rent = rooms.reduce((sum, r) => sum + r.pricePerMonth, 0) || place.monthlyRent || 0;
-  const perPerson = n > 0 ? (rent / n) * (1 + FEE_MODEL.serviceFeePercent / 100) : 0;
+  const perPerson = n > 0 ? rent / n + feeForMonth(1, rent / n) : 0;
   const photo = place.photos[0];
   const region = l?.location.region ?? l?.location.city ?? "";
   // With the place in the notch, the line under the name leaves it out ("5 bedrooms · pool").

@@ -84,3 +84,24 @@ function subscribeMobile(listener: () => void) {
 export function useMobileSlot(): HTMLElement | null {
   return useSyncExternalStore(subscribeMobile, () => mobileSlot, () => null);
 }
+
+// The round filter button beside the search capsule (CLAUDE.md "Filter-Button neben Saved"): Houses and Places portal their ⚙ into it, left of
+// the ♡. One element, outside React, like the other slots.
+let filterSlot: HTMLElement | null = null;
+const filterListeners = new Set<() => void>();
+
+export function setFilterSlot(element: HTMLElement | null) {
+  if (element === filterSlot) return;
+  filterSlot = element;
+  for (const listener of filterListeners) listener();
+}
+
+function subscribeFilter(listener: () => void) {
+  filterListeners.add(listener);
+  return () => filterListeners.delete(listener);
+}
+
+/** The header's slot for the filter button (null off the search pages and on the server). */
+export function useFilterSlot(): HTMLElement | null {
+  return useSyncExternalStore(subscribeFilter, () => filterSlot, () => null);
+}

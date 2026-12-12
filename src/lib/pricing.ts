@@ -5,7 +5,7 @@
 //   · variable (found together): the price at the host's planned crew size – the middle of the host's budget per person + fee –, rounded to
 //     whole tens of the viewer's currency, marked as an estimate ("€560 pp est.");
 //   · the cap (variable only): `priceCap` + fee – "You never pay more than €X"; without one in the data, no cap.
-import { guestFee } from "./fees";
+import { guestFee, stayMonths } from "./fees";
 import { convertApprox } from "./rates";
 import { priceForStay, quoteStayOf, roomPrices, type PricedRound, type RoomFactors } from "./houses/pricing";
 import type { Room } from "./houses/rules";
@@ -27,7 +27,7 @@ export interface GuestPrice {
 }
 
 /** Share + the guest's service fee, in the House's currency (unrounded share in, whole units out). */
-const withFee = (share: number, currency: string) => Math.round(share + guestFee(share, currency));
+const withFee = (share: number, currency: string, months = 1) => Math.round(share + guestFee(share, currency, months));
 
 /** An estimate rounded to whole tens (in large currencies – IDR, KRW – to three significant digits). */
 function roundEstimate(amount: number): number {
@@ -48,7 +48,7 @@ export function guestPrice(stay: PricedStay, to?: Currency | string | null): Gue
   if (stay.rooms?.length && stay.startDate && stay.endDate && stay.id && stay.hostId) {
     const round = stay as PricedRound;
     const quote = priceForStay(round, quoteStayOf(round));
-    return { amount: roundEstimate(convert(withFee(quote.amount, stay.currency))), estimated: true, cap: roundEstimate(convert(withFee(quote.cap, stay.currency))), currency: code };
+    return { amount: roundEstimate(convert(withFee(quote.amount, stay.currency, stayMonths(stay)))), estimated: true, cap: roundEstimate(convert(withFee(quote.cap, stay.currency, stayMonths(stay)))), currency: code };
   }
   // Rooms by tier, place booked (CLAUDE.md "Move-in-Konfigurator"): "from" the cheapest free room, without extras – when the rooms differ.
   if (stay.accommodationStatus === "locked" && stay.roomPlan?.length && stay.id && stay.hostId && stay.startDate && stay.endDate) {
@@ -56,14 +56,14 @@ export function guestPrice(stay: PricedStay, to?: Currency | string | null): Gue
     const free = prices.filter((p) => p.free > 0);
     const pool = free.length ? free : prices;
     const min = Math.min(...pool.map((p) => p.share));
-    if (pool.length && min < Math.max(...prices.map((p) => p.share))) return { amount: Math.round(convert(withFee(min, stay.currency))), estimated: false, cap: null, currency: code, from: true };
+    if (pool.length && min < Math.max(...prices.map((p) => p.share))) return { amount: Math.round(convert(withFee(min, stay.currency, stayMonths(stay)))), estimated: false, cap: null, currency: code, from: true };
   }
   if (stay.accommodationStatus === "locked" && stay.pricePerPerson)
-    return { amount: Math.round(convert(withFee(stay.pricePerPerson, stay.currency))), estimated: false, cap: null, currency: code };
+    return { amount: Math.round(convert(withFee(stay.pricePerPerson, stay.currency, stayMonths(stay)))), estimated: false, cap: null, currency: code };
   if (stay.budgetPerPerson) {
     const planned = (stay.budgetPerPerson.min + stay.budgetPerPerson.max) / 2;
-    const cap = stay.priceCap ? Math.round(convert(withFee(stay.priceCap, stay.currency))) : null;
-    return { amount: roundEstimate(convert(withFee(planned, stay.currency))), estimated: true, cap, currency: code };
+    const cap = stay.priceCap ? Math.round(convert(withFee(stay.priceCap, stay.currency, stayMonths(stay)))) : null;
+    return { amount: roundEstimate(convert(withFee(planned, stay.currency, stayMonths(stay)))), estimated: true, cap, currency: code };
   }
   return null;
 }
@@ -76,7 +76,7 @@ export function stayPeriodPrice(stay: Stay, period: { from: string; to: string }
   const code = to ?? stay.currency;
   const convert = (amount: number) => (code === stay.currency ? amount : convertApprox(amount, stay.currency, code as Currency));
   const quote = priceForStay(stay, period);
-  return { amount: roundEstimate(convert(withFee(quote.amount, stay.currency))), cap: roundEstimate(convert(withFee(quote.cap, stay.currency))), currency: code };
+  return { amount: roundEstimate(convert(withFee(quote.amount, stay.currency, stayMonths(stay)))), cap: roundEstimate(convert(withFee(quote.cap, stay.currency, stayMonths(stay)))), currency: code };
 }
 
 /**
@@ -87,8 +87,8 @@ export function guestRoomPrices(stay: Stay, rooms: readonly Room[], factors: Roo
   const code = to ?? stay.currency;
   const convert = (amount: number) => (code === stay.currency ? amount : convertApprox(amount, stay.currency, code as Currency));
   return roomPrices(stay, rooms, factors).map((p) => {
-    const amount = convert(withFee(p.share, stay.currency));
-    const cap = p.cap === null ? null : convert(withFee(p.cap, stay.currency));
+    const amount = convert(withFee(p.share, stay.currency, stayMonths(stay)));
+    const cap = p.cap === null ? null : convert(withFee(p.cap, stay.currency, stayMonths(stay)));
     return { ...p, amount: p.estimate ? roundEstimate(amount) : Math.round(amount), cap: cap === null ? null : p.estimate ? roundEstimate(cap) : Math.round(cap), currency: code };
   });
 }

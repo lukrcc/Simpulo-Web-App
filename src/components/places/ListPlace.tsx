@@ -17,12 +17,13 @@ import { Input } from "@/components/ui/Input";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { useToast } from "@/components/ui/Toast";
 import { useFormat } from "@/i18n/format";
-import { MIN_PLACE_PHOTOS, MIN_STAY_WEEKS, PLACE_FEES, placeById, placeFromListing } from "@/lib/ownPlaces";
+import { MIN_PLACE_PHOTOS, MIN_STAY_WEEKS, placeById, placeFromListing } from "@/lib/ownPlaces";
 import { useStore } from "@/lib/store";
 import type { Currency, PlaceExtra, PlaceListing, PlaceType } from "@/lib/types";
 import { CREW_CHECKS, crewChecksOf } from "@/lib/crewReady";
 import { cn } from "@/lib/utils";
 import { useSetViewMode } from "@/lib/viewMode";
+import { feeForMonth } from "@/lib/fees";
 
 const STEPS = ["type", "location", "photos", "rooms", "work", "availability", "price", "live", "license", "review"] as const;
 type Step = (typeof STEPS)[number];
@@ -184,7 +185,7 @@ export function ListPlace() {
   };
 
   // What crews pay: the owner's price plus the guests' service fee (the owner pays nothing – CLAUDE.md "List your place").
-  const crewsPay = Math.round(amount * (1 + PLACE_FEES.serviceFeePercent / 100));
+  const crewsPay = Math.round(amount + feeForMonth(1, amount));
   const monthly = d.priceMode === "month" ? amount : amount * d.roomKinds.length;
 
   return (

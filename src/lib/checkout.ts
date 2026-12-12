@@ -3,7 +3,7 @@
 // the admin's test button all compute with these.
 import { CHECKOUT_POLICY } from "@/config/checkout";
 import { HOST_FEES } from "@/config/policies";
-import { paymentSplit } from "./fees";
+import { paymentSplit, stayMonths } from "./fees";
 import { houseTypeOf, offerOf } from "./houseModel";
 import { priceForStay, quoteStayOf } from "./houses/pricing";
 import type { CheckoutRecord, Payment, Stay } from "./types";
@@ -70,8 +70,8 @@ export interface RoomShare {
 export function checkoutQuote(stay: Stay, payment: Pick<Payment, "share" | "hostFee" | "fee" | "total"> | null | undefined, today: string, room?: RoomShare): CheckoutQuote {
   const base = shareOf(stay, room);
   const hosted = houseTypeOf(stay) === "hosted";
-  const split = payment ? { share: payment.share, hostFee: payment.hostFee ?? 0, fee: payment.fee, total: payment.total } : paymentSplit(base.share, hosted ? (stay.hostFeePerPerson ?? 0) : 0, stay.currency);
-  const max = base.cap ? base.cap + split.hostFee + paymentSplit(base.cap, 0, stay.currency).fee : null;
+  const split = payment ? { share: payment.share, hostFee: payment.hostFee ?? 0, fee: payment.fee, total: payment.total } : paymentSplit(base.share, hosted ? (stay.hostFeePerPerson ?? 0) : 0, stay.currency, stayMonths(stay));
+  const max = base.cap ? base.cap + split.hostFee + paymentSplit(base.cap, 0, stay.currency, stayMonths(stay)).fee : null;
   const restOn = startCheckDate(stay);
   const deposit = today >= restOn ? split.total : Math.round((split.total * CHECKOUT_POLICY.depositPercent) / 100);
   const people = Math.max(1, stay.spotsTotal);
@@ -102,7 +102,7 @@ export function finalTotal(stay: Stay, record: CheckoutRecord, crewIn: number): 
   if (!record.estimated) return record.total;
   const planned = record.total - record.fee - record.hostFee;
   const share = Math.round((planned * Math.max(1, stay.spotsTotal)) / Math.max(2, crewIn));
-  const total = share + record.hostFee + paymentSplit(share, 0, stay.currency).fee;
+  const total = share + record.hostFee + paymentSplit(share, 0, stay.currency, stayMonths(stay)).fee;
   return Math.min(record.max ?? total, Math.max(total, record.deposit));
 }
 

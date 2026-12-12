@@ -4,6 +4,7 @@
 // links' visitors). Deterministic; only dev and demo (through mock-analysis.ts).
 import { POOLS, type HostKind, type HostPool } from "@/config/admin/hostTypes";
 import type { HouseOutcome } from "./data/adapter";
+import { PLATFORM_COMMISSION_RATE } from "./fees";
 
 const DAY = 86_400_000;
 const HOSTED_TARGET = 150;
@@ -68,7 +69,7 @@ export function withHostTypes(out: HouseOutcome[], today: number): HouseOutcome[
       ...o,
       hostId,
       houseType: isHosted ? ("hosted" as const) : ("crew" as const),
-      ...(isHosted && { hostFeePerPerson: Math.round(o.hostFeeShare / Math.max(1, guests) / 0.1) }),
+      ...(isHosted && { hostFeePerPerson: Math.round(o.hostFeeShare / Math.max(1, guests) / PLATFORM_COMMISSION_RATE) }),
       viaExplore,
       viaHostLink,
       daysToFirstRequest: isHosted ? Math.round((0.5 + rand() * 2) * 10) / 10 : fillsSlow && rand() < 0.15 ? null : Math.round((1 + rand() * 4.5) * 10) / 10,

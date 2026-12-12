@@ -131,7 +131,7 @@ export function PeopleContent() {
       ) : shown.length === 0 ? (
         <p className="mt-10 text-muted">{t("noMatch")}</p>
       ) : (
-        <GridPager key={needle} items={shown} maxPages={MAX_PAGES} seeAll={{ href: "/people", count: people.length }} render={(p) => <PersonCard key={p.user.id} person={p} today={today} onRemove={() => remove(p.user)} />} />
+        <GridPager key={needle} items={shown} maxPages={MAX_PAGES} seeAll={{ href: "/profile#spotlight", count: people.length }} render={(p) => <PersonCard key={p.user.id} person={p} today={today} onRemove={() => remove(p.user)} />} />
       )}
     </section>
   );
@@ -225,7 +225,7 @@ export function GridPager<T>({ items: people, maxPages, seeAll, render }: { item
                 render(tile.p)
               ) : (
                 <li key="all" className="flex items-center">
-                  <Link href={seeAll?.href ?? "/people"} className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-body font-semibold text-ink transition-colors duration-150 hover:bg-ink/5">
+                  <Link href={seeAll?.href ?? "/profile#spotlight"} className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-body font-semibold text-ink transition-colors duration-150 hover:bg-ink/5">
                     {t("seeAll", { count: seeAll?.count ?? people.length })} →
                   </Link>
                 </li>

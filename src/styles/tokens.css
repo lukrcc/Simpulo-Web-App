@@ -33,6 +33,9 @@
   --spot-title-from: #1d1d1f;
   --spot-title-to: #6e6e73;
   --signal: #f0633a;
+  /* THE accent (CLAUDE.md "Akzentfarbe Orange als System"): the orange of the logo's "o" – "where you are" and "new". Light and dark the same
+     orange (the logo's); every orange in the top bar, the tab bar and the badges reads it. */
+  --accent: var(--signal);
   --graphite: #48423e;
   --graphite-line: rgba(251, 247, 242, 0.08);
   /* The header's one bar: transparent graphite glass .40 over blur 28px + saturate 180 %, a 1px line white 10 % at its foot. Its words cream
@@ -91,6 +94,8 @@
   --scrim: rgba(34, 30, 27, 0.18);
   /* The sign-in panel's backdrop: black 30 %, no blur (both modes). */
   --scrim-plain: rgb(0 0 0 / 0.3);
+  /* Behind the Houses' filter panel (CLAUDE.md "Filter Houses"): black 40 %, no blur (both modes). */
+  --scrim-filter: rgb(0 0 0 / 0.4);
   --card-soft-blur: blur(16px);
   --glass-sheen: none;
   --scrim-soft: rgba(34, 30, 27, 0.12);
@@ -99,22 +104,11 @@
 }
 
 /* ── Floor (the page, always light) ── */
-/* ONE page ground in light mode (CLAUDE.md "Ein einheitlicher Seitenhintergrund", "Farb-Token neutral"): --surface-page, picked in
-   config/theme.ts (pageTone a · b · c · d – d #F5F5F7, neutral, the default; the Dev menu compares them),
-   data-page-tone on <html>). Every product page, the stages beside the photos, Messages, the header's glass and its panels take it; raised
+/* ONE page ground in light mode (CLAUDE.md "Ein einheitlicher Seitenhintergrund", "Farb-Token neutral"): --surface-page, fixed. Every product page, the stages beside the photos, Messages, the header's glass and its panels take it; raised
    surfaces (menus, popovers, dropdowns) are pure white with a soft shadow. Dark mode sets its own --bg and never reads this. */
 :root {
   /* CLAUDE.md "Light Mode – mehr Kontrast": the page a step darker (#EFEFF2), so the white cards stand out. */
   --surface-page: #efeff2;
-}
-:root[data-page-tone="b"] {
-  --surface-page: #f7f6f3;
-}
-:root[data-page-tone="a"] {
-  --surface-page: #faf9f7;
-}
-:root[data-page-tone="c"] {
-  --surface-page: #f3f1ed;
 }
 /* Your houses' next-step cards (CLAUDE.md "Simpulo-Karten ruhig"): a warm off-white (dark #2A2622), a fine 1px edge (black 6 % / white 8 %),
    no gradient, no shadow; the symbol's circle the accent at about 10 % (hover 16 %). */
@@ -317,23 +311,10 @@
   --glass-bar-text-shadow: none;
   --bar-text: #1d1d1f;
   --bar-muted: rgb(29 29 31 / 0.7);
-  /* The bottom bars always dark (CLAUDE.md "Tab-Bar und untere Capsules immer dunkel", a test – config/theme.ts bottomBarStyle, Dev-Menü):
-     tab bar, page action capsule, the House's booking bar. Dark glass ~85 %, a 1px edge white 10 %, inactive white 60 %, active white with
-     a soft light pill. --bottom-bar-style only documents the choice; the switch is html[data-bottom-bar]. */
-  --bottom-bar-style: auto;
   /* "auto" (the default, CLAUDE.md "Bottom-Bar-Stil Standard auto"): light glass in light mode, dark glass in dark mode. */
   --bottom-bar-auto-bg: rgb(255 255 255 / 0.8);
   --bottom-bar-auto-edge: rgb(0 0 0 / 0.06);
   --bottom-bar-auto-hover: rgb(0 0 0 / 0.05);
-  --bottom-bar-bg: rgb(30 27 25 / 0.85);
-  --bottom-bar-edge: rgb(255 255 255 / 0.1);
-  --bottom-bar-text: #ffffff;
-  --bottom-bar-muted: rgb(255 255 255 / 0.6);
-  --bottom-bar-pill: rgb(255 255 255 / 0.12);
-  --bottom-bar-hover: rgb(255 255 255 / 0.08);
-  --bottom-bar-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
-  --bottom-bar-badge-bg: #e5e5ea;
-  --bottom-bar-badge-fg: #1c1c1e;
   /* The header's panels (Search, Themes, Filters): almost opaque in the page's colour; the page behind them a little darker and soft. */
   --panel-solid: color-mix(in srgb, var(--surface-page) 96%, transparent);
   --panel-solid-shadow: 0 16px 40px rgb(0 0 0 / 0.08);
@@ -358,7 +339,6 @@
 .ember,
 .band-dark,
 .ground-dark,
-html:not([data-bottom-bar="auto"]) [data-house-action-bar],
 .bubble-own,
 [data-site-header]:not([data-floating-header]),
 .themes-menu,
@@ -465,8 +445,6 @@ html:not([data-bottom-bar="auto"]) [data-house-action-bar],
   --bottom-bar-auto-edge: rgb(255 255 255 / 0.08);
   --bottom-bar-auto-hover: rgb(255 255 255 / 0.08);
   /* Dark mode: the bottom bar a step lighter than the page (#161617). */
-  --bottom-bar-bg: rgb(44 44 46 / 0.85);
-  --bottom-bar-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
   --panel-solid: rgb(28 28 30 / 0.96);
   --panel-solid-shadow: 0 16px 40px rgb(0 0 0 / 0.4);
   --panel-scrim: rgb(0 0 0 / 0.25);
@@ -1377,4 +1355,84 @@ html:not([data-bottom-bar="auto"]) [data-house-action-bar],
   --avatar-tone-6: #446d7e;
   --avatar-tone-7: #73633f;
   --avatar-tone-8: #63686f;
+}
+
+/* The Dev menu (dev only, components/auth/DevSwitcher.tsx): graphite whatever the app's mode – a ground a step lighter for its capsules, the
+   chosen one white with dark words; white and light grey words. */
+:root {
+  --dev-bg: #2a2725;
+  --dev-cap: #3a3633;
+  --dev-cap-hover: #46423e;
+  --dev-text: #ffffff;
+  --dev-muted: rgb(255 255 255 / 0.62);
+  --dev-pick-bg: #ffffff;
+  --dev-pick-text: #1d1d1f;
+}
+/* Inside the panel the shared bits (the switch, the outbox and reminder lists) read the dark ground's words. */
+.dev-panel {
+  --text: var(--dev-text);
+  --text-muted: var(--dev-muted);
+  --line: rgb(255 255 255 / 0.1);
+  --switch-off: rgb(255 255 255 / 0.18);
+  --bg: var(--dev-cap);
+}
+
+/* The floating elements (CLAUDE.md "Schwebende Elemente vereinheitlicht"): the header's two capsules, its round buttons (filter, ♡) and the
+   tab bar – one opaque surface (light white, dark graphite), one soft shadow, equally calm in both modes; no edge, no inner highlight. */
+:root {
+  --float-surface: #ffffff;
+  --float-surface-hover: #f2f2f4;
+  --float-shadow: 0 4px 16px rgb(0 0 0 / 0.08);
+}
+:root[data-theme="dark"] {
+  --float-surface: #2c2c2e;
+  --float-surface-hover: #3a3a3c;
+  --float-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
+}
+
+/* One calm colour per theme (CLAUDE.md "Such- und Filter-Panel" › Farbe bei Theme; ids in config/theme-colors.ts). Light: deep enough for
+   white words on the fill (≥ 4.5 : 1) and for the colour's own words on its light tint; dark: lighter, for its words on the dark tint. */
+:root {
+  --theme-focus: #3e5c9a;
+  --theme-active: #a84c25;
+  --theme-social: #a8386a;
+  --theme-build: #6a4fb0;
+  --theme-calm: #2f7566;
+  --theme-fitness: #a6382e;
+  --theme-surf-water: #1f6a90;
+  --theme-remote-work: #4f5b6b;
+  --theme-founder: #7a5a12;
+  --theme-creator: #953a93;
+  --theme-wellness: #3c743c;
+  --theme-adventure: #62611c;
+  --theme-culture: #86492a;
+  --theme-party: #a92f57;
+  --theme-holiday: #1d7272;
+  --theme-students: #45569e;
+}
+:root[data-theme="dark"] {
+  --theme-focus: #6f8fd0;
+  --theme-active: #e0825a;
+  --theme-social: #e07aa6;
+  --theme-build: #a08ce6;
+  --theme-calm: #5fb3a0;
+  --theme-fitness: #e07368;
+  --theme-surf-water: #5aa9d4;
+  --theme-remote-work: #98a4b6;
+  --theme-founder: #d0a94a;
+  --theme-creator: #d17ccf;
+  --theme-wellness: #79b979;
+  --theme-adventure: #b5b456;
+  --theme-culture: #d08f68;
+  --theme-party: #e47096;
+  --theme-holiday: #56b6b6;
+  --theme-students: #8a9be0;
+}
+
+/* The shared top-bar capsule's middle line (CLAUDE.md "Obere Leiste Feinschliff"): very quiet – light black 10 %, dark white 15 %. */
+:root {
+  --split-line: rgb(0 0 0 / 0.12);
+}
+:root[data-theme="dark"] {
+  --split-line: rgb(255 255 255 / 0.15);
 }

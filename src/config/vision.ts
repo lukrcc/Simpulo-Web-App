@@ -744,6 +744,8 @@ export const VISION_VIEWS = [
   { key: "herz", label: "Herzstück" },
   { key: "intent", label: "Intent-Engine" },
   { key: "launchplan", label: "Launch-Strategie" },
+  { key: "city", label: "Simpulo City" },
+  { key: "markets", label: "Märkte & Gewinnbeitrag" },
 ] as const;
 /** Old view names → the capsules they became */
 export const VISION_VIEW_ALIASES: Readonly<Record<string, VisionView>> = { map: "layers", timeline: "roadmap" };

@@ -6,7 +6,7 @@ import { APP_MODE } from "@/lib/appMode";
 import { adminNumberMismatches } from "@/lib/admin/consistency";
 import { unitClashes } from "@/config/admin-tiles";
 import { topicClashes } from "@/config/admin-topics";
-import { Compass, Megaphone, Menu, X, FlaskConical, Gauge, Home, Inbox, Landmark, Network, SlidersHorizontal, Tags, TrendingUp, Users, Wallet, type LucideIcon, CalendarRange, Rocket, MessagesSquare, Flag, Building2, Target, Mail } from "lucide-react";
+import { Compass, Megaphone, Menu, X, FlaskConical, Gauge, Home, Inbox, Landmark, Network, SlidersHorizontal, Tags, TrendingUp, Users, Wallet, type LucideIcon, CalendarRange, Rocket, MessagesSquare, Flag, Building2, Target, Mail, Percent } from "lucide-react";
 import { launchCockpitFirst, usePlatformPhase } from "@/config/platform";
 import Link from "next/link";
 import { notFound, usePathname } from "next/navigation";
@@ -35,7 +35,7 @@ import { ADMIN_ICONS } from "./adminIcons";
 import { TopicHeader } from "./AdminTopics";
 import { cn } from "@/lib/utils";
 
-type AreaKey = "launch" | "prelaunch" | "owners" | "intents" | "emails" | "cockpit" | "inbox" | "inquiries" | "zeitplan" | "money" | "growth" | "topics" | "houses" | "hosts" | "marketing" | "data" | "labs" | "vision" | "funding" | "platform";
+type AreaKey = "launch" | "prelaunch" | "owners" | "intents" | "emails" | "cockpit" | "inbox" | "inquiries" | "zeitplan" | "money" | "growth" | "topics" | "houses" | "hosts" | "marketing" | "data" | "labs" | "vision" | "funding" | "fees" | "platform";
 interface Area {
   key: AreaKey;
   href: string;
@@ -71,6 +71,7 @@ const GROUPS: readonly { key: "today" | "numbers" | "platform" | "plan"; areas: 
     key: "numbers",
     areas: [
       { key: "money", href: "/admin/money", icon: Wallet },
+      { key: "fees", href: "/admin/fees", icon: Percent },
       { key: "growth", href: "/admin/growth", icon: TrendingUp, also: ["/admin/traffic"] },
       { key: "intents", href: "/admin/intents", icon: Target },
       { key: "topics", href: "/admin/topics", icon: Tags },

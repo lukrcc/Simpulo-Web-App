@@ -19,7 +19,6 @@ import { usePageSlot } from "@/lib/headerSlot";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FEE_MODEL } from "@/config/policies";
 import type { Place, Stay } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/ActionButton";
@@ -45,6 +44,7 @@ import { launch, usePlatformPhase } from "@/config/platform";
 import { availableMonthsOf, bathroomsOf, hasPool, housesAt, openHereHref, placeLocation, providerOf, roomsOf } from "@/lib/simpuloPlaces";
 import { usePlacePrice } from "./PlaceCard";
 import { useMonthName } from "@/components/explore/SearchFields";
+import { feeForMonth } from "@/lib/fees";
 
 export function PlacePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -346,7 +346,7 @@ function CapsuleContent({ place, mine, wrap = false }: { place: Place; mine: boo
       </div>
     );
   }
-  const prices = roomsOf(place).map((r) => r.pricePerMonth * (1 + FEE_MODEL.serviceFeePercent / 100));
+  const prices = roomsOf(place).map((r) => r.pricePerMonth + feeForMonth(1, r.pricePerMonth));
   const low = prices.length ? Math.min(...prices) : 0;
   const high = prices.length ? Math.max(...prices) : 0;
   const going = (place.wantToGo ?? []).map((id) => findUser(store, id)).filter((u): u is NonNullable<typeof u> => Boolean(u));

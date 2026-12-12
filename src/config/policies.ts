@@ -1,5 +1,6 @@
 // Cancellation rules – the one place they're decided. The full text is content/legal/cancellation.en.md (a draft until the legal review,
 // its header says so); in short in the pay sheet and on the House page; the store follows the same rules.
+import { DEMAND_FEES, FIRST_MONTH_FEE_PERCENT, SERVICE_FEE_LIMITS, SUPPLY_FEES } from "@/lib/fees";
 /**
  * The clocks of joining (lib/joinFlow.ts uses these): a member whose share is due has this many hours to pay; after everyone paid, the
  * host confirms the booking within this many hours, otherwise everything is refunded.
@@ -37,20 +38,21 @@ export const CANCELLATION_POLICY = {
  * advertised.
  */
 export const FEE_MODEL = {
-  serviceFeePercent: 10,
+  /** All percents come from lib/fees.ts (the one source) – FEE_MODEL only gathers them for the older readers. */
+  serviceFeePercent: FIRST_MONTH_FEE_PERCENT,
   /**
    * The service fee per guest and booking is at least this much (EUR, converted into the House's currency) – it applies when the percent
    * is lower (a short or cheap House). lib/fees.ts guestFee.
    */
-  minServiceFeeEur: 5,
+  minServiceFeeEur: SERVICE_FEE_LIMITS.minEur,
   /** A cap per guest and booking (EUR) – prepared, off: while `enabled` is false the percent has no ceiling. */
-  serviceFeeCap: { enabled: false, eur: 150 },
+  serviceFeeCap: SERVICE_FEE_LIMITS.cap,
   /** On the rent (the crew's shares the host passes on): nothing – the host receives the guests' full shares */
-  hostCommissionPercent: 0,
+  hostCommissionPercent: 0 as number,
   /** On a host fee (coaching, a program, guiding – the host's real income): Simpulo keeps this much */
-  hostFeeCommissionPercent: 10,
+  hostFeeCommissionPercent: DEMAND_FEES.hosted_host.onEarningsPercent,
   /** Simpulo Places (CLAUDE.md "List your place"): owners pay nothing – the guests' service fee (serviceFeePercent) is the only fee, for every House type */
-  ownerFeePercent: 0,
+  ownerFeePercent: SUPPLY_FEES.private_owner.current,
   /** "On Airbnb you'd get ~…": the share an owner roughly keeps there (an estimate for the comparison on /list-your-place, not a quote) */
   airbnbOwnerShare: 0.845,
 } as const;
@@ -284,7 +286,7 @@ export const UPCOMING_POLICY = {
 
 /** Crew-ready (CLAUDE.md "Crew-ready-Standard"): what a place needs so a crew lives well there. */
 /** Open a House (CLAUDE.md "Open-a-House-Flow neu"): does the host pay 10 % on their own room? Yes (DECISIONS.md) – the one place in the code. */
-export const HOST_PAYS_FEE_ON_OWN_ROOM = true;
+export const HOST_PAYS_FEE_ON_OWN_ROOM = DEMAND_FEES.crew_host.tiers.length > 0;
 /** The room tiers' weights for splitting the rent, and what an own bath adds. */
 export const ROOM_SPLIT = { small: 0.8, standard: 1, large: 1.2, ownBath: 0.15 } as const;
 

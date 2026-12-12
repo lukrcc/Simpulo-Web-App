@@ -1,10 +1,9 @@
 import { CrewBridge } from "@/components/intents/CrewBridge";
 import { STANDALONE_SCRIPT } from "@/lib/install";
-import { bottomBarStyle, pageTone } from "@/config/theme";
 import { THEME_COLOR, THEME_SCRIPT } from "@/lib/themeScript";
 import { ThemeSync } from "@/components/layout/ThemeSync";
 import type { Metadata, Viewport } from "next";
-import { Inter, Inter_Tight } from "next/font/google";
+import { Caveat, Inter, Inter_Tight } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { AuthProvider } from "@/components/auth/AuthProvider";
@@ -33,6 +32,8 @@ import { siteIsGated } from "@/lib/seo";
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter", axes: ["opsz"] });
 /** Only the large headings: display, h1, h2 (globals.css). */
 const interTight = Inter_Tight({ subsets: ["latin"], display: "swap", weight: ["600", "700"], variable: "--font-display" });
+// The search capsule's "search" in script (CLAUDE.md "Logo-Varianten"), self-hosted like the others.
+const caveat = Caveat({ subsets: ["latin"], display: "swap", weight: ["400"], variable: "--font-script" });
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
@@ -77,7 +78,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const locale = await getLocale();
   return (
-    <html lang={locale} data-app-mode={APP_MODE} data-page-tone={pageTone} data-bottom-bar={bottomBarStyle} suppressHydrationWarning className={`${inter.variable} ${interTight.variable} h-full antialiased`}>
+    <html lang={locale} data-app-mode={APP_MODE} suppressHydrationWarning className={`${inter.variable} ${interTight.variable} ${caveat.variable} h-full antialiased`}>
       {/* Before anything paints: light or dark (data-theme on <html>) from the cookie, else the system – no flash (lib/themeScript.ts). A plain
           inline script in <head>, parser-blocking: next/script's beforeInteractive is deferred in the App Router (it runs after the body is
           parsed – measured: a flash). The root layout is only ever hydrated, never rendered on the client, so React leaves the script alone.
