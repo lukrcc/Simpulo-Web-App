@@ -1,6 +1,7 @@
 // The live counter of /go and the search capsule (CLAUDE.md "Such-Kapsel als Einstieg"): how many people want what you're answering. Mock:
 // the saved intents (lib/intents/store) plus ~200 anonymous people (MOCK_CROWD, deterministic, only for counting – never shown as people).
 // Each answer narrows: the count never grows while you answer. Pure – later a counter from the backend.
+import { readDevSetting } from "@/lib/devSettings";
 import { USES_MOCK_DATA } from "@/lib/appMode";
 import type { Vibe } from "@/lib/mock";
 import type { Intent, IntentWhere } from "./types";
@@ -66,7 +67,9 @@ export function fitsAnswers(i: Intent, a: GoAnswers): boolean {
 /** How many people (one each) fit – the saved intents and the crowd; `except` (oneself) left out. */
 export function countMatching(a: GoAnswers, intents: readonly Intent[], except?: string | null): { count: number; userIds: string[] } {
   const users = new Set<string>();
-  for (const i of [...intents, ...MOCK_CROWD]) {
+  // "Daten: Launch" (CLAUDE.md "Daten: Test / Launch"): no anonymous crowd – only real plans count.
+  const crowd = USES_MOCK_DATA && readDevSetting("dataMode") === "launch" ? [] : MOCK_CROWD;
+  for (const i of [...intents, ...crowd]) {
     const who = i.userId || i.id;
     if (except && who === except) continue;
     if (fitsAnswers(i, a)) users.add(who);

@@ -897,7 +897,6 @@ function Dashboard({ now, running, next, upNext, hosting, going, pastHosting, pa
   const router = useRouter();
   const params = useSearchParams();
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
-  const forceEmpty = useDevSetting("manageEmpty");
   const plans = usePlans();
   const raw = params.get("open");
   const open = TILE_KEYS.includes(raw as TileKey) ? (raw as TileKey) : null;
@@ -950,7 +949,7 @@ function Dashboard({ now, running, next, upNext, hosting, going, pastHosting, pa
 
   const strip = running[0] ?? next;
   const noHouses = !strip && hosting.length === 0 && going.length === 0;
-  if (forceEmpty || (noHouses && plans.length === 0 && upNext.length === 0)) return <ManageEmpty />;
+  if (noHouses && plans.length === 0 && upNext.length === 0) return <ManageEmpty />;
 
   const hasMoney = money.toPay.total > 0 || (money.earned?.total ?? 0) > 0 || money.next !== null;
   const titleOf = (key: TileKey) => t(`${key}.title`);

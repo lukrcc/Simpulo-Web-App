@@ -45,7 +45,9 @@ export interface Shelf {
 /** Houses in their order without any whose cover is already there, cut to a shelf's length. */
 function shelfOf(stays: readonly Stay[]): Stay[] {
   const covers = new Set<string>();
+  // Real Houses first, then the Suggested ones (CLAUDE.md "Suggested Houses"); a stable sort keeps each group's order.
   return stays
+    .toSorted((a, b) => Number(Boolean(a.isExample)) - Number(Boolean(b.isExample)))
     .filter((stay) => {
       const cover = housePhotos(stay)[0] ?? stay.id;
       if (covers.has(cover)) return false;

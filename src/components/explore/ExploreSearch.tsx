@@ -587,7 +587,8 @@ function IntentSummary({ state, onApply, phone = false }: { state: SearchState; 
     <span className={cn("flex min-w-0 items-center gap-1", phone ? "flex-1" : "w-full")}>
       <button type="button" onClick={() => router.push(goHref(e))} aria-label={tc("edit", { summary })} className={phone ? cn(SEGMENT, "gap-3 flex-1 px-2") : cn(FLOAT_SEGMENT, "flex-1 gap-3")}>
         <span className="truncate font-semibold text-ink">{summary}</span>
-        <MatchFaces count={match.count} userIds={match.userIds} className={cn("shrink-0 text-small font-semibold text-muted", phone && "max-[379px]:hidden")} />
+        {/* Nobody (e.g. "Daten: Launch" – no invented people): no faces, no 0. */}
+        {match.count > 0 && <MatchFaces count={match.count} userIds={match.userIds} className={cn("shrink-0 text-small font-semibold text-muted", phone && "max-[379px]:hidden")} />}
       </button>
       <button
         type="button"

@@ -80,7 +80,9 @@ export function SpotlightGreeting({ name, vibes, countOf, onPick, launch }: Gree
         <>
           {/* Under the headline: faces + how many plan their next trip (a link to /go – the capsule is the main way in). Right: the theme link on its clock. */}
           {/* The one place with the faces: "{n} people are planning their next trip · Find yours →" – a link to /go. */}
-          <Link href="/go" data-hero-people className="group pointer-events-auto mt-3 w-fit">
+{/* Nobody counted (CLAUDE.md "Daten: Test / Launch" – no invented people): the line is gone, never "0 people". */}
+          {crowd.count > 0 ? (
+                    <Link href="/go" data-hero-people className="group pointer-events-auto mt-3 w-fit">
             <MatchFaces
               count={crowd.count}
               userIds={crowd.userIds}
@@ -90,6 +92,9 @@ export function SpotlightGreeting({ name, vibes, countOf, onPick, launch }: Gree
               className="text-body text-muted transition-colors duration-150 group-hover:text-ink [&>span:last-child]:underline-offset-4 group-hover:[&>span:last-child]:underline"
             />
           </Link>
+          ) : (
+            <span />
+          )}
           {shown && (
             <Link
               href={`/houses${withFilters(new URLSearchParams(), { ...EMPTY_FILTERS, vibes: [shown] })}`}

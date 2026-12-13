@@ -1,5 +1,6 @@
 "use client";
 
+import { SuggestedTabContent } from "@/components/ui/SuggestedTab";
 import { useRoomHint } from "@/lib/houses/useRooms";
 import { hostLivesHere } from "@/lib/ownPlaces";
 import { DEPTH_CAPSULE, depthOf } from "@/config/depth";
@@ -142,6 +143,7 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
   // An example House (pre-launch, beta): "Example" top left, no faces, no urgency; a founding House (beta): "Founding House".
   const example = Boolean(stay.isExample);
   const tPlatform = useTranslations("platform");
+  const tSuggested = useTranslations("suggested");
   // The social depth (config/depth.ts): "Easy House" / "Deep House" in the same slot, last in line – only while the choice is on, never in the
   // Spotlight; Balanced (the default) stays quiet.
   const depthOn = useDepthChoice();
@@ -155,7 +157,8 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
   // hint; the footer stays the usual "3 of 4 in" (CLAUDE.md "Explore – breite Karte nur für echten letzten Platz").
   const lastSpot = urgent && !example && openSpots(stay) === 1;
   const lastSpotLabel = lastSpot ? tHighlight("lastSpot") : undefined;
-  const capsule = example ? tPlatform("example.capsule") : stay.isFounding ? tPlatform("founding.capsule") : ((urgent ? (highlight ?? lastSpotLabel) : undefined) ?? homeCapsule ?? depthCapsule);
+  // One mark per card: a Suggested House says so in its notch – no "Example" capsule on the photo.
+  const capsule = example ? undefined : stay.isFounding ? tPlatform("founding.capsule") : ((urgent ? (highlight ?? lastSpotLabel) : undefined) ?? homeCapsule ?? depthCapsule);
   const capsuleDot = !example && !stay.isFounding && capsule !== depthCapsule && capsule !== homeCapsule;
   const capsuleCalm = capsule === tHighlight("lastSpot");
   const photos = photosProp?.length ? photosProp : host ? housePhotos(stay, host).slice(0, gallery ? undefined : single ? 1 : MAX_PHOTOS) : single ? housePhotos(stay).slice(0, 1) : housePhotos(stay).slice(0, MAX_PHOTOS);
@@ -202,7 +205,7 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
       {/* Depth: a wrapper with the shadow (filter: drop-shadow follows the notch; on the clipped layer itself the clip would cut it off) – only
           the Spotlight's cards have one (globals.css .card-depth). Same box as the card: no size or place changes. */}
       <div className="card-depth h-full w-full">
-      <div ref={clipRef} data-notch-clip data-surface="dark" className={cn("relative h-full w-full overflow-hidden rounded-3xl bg-surface", tabPerson && "rounded-tl-none")}>
+      <div ref={clipRef} data-notch-clip data-surface="dark" className={cn("relative h-full w-full overflow-hidden rounded-3xl bg-surface", (tabPerson || (example && notch !== "none")) && "rounded-tl-none")}>
         {/* Photo track – each slide is the card link, so swiping and tapping both work. The Spotlight has no scroller (its carousel swipes). */}
         <div ref={ref} onScroll={onScroll} {...drag.props} className={cn("flex h-full", single ? "overflow-hidden" : "no-scrollbar snap-x snap-mandatory overflow-x-auto", drag.className)}>
           {photos.length === 0 &&
@@ -347,7 +350,8 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
               {/* Grid: the compact crew, 12px under the note. Shelf: a footer only for a personal link (or an action like "Join them").
                   Spotlight: no footer, no socials. */}
               {/* An example: no faces – quietly how many it's for. */}
-              {context === "grid" && example && <p className="mt-3 text-small text-on-image/75">{tPlatform("example.upTo", { count: stay.spotsTotal })}</p>}
+              {/* A Suggested House: nobody in it yet – "Be the first", or how many want to go once someone does. */}
+              {example && <p className="mt-3 text-small text-on-image/85">{stay.interested ? tSuggested("interested", { count: stay.interested }) : tSuggested("beFirst")}</p>}
               {context === "grid" && host && !example && (
                 <div className="mt-3 flex items-center justify-between gap-3">
                   <CompactCrew stay={stay} crew={crew} urgent={urgent} facesOnly />
@@ -403,7 +407,11 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
       </div>
       </div>
       {/* The heart's 40px hit area top right takes 48px; the tab stops 16px short of it. */}
-      {tabPerson && <CardTab host={tabPerson} label={example ? tPlatform("example.house") : notch === "you" ? tHome("you") : undefined} anonymous={example} linked={tabLinked} className="max-w-[calc(100%-64px)]" />}
+      {example && notch !== "none" ? (
+        <CardTab content={<SuggestedTabContent />} className="max-w-[calc(100%-64px)]" />
+      ) : (
+        tabPerson && <CardTab host={tabPerson} label={notch === "you" ? tHome("you") : undefined} linked={tabLinked} className="max-w-[calc(100%-64px)]" />
+      )}
       {/* The light on the ground under the card, on hover (behind the card, 8px under its edge). */}
     </article>
   );

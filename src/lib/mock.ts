@@ -543,6 +543,10 @@ export interface Stay {
   featured: boolean;        // shown in Spotlight (later: boosted)
   /** Pre-launch and beta (config/platform.ts): a sample House that shows what Simpulo looks like – no host, no crew, not bookable. Absent: false. */
   isExample?: boolean;
+  /** CLAUDE.md "Suggested Houses": a proposal without people ("suggested", lib/data/suggestedHouses.ts) or a real House (unset = real) */
+  kind?: 'real' | 'suggested';
+  /** A Suggested House: how many said "Find my people for this" (mock state; starts at 0) */
+  interested?: number;
   /** The cover photo's colour (hex) – the stage takes a breath of it (lib/stageTint.ts). Computed on upload (TODO backend); the mock reads it
    *  from data/image-meta.json. */
   accentColor?: string;

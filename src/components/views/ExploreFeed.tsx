@@ -165,8 +165,11 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   const base = useMemo(() => listed.filter((s) => inScope(s, scope)), [listed, scope]);
   // The hero (bento / carousel): open Houses with a free spot that haven't started, in the session's weighted order.
   const candidates = useHeroStays(listed, (s) => findUser(store, s.hostId));
-  // One House per host.
-  const featured = useMemo(() => onePerHost(candidates), [candidates]);
+  // One House per host; real Houses first, then the Suggested ones (CLAUDE.md "Suggested Houses").
+  const featured = useMemo(() => {
+    const one = onePerHost(candidates);
+    return [...one.filter((s) => !s.isExample), ...one.filter((s) => s.isExample)];
+  }, [candidates]);
   const spotlightStays = useMemo(() => featured.slice(0, MAX_SPOTLIGHT), [featured]);
 
   const verifiedHosts = useMemo(() => new Set(store.users.filter((u) => u.verified).map((u) => u.id)), [store.users]);

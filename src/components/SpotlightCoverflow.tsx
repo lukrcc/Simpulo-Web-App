@@ -42,7 +42,8 @@ export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero }: {
     () =>
       stays.flatMap((stay) => {
         const host = findUser(store, stay.hostId);
-        return host ? [{ stay, host, crew: getCrew(store, stay) }] : [];
+        // A Suggested House has no host – its card says "Suggested" in the notch (CLAUDE.md "Suggested Houses").
+        return host || stay.isExample ? [{ stay, host, crew: getCrew(store, stay) }] : [];
       }),
     [stays, store],
   );

@@ -289,7 +289,7 @@ function exampleData(): AppData {
   const ids = new Set(stays.map((s) => s.id));
   return {
     users,
-    stays: stays.map((s) => ({ ...s, isExample: true, spotsFilled: 1, spotsInvited: undefined, spotsReserved: undefined, spotsOffered: undefined, paymentDueAt: undefined, allPaidAt: undefined })),
+    stays: stays.map((s) => ({ ...s, isExample: true, kind: "suggested" as const, spotsFilled: 1, spotsInvited: undefined, spotsReserved: undefined, spotsOffered: undefined, paymentDueAt: undefined, allPaidAt: undefined })),
     joinRequests: joinRequests.filter((r) => !ids.has(r.stayId)),
     threads: threads.filter((t) => !t.houseId || !ids.has(t.houseId)),
   };

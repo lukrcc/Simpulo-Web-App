@@ -10,7 +10,7 @@ import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Switch } from "@/components/ui/Switch";
-import { PLATFORM_PHASES, setPlatformPhase, usePlatformPhase } from "@/config/platform";
+import { setPlatformPhase } from "@/config/platform";
 import { useFormat } from "@/i18n/format";
 import { APP_MODE } from "@/lib/appMode";
 import { setDevSetting, useDevSetting } from "@/lib/devSettings";
@@ -62,9 +62,7 @@ function DevSwitcherInner() {
   const [confirmReset, setConfirmReset] = useState(false);
   const simOffline = useDevSetting("simOffline");
   const nowTileSim = useDevSetting("nowTile");
-  const manageEmpty = useDevSetting("manageEmpty");
   const consentBump = useDevSetting("consentBump");
-  const logoVariant = useDevSetting("logoVariant");
   const searchLabel = useDevSetting("searchLabel");
   const barMaterial = useDevSetting("barMaterial");
   // The floating bars' material on <html> (CLAUDE.md "Material der schwebenden Leisten") – CSS reads data-bar-material; solid = none.
@@ -72,7 +70,7 @@ function DevSwitcherInner() {
     if (barMaterial === "glass") document.documentElement.dataset.barMaterial = "glass";
     else delete document.documentElement.dataset.barMaterial;
   }, [barMaterial]);
-  const phase = usePlatformPhase();
+  const dataMode = useDevSetting("dataMode");
   const reminders = currentUserId ? computeReminders(store, currentUserId) : [];
   const outboxCount = useOutbox().length;
 
@@ -105,17 +103,20 @@ function DevSwitcherInner() {
               ) : (
                 <>
                   <DevSection title={t("sectionPhaseData")}>
-                    {/* The platform phase (config/platform.ts) – with it the mock data set. */}
-                    <DevRow label={t("platformPhase")}>
+                    {/* "Daten" (CLAUDE.md "Daten: Test / Launch", replaces the platform phase's switch): Test = the full mock as before (the phase
+                        live); Launch = the release day for a newly registered person – no Houses, no invented people. Reloads. */}
+                    <DevRow label={t("dataMode")}>
                       <DevCapsules
-                        label={t("platformPhase")}
-                        value={phase}
+                        label={t("dataMode")}
+                        value={dataMode}
                         onChange={(next) => {
-                          if (next === phase) return;
-                          setPlatformPhase(next);
+                          if (next === dataMode) return;
+                          setDevSetting("dataMode", next);
+                          // Test is "everything as before": the phase back to live (the switch for it is gone).
+                          setPlatformPhase("live");
                           window.location.reload();
                         }}
-                        options={PLATFORM_PHASES.map((value) => ({ value, content: t(`phases.${value}`) }))}
+                        options={(["test", "launch"] as const).map((value) => ({ value, content: t(`dataMode_${value}`) }))}
                       />
                     </DevRow>
                     {/* Time travel for deadlines (lib/clock.ts): hours added to now – requests to 72 h, payments to 48 h. */}
@@ -155,32 +156,14 @@ function DevSwitcherInner() {
                       </Link>
                     </DevRow>
                   </DevSection>
-                  <DevSection title={t("sectionTesting")}>
-                    <DevRow label={t("linkPreview")}>
-                      <Link href="/dev/link-preview" className={ACTION}>
-                        {t("linkPreviewOpen")}
-                      </Link>
-                    </DevRow>
-                    {/* Manage's "Now" tile: the real one, or force now · next · none. */}
-                    <DevRow label={t("nowTile")}>
-                      <DevCapsules label={t("nowTile")} value={nowTileSim} onChange={(value) => setDevSetting("nowTile", value)} options={(["auto", "now", "next", "none"] as const).map((value) => ({ value, content: t(`nowTile_${value}`) }))} />
-                    </DevRow>
+                  <DevSection title={t("sectionStates")}>
                     {/* Auth state (CLAUDE.md "Gäste"): signed in as the dev user (Lukas, u1) or a guest – the desktop bar, the flows' ends. */}
                     <DevRow label={t("authState")}>
                       <DevCapsules label={t("authState")} value={currentUserId ? "in" : "guest"} onChange={(value) => (value === "in" ? store.login("u1") : store.logout())} options={(["in", "guest"] as const).map((value) => ({ value, content: t(`authState_${value}`) }))} />
                     </DevRow>
-                    <DevRow label={t("manageEmpty")}>
-                      <DevCapsules label={t("manageEmpty")} value={manageEmpty ? "on" : "off"} onChange={(value) => setDevSetting("manageEmpty", value === "on")} options={(["off", "on"] as const).map((value) => ({ value, content: t(`manageEmpty_${value}`) }))} />
-                    </DevRow>
-                    {/* The search capsule's wordmark and label (CLAUDE.md "Logo-Varianten"). */}
-                    <DevRow label={t("logoVariant")}>
-                      <DevCapsules label={t("logoVariant")} value={logoVariant} onChange={(value) => setDevSetting("logoVariant", value)} options={(["a", "b"] as const).map((value) => ({ value, content: t(`logoVariants.${value}`) }))} />
-                    </DevRow>
-                    <DevRow label={t("searchLabel")}>
-                      <DevCapsules label={t("searchLabel")} value={searchLabel} onChange={(value) => setDevSetting("searchLabel", value)} options={(["none", "sans", "script"] as const).map((value) => ({ value, content: t(`searchLabels.${value}`) }))} />
-                    </DevRow>
-                    <DevRow label={t("barMaterial")}>
-                      <DevCapsules label={t("barMaterial")} value={barMaterial} onChange={(value) => setDevSetting("barMaterial", value)} options={(["solid", "glass"] as const).map((value) => ({ value, content: t(`barMaterials.${value}`) }))} />
+                    {/* Manage's "Now" tile: the real one, or force now · next · none. */}
+                    <DevRow label={t("nowTile")}>
+                      <DevCapsules label={t("nowTile")} value={nowTileSim} onChange={(value) => setDevSetting("nowTile", value)} options={(["auto", "now", "next", "none"] as const).map((value) => ({ value, content: t(`nowTile_${value}`) }))} />
                     </DevRow>
                     <DevRow label={t("simOffline")}>
                       <Switch on={simOffline} label={t("simOffline")} onChange={(on) => setDevSetting("simOffline", on)} />
@@ -201,11 +184,27 @@ function DevSwitcherInner() {
                         </button>
                       </DevRow>
                     )}
+                  </DevSection>
+                  <DevSection title={t("sectionTests")}>
+                    <DevRow label={t("linkPreview")}>
+                      <Link href="/dev/link-preview" className={ACTION}>
+                        {t("linkPreviewOpen")}
+                      </Link>
+                    </DevRow>
                     {/* The error pages: one deliberate error (/dev/crash). */}
                     <DevRow label={t("errorPage")}>
                       <Link href="/dev/crash" className={ACTION}>
                         {t("errorPageOpen")}
                       </Link>
+                    </DevRow>
+                  </DevSection>
+                  {/* Design (provisional, until decided): the search capsule's label and the floating bars' material. */}
+                  <DevSection title={t("sectionDesign")}>
+                    <DevRow label={t("searchLabel")}>
+                      <DevCapsules label={t("searchLabel")} value={searchLabel} onChange={(value) => setDevSetting("searchLabel", value)} options={(["none", "sans", "script"] as const).map((value) => ({ value, content: t(`searchLabels.${value}`) }))} />
+                    </DevRow>
+                    <DevRow label={t("barMaterial")}>
+                      <DevCapsules label={t("barMaterial")} value={barMaterial} onChange={(value) => setDevSetting("barMaterial", value)} options={(["solid", "glass"] as const).map((value) => ({ value, content: t(`barMaterials.${value}`) }))} />
                     </DevRow>
                   </DevSection>
                 </>

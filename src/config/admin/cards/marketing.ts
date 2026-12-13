@@ -4,6 +4,8 @@ import type { CardDef } from "./types";
  *  "Hebel" – its numbers stay in Wachstum › Warteliste and in the Countdown; "Bedarf" made way for "Founding Hosts" – its calculation stays in
  *  the Pipeline, ?tab=pipeline&focus=forFifty.) */
 export const MARKETING_CARDS: readonly CardDef[] = [
+  // Strategie (CLAUDE.md "Marketing › Strategie"): the strategy, read only (lib/data/marketingStrategy.ts) – the eleventh card, first.
+  { topic: "strategy", icon: "Compass", tab: "strategy", main: "strategyMotors", subs: ["strategyFocus", "strategyPhase"], target: false },
   // Treppe (CLAUDE.md "Marketing › Treppe"), the first capsule: the current step of the 10-step plan and when it goes on.
   { topic: "stairs", icon: "ListOrdered", tab: "stairs", main: "stairsStep", subs: ["stairsGoOn"], target: false },
   // Motoren (CLAUDE.md "Marketing › Motoren"): the running motors, the strongest by new guests.

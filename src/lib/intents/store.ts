@@ -6,6 +6,7 @@
 import { useSyncExternalStore } from "react";
 import { USES_MOCK_DATA } from "@/lib/appMode";
 import { useHydrated } from "@/lib/useHydrated";
+import { readDevSetting } from "@/lib/devSettings";
 import { GROUP_FORMING, groupStateAt } from "./match";
 import { MOCK_GROUPS_FORMING, MOCK_INTENTS } from "./mock";
 import type { GroupForming, Intent, ShortlistPlace } from "./types";
@@ -29,10 +30,14 @@ const subscribe = (l: () => void) => {
   };
 };
 
+/** "Daten: Launch" (CLAUDE.md "Daten: Test / Launch"): no invented plans or groups – empty, and nothing saved over the Test data. */
+const launchData = () => USES_MOCK_DATA && readDevSetting("dataMode") === "launch";
+
 function load(): IntentState {
   if (state) return state;
   state = SEED;
   if (!USES_MOCK_DATA) return state;
+  if (launchData()) return (state = { intents: [], groups: [] });
   try {
     const raw = window.localStorage.getItem(KEY);
     if (raw) {
@@ -47,7 +52,7 @@ function load(): IntentState {
 
 function save(next: IntentState) {
   state = next;
-  if (USES_MOCK_DATA) {
+  if (USES_MOCK_DATA && !launchData()) {
     try {
       window.localStorage.setItem(KEY, JSON.stringify(next));
     } catch {

@@ -47,6 +47,7 @@ import { MyShare } from "@/components/payments/MyShare";
 import { Container } from "@/components/layout/Container";
 import { CrewVotes } from "@/components/stay/CrewVotes";
 import { HouseHero } from "@/components/stay/HouseHero";
+import { SuggestedHouse } from "@/components/stay/SuggestedHouse";
 import { BAR_ROUND, HouseDesktop, HostOffersCard } from "@/components/stay/HouseDesktop";
 import { FRAME_BODY_TOP } from "@/components/PageFrame";
 import { HouseArea } from "@/components/stay/HouseArea";
@@ -95,6 +96,8 @@ export function StayDetail({ params }: { params: Promise<{ slug: string }> }) {
   // Taken down after a report (Admin › Posteingang): gone for everyone but the host, who has the reasons in /notices.
   if (stay.takenDownAt && stay.hostId !== store.currentUserId) return <StayUnavailable reason="removed" exceptId={stay.id} />;
 
+  // A Suggested House (CLAUDE.md "Suggested Houses"): its own page – no host, crew, chat, plan, payment or join.
+  if (stay.isExample) return <SuggestedHouse stay={stay} />;
   return <StayDetailContent stay={stay} />;
 }
 

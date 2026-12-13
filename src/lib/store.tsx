@@ -10,7 +10,8 @@ import { canMessage } from "./messagePermission";
 import { depthLocked } from "./depth";
 import { dueDeadlines, type DeadlineEvent } from "./deadlines";
 import { clockIso, clockNow } from "./clock";
-import { subscribeDevSettings } from "./devSettings";
+import { readDevSetting, subscribeDevSettings } from "./devSettings";
+import { SUGGESTED_HOUSES } from "./data/suggestedHouses";
 import { logDeadlineSteps } from "./deadlineLog";
 import { addHostApplication } from "./admin/store";
 import { notifyByEmail } from "./notify";
@@ -343,6 +344,7 @@ type StoreAction =
   | { type: "toggleSavedPerson"; userId: string }
   | { type: "toggleSavedPlace"; placeId: string }
   | { type: "toggleWantToGo"; placeId: string }
+  | { type: "interestSuggested"; stayId: string }
   | { type: "addFoundPlace"; place: Omit<FoundPlace, "id" | "addedBy" | "createdAt" | "votes" | "chosen"> }
   | { type: "voteFoundPlace"; id: string; vote: 1 | -1 }
   | { type: "chooseFoundPlace"; id: string }
@@ -642,6 +644,8 @@ interface StoreActions {
   toggleSavedPlace: (placeId: string) => void;
   /** "I'd join" on a place's page – opt-in, taken back with the same call */
   toggleWantToGo: (placeId: string) => void;
+  /** A Suggested House (CLAUDE.md "Suggested Houses"): "Find my people for this" – its interested counter +1 (mock). */
+  interestSuggested: (stayId: string) => void;
   /** "Add to shortlist" (CLAUDE.md "Find your own place"): a found link onto a House's shortlist (stayId null: the House being opened) */
   addFoundPlace: (place: Omit<FoundPlace, "id" | "addedBy" | "createdAt" | "votes" | "chosen">) => void;
   /** 👍 / 👎 on a shortlist entry – the same vote again takes it back */
@@ -969,7 +973,8 @@ function buildInitialState({ stays: unplaced, users, joinRequests: rawRequests, 
   return {
     users,
     // Houses waiting to be claimed have no host and no crew thread until someone claims them.
-    stays: withLaunchVisibility([...stays, ...getClaimableHouses()]),
+    // The Suggested Houses (CLAUDE.md "Suggested Houses") after the real ones – proposals without people, in Test and Launch.
+    stays: withLaunchVisibility([...stays, ...getClaimableHouses(), ...SUGGESTED_HOUSES.map((h) => ({ ...h }))]),
     joinRequests,
     // Owner chats (CLAUDE.md "Owner view – Messages"): one per place request, owner ↔ crew – mock only.
     threads: withChatMeta([...chat.threads, ...(USES_MOCK_DATA ? mockOwnerThreads(places, MOCK_PLACE_REQUESTS) : [])]),
@@ -997,6 +1002,49 @@ function buildInitialState({ stays: unplaced, users, joinRequests: rawRequests, 
   };
 }
 
+/**
+ * "Daten: Launch" (Dev menu, CLAUDE.md "Daten: Test / Launch"): the release day from a newly registered person's view – no Houses, no
+ * invented people (no other users, no chats, requests, payments, network, plans, places, inbox); only the signed-in person, without
+ * anything of their own (no friends, no saved people or Houses, no host roles), their agreements kept (signing up agreed to them).
+ */
+function buildLaunchState(base: StoreState): StoreState {
+  const me = base.users.find((u) => u.id === defaultUserId) ?? base.users[0];
+  const fresh: User | undefined = me && {
+    ...me,
+    friendIds: [],
+    foundingHost: false,
+    foundingHostNo: undefined,
+    hostTier: undefined,
+    hostReferredBy: undefined,
+    knownFor: undefined,
+    knownForFrom: undefined,
+    settings: me.settings?.consents ? { consents: me.settings.consents } as User["settings"] : undefined,
+  };
+  return {
+    ...base,
+    users: fresh ? [fresh] : [],
+    // Launch: only the Suggested Houses (CLAUDE.md "Suggested Houses").
+    stays: base.stays.filter((st) => st.kind === "suggested"),
+    joinRequests: [],
+    threads: [],
+    lastReadAt: {},
+    payments: [],
+    events: [],
+    savedSearches: [],
+    crews: [],
+    livedWith: [],
+    inFor: [],
+    places: [],
+    placeRequests: [],
+    foundPlaces: [],
+    memories: [],
+    notifications: [],
+  };
+}
+
+/** Whether the Dev menu's "Daten" is on Launch (dev only; Test everywhere else). */
+const launchData = () => USES_MOCK_DATA && readDevSetting("dataMode") === "launch";
+
 /** Server render and hydration always start from the full data; another preset is swapped in right after. */
 const initialState: StoreState = buildInitialState(getData("live"));
 
@@ -1020,7 +1068,7 @@ const GROWTH_KEY = "simpulo:growth";
  * The whole mock state, per data state, so a reload keeps requests, payments, messages (the login has its own key). Versioned: a new
  * MOCK_VERSION drops what an older build saved. Dev menu › "Reset mock data" clears it (resetMockData).
  */
-const MOCK_VERSION = 61;
+const MOCK_VERSION = 62;
 const MOCK_PREFIX = "simpulo:mock:";
 const mockKey = (phase: PlatformPhase) => `${MOCK_PREFIX}v${MOCK_VERSION}:${phase}`;
 /** Saved before the phases, under the data state's old name (launch → beta, full → live): moved over once. */
@@ -1810,6 +1858,8 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       const on = !found.chosen;
       return { ...state, foundPlaces: state.foundPlaces.map((f) => (f.stayId === found.stayId ? { ...f, chosen: on && f.id === found.id } : f)) };
     }
+    case "interestSuggested":
+      return { ...state, stays: state.stays.map((st) => (st.id === action.stayId && st.isExample ? { ...st, interested: (st.interested ?? 0) + 1 } : st)) };
     case "toggleWantToGo": {
       if (!me) return state;
       return {
@@ -3441,6 +3491,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // Once: in development effects run twice, and a second load would land after the growth restore and drop its invite links.
     if (mockRestored.current) return;
     const phase = readPlatformPhase();
+    // "Daten: Launch": the release day's empty state – never the saved Test data, never saved itself (see below).
+    if (launchData()) {
+      dispatch({ type: "loadDataset", state: buildLaunchState(buildInitialState(getData("live"), "live")) });
+      mockRestored.current = true;
+      return;
+    }
     // What this browser saved for this phase wins over the shipped mock (it started from it).
     const saved = readPersistedMock(phase);
     if (saved) dispatch({ type: "loadDataset", state: { ...saved, typing: {} } });
@@ -3450,7 +3506,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // Saved shortly after each change (not the login, not who's "typing").
   useEffect(() => {
-    if (!mockRestored.current || !USES_MOCK_DATA) return;
+    // Launch data is never saved – switching back to Test finds the Test data as it was.
+    if (!mockRestored.current || !USES_MOCK_DATA || launchData()) return;
     const timer = setTimeout(() => {
       try {
         localStorage.setItem(mockKey(readPlatformPhase()), JSON.stringify({ ...state, currentUserId: null, sessionRestored: false, typing: {} }));
@@ -4032,6 +4089,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
   const resetPayments = useCallback((stayId: string) => dispatch({ type: "resetPayments", stayId }), []);
   const reloadData = useCallback(() => {
+    if (launchData()) return;
     const saved = readPersistedMock(readPlatformPhase());
     if (saved) dispatch({ type: "loadDataset", state: { ...saved, typing: {} } });
   }, []);
@@ -4073,6 +4131,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const toggleSavedPerson = useCallback((userId: string) => dispatch({ type: "toggleSavedPerson", userId }), []);
   const toggleSavedPlace = useCallback((placeId: string) => dispatch({ type: "toggleSavedPlace", placeId }), []);
   const toggleWantToGo = useCallback((placeId: string) => dispatch({ type: "toggleWantToGo", placeId }), []);
+  const interestSuggested = useCallback((stayId: string) => dispatch({ type: "interestSuggested", stayId }), []);
   const addFoundPlace = useCallback((place: Omit<FoundPlace, "id" | "addedBy" | "createdAt" | "votes" | "chosen">) => dispatch({ type: "addFoundPlace", place }), []);
   const voteFoundPlace = useCallback((id: string, vote: 1 | -1) => dispatch({ type: "voteFoundPlace", id, vote }), []);
   const chooseFoundPlace = useCallback((id: string) => dispatch({ type: "chooseFoundPlace", id }), []);
@@ -4299,6 +4358,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       toggleSavedPerson,
       toggleSavedPlace,
       toggleWantToGo,
+      interestSuggested,
       addFoundPlace,
       voteFoundPlace,
       chooseFoundPlace,
@@ -4337,7 +4397,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       decideAppeal,
       decideReport,
     }),
-    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
+    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

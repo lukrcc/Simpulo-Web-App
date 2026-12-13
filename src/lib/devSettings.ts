@@ -27,17 +27,18 @@ export interface DevSettings {
   viewAs: "anonymous" | "signedIn" | "host" | "crew" | "friend" | null;
   /** "Now tile" (Manage, CLAUDE.md "Manage – Now-Zustände"): force a) now · b) next · c) none; "auto" = the real one */
   nowTile: "auto" | "now" | "next" | "none";
+  /** "Daten" (CLAUDE.md "Daten: Test / Launch", replaces the platform phase's switch): Test = the full mock (Houses, hosts, crews, chats,
+   *  money, network); Launch = the release day as a newly registered person sees it – no invented people, no Houses, nothing of their own. */
+  dataMode: "test" | "launch";
   /** "Manage: empty state" (CLAUDE.md "Manage überarbeitet"): show Manage as for someone with no Houses, plans or tasks */
-  manageEmpty: boolean;
   /** The search capsule's wordmark (CLAUDE.md "Logo-Varianten"): A "simpulo" + the orange dot · B the last "o" orange, no dot */
-  logoVariant: "a" | "b";
   /** The label after it: none · "search" in the app's type · "search" in script (Caveat) */
   searchLabel: "none" | "sans" | "script";
   /** The floating bars' material (CLAUDE.md "Material der schwebenden Leisten"): solid (default) · glass – top bar and tab bar alike */
   barMaterial: "solid" | "glass";
 }
 
-const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, viewAs: null, nowTile: "auto", manageEmpty: false, logoVariant: "b", searchLabel: "sans", barMaterial: "solid" };
+const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, viewAs: null, nowTile: "auto", dataMode: "test", searchLabel: "sans", barMaterial: "solid" };
 export const DEV_SETTINGS_KEY = "simpulo:dev";
 const DEV = APP_MODE === "dev";
 

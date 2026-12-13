@@ -999,11 +999,12 @@ export const ADMIN_DE = {
       winbackBars: "Zurückgekehrt je Gruppe",
       groups: { viewedNotAsked: "Angesehen, nicht angefragt", waitlistNoAccount: "Warteliste ohne Konto", formerGuests: "Ehemalige Gäste", formerHosts: "Ehemalige Hosts", networkNews: "Netzwerk-Neuigkeiten", season: "Saison", inactive90: "Inaktiv 90 Tage" },
     },
-    tabs: { stairs: "Treppe", motors: "Motoren", countdown: "Countdown", pipeline: "Pipeline", partners: "Partner", content: "Content", levers: "Hebel", akquise: "Akquise", channels: "Kanäle", email: "E-Mail", search: "Suche", audiences: "Zielgruppen" },
+    tabs: { strategy: "Strategie", stairs: "Treppe", motors: "Motoren", countdown: "Countdown", pipeline: "Pipeline", partners: "Partner", content: "Content", levers: "Hebel", akquise: "Akquise", channels: "Kanäle", email: "E-Mail", search: "Suche", audiences: "Zielgruppen" },
     tabInfo: {
       audiences: "Für wen der Content ist: Teilnehmer, Hosts, Owner – Frage, Kanal, Anteil und der Ist-Mix.",
       email: "Warteliste, Vorlagen, Öffnungen und die Launch-Mail.",
       stairs: "Der 10-Stufen-Plan: was jetzt dran ist und ab wann es weitergeht.",
+      strategy: "Die Marketing-Strategie: Fundament, drei Motoren, Manuell als Basis – nur Lesen.",
       motors: "Was neue Hosts und Gäste bringt, nach Rang.",
       akquise: "Die ersten 100 Founding Hosts gewinnen: Kontakte, Vorlagen, Launch-Tag.",
       channels: "Die Accounts von Gründer und Simpulo: Ziele je Woche, Wochenplan, Handles.",
