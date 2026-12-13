@@ -18,10 +18,10 @@ export function RoomTimeline({ stay, onPick }: { stay: Stay; /** A free window w
   const f = useFormat();
   const store = useStore();
   const rooms = useRooms(stay);
+  // Past free days stay light, but only what's still ahead can be asked for. A hook: before the early return.
+  const today = useTodayIso() ?? undefined;
   const total = daysBetween(stay.startDate, stay.endDate);
   if (total <= 0) return null;
-  // Past free days stay light, but only what's still ahead can be asked for.
-  const today = useTodayIso() ?? undefined;
   const free = freeRoomWindows(stay, rooms);
   const ahead = freeRoomWindows(stay, rooms, today);
   const pos = (from: string, to: string) => ({ left: `${(daysBetween(stay.startDate, from) / total) * 100}%`, width: `${(daysBetween(from, to) / total) * 100}%` });

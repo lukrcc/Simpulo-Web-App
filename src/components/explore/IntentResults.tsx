@@ -15,7 +15,7 @@ import { CardTab } from "@/components/ui/CardTab";
 import { NotchedCard } from "@/components/ui/NotchedCard";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { publicName } from "@/config/privacy";
-import { countMatching } from "@/lib/intents/crowd";
+import { useMatching } from "@/lib/intents/crowd";
 import { matchIntent, matchingCount, showsPlans } from "@/lib/intents/match";
 import { answerGroup, passGroup, saveIntent, useIntentState } from "@/lib/intents/store";
 import type { GroupForming, Intent, IntentWhere } from "@/lib/intents/types";
@@ -104,7 +104,7 @@ export function IntentResults({ place, month, vibes, houses, empty, only }: {
   const soFarLine = soFar > 0 && criteria ? t("soFar", { count: soFar, where: criteria.where.type === "open" ? t("anywhere") : criteria.where.label, month: monthName(criteria.months[0]) }) : null;
   const nothing = houses === null && found.groups.length === 0 && found.people.length === 0;
   // No Houses (CLAUDE.md "Such-Kapsel als Einstieg"): "No Houses yet – {n} people want this too. We'll let you know." (lib/intents/crowd).
-  const wanting = countMatching({ where: criteria && criteria.where.type !== "open" ? criteria.where : null, months: month ? [month] : null, weeks: null, vibes: vibes.length ? [...vibes] : null }, intents, me?.id ?? null).count;
+  const wanting = useMatching({ where: criteria && criteria.where.type !== "open" ? criteria.where : null, months: month ? [month] : null, weeks: null, vibes: vibes.length ? [...vibes] : null }, intents, me?.id ?? null)?.count ?? 0;
 
   if (nothing) {
     return (

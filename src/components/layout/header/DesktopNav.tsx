@@ -42,7 +42,7 @@ export function DesktopNav() {
           </span>
         )}
       </span>
-      <span className="max-xl:hidden">{label}</span>
+      <span data-nav-label className="max-xl:hidden">{label}</span>
     </Link>
   );
   const on = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
@@ -73,7 +73,7 @@ export function DesktopAccount() {
   const requireAuth = useRequireAuth();
   if (!me)
     return (
-      <div className="pointer-events-auto flex shrink-0 items-center gap-3 max-lg:hidden">
+      <div data-account-zone className="pointer-events-auto flex shrink-0 items-center gap-3 max-lg:hidden">
         <ThemeButton />
         <button type="button" data-account-capsule onClick={() => requireAuth(undefined, { reason: "login" })} className="material float-press flex h-(--float-height) items-center rounded-full px-4 text-nav font-medium text-ink">
           {t("logIn")}
@@ -84,7 +84,7 @@ export function DesktopAccount() {
       </div>
     );
   return (
-    <div className="pointer-events-auto flex shrink-0 items-center gap-3 max-lg:hidden">
+    <div data-account-zone className="pointer-events-auto flex shrink-0 items-center gap-3 max-lg:hidden">
       <ThemeButton />
       <AvatarMenu />
     </div>

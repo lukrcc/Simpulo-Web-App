@@ -4,7 +4,7 @@ import { CalendarPlus, Check, Clock, Home, MapPin, MessageCircle } from "lucide-
 import { useNow } from "@/lib/useNow";
 import { RemindAllButton, RemindHostButton } from "./RemindButtons";
 import { useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button, buttonStyles } from "@/components/ui/ActionButton";
 import { Avatar } from "@/components/ui/Avatar";
 import { useFormat } from "@/i18n/format";
@@ -113,7 +113,8 @@ export function HostProgress({ stay, requests, chat, onSheet, onLock }: { stay: 
   const t = useTranslations("houses.overview");
   const f = useFormat();
   const store = useStore();
-  const [now] = useState(() => Date.now());
+  // The shared clock (lib/useNow): null in the first render – "arrived" waits for it (CLAUDE.md "Browser-only-Werte").
+  const now = useNow() ?? 0;
   const progress = paymentProgress(store, stay.id);
   const locked = stay.accommodationStatus === "locked";
   const done = [
@@ -273,8 +274,8 @@ export function GuestProgress({
   const viewer = usePreferredCurrency();
   const left = useLeft();
   // The shared clock (lib/useNow.ts – with the Dev menu's time shift): the countdowns follow the deadlines.
-  const [opened] = useState(() => Date.now());
-  const now = useNow() ?? opened;
+  // Null in the first render: nothing counts as arrived until the clock is known (CLAUDE.md "Browser-only-Werte").
+  const now = useNow() ?? 0;
   const mine = getMyPayment(store, stay.id);
   const accepted = request?.status === "accepted";
   const paid = accepted && mine?.status === "paid";

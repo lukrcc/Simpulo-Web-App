@@ -67,6 +67,7 @@ import { crewInOf, crewThreadId, findUser, getCrew, getCrewThread, getCurrentUse
 import type { JoinRequest, Stay } from "@/lib/types";
 import { cn, housePhotos, openSpots } from "@/lib/utils";
 import { waitlistPosition } from "@/lib/waitlist";
+import { useHydrated } from "@/lib/useHydrated";
 
 /**
  * /your-houses – everything you're part of, as calm as Explore. On top "Up next": the House that starts next (hosted or joined) as one
@@ -120,7 +121,10 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
   const repo = useNotifications();
 
   // The Open a House flow's own draft (this browser), shown with the draft Houses.
-  const [localDraft, setLocalDraft] = useState<ReturnType<typeof readDraft>>(() => (typeof window === "undefined" ? null : readDraft()));
+  // Read after the mount only (CLAUDE.md "Browser-only-Werte"): the server has no localStorage.
+  const hydratedDraft = useHydrated();
+  const [draftGone, setDraftGone] = useState(false);
+  const localDraft = hydratedDraft && !draftGone ? readDraft() : null;
   const ownLocalDraft = localDraft && (!localDraft.ownerId || localDraft.ownerId === me) ? localDraft : null;
 
   const over = (s: Stay) => s.status === "completed" || s.endDate < today;
@@ -164,7 +168,7 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
 
   const items: Item[] = [
     ...(localStay
-      ? [{ key: "local-draft", stay: localStay, waits: false, kind: "draft" as const, node: <DraftCard stay={localStay} href="/create" onDelete={() => { clearDraft(); setLocalDraft(null); }} /> }]
+      ? [{ key: "local-draft", stay: localStay, waits: false, kind: "draft" as const, node: <DraftCard stay={localStay} href="/create" onDelete={() => { clearDraft(); setDraftGone(true); }} /> }]
       : []),
     ...drafts.map((stay) => ({ key: stay.id, stay, waits: false, kind: "draft" as const, node: <DraftCard stay={stay} href={`/manage/${stay.id}/edit`} onDelete={() => store.deleteDraft(stay.id)} /> })),
     ...hosting.map((stay) => ({ key: stay.id, stay, waits: waits(stay), kind: "hosting" as const, node: <YourHouseCard stay={stay} now={now} /> })),

@@ -22,7 +22,7 @@ import { GO_DESTINATIONS, GO_DURATIONS, GO_STEPS, type GoDurationKey } from "@/c
 import { VIBES } from "@/lib/catalog";
 import { getPlaceImage } from "@/lib/data/placeImage";
 import { placeById } from "@/lib/data/places";
-import { countMatching, type GoAnswers } from "@/lib/intents/crowd";
+import { useMatching, type GoAnswers } from "@/lib/intents/crowd";
 import { saveIntent, useIntentState } from "@/lib/intents/store";
 import type { Intent, IntentWhere } from "@/lib/intents/types";
 import type { Vibe } from "@/lib/mock";
@@ -73,7 +73,7 @@ export function GoSomewhere() {
     [now],
   );
   const answers: GoAnswers = { where: where?.where ?? null, months, weeks: duration ? GO_DURATIONS.find((d) => d.key === duration)!.weeks : null, vibes };
-  const match = countMatching(answers, intents, store.currentUserId);
+  const match = useMatching(answers, intents, store.currentUserId);
   const key = GO_STEPS[step];
   const last = step === GO_STEPS.length - 1;
 
@@ -133,13 +133,14 @@ export function GoSomewhere() {
 
   const bar = (
     <>
-      <MatchFaces
+      {/* Before the mount the count is unknown: a placeholder of the line's height (no wrong number, no 0). */}
+      {match === null ? <span aria-hidden className="block h-6 min-w-0 flex-1" /> : <MatchFaces
         count={match.count}
         userIds={match.userIds}
         ring="var(--ring-bg)"
         label={(n) => (last && guest ? t("guestResult", { count: n, where: anywhere || !where ? t("guestAnywhere") : where.where.label, month: months?.length ? monthName([...months].sort()[0]) : t("guestAnyMonth") }) : t("matches", { count: n }))}
         className="min-w-0 text-small font-semibold text-ink"
-      />
+      />}
       <Button onClick={next} disabled={needsAnswer} className="shrink-0">
         {last ? (guest ? t("joinToSave") : t("find")) : t("next")}
       </Button>

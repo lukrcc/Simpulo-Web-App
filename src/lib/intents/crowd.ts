@@ -1,7 +1,8 @@
 // The live counter of /go and the search capsule (CLAUDE.md "Such-Kapsel als Einstieg"): how many people want what you're answering. Mock:
 // the saved intents (lib/intents/store) plus ~200 anonymous people (MOCK_CROWD, deterministic, only for counting – never shown as people).
 // Each answer narrows: the count never grows while you answer. Pure – later a counter from the backend.
-import { readDevSetting } from "@/lib/devSettings";
+import { useDevSetting } from "@/lib/devSettings";
+import { useHydrated } from "@/lib/useHydrated";
 import { USES_MOCK_DATA } from "@/lib/appMode";
 import type { Vibe } from "@/lib/mock";
 import type { Intent, IntentWhere } from "./types";
@@ -64,15 +65,27 @@ export function fitsAnswers(i: Intent, a: GoAnswers): boolean {
   return true;
 }
 
-/** How many people (one each) fit – the saved intents and the crowd; `except` (oneself) left out. */
-export function countMatching(a: GoAnswers, intents: readonly Intent[], except?: string | null): { count: number; userIds: string[] } {
+/** How many people (one each) fit – the saved intents and the crowd (`launch`: none – CLAUDE.md "Daten: Test / Launch", only real plans
+ *  count); `except` (oneself) left out. Pure: the caller says whether it's Launch – in a component use `useMatching`. */
+export function countMatching(a: GoAnswers, intents: readonly Intent[], except?: string | null, launch = false): { count: number; userIds: string[] } {
   const users = new Set<string>();
-  // "Daten: Launch" (CLAUDE.md "Daten: Test / Launch"): no anonymous crowd – only real plans count.
-  const crowd = USES_MOCK_DATA && readDevSetting("dataMode") === "launch" ? [] : MOCK_CROWD;
+  const crowd = launch ? [] : MOCK_CROWD;
   for (const i of [...intents, ...crowd]) {
     const who = i.userId || i.id;
     if (except && who === except) continue;
     if (fitsAnswers(i, a)) users.add(who);
   }
   return { count: users.size, userIds: [...users] };
+}
+
+/**
+ * countMatching for a component (CLAUDE.md "Browser-only-Werte"): null in the first render – on the server and while hydrating; the Dev menu's
+ * "Data" lives in this browser only, the server always counted Test (a hydration error: "239 people" vs "39 people") – then the count.
+ * Callers render a calm placeholder of the same height while it's null.
+ */
+export function useMatching(a: GoAnswers, intents: readonly Intent[], except?: string | null): { count: number; userIds: string[] } | null {
+  const hydrated = useHydrated();
+  const mode = useDevSetting("dataMode");
+  const launch = USES_MOCK_DATA && mode === "launch";
+  return hydrated ? countMatching(a, intents, except, launch) : null;
 }

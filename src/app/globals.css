@@ -3658,6 +3658,36 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   [data-tab-bar] {
     display: none !important;
   }
+  /* Three zones (CLAUDE.md "Top-Bar in drei Zonen"): the row spans the page grid (the cards' side margins); left the search capsule (and ←),
+     the areas' capsule fixed on the window's exact centre ([data-nav-zone], ExploreSearch), right Find my people · Open a House · ♡ · ☾ ·
+     avatar (guests Log in · Join). When it gets tight (SiteHeader measures, data-fit): 1 the gaps 8px · 2 Find my people / Open a House
+     icon only (the word as tooltip) · 3 the areas icon only too and the trip's summary shorter – never overlapping. */
+  [data-floating-header] [data-search-group] {
+    width: 100%;
+    max-width: calc(1600px + 2 * var(--page-gutter));
+    padding-inline: var(--page-gutter);
+    justify-content: flex-start;
+  }
+  [data-floating-header] [data-search-capsule],
+  [data-floating-header] [data-search-capsule] > [role="search"] {
+    flex: 1 1 auto;
+  }
+  [data-floating-header] [role="search"] > [data-nav-zone] + [data-action-capsule] {
+    margin-left: auto;
+  }
+  [data-floating-header] [data-search-group]:is([data-fit="1"], [data-fit="2"], [data-fit="3"]),
+  [data-floating-header] [data-search-group]:is([data-fit="1"], [data-fit="2"], [data-fit="3"]) :is([role="search"], [data-account-zone]) {
+    column-gap: 8px;
+  }
+  [data-floating-header] [data-search-group]:is([data-fit="2"], [data-fit="3"]) [data-action-capsule]:not([data-desktop-nav]) :is([data-action-label], [data-split-label]) {
+    display: none;
+  }
+  [data-floating-header] [data-search-group][data-fit="3"] [data-nav-label] {
+    display: none;
+  }
+  [data-floating-header] [data-search-group][data-fit="3"] [data-trip-summary] {
+    max-width: 120px;
+  }
   /* The House page's booking capsule and a Place's capsule stand in a second row under the bar: the page keeps room for both. */
   :root:has([data-floating-header]):has(:is([data-house-booking], [data-place-capsule])):not(:has(header[data-admin])) {
     --header-h: calc(var(--header-float-h) + var(--float-top-h) + 8px) !important;

@@ -30,6 +30,7 @@ import { shortNameOf } from "@/lib/shortName";
 import { messageRequestOf } from "@/lib/messageRequest";
 import { cn, housePhotos } from "@/lib/utils";
 import { LIST_W } from "@/lib/messengerLayout";
+import { useNow } from "@/lib/useNow";
 
 interface ThreadRow {
   thread: Thread;
@@ -89,8 +90,9 @@ function InboxContent({ selected }: { selected?: string }) {
   const [query, setQuery] = useState("");
   const [pastOpen, setPastOpen] = useState(false);
   const [railOpen, setRailOpen] = useState(false);
-  const [now] = useState(() => Date.now());
-  const today = new Date(now).toISOString().slice(0, 10);
+  // The shared clock (lib/useNow): null in the first render – then nothing counts as past or quiet yet (CLAUDE.md "Browser-only-Werte").
+  const now = useNow() ?? 0;
+  const today = now ? new Date(now).toISOString().slice(0, 10) : "";
 
   // Simpulo's own "updates" chat isn't listed: what it says is under Your houses › Activity. The Owner view lists only the owner chats, the
   // travel view never them (CLAUDE.md "Owner view – Messages").

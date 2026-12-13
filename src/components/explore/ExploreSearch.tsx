@@ -21,7 +21,7 @@ import { DesktopNav } from "@/components/layout/header/DesktopNav";
 import { MatchFaces } from "@/components/explore/MatchFaces";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
 import { GO_DURATIONS } from "@/config/go";
-import { countMatching, type GoAnswers } from "@/lib/intents/crowd";
+import { useMatching, type GoAnswers } from "@/lib/intents/crowd";
 import { useIntentState } from "@/lib/intents/store";
 import { usePlacePrice } from "@/components/places/PlaceCard";
 import { Button } from "@/components/ui/ActionButton";
@@ -453,30 +453,34 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
       </button>
       {/* The areas (CLAUDE.md "Desktop-Navigation oben – eine Leiste", from 1024px): Explore · People · Messages · Manage (guests Explore · How
           it works · For owners) – usePathname under its own Suspense boundary. */}
-      <Suspense fallback={null}>
-        <DesktopNav />
-      </Suspense>
+      {/* From 1024px the middle zone (CLAUDE.md "Top-Bar in drei Zonen"): fixed on the window's exact centre, whatever the left and right
+          zones measure – the wrapper is positioned, DesktopNav inside it keeps its zoom. Below 1024px it's just its place in the row. */}
+      <div data-nav-zone className="contents lg:pointer-events-auto lg:fixed lg:left-1/2 lg:top-[calc(var(--band-h)+12px)] lg:flex lg:h-(--float-top-h) lg:-translate-x-1/2 lg:items-center">
+        <Suspense fallback={null}>
+          <DesktopNav />
+        </Suspense>
+      </div>
       {/* [Find my people] [Open a House] – the same row everywhere (CLAUDE.md "Drei Ebenen"): actions only; Houses · Places is the page's switch. */}
       <div data-action-capsule onClickCapture={closeOnLeave} className={cn(FLOAT_CAPSULE, "shrink-0")}>
         {flow === "go" ? (
-          <button type="button" aria-current="page" className={FLOAT_SEGMENT}>
+          <button type="button" aria-current="page" data-tooltip={tc("findPeople")} className={FLOAT_SEGMENT}>
             <PeopleAccent aria-hidden className="size-4 shrink-0" />
-            <span className="truncate">{tc("findPeople")}</span>
+            <span data-action-label className="truncate">{tc("findPeople")}</span>
           </button>
         ) : view === "houses" && !flow ? (
           <IntentSummary state={state} onApply={onApply} />
         ) : (
-          <button type="button" onClick={() => router.push("/go")} className={FLOAT_SEGMENT}>
+          <button type="button" onClick={() => router.push("/go")} data-tooltip={tc("findPeople")} className={FLOAT_SEGMENT}>
             <PeopleAccent aria-hidden className="size-4 shrink-0" />
-            <span className="truncate">{tc("findPeople")}</span>
+            <span data-action-label className="truncate">{tc("findPeople")}</span>
           </button>
         )}
       </div>
       <div data-action-capsule onClickCapture={closeOnLeave} className={cn(FLOAT_CAPSULE, "shrink-0")}>
         {flow === "create" ? (
-          <button type="button" aria-current="page" className={FLOAT_SEGMENT}>
+          <button type="button" aria-current="page" data-tooltip={tc("openHouse")} className={FLOAT_SEGMENT}>
             <HousePlusAccent aria-hidden className="size-4 shrink-0" />
-            <span className="truncate">{tc("openHouse")}</span>
+            <span data-action-label className="truncate">{tc("openHouse")}</span>
           </button>
         ) : (
           <OpenSegment here={false} place={null} wide />
@@ -524,7 +528,7 @@ function OpenSegment({ here, place, phone = false, wide = false }: { here: boole
   const href = entry.allowed && here && place ? `/create?place=${encodeURIComponent(place)}` : entry.href;
   const go = () => router.push(href);
   return (
-    <button type="button" data-open-segment onClick={go} className={wide ? FLOAT_SEGMENT : cn(SEGMENT, phone && "flex-1 px-2")}>
+    <button type="button" data-open-segment onClick={go} data-tooltip={wide ? (here ? tc("openHere") : tc("openHouse")) : undefined} className={wide ? FLOAT_SEGMENT : cn(SEGMENT, phone && "flex-1 px-2")}>
       {phone ? <CirclePlus aria-hidden className="size-4 shrink-0" strokeWidth={1.75} /> : <HousePlusAccent aria-hidden className="size-4 shrink-0" />}
       <span data-split-label className="truncate">{phone ? tc("openHouseShort") : here ? tc("openHere") : tc("openHouse")}</span>
     </button>
@@ -570,25 +574,27 @@ function IntentSummary({ state, onApply, phone = false }: { state: SearchState; 
   const monthName = useMonthName();
   const { intents } = useIntentState();
   const e = state.ex;
+  const trip = tripOf(e);
+  // Before any early return (a hook): how many want the same – null until the mount (CLAUDE.md "Browser-only-Werte").
+  const match = useMatching(trip, intents, store.currentUserId);
   if (!hasTrip(e)) {
     return (
       // Door one: "Find my people" (→ /go) – icon + words, no faces (the hero has them). Its own hover tint; no inner field.
-      <button type="button" data-go-open onClick={() => router.push("/go")} aria-label={tc("open")} className={phone ? cn(SEGMENT, "flex-1 px-2") : FLOAT_SEGMENT}>
+      <button type="button" data-go-open onClick={() => router.push("/go")} aria-label={tc("open")} data-tooltip={phone ? undefined : tc("findPeople")} className={phone ? cn(SEGMENT, "flex-1 px-2") : FLOAT_SEGMENT}>
         {phone ? <Users aria-hidden className="size-4 shrink-0" strokeWidth={1.75} /> : <PeopleAccent aria-hidden className="size-4 shrink-0" />}
         <span data-split-label className="truncate">{phone ? tc("findPeopleShort") : tc("findPeople")}</span>
       </button>
     );
   }
-  const trip = tripOf(e);
   const parts = [trip.where?.label, e.month ? monthName(e.month, "bare") : null, e.vibes[0] ? format.vibe(e.vibes[0]) : null].filter(Boolean) as string[];
   const summary = parts.join(" · ") || tc("question");
-  const match = countMatching(trip, intents, store.currentUserId);
   return (
     <span className={cn("flex min-w-0 items-center gap-1", phone ? "flex-1" : "w-full")}>
       <button type="button" onClick={() => router.push(goHref(e))} aria-label={tc("edit", { summary })} className={phone ? cn(SEGMENT, "gap-3 flex-1 px-2") : cn(FLOAT_SEGMENT, "flex-1 gap-3")}>
-        <span className="truncate font-semibold text-ink">{summary}</span>
+        <span data-trip-summary className="truncate font-semibold text-ink">{summary}</span>
         {/* Nobody (e.g. "Daten: Launch" – no invented people): no faces, no 0. */}
-        {match.count > 0 && <MatchFaces count={match.count} userIds={match.userIds} className={cn("shrink-0 text-small font-semibold text-muted", phone && "max-[379px]:hidden")} />}
+        {/* Before the mount the count is unknown (null): nothing – the capsule keeps its height. */}
+        {match && match.count > 0 && <MatchFaces count={match.count} userIds={match.userIds} className={cn("shrink-0 text-small font-semibold text-muted", phone && "max-[379px]:hidden")} />}
       </button>
       <button
         type="button"

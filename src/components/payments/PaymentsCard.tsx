@@ -3,7 +3,7 @@
 import { CircleCheck, Clock, FileUp, Loader2, Wallet } from "lucide-react";
 import { RemindGuestButton } from "@/components/stay/RemindButtons";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { ListRow } from "@/components/stay/DetailSection";
 import { Button, buttonStyles } from "@/components/ui/ActionButton";
 import { PaySheet } from "@/components/stay/PaySheet";
@@ -16,6 +16,7 @@ import { PAYMENT_POLICY } from "@/config/policies";
 import { findUser, getPayments, paymentProgress, useStore } from "@/lib/store";
 import type { Payment, Stay } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useNow } from "@/lib/useNow";
 
 /** The host books and uploads the confirmation within the booking window (config/policies.ts). */
 const UPLOAD_WINDOW_MS = PAYMENT_POLICY.hostBookingWindowHours * 3_600_000;
@@ -186,16 +187,14 @@ function BookingBlock({ stay, payments }: { stay: Stay; payments: Payment[] }) {
 /** "Upload within 48 hours · 47h 12m left", ticking every 30 s from the moment the last share was paid. */
 function UploadCountdown({ from }: { from: string }) {
   const t = useTranslations("houses.payments");
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(id);
-  }, []);
+  // The shared clock (lib/useNow, a minute tick): null in the first render – a placeholder line of the same height until then.
+  const now = useNow();
+  if (now === null) return <p aria-hidden className="h-5" />;
   const left = new Date(from).getTime() + UPLOAD_WINDOW_MS - now;
   const minutes = Math.max(0, Math.floor(left / 60_000));
 
   return (
-    <p className={cn("flex items-center gap-1.5 text-small", left > 0 ? "text-muted" : "font-medium text-danger")} suppressHydrationWarning>
+    <p className={cn("flex items-center gap-1.5 text-small", left > 0 ? "text-muted" : "font-medium text-danger")}>
       <Clock className="size-3.5 shrink-0" aria-hidden />
       {left > 0
         ? `${t("uploadWithin")} · ${t("timeLeft", { hours: Math.floor(minutes / 60), minutes: minutes % 60 })}`

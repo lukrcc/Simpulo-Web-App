@@ -10,9 +10,12 @@ import type { Vibe } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/ActionButton";
 import { MatchFaces } from "./MatchFaces";
-import { countMatching } from "@/lib/intents/crowd";
+import { useMatching } from "@/lib/intents/crowd";
 import { useIntentState } from "@/lib/intents/store";
 import { useStore } from "@/lib/store";
+
+/** Nothing answered: everyone counts. */
+const ALL_ANSWERS = { where: null, months: null, weeks: null, vibes: null } as const;
 
 interface GreetingProps {
   /** Signed in: "Where to next, {name}?"; null (visitors): "Where to next?" */
@@ -57,7 +60,7 @@ export function SpotlightGreeting({ name, vibes, countOf, onPick, launch }: Gree
   const shown = vibes[index % Math.max(1, vibes.length)];
   const { intents } = useIntentState();
   const store = useStore();
-  const crowd = countMatching({ where: null, months: null, weeks: null, vibes: null }, intents, store.currentUserId);
+  const crowd = useMatching(ALL_ANSWERS, intents, store.currentUserId);
   const fade = cn("transition-opacity duration-[250ms] ease-in-out motion-reduce:transition-none", out && "opacity-0");
   return (
     <div data-spotlight-greeting className="pointer-events-none relative grid motion-safe:animate-[fade-in_150ms_ease-out] grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6">
@@ -81,7 +84,10 @@ export function SpotlightGreeting({ name, vibes, countOf, onPick, launch }: Gree
           {/* Under the headline: faces + how many plan their next trip (a link to /go – the capsule is the main way in). Right: the theme link on its clock. */}
           {/* The one place with the faces: "{n} people are planning their next trip · Find yours →" – a link to /go. */}
 {/* Nobody counted (CLAUDE.md "Daten: Test / Launch" – no invented people): the line is gone, never "0 people". */}
-          {crowd.count > 0 ? (
+          {/* Until the count is known (after the mount): a calm placeholder of the line's height – no wrong number, no 0, no jump. */}
+          {crowd === null ? (
+            <span aria-hidden data-hero-people-placeholder className="mt-3 block h-7" />
+          ) : crowd.count > 0 ? (
                     <Link href="/go" data-hero-people className="group pointer-events-auto mt-3 w-fit">
             <MatchFaces
               count={crowd.count}
