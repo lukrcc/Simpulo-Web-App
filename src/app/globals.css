@@ -3658,8 +3658,8 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   [data-tab-bar] {
     display: none !important;
   }
-  /* The House page's booking capsule now stands in a second row under the bar: the page keeps room for both. */
-  :root:has([data-floating-header]):has([data-house-booking]):not(:has(header[data-admin])) {
+  /* The House page's booking capsule and a Place's capsule stand in a second row under the bar: the page keeps room for both. */
+  :root:has([data-floating-header]):has(:is([data-house-booking], [data-place-capsule])):not(:has(header[data-admin])) {
     --header-h: calc(var(--header-float-h) + var(--float-top-h) + 8px) !important;
     --header-total: calc(var(--header-float-h) + var(--float-top-h) + 8px + var(--band-h)) !important;
   }

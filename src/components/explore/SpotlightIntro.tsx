@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { HousesPlacesTabs } from "./HousesPlacesTabs";
 import { useSpotlightThemeLines } from "./themeLines";
 import { useFormat } from "@/i18n/format";
 import { EMPTY_FILTERS, withFilters } from "@/lib/exploreFilters";
@@ -67,8 +66,7 @@ export function SpotlightGreeting({ name, vibes, countOf, onPick, launch }: Gree
       <h2 data-spot-title className="spot-title col-span-2 truncate">
         {title}
       </h2>
-      {/* Houses · Places right under the heading (CLAUDE.md "Drei Ebenen") – the same place and size as on /places. */}
-      <HousesPlacesTabs active="houses" className="col-span-2 mt-3" />
+
       {launch ? (
         <>
           <p data-theme-sentence className="spot-line mt-1 truncate">

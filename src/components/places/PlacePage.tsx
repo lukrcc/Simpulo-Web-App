@@ -229,10 +229,10 @@ function ListedPlace({ place, mine }: { place: Place; mine: boolean }) {
           </section>
         )}
 
-        {/* Join a House here – only with Houses; without, no section at all. */}
-        {houses.length > 0 && (
-          <section className="mt-(--section-gap)">
-            <h2 className="text-row text-ink">{tp("joinHere")}</h2>
+        {/* Houses here (CLAUDE.md "Places im Produkt"): the running or planned Houses at this place; none – "No House here yet. Be the first." */}
+        <section className="mt-(--section-gap)">
+          <h2 className="text-row text-ink">{tp("housesHere")}</h2>
+          {houses.length > 0 ? (
             <ul className={`${EXPLORE_GRID} mt-4`}>
               {houses.map((stay) => (
                 <li key={stay.id} className="min-w-0">
@@ -240,8 +240,10 @@ function ListedPlace({ place, mine }: { place: Place; mine: boolean }) {
                 </li>
               ))}
             </ul>
-          </section>
-        )}
+          ) : (
+            <p className="mt-3 text-body text-muted">{tp("beFirst")}</p>
+          )}
+        </section>
       </Container>
 
       {/* "Maybe for you" – the dark band of Your houses' "For your next trip" (DarkBand + CardRow), Houses one can join right away. */}
@@ -277,18 +279,12 @@ function ListedPlace({ place, mine }: { place: Place; mine: boolean }) {
   );
 }
 
-/** "Open a House" with this place (and a month): before the launch the host application; logged out the sign-in first, then on. */
+/** "Start a House here" with this place (and a month): before the launch the host application; guests too (they join at the end). */
 function useOpenHere(place: Place) {
-  const store = useStore();
-  const router = useRouter();
-  const requireAuth = useRequireAuth();
   const prelaunch = usePlatformPhase() === "prelaunch";
   const href = (month?: string) => (prelaunch ? HOST_APPLY_HREF : `${openHereHref(place.id)}${month ? `&month=${month}` : ""}`);
-  const go = (e: { preventDefault: () => void }, month?: string) => {
-    if (store.currentUserId) return;
-    e.preventDefault();
-    requireAuth(() => router.push(href(month)), { reason: "open" });
-  };
+  // Guests run Open a House too (CLAUDE.md "Gäste"): they join at its end – the link just goes, nothing to stop.
+  const go: (e: { preventDefault: () => void }, month?: string) => void = () => undefined;
   return { href, go, prelaunch };
 }
 
@@ -372,13 +368,13 @@ function CapsuleContent({ place, mine, wrap = false }: { place: Place; mine: boo
       {/* "I'd join": public (it shows as "want to go" on the place's card), taken back with a click. Logged out: sign in first, then it's set. */}
       <button type="button" aria-pressed={joining} onClick={() => requireAuth(() => store.toggleWantToGo(place.id), { reason: "save" })} className={cn(button, "bg-(--surface) px-4 text-ink ring-1 ring-ink/8")}>
         {joining ? <Check aria-hidden className="size-4" strokeWidth={2.5} /> : <Heart aria-hidden className="size-4" />}
-        {joining ? tp("joinOn") : tp("join")}
+        {joining ? tp("joinOn") : tp("joinHereBtn")}
       </button>
       <a href={openHouse.href()} onClick={(e) => openHouse.go(e)} className={cn(button, "bg-(--action-bg) pl-1 pr-4 text-(--action-text)")}>
         <span aria-hidden className={headerActionPlus}>
           <Plus strokeWidth={2.5} />
         </span>
-        {openHouse.prelaunch ? tp("applyHere") : tp("openHouse")}
+        {openHouse.prelaunch ? tp("applyHere") : tp("startHere")}
       </a>
     </div>
   );

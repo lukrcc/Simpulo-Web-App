@@ -55,7 +55,7 @@ import { InviteSheet } from "@/components/InviteSheet";
 import { useCanInvite } from "@/lib/invites";
 import { useHouseRole } from "@/lib/useHouseRole";
 import { PastCrews } from "@/components/stay/ArcAfterwards";
-import { HouseActions, HouseDay, HouseLooking, HouseRules, HouseSpaceFacts, HouseJoinBar, HouseMore, HouseOffer, HouseWhy, RequestSummary } from "@/components/stay/HouseSections";
+import { HouseActions, HouseDay, HouseLooking, HouseRules, HouseSpaceFacts, HouseStay, HouseJoinBar, HouseMore, HouseOffer, HouseWhy, RequestSummary } from "@/components/stay/HouseSections";
 import { PaySheet } from "@/components/stay/PaySheet";
 import { InviteBanner, InviteJoinSheet } from "@/components/stay/HouseInvites";
 import { markRequestStarted } from "@/lib/email/requestStarted";
@@ -574,6 +574,7 @@ function StayDetailContent({ stay }: { stay: Stay }) {
               <HouseRooms stay={stay} />
             </div>
             <div className="empty:hidden">
+              <HouseStay stay={stay} />
               <HouseSpaceFacts stay={stay} />
             </div>
             <div className="empty:hidden">
@@ -702,6 +703,7 @@ function StayDetailContent({ stay }: { stay: Stay }) {
             <HouseRooms stay={stay} />
           </div>
           <div className="empty:hidden">
+            <HouseStay stay={stay} />
             <HouseSpaceFacts stay={stay} />
           </div>
         </>

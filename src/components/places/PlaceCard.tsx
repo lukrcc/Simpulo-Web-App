@@ -1,7 +1,7 @@
 "use client";
 
 // A Simpulo Place as a card (CLAUDE.md "Places-Karten neu"): wide (16:9), the frame of Explore's House card (notched, the photo's darkening)
-// – no heart, no badge, no hover button, no scale on hover (only the pointer). The notch always shows people:
+// – no heart, no badge, no hover button; the House cards' calm hover (.card-hover). The notch always shows people:
 //   signed in: a) someone of Your people said "I'd join" ("Jonas wants to go") · b) others did (1–3 faces, "Marco +2 want to go") · c) nobody: the place "📍 Canggu" (then the line under the name has no place) – formerly
 //   "✦ Be the first to go"; visitors: the faces blurred, only the number ("3 want to go"), else the place too.
 // "want to go" is only who said "I'd join" on the place's page (public, opt-in, Place.wantToGo); a saved heart never shows.
@@ -11,7 +11,6 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo, useRef } from "react";
 import { CARD_SIZES, shadeOf } from "@/components/HouseCard";
-import { useMonthName } from "@/components/explore/SearchFields";
 import { CardTab } from "@/components/ui/CardTab";
 import { cardTitle, houseCardTextShadow } from "@/components/ui/glass";
 import { Img } from "@/components/ui/Img";
@@ -19,13 +18,12 @@ import { useNotchClip } from "@/components/ui/notch";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { useFormat } from "@/i18n/format";
 import { convert, isCurrency } from "@/lib/currency";
-import { availableMonthsOf, hasPool, roomsOf } from "@/lib/simpuloPlaces";
+import { roomsOf } from "@/lib/simpuloPlaces";
 import { findUser, useStore } from "@/lib/store";
 import type { Place, User } from "@/lib/types";
 import { usePreferredCurrency } from "@/lib/usePreferredCurrency";
 import { cn, firstName } from "@/lib/utils";
 import { friendsOf, livedWithPeople } from "@/lib/yourPeople";
-import { feeForMonth } from "@/lib/fees";
 
 /** A price a month in the viewer's currency, rounded to a calm figure. */
 export function usePlacePrice() {
@@ -63,7 +61,6 @@ function usePlaceNotch(place: Place, town: string): Notch {
 export function PlaceCard({ place, className }: { place: Place; className?: string }) {
   const t = useTranslations("simpuloPlaces.card");
   const price = usePlacePrice();
-  const monthName = useMonthName();
   const l = place.listing;
   const frameRef = useRef<HTMLElement>(null);
   const clipRef = useRef<HTMLDivElement>(null);
@@ -74,15 +71,12 @@ export function PlaceCard({ place, className }: { place: Place; className?: stri
   const href = `/places/${place.id}`;
   const rooms = roomsOf(place);
   const n = rooms.length;
-  const months = availableMonthsOf(place);
-  // The month's rent ÷ n + the first month's fee (lib/fees.ts feeForMonth).
-  const rent = rooms.reduce((sum, r) => sum + r.pricePerMonth, 0) || place.monthlyRent || 0;
-  const perPerson = n > 0 ? rent / n + feeForMonth(1, rent / n) : 0;
+  // The card (CLAUDE.md "Places im Produkt"): name, where · rooms, "from {price} / month" (the cheapest room, the viewer's currency),
+  // "👥 n people interested" (who said "I'd join"; none – no line). No heart, no booking: the card leads to the place's page.
   const photo = place.photos[0];
-  const region = l?.location.region ?? l?.location.city ?? "";
-  // With the place in the notch, the line under the name leaves it out ("5 bedrooms · pool").
-  const facts = [t("bedrooms", { count: n }), ...(hasPool(place) ? [t("pool")] : []), ...(region && notch.kind === "people" ? [region] : [])].join(" · ");
-  const freeLine = months.length === 0 ? t("noMonths") : months.length === 1 ? t("freeOne", { month: monthName(months[0], "bare") }) : t("freeRange", { from: monthName(months[0], "bare"), to: monthName(months[months.length - 1], "bare") });
+  const cheapest = rooms.length ? Math.min(...rooms.map((r) => r.pricePerMonth)) : place.monthlyRent || 0;
+  const facts = [town, t("rooms", { count: n })].filter(Boolean).join(" · ");
+  const interested = (place.wantToGo ?? []).length;
 
   const notchContent = (
     <>
@@ -98,7 +92,7 @@ export function PlaceCard({ place, className }: { place: Place; className?: stri
   );
 
   return (
-    <article ref={frameRef} data-notch="pending" data-place-card={place.id} className={cn("notch-frame group relative isolate aspect-video cursor-pointer", className)}>
+    <article ref={frameRef} data-notch="pending" data-place-card={place.id} className={cn("notch-frame card-hover group relative isolate aspect-video cursor-pointer", className)}>
       <div className="card-depth h-full w-full">
         <div ref={clipRef} data-notch-clip data-surface="dark" className="relative h-full w-full overflow-hidden rounded-3xl rounded-tl-none bg-surface">
           <Link href={href} aria-label={place.name} className="absolute inset-0 block outline-none">
@@ -111,9 +105,8 @@ export function PlaceCard({ place, className }: { place: Place; className?: stri
           <div className={cn("pointer-events-none absolute inset-x-0 bottom-0 px-5 pb-5 text-on-image", houseCardTextShadow)}>
             <h3 className={cn("truncate text-card-title", cardTitle)}>{place.name}</h3>
             <p className="mt-1 truncate text-small text-on-image/85">{facts}</p>
-            <p className="mt-1 truncate text-body font-semibold text-on-image">
-              {perPerson > 0 ? `${t("approxPp", { price: price(perPerson, place.currency) })} · ${freeLine}` : freeLine}
-            </p>
+            {cheapest > 0 && <p className="mt-1 truncate text-body font-semibold text-on-image">{t("fromMonth", { price: price(cheapest, place.currency) })}</p>}
+            {interested > 0 && <p className="mt-1 truncate text-small text-on-image/85">{t("interested", { count: interested })}</p>}
           </div>
           <svg aria-hidden data-card-edge className="card-edge pointer-events-none absolute inset-0 z-30 size-full overflow-visible">
             <path fill="none" strokeWidth={2} vectorEffect="non-scaling-stroke" />

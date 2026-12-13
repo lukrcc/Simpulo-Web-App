@@ -3,7 +3,7 @@
 // The search panel's field (CLAUDE.md "Such-Panel – Fokus, Vorschläge"), from 744px in the Houses panel:
 // ① empty – three short rows of capsules: Recent (the last 3 applied searches, mock, kept in this browser), Popular now (the top 5 places
 //   with their Houses) and Starting soon (Houses starting in the next 14 days – sets that filter);
-// ② typing – live suggestions grouped Cities · Places (Simpulo Places) · Themes · Hosts · Houses (3 each, empty groups hidden); ↑/↓ choose, Enter takes, Esc clears
+// ② typing – live suggestions grouped Houses · Places (Simpulo Places) · Cities · Themes · Hosts (3 each + "See all" for Houses and Places, empty groups hidden); ↑/↓ choose, Enter takes, Esc clears
 //   the field first (a second Esc closes the panel); a place or theme sets the filter (the panel's draft), a host or House opens its page;
 // ③ nothing found – "No Houses in {term} yet." with "Open a House in {place}" and "Find my people for {place}" (the place prefilled); every
 //   such search is logged once (search_no_results, mock – for the admin later).
@@ -143,13 +143,15 @@ export function PanelSearch({ draft, setDraft }: { draft: SearchState; setDraft:
       .filter((h) => has(h.title))
       .slice(0, PER_GROUP)
       .map((h) => ({ key: `house-${h.id}`, label: h.title, run: () => router.push(`/house/${h.slug}`) }));
-    return [
+    // Houses first, then Places (CLAUDE.md "Places im Produkt"): at most 3 each, each with "See all"; then cities, themes, hosts.
+    const groups: { key: string; title: string; hits: Hit[]; seeAll?: string }[] = [
+      { key: "houses", title: t("groupHouses"), hits: found, seeAll: `/houses?q=${encodeURIComponent(q.trim())}` },
+      { key: "spots", title: t("groupSimpuloPlaces"), hits: spots, seeAll: "/places" },
       { key: "places", title: t("groupPlaces"), hits: places },
-      { key: "spots", title: t("groupSimpuloPlaces"), hits: spots },
       { key: "themes", title: t("groupThemes"), hits: themes },
       { key: "hosts", title: t("groupHosts"), hits: hosts },
-      { key: "houses", title: t("groupHouses"), hits: found },
-    ].filter((g) => g.hits.length > 0);
+    ];
+    return groups.filter((g) => g.hits.length > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, houses, e, store]);
   const flat = groups.flatMap((g) => g.hits);
@@ -262,6 +264,11 @@ export function PanelSearch({ draft, setDraft }: { draft: SearchState; setDraft:
                   </button>
                 );
               })}
+              {g.seeAll && (
+                <button type="button" onClick={() => router.push(g.seeAll!)} className="w-fit rounded-full px-3 py-1 text-left text-small font-semibold text-muted transition-colors hover:text-ink">
+                  {t("seeAll")}
+                </button>
+              )}
             </div>
           ))}
         </div>

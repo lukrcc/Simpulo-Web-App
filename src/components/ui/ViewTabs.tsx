@@ -12,9 +12,9 @@ const CAP = "inline-flex h-9 items-center justify-center whitespace-nowrap round
 const ON = "bg-ink text-(--text-inverse)";
 const OFF = "bg-(--chip-bg) text-ink hover:bg-(--chip-bg-hover)";
 
-export function ViewTabs({ tabs, active, label, className }: { tabs: readonly ViewTab[]; active: string | null; label: string; className?: string }) {
+export function ViewTabs({ tabs, active, label, className, phones = false }: { tabs: readonly ViewTab[]; active: string | null; label: string; className?: string; /** Also on phones (a filter in the page, not a navigation) – wrapping */ phones?: boolean }) {
   return (
-    <div role="group" aria-label={label} data-view-tabs className={cn("pointer-events-auto flex flex-nowrap gap-2 max-md:hidden", className)}>
+    <div role="group" aria-label={label} data-view-tabs className={cn("pointer-events-auto flex gap-2", phones ? "flex-wrap" : "flex-nowrap max-md:hidden", className)}>
       {tabs.map((tab) => {
         const on = tab.key === active;
         const cls = cn(CAP, "press", on ? ON : OFF);

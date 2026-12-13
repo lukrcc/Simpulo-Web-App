@@ -1735,6 +1735,7 @@ const en = {
         "groupThemes": "Themes",
         "groupHosts": "Hosts",
         "groupHouses": "Houses",
+        "seeAll": "See all →",
         "noneIn": "No Houses in {term} yet.",
         "openIn": "Open a House in {place}",
         "findPeopleFor": "Find my people for {place}",
@@ -2762,6 +2763,11 @@ const en = {
       "waitingForHost": "Request sent · waiting for the host",
       "invitedAnswerBy": "Invited · answer by {date}",
       "invitedAnswer": "Invited · answer soon",
+      "stay": {
+        "title": "Where you'll stay",
+        "external": "Stay: external listing",
+        "open": "Stay: to be decided"
+      },
       "space": {
         "title": "The space",
         "bedrooms": "{count, plural, =0 {No separate bedroom} one {# bedroom} other {# bedrooms}}",
@@ -8542,6 +8548,12 @@ const en = {
     "title": "Places",
     "summary": "{count, plural, one {# place} other {# places}} · {countries, plural, one {# country} other {# countries}}",
     "intro": "Places waiting for a crew. Pick one and start a House.",
+    "waiting": {
+      "title": "Places waiting for a crew",
+      "line": "Pick a place, start a House, find your people.",
+      "cities": "Cities",
+      "all": "All"
+    },
     "empty": "No places here yet.",
     "card": {
       "rooms": "{count, plural, one {# room} other {# rooms}}",
@@ -8576,7 +8588,9 @@ const en = {
       "pool": "pool",
       "approxPp": "~{price} pp",
       "freeOne": "free {month}",
-      "freeRange": "free {from}–{to}"
+      "freeRange": "free {from}–{to}",
+      "fromMonth": "from {price} / month",
+      "interested": "👥 {count, plural, one {# person interested} other {# people interested}}"
     },
     "page": {
       "facts": "At a glance",
@@ -8620,6 +8634,8 @@ const en = {
       "example": "This is an example. Real Places open in {month}.",
       "applyHere": "Apply to host",
       "openHouse": "Open a House",
+      "startHere": "Start a House here",
+      "joinHereBtn": "I'd join here",
       "capsulePrice": "~{low}–{high} pp",
       "capsulePriceOne": "~{price} pp",
       "back": "Back",

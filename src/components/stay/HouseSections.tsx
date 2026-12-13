@@ -27,6 +27,7 @@ import { platformOf } from "@/lib/platforms";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { ListingInfo } from "./AccommodationTile";
 import { MEDIA } from "@/config/breakpoints";
+import { placeLocation, roomsOf as placeRoomsOf, simpuloPlaceOfStay } from "@/lib/simpuloPlaces";
 
 /**
  * A typical day's time, short: no leading zero; a range of whole hours without ":00" – "07:00–11:00" → "7–11", "11:30" stays, "07:00" → "7:00",
@@ -258,6 +259,34 @@ export function HouseRules({ stay }: { stay: Stay }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/**
+ * "Where you'll stay" (CLAUDE.md "Places im Produkt"): a House on a Simpulo Place shows it as a compact card (photo, name, rooms, where) –
+ * to the place's page; without one a plain line: "Stay: external listing" (a link to a listing) or "Stay: to be decided".
+ */
+export function HouseStay({ stay }: { stay: Stay }) {
+  const t = useTranslations("house.page.stay");
+  const tc = useTranslations("simpuloPlaces.card");
+  const store = useStore();
+  const place = simpuloPlaceOfStay(store.places, stay);
+  return (
+    <section aria-labelledby="house-stay" data-house-stay>
+      <SectionHead id="house-stay" title={t("title")} />
+      {place ? (
+        <Link href={`/places/${place.id}`} className="mt-3 flex max-w-[480px] items-center gap-4 rounded-(--card-radius) bg-(--surface) p-3 pr-5 shadow-(--shadow-card) transition-[scale] duration-150 hover:scale-[0.99]">
+          <span className="relative size-20 shrink-0 overflow-hidden rounded-2xl bg-(--fill)">{place.photos[0] && <Img src={place.photos[0]} alt="" fill sizes="80px" className="object-cover" />}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-body-lg font-semibold text-ink">{place.name}</span>
+            <span className="block truncate text-small text-muted">{[tc("rooms", { count: placeRoomsOf(place).length }), placeLocation(place)].filter(Boolean).join(" · ")}</span>
+          </span>
+          <ArrowRight aria-hidden className="size-4 shrink-0 text-muted" />
+        </Link>
+      ) : (
+        <p className="mt-3 text-body-lg text-muted">{stay.listing?.url || stay.accommodationLink ? t("external") : t("open")}</p>
+      )}
     </section>
   );
 }

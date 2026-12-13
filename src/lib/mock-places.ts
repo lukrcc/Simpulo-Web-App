@@ -166,7 +166,12 @@ const WANT_TO_GO: Record<string, string[]> = {
   "pl-bali-ubud": ["u25", "u31", "u33"],
   "pl-bkk-ari": ["u26"],
   "pl-lisbon": ["u15", "u27"],
+  // CLAUDE.md "Places im Produkt": interest in Bangkok and Chiang Mai too.
+  "pl-bkk-thonglor": ["u28", "u32"],
+  "pl-chiangmai": ["u29"],
 };
+/** ⚠ MOCK (CLAUDE.md "Places im Produkt"): Houses that live in a Simpulo Place (simpuloPlaceId) – the booked IRL House Bangkok in Thonglor. */
+const SIMPULO_LINKS: Record<string, string> = { s22: "pl-bkk-thonglor" };
 const LISTED_AT: Record<string, string> = { "pl-kpg": "2026-12-02T09:00:00.000Z", "pl-tenerife": "2026-12-06T09:00:00.000Z" };
 
 /** The users' view of a place: the type, region, line, Curated, outdoor space, the rooms (EUR → the place's currency) and the rent as their sum. */
@@ -245,7 +250,8 @@ export function withMockPlaces(stays: Stay[]): { stays: Stay[]; places: Place[] 
   return {
     stays: stays.map((s) => {
       const place = placeOf.get(s.id);
-      return place && !s.isExample && (place.rounds || s.hostId === place.ownerId) && sameTown(s, place) ? { ...s, placeId: place.id } : s;
+      const linked = SIMPULO_LINKS[s.id] && !s.isExample ? { ...s, simpuloPlaceId: SIMPULO_LINKS[s.id] } : s;
+      return place && !s.isExample && (place.rounds || s.hostId === place.ownerId) && sameTown(s, place) ? { ...linked, placeId: place.id } : linked;
     }),
     places: MOCK_PLACES.map((entry) => {
       const { windows, rounds, ...place } = entry;

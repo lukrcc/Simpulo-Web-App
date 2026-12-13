@@ -24,6 +24,7 @@ import { scrollUnderHeader } from "@/lib/scrollUnderHeader";
 import { ExplorePrelaunch } from "@/components/explore/ExplorePrelaunch";
 import { BeFirstHere, NearbyShelf, NoHouseYet, NotifyLine } from "@/components/explore/NoHouseYet";
 import { IntentResults } from "@/components/explore/IntentResults";
+import { PlacesWaitingRow } from "@/components/places/PlacesWaitingRow";
 import { getVisibleHouses } from "@/lib/data/visibleHouses";
 import { canPay, launch, showsExamples, useDepthChoice, usePlatformPhase } from "@/config/platform";
 import { HOST_APPLY_HREF, useJoinWaitlist } from "@/components/platform/useJoinWaitlist";
@@ -507,6 +508,8 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
               </Fragment>
             ))}
         </div>
+        {/* Under the House sections (CLAUDE.md "Places im Produkt"): "Places waiting for a crew" – only while browsing, only with Places. */}
+        {!searchView && !scoped && <PlacesWaitingRow />}
       </Wrap>
 
     </div>
