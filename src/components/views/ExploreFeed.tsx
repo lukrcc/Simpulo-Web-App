@@ -602,7 +602,8 @@ function compareBy(sort: SortKey, a: Stay, b: Stay, shiftDays?: (s: Stay) => num
     const start = (s: Stay) => Date.parse(s.startDate) + (shiftDays?.(s) ?? 0) * 86_400_000;
     return start(a) - start(b) || a.startDate.localeCompare(b.startDate);
   }
-  if (sort === "newest") return b.createdAt.localeCompare(a.createdAt);
+  // Without `createdAt` (a Suggested House) last.
+  if (sort === "newest") return (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
   const price = (s: Stay) => eurRange(s)?.min ?? Number.POSITIVE_INFINITY;
   return price(a) - price(b) || a.startDate.localeCompare(b.startDate);
 }

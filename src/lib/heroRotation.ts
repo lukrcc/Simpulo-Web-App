@@ -32,7 +32,7 @@ export function heroWeight(stay: Stay, host: User | undefined, now: number | nul
   if (now !== null) {
     const start = Date.parse(`${stay.startDate}T00:00:00Z`);
     if (start - now <= STARTS_SOON_DAYS * DAY) weight *= STARTS_SOON;
-    if (now - Date.parse(stay.createdAt) <= JUST_OPENED_DAYS * DAY) weight *= JUST_OPENED;
+    if (stay.createdAt && now - Date.parse(stay.createdAt) <= JUST_OPENED_DAYS * DAY) weight *= JUST_OPENED;
   }
   return weight;
 }

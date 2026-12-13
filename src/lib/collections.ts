@@ -18,14 +18,21 @@ export interface Collection {
 
 const DAY_MS = 86_400_000;
 const todayIso = () => new Date().toISOString().slice(0, 10);
-const daysBetween = (from: string, to: string) => Math.round((Date.parse(to.slice(0, 10)) - Date.parse(from.slice(0, 10))) / DAY_MS);
+/** Whole days from `from` to `to`; null when either date is missing (a Suggested House has no `createdAt`) – the callers treat null as "no". */
+const daysBetween = (from: string | undefined, to: string | undefined): number | null => {
+  if (!from || !to) return null;
+  const days = Math.round((Date.parse(to.slice(0, 10)) - Date.parse(from.slice(0, 10))) / DAY_MS);
+  return Number.isFinite(days) ? days : null;
+};
+/** The day under `limit` days – false without a date. */
+const within = (days: number | null, limit: number) => days !== null && days <= limit;
 
 /** A House's state right now: the shelves that take turns in the list. */
 const STATE_COLLECTIONS: readonly Collection[] = [
-  { id: "startingSoon", slug: "starting-soon", dated: true, filter: (s) => s.startDate >= todayIso() && daysBetween(todayIso(), s.startDate) <= STARTING_SOON_DAYS && openSpots(s) > 0 },
+  { id: "startingSoon", slug: "starting-soon", dated: true, filter: (s) => Boolean(s.startDate) && s.startDate >= todayIso() && within(daysBetween(todayIso(), s.startDate), STARTING_SOON_DAYS) && openSpots(s) > 0 },
   { id: "lastSpot", slug: "last-spot", filter: (s) => openSpots(s) === 1 },
-  { id: "justOpened", slug: "just-opened", dated: true, filter: (s) => daysBetween(s.createdAt, todayIso()) <= JUST_OPENED_DAYS && s.spotsFilled <= 1 && openSpots(s) > 0 },
-  { id: "shortTrips", slug: "short-trips", filter: (s) => s.startDate !== "" && stayNights(s) <= 5 },
+  { id: "justOpened", slug: "just-opened", dated: true, filter: (s) => within(daysBetween(s.createdAt, todayIso()), JUST_OPENED_DAYS) && s.spotsFilled <= 1 && openSpots(s) > 0 },
+  { id: "shortTrips", slug: "short-trips", filter: (s) => Boolean(s.startDate) && Boolean(s.endDate) && stayNights(s) <= 5 },
 ];
 
 const THEME_COLLECTIONS: readonly Collection[] = [

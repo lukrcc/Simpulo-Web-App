@@ -34,7 +34,7 @@ export interface ThemeRow {
 export function themeStats(input: { stays: readonly Stay[]; users: readonly User[]; savedSearches: readonly SavedSearch[]; waitlist: readonly WaitlistEntry[]; today: string; ranges: { current: { from: string; to: string }; previous: { from: string; to: string } } }) {
   const { stays, users, savedSearches, waitlist, today, ranges } = input;
   const real = stays.filter(isReal);
-  const inRange = (iso: string, r: { from: string; to: string }) => iso.slice(0, 10) >= r.from && iso.slice(0, 10) <= r.to;
+  const inRange = (iso: string | undefined, r: { from: string; to: string }) => Boolean(iso) && iso!.slice(0, 10) >= r.from && iso!.slice(0, 10) <= r.to;
   const savedIds = users.flatMap((u) => u.savedStayIds ?? []);
   const rows: ThemeRow[] = activeThemes().map((id) => {
     const mine = real.filter((s) => topThemeOfStay(s) === id);
