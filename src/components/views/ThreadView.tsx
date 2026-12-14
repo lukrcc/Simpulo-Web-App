@@ -8,11 +8,11 @@ import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { cn } from "@/lib/utils";
 import { SearchX } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type ReactNode, use, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, use, useEffect, useState } from "react";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { DoItAgainCard } from "@/components/chat/ChatCards";
 import { Composer, type ReplyDraft } from "@/components/chat/Composer";
-import { MessageList, NewestFirstContext } from "@/components/chat/MessageList";
+import { MessageList } from "@/components/chat/MessageList";
 import { DEFAULT_CHAT_COLOR, OwnChatColorContext, useChatColor, type ChatColor } from "@/lib/chatColors";
 import { ChatTitleBar, CrewChatMenu } from "@/components/chat/ThreadHeader";
 import { SafetyMenu } from "@/components/safety/SafetyMenu";
@@ -31,10 +31,6 @@ import { MEDIA } from "@/config/breakpoints";
 import { addTicketFollowUp } from "@/lib/admin/store";
 import { SUPPORT_THREAD_ID, useSupportThread } from "@/lib/support/conversation";
 import { useVisualViewport } from "@/lib/useVisualViewport";
-import { useTabBarGeometry } from "@/lib/useTabBarGeometry";
-import { MESSENGER } from "@/config/messenger";
-import { ChatInfoPanel } from "@/components/chat/ChatInfoPanel";
-import { setChatInfoOpen, useChatInfoOpen } from "@/lib/messengerLayout";
 
 /** /messages/[threadId] – every open chat has its own URL (CLAUDE.md "Zurück-Navigation einheitlich"): phones the chat as its own page;
  *  from 744px the list and this chat side by side (the same InboxList as /messages). */
@@ -88,7 +84,6 @@ function SupportContent({ embedded }: { embedded: boolean }) {
           replyTo={replyTo}
           onCancelReply={() => setReplyTo(null)}
           onSend={(text) => latestTicketId && addTicketFollowUp(latestTicketId, text)}
-          capsule={embedded}
         />
       }
     >
@@ -166,103 +161,38 @@ function UpdatesContent({ thread, embedded }: { thread: Thread; embedded: boolea
     markThreadRead(thread.id);
   }, [messageCount, thread.id, markThreadRead]);
   return (
-    <ThreadFrame embedded={embedded} head={embedded ? undefined : <p className="glass-float pointer-events-auto flex h-10 items-center rounded-full px-4 text-body font-semibold text-ink shadow-(--shadow-float)">{t("inbox.updates")}</p>}>
+    <ThreadFrame embedded={embedded} head={<p className="flex h-16 items-center border-b border-line px-6 text-body font-semibold text-ink">{t("inbox.updates")}</p>}>
       <MessageList thread={thread} emptyText={t("thread.notFound")} onReply={() => {}} />
     </ThreadFrame>
   );
 }
 
 /**
- * The chat: messages over the whole height, the glass head and the floating glass composer over them. Both can grow (a pinned vote, a reply
- * being written), so their heights are measured and the messages keep clear of them (--chat-top, --chat-bottom).
+ * The chat (CLAUDE.md "Messages neu – ruhig wie ein Messenger"): one column – the head fixed on top (a fine line under it), what's pinned (an
+ * open vote, a crew's place card, a message request), the messages filling the rest (they scroll on their own, new ones scroll to the end),
+ * the input fixed at the foot with the messages' 24px edge. From 744px the right column under the top bar; phones its own full screen.
  */
-function ThreadFrame({ embedded, head, tabs, composer, children, color, aside }: { embedded: boolean; /** The info panel over the chat (ChatInfoPanel) */ aside?: ReactNode; /** The chat colour (lib/chatColors.ts) – own bubbles, send, a faint glow */ color?: ChatColor; head?: ReactNode; /** Later: Chat · Crew · Plan · Moments · Me – a row under the head, inside the glass (not built yet) */ tabs?: ReactNode; composer?: ReactNode; children: ReactNode }) {
-  // ONE calm background (CLAUDE.md "Messenger ruhig"): the "cream" tokens – light, and their dark variant in dark mode; no backgrounds to pick.
+function ThreadFrame({ embedded, head, tabs, composer, children, color, aside }: { embedded: boolean; /** Over the chat (unused for now) */ aside?: ReactNode; /** The chat colour (lib/chatColors.ts) – own bubbles, send */ color?: ChatColor; head?: ReactNode; /** Later: a row under the head */ tabs?: ReactNode; composer?: ReactNode; children: ReactNode }) {
+  // ONE calm background (CLAUDE.md "Messenger ruhig"): the "cream" tokens – light, and their dark variant in dark mode.
   const theme = "cream";
-  // From 744px (list and chat side by side) the variant of config/messenger.ts: 'top' – the input line at the top, the newest message right
-  // under it; 'bottom' – the input line at the bottom, the newest last. The chat page on phones keeps it at the bottom.
-  const top = embedded && MESSENGER.composerPosition === "top";
   // The mobile chat page follows the visual viewport (the keyboard); embedded (desktop column) it doesn't need to.
   useVisualViewport(!embedded);
-  const stageRef = useRef<HTMLDivElement>(null);
-  const headRef = useRef<HTMLDivElement>(null);
-  const composerRef = useRef<HTMLDivElement>(null);
-  const lastComposerH = useRef(0);
-  useLayoutEffect(() => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    const measure = () => {
-      stage.style.setProperty("--chat-top", top ? "0px" : `${headRef.current?.offsetHeight ?? 0}px`);
-      // From 744px the composer floats over the tab bar's room: the messages keep clear of both (CLAUDE.md "Messages – schwebende Glas-Elemente").
-      const h = composerRef.current?.offsetHeight ?? 0;
-      // The input's glass reaches the window's bottom (its padding holds the tab bar's room): its height is all the messages keep clear of.
-      stage.style.setProperty("--chat-bottom", top ? "0px" : `${h}px`);
-      // From 744px the soft 16px step over the solid surface: the last message rests 16px above it (CLAUDE.md "Messages – feste Fläche unten").
-      stage.style.setProperty("--chat-edge-step", "0px");
-      // The composer grew (more lines): the room under the messages grows with it – go to the end.
-      const pane = stage.querySelector<HTMLElement>(".scroll-pane");
-      if (embedded && pane && h > lastComposerH.current && lastComposerH.current > 0) requestAnimationFrame(() => pane.scrollTo({ top: pane.scrollHeight }));
-      lastComposerH.current = h;
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    if (headRef.current) observer.observe(headRef.current);
-    if (composerRef.current) observer.observe(composerRef.current);
-    // The top fade shows only once the messages aren't at their very top (scroll events don't bubble – listen in the capture phase).
-    const onScroll = (e: Event) => {
-      const pane = e.target as HTMLElement;
-      if (!pane.classList?.contains("scroll-pane")) return;
-      if (pane.scrollTop > 0) stage.dataset.scrolled = "";
-      else delete stage.dataset.scrolled;
-    };
-    stage.addEventListener("scroll", onScroll, true);
-    return () => {
-      observer.disconnect();
-      stage.removeEventListener("scroll", onScroll, true);
-    };
-  }, [top, embedded]);
-  const stage = top ? (
-    // 'top': the input line first (a fine line under it), then what's pinned (an open vote), then the messages – the newest first.
-    <div ref={stageRef} className="relative flex h-full min-h-0 flex-col overflow-hidden">
-      {composer && (
-        <div ref={composerRef} className="shrink-0 border-b border-ink/8 bg-(--chat-bg) px-4">
-          <div className="mx-auto max-w-[920px]">{composer}</div>
-        </div>
-      )}
+  const stage = (
+    <div className="relative flex h-full min-h-0 flex-col overflow-hidden">
       {(head || tabs) && (
-        <div ref={headRef} className="shrink-0">
-          {head}
-          {tabs && <div data-chat-tabs>{tabs}</div>}
-        </div>
-      )}
-      <NewestFirstContext.Provider value>{children}</NewestFirstContext.Provider>
-    </div>
-  ) : (
-    <div ref={stageRef} className="relative flex h-full min-h-0 flex-col overflow-hidden">
-      {/* The head (phones: back, the House or person, "…"; from 744px only what's pinned) – solid, the messages scroll under it. */}
-      {(head || tabs) && (
-        // No head bar (CLAUDE.md "Messages – Titel-Kapsel"): the title capsule floats at the top centre, the messages scroll visibly behind it.
-        <div ref={headRef} className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col items-center gap-2 pt-3 pr-[calc(2*var(--axis-shift,0px))] max-md:pt-[calc(var(--safe-top)+8px)]">
+        <div data-chat-head className="relative z-20 shrink-0">
           {head}
           {tabs && <div data-chat-tabs>{tabs}</div>}
         </div>
       )}
       {children}
-      {/* From 744px (CLAUDE.md "Messages – ruhiger Rand"): the messages fade out calmly – at the top under the chat strip (40px) and at the
-          foot from 140px above the composer to the window's edge (to the page's tinted colour, ~90 % at the bottom, a blur rising to 12px). */}
-      {/* CLAUDE.md "Messages – Glas": no surface or fade under the input any more – head and input are glass, the messages show behind. */}
-      {composer &&
-        (embedded ? (
-          <ComposerCapsule ref={composerRef}>{composer}</ComposerCapsule>
-        ) : (
-          // Phones: the input line at the bottom on the chat's ground.
-          <div ref={composerRef} data-composer-bar className="absolute inset-x-0 bottom-0 z-20 bg-(--chat-bg) px-4 pb-[max(12px,var(--safe-bottom))] pt-1">
-            <div className="mx-auto max-w-[760px]">{composer}</div>
-          </div>
-        ))}
+      {composer && (
+        <div data-composer-bar className={cn("shrink-0 bg-(--chat-bg) pt-2", embedded ? "px-6 pb-[calc(var(--tabbar-safe)+8px)] lg:pb-4" : "px-3 pb-[max(12px,var(--safe-bottom))]")}>
+          {composer}
+        </div>
+      )}
     </div>
   );
-  // From 744px: the right column on the page's ground, the same as the list's (one background, a fine vertical line between them).
   if (embedded)
     return (
       <div data-chat-theme={theme} data-chat-color={color ?? DEFAULT_CHAT_COLOR} className="chat-dark flex h-full min-h-0 bg-(--chat-bg)">
@@ -273,19 +203,17 @@ function ThreadFrame({ embedded, head, tabs, composer, children, color, aside }:
       </div>
     );
 
-  // Mobile page (< 744px): its own screen over the whole window – no tab bar, no header; fixed to the visual viewport (--vv-top/--vv-h,
-  // useVisualViewport), so with the keyboard open the field sits right on it; under the status bar's strip (--safe-top). md+: below the top
-  // header. data-app-pane="always" drops the footer and main's bottom padding – the page itself never scrolls.
+  // Phones (< 744px): its own screen over the whole window – no tab bar, no header; fixed to the visual viewport (--vv-top/--vv-h), so with the
+  // keyboard open the field sits right on it. data-app-pane="always" drops the footer and main's bottom padding – the page never scrolls.
   return (
     <div
       data-app-pane="always"
       data-chat-theme={theme}
-      className="chat-dark relative z-41 overflow-hidden bg-(--chat-bg) max-md:fixed max-md:inset-x-0 max-md:top-(--vv-top,0px) max-md:h-(--vv-h,100dvh) md:h-[calc(100dvh-var(--header-total)-var(--tabbar-safe))]"
+      data-chat-color={color ?? DEFAULT_CHAT_COLOR}
+      className="chat-dark relative z-41 overflow-hidden bg-(--chat-bg) max-md:fixed max-md:inset-x-0 max-md:top-(--vv-top,0px) max-md:h-(--vv-h,100dvh) max-md:pt-(--safe-top) md:h-[calc(100dvh-var(--header-total)-var(--tabbar-safe))]"
     >
-      <div className="relative mx-auto h-full min-h-0 w-full max-w-3xl">
-        {stage}
-        {aside}
-      </div>
+      {stage}
+      {aside}
     </div>
   );
 }
@@ -322,12 +250,6 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
   const guestIn = guestId !== undefined && stay !== undefined && isCrewMember(store, stay, guestId);
   const guestName = guestId ? findUser(store, guestId)?.name.split(" ")[0] : undefined;
 
-  // The info (CLAUDE.md "Messages – Titel-Kapsel"): the title capsule opens it as a panel over the chat – the chat keeps its width. Closed
-  // again when the chat changes.
-  const infoOpen = useChatInfoOpen();
-  const showInfo = !inline && infoOpen;
-  useEffect(() => () => setChatInfoOpen(false), [thread.id]);
-  const onInfo = inline ? undefined : () => setChatInfoOpen(!infoOpen);
   const router = useRouter();
   // The chat colour of this person for this chat (lib/chatColors.ts, CLAUDE.md "Chat-Farben pro Chat").
   const [color] = useChatColor(store.currentUserId, thread.id);
@@ -338,7 +260,7 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
   const toName = request ? (findUser(store, request.toId)?.name.split(" ")[0] ?? "") : "";
   const requestBar =
     request && request.toId === me && request.state === "pending" ? (
-      <div data-message-request className="glass-float pointer-events-auto mx-4 flex flex-wrap items-center justify-center gap-3 rounded-[24px] px-4 py-2.5 shadow-(--shadow-float)">
+      <div data-message-request className="glass-float mx-4 mt-2 flex flex-wrap items-center justify-center gap-3 rounded-[24px] px-4 py-2.5 shadow-(--shadow-float)">
         <p className="text-body text-ink">{t("requestFrom", { name: fromName })}</p>
         <span className="flex gap-2">
           <PanelCapsule on onClick={() => store.answerMessageRequest(thread.id, true)}>
@@ -367,7 +289,6 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
     <ThreadFrame
       embedded={embedded}
       color={color}
-      aside={showInfo ? <ChatInfoPanel thread={thread} stay={stay} other={other} /> : undefined}
       // From 744px the House or person, the crew, settings and "…" are the info bar under list and chat (ChatInfoBar); phones keep the head.
       head={
         <>
@@ -377,8 +298,6 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
             stay={stay}
             other={other}
             embedded={embedded}
-            onInfo={onInfo}
-            infoOpen={showInfo}
             menu={
               thread.type === "house" && stay ? (
                 <CrewChatMenu stay={stay} threadId={thread.id} />
@@ -387,14 +306,14 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
               ) : undefined
             }
           />
-          {thread.type === "house" && stay && <div className="pointer-events-auto w-full">{<CrewVotes stay={stay} pinned />}</div>}
+          {thread.type === "house" && stay && <div className="w-full px-4 pt-2 empty:hidden">{<CrewVotes stay={stay} pinned />}</div>}
           {/* A crew in the making: "Next step: pick a place" (CLAUDE.md "I'm in → Crew in the making"). */}
-          {thread.type === "crew" && thread.groupId && <div className="pointer-events-auto w-full"><CrewPlaceCard groupId={thread.groupId} /></div>}
+          {thread.type === "crew" && thread.groupId && <div className="w-full px-4 pt-2"><CrewPlaceCard groupId={thread.groupId} /></div>}
           {requestBar}
         </>
       }
       // Your Simpulo chat is read-only (notices only).
-      composer={isSimpuloThread(thread) ? undefined : lockedLine !== null ? (lockedLine ? <p data-request-locked className={cn("mx-auto w-fit rounded-full px-5 py-3 text-center text-body text-muted", !embedded && "glass-float")}>{lockedLine}</p> : undefined) : <Composer threadId={thread.id} placeholder={thread.type === "house" || thread.type === "owner" || thread.type === "crew" ? t("composerCrew") : t("composerDirect", { name: otherName ?? "" })} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} capsule={embedded} />}
+      composer={isSimpuloThread(thread) ? undefined : lockedLine !== null ? (lockedLine ? <p data-request-locked className={cn("mx-auto w-fit rounded-full px-5 py-3 text-center text-body text-muted", !embedded && "glass-float")}>{lockedLine}</p> : undefined) : <Composer threadId={thread.id} placeholder={thread.type === "house" || thread.type === "owner" || thread.type === "crew" ? t("composerCrew") : t("composerDirect", { name: otherName ?? "" })} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} />}
     >
       <MessageList
         thread={thread}
@@ -415,39 +334,5 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
       />
     </ThreadFrame>
     </OwnChatColorContext.Provider>
-  );
-}
-
-/**
- * The composer from 744px (CLAUDE.md "Messages – Eingabe-Kapsel wie Tab-Bar"): ONE capsule exactly as wide, high, round and glassy as the tab
- * bar, 12px above it on the same axis (the window's middle) – measured from the tab bar (useTabBarGeometry). It grows upwards; the room under
- * it is the chat's ground, the messages fade out softly (80px) above it. Its wrapper's height is what the messages keep clear of.
- */
-function ComposerCapsule({ ref, children }: { ref: React.Ref<HTMLDivElement>; children: ReactNode }) {
-  const geo = useTabBarGeometry();
-  const capRef = useRef<HTMLDivElement>(null);
-  const [capH, setCapH] = useState(44);
-  useLayoutEffect(() => {
-    const el = capRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setCapH(el.offsetHeight));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const bottom = (geo?.bottom ?? 4) + 12;
-  // No fade and no ground under it any more (CLAUDE.md "Messages – Chat scrollt hinter die Kapseln"): the messages run on to the window's foot,
-  // blurred behind the composer and the tab bar (both glass). The wrapper is only a measure – its height is what the last message keeps clear
-  // of (tab bar + composer + the gaps). The capsule fully round on one line, 24px corners once it grows.
-  return (
-    <div ref={ref} data-composer-bar aria-hidden={false} className="pointer-events-none absolute inset-x-0 bottom-0 z-20" style={{ height: bottom + capH + 12 }}>
-      <div
-        ref={capRef}
-        data-composer-capsule
-        className="pointer-events-auto fixed z-30"
-        style={{ borderRadius: capH > 48 ? 24 : 22, ...(geo ? { left: geo.left, width: geo.width, bottom } : { left: "50%", width: "min(560px, calc(100% - 32px))", bottom, translate: "-50% 0" }) }}
-      >
-        {children}
-      </div>
-    </div>
   );
 }

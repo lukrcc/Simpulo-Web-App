@@ -3,9 +3,9 @@
 // The host's building blocks for one House – the requests (with the waitlist), the crew with its "…", the waitlist in order, a look into the
 // crew chat. Used by the House area (stay/HouseArea.tsx: Chat, Manage) and Your houses ("Review" sheet). The old detail view is gone.
 
-import { hidesPhotoUntilAccepted, profileHref } from "@/lib/privacy";
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
+import { hidesPhotoUntilAccepted } from "@/lib/privacy";
 import { knownThrough } from "@/lib/yourPeople";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -26,6 +26,8 @@ import { useFormat } from "@/i18n/format";
 import { crewThreadId, findUser, getCrew, getCrewThread, getInvited, joinedAt, paymentStatus, useStore } from "@/lib/store";
 import type { JoinRequest, Stay, User } from "@/lib/types";
 import { cn, openSpots } from "@/lib/utils";
+import { confirmedCount, groupSpots, isGroup, membersOf } from "@/lib/groupRequest";
+import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { ListRow } from "./DetailSection";
 import { hasOffer, waitlistOf, waitlistRequestsOf } from "@/lib/waitlist";
 
@@ -143,9 +145,9 @@ export function WaitlistRows({ stay }: { stay: Stay }) {
                   </span>
                 }
                 title={
-                  <Link href={profileHref(person.id)} className="truncate hover:underline">
+                  <ProfileTrigger userId={person.id} className="truncate hover:underline">
                     {person.name}
-                  </Link>
+                  </ProfileTrigger>
                 }
                 subtitle={offered ? t("waitlistOffered", { time: `${f.day(offered)} ${f.time(offered)}` }) : `${person.country} · ${t("waitlistAsked", { date: f.day(request.createdAt) })}`}
                 action={
@@ -200,9 +202,9 @@ export function CrewRows({ stay, manage = false }: { stay: Stay; manage?: boolea
                 lead={<Avatar user={member} size="md" linked />}
                 title={
                   <span className="flex min-w-0 items-center gap-1">
-                    <Link href={profileHref(member.id)} className="truncate hover:underline">
+                    <ProfileTrigger userId={member.id} className="truncate hover:underline">
                       {member.id === store.currentUserId ? t("you", { name: member.name }) : member.name}
-                    </Link>
+                    </ProfileTrigger>
                     {member.verified && <VerifiedBadge />}
                   </span>
                 }
@@ -239,9 +241,9 @@ export function CrewRows({ stay, manage = false }: { stay: Stay; manage?: boolea
             <ListRow
               lead={<Avatar user={person} size="md" linked className="opacity-60" />}
               title={
-                <Link href={profileHref(person.id)} className="text-muted hover:underline">
+                <ProfileTrigger userId={person.id} className="text-muted hover:underline">
                   {person.name}
-                </Link>
+                </ProfileTrigger>
               }
               subtitle={t("invitedNote")}
               aside={<StatusBadge status="invited" />}
@@ -294,8 +296,12 @@ export function RequestRow({ request, applicant, stay }: { request: JoinRequest;
   const router = useRouter();
   // Spots held by open invites count as taken – a full crew can't take anyone else.
   const waitlist = request.status === "waitlist_requested";
-  const isFull = !waitlist && openSpots(stay) === 0;
   const now = useNow();
+  // A group request (CLAUDE.md "Gemeinsam beitreten = Gruppen-Anfrage"): one card – everyone's faces, "Lukas + Ben · 2 spots · 1 of 2 confirmed";
+  // Accept takes the whole group (spots for everyone still in it).
+  const group = isGroup(request) ? membersOf(request) : null;
+  const groupSize = group ? groupSpots(request, now ?? 0) : 1;
+  const isFull = !waitlist && openSpots(stay) < Math.max(1, groupSize);
   const left = !waitlist && now !== null ? hoursLeft(request, now) : null;
 
 
@@ -306,11 +312,35 @@ export function RequestRow({ request, applicant, stay }: { request: JoinRequest;
       <Avatar user={applicant} size="md" linked={!photoHidden} mode={photoHidden ? "hidden" : "full"} />
       <div className="min-w-0 flex-1">
         <p className="flex min-w-0 items-center gap-1 text-body font-semibold text-ink">
-          <Link href={profileHref(applicant.id)} className="truncate hover:underline">
+          <ProfileTrigger userId={applicant.id} className="truncate hover:underline">
             {firstName}
-          </Link>
+          </ProfileTrigger>
           {applicant.verified && <VerifiedBadge />}
         </p>
+        {group && (
+          <div data-group-request className="mt-1 flex flex-wrap items-center gap-2">
+            <span className="flex -space-x-2">
+              {group.map((m, i) => {
+                const user = m.userId ? store.users.find((u) => u.id === m.userId) : undefined;
+                return user ? (
+                  <ProfileTrigger key={user.id} userId={user.id} className="rounded-full ring-2 ring-(--surface)">
+                    <PersonPhoto src={user.photos[0]} alt="" name={user.name} size={28} className="size-7" />
+                  </ProfileTrigger>
+                ) : (
+                  <span key={m.inviteToken ?? i} className="grid size-7 place-items-center rounded-full bg-(--fill) text-small text-muted ring-2 ring-(--surface)">?</span>
+                );
+              })}
+            </span>
+            <span className="text-small text-ink">
+              {t("group", {
+                names: group.map((m) => (m.userId ? (store.users.find((u) => u.id === m.userId)?.name.split(" ")[0] ?? "") : t("groupLink"))).join(" + "),
+                spots: groupSize,
+                confirmed: confirmedCount(request),
+                total: group.length,
+              })}
+            </span>
+          </div>
+        )}
         <p className="text-small text-muted">
           {f.ageAndCountry(applicant, true)} · {f.day(request.createdAt)}
           {applicant.photos.length === 0 && ` · ${t("noPhoto")}`}

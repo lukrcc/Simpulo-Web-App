@@ -105,3 +105,27 @@ function subscribeFilter(listener: () => void) {
 export function useFilterSlot(): HTMLElement | null {
   return useSyncExternalStore(subscribeFilter, () => filterSlot, () => null);
 }
+
+// The desktop top bar's three zones (CLAUDE.md "Top-Bar in drei Zonen"): the page's bar (ExploreBar) portals its areas' capsule into the
+// middle zone and Find my people · Open a House into the right zone, so the header lays the three zones out itself – one grid, CSS only.
+function makeSlot() {
+  let el: HTMLElement | null = null;
+  const ls = new Set<() => void>();
+  return {
+    set(next: HTMLElement | null) {
+      if (next === el) return;
+      el = next;
+      for (const l of ls) l();
+    },
+    subscribe(l: () => void) {
+      ls.add(l);
+      return () => ls.delete(l);
+    },
+    get: () => el,
+  };
+}
+const actionZone = makeSlot();
+export const setActionZoneSlot = actionZone.set;
+export function useActionZoneSlot(): HTMLElement | null {
+  return useSyncExternalStore(actionZone.subscribe, actionZone.get, () => null);
+}

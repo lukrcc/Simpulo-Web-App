@@ -2,7 +2,7 @@
 // German like the rest of the admin (an exception to "texts in admin.de.ts", as config/admin/marketing-plan.ts – asked for explicitly).
 // No invented numbers: the key figures stay "—" until real data is connected.
 
-export type StrategyRow = { label: string; text: string };
+export type StrategyRow = { label: string; text: string; /** A link under the text (an admin page) */ link?: { href: string; label: string } };
 export type StrategyCard = { id: string; title: string; kicker?: string; rows: StrategyRow[]; note?: string };
 
 /** The overview at the top: Fundament → three motors → "Manuell (Start)" as the base. */
@@ -64,6 +64,22 @@ export const STRATEGY_CARDS: readonly StrategyCard[] = [
       { label: "Formate", text: "„Day in my life in [Stadt]“ · „Things I wish I knew before moving to [Ort] alone“ · „Looking for 3 people for March in [Stadt]“ (beste)." },
       { label: "Technik", text: "Instagram + YouTube als Collab-Beitrag, TikTok per Datei. Werbung kennzeichnen, Nutzungsrechte in Creator-Bedingungen, Musik nur aus kommerzieller Bibliothek, keine Clips aus fremden Videos." },
       { label: "Annahme", text: "1 Mikro-Creator ≈ 15–20 Pläne/Monat → 15–20 Creator ≈ 200–300 Pläne ≈ 15 volle Houses/Monat." },
+    ],
+  },
+  {
+    id: "channels",
+    title: "Kanäle & Konten",
+    rows: [
+      { label: "Prinzip", text: "Marke sammelt, Founder erzählt, Creator verbreiten. Founder-Produktvideos als Collab zwischen Founder-Account und @simpulo – einmal posten, auf beiden Profilen sichtbar." },
+      { label: "@simpulo · Feed", text: "Creator (Collabs + Reposts, Hauptteil) · Produkt (Founder erklärt Simpulo ruhig wie eine Präsentation, gerne mit Humor, plus Bildschirmaufnahmen, 1×/Woche) · Einladung („Suggested House of the week“ mit Link, 1×/Woche)." },
+      { label: "@simpulo · Stories", text: "Neue Houses, Umfragen, Hinter-den-Kulissen, Reposts von Erwähnungen." },
+      { label: "@simpulo · Highlights", text: "How it works · Find my people · Open a House · Your money is safe · Creators · News · FAQ." },
+      { label: "@simpulo · Bio", text: "Ein Satz + Link + „Founder @…“." },
+      { label: "Founder · Inhalt", text: "Authentisch: Fotos von unterwegs, Laptop-Momente, Orte. Kein aufwendiger Videoschnitt am Anfang. Ab und zu in die Kamera sprechen (Warum Simpulo, Wochen-Update)." },
+      { label: "Founder · Highlights", text: "Building Simpulo · Bangkok · Bali · Setup." },
+      { label: "Founder · Bio", text: "„Building @simpulo“." },
+      { label: "Founder · Rolle", text: "Türöffner beim Anschreiben von Creatorn und Vermietern." },
+      { label: "Kontakte", text: "Instagram und WhatsApp sind Kanäle, die Kontaktliste im Admin ist das Gedächtnis (siehe Seite „Kontakte“).", link: { href: "/admin/contacts", label: "Zu den Kontakten →" } },
     ],
   },
   {

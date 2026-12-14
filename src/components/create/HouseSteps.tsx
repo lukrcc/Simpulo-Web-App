@@ -1,5 +1,6 @@
 "use client";
 
+import { useProfileModal } from "@/components/profile/ProfileModal";
 import { useFeatureFlag } from "@/lib/featureFlags";
 import { Check, ChevronRight, Home, ImagePlus, KeyRound, MapPin, Minus, Plus, Sparkles, Users, X } from "lucide-react";
 import { LIFESTYLES, MAX_EXTRAS, MAX_TAGS, SUGGESTED_TAGS, TAG_MAX_LENGTH } from "@/config/house-model";
@@ -2130,6 +2131,7 @@ function useDetailSummary(form: FormState) {
 
 /** No photo or name: publishing waits for them. */
 export function ProfileNote({ me }: { me?: User }) {
+  const { openProfile } = useProfileModal();
   const t = useTranslations("create.publish.profile");
   if (!me) return <p className="text-small text-muted">{t("loggedOut")}</p>;
   const missing = [!me.photos[0] && t("photo"), !me.name.trim() && t("name")].filter((item): item is string => Boolean(item));
@@ -2138,7 +2140,7 @@ export function ProfileNote({ me }: { me?: User }) {
     <p role="alert" className="flex flex-wrap items-center gap-3 text-small text-danger">
       <Avatar user={me} size="sm" />
       {t("hint", { items: missing.join(" & ") })}
-      <Button variant="tertiary" href="/profile?edit=1">
+      <Button variant="tertiary" onClick={() => openProfile(me.id, { edit: true })}>
         {t("edit")}
       </Button>
     </p>

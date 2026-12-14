@@ -6,6 +6,10 @@ import type { CardDef } from "./types";
 export const MARKETING_CARDS: readonly CardDef[] = [
   // Strategie (CLAUDE.md "Marketing › Strategie"): the strategy, read only (lib/data/marketingStrategy.ts) – the eleventh card, first.
   { topic: "strategy", icon: "Compass", tab: "strategy", main: "strategyMotors", subs: ["strategyFocus", "strategyPhase"], target: false },
+  // Kontakte (CLAUDE.md "Marketing › Kontakte"): the mini CRM – in the topic row only (no own card; the cards stay eleven).
+  { topic: "contacts", icon: "Contact", tab: "contacts", main: "strategyMotors", subs: [], target: false, hideCard: true },
+  // Explore-System (CLAUDE.md "Marketing › Explore-System"): the plan from the curated feed to the algorithm – read only, topic row only.
+  { topic: "exploreSystem", icon: "LayoutGrid", tab: "exploreSystem", main: "strategyMotors", subs: [], target: false, hideCard: true },
   // Treppe (CLAUDE.md "Marketing › Treppe"), the first capsule: the current step of the 10-step plan and when it goes on.
   { topic: "stairs", icon: "ListOrdered", tab: "stairs", main: "stairsStep", subs: ["stairsGoOn"], target: false },
   // Motoren (CLAUDE.md "Marketing › Motoren"): the running motors, the strongest by new guests.

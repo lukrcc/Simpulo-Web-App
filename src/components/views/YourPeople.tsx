@@ -1,5 +1,6 @@
 "use client";
 
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { ChevronLeft, ChevronRight, MessageCircle, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,7 +19,6 @@ import { activeInForOf } from "@/lib/inFor";
 import { openInviteFriends } from "@/lib/inviteFriends";
 import { crewThreadId } from "@/lib/links";
 import { currentHouseOf } from "@/lib/metrics/profile";
-import { profileHref } from "@/lib/privacy";
 import { placeShortOf, shortNameOf } from "@/lib/shortName";
 import { isCrewMember, settingsOf, useStore } from "@/lib/store";
 import type { Stay, User } from "@/lib/types";
@@ -163,7 +163,7 @@ function PersonCard({ person, today, onRemove }: { person: Person; today: string
   const status = shared.length === 0 ? t("metInPerson") : nowPlace ? t("nowHouses", { now: nowPlace, count: shared.length }) : t("housesCount", { count: shared.length });
   return (
     <li data-person-card={user.id} className="group relative -m-2 flex min-w-0 items-center gap-4 rounded-2xl p-2 transition-colors duration-150 hover:bg-ink/5">
-      <Link href={profileHref(user.id)} aria-label={name} className="absolute inset-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)" />
+      <ProfileTrigger userId={user.id} aria-label={name} className="absolute inset-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)" />
       <PersonPhoto src={user.photos[0]} alt="" name={user.name} size={64} className="size-16 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-body font-semibold text-ink">{name}</p>

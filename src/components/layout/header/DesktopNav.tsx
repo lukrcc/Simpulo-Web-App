@@ -1,65 +1,111 @@
 "use client";
 
-// The desktop's one top bar (CLAUDE.md "Desktop-Navigation oben – eine Leiste", from 1024px): the areas as ONE capsule between the search and
-// Find my people – signed in Explore · People · Messages · Manage (the tab bar's icons, its accents), as a guest Explore · How it works ·
-// For owners. The active area a pill behind it, its icon detail in --accent; in the flows none. Below 1280px icons only (the word as tooltip).
+// The desktop's one top bar (CLAUDE.md "Top-Bar: Suche · Nav · Aktionen", from 1024px): the areas exactly in the window's middle, no capsule –
+// signed in Explore · Network · Messages · Manage, as a guest Explore · How it works · For owners. The active area bold with one gliding stroke
+// under it; in the flows none.
 // Right of ♡ the theme button (☾/☀) and the account: signed in the avatar (its menu), as a guest "Log in" and "Join" (the one filled capsule). Phones and tablets
 // below 1024px: nothing of this – they keep the tab bar.
-import { BookOpen, BuildingComplexPlus, LogOut, MessageCircle, Moon, Sun, Settings as SettingsIcon, UserRound, ArrowLeftRight, Info } from "lucide-react";
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
+import { CalendarCheck, LogOut, MessageCircle, Moon, Settings as SettingsIcon, Sun, UserRound, ArrowLeftRight, CircleHelp } from "lucide-react";
+import { useThemeToggle } from "@/components/settings/ThemeSwitch";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useRequireAuth } from "@/components/auth/AuthProvider";
-import { useMessagesUnread } from "@/components/notifications/useNotifications";
-import { CompassTab, ManageTab, PeopleTab } from "@/components/ui/AccentIcons";
-import { Avatar } from "@/components/ui/Avatar";
+import { CompassTab, HousePlusAccent, PeopleAccent, PeopleTab } from "@/components/ui/AccentIcons";
+import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
+import { Img } from "@/components/ui/Img";
+import { CountBadge } from "@/components/ui/CountBadge";
 import { getCurrentUser, useStore } from "@/lib/store";
-import { applyThemePref, useThemePref, type ThemePref } from "@/lib/theme";
-import { useThemeToggle } from "@/components/settings/ThemeSwitch";
+import { useNavBadges } from "@/lib/useNavBadges";
 import { cn } from "@/lib/utils";
-import { useHasPlaces, useSwitchView } from "@/lib/viewMode";
+import { useSwitchView } from "@/lib/viewMode";
+import { useIsAdmin } from "@/lib/admin/access";
 
-const ITEM =
-  "float-press relative z-10 flex h-8 min-w-0 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3.5 text-nav font-medium text-ink focus-visible:outline-2 focus-visible:outline-(--focus-ring) data-on:bg-(--view-switch-on) data-on:font-semibold [&_svg]:size-[18px]";
+// The capsule's four entries (CLAUDE.md "Nav-Kapsel: alle Einträge gleiches Verhalten"): ONE NavItem – Explore · Network │ Find my people ·
+// Open a House. Plain links: regular in the secondary grey, hover only the words a little darker (150ms), active (its page or its flow)
+// semibold in the primary colour; in every state transparent – no background, border, shadow or outline, no tap highlight, no press; a focus
+// ring only on :focus-visible. Each word keeps the room of its bold version (an invisible copy in 600, height 0). The only difference: the two
+// actions' icons in the accent.
+const NAV_ITEM =
+  "relative flex h-full shrink-0 items-center gap-2 whitespace-nowrap rounded-full border-0 bg-transparent px-3 text-nav font-normal text-muted shadow-none outline-none transition-colors duration-150 [-webkit-tap-highlight-color:transparent] hover:bg-transparent hover:text-ink/80 active:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) data-on:font-semibold data-on:text-ink data-on:hover:text-ink [&_svg]:size-[18px]";
+/** The word, with an invisible bold copy under it that holds the width (height 0). */
+const WORD = "inline-flex flex-col after:invisible after:block after:h-0 after:overflow-hidden after:font-semibold after:content-[attr(data-text)]";
+
+export function NavItem({ href, label, icon, active, accent = false }: { href: string; label: string; icon: ReactNode; active: boolean; /** Find my people / Open a House: the icon in the accent */ accent?: boolean }) {
+  return (
+    <Link href={href} aria-current={active ? "page" : undefined} data-on={active || undefined} data-nav-item className={NAV_ITEM}>
+      <span className={cn("flex", accent && "text-(--accent)")}>{icon}</span>
+      <span data-nav-word data-text={label} className={WORD}>
+        {label}
+      </span>
+    </Link>
+  );
+}
 
 const EXPLORE_RE = /^\/(houses|places|collections(\/.*)?|co-living\/.*)?$/;
 
-/** The areas' capsule (inside the bar's row, ExploreBar). Render inside Suspense (usePathname). */
+/** The capsule's entries (TopBar) – the same for everyone. Render inside Suspense (usePathname). */
 export function DesktopNav() {
+  const t = useTranslations("nav.desktop");
+  const tc = useTranslations("explore.capsule");
+  const pathname = usePathname() ?? "";
+  // Open a House: the existing way in (before the launch "Apply to host"; the first time the host onboarding) – guests run the flow too.
+  const openEntry = useOpenHouseEntry();
+  const on = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
+  return (
+    <nav data-desktop-nav aria-label={t("label")} className="flex h-full shrink-0 items-center gap-1 max-lg:hidden">
+      <NavItem href="/" label={t("explore")} icon={<CompassTab aria-hidden active={false} strokeWidth={1.75} />} active={EXPLORE_RE.test(pathname)} />
+      <NavItem href="/network" label={t("people")} icon={<PeopleTab aria-hidden active={false} strokeWidth={1.75} />} active={on("/network")} />
+      <span aria-hidden data-nav-divider className="mx-1 h-5 w-px shrink-0 bg-line" />
+      <NavItem href="/go" label={tc("findPeople")} icon={<PeopleAccent aria-hidden />} active={on("/go")} accent />
+      <NavItem href={openEntry.href} label={tc("openHouse")} icon={<HousePlusAccent aria-hidden />} active={on("/create")} accent />
+    </nav>
+  );
+}
+
+/** Right: Messages and Manage as round buttons (signed in) – the icon grey, on their page the primary colour on a slightly darker circle. */
+export function DesktopRound() {
   const t = useTranslations("nav.desktop");
   const pathname = usePathname() ?? "";
   const store = useStore();
-  const unread = useMessagesUnread().chats;
+  // The badges come from one hook (lib/useNavBadges.ts) – never worked out in the icons.
+  const badges = useNavBadges();
   const me = store.currentUserId;
-  const item = (key: string, href: string, label: string, icon: (active: boolean) => ReactNode, active: boolean, badge?: number) => (
-    <Link key={key} href={href} aria-current={active ? "page" : undefined} data-on={active || undefined} aria-label={label} data-tooltip={label} className={ITEM}>
-      <span className="relative flex">
-        {icon(active)}
-        {badge !== undefined && badge > 0 && (
-          <span aria-hidden className="absolute -right-2 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-(--accent) px-1 text-badge font-semibold leading-none tabular-nums text-on-signal">
-            {badge > 9 ? "9+" : badge}
-          </span>
-        )}
-      </span>
-      <span data-nav-label className="max-xl:hidden">{label}</span>
+  if (!me) return null;
+  const round = (key: string, href: string, label: string, icon: ReactNode, active: boolean, badge: ReactNode) => (
+    <Link
+      key={key}
+      href={href}
+      aria-label={label}
+      data-tooltip={label}
+      aria-current={active ? "page" : undefined}
+      data-round-on={active || undefined}
+      data-account-capsule
+      className={cn("material float-press pointer-events-auto relative grid size-(--float-height) shrink-0 place-items-center rounded-full", active ? "text-ink" : "text-muted hover:text-ink")}
+    >
+      {icon}
+      {badge}
     </Link>
   );
-  const on = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
   return (
-    <div data-action-capsule data-desktop-nav role="navigation" aria-label={t("label")} className="material relative flex h-(--float-height) shrink-0 items-center gap-0.5 rounded-full px-1 max-lg:hidden">
-      {item("explore", "/", t("explore"), (a) => <CompassTab aria-hidden active={a} strokeWidth={a ? 1.5 : 1.75} />, EXPLORE_RE.test(pathname))}
-      {me ? (
-        <>
-          {item("people", "/people", t("people"), (a) => <PeopleTab aria-hidden active={a} strokeWidth={a ? 1.5 : 1.75} />, on("/people"))}
-          {item("messages", "/messages", t("messages"), (a) => <MessageCircle aria-hidden strokeWidth={a ? 2 : 1.75} />, on("/messages"), unread)}
-          {item("manage", "/manage", t("manage"), (a) => <ManageTab aria-hidden active={a} strokeWidth={a ? 1.5 : 1.75} />, on("/manage"))}
-        </>
-      ) : (
-        <>
-          {item("how", "/how-it-works", t("howItWorks"), () => <Info aria-hidden strokeWidth={1.75} />, on("/how-it-works"))}
-          {item("owners", "/owners", t("owners"), () => <BuildingComplexPlus aria-hidden strokeWidth={1.75} />, on("/owners"))}
-        </>
+    <div data-round-zone className="pointer-events-auto flex shrink-0 items-center gap-3 max-lg:hidden">
+      {round(
+        "messages",
+        "/messages",
+        t("messages"),
+        <MessageCircle aria-hidden className="size-[18px]" strokeWidth={1.75} />,
+        pathname === "/messages" || pathname.startsWith("/messages/"),
+        <CountBadge count={badges.messages} />,
+      )}
+      {round(
+        "manage",
+        "/manage",
+        t("manage"),
+        <CalendarCheck aria-hidden className="size-[18px]" strokeWidth={1.75} />,
+        pathname === "/manage" || pathname.startsWith("/manage/"),
+        <CountBadge count={badges.manage} />,
       )}
     </div>
   );
@@ -85,36 +131,36 @@ export function DesktopAccount() {
     );
   return (
     <div data-account-zone className="pointer-events-auto flex shrink-0 items-center gap-3 max-lg:hidden">
+      {/* The theme always stays its own button in the bar, between Saved and the avatar (CLAUDE.md "Theme-Toggle bleibt"). */}
       <ThemeButton />
       <AvatarMenu />
     </div>
   );
 }
 
-/** ☾ / ☀ (CLAUDE.md "Desktop-Navigation oben"): a round button like Saved – the moon in the light mode, the sun in the dark one; a click switches
- *  light ↔ dark. The same choice as Appearance in the avatar's menu and Settings (lib/theme – the cookie and the account). */
+/** ☾ / ☀: a round button like the others – the moon in the light mode, the sun in the dark one; a click switches light ↔ dark (the same choice
+ *  as Theme in the avatar's menu and Settings – lib/theme). */
 function ThemeButton() {
   const t = useTranslations("settings.ui.appearance");
   const { mode, toggle } = useThemeToggle();
   const Icon = mode === "dark" ? Sun : Moon;
   const label = mode === "dark" ? t("toLight") : t("toDark");
   return (
-    <button type="button" data-account-capsule onClick={toggle} aria-label={label} data-tooltip={label} className="material float-press grid size-(--float-height) place-items-center rounded-full text-(--text)!">
+    <button type="button" data-account-capsule data-theme-button onClick={toggle} aria-label={label} data-tooltip={label} className="material float-press grid size-(--float-height) place-items-center rounded-full text-ink">
       <Icon aria-hidden className="size-[18px]" strokeWidth={1.75} />
     </button>
   );
 }
 
-/** The avatar's menu: Profile · Settings · List your place (or Owner view) · How it works · Appearance (Light · Dark · System) · Log out. */
+/** The avatar's menu (CLAUDE.md "Top-Bar final"): Profile · Theme (Light · Dark · System) · Settings · (Owner view with a place) · Log out. */
 function AvatarMenu() {
   const t = useTranslations("nav.desktop");
   const store = useStore();
   const me = getCurrentUser(store);
-  const pathname = usePathname() ?? "";
   const router = useRouter();
-  const hasPlaces = useHasPlaces();
   const switchView = useSwitchView(router.push);
-  const pref = useThemePref();
+  // The owner view only for admins (CLAUDE.md "Avatar-Menü schlank"): null while the sign-in is being looked up – then nothing.
+  const isAdmin = useIsAdmin() === true;
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const menuId = useId();
@@ -130,12 +176,9 @@ function AvatarMenu() {
     };
   }, [open]);
   if (!me) return null;
-  const ringed = pathname === "/profile" || pathname.startsWith("/profile/") || pathname === "/settings" || pathname.startsWith("/settings/");
-  const setTheme = (next: ThemePref) => {
-    applyThemePref(next);
-    store.setAppearance(next);
-  };
-  const row = "flex h-10 w-full items-center gap-3 rounded-xl px-3 text-body text-ink transition-colors duration-150 hover:bg-(--float-hover) focus-visible:outline-2 focus-visible:outline-(--focus-ring)";
+  const row = "flex h-10 w-full items-center gap-3 rounded-xl px-3 text-body text-ink transition-colors duration-150 hover:bg-(--chip-bg) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)";
+  const rule = <div role="separator" aria-hidden className="mx-3 my-1.5 h-px bg-(--line)" />;
+  const legal = "rounded text-small text-muted underline-offset-4 hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-(--focus-ring)";
   const close = () => setOpen(false);
   return (
     <div ref={wrap} className="pointer-events-auto relative shrink-0">
@@ -147,60 +190,53 @@ function AvatarMenu() {
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((v) => !v)}
-        className={cn("material float-press grid size-(--float-height) place-items-center overflow-hidden rounded-full", ringed && "ring-2 ring-(--accent) ring-offset-2 ring-offset-(--bg)")}
+        data-avatar-button
+        className="float-press grid size-(--float-height) place-items-center overflow-hidden rounded-full bg-(--fill) shadow-(--float-shadow)"
       >
-        <Avatar user={me} size="xs" className="max-w-none" />
+        {/* The photo fills the circle (object-cover), no ring; no photo: a neutral circle with the person's silhouette. */}
+        {me.photos[0] ? (
+          <Img src={me.photos[0]} alt="" width={40} height={40} className="size-full object-cover" />
+        ) : (
+          <UserRound aria-hidden className="size-[18px] text-muted" strokeWidth={1.75} />
+        )}
       </button>
+      {/* A solid surface (light white 98 %, dark the raised surface 98 %), never glass – readable over the bar's dark scroll state too. */}
       {open && (
-        <div id={menuId} role="menu" aria-label={t("account")} className="material absolute right-0 top-[calc(100%+8px)] w-64 rounded-2xl p-1.5 shadow-(--float-shadow)">
-          <Link role="menuitem" href="/profile" onClick={close} className={row}>
-            <UserRound aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
-            {t("profile")}
-          </Link>
+        <div id={menuId} role="menu" aria-label={t("account")} data-avatar-menu className="absolute right-0 top-[calc(100%+8px)] w-72 rounded-(--card-radius) bg-(--avatar-menu-bg) p-1.5 text-ink shadow-(--shadow-md)">
+          <ProfileTrigger role="menuitem" userId={me.id} onOpen={close} className={cn(row, "h-auto py-2")}>
+            <span className="size-10 shrink-0 overflow-hidden rounded-full bg-(--fill)">{me.photos[0] ? <Img src={me.photos[0]} alt="" width={40} height={40} className="size-full object-cover" /> : <UserRound aria-hidden className="m-2.5 size-5 text-muted" strokeWidth={1.75} />}</span>
+            <span className="flex min-w-0 flex-col items-start text-left">
+              <span className="truncate font-semibold text-ink">{me.name}</span>
+              <span className="text-small text-muted">{t("viewProfileCard")}</span>
+            </span>
+          </ProfileTrigger>
+          {rule}
           <Link role="menuitem" href="/settings" onClick={close} className={row}>
             <SettingsIcon aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
             {t("settings")}
           </Link>
-          {hasPlaces ? (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                close();
-                switchView("owner");
-              }}
-              className={row}
-            >
-              <ArrowLeftRight aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
-              {t("ownerView")}
-            </button>
-          ) : (
-            <Link role="menuitem" href="/list-your-place" onClick={close} className={row}>
-              <BuildingComplexPlus aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
-              {t("listPlace")}
-            </Link>
-          )}
-          <Link role="menuitem" href="/how-it-works" onClick={close} className={row}>
-            <BookOpen aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
-            {t("howItWorks")}
+          <Link role="menuitem" href="/help" onClick={close} className={row}>
+            <CircleHelp aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
+            {t("help")}
           </Link>
-          <div className="px-3 pb-1.5 pt-2">
-            <p className="text-small text-muted">{t("appearance")}</p>
-            <div role="radiogroup" aria-label={t("appearance")} className="mt-2 grid grid-cols-3 gap-1 rounded-full bg-(--chip-bg) p-0.5">
-              {(["light", "dark", "system"] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={pref === value}
-                  onClick={() => setTheme(value)}
-                  className={cn("h-8 rounded-full text-small transition-colors duration-150", pref === value ? "bg-(--chip-on-bg) font-semibold text-(--chip-on-text)" : "text-muted hover:text-ink")}
-                >
-                  {t(value)}
-                </button>
-              ))}
-            </div>
-          </div>
+          {isAdmin && (
+            <>
+              {rule}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  close();
+                  switchView("owner");
+                }}
+                className={row}
+              >
+                <ArrowLeftRight aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
+                {t("ownerView")}
+              </button>
+            </>
+          )}
+          {rule}
           <button
             type="button"
             role="menuitem"
@@ -214,6 +250,19 @@ function AvatarMenu() {
             <LogOut aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
             {t("logOut")}
           </button>
+          <p className="flex flex-wrap items-center gap-x-1.5 px-3 pb-1.5 pt-2.5 text-small text-muted">
+            <Link href="/impressum" onClick={close} className={legal}>
+              {t("impressum")}
+            </Link>
+            <span aria-hidden>·</span>
+            <Link href="/privacy" onClick={close} className={legal}>
+              {t("privacy")}
+            </Link>
+            <span aria-hidden>·</span>
+            <Link href="/terms" onClick={close} className={legal}>
+              {t("terms")}
+            </Link>
+          </p>
         </div>
       )}
     </div>

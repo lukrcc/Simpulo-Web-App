@@ -17,6 +17,7 @@ import { AppBadge } from "@/components/AppBadge";
 import { StandaloneWelcome } from "@/components/auth/StandaloneWelcome";
 import { CurrencyHint } from "@/components/layout/CurrencyHint";
 import { AppShell } from "@/components/layout/AppShell";
+import { ProfileModalProvider } from "@/components/profile/ProfileModal";
 import { ToastProvider } from "@/components/ui/Toast";
 import { SITE_URL } from "@/lib/seo";
 import { StoreProvider } from "@/lib/store";
@@ -102,7 +103,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <ToastProvider>
             <AuthProvider>
               <InstallPromptProvider>
-                <AppShell>{children}</AppShell>
+                {/* Profiles open only as a pop-up over the current page – no navigation (CLAUDE.md "Profil als Pop-up"). */}
+                <ProfileModalProvider>
+                  <AppShell>{children}</AppShell>
+                </ProfileModalProvider>
               </InstallPromptProvider>
               <DevSwitcher />
               <NotifyBridge />

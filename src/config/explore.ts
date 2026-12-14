@@ -112,8 +112,10 @@ export const EXPLORE_RHYTHM = {
 
 /** From this many columns a real last spot can show two columns wide (lib/highlight.ts feedLayout). */
 export const HIGHLIGHT_MIN_COLS = 3;
-/** How many cards a page loads: four blocks of 2 rows (4 columns 32, 3 → 24, 2 → 16) – "Show {n} more" loads exactly one, always whole rows. */
-export const explorePageSize = (cols: number) => Math.max(1, cols) * EXPLORE_RHYTHM.rowsPerBlock * 4;
+/** "Places waiting for a crew" in the "All" view (CLAUDE.md "Explore – Places neu platziert"): at most this many cards; "See all" opens Ideas. */
+export const PLACES_ROW_MAX = 10;
+/** The "Ideas" view mixes about this many Suggested Houses, then one Place. */
+export const IDEAS_PER_PLACE = 3;
 
 /**
  * Explore's vertical spacing, the one place for it (Tailwind classes, so they end up in the CSS). --space-section between
@@ -139,7 +141,7 @@ export const EXPLORE_SPACING = {
   scopedTop: "pt-8",
   /** The last section to the footer. */
   feedEnd: "pb-(--space-section)",
-  /** "Show 24 more" under the grid: 48px (src/components/ui/LoadMore.tsx). */
+  /** The feed's end (skeletons, "You've seen all", "Retry") under the grid: 48px (src/components/explore/FeedEnd.tsx). */
   showMore: "mt-12",
   /** A shelf inside the list: above it, and below it when the list goes on. */
   shelfTop: "pt-(--space-section)",
@@ -147,3 +149,20 @@ export const EXPLORE_SPACING = {
   /** A row's heading to its cards. */
   rowCards: "mt-(--space-inner)",
 } as const;
+
+/**
+ * Explore's quick filters (CLAUDE.md "Explore – Filterleiste"): the neutral capsules beside All · Open · Ideas, in this order – change them
+ * here. Each sets one filter of the feed (lib/exploreFilters.ts); a place by its name (the search's places, lib/data/places.ts).
+ */
+export type QuickFilter =
+  | { key: "thisMonth"; kind: "thisMonth" }
+  | { key: string; kind: "work"; work: "wifi" | "desk" | "cowork" }
+  | { key: string; kind: "spots"; min: 1 | 3 }
+  | { key: string; kind: "place"; place: string };
+export const QUICK_FILTERS: readonly QuickFilter[] = [
+  { key: "thisMonth", kind: "thisMonth" },
+  { key: "fastWifi", kind: "work", work: "wifi" },
+  { key: "freeSpots", kind: "spots", min: 1 },
+  { key: "bali", kind: "place", place: "Bali" },
+  { key: "bangkok", kind: "place", place: "Bangkok" },
+];

@@ -12,6 +12,7 @@ import { rememberedSpotlight, rememberSpotlight } from "@/lib/houseTransition";
 import { findUser, getCrew, getCurrentUser, useStore } from "@/lib/store";
 import type { Stay, Vibe } from "@/lib/types";
 import { firstName } from "@/lib/utils";
+import { TrackedCard } from "@/components/explore/CuratedRowView";
 
 /*
  * The home page's Spotlight from 744px (CLAUDE.md "Spotlight natives Scrollen"; phones: SpotlightHero). The SAME native row as every other
@@ -33,7 +34,7 @@ const MIN_GAP = 24;
 /** The cards 12 % below the former "three whole cards and two thirds" size (CLAUDE.md "Houses-Hero" 6): more of the side cards shows. */
 const CARD_SCALE = 0.88;
 
-export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero }: { stays: Stay[]; /** Open Houses of a category */ countOf: (vibe: Vibe) => number; onPickVibe: (vibe: Vibe) => void; /** Before the launch and in the beta: the launch hero instead of the greeting (components/explore/SpotlightIntro) */ launchHero?: LaunchHero }) {
+export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero, toolbar }: { /** Explore's filter row, under the greeting and over the cards (CLAUDE.md "Explore – Filterleiste") */ toolbar?: React.ReactNode; stays: Stay[]; /** Open Houses of a category */ countOf: (vibe: Vibe) => number; onPickVibe: (vibe: Vibe) => void; /** Before the launch and in the beta: the launch hero instead of the greeting (components/explore/SpotlightIntro) */ launchHero?: LaunchHero }) {
   const t = useTranslations("explore");
   const store = useStore();
   const me = getCurrentUser(store);
@@ -145,6 +146,7 @@ export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero }: {
             <SpotlightGreeting launch={launchHero} name={me ? firstName(me) : null} vibes={themeVibes} countOf={countOf} onPick={onPickVibe} />
           </Container>
         )}
+        {toolbar && <Container className="mt-4">{toolbar}</Container>}
       </div>
       <section ref={rowRef} data-spot-row aria-label={t("featuredHouses")} className="relative mt-(--spot-gap,40px)">
         <Shelf snap={false} copies={COPIES} startIndex={startIndex} step="card" onRest={onRest} top="">
@@ -161,7 +163,14 @@ export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero }: {
                 style={{ width: "var(--spot-w)" }}
               >
                 {/* Exactly the shelves' card ("Your people are going": variant="shelf", the same props) – no card of its own, no wrapper look. */}
-                <HouseCard variant="shelf" stay={stay} host={host} crew={crew} />
+                {copy === middleCopy ? (
+                  // Measured (CLAUDE.md "Explore-Kuration"): seen and clicked, row "spotlight", its position – the middle copy only.
+                  <TrackedCard houseId={stay.id} row="spotlight" position={i + 1}>
+                    <HouseCard variant="shelf" stay={stay} host={host} crew={crew} />
+                  </TrackedCard>
+                ) : (
+                  <HouseCard variant="shelf" stay={stay} host={host} crew={crew} />
+                )}
               </div>
             )),
           )}

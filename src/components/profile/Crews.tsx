@@ -1,7 +1,6 @@
 "use client";
 
-import { profileHref } from "@/lib/privacy";
-import Link from "next/link";
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { useTranslations } from "next-intl";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
@@ -64,9 +63,9 @@ export function LivedWithSection({ entries }: { entries: LivedWithEntry[] }) {
       <ul className="mt-2">
         {entries.map(({ user, house }) => (
           <li key={user.id}>
-            <Link href={profileHref(user.id)} className="block">
+            <ProfileTrigger userId={user.id} className="block">
               <ListRow lead={<Avatar user={user} size="md" />} title={user.name} subtitle={house.title} />
-            </Link>
+            </ProfileTrigger>
           </li>
         ))}
       </ul>

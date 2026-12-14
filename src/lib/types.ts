@@ -16,6 +16,8 @@ export type {
   Attribution,
   Currency,
   JoinRequest,
+  GroupMember,
+  GroupMemberStatus,
   LockDetails,
   Message,
   ChatCard,

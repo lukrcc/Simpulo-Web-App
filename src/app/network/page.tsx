@@ -12,9 +12,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("people"), robots: PRIVATE_ROBOTS };
 }
 
-/** /people – the People tab (CLAUDE.md "People-Tab"): Your people · Going soon · Suggested for you. With a trip from /go in the address it
+/** /network – the Network tab (formerly /people) (CLAUDE.md "People-Tab"): Your people · Going soon · Suggested for you. With a trip from /go in the address it
  *  shows Find my people's results instead (CLAUDE.md "Houses aufräumen"). */
-export default function PeoplePage() {
+export default function NetworkPage() {
   // useSearchParams (the trip from /go) under its own boundary (CLAUDE.md "Suspense für Routen-Hooks").
   return (
     <>

@@ -36,3 +36,6 @@ export const includedOfferOf = (s: ModelStay) => {
   const offer = offerOf(s);
   return offer?.included ? offer : null;
 };
+
+/** How people get in (CLAUDE.md "House-Detail"): "request" (the default – the host says yes) or "instant" (straight in). */
+export const joinModeOf = (s: Pick<Stay, "joinMode">): "request" | "instant" => s.joinMode ?? "request";

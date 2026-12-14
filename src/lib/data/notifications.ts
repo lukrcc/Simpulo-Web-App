@@ -51,6 +51,10 @@ export type NotifyEventKey =
   // The waitlist (src/lib/waitlist.ts)
   | "waitlistRequest"
   | "requestWithdrawn"
+  // Group requests (lib/groupRequest.ts)
+  | "groupInvite"
+  | "groupConfirmed"
+  | "groupDeclined"
   | "requestExpired"
   | "houseCancelled"
   | "waitlistAccepted"
@@ -126,6 +130,9 @@ export type NotifyEventKey =
 export const KEY_TYPE: Record<NotifyEventKey, NotificationType> = {
   newRequest: "request_received",
   reminderPendingRequests: "request_received",
+  groupInvite: "crew_invite",
+  groupConfirmed: "request_received",
+  groupDeclined: "request_received",
   accepted: "request_accepted",
   declined: "request_declined",
   crewFull: "crew_full",

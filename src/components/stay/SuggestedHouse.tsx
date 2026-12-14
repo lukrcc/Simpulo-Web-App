@@ -15,6 +15,7 @@ import { useFormatLocale } from "@/i18n/formatLocale";
 import { placeByName } from "@/lib/data/places";
 import type { Stay } from "@/lib/types";
 import { useStore } from "@/lib/store";
+import { planSaved } from "@/lib/exploreEvents";
 
 const monthsOf = (stay: Stay) => Math.max(1, Math.round((Date.parse(`${stay.endDate}T00:00:00Z`) - Date.parse(`${stay.startDate}T00:00:00Z`)) / (30 * 86_400_000)));
 
@@ -57,6 +58,8 @@ export function SuggestedHouse({ stay }: { stay: Stay }) {
     requireAuth(
       () => {
         store.interestSuggested(stay.id);
+        // Measured (CLAUDE.md "Explore-Kuration"): a plan saved from this House – with the Explore card it came from, if any.
+        planSaved(stay.id);
         router.push(`/go?${templateParams(stay)}`);
       },
       { reason: "save" },

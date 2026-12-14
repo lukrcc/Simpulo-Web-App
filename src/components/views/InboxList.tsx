@@ -1,10 +1,11 @@
 "use client";
 
+import { GroupInvitesList } from "@/components/stay/GroupInvite";
 import { contactsUnlocked, maskContacts } from "@/lib/contactFilter";
 import { isSimpuloThread } from "@/lib/store";
 import { messagesBase, useMessagesScope } from "@/lib/messagesScope";
 import { useReloadOnReturn } from "@/lib/useReloadOnReturn";
-import { ChevronRight, LifeBuoy, MessageCircle, MoreHorizontal, Search } from "lucide-react";
+import { ChevronRight, LifeBuoy, MessageCircle, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSearchParams } from "next/navigation";
@@ -29,7 +30,6 @@ import { DIRECT_MESSAGE_POLICY } from "@/config/policies";
 import { shortNameOf } from "@/lib/shortName";
 import { messageRequestOf } from "@/lib/messageRequest";
 import { cn, housePhotos } from "@/lib/utils";
-import { LIST_W } from "@/lib/messengerLayout";
 import { useNow } from "@/lib/useNow";
 
 interface ThreadRow {
@@ -186,6 +186,8 @@ function InboxContent({ selected }: { selected?: string }) {
       />
     ) : (
       <>
+        {/* Asked along on a group request: Confirm · Decline at the top (CLAUDE.md "Gemeinsam beitreten = Gruppen-Anfrage"). */}
+        {scope !== "owner" && <GroupInvitesList className="mt-4 mb-2 md:mt-0" />}
         {current.length > 0 && <div className="mt-4 md:mt-0">{list(current)}</div>}
         {current.length === 0 && past.length === 0 && q === "" && <p className="mt-6 text-small text-muted">{t("housesEmpty")}</p>}
         {past.length > 0 && (
@@ -208,20 +210,6 @@ function InboxContent({ selected }: { selected?: string }) {
   // The open chat's colour tints the chat area.
   const [chatColor] = useChatColor(me, deskActive);
   const searchRef = useRef<HTMLInputElement>(null);
-  // CLAUDE.md "Messages Desktop als App-Layout": from 744px no page header (html[data-app-layout], globals.css) – list and chat reach the
-  // window's top; the tab bar centres over the chat area (--msg-left, and --msg-right while the info column is open – ThreadView).
-  // The list a fixed 280px (CLAUDE.md "Messages – feste schmale Chatliste"): no dragging, nothing stored. --msg-left keeps the window axis.
-  const listW = LIST_W;
-  useEffect(() => {
-    if (!isDesktop) return;
-    const root = document.documentElement;
-    root.dataset.appLayout = "messages";
-    root.style.setProperty("--msg-left", `${listW}px`);
-    return () => {
-      delete root.dataset.appLayout;
-      root.style.removeProperty("--msg-left");
-    };
-  }, [isDesktop, listW]);
   useEffect(() => {
     if (!isDesktop) return;
     // ⌘K / Ctrl+K: into the list's search.
@@ -248,9 +236,6 @@ function InboxContent({ selected }: { selected?: string }) {
         <ChatRail rows={current} activeId={deskActive} panelOpen={railOpen} setPanelOpen={setRailOpen} onSearch={() => {
             setRailOpen(true);
             requestAnimationFrame(() => searchRef.current?.focus());
-          }} onPast={() => {
-            setPastOpen(true);
-            setRailOpen(true);
           }}>
           <div className="flex h-16 shrink-0 items-center gap-2 px-3">
             <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-(--fill) px-4 transition-shadow focus-within:shadow-[0_0_0_1.5px_var(--text)]">
@@ -316,9 +301,9 @@ function useRowInfo(thread: Thread) {
 }
 
 /** The row's picture: Simpulo Support's mark, a person in a circle (with the House's badge), or the House in a rounded square – 48px. */
-function RowPicture({ row, size = 48, active = false }: { row: ThreadRow; /** 44px in the list, 52px in the rail, 48 / 40 / 32 elsewhere */ size?: 32 | 40 | 44 | 48 | 52; /** The open chat: a 2px ring round the circle (dark: light) */ active?: boolean }) {
+function RowPicture({ row, size = 48, active = false, plain = false }: { row: ThreadRow; /** 44px in the list, 56px in the rail, 48 / 40 / 32 elsewhere */ size?: 32 | 40 | 44 | 48 | 52 | 56; /** The open chat: a 2px ring round the circle (dark: light) */ active?: boolean; /** No House badge on a person (CLAUDE.md "Messages neu") */ plain?: boolean }) {
   const { avatar, cover } = row;
-  const box = cn(size === 32 ? "size-8" : size === 40 ? "size-10" : size === 44 ? "size-11" : size === 52 ? "size-13" : "size-12", active && "rounded-full ring-2 ring-(--text) ring-offset-2 ring-offset-(--chat-bg)");
+  const box = cn(size === 32 ? "size-8" : size === 40 ? "size-10" : size === 44 ? "size-11" : size === 52 ? "size-13" : size === 56 ? "size-14" : "size-12", active && "rounded-full ring-2 ring-(--text) ring-offset-2 ring-offset-(--chat-bg)");
   if (row.support)
     return (
       <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-ink text-inverse", box)}>
@@ -330,7 +315,7 @@ function RowPicture({ row, size = 48, active = false }: { row: ThreadRow; /** 44
       // Questions: the person in a circle 48px, the House as a rounded-square badge 20px at the bottom right (a 2px edge in the list's ground).
       <span className={cn("relative shrink-0", box)}>
         <PersonPhoto src={avatar.photos[0]} alt={avatar.name} size={size} className={cn("bg-line", box)} />
-        {cover && (
+        {cover && !plain && (
           // The House's badge: 16px, radius 4, no ring (CLAUDE.md "Messages – Person und House").
           <span className="absolute -bottom-0.5 -right-0.5 block size-4 overflow-hidden rounded-[4px]">
             <Img src={cover} alt="" fill sizes="16px" className="object-cover" />
@@ -341,7 +326,7 @@ function RowPicture({ row, size = 48, active = false }: { row: ThreadRow; /** 44
   if (cover)
     return (
       // House chats: the House's photo in a rounded square 48px (radius 12).
-      <span className={cn("relative shrink-0 overflow-hidden rounded-full bg-line", box)}>
+      <span className={cn("relative shrink-0 overflow-hidden bg-line", size >= 52 ? "rounded-[14px]" : "rounded-[10px]", box)}>
         <Img src={cover} alt="" fill sizes={`${size}px`} className="object-cover" />
       </span>
     );
@@ -372,7 +357,7 @@ function ThreadRowLink({ row, active }: { row: ThreadRow; active: boolean }) {
     >
       <span className="flex items-center gap-3 px-2.5 py-2">
         <span className="relative shrink-0">
-          <RowPicture row={row} size={44} active={active} />
+          <RowPicture row={row} size={44} active={active} plain />
           {unread && (
             <span role="img" aria-label={t("unreadCount", { count: unreadCount })} data-unread-badge className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-(--brand-action-fill) px-1.5 text-badge font-semibold tabular-nums text-on-signal ring-2 ring-(--surface)">
               {unreadCount > 9 ? "9+" : unreadCount}
@@ -391,61 +376,37 @@ function ThreadRowLink({ row, active }: { row: ThreadRow; active: boolean }) {
   );
 }
 
-/** The rail's colour ring per kind of chat (tokens.css): a House blue, a person violet, Simpulo orange. */
-const RING_OF = (row: ThreadRow) => (row.support ? "var(--ring-simpulo)" : row.thread.type === "house" || row.thread.type === "owner" || row.thread.type === "crew" ? "var(--ring-house)" : "var(--ring-person)");
-
-function ChatRail({ rows, activeId, panelOpen, setPanelOpen, onSearch, onPast, children }: { rows: ThreadRow[]; activeId: string | null; panelOpen: boolean; setPanelOpen: (open: boolean) => void; onSearch: () => void; onPast: () => void; /** The panel's content: the search and the whole list */ children: ReactNode }) {
+function ChatRail({ rows, activeId, panelOpen, setPanelOpen, onSearch, children }: { rows: ThreadRow[]; activeId: string | null; panelOpen: boolean; setPanelOpen: (open: boolean) => void; onSearch: () => void; /** The search panel's content: the field and the whole list (Past included) */ children: ReactNode }) {
   const t = useTranslations("messages.inbox");
   const base = messagesBase(useMessagesScope());
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
-  const cancel = () => {
-    if (closeTimer.current) clearTimeout(closeTimer.current);
-    closeTimer.current = null;
-  };
-  const closeSoon = () => {
-    cancel();
-    closeTimer.current = setTimeout(() => setPanelOpen(false), 200);
-  };
-  useEffect(() => cancel, []);
-  // Esc closes; a click on a chat in the panel closes it too (the route changes).
+  // The search panel (the magnifier): Esc and a click outside close it; picking a chat closes it too (the route changes).
   useEffect(() => {
     if (!panelOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPanelOpen(false);
+    const onDown = (e: PointerEvent) => !boxRef.current?.contains(e.target as Node) && setPanelOpen(false);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
   }, [panelOpen, setPanelOpen]);
+  // CLAUDE.md "Messages neu – ruhig wie ein Messenger": 88px, the magnifier on top, the chats newest first – a person a 56px circle, a House a
+  // 56px rounded square (radius 14); unread an orange badge with the count; nothing else. The open chat a 2px ring in the text colour 2px off;
+  // hover or focus shows the name to the right. The column scrolls on its own; a 1px line on its right from the top bar to the foot.
   return (
-    <div
-      ref={boxRef}
-      data-chat-rail
-      className="relative z-30 flex w-[88px] shrink-0 flex-col items-center border-r border-line"
-      onMouseEnter={() => {
-        cancel();
-        setPanelOpen(true);
-      }}
-      onMouseLeave={closeSoon}
-      onFocus={() => {
-        cancel();
-        setPanelOpen(true);
-      }}
-      onBlur={(e) => {
-        if (!boxRef.current?.contains(e.relatedTarget as Node)) closeSoon();
-      }}
-    >
-      <button type="button" onClick={onSearch} aria-label={t("searchLabel")} className="mt-4 grid size-11 shrink-0 place-items-center rounded-full bg-(--fill) text-ink transition-colors hover:bg-ink/10">
+    <div ref={boxRef} data-chat-rail className="relative z-30 flex w-[88px] shrink-0 flex-col items-center border-r border-line">
+      <button type="button" onClick={onSearch} aria-expanded={panelOpen} aria-label={t("searchLabel")} data-tooltip-side="right" className="mt-4 grid size-11 shrink-0 place-items-center rounded-full bg-(--fill) text-ink transition-colors hover:bg-ink/10">
         <Search aria-hidden className="size-5" />
       </button>
-      <ul className="no-scrollbar mt-4 flex min-h-0 w-full flex-1 flex-col items-center gap-3 overflow-y-auto overscroll-contain py-2">
+      <ul className="no-scrollbar mt-3 flex min-h-0 w-full flex-1 flex-col items-center gap-3 overflow-y-auto overscroll-contain px-2 pb-[calc(var(--tabbar-safe)+12px)] pt-2 lg:pb-4">
         {rows.map((row) => (
           <li key={row.thread.id}>
             <RailCircle row={row} active={row.thread.id === activeId} href={`${base}/${row.thread.id}`} />
           </li>
         ))}
       </ul>
-      <button type="button" onClick={onPast} aria-label={t("past")} className="mb-[calc(var(--tabbar-safe)+8px)] mt-2 grid size-9 shrink-0 place-items-center rounded-full bg-(--fill) text-muted transition-colors hover:text-ink">
-        <MoreHorizontal aria-hidden className="size-4" />
-      </button>
       {panelOpen && (
         <aside aria-label={t("title")} data-chat-sidebar data-rail-panel className="glass-float absolute bottom-3 left-full top-3 ml-2 flex w-[300px] flex-col overflow-hidden rounded-[24px] shadow-(--shadow-float)">
           {children}
@@ -455,23 +416,28 @@ function ChatRail({ rows, activeId, panelOpen, setPanelOpen, onSearch, onPast, c
   );
 }
 
-/** One chat in the rail: its 52px circle with a 2px colour ring 2px off it (the open chat 3px and scaled 1.08), the unread badge top right. */
+/** A House-like chat (House, crew in the making, owner) – a rounded square; a person, Simpulo, Support – a circle. */
+const isSquare = (row: ThreadRow) => !row.avatar && !row.support && (row.thread.type === "house" || row.thread.type === "owner" || row.thread.type === "crew");
+
+/** One chat in the rail: the 56px picture, the unread badge top right, the open chat a fine ring. */
 function RailCircle({ row, active, href }: { row: ThreadRow; active: boolean; href: string }) {
   const t = useTranslations("messages.inbox");
   const { unread, unreadCount } = useRowInfo(row.thread);
+  const square = isSquare(row);
   return (
     <Link
       href={href}
       scroll={false}
       aria-label={row.title}
+      data-tooltip={row.title}
+      data-tooltip-side="right"
       aria-current={active ? "page" : undefined}
       data-tap="none"
-      className={cn("relative block rounded-full transition-transform duration-150 motion-reduce:transition-none", active && "scale-[1.08]")}
-      style={{ boxShadow: `0 0 0 2px var(--chat-bg), 0 0 0 ${active ? 5 : 4}px ${RING_OF(row)}` }}
+      className={cn("relative block outline-offset-4", square ? "rounded-[14px]" : "rounded-full", active && "ring-2 ring-(--text) ring-offset-2 ring-offset-(--chat-bg)")}
     >
-      <RowPicture row={row} size={52} />
+      <RowPicture row={row} size={56} plain />
       {unread && (
-        <span role="img" aria-label={t("unreadCount", { count: unreadCount })} data-unread-badge className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-(--brand-action-fill) px-1.5 text-badge font-semibold tabular-nums text-on-signal ring-2 ring-(--surface)">
+        <span role="img" aria-label={t("unreadCount", { count: unreadCount })} data-unread-badge className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-(--brand-action-fill) px-1.5 text-badge font-semibold tabular-nums text-on-signal ring-2 ring-(--chat-bg)">
           {unreadCount > 9 ? "9+" : unreadCount}
         </span>
       )}

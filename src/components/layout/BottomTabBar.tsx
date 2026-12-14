@@ -18,6 +18,7 @@ import { filledIconOf } from "./header/FilledNavIcons";
 import { CompassTab, HouseTab, ManageTab, PeopleTab, PlaceTab } from "@/components/ui/AccentIcons";
 import { hidesTabBar, isNavActive, NAV_ITEMS, type NavItem } from "./nav";
 import { useViewMode } from "@/lib/viewMode";
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { useNow } from "@/lib/useNow";
 import { PLACE_REQUEST_HOURS } from "@/config/policies";
 
@@ -81,9 +82,11 @@ function UnreadBadge({ count }: { count: number }) {
 
 export function BottomTabBar() {
   const pathname = usePathname();
-  const peopleActive = pathname === "/people" || pathname.startsWith("/people/");
+  const peopleActive = pathname === "/network" || pathname.startsWith("/network/");
   const store = useStore();
   const me = getCurrentUser(store);
+  // Your own profile: the old /profile (edit mode) or your card's /u/{profile id}.
+  const ownProfile = Boolean(me) && (isNavActive("/profile", pathname) || pathname === "/me");
   const requireAuth = useRequireAuth();
   const t = useTranslations("nav");
   const unread = useMessagesUnread().chats;
@@ -205,7 +208,7 @@ export function BottomTabBar() {
             <>
               {/* From 744px (CLAUDE.md "People-Tab"): Explore · People · Messages · Manage · Profile (md:order); phones keep their order. */}
               <li className="max-md:hidden md:order-2">
-                <Link href="/people" aria-current={peopleActive ? "page" : undefined} data-tooltip={t("items.people")} className={cn(CELL, peopleActive ? ON : OFF)}>
+                <Link href="/network" aria-current={peopleActive ? "page" : undefined} data-tooltip={t("items.people")} className={cn(CELL, peopleActive ? ON : OFF)}>
                   <span className="relative flex">
                     <PeopleTab aria-hidden active={peopleActive} className="size-[18px]" strokeWidth={peopleActive ? 1.5 : 1.75} />
                   </span>
@@ -225,19 +228,14 @@ export function BottomTabBar() {
                 unread > 0 ? <UnreadBadge count={unread} /> : undefined,
                 "md:order-3",
               )}
-              {/* Profile: straight to your own profile page – the centre for your account (CLAUDE.md "Profil ohne Pop-up"), no menu. */}
+              {/* Profile: your own card as the pop-up over this page – no navigation (CLAUDE.md "Profil als Pop-up"). */}
               <li className="flex-1 md:order-6 md:flex-none">
-                <Link
-                  href="/profile"
-                  aria-current={isNavActive("/profile", pathname) || pathname === "/me" ? "page" : undefined}
-                  data-tooltip={t("items.profile")}
-                  className={cn(CELL, isNavActive("/profile", pathname) || pathname === "/me" ? ON : OFF)}
-                >
-                  <span className={cn("flex size-6 overflow-hidden rounded-full transition-shadow md:size-[22px]", isNavActive("/profile", pathname) && "ring-2 ring-ink/40")}>
+                <ProfileTrigger userId={me.id} data-tooltip={t("items.profile")} className={cn(CELL, ownProfile ? ON : OFF)}>
+                  <span className={cn("flex size-6 overflow-hidden rounded-full transition-shadow md:size-[22px]", ownProfile && "ring-2 ring-ink/40")}>
                     <Avatar user={me} size="xs" className="max-w-none" />
                   </span>
                   <span className="bar-label">{t("items.profile")}</span>
-                </Link>
+                </ProfileTrigger>
               </li>
             </>
           ) : (

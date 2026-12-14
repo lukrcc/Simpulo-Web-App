@@ -29,13 +29,19 @@ export const ADMIN_PAGE_STYLE = {
   intents: { color: "blue", icon: "Target" },
   topics: { color: "purple", icon: "Tags" },
   houses: { color: "orange", icon: "Home" },
+  // Explore-Kuration shares Houses' orange – what of the Houses shows where (all thirteen colours are taken).
+  curation: { color: "orange", icon: "LayoutGrid" },
   hosts: { color: "pink", icon: "Users" },
   marketing: { color: "yellow", icon: "Megaphone" },
   // E-Mails shares Marketing's yellow (all thirteen colours are taken).
   emails: { color: "yellow", icon: "Mail" },
+  // Kontakte shares Marketing's yellow – the people marketing talks to (all thirteen colours are taken).
+  contacts: { color: "yellow", icon: "Contact" },
   data: { color: "indigo", icon: "Network" },
   labs: { color: "mint", icon: "FlaskConical" },
   vision: { color: "brown", icon: "Compass" },
+  // Markt shares Vision's brown – the market behind the vision (all thirteen colours are taken).
+  market: { color: "brown", icon: "PieChart" },
   funding: { color: "teal", icon: "Landmark" },
   platform: { color: "gray", icon: "SlidersHorizontal" },
 } as const satisfies Record<string, { color: AdminColor; icon: AdminIconName }>;
@@ -56,12 +62,15 @@ export const ADMIN_PAGE_HREF: Readonly<Record<AdminPageKey, string>> = {
   intents: "/admin/intents",
   topics: "/admin/topics",
   houses: "/admin/houses",
+  curation: "/admin/explore",
   hosts: "/admin/hosts",
   marketing: "/admin/marketing",
   emails: "/admin/emails",
+  contacts: "/admin/contacts",
   data: "/admin/data",
   labs: "/admin/labore",
   vision: "/admin/vision",
+  market: "/admin/market",
   funding: "/admin/funding",
   platform: "/admin/platform",
 };

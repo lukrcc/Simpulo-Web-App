@@ -71,6 +71,11 @@ const nextConfig: NextConfig = {
       { source: "/me", destination: "/profile", permanent: false },
       // Editing happens on the profile itself (CLAUDE.md "Profil final"): edit mode at /profile?edit=1; Your people is on the profile too.
       { source: "/profile/edit", destination: "/profile?edit=1", permanent: true },
+      // The legal pages live at /impressum, /privacy, /terms – /legal/… (links from outside) lands there.
+      { source: "/legal/:page(impressum|privacy|terms)", destination: "/:page", permanent: true },
+      // The People tab is called Network now (CLAUDE.md "Benennung") – old links keep working (the query, e.g. a trip from /go, goes along).
+      { source: "/people", destination: "/network", permanent: true },
+      { source: "/people/:path*", destination: "/network/:path*", permanent: true },
       // /people is "Find my people"'s results page now (CLAUDE.md "Houses aufräumen") – Your people stays on the profile (/profile#spotlight).
       // Messages was "Chats · Updates": the updates are Your houses' Activity now.
       { source: "/messages", has: [{ type: "query", key: "tab", value: "updates" }], destination: "/manage", permanent: true },

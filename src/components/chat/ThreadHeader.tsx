@@ -2,13 +2,17 @@
 
 import { messagesBase, useMessagesScope } from "@/lib/messagesScope";
 import { useBack } from "@/components/ui/BackButton";
-import { ArrowLeft, BellOff, ChevronRight, LifeBuoy, MapPin, Sparkles } from "lucide-react";
+import { BellOff, ChevronLeft, ChevronRight, LifeBuoy, MapPin, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { openGetHelp } from "@/lib/support/feedback";
 import { useResolvedTheme } from "@/lib/theme";
 import { CrewMenu } from "@/components/stay/CrewMenu";
-import { Avatar } from "@/components/ui/Avatar";
+import { PersonPhoto } from "@/components/ui/PersonPhoto";
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
+import { VerifiedBadge } from "@/components/ui/VerifiedBadge";
+import { useFormat } from "@/i18n/format";
+import { isVerified } from "@/lib/verification";
 import { Img } from "@/components/ui/Img";
 import { crewInOf, findUser, getCurrentUser, isSimpuloThread, settingsOf, useStore } from "@/lib/store";
 import { useToast } from "@/components/ui/Toast";
@@ -17,96 +21,107 @@ import type { MoreMenuItem } from "@/components/ui/MoreMenu";
 import { cn, housePhotos } from "@/lib/utils";
 
 /**
- * The chat's title capsule (CLAUDE.md "Messages – Titel-Kapsel, ziehbare Trennlinie"): no head bar – a small floating capsule at the top centre
- * of the chat, the tab bar's glass, 40px: a mini picture, the chat's name, for a House " · 3/5", a chevron. The messages scroll visibly behind
- * it. A click opens the info as a panel over the chat (ChatInfoPanel). Phones: the same capsule, with the way back and the chat's "…" as small
- * glass circles beside it.
+ * The chat's head (CLAUDE.md "Messages neu – ruhig wie ein Messenger"): fixed at the top of the chat, a fine line under it. Left the picture and
+ * the name (+ Verified), under it the context in a slightly darker secondary ("Writers' House Tbilisi · Sololaki · Nov 3–10"). A person's
+ * picture and name open their card (openProfile); a House chat's picture and name open the House page. Right "{House} ›" to the House page
+ * when a person's chat is about one, then the chat's "…". Phones: the way back to the list first.
  */
-export function ChatTitleBar({ thread, stay, other, embedded, onInfo, infoOpen = false, menu }: { thread?: Thread; stay?: Stay; other?: User; embedded: boolean; /** Opens/closes the info panel; none: no chevron (Simpulo Support) */ onInfo?: () => void; infoOpen?: boolean; /** Phones: the chat's "…" */ menu?: React.ReactNode }) {
-  const capsule = <TitleCapsule thread={thread} stay={stay} other={other} onInfo={onInfo} infoOpen={infoOpen} />;
-  if (embedded) return <div data-chat-title className="pointer-events-auto">{capsule}</div>;
-  return (
-    <div data-chat-title className="pointer-events-none flex w-full items-center gap-2 px-3">
-      <BackToInbox embedded={false} />
-      <div className="flex min-w-0 flex-1 justify-center">
-        <div className="pointer-events-auto min-w-0 max-w-full">{capsule}</div>
-      </div>
-      {menu ? <span className="glass-float pointer-events-auto flex shrink-0 rounded-full shadow-(--shadow-float)">{menu}</span> : <span aria-hidden className="size-10 shrink-0" />}
-    </div>
-  );
-}
-
-function TitleCapsule({ thread, stay, other, onInfo, infoOpen }: { thread?: Thread; stay?: Stay; other?: User; onInfo?: () => void; infoOpen: boolean }) {
+export function ChatTitleBar({ thread, stay, other, embedded, menu }: { thread?: Thread; stay?: Stay; other?: User; embedded: boolean; /** The chat's "…" */ menu?: React.ReactNode }) {
   const t = useTranslations("messages.thread");
   const tSupport = useTranslations("help.conversation");
+  const f = useFormat();
   const store = useStore();
   const muted = thread ? (settingsOf(getCurrentUser(store)).mutedThreads ?? []).includes(thread.id) : false;
+  const box = "relative size-10 shrink-0 overflow-hidden bg-line";
   let picture: React.ReactNode = null;
   let name = "";
-  let meta: string | null = null;
+  let href: string | null = null;
+  let person: User | undefined;
   if (thread?.type === "owner") {
     const request = store.placeRequests.find((r) => r.id === thread.placeRequestId);
     const place = store.places.find((p) => p.id === thread.placeId);
     name = request?.houseTitle ?? t("unknown");
-    picture = <span className="relative size-8 shrink-0 overflow-hidden rounded-full bg-line">{place?.photos[0] && <Img src={place.photos[0]} alt="" fill sizes="32px" className="object-cover" />}</span>;
+    picture = <span className={cn(box, "rounded-[10px]")}>{place?.photos[0] && <Img src={place.photos[0]} alt="" fill sizes="40px" className="object-cover" />}</span>;
   } else if (thread && isSimpuloThread(thread)) {
-    // Your Simpulo chat: the mark in Simpulo's orange.
     name = tSupport("simpulo");
     picture = (
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--brand-action) text-on-signal">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-(--brand-action) text-on-signal">
         <Sparkles aria-hidden className="size-4" />
       </span>
     );
   } else if (thread?.type === "crew") {
-    // A crew in the making: its title, a pin in a circle (no House photo yet).
     name = thread.title ?? t("unknown");
     picture = (
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--chip-bg) text-ink">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-(--chip-bg) text-ink">
         <MapPin aria-hidden className="size-4" />
       </span>
     );
   } else if (thread?.type === "house" && stay) {
     const cover = housePhotos(stay, findUser(store, stay.hostId))[0];
     name = stay.title;
-    meta = `${crewInOf(store, stay)}/${stay.spotsTotal}`;
-    picture = <span className="relative size-8 shrink-0 overflow-hidden rounded-full bg-line">{cover && <Img src={cover} alt="" fill sizes="32px" className="object-cover" />}</span>;
+    href = `/house/${stay.slug}`;
+    picture = <span className={cn(box, "rounded-[10px]")}>{cover && <Img src={cover} alt="" fill sizes="40px" className="object-cover" />}</span>;
   } else if (other) {
     name = other.name.split(" ")[0];
-    picture = <Avatar user={other} size="sm" />;
+    person = other;
+    picture = <PersonPhoto src={other.photos[0]} alt="" name={other.name} size={40} className="size-10" />;
   } else if (!thread) {
     name = tSupport("title");
     picture = (
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink text-inverse">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-inverse">
         <LifeBuoy aria-hidden className="size-4" />
       </span>
     );
   } else {
     name = t("unknown");
   }
-  const inner = (
-    <>
-      {picture}
-      <span className="min-w-0 truncate text-body font-semibold text-ink">{name}</span>
-      {meta && <span className="shrink-0 text-body tabular-nums text-muted">· {meta}</span>}
+  // The context: the House, its area, its dates; a House chat its area, dates and "3 of 5 in".
+  const place = stay ? stay.location.area || stay.location.city || stay.city : null;
+  const context = stay
+    ? thread?.type === "house"
+      ? [place, f.stayDates(stay), t("headInOf", { in: crewInOf(store, stay), total: stay.spotsTotal })].filter(Boolean).join(" · ")
+      : [stay.title, place, f.stayDates(stay)].filter(Boolean).join(" · ")
+    : null;
+  const label = (
+    <span className="flex min-w-0 items-center gap-1">
+      <span className="truncate text-body font-semibold text-ink">{name}</span>
+      {person && isVerified(person) && <VerifiedBadge size={14} />}
       {muted && <BellOff aria-label={t("mutedLabel")} className="size-3.5 shrink-0 text-muted" />}
-      {onInfo && <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted transition-transform duration-150 motion-reduce:transition-none", infoOpen && "rotate-90")} />}
-    </>
+    </span>
   );
-  // A softly warm capsule (CLAUDE.md "Messages – getönte Titel-Kapsel": --next-step-bg, #FCFAF8 / dark #2A2622), the chevron right, hover a
-  // touch darker with a pointer.
-  const cls = "flex h-10 max-w-[min(100%,480px)] items-center gap-2 rounded-full bg-(--next-step-bg) pl-1 pr-3 shadow-(--shadow-float)";
-  if (!onInfo) return <div className={cls}>{inner}</div>;
+  const who = (
+    <span className="flex min-w-0 items-center gap-3">
+      {picture}
+      <span className="flex min-w-0 flex-col">
+        {label}
+        {context && <span className="truncate text-small text-ink/70">{context}</span>}
+      </span>
+    </span>
+  );
   return (
-    <button
-      type="button"
-      data-chat-capsule
-      onClick={onInfo}
-      aria-expanded={infoOpen}
-      aria-label={t("info.openFor", { name })}
-      className={cn(cls, "cursor-pointer transition-[background-color] duration-150 hover:bg-[color-mix(in_oklab,var(--next-step-bg)_93%,var(--text))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)")}
-    >
-      {inner}
-    </button>
+    <div data-chat-title className={cn("flex h-16 w-full shrink-0 items-center gap-3 border-b border-line bg-(--chat-bg)", embedded ? "px-6" : "px-3")}>
+      <BackToInbox embedded={embedded} />
+      <div className="min-w-0 flex-1">
+        {person ? (
+          <ProfileTrigger userId={person.id} className="flex min-w-0 max-w-full items-center rounded-xl text-left hover:opacity-85">
+            {who}
+          </ProfileTrigger>
+        ) : href ? (
+          <Link href={href} className="flex min-w-0 max-w-full items-center rounded-xl hover:opacity-85">
+            {who}
+          </Link>
+        ) : (
+          who
+        )}
+      </div>
+      {stay && thread?.type !== "house" && (
+        <Link href={`/house/${stay.slug}`} className="hidden shrink-0 items-center gap-0.5 rounded-full px-3 py-1.5 text-small font-medium text-ink transition-colors hover:bg-ink/5 sm:inline-flex">
+          <span className="max-w-[220px] truncate">{stay.shortName ?? stay.title}</span>
+          <ChevronRight aria-hidden className="size-4 text-muted" />
+        </Link>
+      )}
+      {menu && <span className="flex shrink-0">{menu}</span>}
+    </div>
   );
 }
 
@@ -117,8 +132,8 @@ function BackToInbox({ embedded }: { embedded: boolean }) {
   const back = useBack(base);
   if (embedded) return null;
   return (
-    <Link href={base} onClick={back} aria-label={t("backToMessages")} className="glass-float pointer-events-auto grid size-10 shrink-0 place-items-center rounded-full text-ink shadow-(--shadow-float)">
-      <ArrowLeft className="size-5" />
+    <Link href={base} onClick={back} aria-label={t("backToMessages")} className="-ml-1 grid size-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-ink/5">
+      <ChevronLeft className="size-6" />
     </Link>
   );
 }

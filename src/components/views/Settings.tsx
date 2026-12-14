@@ -1,5 +1,6 @@
 "use client";
 
+import { useProfileModal } from "@/components/profile/ProfileModal";
 import { hidesPhotoUntilAccepted, hostPageInSearch, hostsPublicly, profileHref } from "@/lib/privacy";
 import { copyText } from "@/lib/clipboard";
 import { useMyApplication } from "@/components/platform/HostApply";
@@ -253,6 +254,7 @@ const mockEmailOf = (me: User) => `${me.name.split(" ")[0].toLowerCase().normali
 // ─── Account ───────────────────────────────────────────────────────────────────
 
 function AccountArea({ me }: { me: User }) {
+  const { openProfile } = useProfileModal();
   const t = useTranslations("settings.account");
   const tu = useTranslations("settings.ui");
   const tMenu = useTranslations("nav.menu");
@@ -271,7 +273,7 @@ function AccountArea({ me }: { me: User }) {
       <AreaTitle title={tu("nav.account")} />
       {/* Profile first – the account card on the list promises "Profile, sign-in & security". */}
       <SettingsGroup>
-        <SettingsRow icon={<Avatar user={me} size="sm" />} inset={60} title={tu("profileSub")} chevron href="/profile?edit=1" />
+        <SettingsRow icon={<Avatar user={me} size="sm" />} inset={60} title={tu("profileSub")} chevron onClick={() => openProfile(me.id, { edit: true })} />
         {/* The profile's link (CLAUDE.md "Profil final", 1 – there's no share button beside the name any more). */}
         <SettingsRow
           title={tu("copyProfileLink")}

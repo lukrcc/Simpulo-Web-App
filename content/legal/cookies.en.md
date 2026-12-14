@@ -44,6 +44,8 @@ Your browser keeps these on your device. They never leave it unless you send som
 | simpulo:draft:{chat} | A message you started but didn't send yet. | Until you close the tab |
 | simpulo:spotlight-intro | The Spotlight's intro plays once, not on every page. | Until you close the tab |
 | simpulo:hero | Which Houses the Spotlight already showed you, so it shows new ones. | Until you close the tab |
+| simpulo:explore-feed | How far you had scrolled on Explore before opening a House, so going back lands in the same place. | Until you close the tab |
+| simpulo:house-origin | The page you came from before a House, so its back button can name it and return there. | Until you close the tab |
 | simpulo:in-app-hint-dismissed | That you closed the "Open in your browser" hint. | Until you close the tab |
 
 ## Files you add {#files}

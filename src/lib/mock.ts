@@ -1,5 +1,6 @@
 import { convert, currencyForCountry, type CurrencyCode } from './currency';
 import { withMockListing } from "./mock-listings";
+import { withHouseDetail } from "./mock-houseDetail";
 import { withFoundation } from "./mock-foundation";
 import { withRoomPlan } from "./mock-roomPlans";
 import type { HouseSpace } from "@/config/space";
@@ -99,6 +100,8 @@ export interface User extends Attribution {
   facePhotoQuery?: string;  // Pixabay search for the face photo (mock only)
   imageQueries?: string[];  // Pixabay searches (mock only): [0] portrait (= facePhotoQuery), [1..2] lifestyle photos
   verified: boolean;
+  /** The ID was checked (the profile card's ✓ "ID verified" – only when true) */
+  idVerified?: boolean;
   /**
    * "Verified" in two steps (CLAUDE.md "Verifizierung in zwei Stufen"): verified = the ID check is done (the first request, move-in or
    * House opened asks for it); payouts_ready = the payout account is set up too (asked once the first deposit reaches the host). Unset:
@@ -176,7 +179,10 @@ export interface Living {
   work?: "nineToFive" | "early" | "late" | "flexible" | "off";
   /** The time zone the work hours are in ("CET", "WITA") */
   workTz?: string;
-  cooking?: "cook" | "out";
+  cooking?: "cook" | "sometimes" | "out";
+  /** Work hours as the person wrote them ("Works 9–5 CET") – the profile card's editor; it wins over `work` */
+  workText?: string;
+  smoking?: "no" | "yes";
 }
 
 /** 1 = the left word, 2 = in between, 3 = the right word (config/houseVibe.ts). */
@@ -656,6 +662,11 @@ export interface Stay {
   placeSource?: "simpulo" | "link" | "own" | "crew";
   /** Honest status: chosen (not booked yet) · the crew decides · booked (only after the confirmation). New Houses never start "booked". */
   placeStatus?: "chosen" | "crew_decides" | "booked";
+  /** How people get in (CLAUDE.md "House-Detail"): ask and the host says yes ("request", the default) or straight in ("instant"). Only shown so
+   *  far – Open a House doesn't set it yet. Read through joinModeOf. */
+  joinMode?: "request" | "instant";
+  /** What the place has (public on the House page; the exact place stays in the House chat) */
+  amenities?: Array<"wifi" | "ac" | "washer" | "kitchen" | "pool" | "workspace" | "parking">;
   /** The rooms with their rent and what each person pays (incl. the guests' fee) – the sum of the rents is the whole rent */
   roomPrices?: { tier: "small" | "standard" | "large"; ownBath: boolean; rent: number; pays: number; host?: boolean }[];
   /** Practical things the host shares before the House (check-in, what to bring, the programme) */
@@ -811,6 +822,16 @@ export interface CheckoutRecord {
   failsLater?: boolean;
 }
 
+/** One traveller in a group request (CLAUDE.md "Gemeinsam beitreten = Gruppen-Anfrage"): by account, or an invite link's token until someone opens it. */
+export type GroupMemberStatus = 'confirmed' | 'pending' | 'declined';
+export interface GroupMember {
+  userId?: string;
+  inviteToken?: string;
+  status: GroupMemberStatus;
+  /** When they answered */
+  at?: string;
+}
+
 export interface JoinRequest extends Attribution {
   id: string;
   stayId: string;
@@ -849,6 +870,10 @@ export interface JoinRequest extends Attribution {
   deadlines?: Partial<Record<string, string>>;
   /** "Remind" by hand – once: the guest reminded the host (from 24 hours on) */
   remindedAt?: string;
+  /** A group request (lib/groupRequest.ts): everyone coming, the requester first and always confirmed – each has their own account and pays their own share */
+  members?: GroupMember[];
+  /** The group's 48 hours to confirm (createdAt + 48 h) – a member still pending then didn't confirm */
+  expiresAt?: string;
 }
 
 export type MessageType = 'text' | 'image' | 'link' | 'system';
@@ -2124,7 +2149,17 @@ const withPriceCap = (stay: Stay): Stay => (stay.accommodationStatus !== 'locked
   base.minRoomsToStart = 5;
 }
 
-export const stays: Stay[] = withUniqueNames([...coreStays, ...extraHouses.map(houseToStay)].map(withFoundation).map(withPriceCap).map(inLocalCurrency).map((stay) => ({ ...stay, shortName: stay.shortName ?? shortNameOf(stay) })).map(withMockListing).map(withRoomPlan));
+export const stays: Stay[] = withUniqueNames([...coreStays, ...extraHouses.map(houseToStay)].map(withFoundation).map(withPriceCap).map(inLocalCurrency).map((stay) => ({ ...stay, shortName: stay.shortName ?? shortNameOf(stay) })).map(withMockListing).map(withRoomPlan).map(withHouseDetail));
+
+// "ID verified" on the profile card (CLAUDE.md "Profil als Karte"): hosts mostly yes, everyone else mixed – deterministic per person.
+{
+  const hosts = new Set(stays.map((s) => s.hostId));
+  for (const user of users) {
+    let h = 0;
+    for (const c of user.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    user.idVerified ??= hosts.has(user.id) ? h % 5 !== 0 : h % 2 === 0;
+  }
+}
 
 /**
  * Unique, consistent names (CLAUDE.md "Manage – Feinschliff" 14): no two Houses share a title or a short name – the rounds of one place keep
@@ -2174,9 +2209,13 @@ export const joinRequests: JoinRequest[] = [
   { id: 'r1', stayId: 's1', userId: 'u4', message: 'Physio, train 6×/week, can cook for five. In if you\'ll have me.', status: 'accepted', createdAt: '2026-10-18T12:00:00Z' },
   { id: 'r2', stayId: 's1', userId: 'u8', message: 'Just started lifting, would love a house that keeps me honest. Also I bake.', status: 'accepted', createdAt: '2026-10-18T14:10:00Z' },
   { id: 'r3', stayId: 's1', userId: 'u5', message: 'Hey Lukas! Motion designer, morning training is my thing. Fine with early nights.', status: 'pending', createdAt: '2026-10-19T20:30:00Z' },
-  { id: 'r4', stayId: 's1', userId: 'u7', message: 'Can I stream one session from the gym? Otherwise totally your rules.', status: 'pending', createdAt: '2026-10-20T03:15:00Z' },
+  // A group request (CLAUDE.md "Gemeinsam beitreten = Gruppen-Anfrage"): Ben (u7) with Jonas (u9), who hasn't confirmed yet – the host's card "Ben + Jonas · 2 spots · 1 of 2 confirmed".
+  { id: 'r4', stayId: 's1', userId: 'u7', message: 'Can I stream one session from the gym? Otherwise totally your rules.', status: 'pending', createdAt: '2026-12-13T09:00:00Z', expiresAt: '2026-12-15T09:00:00Z', members: [{ userId: 'u7', status: 'confirmed', at: '2026-12-13T09:00:00Z' }, { userId: 'u9', status: 'pending' }] },
   // A request overlapping an accepted House (Dec 6–16 with IRL Bangkok, s22): the House page says so (PARALLEL_POLICY).
-  { id: 'r5', stayId: 's2', userId: 'u1', message: 'Not a creator but I can hold a camera and I train. Any chance?', status: 'pending', createdAt: '2026-11-28T10:00:00Z' },
+  // Lukas asked together with Aisha (confirmed) and a link invite nobody opened in 48 h: the capsule says "a friend didn't confirm" – Manage → Continue alone.
+  { id: 'r5', stayId: 's2', userId: 'u1', message: 'Not a creator but I can hold a camera and I train. Any chance?', status: 'pending', createdAt: '2026-11-28T10:00:00Z', expiresAt: '2026-11-30T10:00:00Z', members: [{ userId: 'u1', status: 'confirmed', at: '2026-11-28T10:00:00Z' }, { userId: 'u4', status: 'confirmed', at: '2026-11-28T12:00:00Z' }, { inviteToken: 'demo-expired', status: 'pending' }] },
+  // Lukas is asked along (top of Messages, /join/rg1 and /join/demo-group): Confirm · Decline.
+  { id: 'rg1', stayId: 's11', userId: 'u12', message: 'Two of us, both early risers – would love to join.', status: 'pending', createdAt: '2026-12-13T20:00:00Z', expiresAt: '2026-12-15T20:00:00Z', members: [{ userId: 'u12', status: 'confirmed', at: '2026-12-13T20:00:00Z' }, { userId: 'u1', status: 'pending' }, { inviteToken: 'demo-group', status: 'pending' }] },
   // A request overlapping a paid House (Ski Zillertal, s49, Feb 18–22): the House page says so; paying would be blocked.
   { id: 'rov1', stayId: 's29', userId: 'u1', message: 'Learning Spanish properly this time – happy to trade German lessons.', status: 'pending', createdAt: '2026-11-08T10:00:00Z' },
   { id: 'r6', stayId: 's3', userId: 'u1', message: 'Building a co-living app, 3 weeks in. Would love the Friday demos.', status: 'accepted', createdAt: '2026-10-16T09:00:00Z' },

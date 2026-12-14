@@ -1,8 +1,7 @@
 "use client";
 
-import { profileHref } from "@/lib/privacy";
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { Heart } from "lucide-react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { RequireLogin } from "@/components/auth/RequireLogin";
@@ -93,9 +92,9 @@ function HostAlerts() {
               <ListRow
                 lead={<Avatar user={host} size="md" linked />}
                 title={
-                  <Link href={profileHref(host.id)} className="hover:underline">
+                  <ProfileTrigger userId={host.id} className="hover:underline">
                     {host.name}
-                  </Link>
+                  </ProfileTrigger>
                 }
                 action={
                   <span className="flex items-center gap-1 text-small text-muted">

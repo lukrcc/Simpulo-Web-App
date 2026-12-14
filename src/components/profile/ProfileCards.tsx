@@ -6,7 +6,7 @@
 import { BadgeCheck, HousePlus, Pencil, Plus, Share } from "lucide-react";
 import { canSee, type ProfileField, type ViewContext } from "@/lib/privacy";
 import { SocialLinks } from "@/components/SocialLinks";
-import { LANGUAGES_EMOJI, LIVING_EMOJI, LIVING_FIELDS, livingOf } from "@/config/living";
+import { livingOf } from "@/config/living";
 import { isVerified } from "@/lib/verification";
 import { useTranslations } from "next-intl";
 import { useRef, type ReactNode } from "react";
@@ -21,6 +21,7 @@ import { inviteHref } from "@/components/create/model";
 import { findUser, getCrew, useStore } from "@/lib/store";
 import type { User } from "@/lib/types";
 import { NextPlan } from "./NextPlan";
+import { useLivingRows } from "./livingRows";
 import { cn, firstName } from "@/lib/utils";
 
 export const CARD = "relative rounded-(--card-radius) bg-surface p-6";
@@ -60,7 +61,6 @@ export function ProfileMainCard({ user, isMe, viewerId, photo, nowIn, ctx, bare 
   const t = useTranslations("profile.grid");
   const tl = useTranslations("profile.living");
   const store = useStore();
-  const word = (key: string) => tl(key as Parameters<typeof tl>[0]);
   const living = livingOf(user);
   const viewer = !isMe && viewerId ? findUser(store, viewerId) : undefined;
   const mine = viewer ? livingOf(viewer) : undefined;
@@ -68,16 +68,7 @@ export function ProfileMainCard({ user, isMe, viewerId, photo, nowIn, ctx, bare 
   const see = (field: ProfileField) => canSee(store, user, field, ctx);
   const socials = see("socials") ? (user.socials ?? []) : [];
   const own = Boolean(isMe && onEdit);
-  const rows: { key: string; emoji: string; text: string }[] = !canSee(store, user, "living", ctx) ? [] : [
-    ...LIVING_FIELDS.flatMap((field) => {
-      const value = living[field];
-      if (!value) return [];
-      const emoji = (LIVING_EMOJI[field] as Record<string, string>)[value];
-      const text = field === "work" && value !== "off" ? tl("work.line", { hours: word(`work.${value}`), tz: living.workTz ?? "" }).trim() : word(`${field}.${value}`);
-      return [{ key: field, emoji, text }];
-    }),
-    ...(user.languages.length ? [{ key: "languages", emoji: LANGUAGES_EMOJI, text: user.languages.join(", ") }] : []),
-  ];
+  const rows = useLivingRows(user, ctx);
   // What you share – a shared language first (English aside), then the answers that say something.
   const shared = mine
     ? [

@@ -11,14 +11,17 @@ import { usePlacesVisible } from "@/components/places/usePlacesVisible";
 import { useSearchParams } from "next/navigation";
 import { ActiveFilterChips, ResultsHead } from "@/components/explore/ActiveFilters";
 import { useTranslations } from "next-intl";
-import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
 import { SpotlightCoverflow } from "@/components/SpotlightCoverflow";
-import { LoadMore } from "@/components/ui/LoadMore";
-import { usePagedList } from "@/lib/usePagedList";
+import { FeedEnd } from "@/components/explore/FeedEnd";
+import { useInfiniteFeed } from "@/lib/useInfiniteFeed";
+import { cameBackTo } from "@/lib/houseTransition";
+import { publicPlaces } from "@/lib/simpuloPlaces";
+import { PlaceCard } from "@/components/places/PlaceCard";
 import { CollectionRow } from "@/components/explore/CollectionRow";
 import { PeopleGoingRow } from "@/components/explore/PeopleGoingRow";
 import { SortCapsule, SortList } from "@/components/explore/Filters";
-import { EXPLORE_COUNTS, EXPLORE_GRID, EXPLORE_RHYTHM, EXPLORE_SPACING, explorePageSize, HIGHLIGHT_MIN_COLS, SPOTLIGHT_MIN } from "@/config/explore";
+import { EXPLORE_COUNTS, EXPLORE_GRID, EXPLORE_RHYTHM, EXPLORE_SPACING, HIGHLIGHT_MIN_COLS, IDEAS_PER_PLACE, SPOTLIGHT_MIN } from "@/config/explore";
 import { Container } from "@/components/layout/Container";
 import { scrollUnderHeader } from "@/lib/scrollUnderHeader";
 import { ExplorePrelaunch } from "@/components/explore/ExplorePrelaunch";
@@ -40,7 +43,7 @@ import { HouseCard } from "@/components/HouseCard";
 import { FullBleedSection } from "@/components/ui/FullBleedSection";
 import { RowTile } from "@/components/ui/RowTile";
 import { useFormat } from "@/i18n/format";
-import { COLLECTIONS, shelfFor, type Collection, type Shelf } from "@/lib/collections";
+import { COLLECTIONS, type Collection, type Shelf } from "@/lib/collections";
 import { citySlugOf } from "@/lib/data/stays";
 import { forYouScore } from "@/lib/ranking";
 import { useYourPeople } from "@/lib/useYourPeople";
@@ -62,16 +65,39 @@ import { placeById } from "@/lib/data/places";
 import { stayInPlace } from "@/lib/savedSearches";
 import { hasHeadStart, isListedStay, isPreLaunch } from "@/lib/launch";
 import { findUser, getCrew, getCurrentUser, settingsOf, useStore } from "@/lib/store";
-import type { Stay, Vibe } from "@/lib/types";
+import type { Place, Stay, Vibe } from "@/lib/types";
 import { cn, openSpots } from "@/lib/utils";
 import { answersSlowly, responseRate } from "@/lib/requests";
 import { useNow } from "@/lib/useNow";
 import { useGridColumns } from "@/lib/useGridColumns";
+import { useExploreCuration } from "@/lib/admin/exploreCurationStore";
+import { buildRow, buildSpotlight, type CuratedRow } from "@/lib/data/exploreCuration";
+import { CuratedRowView } from "@/components/explore/CuratedRowView";
+import { ExploreFilterRow, type ShowKind } from "@/components/explore/ExploreFilterRow";
 
 /** The Spotlight loops over at most this many Houses. */
 const MAX_SPOTLIGHT = 16;
-/** Cards per page of the grid ("Show more" adds about as many): rounded up to full rows, so every page ends on a straight edge. */
-const stayKey = (stay: Stay) => stay.id;
+/** One cell of the feed: a House, or – in the "Ideas" view – a Place (CLAUDE.md "Explore – Places neu platziert"). */
+type Entry = { kind: "stay"; stay: Stay } | { kind: "place"; place: Place };
+const entryKey = (e: Entry) => (e.kind === "stay" ? e.stay.id : `place:${e.place.id}`);
+/** A Place in the grid (Ideas): its own card, one cell. */
+type PlaceItem = { place: Place };
+type GridItem = FeedItem | PlaceItem;
+/** Ideas: about IDEAS_PER_PLACE Suggested Houses, then one Place; what's left of either at the end. */
+function mixIdeas(stays: readonly Stay[], places: readonly Place[]): Entry[] {
+  const out: Entry[] = [];
+  let p = 0;
+  stays.forEach((stay, i) => {
+    out.push({ kind: "stay", stay });
+    if ((i + 1) % IDEAS_PER_PLACE === 0 && p < places.length) out.push({ kind: "place", place: places[p++] });
+  });
+  for (; p < places.length; p++) out.push({ kind: "place", place: places[p] });
+  return out;
+}
+
+/** Back from a House (sessionStorage, read only after the mount): the feed's view, filters, how far it was loaded and the scroll. */
+const FEED_MEMORY = "simpulo:explore-feed";
+type FeedMemory = { key: string; show: ShowKind; count: number; scrollY: number };
 
 /** What a page's feed is limited to: a collection, a city or a vibe (their own pages). None = Explore itself. */
 /** `placeId` + `title`: a place page from the footer (/[place], CLAUDE.md "Footer unter Explore") – Explore filtered to the place, its own heading. */
@@ -145,31 +171,44 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
     scrollPending.current = true;
   }, []);
   const update = (patch: Partial<ExploreFilters>) => setFilters({ ...filters, ...patch }, Object.keys(patch).join(","));
-  // After any filter change (Short trips, Themes, the panel, Where · When, the sort): once the new results are drawn, the page glides to the
-  // results' head – the count and the active filters in view (CLAUDE.md "Filtern ohne Springen").
-  useEffect(() => {
-    if (!scrollPending.current) return;
-    scrollPending.current = false;
-    return glideToHead(headRef, 0);
-  }, [filters]);
 
   // Houses of people you blocked never show up.
   const blocked = settingsOf(getCurrentUser(store)).blockedUserIds;
   // The Houses anyone may see in this phase (lib/data/visibleHouses.ts – the one source: real ones, and before the launch / in the beta the
   // example Houses), then listing, head start and blocking.
   const phase = usePlatformPhase();
-  const visible = useMemo(() => getVisibleHouses(store.stays, phase), [store.stays, phase]);
+  // The kind filter on top (CLAUDE.md "Explore-Kuration"): All · Open Houses (real only) · Ideas (Suggested only) – for the Spotlight, the
+  // rows and the grid alike.
+  const [show, setShow] = useState<ShowKind>("all");
+  // A new view (All · Open · Ideas) starts the feed at its first batch and glides to the feed's start, like a filter.
+  const pickShow = (next: ShowKind) => {
+    if (next === show) return;
+    setShow(next);
+    scrollPending.current = true;
+  };
+  // After any filter change (Short trips, Themes, the panel, Where · When, the sort): once the new results are drawn, the page glides to the
+  // results' head – the count and the active filters in view (CLAUDE.md "Filtern ohne Springen").
+  useEffect(() => {
+    if (!scrollPending.current) return;
+    scrollPending.current = false;
+    return glideToHead(headRef, 0);
+  }, [filters, show]);
+  const visible = useMemo(() => getVisibleHouses(store.stays, phase).filter((s) => show === "all" || (show === "ideas") === Boolean(s.isExample)), [store.stays, phase, show]);
+  const curation = useExploreCuration();
   // Hosts who paused their account (Settings › Your data): their Houses are off Explore until they're back.
   const pausedHosts = useMemo(() => new Set(store.users.filter((u) => u.privacy?.paused).map((u) => u.id)), [store.users]);
   const listed = useMemo(() => visible.filter((s) => (isListedStay(s) || hasHeadStart(s, store.houseInvites, store.currentUserId)) && !blocked.includes(s.hostId) && !pausedHosts.has(s.hostId)), [visible, store.houseInvites, store.currentUserId, blocked, pausedHosts]);
   const base = useMemo(() => listed.filter((s) => inScope(s, scope)), [listed, scope]);
   // The hero (bento / carousel): open Houses with a free spot that haven't started, in the session's weighted order.
   const candidates = useHeroStays(listed, (s) => findUser(store, s.hostId));
-  // One House per host; real Houses first, then the Suggested ones (CLAUDE.md "Suggested Houses").
+  // The Spotlight from the curation (Admin › Explore-Kuration): the pinned Houses in their order, real first; fewer than the minimum – the
+  // usual candidates fill up (one House per host, real first; CLAUDE.md "Suggested Houses").
   const featured = useMemo(() => {
-    const one = onePerHost(candidates);
-    return [...one.filter((s) => !s.isExample), ...one.filter((s) => s.isExample)];
-  }, [candidates]);
+    const pinned = buildSpotlight(curation.spotlight, listed);
+    if (pinned.length >= SPOTLIGHT_MIN) return pinned;
+    const one = onePerHost(candidates).filter((s) => !pinned.some((p) => p.id === s.id));
+    return [...pinned, ...one.filter((s) => !s.isExample), ...one.filter((s) => s.isExample)];
+  }, [candidates, curation.spotlight, listed]);
   const spotlightStays = useMemo(() => featured.slice(0, MAX_SPOTLIGHT), [featured]);
 
   const verifiedHosts = useMemo(() => new Set(store.users.filter((u) => u.verified).map((u) => u.id)), [store.users]);
@@ -263,13 +302,60 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   const spotlightIds = useMemo(() => new Set(showSpotlight ? featured.slice(0, SPOTLIGHT_VISIBLE).map((s) => s.id) : []), [featured, showSpotlight]);
   const ordered = withoutSpotlightUpFront(results, spotlightIds, cols || 4);
 
-  // Paging: 24 cards (up to full rows), then "Show 24 more" – only on a click, each page by cursor from the data layer. A new filter or sort
-  // starts at the first page again.
+  // The endless feed (CLAUDE.md "Explore – endloses Scrollen"): batches of 24 from fetchExplorePage, the next ~600px before the end. A new
+  // filter or view starts at batch 1 again. "Ideas" mixes in the Places (about 3 Suggested : 1 Place) – only while browsing (the House filters
+  // don't apply to Places); "Open" never shows Places.
   const pageKey = withFilters(new URLSearchParams(), filters);
-  // A page: columns × 4 rows × 2 (EXPLORE_RHYTHM) – the first and every "Show {n} more" load exactly one.
-  const pageCount = explorePageSize(cols || 4);
-  const paging = usePagedList({ list: ordered, keyOf: stayKey, resetKey: pageKey, firstCount: pageCount, nextCount: () => pageCount });
-  const cards = paging.items;
+  const feedKey = `${show}|${pageKey}`;
+  const ideasMix = show === "ideas" && !scoped && !headless && !filtered;
+  const livePlaces = useMemo(() => (ideasMix ? publicPlaces(store.places) : []), [ideasMix, store.places]);
+  const entries: Entry[] = ideasMix ? mixIdeas(ordered, livePlaces) : ordered.map((stay) => ({ kind: "stay", stay }));
+  const feed = useInfiniteFeed({ list: entries, keyOf: entryKey, resetKey: feedKey });
+  const cards = feed.items.flatMap((e) => (e.kind === "stay" ? [e.stay] : []));
+  // Back from a House: the same view, batches and scroll (only when this page was reached by going back, and the filters still match).
+  // After the mount: the remembered state (never in the first render – CLAUDE.md "Hydration"); the view first, then – once the feed has that
+  // view's list – the batches, then the scroll (twice: once drawn, once the images settled).
+  const pendingRestore = useRef<FeedMemory | null>(null);
+  useEffect(() => {
+    let memory: FeedMemory | null = null;
+    try {
+      memory = JSON.parse(sessionStorage.getItem(FEED_MEMORY) ?? "null") as FeedMemory | null;
+      sessionStorage.removeItem(FEED_MEMORY);
+    } catch {}
+    if (!memory || !cameBackTo(window.location.pathname) || memory.key.slice(memory.key.indexOf("|") + 1) !== pageKey) return;
+    pendingRestore.current = memory;
+    const frame = requestAnimationFrame(() => setShow(memory.show));
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, after the mount
+  }, []);
+  const restoreRef = useRef(feed.restore);
+  useEffect(() => {
+    restoreRef.current = feed.restore;
+  });
+  useEffect(() => {
+    const memory = pendingRestore.current;
+    if (!memory || memory.key !== feedKey) return;
+    pendingRestore.current = null;
+    const jump = () => window.scrollTo({ top: memory.scrollY, behavior: "instant" });
+    const frame = requestAnimationFrame(() => {
+      restoreRef.current(feedKey, memory.count);
+      requestAnimationFrame(jump);
+    });
+    const later = window.setTimeout(jump, 200);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(later);
+    };
+  }, [feedKey]);
+  // Opening a House (or a Place) from the feed remembers where it was.
+  const rememberFeed = (e: ReactMouseEvent) => {
+    const link = (e.target as HTMLElement).closest("a[href]");
+    const href = link?.getAttribute("href") ?? "";
+    if (!/^\/(house|h|places)\//.test(href)) return;
+    try {
+      sessionStorage.setItem(FEED_MEMORY, JSON.stringify({ key: feedKey, show, count: feed.items.length, scrollY: window.scrollY } satisfies FeedMemory));
+    } catch {}
+  };
   // Fewer results than the grid has columns (measured): a dashed tile and a "Nearby" shelf fill in.
   const few = cols > 0 && results.length > 0 && results.length < cols;
 
@@ -282,17 +368,16 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   const launchHero = showsExamples(phase) ? { label: launch.targetLabel, onJoin: joinWaitlist, hostHref: HOST_APPLY_HREF } : undefined;
   // The bands between the grid's rows (browsing only): Just opened, then Short trips – never the same House in two of them.
   // The bands of the rhythm (EXPLORE_RHYTHM): in their order, empty ones skipped, never the same House in two of them.
+  // The rows from the curation (Admin › Explore-Kuration, CLAUDE.md "Explore-Kuration"): the visible ones in their order, each by its rule and
+  // sort, a real House with free spots before the Suggested ones, then sortWithinRow (where the algorithm docks later); empty rows skipped.
   const bands = useMemo((): Band[] => {
     if (!browsing) return [];
-    const sorted = base.toSorted((a, b) => Number(!a.acceptingRequests) - Number(!b.acceptingRequests) || compareBy("soonest", a, b, shiftDaysOf));
-    const taken = new Set<string>();
-    return EXPLORE_RHYTHM.shelves.flatMap((id): Band[] => {
-      const shelf = shelfFor(id, sorted, taken);
-      if (!shelf) return [];
-      shelf.stays.forEach((s) => taken.add(s.id));
-      return [{ key: id, kind: "collection", shelf }];
+    return curation.rows.flatMap((row): Band[] => {
+      if (!row.visible) return [];
+      const stays = buildRow(row, base, me ?? null);
+      return stays.length > 0 ? [{ key: row.id, kind: "curated", row, stays }] : [];
     });
-  }, [browsing, base, shiftDaysOf]);
+  }, [browsing, base, curation.rows, me]);
   // What this search would be saved as ("Notify me").
   const draft = useMemo(() => ({ place: placeById(filters.place), month: filters.month, category: filters.vibes[0] ?? null }), [filters.place, filters.month, filters.vibes]);
   const searched = draft.place !== null || draft.month !== null;
@@ -360,32 +445,33 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   // blocks of full rows (a wide card – a real last spot, 3+ columns, at most one per 8 – counts as two cells), a House from the row right
   // before a block waits for a later one, and while more pages are to come a last half row stays out (it comes with the next page).
   const chunk = EXPLORE_RHYTHM.rowsPerBlock * (cols || 4);
-  const interleave = browsing && cards.length > chunk && !few;
+  const interleave = browsing && feed.items.length > chunk && !few;
   const isWide = (stay: Stay) => cols >= HIGHLIGHT_MIN_COLS && canPay(phase) && !stay.isExample && openSpots(stay) === 1;
   const peopleIds = useMemo(() => new Set<string>(), []);
-  const chunks: FeedItem[][] =
-    browsing && !few && cols > 0
+  // Ideas (Suggested Houses and Places mixed): plain blocks of single cells, no wide cards.
+  const chunks: GridItem[][] = ideasMix
+    ? (() => {
+        const items: GridItem[] = feed.items.map((e) => (e.kind === "stay" ? { stay: e.stay, wide: false } : { place: e.place }));
+        if (!interleave) return [items];
+        const out: GridItem[][] = [];
+        for (let i = 0; i < items.length; i += chunk) out.push(items.slice(i, i + chunk));
+        return out;
+      })()
+    : browsing && !few && cols > 0
       ? feedLayout(cards, cols, interleave ? EXPLORE_RHYTHM.rowsPerBlock : Number.POSITIVE_INFINITY, isWide, {
           // Block 0 follows "Your people are going", block i the row bands[i − 1].
-          avoid: (block) => (block === 0 ? peopleIds : bands[block - 1]?.kind === "collection" ? new Set((bands[block - 1] as Extract<Band, { kind: "collection" }>).shelf.stays.map((s) => s.id)) : undefined),
-          fullRowsOnly: cards.length < paging.total,
+          avoid: (block) => {
+            const band = bands[block - 1];
+            return block === 0 ? peopleIds : band?.kind === "collection" ? new Set(band.shelf.stays.map((s) => s.id)) : band?.kind === "curated" ? new Set(band.stays.map((s) => s.id)) : undefined;
+          },
+          fullRowsOnly: feed.hasMore,
         })
       : [cards.map((stay) => ({ stay, wide: false }))];
-  const shownCount = chunks.reduce((n, part) => n + part.length, 0);
-  // The list's end (the header's tab closes here) and, 48px under it, how far you are and "Show 24 more".
+  // The list's end (the header's tab closes here): the sentinel, the skeletons while a batch loads, "Retry", "You've seen all".
   const gridEnd = () => (
     <>
       <div ref={gridEndRef} aria-hidden className="h-0" />
-      <LoadMore
-        shown={shownCount}
-        total={paging.total}
-        nextCount={paging.nextCount}
-        loading={paging.loading}
-        onLoadMore={paging.loadMore}
-        paged={paging.paged}
-        doneLink={{ href: "/create", label: tc("loadMore.openOwn") }}
-        className={EXPLORE_SPACING.showMore}
-      />
+      <FeedEnd sentinelRef={feed.sentinelRef} loading={feed.loading} error={feed.error} hasMore={feed.hasMore} houses={few ? 0 : ordered.length} onRetry={() => void feed.loadMore()} className={EXPLORE_SPACING.showMore} />
       {results.length > 0 && !few && <NotifyLine draft={draft} className={EXPLORE_SPACING.showMore} />}
     </>
   );
@@ -401,19 +487,25 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   if (preLaunch) return <ExplorePrelaunch />;
 
   const Wrap = headless ? Fragment : Container;
+  const showPlacesRow = show === "all" && showSpotlight && browsing && !searchView;
+  const filterRow = !scoped && !headless ? <ExploreFilterRow filters={filters} update={update} show={show} setShow={pickShow} /> : null;
   return (
-    <div className="explore-root">
+    <div className="explore-root" onClickCapture={rememberFeed}>
       {/* The header's search (CLAUDE.md "Explore – Houses | Places"): Houses | Places · the field · ⚙ in the bar from 744px; the round 🔍
           and the full-screen search on phones. No second bar, no search or filter buttons in the page. */}
       {quickSearch && <ExploreTools view="houses" state={searchState} onApply={applySearch} count={countFor} />}
+      {/* The filter row (CLAUDE.md "Explore – Filterleiste"): under the greeting, over the Spotlight (from 744px inside it, on phones above
+          it). Without a Spotlight (a quick filter or a search is on) it stays on top, so it can be switched off again. Explore itself only. */}
+      {filterRow && !showSpotlight && <Container className="pt-2">{filterRow}</Container>}
       {/* Carousel below lg, bento block from lg up – each hides itself at the other size. */}
       {showSpotlight && (
         <>
           {/* Below lg the carousel is another component; the title for visitors goes above it here. */}
           {/* Before the launch and in the beta: the launch hero ("Opening May 2027", "Find your people.", the waitlist and the founding host). */}
           {launchHero && <LaunchIntro launch={launchHero} className="md:hidden" />}
+          {filterRow && <Container className="pt-2 md:hidden">{filterRow}</Container>}
           <SpotlightHero stays={spotlightStays} />
-          <SpotlightCoverflow stays={spotlightStays} countOf={openOfVibe} onPickVibe={(vibe) => update({ vibes: vibe ? [vibe as Vibe] : [] })} launchHero={launchHero} />
+          <SpotlightCoverflow stays={spotlightStays} countOf={openOfVibe} onPickVibe={(vibe) => update({ vibes: vibe ? [vibe as Vibe] : [] })} launchHero={launchHero} toolbar={filterRow} />
         </>
       )}
 
@@ -422,6 +514,13 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
           count, the active filters as chips and the grid. All spacing: EXPLORE_SPACING. */}
       <Wrap>
         <div data-explore-blocks>
+          {/* "All" (CLAUDE.md "Explore – Places neu platziert"): "Places waiting for a crew" right after the Spotlight, before the endless feed –
+              at most 10, "See all →" opens Ideas. Ideas mixes the Places into the feed; Open shows none. */}
+          {showPlacesRow && (
+            <FullBleedSection inner="explore-width" padding={EXPLORE_SPACING.underHero}>
+              <PlacesWaitingRow onSeeAll={() => pickShow("ideas")} />
+            </FullBleedSection>
+          )}
           {/* Groups and people belong to "Find my people" (CLAUDE.md "Houses aufräumen"): the intent strip ("Groups forming now", "People going
               your way") lives on /people now – /houses keeps Houses only. */}
           <FullBleedSection inner={headless ? undefined : "explore-width"} padding={cn(showSpotlight ? EXPLORE_SPACING.underHero : EXPLORE_SPACING.scopedTop, interleave ? "pb-0" : EXPLORE_SPACING.feedEnd)}>
@@ -477,7 +576,7 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
                   houses={
                     results.length === 0 ? null : (
                       <>
-                        <FeedGrid items={chunks[0] ?? []} fresh={paging.fresh} />
+                        <FeedGrid items={chunks[0] ?? []} fresh={feed.fresh} />
                         {few && <NearbyShelf draft={draft} stays={base} results={results} />}
                         {gridEnd()}
                       </>
@@ -491,7 +590,7 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
                 !scoped ? <NothingFits draft={draft} /> : showsExamples(phase) ? <BeFirstHere draft={draft} onClear={filtered ? clearFilters : undefined} /> : <NoHouseYet draft={draft} stays={base} title={searched ? undefined : t("noResults.title")} onClear={filtered ? clearFilters : undefined} />
               ) : (
                 <>
-                  <FeedGrid items={chunks[0] ?? []} fresh={paging.fresh} />
+                  <FeedGrid items={chunks[0] ?? []} fresh={feed.fresh} />
                   {/* Fewer than a row: a shelf "Nearby" follows (Houses only – no action tiles in the grid). */}
                   {few && <NearbyShelf draft={draft} stays={base} results={results} />}
                 </>
@@ -502,17 +601,15 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
           {/* The rhythm: a band, then the next cards – as long as there are cards (and after "Show 24 more" too); the list's end last. */}
           {interleave &&
             chunks.slice(1).map((part, i) => (
-              <Fragment key={part[0]?.stay.id ?? i}>
+              <Fragment key={part[0] ? ("place" in part[0] ? `place:${part[0].place.id}` : part[0].stay.id) : i}>
                 {bands[i] && <BandRow band={bands[i]} />}
                 <FullBleedSection inner="explore-width" padding={cn(bands[i] ? "pt-0" : "pt-6", i === chunks.length - 2 && EXPLORE_SPACING.feedEnd)}>
-                  <FeedGrid items={part} fresh={paging.fresh} />
+                  <FeedGrid items={part} fresh={feed.fresh} />
                   {i === chunks.length - 2 && gridEnd()}
                 </FullBleedSection>
               </Fragment>
             ))}
         </div>
-        {/* Under the House sections (CLAUDE.md "Places im Produkt"): "Places waiting for a crew" – only while browsing, only with Places. */}
-        {!searchView && !scoped && <PlacesWaitingRow />}
       </Wrap>
 
     </div>
@@ -556,16 +653,21 @@ function glideToHead(headRef: RefObject<HTMLElement | null>, delay: number): () 
  * own House", no "Open a House here", no "Tell hosts where you'd go" between the cards; those live outside the feed (the empty result, the
  * header's "Open a House").
  */
-function FeedGrid({ items, fresh }: { items: readonly FeedItem[]; /** The page that just came: it fades in */ fresh?: ReadonlySet<string> }) {
+function FeedGrid({ items, fresh }: { items: readonly GridItem[]; /** The batch that came last: it fades in */ fresh?: ReadonlySet<string> }) {
   const store = useStore();
-  // Laid out in advance (lib/highlight.ts feedLayout): a wide card spans two columns where it stands – never in the last one, no gaps.
+  // Laid out in advance (lib/highlight.ts feedLayout): a wide card spans two columns where it stands – never in the last one, no gaps. In the
+  // Ideas view a Place takes one cell with its own card (places/PlaceCard).
   return (
     <div className={EXPLORE_GRID}>
-      {items.map(({ stay, wide }) => (
-        <Fragment key={stay.id}>
-          <HouseCard stay={stay} host={findUser(store, stay.hostId)} crew={getCrew(store, stay)} wide={wide} className={cn(wide && "col-span-2", fresh?.has(stay.id) && "animate-page-in")} />
-        </Fragment>
-      ))}
+      {items.map((item) =>
+        "place" in item ? (
+          <PlaceCard key={`place:${item.place.id}`} place={item.place} className={cn(fresh?.has(`place:${item.place.id}`) && "animate-page-in")} />
+        ) : (
+          <Fragment key={item.stay.id}>
+            <HouseCard stay={item.stay} host={findUser(store, item.stay.hostId)} crew={getCrew(store, item.stay)} wide={item.wide} className={cn(item.wide && "col-span-2", fresh?.has(item.stay.id) && "animate-page-in")} />
+          </Fragment>
+        ),
+      )}
     </div>
   );
 }
@@ -609,11 +711,11 @@ function compareBy(sort: SortKey, a: Stay, b: Stay, shiftDays?: (s: Stay) => num
 }
 
 /** One band of Explore's rhythm: a collection's shelf or "Your people are going". */
-type Band = { key: string; kind: "people" } | { key: string; kind: "collection"; shelf: Shelf };
+type Band = { key: string; kind: "people" } | { key: string; kind: "collection"; shelf: Shelf } | { key: string; kind: "curated"; row: CuratedRow; stays: Stay[] };
 
 function BandRow({ band }: { band: Band }) {
   // Every row but "Your people are going" in a light tile (CLAUDE.md "Rhythmus aus Raster und Reihen").
-  return <RowTile>{band.kind === "people" ? <PeopleGoingRow /> : <CollectionRow collection={band.shelf.collection} stays={band.shelf.stays} />}</RowTile>;
+  return <RowTile>{band.kind === "people" ? <PeopleGoingRow /> : band.kind === "curated" ? <CuratedRowView row={band.row} stays={band.stays} /> : <CollectionRow collection={band.shelf.collection} stays={band.shelf.stays} />}</RowTile>;
 }
 
 /** A view's search text against a House: its title, short name, place, theme, host and its months ("mar", "march"). */

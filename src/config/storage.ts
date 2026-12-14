@@ -39,6 +39,8 @@ export const STORAGE: readonly StorageEntry[] = [
   { name: "simpulo:idea-votes", kind: "localStorage", purpose: "Ideen-Liste: schon abgestimmt (Funktion aus)", necessary: true, scope: "product" },
   { name: "simpulo:admin:period", kind: "localStorage", purpose: "Admin: zuletzt gewählter Zeitraum", necessary: true, scope: "product" },
   { name: "simpulo:mock-user", kind: "localStorage", purpose: "Mock-Login", necessary: true, scope: "mock" },
+  { name: "simpulo:mock:explore-curation:v1", kind: "localStorage", purpose: "Admin › Explore-Kuration: Spotlight und Reihen von Explore (Mock, lib/admin/exploreCurationStore.ts)", necessary: true, scope: "mock" },
+  { name: "simpulo:mock:crm-contacts:v1", kind: "localStorage", purpose: "Admin › Marketing › Kontakte: das Mini-CRM (Mock, lib/admin/contactsStore.ts)", necessary: true, scope: "mock" },
   { name: "simpulo:mock:intents:v1", kind: "localStorage", purpose: "Intents und Groups forming (Mock, lib/intents/store.ts)", necessary: true, scope: "mock" },
   { name: "simpulo:view-mode:{userId}", kind: "localStorage", purpose: "Zuletzt genutzte Ansicht je Konto: Besitzer oder Reise (Mock; später am Konto)", necessary: true, scope: "mock" },
   { name: "simpulo:mock:outbox:v1", kind: "localStorage", purpose: "Mock-Postausgang: alle „gesendeten“ E-Mails (Dev-Menü, Admin › Marketing › E-Mail)", necessary: true, scope: "mock" },
@@ -56,6 +58,8 @@ export const STORAGE: readonly StorageEntry[] = [
   { name: "simpulo:draft:{chat}", kind: "sessionStorage", purpose: "Noch nicht gesendete Nachricht", necessary: true, scope: "product" },
   { name: "simpulo:spotlight-intro", kind: "sessionStorage", purpose: "Intro des Spotlights nur einmal je Sitzung", necessary: true, scope: "product" },
   { name: "simpulo:hero", kind: "sessionStorage", purpose: "Reihenfolge der Houses im Spotlight für diese Sitzung", necessary: true, scope: "product" },
+  { name: "simpulo:explore-feed", kind: "sessionStorage", purpose: "Explore beim Zurückkommen von einem House: geladene Seiten, Ansicht, Filter und Scroll-Position", necessary: true, scope: "product" },
+  { name: "simpulo:house-origin", kind: "sessionStorage", purpose: "Herkunftsseite vor einer House-Seite (für „‹ Explore“, „‹ Network“ …)", necessary: true, scope: "product" },
   { name: "simpulo:in-app-hint-dismissed", kind: "sessionStorage", purpose: "Hinweis „Open in browser“ weggeklickt", necessary: true, scope: "product" },
   { name: "simpulo:tab-user", kind: "sessionStorage", purpose: "Dev-Menü „Open as …“ in diesem Tab", necessary: true, scope: "dev" },
   // ── IndexedDB ──

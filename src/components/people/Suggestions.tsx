@@ -4,6 +4,7 @@
 // then suggestions as sideways rows by their strongest source – Through your people · In {hub} now · Heading to {place} too · Into {interest}
 // like you · Crossed paths. Every action points at a House: "Invite to a House" (one of your open Houses or a new one), "I'm going too"
 // (same plans); a message to someone new is a message request. At most NEW_PEOPLE_PER_DAY a day to Circles 2–4. No age, no city.
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { Heart, HousePlus, MapPin, Milestone, Plane, Users, type LucideIcon } from "lucide-react";
 import { GridPager } from "@/components/views/YourPeople";
 import { useInForLine } from "@/components/InFor";
@@ -27,7 +28,6 @@ import { Shelf } from "@/components/ui/Shelf";
 import { useToast } from "@/components/ui/Toast";
 import { LIVING_EMOJI, livingOf } from "@/config/living";
 import { requestsSentToday } from "@/lib/messageRequest";
-import { profileHref } from "@/lib/privacy";
 import { shortNameOf } from "@/lib/shortName";
 import { isConnection, useStore } from "@/lib/store";
 import { NEW_PEOPLE_PER_DAY, sectionOf, suggestionsFor, type Suggestion, type SuggestionReason } from "@/lib/suggestions";
@@ -172,7 +172,7 @@ function SuggestionCard({ s, line, blocked, today }: { s: Suggestion; line: stri
   };
   return (
     <div data-suggest-card={user.id} className="group relative flex w-72 flex-col gap-3 rounded-(--card-radius) bg-surface p-5">
-      <Link href={profileHref(user.id)} aria-label={firstName(user)} className="absolute inset-0 rounded-(--card-radius) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)" />
+      <ProfileTrigger userId={user.id} aria-label={firstName(user)} className="absolute inset-0 rounded-(--card-radius) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)" />
       <div className="flex items-start gap-3">
         <PersonPhoto src={user.photos[0]} alt="" name={user.name} size={56} className="size-14 shrink-0" />
         <div className="min-w-0 flex-1">
@@ -375,10 +375,10 @@ function SpotPanel({ user, reason, anchor, today, onClose }: { user: User; reaso
           </button>
         </div>
         {plan.panel}
-        <Link href={profileHref(user.id)} className="inline-flex items-center gap-1 self-start text-body font-medium text-ink hover:underline">
+        <ProfileTrigger userId={user.id} className="inline-flex items-center gap-1 self-start text-body font-medium text-ink hover:underline">
           {t("viewProfile")}
           <ChevronRight aria-hidden className="size-4 text-muted" />
-        </Link>
+        </ProfileTrigger>
       </div>
     </Anchored>
   );
@@ -477,9 +477,9 @@ function PlansCard({ group }: { group: { placeId: string; place: string; month: 
       <ul className="flex flex-wrap gap-1.5">
         {users.map((u) => (
           <li key={u.id}>
-            <Link href={profileHref(u.id)} aria-label={firstName(u)}>
+            <ProfileTrigger userId={u.id} aria-label={firstName(u)}>
               <PersonPhoto src={u.photos[0]} alt="" name={u.name} size={56} className="size-14" />
-            </Link>
+            </ProfileTrigger>
           </li>
         ))}
       </ul>
@@ -516,7 +516,7 @@ function ForYouPerson({ s, today }: { s: Suggestion; today: string }) {
   const plan = usePlanTogether(user, today, planRef, "end");
   return (
     <li data-for-you={user.id} className="group relative -m-2 flex min-w-0 items-center gap-4 rounded-2xl p-2 transition-colors duration-150 hover:bg-ink/5">
-      <Link href={profileHref(user.id)} aria-label={firstName(user)} className="absolute inset-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)" />
+      <ProfileTrigger userId={user.id} aria-label={firstName(user)} className="absolute inset-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)" />
       <PersonPhoto src={user.photos[0]} alt="" name={user.name} size={64} className="size-16 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="text-body font-semibold text-ink">{firstName(user)}</p>

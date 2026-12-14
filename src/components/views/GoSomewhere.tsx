@@ -101,7 +101,7 @@ export function GoSomewhere() {
     if (months?.length) q.set("month", [...months].sort()[0]);
     if (d) q.set("len", d.length);
     if (vibes?.length) q.set("vibe", vibes.join(","));
-    router.push(`/people${q.size ? `?${q.toString()}` : ""}`);
+    router.push(`/network${q.size ? `?${q.toString()}` : ""}`);
   };
   // Guests (CLAUDE.md "Gäste"): the whole flow, then at the end the result and "Join to save your plan" – after signing in (mock) the plan is
   // saved and sent on, as for anyone signed in.
@@ -165,7 +165,21 @@ export function GoSomewhere() {
         </button>
       </div>
 
-      <h1 className="mb-6 mt-8 text-h1 text-ink">{t(`steps.${key}`)}</h1>
+      {/* The flow's name on top (CLAUDE.md "Einstieg in den Abläufen" – the bar's buttons are icons only): the first step introduces it with a
+          big heading and one sentence, the question under it a step smaller; from the second only the small grey line with the step. */}
+      {step === 0 ? (
+        <div className="mb-5 mt-5">
+          <p className="text-small text-muted">{t("flowName")}</p>
+          <h1 className="mt-1 text-h1 text-ink">{t("introTitle")}</h1>
+          <p className="mt-2 max-w-[60ch] text-body-lg text-muted">{t("introText")}</p>
+          <h2 className="mt-5 text-h2 text-ink">{t(`steps.${key}`)}</h2>
+        </div>
+      ) : (
+        <div className="mb-6 mt-6">
+          <p className="text-small text-muted">{t("flowStep", { current: step + 1, total: GO_STEPS.length })}</p>
+          <h1 className="mt-1 text-h1 text-ink">{t(`steps.${key}`)}</h1>
+        </div>
+      )}
 
       {key === "where" && (
         <div className="flex flex-col items-start gap-5">

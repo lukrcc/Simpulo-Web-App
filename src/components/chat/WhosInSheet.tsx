@@ -1,8 +1,7 @@
 "use client";
 
-import { profileHref } from "@/lib/privacy";
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { SocialLinks } from "@/components/SocialLinks";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
@@ -22,7 +21,7 @@ export function WhosInSheet({ stay, open, onClose }: { stay: Stay; open: boolean
       <ul className="">
         {crew.map((user) => (
           <li key={user.id}>
-            <Link href={profileHref(user.id)} onClick={onClose} className="-mx-2 block rounded-xl px-2 transition-colors hover:bg-bg">
+            <ProfileTrigger userId={user.id} onOpen={onClose} className="-mx-2 block rounded-xl px-2 transition-colors hover:bg-bg">
               <ListRow
                 lead={<Avatar user={user} size="md" />}
                 title={user.name}
@@ -35,7 +34,7 @@ export function WhosInSheet({ stay, open, onClose }: { stay: Stay; open: boolean
                   </span>
                 }
               />
-            </Link>
+            </ProfileTrigger>
           </li>
         ))}
       </ul>

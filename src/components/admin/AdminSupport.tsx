@@ -1,11 +1,11 @@
 "use client";
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { AdminButton } from "./AdminButton";
 
 // The support tickets' pieces for the Posteingang (components/admin/AdminInbox): a ticket's detail – message, context, links, the
 // conversation and the answer (sent through lib/notify), status, tags, an internal note, Merge for duplicate wishes – and the ideas by votes,
 // planned / done. Every change goes through lib/admin/actions.ts (and into the log). Free text here is never read by a model
 // (config/data-points.ts).
-import { profileHref } from "@/lib/privacy";
 import { ArrowLeft, Paperclip, X } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -84,9 +84,9 @@ export function TicketDetail({ ticket, tickets, onBack, extrasOnly = false }: { 
           label={t("guest")}
           value={
             user ? (
-              <Link href={profileHref(user.id)} className="font-semibold text-ink hover:underline">
+              <ProfileTrigger userId={user.id} className="font-semibold text-ink hover:underline">
                 {user.name} · {t("profile")}
-              </Link>
+              </ProfileTrigger>
             ) : (
               "–"
             )

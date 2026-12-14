@@ -2,7 +2,7 @@
 
 // /welcome/done – the end of the guest onboarding (CLAUDE.md "Onboarding"): "You're set", the profile's "4 of 6" with the way back to Edit
 // profile, and three Houses to start with (what you're in for first, then your themes, then the soonest – lib/onboarding.ts).
-import Link from "next/link";
+import { useProfileModal } from "@/components/profile/ProfileModal";
 import { useTranslations } from "next-intl";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { HouseCard } from "@/components/HouseCard";
@@ -25,6 +25,7 @@ export function OnboardingDone() {
 }
 
 function DoneContent() {
+  const { openProfile } = useProfileModal();
   const t = useTranslations("onboarding.done");
   const store = useStore();
   const me = getCurrentUser(store);
@@ -41,9 +42,9 @@ function DoneContent() {
       <p className="mt-3 max-w-[60ch] text-body-lg text-muted">
         {p.done < p.total ? t("progress", { done: p.done, total: p.total }) : t("complete")}{" "}
         {p.done < p.total && (
-          <Link href="/profile?edit=1" className="font-semibold text-ink underline underline-offset-4">
+          <button type="button" onClick={() => me && openProfile(me.id, { edit: true })} className="font-semibold text-ink underline underline-offset-4">
             {t("finish")}
-          </Link>
+          </button>
         )}
       </p>
       {houses.length > 0 && (
@@ -62,7 +63,7 @@ function DoneContent() {
       )}
       <div className="mt-10 flex flex-wrap gap-3">
         <Button href="/houses">{t("explore")}</Button>
-        <Button href="/profile" variant="secondary">
+        <Button onClick={() => me && openProfile(me.id)} variant="secondary">
           {t("profile")}
         </Button>
       </div>

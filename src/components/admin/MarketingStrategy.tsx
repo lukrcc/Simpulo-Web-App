@@ -4,6 +4,7 @@
 // plain overview built from cards (Fundament → three motors → "Manuell (Start)" as the base), then the eight cards. The admin's calm card style:
 // neutral surfaces, no frames, no lines; colour only with meaning (the page's colour on the overview's motors).
 import { ArrowDown } from "lucide-react";
+import Link from "next/link";
 import { CREATOR_TERMS, STRATEGY_CARDS, STRATEGY_FIGURES, STRATEGY_OVERVIEW, type StrategyCard } from "@/lib/data/marketingStrategy";
 
 const CARD = "adm-tile flex min-w-0 flex-col gap-3 rounded-2xl p-5";
@@ -46,6 +47,13 @@ function Card({ card, children }: { card: StrategyCard; children?: React.ReactNo
           <div key={r.label} className="flex flex-col gap-0.5">
             <dt className="text-small text-muted">{r.label}</dt>
             <dd className="text-body text-ink">{r.text}</dd>
+            {r.link && (
+              <dd>
+                <Link href={r.link.href} className="text-small text-ink underline-offset-4 hover:underline">
+                  {r.link.label}
+                </Link>
+              </dd>
+            )}
           </div>
         ))}
       </dl>

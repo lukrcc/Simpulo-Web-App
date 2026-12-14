@@ -28,7 +28,7 @@ export function InviteFriendsSheet() {
   const canShare = hydrated && typeof navigator.share === "function";
 
   useEffect(() => {
-    if (pathname !== "/profile") return;
+    if (pathname !== "/profile" && pathname !== "/network") return;
     const url = new URL(window.location.href);
     if (url.searchParams.get("invite") !== "1") return;
     url.searchParams.delete("invite");

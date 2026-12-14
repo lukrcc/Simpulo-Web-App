@@ -1,8 +1,5 @@
 "use client";
 
-import { SavedToggle } from "./SavedToggle";
-import { DesktopAccount } from "./DesktopNav";
-import { GlobalBar } from "@/components/explore/ExploreSearch";
 import { useViewMode } from "@/lib/viewMode";
 import { useRouter } from "next/navigation";
 import { useRequireAuth } from "@/components/auth/AuthProvider";
@@ -12,12 +9,13 @@ import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
 import { CompactSearch } from "./CompactSearch";
 import { HeaderPanelShell } from "./HeaderPanel";
 import { setHeaderSlot, setPageSlot, setRightSlot } from "@/lib/headerSlot";
+import { TopBar } from "./TopBar";
 
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect } from "react";
 import { headerActionPlus, headerActionStyles } from "@/components/ui/ActionButton";
 import { Logo } from "@/components/layout/Logo";
 import { useStore } from "@/lib/store";
@@ -36,61 +34,6 @@ import { useHydrated } from "@/lib/useHydrated";
 import { FocusHeader } from "./FocusHeader";
 
 /** The site header (desktop, ≥ md; phones have their own chrome). */
-/** The fit levels of the desktop bar (CLAUDE.md "Top-Bar in drei Zonen"): 0 as designed · 1 gaps 8px · 2 Find my people / Open a House icon
- *  only · 3 the areas icon only too. The first level at which the middle capsule keeps 8px to the left and the right zone wins. */
-const FIT_LEVELS = 3;
-const FIT_AIR = 8;
-function useTopBarFit(group: HTMLElement | null) {
-  useEffect(() => {
-    if (!group) return;
-    const desktop = window.matchMedia("(min-width: 64rem)");
-    const visible = (el: Element) => {
-      const r = el.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 ? r : null;
-    };
-    let frame = 0;
-    const fits = () => {
-      const nav = group.querySelector("[data-desktop-nav]");
-      const mid = nav && visible(nav);
-      if (!mid) return true;
-      const lefts = [...group.querySelectorAll("[data-search-toggle], [data-header-back]")].map(visible).filter(Boolean) as DOMRect[];
-      const rights = [...group.querySelectorAll("[data-action-capsule]:not([data-desktop-nav]), [data-saved-capsule], [data-account-zone], [data-open-house-capsule]")]
-        .map(visible)
-        .filter(Boolean) as DOMRect[];
-      const leftEnd = Math.max(-Infinity, ...lefts.map((r) => r.right));
-      const rightStart = Math.min(Infinity, ...rights.map((r) => r.left));
-      return leftEnd + FIT_AIR <= mid.left && mid.right + FIT_AIR <= rightStart;
-    };
-    const measure = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        if (!desktop.matches) {
-          delete group.dataset.fit;
-          return;
-        }
-        let level = 0;
-        group.dataset.fit = "0";
-        while (level < FIT_LEVELS && !fits()) group.dataset.fit = String(++level);
-      });
-    };
-    measure();
-    const resize = new ResizeObserver(measure);
-    resize.observe(group);
-    // Pages portal their bar in, the trip's summary changes, signing in swaps the account: content only (our own data-fit is an attribute).
-    const mutations = new MutationObserver(measure);
-    mutations.observe(group, { childList: true, subtree: true, characterData: true });
-    desktop.addEventListener("change", measure);
-    window.addEventListener("resize", measure);
-    return () => {
-      cancelAnimationFrame(frame);
-      resize.disconnect();
-      mutations.disconnect();
-      desktop.removeEventListener("change", measure);
-      window.removeEventListener("resize", measure);
-    };
-  }, [group]);
-}
-
 export function SiteHeader() {
   // usePathname suspends on dynamic routes during prerender, so it gets its own boundary.
   return (
@@ -152,17 +95,20 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
   useEffect(() => {
     const mark = document.querySelector("[data-top-mark]");
     if (!mark) return;
-    const observer = new IntersectionObserver(([entry]) => document.documentElement.toggleAttribute("data-at-top", entry.isIntersecting));
+    // data-bar-scrolled (CLAUDE.md "Top-Bar: dunkle Pills beim Scrollen"): set only once the page is scrolled past 8px – never in the first
+    // render (the server's and the browser's first frame stay light); read by CSS alone.
+    const observer = new IntersectionObserver(([entry]) => {
+      document.documentElement.toggleAttribute("data-at-top", entry.isIntersecting);
+      document.documentElement.toggleAttribute("data-bar-scrolled", !entry.isIntersecting);
+    });
     observer.observe(mark);
     return () => {
       observer.disconnect();
       document.documentElement.removeAttribute("data-at-top");
+      document.documentElement.removeAttribute("data-bar-scrolled");
     };
   }, []);
 
-
-  const [fitGroup, setFitGroup] = useState<HTMLDivElement | null>(null);
-  useTopBarFit(fitGroup);
 
   const openHouse = ownerView ? (
     <Link href="/places/new" className={headerActionStyles}>
@@ -187,29 +133,8 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
             [simpulo. 🔍] [Find my people · Open a House] (♡) – all --float-height high, the same surface and shadow (CLAUDE.md "Obere
             Leiste final"). Fixed with the header
             (it floats over the page while it scrolls, no bar behind). The panels open under it. */}
-        <div ref={setFitGroup} data-search-group className="pointer-events-none relative mx-auto flex w-fit max-w-[calc(100vw-32px)] flex-nowrap items-center gap-2 lg:gap-3">
-          <HeaderBack className="material float-press pointer-events-auto size-(--float-height) rounded-full" />
-          {/* [simpulo. 🔍] and the shared action capsule – Houses and Places portal them here; the panels position against this box. */}
-          <div ref={setHeaderSlot} data-search-capsule data-explore-slot className="relative flex min-w-0 flex-nowrap items-center gap-2" />
-          {/* From 1024px the bar is on every page (CLAUDE.md "Desktop-Navigation oben"): pages without their own bar get GlobalBar's. */}
-          <Suspense fallback={null}>
-            <GlobalBar />
-          </Suspense>
-          {/* Saved: signed in only from 1024px (guests have Log in · Join there). */}
-          <div data-saved-capsule className={cn("pointer-events-auto shrink-0", !store.currentUserId && "lg:hidden")}>
-            <Suspense fallback={<span aria-hidden className="block size-(--float-height)" />}>
-              <SavedToggle />
-            </Suspense>
-          </div>
-          <Suspense fallback={null}>
-            <DesktopAccount />
-          </Suspense>
-          {openHouse && (
-            <div data-open-house-capsule className="pointer-events-auto shrink-0 max-split:hidden">
-              {openHouse}
-            </div>
-          )}
-        </div>
+        {/* THE desktop top bar (CLAUDE.md "Desktop-Top-Bar – eine Komponente") – the same on every page and in both flows. */}
+        <TopBar signedIn={Boolean(store.currentUserId)} openHouse={openHouse} />
         {/* The House page's booking capsule (CLAUDE.md "Buchen in der Kopfleisten-Mitte") – the one page capsule left, centred, only when there. */}
         <div ref={setPageSlot} data-center-slot className="pointer-events-auto mx-auto flex w-fit items-center empty:hidden" />
         <HeaderPanelShell />

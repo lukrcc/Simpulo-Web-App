@@ -187,6 +187,8 @@
   --breakpoint-nav: 75rem; /* 1200px: the header's nav at full size */
   --breakpoint-nav-text: 64rem; /* 1024px: header tabs as words from here, icons below (word as tooltip) */
   --breakpoint-xl: 80rem; /* 1280px: the desktop top bar's areas with their words from here, icons only below (CLAUDE.md "Desktop-Navigation oben") */
+  --breakpoint-wide: 90rem; /* 1440px: the Explore grid's 4th column; the top bar's actions with their words from here (CLAUDE.md "Icon und Text in der Top-Bar") */
+  --breakpoint-full: 100rem; /* 1600px: the top bar's areas with their words from here – the page grid's widest */
   /* Plain @media rules below use the same values: 46.5rem, 64rem, 68.75rem, 90rem (1440px, the Explore grid's 4th column). */
   /* The admin overview: profit and shared nights 40px, the four areas 28px. */
   --text-adm-hero: 40px;
@@ -685,9 +687,22 @@ html.sim-standalone {
    other page keeps no room on top for them (--header-h 0 from 744px) – except the House page while its booking capsule floats there. */
 /* Hidden unless the page carries the mark – only "display: none" here: the group's own row (flex, one line) never comes from this rule, so a
    stale or missing rule can't stack its parts (CLAUDE.md "Obere Leiste – eine Zeile"). */
-:root:not(:has([data-search-page]:not([style*="display: none"], [style*="display: none"] *))) [data-floating-header] [data-search-group] {
-  display: none;
-  opacity: 0;
+/* Tablets (below 1024px): the middle capsule has no surface of its own – the actions in it keep their own pills (CLAUDE.md "Top-Bar final"). */
+@media (max-width: 63.99rem) {
+  [data-floating-header] .material[data-nav-capsule] {
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* Only below 1024px: from there the bar is on every page and its row comes from TopBar's own classes (flex, nowrap) – no !important
+   override that a stale stylesheet could turn into a grid (CLAUDE.md "Top-Bar: einmal, einzeilig"). */
+@media (max-width: 63.99rem) {
+  :root:not(:has([data-search-page]:not([style*="display: none"], [style*="display: none"] *))) [data-floating-header] [data-top-bar] {
+    display: none;
+    opacity: 0;
+  }
 }
 /* A page Next keeps mounted after leaving it is hidden (display: none on its top nodes) – its mark no longer counts (CLAUDE.md "Ortsseite"):
    coming from /places to a place's page left an empty search capsule. */
@@ -696,27 +711,35 @@ html.sim-standalone {
 }
 /* Tab to tab (CLAUDE.md "Obere Leiste kontextabhängig"): the top bar fades in and out (opacity, 150ms) – fixed, so nothing below moves. */
 @media (min-width: 46.5rem) {
-  [data-floating-header] [data-search-group] {
+  [data-floating-header] [data-top-bar] {
     transition: opacity 150ms ease-out, display 150ms allow-discrete;
   }
   @starting-style {
-    [data-floating-header] [data-search-group] {
+    [data-floating-header] [data-top-bar] {
       opacity: 0;
     }
   }
 }
 /* Manage has no header at all (CLAUDE.md "Manage – Kopf entfernen"): its mark hides the floating capsules (also while scrolling) and keeps no
    room on top – the dark band starts at the window's edge. A page Next keeps hidden doesn't count. */
-:root:has([data-no-header]:not([style*="display: none"], [style*="display: none"] *)) {
-  --header-h: 0px !important;
-  --header-total: var(--band-h) !important;
-  --header-open-total: var(--band-h) !important;
+/* Only below 1024px: from there the top bar is the same on every page (CLAUDE.md "Top-Bar überall identisch"). */
+@media (max-width: 63.99rem) {
+  :root:has([data-no-header]:not([style*="display: none"], [style*="display: none"] *)) {
+    --header-h: 0px !important;
+    --header-total: var(--band-h) !important;
+    --header-open-total: var(--band-h) !important;
+  }
+  :root:has([data-no-header]:not([style*="display: none"], [style*="display: none"] *)) [data-floating-header] {
+    display: none !important;
+  }
 }
-:root:has([data-no-header]:not([style*="display: none"], [style*="display: none"] *)) [data-floating-header] {
+/* The House page's own fixed head row (CLAUDE.md "House-Detail": ‹ Back · the booking capsule · ♡ ⤴ ⋯): the global top bar and the phone's
+   header step aside while it's there – a page Next keeps mounted but hidden doesn't count. */
+:root:has([data-house-head-bar]:not([style*="display: none"], [style*="display: none"] *)) :is([data-floating-header], [data-mobile-header]) {
   display: none !important;
 }
 @media (min-width: 744px) {
-  :root:not(:has([data-search-page]:not([style*="display: none"], [style*="display: none"] *), [data-house-booking], [data-place-capsule])) {
+  :root:not(:has([data-search-page]:not([style*="display: none"], [style*="display: none"] *), [data-house-booking], [data-place-capsule], [data-house-head-bar]:not([style*="display: none"], [style*="display: none"] *))) {
     --header-h: 0px;
     --header-total: var(--band-h);
     --header-open-total: var(--band-h);
@@ -1419,7 +1442,16 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* The badge's ring (CLAUDE.md "Badges nur über die gemeinsame Badge-Komponente"): white in light mode, the page's ground in dark. */
+:root {
+  --badge-ring-color: var(--plate);
+}
+:root[data-theme="dark"] {
+  --badge-ring-color: var(--bg);
+}
 html {
+  /* Pages with and without a scrollbar are equally wide – the fixed top bar never moves sideways (CLAUDE.md "Top-Bar überall identisch"). */
+  scrollbar-gutter: stable;
   -webkit-tap-highlight-color: transparent;
   /* No rubber-band pull behind the glass header; normal scrolling is unaffected. */
   overscroll-behavior-y: none;
@@ -3201,18 +3233,16 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 /* CLAUDE.md "Messages Desktop korrigiert": no max width – the others' messages 24px from the chat area's left edge, yours 24px from its right
    (bubbles at most 60 %), following the sidebar when it folds. */
 /* CLAUDE.md "Messages – Tab-Leiste in der Chatliste": the messages and the composer at most 760px, centred in the chat area again. */
+/* CLAUDE.md "Messages neu – ruhig wie ein Messenger": the others' messages 24px from the chat area's left edge, yours 24px from its right
+   (bubbles at most 65 %), no max width and no shift to the window's axis any more. */
 [data-messenger] [data-message-list-inner] {
-  max-width: 760px;
+  max-width: none;
   padding-inline: 24px;
-  position: relative;
-  left: calc(-1 * var(--axis-shift, 0px));
 }
 /* CLAUDE.md "Messages – Chat auf Fensterachse": messages, title capsule and composer on the WINDOW's middle – the tab bar's axis – not the
    chat area's: shifted left by half the list's width, as far as the chat area allows (a 760px column + 24px on each side); too narrow, the
    chat area's own middle. */
-[data-messenger] {
-  --axis-shift: max(0px, min(calc(var(--msg-left, 0px) / 2), calc((100vw - var(--msg-left, 0px) - 808px) / 2)));
-}
+
 /* Phones: an open chat is its own screen – no tab bar (the round back button top left leads to the list). */
 @media (max-width: 743.98px) {
   html:has([data-app-pane="always"][data-chat-theme]) [data-tab-bar] {
@@ -3648,8 +3678,9 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
     --tabbar-clear: 0px !important;
     --tabbar-safe: 24px !important;
   }
-  :root [data-floating-header] [data-search-group] {
-    display: flex !important;
+  /* From 1024px the top bar is on every page – one flex row (TopBar.tsx's own classes: flex, nowrap): left group, the areas centred in the
+     space between, right group (CLAUDE.md "Top-Bar: einmal, einzeilig"). The hiding rule above only applies below 1024px. */
+  :root [data-floating-header] [data-top-bar] {
     opacity: 1;
   }
   :root:has([data-no-header]:not([style*="display: none"], [style*="display: none"] *)) [data-floating-header] {
@@ -3658,39 +3689,232 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   [data-tab-bar] {
     display: none !important;
   }
-  /* Three zones (CLAUDE.md "Top-Bar in drei Zonen"): the row spans the page grid (the cards' side margins); left the search capsule (and ←),
-     the areas' capsule fixed on the window's exact centre ([data-nav-zone], ExploreSearch), right Find my people · Open a House · ♡ · ☾ ·
-     avatar (guests Log in · Join). When it gets tight (SiteHeader measures, data-fit): 1 the gaps 8px · 2 Find my people / Open a House
-     icon only (the word as tooltip) · 3 the areas icon only too and the trip's summary shorter – never overlapping. */
-  [data-floating-header] [data-search-group] {
-    width: 100%;
-    max-width: calc(1600px + 2 * var(--page-gutter));
-    padding-inline: var(--page-gutter);
-    justify-content: flex-start;
+  /* The top bar's spacing (CLAUDE.md "Desktop-Top-Bar – eine Komponente"), tokens: --topbar-gap 12px between the elements of a group,
+     --topbar-col 24px between the columns – fixed at every width. Every word and the type size stay; only the capsules' inner spacing
+     steps down by fixed widths (measured, Playwright): --tb-pad (an item's side padding) · --tb-cap (the capsule's own side padding) ·
+     --tb-icon (icon → word):
+       ≥ 1440px   14 · 6 · 8
+       1280–1439   8 · 6 · 8
+       1100–1279   2 · 2 · 4
+       1024–1099   2 · 0 · 3   – the whole row fits from ≈ 1010px */
+  [data-floating-header] {
+    --topbar-gap: 12px;
+    --topbar-col: 24px;
+    --tb-pad: 14px;
+    --tb-cap: 6px;
+    --tb-icon: 8px;
   }
-  [data-floating-header] [data-search-capsule],
-  [data-floating-header] [data-search-capsule] > [role="search"] {
-    flex: 1 1 auto;
+  @media (max-width: 89.99rem) {
+    [data-floating-header] {
+      --tb-pad: 8px;
+    }
   }
-  [data-floating-header] [role="search"] > [data-nav-zone] + [data-action-capsule] {
-    margin-left: auto;
+  @media (max-width: 79.99rem) {
+    [data-floating-header] {
+      --tb-pad: 2px;
+      --tb-cap: 2px;
+      --tb-icon: 4px;
+    }
   }
-  [data-floating-header] [data-search-group]:is([data-fit="1"], [data-fit="2"], [data-fit="3"]),
-  [data-floating-header] [data-search-group]:is([data-fit="1"], [data-fit="2"], [data-fit="3"]) :is([role="search"], [data-account-zone]) {
-    column-gap: 8px;
+  @media (max-width: 68.74rem) {
+    [data-floating-header] {
+      --tb-cap: 0px;
+      --tb-icon: 3px;
+    }
   }
-  [data-floating-header] [data-search-group]:is([data-fit="2"], [data-fit="3"]) [data-action-capsule]:not([data-desktop-nav]) :is([data-action-label], [data-split-label]) {
+
+  [data-floating-header] [data-top-bar] {
+    column-gap: var(--topbar-col);
+  }
+  [data-floating-header] :is([data-top-start], [data-top-end], [data-account-zone], [data-round-zone]) {
+    gap: var(--topbar-gap);
+  }
+  [data-floating-header] [data-action-capsule] :is(button, a) {
+    padding-inline: calc(var(--tb-pad) / var(--float-top-zoom, 1.1));
+    gap: calc(var(--tb-icon) / var(--float-top-zoom, 1.1));
+  }
+  [data-floating-header] [data-search-toggle] > span {
+    padding-inline: var(--tb-pad);
+  }
+  [data-floating-header] [data-account-capsule]:not([aria-label]) {
+    padding-inline: calc(var(--tb-pad) + 2px);
+  }
+  /* Find my people · Open a House (CLAUDE.md "Top-Bar ruhiger"): the search pill's look – no ring; only their icons in the accent, the words
+     in the text colour; hover the pills' light tint (.float-press). Keyboard focus a clear 2px ring outside. */
+  [data-floating-header] [data-top-action] svg {
+    color: var(--accent);
+  }
+  [data-floating-header] [data-top-action]:has(:focus-visible) {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  /* Under 1100px the groups a little closer, and the search pill only the wordmark and a magnifier (CLAUDE.md "Top-Bar final"). Find my
+     people and Open a House always keep their words. */
+  @media (max-width: 68.74rem) {
+    [data-floating-header] :is([data-top-start], [data-top-end], [data-account-zone], [data-round-zone]) {
+      gap: 8px;
+    }
+    [data-floating-header] [data-search-word] {
+      display: none;
+    }
+    [data-floating-header] [data-search-icon] {
+      display: block;
+    }
+  }
+  /* THE capsule (CLAUDE.md "Top-Bar final"): the pills' surface a little see-through with a light blur – readable over photos while the page
+     scrolls; the search pill's shadow and height, 4px inside all round. The actions portalled into it lose their own pill (no surface, no
+     shadow, no zoom of their own): words in the primary colour, regular – never bold, also on their own flow; only the icons orange. */
+  [data-floating-header] .material[data-nav-capsule] {
+    background-color: color-mix(in srgb, var(--float-surface) 86%, transparent);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
+  }
+  [data-floating-header] [data-nav-capsule] [data-action-capsule] {
+    zoom: 1;
+    height: 100%;
+    padding: 0;
+    /* !important: the pills' own hover tint and press (.float-press) never reach the capsule's entries. */
+    background: none !important;
+    scale: none !important;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  /* Every entry of the capsule the same (CLAUDE.md "Nav-Kapsel: alle Einträge gleiches Verhalten"): regular in the secondary grey, hover only
+     the words a little darker (150ms) – no surface, no rectangle, no outline –, active (your own flow: aria-current) semibold in the primary
+     colour; the word keeps the room of its bold version. Only the two actions' icons stay orange. */
+  [data-floating-header] [data-nav-capsule] [data-action-capsule] :is(button, a) {
+    height: 100%;
+    padding-inline: 12px;
+    gap: 8px;
+    font-size: var(--text-nav);
+    font-weight: 400;
+    color: var(--text-muted);
+    background: none !important;
+    box-shadow: none;
+    scale: none !important;
+    transition: color 150ms ease-out;
+  }
+  [data-floating-header] [data-nav-capsule] [data-action-capsule] :is(button, a):hover {
+    color: color-mix(in srgb, var(--text) 80%, transparent);
+  }
+  [data-floating-header] [data-nav-capsule] [data-action-capsule] :is(button, a)[aria-current="page"] {
+    font-weight: 600;
+    color: var(--text);
+  }
+  [data-floating-header] [data-nav-capsule] [data-action-capsule] :is(button, a):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  [data-floating-header] [data-nav-capsule] :is([data-action-label], [data-split-label])[data-text] {
+    display: inline-flex;
+    flex-direction: column;
+    overflow: visible;
+  }
+  [data-floating-header] [data-nav-capsule] :is([data-action-label], [data-split-label])[data-text]::after {
+    content: attr(data-text);
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-weight: 600;
+  }
+  [data-floating-header] [data-nav-capsule] [data-action-capsule] svg {
+    width: 18px;
+    height: 18px;
+  }
+  /* Messages and Manage on their own page: the icon in the primary colour on a slightly darker circle. */
+  [data-floating-header] .material[data-round-on] {
+    background-color: color-mix(in srgb, var(--float-surface) 88%, var(--text));
+  }
+  /* The trip's faces never in the bar's row (they'd crowd it); its summary at most 160px. */
+  [data-floating-header] [data-top-action] [data-match-faces] {
     display: none;
   }
-  [data-floating-header] [data-search-group][data-fit="3"] [data-nav-label] {
-    display: none;
+  [data-floating-header] [data-top-action] [data-trip-icon] {
+    display: block;
   }
-  [data-floating-header] [data-search-group][data-fit="3"] [data-trip-summary] {
-    max-width: 120px;
+  [data-floating-header] [data-top-action] [data-trip-summary] {
+    max-width: 160px;
   }
   /* The House page's booking capsule and a Place's capsule stand in a second row under the bar: the page keeps room for both. */
   :root:has([data-floating-header]):has(:is([data-house-booking], [data-place-capsule])):not(:has(header[data-admin])) {
     --header-h: calc(var(--header-float-h) + var(--float-top-h) + 8px) !important;
     --header-total: calc(var(--header-float-h) + var(--float-top-h) + 8px + var(--band-h)) !important;
+  }
+}
+
+/* Top bar – dark pills while scrolling (CLAUDE.md "Top-Bar: dunkle Pills beim Scrollen"), light mode only, from 744px: once the page is
+   scrolled past 8px (html[data-bar-scrolled], SiteHeader – an IntersectionObserver, set after mount, never in the first frame) the search pill,
+   the capsule and every round button turn dark glass: the darkest neutral at 72 % + blur 16px. Inside them the colour tokens flip – the text
+   and icons white, the secondary white 65 % (inactive places), the active place white and semibold; the two actions' icons and the logo's
+   "o" keep the accent; the badges' ring takes the pill's colour; the avatar a fine white ring. 200ms for background, colour and border. */
+@media (min-width: 46.5rem) {
+  :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] {
+    --pill-dark: color-mix(in srgb, var(--text) 72%, transparent);
+  }
+  :root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-avatar-button]) {
+    transition: background-color 200ms ease-out, color 200ms ease-out, border-color 200ms ease-out, box-shadow 200ms ease-out, scale 100ms ease-out;
+  }
+  :root:not([data-theme="dark"])[data-bar-scrolled] [data-floating-header] [data-top-bar] {
+    --badge-ring-color: var(--pill-dark);
+  }
+  :root:not([data-theme="dark"])[data-bar-scrolled] [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-avatar-button]) {
+    background-color: var(--pill-dark) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
+    backdrop-filter: blur(16px) saturate(140%) !important;
+    --text: var(--on-dark);
+    --text-muted: color-mix(in srgb, var(--on-dark) 65%, transparent);
+    --text-inverse: var(--on-dark);
+    --fill: color-mix(in srgb, var(--on-dark) 14%, transparent);
+    color: var(--on-dark);
+  }
+  :root:not([data-theme="dark"])[data-bar-scrolled] [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-avatar-button]):hover {
+    background-color: color-mix(in srgb, var(--pill-dark) 88%, var(--on-dark)) !important;
+  }
+  /* Messages / Manage on their own page: a touch lighter than the others. */
+  :root:not([data-theme="dark"])[data-bar-scrolled] [data-floating-header] [data-top-bar] [data-round-on] {
+    background-color: color-mix(in srgb, var(--pill-dark) 82%, var(--on-dark)) !important;
+  }
+  /* The capsule's places: inactive white 65 %, hover a little brighter, active white. */
+  :root:not([data-theme="dark"])[data-bar-scrolled] [data-floating-header] [data-nav-capsule] [data-nav-item]:hover:not([data-on]) {
+    color: color-mix(in srgb, var(--on-dark) 85%, transparent);
+  }
+}
+
+
+/* The avatar menu (CLAUDE.md "Avatar-Menü schlank, Appearance in Settings"): a solid surface, never glass – light white, dark the raised
+   surface, both at 98 %, so it stays readable over anything (also the bar's dark scroll state). */
+:root {
+  --avatar-menu-bg: color-mix(in srgb, var(--surface) 98%, transparent);
+}
+
+/* Top bar – one fine inner edge (CLAUDE.md "Top-Bar: feiner Innenrand"): the search pill, the nav capsule, every round button (Messages,
+   Manage, Saved, Theme) and the avatar carry the same 1px edge, drawn INSIDE (inset box-shadow) – the size never changes. Its colour is the
+   opposite of the surface: black 8 % on the light pills, white 12 % on the dark ones (scrolled in light mode, and dark mode). One token,
+   --topbar-ring; it changes with the rest of the colours (200ms). The avatar's photo would cover an inset shadow – there it's an ::after
+   over the photo (no outer ring any more), so the avatar is exactly as big as the other circles. */
+@media (min-width: 46.5rem) {
+  :root {
+    --topbar-ring: rgb(0 0 0 / 0.08);
+  }
+  :root[data-theme="dark"],
+  :root[data-bar-scrolled] {
+    --topbar-ring: rgb(255 255 255 / 0.12);
+  }
+  :root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule]) {
+    box-shadow: inset 0 0 0 1px var(--topbar-ring), var(--float-shadow) !important;
+  }
+  :root [data-floating-header] [data-top-bar] [data-avatar-button] {
+    position: relative;
+    box-shadow: var(--float-shadow) !important;
+  }
+  :root [data-floating-header] [data-top-bar] [data-avatar-button]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px var(--topbar-ring);
+    pointer-events: none;
+    transition: box-shadow 200ms ease-out;
   }
 }

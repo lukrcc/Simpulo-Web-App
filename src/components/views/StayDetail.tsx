@@ -2,8 +2,6 @@
 
 import { FullHouseEntry } from "@/components/stay/FullHouseEntry";
 import { HouseRooms, WishRoom } from "@/components/stay/HouseRooms";
-import { PlacePreview } from "@/components/ui/PlacePreview";
-import { lifestyleOf } from "@/lib/houseModel";
 import { RoomTimeline } from "@/components/stay/RoomTimeline";
 import { ThisPlace } from "@/components/stay/ThisPlace";
 import { RequestPeriod } from "@/components/stay/RequestPeriod";
@@ -12,13 +10,12 @@ import { useRooms } from "@/lib/houses/useRooms";
 import { HOUSE_RULES } from "@/config/houses";
 import { INVITE_POLICY } from "@/config/policies";
 import { canMessage } from "@/lib/messagePermission";
-import { WhatsPlanned } from "@/components/stay/ProgramParts";
 import { useDevSetting } from "@/lib/devSettings";
 import { firstTouch } from "@/lib/growth";
 import { paidOverlapOf } from "@/lib/overlap";
 import { shortNameOf } from "@/lib/shortName";
 import Link from "next/link";
-import { Camera, Check, DoorClosed, ExternalLink, Lock, MailOpen, Plus, RotateCcw, SearchX, Share, ShieldX, UserPlus, UserX } from "lucide-react";
+import { Camera, Check, DoorClosed, ExternalLink, Lock, MailOpen, Plus, RotateCcw, SearchX, ShieldX, UserX } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, use, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
@@ -27,7 +24,6 @@ import { ConfirmPopover } from "@/components/ui/ConfirmPopover";
 import { ageOn, MIN_AGE } from "@/lib/birthDate";
 import { audienceFit, didntWorkOut } from "@/lib/requests";
 import { canApplyAsHost, canPay, canRequest, canReserve, launch, usePlatformPhase } from "@/config/platform";
-import { HOST_APPLY_HREF } from "@/components/platform/useJoinWaitlist";
 import { openWaitlist } from "@/lib/waitlistSignup";
 import { hasOffer, waitlistOpen, waitlistPosition, waitlistReason } from "@/lib/waitlist";
 import { AuthOptions } from "@/components/auth/AuthSheet";
@@ -46,22 +42,20 @@ import { HouseCard } from "@/components/HouseCard";
 import { MyShare } from "@/components/payments/MyShare";
 import { Container } from "@/components/layout/Container";
 import { CrewVotes } from "@/components/stay/CrewVotes";
-import { HouseHero } from "@/components/stay/HouseHero";
 import { SuggestedHouse } from "@/components/stay/SuggestedHouse";
-import { BAR_ROUND, HouseDesktop, HostOffersCard } from "@/components/stay/HouseDesktop";
-import { FRAME_BODY_TOP } from "@/components/PageFrame";
+import { HostOffersCard } from "@/components/stay/HouseDesktop";
+import { HEAD_ROUND, HousePage } from "@/components/stay/HousePage";
 import { HouseArea } from "@/components/stay/HouseArea";
 import { HouseSkeleton } from "@/components/skeletons/HouseSkeleton";
 import { InviteSheet } from "@/components/InviteSheet";
 import { useCanInvite } from "@/lib/invites";
 import { useHouseRole } from "@/lib/useHouseRole";
 import { PastCrews } from "@/components/stay/ArcAfterwards";
-import { HouseActions, HouseDay, HouseLooking, HouseRules, HouseSpaceFacts, HouseStay, HouseJoinBar, HouseMore, HouseOffer, HouseWhy, RequestSummary } from "@/components/stay/HouseSections";
+import { HouseMore, HouseOffer, RequestSummary } from "@/components/stay/HouseSections";
 import { PaySheet } from "@/components/stay/PaySheet";
 import { InviteBanner, InviteJoinSheet } from "@/components/stay/HouseInvites";
 import { markRequestStarted } from "@/lib/email/requestStarted";
 import { Button } from "@/components/ui/ActionButton";
-import { iconButtonStyles } from "@/components/ui/IconButton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ModalFooter, PHONE_FOOTER, Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
@@ -71,7 +65,7 @@ import { crewThreadId, findUser, getCrew, getCurrentUser, getMyRequest, isBlocke
 import type { JoinRequest, Stay } from "@/lib/types";
 import { useHouseStage } from "@/lib/houseTransition";
 import { memberStage } from "@/lib/joinFlow";
-import { cn, housePhotos, openSpots, typicalDayOf } from "@/lib/utils";
+import { cn, housePhotos, openSpots } from "@/lib/utils";
 import { SEARCH_HEAD_START_HOURS } from "@/config/explore";
 import { inHeadStart, isListedStay } from "@/lib/launch";
 import { copyText } from "@/lib/clipboard";
@@ -295,14 +289,6 @@ function StayDetailContent({ stay }: { stay: Stay }) {
     requireVerified(() => setSheetOpen(true));
   }
 
-  /** "Request with a friend": the same request, for two spots; the friend confirms through a link afterwards. */
-  function startRequestWithFriend() {
-    store.track("join_started", { houseId: stay.id });
-    setWithFriend(true);
-    setWaitlistSheet(false);
-    requireVerified(() => setSheetOpen(true));
-  }
-
   /** The friend's link: /h/[id]?with=<request id>. */
   async function copyFriendLink(requestId: string) {
     try {
@@ -331,11 +317,6 @@ function StayDetailContent({ stay }: { stay: Stay }) {
   function startWaitlist() {
     setWaitlistSheet(true);
     setSheetOpen(true);
-  }
-
-  function goBack() {
-    if (window.history.length > 1) router.back();
-    else router.push("/");
   }
 
   const hostFirstName = host?.name.split(" ")[0] ?? t("theHost");
@@ -377,10 +358,6 @@ function StayDetailContent({ stay }: { stay: Stay }) {
 
   // The waitlist (src/lib/waitlist.ts): open once every spot is taken; your own place; a spot offered to you for 24h.
   // The text columns' balance: a rough length of each side (characters; a typical-day row or a rule ≈ 40). Left more than twice the right:
-  // "Who I'm looking for" moves right.
-  const leftText = stay.whyText.trim().length + stay.lookingForText.trim().length;
-  const rightText = typicalDayOf(stay).length * 40 + stay.houseRules.reduce((sum, r) => sum + Math.max(40, r.length), 0) + (stay.hostFeePerPerson ? (stay.hostOffer ?? []).reduce((sum, r) => sum + Math.max(40, r.length), 0) : 0);
-  const lookingRight = leftText > 2 * rightText;
   const canJoin = !isHost && !isMember && !myRequest && stay.status === "published" && stay.acceptingRequests && spotsLeft > 0;
   // "full": the waitlist is the main action; "covered": every free spot has an open request – Request to join stays, the waitlist beside it.
   const waitlistWhy = waitlistReason(store, stay);
@@ -472,12 +449,13 @@ function StayDetailContent({ stay }: { stay: Stay }) {
       requireVerified(open, userId);
     }, { reason: "join", hostName: hostFirstName });
   };
-  const sendPanelRequest: RequestPanelSend = ({ message, friends }, done) => {
+  const sendPanelRequest: RequestPanelSend = ({ message, friends, links }, done) => {
     const userId = store.currentUserId;
     if (!userId) return;
     // The guidelines before the first request (CLAUDE.md "Zustimmungen").
     codeGate.gate(userId, () => {
-      store.requestToJoin(stay.id, message, { withFriend: friends.length > 0 });
+      // Together = one group request (CLAUDE.md "Gemeinsam beitreten = Gruppen-Anfrage"): everyone asked along confirms with their own account.
+      store.requestToJoin(stay.id, message, { members: [...friends.map((userId) => ({ userId, status: "pending" as const })), ...links.map((inviteToken) => ({ inviteToken, status: "pending" as const }))] });
       markRequestStarted(null);
       done();
     });
@@ -507,92 +485,10 @@ function StayDetailContent({ stay }: { stay: Stay }) {
     ) : undefined;
 
   // The head's parts, shared by the phone/tablet head (HouseHero) and the desktop card page (HouseDesktop).
-  const heroSecondary = (example ? (
-              <Button variant="creamOutline" size="lg" href={HOST_APPLY_HREF}>
-                {tPlatform("example.hostLike")}
-              </Button>
-            ) : (
-            <>
-              {/* One row for visitors: "Request to join" (orange) · "Request with a friend" (outline). Asking the host lives in the text
-                  ("Ask {host} a question →" under Who I'm looking for and House rules); the host and crew invite through the crew's "+". */}
-              {!isHost && canJoin && !myRequest && requestsOpen && (
-                <Button variant="creamOutline" size="lg" onClick={startRequestWithFriend} data-preview-action>
-                  <UserPlus aria-hidden />
-                  {tInvite("requestWithFriend")}
-                </Button>
-              )}
-            </>
-            ));
   const heroNote = example ? tPlatform("example.note", { month: launch.targetMonth }) : (ctaNote ?? (phaseAction?.kind === "reserve" || myRequest?.reserved ? t("page.phase.noPaymentUntilLaunch") : undefined));
   const heroNotice = example ? undefined : isHost ? hostStatus : (waitingNotice ?? (audience === "blocked" || audience === "unknown" ? t("page.audienceWomen") : overlapNotice));
-  const heroShowSteps = !isHost && !invite && stage !== "paid" && (stage !== null || canJoin) && requestsOpen && !example;
-  const heroActions = (<HouseActions
-              share={
-                previewing ? undefined : (
-                  <button type="button" onClick={houseShare.open} aria-label={tInvite("share")} className={iconButtonStyles("sm")}>
-                    <Share className="size-4" aria-hidden />
-                  </button>
-                )
-              }
-              menu={
-                previewing ? undefined : isHost ? (
-                  <MoreMenu items={[{ label: tInstall("qrMenu"), onSelect: () => setQrOpen(true) }]} label={tCommon("ui.moreMenu.moreOptions")} buttonClassName={iconButtonStyles("sm")} />
-                ) : (
-                  <SafetyMenu target={{ kind: "stay", id: stay.id }} extraItems={[{ label: tInstall("qrMenu"), onSelect: () => setQrOpen(true) }]} buttonClassName={iconButtonStyles("sm")} />
-                )
-              }
-              onBack={goBack}
-            />);
 
   // The text of the House, the same in both layouts: left (Why · Who · the vote), right (the place, the day, the space, rules, the offer).
-  const textLeft = (
-    <>
-            <div className="empty:hidden">
-              <HouseWhy stay={stay} />
-            </div>
-            {!lookingRight && (
-              <div className="empty:hidden">
-                <HouseLooking stay={stay} ask={askHost} />
-              </div>
-            )}
-            {/* The crew's vote on the place or the dates (the crew itself is in the head). */}
-            {role !== "member" && (
-              <div className="empty:hidden">
-                <CrewVotes stay={stay} />
-              </div>
-            )}
-    </>
-  );
-  const textRight = (
-    <>
-            {/* "The place" (CLAUDE.md "Link-Vorschau für Unterkunfts-Links"): the Place preview as soon as a link to the place is set. */}
-            <ThePlace stay={stay} />
-            <div className="empty:hidden">
-              <HouseDay stay={stay} />
-              {/* A Pro host's programme as a preview – titles and the arc's own moments; times and places come two days before. */}
-              <WhatsPlanned stay={stay} />
-            </div>
-            {/* "The space": the public part of "About the space" (config/space.ts PUBLIC_SPACE). */}
-            <div className="empty:hidden">
-              <HouseRooms stay={stay} />
-            </div>
-            <div className="empty:hidden">
-              <HouseStay stay={stay} />
-              <HouseSpaceFacts stay={stay} />
-            </div>
-            <div className="empty:hidden">
-              <HouseRules stay={stay} />
-            </div>
-            <div className="empty:hidden">
-              <HouseOffer stay={stay} />
-            </div>
-            {lookingRight && (
-              <div className="empty:hidden">
-                <HouseLooking stay={stay} ask={askHost} />
-              </div>
-            )}
-    </>
-  );
   const textAfter = (
     <>
         {/* The flowing House (CLAUDE.md "Fließendes House"): its rooms with their own dates; a free window starts the request with its dates. */}
@@ -649,105 +545,31 @@ function StayDetailContent({ stay }: { stay: Stay }) {
         <InviteBanner stay={stay} invite={invite} />
       </Container>
     )}
-    {/* From 1100px the card page (CLAUDE.md "Öffentliche House-Seite im Karten-Stil"): photo card, head, Host · Crew · The place, the text
-        in two columns, the sticky join card in column 4; "More houses like this" as a row on the page's tone. */}
-    <HouseDesktop
+    {/* The House page (CLAUDE.md "House-Detail"): one layout for every width – the fixed head row (‹ Back · the booking capsule · ♡ ⤴ ⋯),
+        the hero (gallery · dark box), the text in two columns; phones: the capsule as a bar at the bottom. */}
+    <HousePage
       archive={archive}
-      onShare={previewing ? undefined : houseShare.open}
-      barMenu={
-        previewing ? undefined : isHost ? (
-          <MoreMenu items={[{ label: tInstall("qrMenu"), onSelect: () => setQrOpen(true) }]} label={tCommon("ui.moreMenu.moreOptions")} buttonClassName={BAR_ROUND} />
-        ) : (
-          <SafetyMenu target={{ kind: "stay", id: stay.id }} extraItems={[{ label: tInstall("qrMenu"), onSelect: () => setQrOpen(true) }]} buttonClassName={BAR_ROUND} />
-        )
-      }
       stay={stay}
       host={host}
       crew={crew}
       cta={cta}
-      secondary={heroSecondary}
-      actions={heroActions}
+      onRequest={panelRequest ? () => startRequest() : undefined}
+      onOpenRequest={panelRequest ? openRequestPanel : undefined}
+      onSendRequest={panelRequest ? sendPanelRequest : undefined}
+      onShare={previewing ? undefined : houseShare.open}
+      moreMenu={
+        previewing ? undefined : isHost ? (
+          <MoreMenu items={[{ label: tInstall("qrMenu"), onSelect: () => setQrOpen(true) }]} label={tCommon("ui.moreMenu.moreOptions")} buttonClassName={HEAD_ROUND} />
+        ) : (
+          <SafetyMenu target={{ kind: "stay", id: stay.id }} extraItems={[{ label: tInstall("qrMenu"), onSelect: () => setQrOpen(true) }]} buttonClassName={HEAD_ROUND} />
+        )
+      }
+      onMessageHost={askHost ? messageHost : undefined}
       note={heroNote}
       notice={heroNotice === overlapNotice ? undefined : heroNotice}
       conflict={heroNotice === overlapNotice ? overlapNotice : undefined}
-      onOpenRequest={panelRequest ? openRequestPanel : undefined}
-      onSendRequest={panelRequest ? sendPanelRequest : undefined}
-      showSteps={heroShowSteps}
-      onRequestWithFriend={!isHost && canJoin && !myRequest && requestsOpen && !example ? startRequestWithFriend : undefined}
-      left={
+      personal={
         <>
-          <div className="empty:hidden">
-            <HouseWhy stay={stay} />
-          </div>
-          <div className="empty:hidden">
-            <HouseLooking stay={stay} ask={askHost} />
-          </div>
-          {role !== "member" && (
-            <div className="empty:hidden">
-              <CrewVotes stay={stay} />
-            </div>
-          )}
-          <HostOffersCard stay={stay} />
-          <div className="empty:hidden">
-            <HouseOffer stay={stay} />
-          </div>
-        </>
-      }
-      right={
-        <>
-          <div className="empty:hidden">
-            <HouseDay stay={stay} />
-            <WhatsPlanned stay={stay} />
-          </div>
-          <div className="empty:hidden">
-            <HouseRules stay={stay} />
-          </div>
-          <div className="empty:hidden">
-            <HouseRooms stay={stay} />
-          </div>
-          <div className="empty:hidden">
-            <HouseStay stay={stay} />
-            <HouseSpaceFacts stay={stay} />
-          </div>
-        </>
-      }
-      after={textAfter}
-    />
-    <div className="hidden split:block">
-      <div className="page-grid">
-        <FullHouseEntry stay={stay} className="mt-(--section-gap)" />
-      </div>
-      <HouseMore stay={stay} />
-      {/* Room for the glass booking bar (HouseActionBar, --house-bar-h) and its 12px over the tab bar: the dark strip ends visibly above
-          the bar (CLAUDE.md "House-Seite: Buchen als Glas-Leiste"). The page's own foot (--tabbar-safe) follows. */}
-      <div aria-hidden data-house-bar-room className="h-[calc(var(--house-bar-h,0px)+12px)]" />
-    </div>
-    {/* Phones and tablets: the band (HouseHero) with its booking bar, the text under it. */}
-    <div className="split:hidden">
-    {/* The House as the page's main object: the full-width band under the header (components/HeroBand). */}
-      <HouseHero
-          archive={archive}
-          ref={summaryRef}
-          stay={stay}
-          host={host}
-          crew={crew}
-          cta={cta}
-          // Several spots open and the visitor can still ask: the crew column offers asking together too.
-          onRequestWithFriend={!isHost && canJoin && !myRequest && requestsOpen && !example ? startRequestWithFriend : undefined}
-          // The host: help with this House, under the facts.
-          showHelp={isHost && !example}
-          secondary={heroSecondary}
-          stage={stage}
-          // The beta: a reserved spot isn't paid for – said once, under the actions.
-          note={heroNote}
-          notice={heroNotice}
-          showSteps={heroShowSteps}
-          actions={heroActions}
-        />
-    <Container className="explore-width">
-      {/* Under the band, 32px down – so the window's edge (--stage-peek) cuts under the headings, never through a line of text: the sections
-          in one order, 40px apart, right on the page's background. Text reads at most 760px wide. */}
-      <div className={cn(FRAME_BODY_TOP, "flex flex-col gap-10")}>
         {/* What only applies to you right now: declined or full, an invite, the host's hints, the crew group, your share, a photo. */}
         <div className="flex flex-col gap-6 empty:hidden md:max-w-[760px]">
           {/* Declined, or the crew is full (and the waitlist has no room): the same trip, as their own House. */}
@@ -802,42 +624,33 @@ function StayDetailContent({ stay }: { stay: Stay }) {
             </div>
           )}
         </div>
-
-        {/* Two balanced columns from 1100px (7 / 5 on the 12-column grid, 64px apart, no line between): left Why I'm hosting · Who I'm looking
-            for (and an open vote), right A typical day · House rules · What's included. When the left would be more than twice as long as the
-            right (by its text), Who I'm looking for moves right. No boxes; the crew is in the head. */}
-        <div className="grid items-start gap-12 split:grid-cols-12 split:gap-x-16 split:gap-y-0">
-          <div className="flex min-w-0 flex-col gap-12 split:col-span-7">
-            {textLeft}
+        </>
+      }
+      extras={
+        <>
+          {role !== "member" && (
+            <div className="empty:hidden">
+              <CrewVotes stay={stay} />
+            </div>
+          )}
+          <HostOffersCard stay={stay} />
+          <div className="empty:hidden">
+            <HouseOffer stay={stay} />
           </div>
-          <div className="flex min-w-0 flex-col gap-12 split:col-span-5">
-            {textRight}
+          <div className="empty:hidden">
+            <HouseRooms stay={stay} />
           </div>
-        </div>
-        {textAfter}
-      </div>
-    </Container>
-
-    {/* Under the text: More houses like this as a dark band, the last section (the place sits in the head now). Phones: room for the fixed
-        action strip. */}
-    <Container className="explore-width">
-      <FullHouseEntry stay={stay} className="mt-(--section-gap)" />
-    </Container>
+        </>
+      }
+      after={
+        <>
+          {textAfter}
+          <FullHouseEntry stay={stay} />
+        </>
+      }
+    />
     <HouseMore stay={stay} />
-    <div aria-hidden className="h-40 split:hidden" />
-    </div>
     <Container className="explore-width">
-
-      {/* The floating bar: a member sees the current step and its action instead of "Request to join". */}
-      {/* Below 1100px only – from 1100px the glass booking bar over the tab bar (HouseActionBar). */}
-      <div className={archive ? "hidden" : "split:hidden"}>
-        <HouseJoinBar
-          stay={stay}
-          photo={photos[0]}
-          joinCardRef={summaryRef}
-          cta={ctaFor(false)}
-        />
-      </div>
 
       <PaySheet
         stay={stay}
@@ -1450,18 +1263,3 @@ function growAndShow(el: HTMLTextAreaElement) {
   el.scrollIntoView({ block: "nearest" });
 }
 
-/** "The place": the listing's Place preview – the link to the place (Open a House) or the booked place's link; nothing without one. */
-function ThePlace({ stay }: { stay: Stay }) {
-  const t = useTranslations("house.model");
-  const url = stay.listing?.url ?? stay.accommodationLink;
-  if (!url) return null;
-  const stored = stay.linkPreview && (stay.listing?.url ?? stay.accommodationLink) ? { title: stay.linkPreview.title, imageUrl: stay.linkPreview.imageUrl, domain: stay.linkPreview.domain } : null;
-  return (
-    <section aria-labelledby="the-place" data-the-place className="flex flex-col gap-3">
-      <h2 id="the-place" className="text-subhead text-ink">
-        {t("thePlace")}
-      </h2>
-      <PlacePreview url={url} preview={stored} where={{ city: stay.city, region: stay.region }} lifestyle={lifestyleOf(stay)} fallbackTitle={stay.listing?.title} />
-    </section>
-  );
-}

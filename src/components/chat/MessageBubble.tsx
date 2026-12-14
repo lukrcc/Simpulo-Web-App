@@ -4,7 +4,8 @@ import { Check, CheckCheck, Flag, Reply, SmilePlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { contactsUnlocked, maskContacts } from "@/lib/contactFilter";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { Avatar } from "@/components/ui/Avatar";
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
+import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { useMessageText } from "@/i18n/events";
 import { useFormat } from "@/i18n/format";
 import { useStore } from "@/lib/store";
@@ -152,13 +153,6 @@ export function MessageBubble(props: MessageBubbleProps) {
       // One run of the same sender: 2px apart; a new run 12px down. The avatar only at a run's last message, the name only at its first.
       className={cn("flex items-end gap-2", mine && "flex-row-reverse", first ? "mt-(--msg-gap-group)" : "mt-(--msg-gap-same)", reactions.length > 0 && "mb-2")}
     >
-      {/* The avatar beside the run's last bubble – above its time line (13px + 4px); a placeholder of the same width keeps bubbles flush. */}
-      {!mine && <div className="w-8 shrink-0 self-end">{props.last && author && (
-          // A fine 2px ring in the person's tone round the face.
-          <span className="block rounded-full" style={{ boxShadow: `0 0 0 2px ${nameColorOf(author.id, ownColor)}` }}>
-            <Avatar user={author} size="sm" linked />
-          </span>
-        )}</div>}
 
       <div
         onPointerDown={onPointerDown}
@@ -167,13 +161,14 @@ export function MessageBubble(props: MessageBubbleProps) {
         onPointerCancel={cancelPress}
         // No native "copy / look up" menu on long-press – ours opens instead.
         onContextMenu={(e) => e.nativeEvent instanceof PointerEvent && e.nativeEvent.pointerType === "touch" && e.preventDefault()}
-        className={cn("group relative flex min-w-0 flex-col", mine ? "items-end" : "items-start", hasCard ? "w-[min(420px,60%)] max-md:w-[80%]" : "max-w-[60%] max-md:max-w-[80%]")}
+        className={cn("group relative flex min-w-0 flex-col", mine ? "items-end" : "items-start", hasCard ? "w-[min(420px,65%)] max-md:w-[80%]" : "max-w-[65%] max-md:max-w-[80%]")}
       >
-        {/* The name over a group in the person's own tone (stable, never like your chat colour); the bubbles stay white. */}
+        {/* Group chats (CLAUDE.md "Messages neu"): a small avatar and the name over a run's first message – a click opens the person's card. */}
         {first && showName && author && (
-          <p className="mb-1.5 px-1 text-small font-semibold" style={{ color: nameColorOf(author.id, ownColor) }}>
+          <ProfileTrigger userId={author.id} className="mb-1.5 flex items-center gap-1.5 px-1 text-small font-semibold text-ink hover:underline">
+            <PersonPhoto src={author.photos[0]} alt="" name={author.name} size={20} className="size-5" />
             {author.name.split(" ")[0]}
-          </p>
+          </ProfileTrigger>
         )}
 
         <div

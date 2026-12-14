@@ -29,7 +29,7 @@ import { useAdminTasks, useSnoozedAdminTasks } from "@/lib/admin/useAdminTasks";
 import { useAdminInputs } from "@/lib/admin/useAdminInputs";
 import { useAdminTab } from "@/lib/admin/urlState";
 import { findUser, useStore } from "@/lib/store";
-import { profileHref } from "@/lib/privacy";
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import type { ModerationNotice, Report, ReportOutcome } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Img } from "@/components/ui/Img";
@@ -302,9 +302,9 @@ export function AdminInbox() {
 }
 
 const profileLink = (id: string, name: string) => (
-  <Link href={profileHref(id)} target="_blank" className="font-semibold text-ink hover:underline">
-    {name} ↗
-  </Link>
+  <ProfileTrigger userId={id} className="font-semibold text-ink hover:underline">
+    {name}
+  </ProfileTrigger>
 );
 const houseLink = (id: string, title: string) => (
   <Link href={`/admin/houses?house=${id}`} className="font-semibold text-ink hover:underline">

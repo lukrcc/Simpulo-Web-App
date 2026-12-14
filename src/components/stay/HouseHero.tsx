@@ -1,5 +1,6 @@
 "use client";
 
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { placeStatusOf } from "@/lib/placeStatus";
 import { houseTypeOf, includedOfferOf, lifestyleOf, livingOf, optionalExtrasOf, tagsOf } from "@/lib/houseModel";
 import { coverListing } from "@/lib/housePhotos";
@@ -8,7 +9,6 @@ import { PageFrame } from "@/components/PageFrame";
 
 import { FoundingBadge } from "@/components/ui/FoundingBadge";
 import { isFoundingHost } from "@/lib/founding";
-import { profileHref } from "@/lib/privacy";
 import { BackText } from "@/components/ui/BackButton";
 import { ArrowRight, ArrowUpRight, Building2, Home, KeyRound, Languages, Layers, MapPin, Sparkles, Users, Venus, Zap } from "lucide-react";
 import { hostLivesHere } from "@/lib/ownPlaces";
@@ -397,8 +397,8 @@ function HostTile({ host, stay }: { host: User; stay: Stay }) {
   const store = useStore();
   const photo = host.photos[0];
   return (
-    <Link
-      href={profileHref(host.id)}
+    <ProfileTrigger
+      userId={host.id}
       aria-label={tTiles("profile", { name: firstName(host) })}
       style={photo ? ({ "--tile-shade": tileShade(photo) } as CSSProperties) : undefined}
       className={cn(TILE, CARD_ACTION, "group", photo ? "tile-photo" : "card-host")}
@@ -422,7 +422,7 @@ function HostTile({ host, stay }: { host: User; stay: Stay }) {
         </span>
         <InCommon host={host} stay={stay} />
       </span>
-    </Link>
+    </ProfileTrigger>
   );
 }
 

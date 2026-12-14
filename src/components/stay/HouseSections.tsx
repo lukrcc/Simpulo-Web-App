@@ -1,6 +1,6 @@
 "use client";
 
-import { profileHref } from "@/lib/privacy";
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { ArrowRight, ArrowUpRight, Check, Lightbulb, MapPin, Plus, UserPlus, Vote } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -59,7 +59,7 @@ const MAX_MORE_HOUSES = 12;
 
 
 /** Why I'm hosting: the host's own words. */
-export function HouseWhy({ stay }: { stay: Stay }) {
+export function HouseWhy({ stay, compact = false }: { stay: Stay; /** The House page (CLAUDE.md "House-Detail"): a step smaller, ~60 characters a line */ compact?: boolean }) {
   const t = useTranslations("house.page");
   const quote = stay.whyText.trim();
   if (!quote) return null;
@@ -68,7 +68,7 @@ export function HouseWhy({ stay }: { stay: Stay }) {
       <SectionHead id="house-why" title={t("why")} />
       {/* The host's words: 24px/1.4 regular, ink, at most 60 characters a line, no line beside it. */}
       {/* text-wrap: balance – no single word left on the last line. */}
-      <p className={cn(ROW, "max-w-[60ch] whitespace-pre-line text-balance text-lead text-ink")}>{quote}</p>
+      <p className={cn(ROW, "max-w-[60ch] whitespace-pre-line text-balance text-ink", compact ? "text-body-lg" : "text-lead")}>{quote}</p>
     </section>
   );
 }
@@ -110,7 +110,7 @@ export function HouseCrew({ stay, crew, waitlist, myWaitlist, canJoin, onJoin, o
           }
           return (
             <li key={member.id}>
-              <Link href={profileHref(member.id)} className={person}>
+              <ProfileTrigger userId={member.id} className={person}>
                 <span className="relative">
                   <Avatar user={member} size="lg" />
                   {member.id === stay.hostId && (
@@ -118,7 +118,7 @@ export function HouseCrew({ stay, crew, waitlist, myWaitlist, canJoin, onJoin, o
                   )}
                 </span>
                 <span className="mt-2 max-w-full truncate text-small font-semibold text-ink">{firstName(member)}</span>
-              </Link>
+              </ProfileTrigger>
             </li>
           );
         })}

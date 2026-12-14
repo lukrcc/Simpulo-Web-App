@@ -1,7 +1,6 @@
-import { profileHref } from "@/lib/privacy";
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { FoundingBadge } from "@/components/ui/FoundingBadge";
 import { isFoundingHost } from "@/lib/founding";
-import Link from "next/link";
 import { MapPin } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { VerifiedBadge } from "./VerifiedBadge";
@@ -76,9 +75,9 @@ export function CardTab({ host, label, suffix, className, contentClassName, link
       )}
     >
       {linked && host ? (
-        <Link href={profileHref(host.id)} aria-label={t("profile", { name: host.name })} className="pointer-events-auto min-w-0 rounded-full hover:opacity-80">
+        <ProfileTrigger userId={host.id} aria-label={t("profile", { name: host.name })} className="pointer-events-auto min-w-0 rounded-full hover:opacity-80">
           {content}
-        </Link>
+        </ProfileTrigger>
       ) : (
         content
       )}

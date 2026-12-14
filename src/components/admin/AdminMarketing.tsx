@@ -2,6 +2,8 @@
 import { contentMix, MarketingAudiences } from "./MarketingAudiences";
 import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
 import { MarketingStrategy } from "./MarketingStrategy";
+import { MarketingContacts } from "./MarketingContacts";
+import { MarketingExploreSystem } from "./MarketingExploreSystem";
 import { STRATEGY_OVERVIEW } from "@/lib/data/marketingStrategy";
 import { MarketingStairs, stairCardPool } from "./MarketingStairs";
 import { useStairs } from "./useStairs";
@@ -80,9 +82,9 @@ import { useMemorySrc } from "@/lib/memoryMedia";
 import type { HouseMemory } from "@/lib/types";
 import { copyText } from "@/lib/clipboard";
 
-type Tab = "overview" | "stairs" | "motors" | "countdown" | "pipeline" | "partners" | "content" | "levers" | "akquise" | "channels" | "email" | "search" | "audiences" | "strategy";
+type Tab = "overview" | "stairs" | "motors" | "countdown" | "pipeline" | "partners" | "content" | "levers" | "akquise" | "channels" | "email" | "search" | "audiences" | "strategy" | "contacts" | "exploreSystem";
 /** Überblick first and by default (CLAUDE.md "Überblick zuerst"); deep links (?tab=pipeline|partners|content) open their tab. */
-const TABS: readonly Tab[] = ["overview", "stairs", "motors", "countdown", "pipeline", "partners", "content", "levers", "akquise", "channels", "email", "search", "audiences", "strategy"];
+const TABS: readonly Tab[] = ["overview", "stairs", "motors", "countdown", "pipeline", "partners", "content", "levers", "akquise", "channels", "email", "search", "audiences", "strategy", "contacts", "exploreSystem"];
 const STATUSES: readonly MarketingContactStatus[] = ["open", "replied", "demo", "house", "later"];
 const WAYS: readonly MarketingContactWay[] = ["email", "dm", "form"];
 const DAY_MS = 86_400_000;
@@ -271,11 +273,13 @@ export function AdminMarketing() {
       )}
       {/* Every capsule but Überblick: its mini tiles on top, the chosen tile's detail under them (CLAUDE.md "Kapsel-Ansicht"). */}
       {tab === "strategy" && <MarketingStrategy />}
+      {tab === "contacts" && <MarketingContacts />}
+      {tab === "exploreSystem" && <MarketingExploreSystem />}
       {tab === "stairs" && <MarketingStairs />}
       {tab === "motors" && <MarketingMotors />}
       {tab === "email" && <MarketingEmail />}
       {tab === "search" && <MarketingSearch />}
-      {tab !== "overview" && tab !== "strategy" && tab !== "stairs" && tab !== "motors" && tab !== "email" && tab !== "search" && (
+      {tab !== "overview" && tab !== "strategy" && tab !== "contacts" && tab !== "exploreSystem" && tab !== "stairs" && tab !== "motors" && tab !== "email" && tab !== "search" && (
         <MarketingOverview
           onOpen={(next) => {
             setTab(next);

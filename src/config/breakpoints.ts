@@ -12,7 +12,8 @@
  *   split     1100px = start of Desktop: two-column layouts, the stage side by side, master–detail
  *   nav       1200px = the header's wider spacing
  *   xl        1280px = the desktop top bar's areas with words from here, icons only below (Tailwind xl)
- *   wide      1440px = the Explore grid's 4th column
+ *   wide      1440px = the Explore grid's 4th column; the top bar's actions with their words from here
+ *   full      1600px = the top bar's areas with their words from here (the page grid's widest)
  *   fit       ≥ 1100px wide AND ≥ 760px high (@custom-variant fit): layouts that need the whole window
  */
 export const BREAKPOINTS = {
@@ -26,6 +27,7 @@ export const BREAKPOINTS = {
   /** = Tailwind xl: the top bar's areas with words */
   xl: 1280,
   wide: 1440,
+  full: 1600,
   /** fit: the least window height (with desktop's width) for layouts that need the whole window – the same as @custom-variant fit */
   fitHeight: 760,
 } as const;

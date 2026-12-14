@@ -37,8 +37,9 @@ export const WORK_KEYS: readonly WorkKey[] = ["wifi", "desk", "cowork"];
 export type FreeKey = "1" | "3" | "new";
 export const FREE_KEYS: readonly FreeKey[] = ["1", "3", "new"];
 /** Open spots at least this many. */
-export type SpotsMin = 1 | 3;
-export const SPOTS_MINS: readonly SpotsMin[] = [1, 3];
+export type SpotsMin = 1 | 2 | 3;
+/** 2: "With a friend" in the search panel (CLAUDE.md "Search-Panel und Filter-Pop-up"). */
+export const SPOTS_MINS: readonly SpotsMin[] = [1, 2, 3];
 
 /** The crew's size (spotsTotal, the host included): up to 4 · 5–6 · 7–10 · 10 and more. */
 export type CrewSizeKey = "3-4" | "5-6" | "7-10" | "10+";

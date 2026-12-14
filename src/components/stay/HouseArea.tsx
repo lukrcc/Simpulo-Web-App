@@ -1,5 +1,6 @@
 "use client";
 
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { CrewRooms, managesHouse, ManageTab } from "./AreaPanels";
 import { HouseOverview } from "./HouseOverview";
 
@@ -30,7 +31,6 @@ import { iconButtonStyles } from "@/components/ui/IconButton";
 import { VerifiedBadge } from "@/components/ui/VerifiedBadge";
 import { HOUSE_VIBE_SCALES, hasVibe } from "@/config/houseVibe";
 import { hostOverlapOf } from "@/lib/overlap";
-import { profileHref } from "@/lib/privacy";
 import { crewThreadId, findUser, getCrew, getCrewThread, paymentStatus, useStore } from "@/lib/store";
 import type { Stay, User } from "@/lib/types";
 import { cn, openSpots } from "@/lib/utils";
@@ -269,9 +269,9 @@ function CrewTab({ stay, crew, inChat }: { stay: Stay; crew: User[]; inChat: boo
             <Avatar user={member} size="lg" linked />
             <div className="min-w-0 flex-1">
               <p className="flex min-w-0 items-center gap-1 text-body font-semibold">
-                <Link href={profileHref(member.id)} className="truncate hover:underline">
+                <ProfileTrigger userId={member.id} className="truncate hover:underline">
                   {member.id === me ? `${member.name.split(" ")[0]} (${t("you")})` : member.name.split(" ")[0]}
-                </Link>
+                </ProfileTrigger>
                 {member.verified && <VerifiedBadge />}
               </p>
               <p className={cn("mt-0.5 text-small", isHost ? "text-on-image/80" : "text-muted")}>{vibe ? HOUSE_VIBE_SCALES.flatMap(({ key }) => (vibe[key] ? [tVibe(`${key}.${vibe[key]}`)] : [])).join(" · ") : t("noVibe")}</p>

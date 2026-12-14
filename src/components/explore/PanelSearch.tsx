@@ -20,7 +20,7 @@ import { foldPlace } from "@/lib/data/destinationTypes";
 import { placeByName } from "@/lib/data/places";
 import { getVisibleHouses } from "@/lib/data/visibleHouses";
 import { regionOfStay, type ExploreFilters } from "@/lib/exploreFilters";
-import { profileHref } from "@/lib/privacy";
+import { useProfileModal } from "@/components/profile/ProfileModal";
 import { publicPlaces } from "@/lib/simpuloPlaces";
 import { findUser, useStore } from "@/lib/store";
 import { themeOptionsOf } from "@/lib/themeOptions";
@@ -79,13 +79,14 @@ export function useSearchLabel(): (e: ExploreFilters) => string {
 
 type Hit = { key: string; label: string; run: () => void };
 
-export function PanelSearch({ draft, setDraft }: { draft: SearchState; setDraft: (s: SearchState) => void }) {
+export function PanelSearch({ draft, setDraft, children, popular: showPopular = true }: { draft: SearchState; setDraft: (s: SearchState) => void; /** The panel's sections – between the hits and the small Recent / Starting soon rows (CLAUDE.md "Search-Panel und Filter-Pop-up") */ children?: React.ReactNode; /** The "Popular now" row (off when the panel's Where shows the cities) */ popular?: boolean }) {
   const t = useTranslations("explore.searchBar.detail");
   const tModel = useTranslations("house.model");
   const format = useFormat();
   const store = useStore();
   const phase = usePlatformPhase();
   const router = useRouter();
+  const { openProfile } = useProfileModal();
   const now = useNow();
   const hydrated = useHydrated();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -134,7 +135,7 @@ export function PanelSearch({ draft, setDraft }: { draft: SearchState; setDraft:
       .map((id) => findUser(store, id))
       .filter((u): u is NonNullable<typeof u> => !!u && has(u.name))
       .slice(0, PER_GROUP)
-      .map((u) => ({ key: `host-${u.id}`, label: u.name.split(" ")[0], run: () => router.push(profileHref(u.id)) }));
+      .map((u) => ({ key: `host-${u.id}`, label: u.name.split(" ")[0], run: () => openProfile(u.id) }));
     const spots: Hit[] = publicPlaces(store.places)
       .filter((p) => [p.name, p.listing?.location.city, p.listing?.location.area].some((v) => v && has(v)))
       .slice(0, PER_GROUP)
@@ -211,37 +212,6 @@ export function PanelSearch({ draft, setDraft }: { draft: SearchState; setDraft:
         />
       </label>
 
-      {text === "" && (
-        <div className="flex flex-col gap-2">
-          {recent.length > 0 && (
-            <Row title={t("recent")}>
-              {recent.map((r) => (
-                <button key={r.label} type="button" onClick={() => setDraft({ ...draft, ex: r.ex })} className={CHIP}>
-                  {r.label}
-                </button>
-              ))}
-            </Row>
-          )}
-          {popular.length > 0 && (
-            <Row title={t("popularNow")}>
-              {popular.map(([city, count]) => (
-                <button key={city} type="button" data-on={e.regions.includes(city) || undefined} onClick={() => set({ regions: e.regions.includes(city) ? e.regions.filter((r) => r !== city) : [...e.regions, city] })} className={cn(CHIP, "data-on:bg-(--chip-on-bg) data-on:text-(--chip-on-text)")}>
-                  {city}
-                  <span className="text-muted">{count}</span>
-                </button>
-              ))}
-            </Row>
-          )}
-          {soon && soon.count > 0 && (
-            <Row title={t("startingSoon")}>
-              <button type="button" data-on={e.soon !== null || undefined} onClick={() => set({ soon: e.soon ? null : { from: soon.from, to: soon.to } })} className={cn(CHIP, "data-on:bg-(--chip-on-bg) data-on:text-(--chip-on-text)")}>
-                {t("startingSoonCount", { count: soon.count, days: SOON_DAYS })}
-              </button>
-            </Row>
-          )}
-        </div>
-      )}
-
       {flat.length > 0 && (
         <div id="panel-search-hits" role="listbox" aria-label={t("searchLabel")} className="grid grid-cols-2 gap-x-8 gap-y-3 md:grid-cols-5">
           {groups.map((g) => (
@@ -287,6 +257,38 @@ export function PanelSearch({ draft, setDraft }: { draft: SearchState; setDraft:
           </div>
         </div>
       )}
+      {children}
+      {text === "" && (
+        <div className="flex flex-col gap-2">
+          {recent.length > 0 && (
+            <Row title={t("recent")}>
+              {recent.map((r) => (
+                <button key={r.label} type="button" onClick={() => setDraft({ ...draft, ex: r.ex })} className={CHIP}>
+                  {r.label}
+                </button>
+              ))}
+            </Row>
+          )}
+          {showPopular && popular.length > 0 && (
+            <Row title={t("popularNow")}>
+              {popular.map(([city, count]) => (
+                <button key={city} type="button" data-on={e.regions.includes(city) || undefined} onClick={() => set({ regions: e.regions.includes(city) ? e.regions.filter((r) => r !== city) : [...e.regions, city] })} className={cn(CHIP, "data-on:bg-(--chip-on-bg) data-on:text-(--chip-on-text)")}>
+                  {city}
+                  <span className="text-muted">{count}</span>
+                </button>
+              ))}
+            </Row>
+          )}
+          {soon && soon.count > 0 && (
+            <Row title={t("startingSoon")}>
+              <button type="button" data-on={e.soon !== null || undefined} onClick={() => set({ soon: e.soon ? null : { from: soon.from, to: soon.to } })} className={cn(CHIP, "data-on:bg-(--chip-on-bg) data-on:text-(--chip-on-text)")}>
+                {t("startingSoonCount", { count: soon.count, days: SOON_DAYS })}
+              </button>
+            </Row>
+          )}
+        </div>
+      )}
+
     </div>
   );
 }

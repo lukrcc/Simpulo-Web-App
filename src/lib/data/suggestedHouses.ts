@@ -1,6 +1,6 @@
-// Suggested Houses (CLAUDE.md "Suggested Houses"): 100 proposals without people – a starting point for real Houses, visible in Test and in
+// Suggested Houses (CLAUDE.md "Suggested Houses"): 125 proposals without people (a static file – Explore pages through it in batches, lib/data/explorePage.ts) – a starting point for real Houses, visible in Test and in
 // Launch (Dev menu "Daten"). Never a real, bookable House: no host, no crew, no join – "Start this House" or "Find my people for this".
-// ~60 in the focus cities (Bangkok, Chiang Mai, Bali: Canggu, Ubud), ~40 spread (Lisbon, Medellín, Mexico City, Da Nang, Koh Phangan,
+// ~72 in the focus cities (Bangkok, Chiang Mai, Bali: Canggu, Ubud), ~53 spread (Lisbon, Medellín, Mexico City, Da Nang, Koh Phangan,
 // Tbilisi, Cape Town); February to July 2027, several months per city; Chiang Mai not February–April (burning season). 1–3 months, crews of
 // 4–6, the vibes Calm · Focus · Social · Active mixed; about a dozen with a theme as a pure vibe (no paid offer). No two with the same city,
 // month and vibe. Images only from the pool's city, nature or general living-space moods – no people, nothing that looks like one bookable
@@ -24,18 +24,18 @@ type City = { key: string; city: string; area?: string; country: string; region:
 
 const ALL_MONTHS = ["2027-02", "2027-03", "2027-04", "2027-05", "2027-06", "2027-07"] as const;
 const CITIES: readonly City[] = [
-  { key: "bangkok", city: "Bangkok", country: "Thailand", region: "Bangkok, Thailand", lat: 13.7563, lng: 100.5018, count: 16, months: ALL_MONTHS, budget: [550, 750] },
+  { key: "bangkok", city: "Bangkok", country: "Thailand", region: "Bangkok, Thailand", lat: 13.7563, lng: 100.5018, count: 20, months: ALL_MONTHS, budget: [550, 750] },
   // Chiang Mai: not February–April (burning season).
   { key: "chiangmai", city: "Chiang Mai", country: "Thailand", region: "Chiang Mai, Thailand", lat: 18.7883, lng: 98.9853, count: 12, months: ["2027-05", "2027-06", "2027-07"], budget: [400, 600], image: "/destinations/chiang-mai.jpg" },
-  { key: "canggu", city: "Canggu", country: "Indonesia", region: "Bali, Indonesia", lat: -8.6478, lng: 115.1385, count: 18, months: ALL_MONTHS, budget: [650, 900], image: "/destinations/canggu.jpg" },
-  { key: "ubud", city: "Ubud", country: "Indonesia", region: "Bali, Indonesia", lat: -8.5069, lng: 115.2625, count: 14, months: ALL_MONTHS, budget: [550, 800] },
-  { key: "lisbon", city: "Lisbon", country: "Portugal", region: "Lisbon, Portugal", lat: 38.7223, lng: -9.1393, count: 7, months: ["2027-03", "2027-04", "2027-05", "2027-06", "2027-07"], budget: [900, 1200], image: "/destinations/lisbon.jpg" },
-  { key: "medellin", city: "Medellín", country: "Colombia", region: "Medellín, Colombia", lat: 6.2442, lng: -75.5812, count: 6, months: ["2027-02", "2027-03", "2027-05", "2027-06"], budget: [500, 700] },
-  { key: "cdmx", city: "Mexico City", country: "Mexico", region: "Mexico City, Mexico", lat: 19.4326, lng: -99.1332, count: 6, months: ["2027-02", "2027-03", "2027-04", "2027-06"], budget: [650, 900] },
-  { key: "danang", city: "Da Nang", country: "Vietnam", region: "Da Nang, Vietnam", lat: 16.0544, lng: 108.2022, count: 6, months: ["2027-03", "2027-04", "2027-05", "2027-06"], budget: [400, 600] },
-  { key: "kpg", city: "Koh Phangan", country: "Thailand", region: "Koh Phangan, Thailand", lat: 9.7319, lng: 100.0136, count: 5, months: ["2027-02", "2027-03", "2027-04", "2027-07"], budget: [450, 700] },
-  { key: "tbilisi", city: "Tbilisi", country: "Georgia", region: "Tbilisi, Georgia", lat: 41.7151, lng: 44.8271, count: 5, months: ["2027-04", "2027-05", "2027-06", "2027-07"], budget: [400, 600], image: "/destinations/tbilisi.jpg" },
-  { key: "capetown", city: "Cape Town", country: "South Africa", region: "Cape Town, South Africa", lat: -33.9249, lng: 18.4241, count: 5, months: ["2027-02", "2027-03", "2027-04", "2027-05"], budget: [600, 850] },
+  { key: "canggu", city: "Canggu", country: "Indonesia", region: "Bali, Indonesia", lat: -8.6478, lng: 115.1385, count: 22, months: ALL_MONTHS, budget: [650, 900], image: "/destinations/canggu.jpg" },
+  { key: "ubud", city: "Ubud", country: "Indonesia", region: "Bali, Indonesia", lat: -8.5069, lng: 115.2625, count: 18, months: ALL_MONTHS, budget: [550, 800] },
+  { key: "lisbon", city: "Lisbon", country: "Portugal", region: "Lisbon, Portugal", lat: 38.7223, lng: -9.1393, count: 10, months: ["2027-03", "2027-04", "2027-05", "2027-06", "2027-07"], budget: [900, 1200], image: "/destinations/lisbon.jpg" },
+  { key: "medellin", city: "Medellín", country: "Colombia", region: "Medellín, Colombia", lat: 6.2442, lng: -75.5812, count: 8, months: ["2027-02", "2027-03", "2027-05", "2027-06"], budget: [500, 700] },
+  { key: "cdmx", city: "Mexico City", country: "Mexico", region: "Mexico City, Mexico", lat: 19.4326, lng: -99.1332, count: 8, months: ["2027-02", "2027-03", "2027-04", "2027-06"], budget: [650, 900] },
+  { key: "danang", city: "Da Nang", country: "Vietnam", region: "Da Nang, Vietnam", lat: 16.0544, lng: 108.2022, count: 8, months: ["2027-03", "2027-04", "2027-05", "2027-06"], budget: [400, 600] },
+  { key: "kpg", city: "Koh Phangan", country: "Thailand", region: "Koh Phangan, Thailand", lat: 9.7319, lng: 100.0136, count: 7, months: ["2027-02", "2027-03", "2027-04", "2027-07"], budget: [450, 700] },
+  { key: "tbilisi", city: "Tbilisi", country: "Georgia", region: "Tbilisi, Georgia", lat: 41.7151, lng: 44.8271, count: 6, months: ["2027-04", "2027-05", "2027-06", "2027-07"], budget: [400, 600], image: "/destinations/tbilisi.jpg" },
+  { key: "capetown", city: "Cape Town", country: "South Africa", region: "Cape Town, South Africa", lat: -33.9249, lng: 18.4241, count: 6, months: ["2027-02", "2027-03", "2027-04", "2027-05"], budget: [600, 850] },
 ];
 
 /** A theme as a pure vibe (no paid offer): the title, its line and the category – by city and the nth proposal there. */

@@ -6,7 +6,7 @@ import { APP_MODE } from "@/lib/appMode";
 import { adminNumberMismatches } from "@/lib/admin/consistency";
 import { unitClashes } from "@/config/admin-tiles";
 import { topicClashes } from "@/config/admin-topics";
-import { Compass, Megaphone, Menu, X, FlaskConical, Gauge, Home, Inbox, Landmark, Network, SlidersHorizontal, Tags, TrendingUp, Users, Wallet, type LucideIcon, CalendarRange, Rocket, MessagesSquare, Flag, Building2, Target, Mail, Percent } from "lucide-react";
+import { Compass, Megaphone, Menu, X, FlaskConical, Gauge, Home, Inbox, Landmark, Network, SlidersHorizontal, Tags, TrendingUp, Users, Wallet, type LucideIcon, CalendarRange, Rocket, MessagesSquare, Flag, Building2, Target, Mail, Percent, Contact, LayoutGrid, PieChart } from "lucide-react";
 import { launchCockpitFirst, usePlatformPhase } from "@/config/platform";
 import Link from "next/link";
 import { notFound, usePathname } from "next/navigation";
@@ -35,7 +35,7 @@ import { ADMIN_ICONS } from "./adminIcons";
 import { TopicHeader } from "./AdminTopics";
 import { cn } from "@/lib/utils";
 
-type AreaKey = "launch" | "prelaunch" | "owners" | "intents" | "emails" | "cockpit" | "inbox" | "inquiries" | "zeitplan" | "money" | "growth" | "topics" | "houses" | "hosts" | "marketing" | "data" | "labs" | "vision" | "funding" | "fees" | "platform";
+type AreaKey = "launch" | "prelaunch" | "owners" | "intents" | "emails" | "cockpit" | "inbox" | "inquiries" | "zeitplan" | "money" | "growth" | "topics" | "houses" | "hosts" | "marketing" | "data" | "labs" | "vision" | "funding" | "fees" | "platform" | "contacts" | "curation" | "market";
 interface Area {
   key: AreaKey;
   href: string;
@@ -81,6 +81,7 @@ const GROUPS: readonly { key: "today" | "numbers" | "platform" | "plan"; areas: 
     key: "platform",
     areas: [
       { key: "houses", href: "/admin/houses", icon: Home },
+      { key: "curation", href: "/admin/explore", icon: LayoutGrid },
       { key: "hosts", href: "/admin/hosts", icon: Users },
       { key: "owners", href: "/admin/owners", icon: Building2 },
     ],
@@ -89,10 +90,12 @@ const GROUPS: readonly { key: "today" | "numbers" | "platform" | "plan"; areas: 
     key: "plan",
     areas: [
       { key: "marketing", href: "/admin/marketing", icon: Megaphone },
+      { key: "contacts", href: "/admin/contacts", icon: Contact },
       { key: "emails", href: "/admin/emails", icon: Mail },
       { key: "data", href: "/admin/data", icon: Network },
       { key: "labs", href: "/admin/labore", icon: FlaskConical },
       { key: "vision", href: "/admin/vision", icon: Compass },
+      { key: "market", href: "/admin/market", icon: PieChart },
       { key: "funding", href: "/admin/funding", icon: Landmark, also: ["/admin/market-cap"] },
       { key: "launch", href: "/admin/launch", icon: Rocket, phase: "after" },
     ],

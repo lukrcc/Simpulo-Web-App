@@ -74,6 +74,7 @@ import type {
   Currency,
   HouseInvite,
   JoinRequest,
+  GroupMember,
   LivedWith,
   LockDetails,
   ChatCard,
@@ -96,6 +97,7 @@ import type {
   UserSettings,
 } from "./types";
 import { findUrls, makeId, openSpots, slugify } from "./utils";
+import { groupExpiry, groupSpots, joinHref, makeInviteToken, memberIndex, membersOf, missed } from "./groupRequest";
 import { bindPaymentsMock } from "./payments/mock";
 import { startCheckDate } from "./checkout";
 import { audienceFit, didntWorkOut } from "./requests";
@@ -246,6 +248,10 @@ type StoreAction =
   | { type: "unlockAccommodation"; stayId: string; systemMessage: Pick<Message, "id" | "createdAt"> }
   | { type: "closeStay"; stayId: string; systemMessage: Pick<Message, "id" | "createdAt"> }
   | { type: "requestToJoin"; request: Omit<JoinRequest, "userId">; at: string }
+  | { type: "groupAnswer"; requestId: string; token?: string; yes: boolean; at: string }
+  | { type: "groupRemoveMember"; requestId: string; index: number }
+  | { type: "groupAddLink"; requestId: string; token: string }
+  | { type: "groupContinueAlone"; requestId: string; at: string }
   | { type: "reserveSpot"; stayId: string; id: string; at: string }
   | { type: "acceptRequest"; requestId: string; systemMessage: Pick<Message, "id" | "createdAt"> }
   | { type: "declineRequest"; requestId: string }
@@ -480,7 +486,15 @@ interface StoreActions {
   unlockAccommodation: (stayId: string) => Promise<void>;
   /** `withFriend`: asks for two spots (the friend confirms through a link); `pairedWith`: the friend's own request, by that link. */
   /** `period` (the flowing House): a room and its own dates inside a free window */
-  requestToJoin: (stayId: string, message: string, extra?: { withFriend?: boolean; pairedWith?: string; period?: { roomId: string; from: string; to: string } }) => string;
+  requestToJoin: (stayId: string, message: string, extra?: { withFriend?: boolean; pairedWith?: string; period?: { roomId: string; from: string; to: string }; members?: GroupMember[] }) => string;
+  /** A group request (lib/groupRequest.ts): the invited person's answer – by account, or a link's token (it becomes theirs) */
+  answerGroupInvite: (requestId: string, yes: boolean, token?: string) => void;
+  /** The requester: take someone out of the group (before the host answers) */
+  removeGroupMember: (requestId: string, index: number) => void;
+  /** The requester: one more spot by link – returns its token */
+  addGroupLink: (requestId: string) => string;
+  /** The requester: go on without those who declined or didn't confirm */
+  continueGroupAlone: (requestId: string) => void;
   /** Beta (config/platform.ts canReserve): hold a spot without paying – the House shows "Spot reserved", Your houses "Reserved" under Going */
   reserveSpot: (stayId: string) => void;
   acceptRequest: (requestId: string) => void;
@@ -1068,7 +1082,7 @@ const GROWTH_KEY = "simpulo:growth";
  * The whole mock state, per data state, so a reload keeps requests, payments, messages (the login has its own key). Versioned: a new
  * MOCK_VERSION drops what an older build saved. Dev menu › "Reset mock data" clears it (resetMockData).
  */
-const MOCK_VERSION = 62;
+const MOCK_VERSION = 66;
 const MOCK_PREFIX = "simpulo:mock:";
 const mockKey = (phase: PlatformPhase) => `${MOCK_PREFIX}v${MOCK_VERSION}:${phase}`;
 /** Saved before the phases, under the data state's old name (launch → beta, full → live): moved over once. */
@@ -2301,9 +2315,12 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       // Blocked by the host (from a direct chat's "…"): no request to their House.
       const blockedByHost = stay ? settingsOf(state.users.find((u) => u.id === stay.hostId)).blockedUserIds.includes(me) : false;
       if (!stay || stay.hostId === me || alreadyAsked || !stay.acceptingRequests || unverified || wrongAudience || blockedByHost) return state;
-      const { id, stayId, message, status, createdAt, withFriend, pairedWith, roomId, from, to } = action.request;
+      const { id, stayId, message, status, createdAt, withFriend, pairedWith, roomId, from, to, members } = action.request;
       const attribution = attributionFor(state, me, action.request);
-      const request: JoinRequest = { id, stayId, message, status, createdAt, ...attribution, userId: me, ...(withFriend && { withFriend }), ...(pairedWith && { pairedWith }), ...(roomId && from && to && { roomId, from, to }) };
+      // A group request (CLAUDE.md "Gemeinsam beitreten = Gruppen-Anfrage"): the requester first and confirmed; never more than the free spots.
+      const others = (members ?? []).filter((m) => m.userId !== me && m.userId !== stay.hostId).slice(0, Math.max(0, openSpots(stay) - 1));
+      const group: GroupMember[] | undefined = others.length ? [{ userId: me, status: "confirmed", at: createdAt }, ...others.map((m) => ({ ...m, status: "pending" as const }))] : undefined;
+      const request: JoinRequest = { id, stayId, message, status, createdAt, ...attribution, userId: me, ...(withFriend && { withFriend }), ...(pairedWith && { pairedWith }), ...(roomId && from && to && { roomId, from, to }), ...(group && { members: group, expiresAt: groupExpiry(createdAt) }) };
       const events = [...state.events, event(id, "request_sent", action.at, { houseId: stayId, userId: me, ...attribution })];
       // A host who blocked me declines automatically – and isn't notified.
       const host = state.users.find((u) => u.id === stay.hostId);
@@ -2311,12 +2328,80 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
         return { ...state, joinRequests: [...state.joinRequests, { ...request, status: "declined" }], events };
       }
       // The host hears of it; the guest gets the confirmation (catalogue "requestSent": in-app + email).
-      const toHost = { ...state, notifications: notifyInApp(state, [stay.hostId], "newRequest", { name: firstNameOf(state, me), title: stay.title }, id, stay.id) };
+      const toHostOnly = { ...state, notifications: notifyInApp(state, [stay.hostId], "newRequest", { name: firstNameOf(state, me), title: stay.title }, id, stay.id) };
+      // Everyone asked along by name hears it – Confirm · Decline at /join/{request} (a link's token waits for whoever opens it).
+      const invitedIds = (group ?? []).slice(1).map((m) => m.userId).filter((u): u is string => Boolean(u));
+      const toHost = invitedIds.length ? { ...toHostOnly, notifications: notifyInApp(toHostOnly, invitedIds, "groupInvite", { name: firstNameOf(state, me), title: stay.title }, `${id}-group`, stay.id, undefined, { href: joinHref(id) }) } : toHostOnly;
       return {
         ...state,
         joinRequests: [...state.joinRequests, request],
         notifications: notifyInApp(toHost, [me], "requestSent", { title: stay.title, host: firstNameOf(state, stay.hostId) }, `${id}-sent`, stay.id),
         events,
+      };
+    }
+
+    case "groupAnswer": {
+      if (!me) return state;
+      const request = state.joinRequests.find((r) => r.id === action.requestId);
+      const stay = request && state.stays.find((s) => s.id === request.stayId);
+      if (!request?.members || !stay) return state;
+      const index = memberIndex(request, { userId: me, token: action.token });
+      const member = request.members[index];
+      // Only an open answer, only before the 48 hours ran out, never twice for one account.
+      if (index <= 0 || !member || member.status !== "pending" || missed(member, request, new Date(action.at).getTime())) return state;
+      if (!member.userId && request.members.some((m) => m.userId === me)) return state;
+      const members = request.members.map((m, i) => (i === index ? { userId: me, status: action.yes ? ("confirmed" as const) : ("declined" as const), at: action.at } : m));
+      let next: StoreState = { ...state, joinRequests: state.joinRequests.map((r) => (r.id === request.id ? { ...r, members } : r)) };
+      // The host already said yes to the group: a confirmation takes the held spot, a no frees it.
+      if (request.status === "accepted") {
+        const held = Math.max(0, (stay.spotsReserved ?? 0) - 1);
+        next = action.yes
+          ? {
+              ...next,
+              joinRequests: [...next.joinRequests, { id: `${request.id}-${me}`, stayId: stay.id, userId: me, message: "", status: "accepted", createdAt: action.at, pairedWith: request.id }],
+              stays: next.stays.map((s) => (s.id === stay.id ? { ...s, spotsReserved: held, spotsFilled: s.spotsFilled + 1 } : s)),
+            }
+          : { ...next, stays: next.stays.map((s) => (s.id === stay.id ? { ...s, spotsReserved: held } : s)) };
+      }
+      return { ...next, notifications: notifyInApp(next, [request.userId], action.yes ? "groupConfirmed" : "groupDeclined", { name: firstNameOf(state, me), title: stay.title }, `${request.id}-${me}-${action.yes ? "yes" : "no"}`, stay.id) };
+    }
+
+    case "groupRemoveMember": {
+      const request = state.joinRequests.find((r) => r.id === action.requestId);
+      const stay = request && state.stays.find((s) => s.id === request.stayId);
+      if (!request?.members || !stay || request.userId !== me || action.index <= 0 || !request.members[action.index]) return state;
+      const gone = request.members[action.index];
+      const members = request.members.filter((_, i) => i !== action.index);
+      // Accepted already: a removed person who hadn't confirmed gives their held spot back.
+      const release = request.status === "accepted" && gone.status === "pending";
+      return {
+        ...state,
+        joinRequests: state.joinRequests.map((r) => (r.id === request.id ? { ...r, members: members.length > 1 ? members : undefined } : r)),
+        stays: release ? state.stays.map((s) => (s.id === stay.id ? { ...s, spotsReserved: Math.max(0, (s.spotsReserved ?? 0) - 1) } : s)) : state.stays,
+      };
+    }
+
+    case "groupAddLink": {
+      const request = state.joinRequests.find((r) => r.id === action.requestId);
+      const stay = request && state.stays.find((s) => s.id === request.stayId);
+      if (!request || !stay || request.userId !== me || request.status !== "pending") return state;
+      const members = membersOf(request);
+      if (members.length >= openSpots(stay)) return state;
+      return { ...state, joinRequests: state.joinRequests.map((r) => (r.id === request.id ? { ...r, members: [...members, { inviteToken: action.token, status: "pending" }], expiresAt: r.expiresAt ?? groupExpiry(r.createdAt) } : r)) };
+    }
+
+    case "groupContinueAlone": {
+      const request = state.joinRequests.find((r) => r.id === action.requestId);
+      const stay = request && state.stays.find((s) => s.id === request.stayId);
+      if (!request?.members || !stay || request.userId !== me) return state;
+      const now = new Date(action.at).getTime();
+      const out = request.members.filter((m, i) => i > 0 && m.status !== "confirmed");
+      const members = request.members.filter((m, i) => i === 0 || m.status === "confirmed");
+      const released = request.status === "accepted" ? out.filter((m) => !missed(m, request, now) || m.status === "pending").length : 0;
+      return {
+        ...state,
+        joinRequests: state.joinRequests.map((r) => (r.id === request.id ? { ...r, members: members.length > 1 ? members : undefined } : r)),
+        stays: released ? state.stays.map((s) => (s.id === stay.id ? { ...s, spotsReserved: Math.max(0, (s.spotsReserved ?? 0) - released) } : s)) : state.stays,
       };
     }
 
@@ -2345,9 +2430,32 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
           notifications: notifyInApp(state, [request.userId], "waitlistAccepted", { title: stay.title }, `${request.id}-waitlisted`, stay.id),
         };
       }
-      // Spots held by open invites aren't free.
-      if (!request || !stay || request.status !== "pending" || openSpots(stay) === 0) {
+      // Spots held by open invites aren't free. A group needs a spot for everyone still in it.
+      const groupNow = new Date(action.systemMessage.createdAt).getTime();
+      if (!request || !stay || request.status !== "pending" || openSpots(stay) < Math.max(1, groupSpots(request, groupNow))) {
         return state;
+      }
+      // A group request (CLAUDE.md "Gemeinsam beitreten = Gruppen-Anfrage"): the whole group is in – the confirmed join now (each their own
+      // request and their own share), the not yet confirmed keep a held spot until the group's 48 hours run out.
+      const confirmedOthers = request.members ? request.members.slice(1).filter((m) => m.status === "confirmed" && m.userId).map((m) => m.userId!) : [];
+      const held = request.members ? request.members.slice(1).filter((m) => m.status === "pending" && !missed(m, request, groupNow)).length : 0;
+      if (confirmedOthers.length || held) {
+        const joined = [request.userId, ...confirmedOthers];
+        const filled = stay.spotsFilled + joined.length;
+        const groupMessage = { ...action.systemMessage, threadId: crewThreadId(stay.id) };
+        const extraRequests: JoinRequest[] = confirmedOthers.map((u) => ({ id: `${request.id}-${u}`, stayId: stay.id, userId: u, message: "", status: "accepted", createdAt: groupMessage.createdAt, pairedWith: request.id }));
+        return {
+          ...state,
+          joinRequests: [...state.joinRequests.map((r) => (r.id === request.id ? { ...r, status: "accepted" as const } : r)), ...extraRequests],
+          payments:
+            stay.accommodationStatus === "locked" && stay.pricePerPerson
+              ? [...state.payments, ...joined.map((u) => ({ id: `pay-${stay.id}-${u}`, ...paymentFor(stay, u, stay.pricePerPerson!, request), status: "pending" as const }))]
+              : state.payments,
+          stays: state.stays.map((s) => (s.id === stay.id ? { ...s, spotsFilled: filled, spotsReserved: (s.spotsReserved ?? 0) + held } : s)),
+          threads: joined.reduce((threads, u) => threadsAfterJoin({ ...state, threads }, stay, u, { ...groupMessage, id: `${groupMessage.id}-${u}` }, filled >= stay.spotsTotal), state.threads),
+          notifications: notifyInApp(state, joined, "accepted", { title: stay.title }, groupMessage.id, stay.id, undefined, stay.pricePerPerson || stay.budgetPerPerson || stay.rooms?.length ? { href: `/house/${stay.slug}?movein=${stay.id}` } : undefined),
+          events: [...state.events, event(groupMessage.id, "request_accepted", groupMessage.createdAt, { houseId: stay.id, userId: request.userId, ...attributionOf(request) })],
+        };
       }
       const spotsFilled = stay.spotsFilled + 1;
       const systemMessage = { ...action.systemMessage, threadId: crewThreadId(stay.id) };
@@ -3866,7 +3974,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const requestToJoin = useCallback((stayId: string, message: string, extra: { withFriend?: boolean; pairedWith?: string; period?: { roomId: string; from: string; to: string } } = {}) => {
+  const requestToJoin = useCallback((stayId: string, message: string, extra: { withFriend?: boolean; pairedWith?: string; period?: { roomId: string; from: string; to: string }; members?: GroupMember[] } = {}) => {
     const createdAt = new Date().toISOString();
     const id = makeId("r");
     dispatch({
@@ -3883,10 +3991,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ...(extra.withFriend && { withFriend: true as const }),
         ...(extra.pairedWith && { pairedWith: extra.pairedWith }),
         ...(extra.period && { roomId: extra.period.roomId, from: extra.period.from, to: extra.period.to }),
+        ...(extra.members?.length && { members: extra.members }),
       },
     });
     return id;
   }, []);
+  const answerGroupInvite = useCallback((requestId: string, yes: boolean, token?: string) => dispatch({ type: "groupAnswer", requestId, yes, token, at: new Date().toISOString() }), []);
+  const removeGroupMember = useCallback((requestId: string, index: number) => dispatch({ type: "groupRemoveMember", requestId, index }), []);
+  const addGroupLink = useCallback((requestId: string) => {
+    const token = makeInviteToken();
+    dispatch({ type: "groupAddLink", requestId, token });
+    return token;
+  }, []);
+  const continueGroupAlone = useCallback((requestId: string) => dispatch({ type: "groupContinueAlone", requestId, at: new Date().toISOString() }), []);
 
   const sendMessage = useCallback(
     (threadId: string, text: string, extra: { attachments?: Attachment[]; replyToId?: string; noPreview?: boolean } = {}) => {
@@ -4275,6 +4392,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       leaveStay,
       requestWaitlist,
       withdrawRequest,
+      answerGroupInvite,
+      removeGroupMember,
+      addGroupLink,
+      continueGroupAlone,
       deleteDraft,
       undoDecline,
       addSupportCase,
@@ -4397,7 +4518,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       decideAppeal,
       decideReport,
     }),
-    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
+    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, answerGroupInvite, removeGroupMember, addGroupLink, continueGroupAlone, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
@@ -4572,6 +4693,19 @@ export function unreadThreadCount(store: Pick<StoreState, "threads" | "lastReadA
   return store.threads.filter(
     (t) => t.type !== "updates" && t.type !== "owner" && t.participantIds.includes(me) && !muted.includes(t.id) && isThreadUnread(store, t) && !(t.type === "direct" && t.participantIds.some((id) => id !== me && isBlocked(store, id))),
   ).length;
+}
+
+/** How many messages from others are unread across the same chats unreadThreadCount counts (the top bar's Messages badge). */
+export function unreadMessageCount(store: Pick<StoreState, "threads" | "lastReadAt" | "currentUserId" | "users">): number {
+  const me = store.currentUserId;
+  if (!me) return 0;
+  const muted = settingsOf(store.users.find((u) => u.id === me)).mutedThreads ?? [];
+  return store.threads
+    .filter((t) => t.type !== "updates" && t.type !== "owner" && t.participantIds.includes(me) && !muted.includes(t.id) && isThreadUnread(store, t) && !(t.type === "direct" && t.participantIds.some((id) => id !== me && isBlocked(store, id))))
+    .reduce((sum, t) => {
+      const readAt = t.lastReadAt?.[me];
+      return sum + Math.max(1, t.messages.filter((m) => m.senderId !== me && (!readAt || m.createdAt > readAt)).length);
+    }, 0);
 }
 
 /** Links shared in a House's thread, oldest first, each once – before anyone joined: the host's accommodation ideas. */

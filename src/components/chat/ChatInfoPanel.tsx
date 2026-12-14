@@ -5,6 +5,7 @@
 // "Open House page ›" and "{domain} ↗"), Pinned (the dark cards; a click scrolls to the card), "Crew · n of m" (faces and open places),
 // "Media & links · n" (three square previews + ›, a click opens the media view); fixed below only Mute and Leave this House. A 1:1 chat:
 // the profile card (avatar, name, the Good-to-know line, View profile ›), the Houses you shared, Media; below Mute and Block.
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { ArrowUpRight, Ban, Bell, BellOff, ChevronLeft, ChevronRight, LogOut, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -17,7 +18,7 @@ import { CardIcon } from "@/components/ui/CardIcon";
 import { Img } from "@/components/ui/Img";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { useFormat } from "@/i18n/format";
-import { canSee, profileHref, viewContextOf } from "@/lib/privacy";
+import { canSee, viewContextOf } from "@/lib/privacy";
 import { livingOf } from "@/config/living";
 import { crewInOf, findUser, getCrew, getCurrentUser, isCrewMember, settingsOf, useStore } from "@/lib/store";
 import type { ChatCard, Message, Stay, Thread, User } from "@/lib/types";
@@ -356,10 +357,10 @@ function PersonInfo({ thread, other, onMedia }: { thread: Thread; other?: User; 
             {goodToKnow && <p className="truncate text-small text-muted">{goodToKnow}</p>}
           </div>
         </div>
-        <Link href={profileHref(other.id)} className="inline-flex items-center gap-1 text-body font-medium text-ink hover:underline">
+        <ProfileTrigger userId={other.id} className="inline-flex items-center gap-1 text-body font-medium text-ink hover:underline">
           {t("viewProfile")}
           <ChevronRight aria-hidden className="size-4 text-muted" />
-        </Link>
+        </ProfileTrigger>
       </section>
       <section className={SECTION}>
         <h3 className={LABEL}>{t("together")}</h3>

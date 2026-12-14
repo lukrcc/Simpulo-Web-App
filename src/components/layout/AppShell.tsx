@@ -17,6 +17,7 @@ import { BottomTabBar } from "./BottomTabBar";
 import { Footer, SlimFooter } from "./Footer";
 import { FooterByRoute } from "./FooterByRoute";
 import { HouseTransitions } from "./HouseTransitions";
+import { HouseOriginTracker } from "@/lib/houseOrigin";
 import { SiteHeader } from "./header/SiteHeader";
 import { MobileHeader } from "./MobileHeader";
 
@@ -30,6 +31,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* "Help & feedback": one sheet for the whole app, opened from the footer and Settings (lib/support/feedback.ts). */}
       <Suspense fallback={null}>
         <HelpFeedbackSheet />
+      </Suspense>
+      {/* The page before a House's detail page – its contextual back (lib/houseOrigin.ts). */}
+      <Suspense fallback={null}>
+        <HouseOriginTracker />
       </Suspense>
       {/* "Contact Simpulo": crews, hosts and owners ask with what it's about (lib/contactSimpulo.ts). */}
       <Suspense fallback={null}>

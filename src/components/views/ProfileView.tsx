@@ -4,39 +4,34 @@ import { buttonStyles } from "@/components/ui/ActionButton";
 import { ProfileMainCard } from "@/components/profile/ProfileCards";
 import { ProfileSocials } from "@/components/profile/ProfileSocials";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
+import { useProfileModal } from "@/components/profile/ProfileModal";
 import { useNow } from "@/lib/useNow";
 import { DiscoverMore, SpotlightRow } from "@/components/people/Suggestions";
 import { YourPeoplePreview } from "@/components/views/PeopleHub";
-import { LivedInRow } from "@/components/profile/LivedIn";
 import { CapsuleEditor, EditProgress } from "@/components/profile/ProfileEditor";
 import { setProfileEditing, useProfileEditing, useProfileJustSaved } from "@/lib/profileEdit";
-import { canSee, hostsPublicly, locationLabel, photoHiddenFor, userByProfileId, viewAsContext, viewContextOf, visibleHostedHouses, type ViewContext } from "@/lib/privacy";
-import { useDevSetting } from "@/lib/devSettings";
+import { canSee, hostsPublicly, locationLabel, photoHiddenFor, visibleHostedHouses, type ViewContext } from "@/lib/privacy";
 import { currentHouseOf } from "@/lib/metrics/profile";
 import { placeShortOf } from "@/lib/shortName";
 import { BackText } from "@/components/ui/BackButton";
 import { publicName } from "@/config/privacy";
-import { Check, Settings as SettingsIcon, Eye, Lock, MoreHorizontal, Pencil, SearchX, UserX } from "lucide-react";
+import { Check, Settings as SettingsIcon, MoreHorizontal, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { use, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { crewThreadId } from "@/lib/links";
 import { usePlanTogether } from "@/components/people/InviteToHousePanel";
-import { Container } from "@/components/layout/Container";
-import { PreviewProvider, usePreviewGuard } from "@/components/PreviewMode";
+import { usePreviewGuard } from "@/components/PreviewMode";
 import { SafetyMenu } from "@/components/safety/SafetyMenu";
 import { ShareSheet } from "@/components/share/ShareSheet";
-import { PhotoLightbox } from "@/components/stay/PhotoLightbox";
-import { Button } from "@/components/ui/ActionButton";
 import { type MoreMenuItem } from "@/components/ui/MoreMenu";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { MoreList } from "@/components/views/MoreList";
 import { profileViewFor, type ProfileView as ProfileVisibility } from "@/lib/profilePrivacy";
-import { getCurrentUser, isBlocked, isCrewMember, settingsOf, useStore } from "@/lib/store";
+import { getCurrentUser, isCrewMember, settingsOf, useStore } from "@/lib/store";
 import type { Stay, User } from "@/lib/types";
 import { cn, firstName } from "@/lib/utils";
 
@@ -50,144 +45,25 @@ export function MyProfile() {
   );
 }
 
+/**
+ * /profile (CLAUDE.md "Profil als Pop-up"): no page of its own any more. After mount (the signed-in user and the address are the browser's)
+ * Explore takes its place (router.replace – a soft change, the root layout's pop-up survives it) and your card opens over it; ?edit=1
+ * straight in editing, ?invite=1 → the "Invite friends" window on Network.
+ */
 function MyProfileContent() {
   const me = getCurrentUser(useStore());
-  return me ? <ProfileView user={me} isMe /> : null;
-}
-
-export function PublicProfile({ params }: { params: Promise<{ userId: string }> }) {
-  const { userId } = use(params);
-  const t = useTranslations("profile");
-  const store = useStore();
-  // The URL holds the profile id (lib/privacy.ts), never the account id.
-  const user = userByProfileId(store.users, userId);
-
-  if (!user) {
-    return (
-      <Container page width="narrow">
-        <EmptyState
-          icon={SearchX}
-          title={t("notFound")}
-          action={
-            <Button variant="primary" href="/">
-              {t("explore")}
-            </Button>
-          }
-        />
-      </Container>
-    );
-  }
-
-  if (isBlocked(store, user.id)) return <BlockedProfile user={user} />;
-
-  return <ProfileView user={user} isMe={user.id === store.currentUserId} />;
-}
-
-/** Someone you blocked: no profile, just the way back. */
-function BlockedProfile({ user }: { user: User }) {
-  const t = useTranslations("safety.blockedProfile");
-  const { unblockUser } = useStore();
-  const showToast = useToast();
-  const name = firstName(user);
-  return (
-    <Container page width="narrow">
-      <EmptyState
-        icon={UserX}
-        title={t("title", { name })}
-        description={t("description")}
-        action={
-          <Button
-            variant="primary"
-            onClick={() => {
-              unblockUser(user.id);
-              showToast(t("unblocked", { name }));
-            }}
-          >
-            {t("unblock")}
-          </Button>
-        }
-      />
-    </Container>
-  );
-}
-
-/**
- * A person's page as one bento grid on one screen (from 1100px: 12 columns, 2 rows, 16px apart, as high as the window allows – 640 to 820px –
- * no scrolling). Row 1: Photo (3) · Identity, Ember (6) · Now (3). Row 2: About (3) · Vibe (3) · Find me (3) · People & places (3). The tiles
- * lie right on the page (two levels at most, no tile in a tile). What's in them: src/lib/profilePrivacy.ts.
- * Own profile: "Preview" renders the stranger's page, a slim line above the grid says so.
- */
-function ProfileView({ user, isMe }: { user: User; isMe: boolean }) {
-  // "Preview as others see it" comes from the own profile's button and Edit profile as /profile?preview=1 – read once in the browser.
-  const previewParam = useSyncExternalStore(noSubscribe, () => new URLSearchParams(window.location.search).get("preview") === "1", () => false);
-  const [preview, setPreview] = useState(false);
-  const [paramRead, setParamRead] = useState(false);
-  if (previewParam && !paramRead) {
-    setParamRead(true);
-    setPreview(true);
-  }
-  const previewing = isMe && preview;
-  const exit = () => {
-    setPreview(false);
-    if (window.location.search.includes("preview")) window.history.replaceState(window.history.state, "", window.location.pathname);
-  };
-  return (
-    <PreviewProvider active={previewing}>
-      <ProfileBody user={user} isMe={isMe && !previewing} previewing={previewing} onExitPreview={exit} />
-    </PreviewProvider>
-  );
-}
-const noSubscribe = () => () => {};
-
-interface ProfileBodyProps {
-  user: User;
-  isMe: boolean;
-  /** Rendering as a stranger: no viewer, nothing private */
-  previewing: boolean;
-  onExitPreview: () => void;
-}
-
-/**
- * The day comes from the browser's clock (lib/useNow.ts) – never `new Date()` while rendering: with cacheComponents the prerender of /u/[id]
- * reported it ("1 Issue" in the dev overlay). Until the browser has it, the page skeleton (the same the route's Suspense shows).
- */
-function ProfileBody(props: ProfileBodyProps) {
-  const now = useNow();
-  if (now === null) return <PageSkeleton />;
-  return <ProfileBodyAt {...props} today={new Date(now).toISOString().slice(0, 10)} />;
-}
-
-function ProfileBodyAt({ user, isMe, previewing, onExitPreview, today }: ProfileBodyProps & { today: string }) {
-  const tPreview = useTranslations("common.ui.preview");
-  const store = useStore();
-  const [photoIndex, setPhotoIndex] = useState<number | null>(null);
-  const viewerId = previewing ? null : store.currentUserId;
-  const view = profileViewFor(store, user, viewerId, today);
-  // ONE profile picture (CLAUDE.md "Profile luftiger"): the face – no swiping, a click shows it large.
-  const photos = user.photos.slice(0, 1);
-  // How much of the profile this viewer gets (CLAUDE.md "Sichtbarkeit aller Profil-Angaben"): one context – self, the same House, a friend,
-  // Lived with, a host reviewing their request, signed in, logged out – and canSee per field (lib/privacy.ts). Dev: "View as" overrides it.
-  const viewAs = useDevSetting("viewAs");
-  const ctx: ViewContext = isMe ? "self" : (viewAsContext(viewAs) ?? viewContextOf(store, user.id, viewerId));
-  // No reason to see this person (a guest, no tie, no request): "This profile is private" – nobody can be browsed.
-  if (!canSee(store, user, "firstName", ctx)) return <PrivateProfile user={user} showName={false} />;
-
-  return (
-    <>
-      {/* The preview: one line right under the header, sticky there (never cut, never over the content's start). */}
-      {previewing && (
-        <p role="status" className="sticky top-(--header-total) z-30 flex h-11 items-center justify-center gap-3 border-b border-line bg-surface px-4 text-small text-ink">
-          <Eye aria-hidden className="size-4 shrink-0 text-muted" />
-          <span className="truncate">{tPreview("profile")}</span>
-          <button type="button" onClick={onExitPreview} className="shrink-0 font-semibold underline underline-offset-2 hover:text-muted">
-            {tPreview("exit")}
-          </button>
-        </p>
-      )}
-      <ProfileBento user={user} isMe={isMe} previewing={previewing} view={view} viewerId={viewerId} today={today} ctx={ctx} onOpenPhoto={(index) => photos.length > 0 && setPhotoIndex(index)} />
-      <PhotoLightbox photos={photos} index={photoIndex} onIndexChange={setPhotoIndex} onClose={() => setPhotoIndex(null)} alt={user.name} />
-    </>
-  );
+  const router = useRouter();
+  const { openProfile } = useProfileModal();
+  const done = useRef(false);
+  useEffect(() => {
+    if (!me || done.current) return;
+    done.current = true;
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("invite") === "1") return router.replace("/network?invite=1");
+    router.replace("/");
+    openProfile(me.id, { edit: q.get("edit") === "1" });
+  }, [me, router, openProfile]);
+  return <PageSkeleton />;
 }
 
 /** A section's heading under the stage: like the House page's section heads (text-subhead) – the window's edge cuts under it, never text. */
@@ -385,7 +261,6 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
             // CLAUDE.md "Profil – Lived in als Hauskarten": head · Lived in · Your people · Heading your way · Spotlight · People for you.
             today && (
               <>
-                <LivedInRow userId={user.id} today={today} isMe />
                 <YourPeoplePreview />
                 <DiscoverMore me={user.id} today={today} part="heading" />
                 <SpotlightRow me={user.id} today={today} />
@@ -393,7 +268,8 @@ function ProfileBento({ user, isMe, previewing, view, viewerId, today, ctx, onOp
               </>
             )
           ) : (
-            today && canSee(store, user, "numbers", ctx) && <LivedInRow userId={user.id} today={today} isMe={false} />
+            // "Lived in" left the profile (CLAUDE.md "Profil als Karte") – its "Do it again" lives on the Network page.
+            null
           ))}
       </div>
       {/* The header bar's middle stays empty on Profile (CLAUDE.md "Profile: Kopfleiste leer"). Your own: Edit · Settings in the glass capsule
@@ -523,20 +399,6 @@ function visibleHouses(view: ProfileVisibility, userId: string, today: string): 
 
 
 
-
-/** A private profile: "This profile is private" – signed in with the first name, logged out not even that. Nothing else. */
-function PrivateProfile({ user, showName = true }: { user: User; showName?: boolean }) {
-  const t = useTranslations("profile.view");
-  return (
-    <Container page className="flex min-h-[calc(100dvh-var(--header-total)-var(--space-section))] flex-col items-center justify-center pb-(--space-section) text-center">
-      <span aria-hidden className="flex size-24 items-center justify-center rounded-full bg-ink/6 text-muted">
-        <Lock className="size-7" />
-      </span>
-      <h1 className="mt-6 text-h1 text-ink">{showName ? publicName(user, null) : t("privateTitle")}</h1>
-      <p className="mt-2 text-body-lg text-muted">{t("private")}</p>
-    </Container>
-  );
-}
 
 /* ───────────────────────── Edit profile's preview ───────────────────────── */
 

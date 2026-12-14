@@ -86,6 +86,8 @@ interface HouseCardProps {
   tabLinked?: boolean;
   /** Mounted in Open a House's live preview: no links */
   preview?: boolean;
+  /** No ♡ on the photo (the House page saves in its header – CLAUDE.md "House-Detail") */
+  noSave?: boolean;
   /** preview: without photos, a neutral avatar placeholder with this text */
   photoPlaceholder?: string;
   className?: string;
@@ -113,7 +115,7 @@ export function shadeOf(src: string): string {
   return `linear-gradient(to bottom, transparent ${SHADE_FROM}%, rgb(${rgb} / ${(0.35 + lum * 0.25).toFixed(3)}) ${SHADE_MID}%, rgb(${rgb} / ${(0.7 + lum * 0.2).toFixed(3)}) 100%)`;
 }
 
-export function HouseCard({ stay, host, crew = [], notch = "host", footer = "explore", status, live, liveDot = false, menu, href, eager = false, gallery = false, photos: photosProp, tabLinked = false, preview = false, photoPlaceholder, variant = "grid", wide = false, highlight, context: contextProp, className }: HouseCardProps) {
+export function HouseCard({ stay, host, crew = [], notch = "host", footer = "explore", status, live, liveDot = false, menu, href, eager = false, gallery = false, photos: photosProp, tabLinked = false, preview = false, noSave = false, photoPlaceholder, variant = "grid", wide = false, highlight, context: contextProp, className }: HouseCardProps) {
   const tLightbox = useTranslations("house.lightbox");
   // Your own cards (footer="status", Your houses): calm – no heart, no photo arrows or dots, no hover zoom.
   const calm = footer !== "explore";
@@ -283,7 +285,7 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
 
         {/* The heart (CLAUDE.md "Herz auf House-Karten"): only on the House page's card (gallery) – from 744px no other card has one, in no
             state; saving lives on the House page. Phones unchanged. */}
-        {!preview && !calm && (
+        {!preview && !calm && !noSave && (
           <div className={cn("absolute right-2 top-2 z-10 flex", !gallery && "md:hidden")}>
             <SaveButton stay={stay} />
           </div>
@@ -382,7 +384,7 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
               </IconButton>
             )}
             {/* The House page (gallery): a counter "1 / 3" in dark glass instead of the dots. */}
-            {gallery && (
+            {gallery && photos.length > 1 && (
               <span aria-live="polite" className="pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-(--spot-arrow-bg) px-2.5 py-1 text-small tabular-nums text-on-image backdrop-blur-md">
                 {tLightbox("counter", { index: active + 1, total: photos.length })}
               </span>

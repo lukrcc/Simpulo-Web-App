@@ -847,8 +847,22 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const question = (
     <section className="flex flex-col split:min-h-(--create-card-h)">
       <div key={step} className="animate-[fade-in_200ms_ease-out] motion-reduce:animate-none">
-        {stepLine && <p className="mb-2 text-small text-muted">{stepLine}</p>}
-        <h1 className="text-h1 text-ink">{step === INVITE_STEP && form.againFrom ? t("questions.inviteAgain") : t(`questions.${(!editing && flowStep ? flowStep.title : step) as "vibe"}`)}</h1>
+        {/* The flow's name on top (CLAUDE.md "Einstieg in den Abläufen"): the first step introduces it (big heading, one sentence, the question a
+            step smaller); from the second only the small grey line "Open a House · Step n of m". Editing keeps its own head. */}
+        {stepLine && flowIndex === 0 ? (
+          <>
+            <p className="text-small text-muted">{tFlow("flowName")}</p>
+            <p className="mt-1 text-h1 text-ink">{tFlow("introTitle")}</p>
+            <p className="mb-5 mt-2 max-w-[60ch] text-body-lg text-muted">{tFlow("introText")}</p>
+          </>
+        ) : (
+          stepLine && <p className="mb-2 text-small text-muted">{tFlow("flowStep", { current: flowIndex + 1, total: flowSteps.length })}</p>
+        )}
+        {stepLine && flowIndex === 0 ? (
+          <h1 className="text-h2 text-ink">{step === INVITE_STEP && form.againFrom ? t("questions.inviteAgain") : t(`questions.${(!editing && flowStep ? flowStep.title : step) as "vibe"}`)}</h1>
+        ) : (
+          <h1 className="text-h1 text-ink">{step === INVITE_STEP && form.againFrom ? t("questions.inviteAgain") : t(`questions.${(!editing && flowStep ? flowStep.title : step) as "vibe"}`)}</h1>
+        )}
         <div ref={bodyRef} className="mt-6">
           {body}
         </div>

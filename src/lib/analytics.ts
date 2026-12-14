@@ -27,7 +27,11 @@ export type AnalyticsEvent =
   | "memory_removed"
   | "arc_step_skipped"
   /** Your houses: a row's next-step card to Explore (CLAUDE.md "Your houses – Nächster Schritt") – only the row */
-  | "next_step_click";
+  | "next_step_click"
+  /** Explore's cards (CLAUDE.md "Explore-Kuration"): seen, clicked, a plan saved from one – the House's id, the row and the position only */
+  | "explore_card_seen"
+  | "explore_card_click"
+  | "explore_plan_saved";
 
 const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? "";
 

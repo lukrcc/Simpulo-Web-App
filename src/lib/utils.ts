@@ -155,6 +155,18 @@ export function languageCode(name: string): string | undefined {
   return LANGUAGES.find((l) => l.name.toLowerCase() === key)?.code;
 }
 
+/** A language's flag for the profile card ("German" → 🇩🇪): the country most tied to it; unknown → 🗣. A hint, not a nationality. */
+const LANGUAGE_COUNTRY: Record<string, string> = {
+  en: "GB", es: "ES", pt: "PT", fr: "FR", de: "DE", it: "IT", nl: "NL", ru: "RU", uk: "UA", pl: "PL", tr: "TR", ar: "SA", he: "IL",
+  hi: "IN", ta: "LK", bn: "BD", ur: "PK", zh: "CN", ja: "JP", ko: "KR", th: "TH", vi: "VN", id: "ID", ms: "MY", tl: "PH", sv: "SE",
+  no: "NO", da: "DK", fi: "FI", is: "IS", cs: "CZ", sk: "SK", hu: "HU", ro: "RO", bg: "BG", hr: "HR", sr: "RS", el: "GR", ka: "GE",
+  ca: "AD", sw: "KE", af: "ZA",
+};
+export function languageFlag(name: string): string {
+  const country = LANGUAGE_COUNTRY[languageCode(name) ?? ""];
+  return country ? String.fromCodePoint(...[...country].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65)) : "🗣";
+}
+
 /** ISO 3166-1 alpha-2 codes of all countries; names come from Intl in the UI language. */
 const COUNTRY_CODES =
   "AD AE AF AG AL AM AO AR AT AU AZ BA BB BD BE BF BG BH BI BJ BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FM FR GA GB GD GE GH GM GN GQ GR GT GW GY HK HN HR HT HU ID IE IL IN IQ IR IS IT JM JO JP KE KG KH KI KM KN KP KR KW KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK ML MM MN MR MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NR NZ OM PA PE PG PH PK PL PR PS PT PW PY QA RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VN VU WS XK YE ZA ZM ZW".split(" ");

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
-import { PublicProfile } from "@/components/views/ProfileView";
+import { ProfileCardPage } from "@/components/profile/ProfileCard";
 import { publicName } from "@/config/privacy";
 import { getHouses, getUsers } from "@/lib/data";
 import { publicProfileMeta, userByProfileId } from "@/lib/privacy";
@@ -37,10 +37,12 @@ export async function generateMetadata({ params }: PageProps<"/u/[userId]">): Pr
   };
 }
 
+/** The profile card on its own page – only for links from outside (CLAUDE.md "Profil als Pop-up"): the top bar, the card centred, its X
+ *  goes home. Inside the app profiles open as the pop-up (useProfileModal) – nothing links here. */
 export default function UserProfilePage({ params }: PageProps<"/u/[userId]">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <PublicProfile params={params} />
+      <ProfileCardPage params={params} />
     </Suspense>
   );
 }

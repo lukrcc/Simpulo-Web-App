@@ -1,5 +1,6 @@
 "use client";
 
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { useRouter, useSearchParams } from "next/navigation";
 import { GUEST_ONBOARDING, ONBOARDING_PHOTOS } from "@/config/onboarding";
 import { markOnboardingThisLoad } from "@/lib/onboarding";
@@ -8,7 +9,6 @@ import { useDepthChoice } from "@/config/platform";
 import { CapsuleGroup } from "@/components/ui/CapsuleGroup";
 import { BackLink } from "@/components/ui/BackButton";
 import { ArrowUpRight, Check, ChevronDown, ChevronLeft, Plus, X } from "lucide-react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { VerifyIdSheet } from "@/components/account/VerifyIdSheet";
@@ -436,10 +436,10 @@ function EditProfileForm({ me, only, onDone }: { me: User; /** One section alone
           <h1 className="text-h1 text-ink">{t("title")}</h1>
           <div className="flex items-center gap-5">
             {statusLine}
-            <Link href="/profile" className="inline-flex items-center gap-1 text-body font-semibold text-ink underline-offset-4 hover:underline">
+            <ProfileTrigger userId={me.id} className="inline-flex items-center gap-1 text-body font-semibold text-ink underline-offset-4 hover:underline">
               {t("viewProfile")}
               <ArrowUpRight aria-hidden className="size-4" />
-            </Link>
+            </ProfileTrigger>
           </div>
         </div>
         {/* The onboarding only: the list of steps, one column – no preview, no ring (CLAUDE.md "Profil final"). */}

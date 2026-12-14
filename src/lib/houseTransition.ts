@@ -68,10 +68,15 @@ export const rememberedSpotlight = () => spotlightIndex;
  * anything. React renders a popstate's update right after the listener that caused it, so this has to run before the
  * router's: a small script registers before hydration (next/script, beforeInteractive) and calls this (HOUSE_BACK_GATE).
  */
+let lastBack: { path: string; at: number } | null = null;
 function onPopState() {
+  lastBack = { path: window.location.pathname, at: Date.now() };
   if (origin && window.location.pathname === origin.path) goingBack = true;
 }
 if (typeof window !== "undefined") (window as unknown as { __housePop?: typeof onPopState }).__housePop = onPopState;
+
+/** This page was reached by going back (browser, Escape, back button) a moment ago – Explore restores its feed then. */
+export const cameBackTo = (pathname: string) => lastBack !== null && lastBack.path === pathname && Date.now() - lastBack.at < 3000;
 
 /** Back on the page the card was on: the scroll and carousel positions. */
 export function restoreOrigin(pathname: string) {

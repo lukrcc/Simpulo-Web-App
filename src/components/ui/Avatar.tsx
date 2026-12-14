@@ -1,5 +1,4 @@
-import { profileHref } from "@/lib/privacy";
-import Link from "next/link";
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import type { User } from "@/lib/types";
 import type { CrewFaceMode } from "@/config/privacy";
 import { cn } from "@/lib/utils";
@@ -51,9 +50,9 @@ export function Avatar({ user, size = "md", linked = false, mode = "full", class
   );
   if (!linked) return image;
   return (
-    <Link href={profileHref(user.id)} aria-label={user.name} data-tooltip={user.name} className="shrink-0 rounded-full">
+    <ProfileTrigger userId={user.id} aria-label={user.name} data-tooltip={user.name} className="shrink-0 rounded-full">
       {image}
-    </Link>
+    </ProfileTrigger>
   );
 }
 

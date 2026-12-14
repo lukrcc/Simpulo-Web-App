@@ -19,7 +19,7 @@ import { crewThreadId } from "@/lib/links";
 import { crewInOf, useStore } from "@/lib/store";
 import type { Stay } from "@/lib/types";
 import { cn, openSpots } from "@/lib/utils";
-import { RequestPanel, type RequestPanelSend } from "./RequestPanel";
+import { RequestDialog, type RequestPanelSend } from "./RequestPanel";
 
 export function HouseActionBar({ stay, cta, onOpenRequest, onSendRequest }: {
   stay: Stay;
@@ -62,7 +62,7 @@ export function HouseActionBar({ stay, cta, onOpenRequest, onSendRequest }: {
       {t("openNextShort")}
     </Link>
   ) : onOpenRequest && onSendRequest ? (
-    <button ref={buttonRef} type="button" aria-expanded={panel} onClick={() => (panel ? setPanel(false) : onOpenRequest(() => setPanel(true)))} className={buttonStyles("brand", "sm")} data-preview-action>
+    <button ref={buttonRef} type="button" aria-haspopup="dialog" onClick={() => onOpenRequest(() => setPanel(true))} className={buttonStyles("brand", "sm")} data-preview-action>
       {t("request")}
     </button>
   ) : (
@@ -85,7 +85,7 @@ export function HouseActionBar({ stay, cta, onOpenRequest, onSendRequest }: {
       {middle && <span className="shrink-0 whitespace-nowrap text-small text-muted">{middle}</span>}
       <span className={cn("flex shrink-0 items-center gap-1.5 [&>*]:h-8 [&>*]:whitespace-nowrap [&>*]:px-3.5 [&>*]:text-small [&_svg]:hidden")}>{actions}</span>
       <CurrencySheet open={currency} onClose={() => setCurrency(false)} />
-      {panel && onSendRequest && <RequestPanel stay={stay} anchor={buttonRef} left={left} onSend={onSendRequest} onClose={() => setPanel(false)} />}
+      {panel && onSendRequest && <RequestDialog stay={stay} left={left} onSend={onSendRequest} onClose={() => setPanel(false)} />}
     </div>,
     slot,
   );

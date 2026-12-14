@@ -5,8 +5,10 @@
 // plan – place + month –, each with "Open a House together": Open a House with place and month and them invited), "Suggested for you"
 // (people who fit your own plans – the profile's suggestions). With a trip from Find my people in the address (?place=&month=…) the page
 // shows its results instead (views/FindPeople, unchanged).
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { LivedInRow } from "@/components/profile/LivedIn";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ViewTabs } from "@/components/ui/ViewTabs";
@@ -18,7 +20,6 @@ import { FindPeople } from "@/components/views/FindPeople";
 import { PeopleContent } from "@/components/views/YourPeople";
 import { placeById } from "@/lib/data/places";
 import { activeInForOf, type InFor } from "@/lib/inFor";
-import { profileHref } from "@/lib/privacy";
 import { useStore } from "@/lib/store";
 import { friendsOf, livedWithPeople, yourPeopleCount } from "@/lib/yourPeople";
 import { useNow } from "@/lib/useNow";
@@ -98,6 +99,10 @@ function Hub() {
           </ul>
         </section>
       )}
+      {/* "Heading your way" – moved here from the old profile page (CLAUDE.md "Profil als Karte"). */}
+      {today && <DiscoverMore me={me} today={today} part="heading" />}
+      {/* "Do it again" (CLAUDE.md "Profil als Karte"): the past Houses with "Do it again" – moved here from the profile. */}
+      {today && <LivedInRow userId={me} today={today} isMe title={t("doItAgain")} />}
       {today && (
         <section id="suggested" aria-label={t("suggested")} className="flex scroll-mt-[calc(var(--header-total)+16px)] flex-col gap-4">
           <h2 className="text-row text-ink">{t("suggested")}</h2>
@@ -134,13 +139,13 @@ export function GoingSoonCard({ user, plan }: { user: User; plan: InFor }) {
   const href = `/create?${new URLSearchParams({ place: plan.placeId, month: plan.monthFrom, invite: user.id, entry: "planWith" }).toString()}`;
   return (
     <div className="flex h-full flex-col gap-3 rounded-(--card-radius) bg-(--surface) p-4">
-      <Link href={profileHref(user.id)} className="flex min-w-0 items-center gap-3 rounded-2xl">
+      <ProfileTrigger userId={user.id} className="flex min-w-0 items-center gap-3 rounded-2xl">
         <PersonPhoto src={user.photos[0]} alt="" name={user.name} size={48} className="size-12 shrink-0 rounded-full" />
         <span className="min-w-0">
           <span className="block break-words text-body font-semibold text-ink">{user.name.split(" ")[0]}</span>
           <span className="block text-small text-muted">{t("goingWhere", { place: where, month: monthName(plan.monthFrom, "bare") })}</span>
         </span>
-      </Link>
+      </ProfileTrigger>
       <Link href={href} className="inline-flex h-9 w-fit items-center rounded-full bg-(--chip-bg) px-4 text-nav font-medium text-ink transition-colors duration-150 hover:bg-(--chip-bg-hover)">
         {t("openTogether")}
       </Link>
@@ -154,7 +159,7 @@ export function YourPeoplePreview() {
   const people = useYourPeopleList();
   if (people.length === 0) return null;
   return (
-    <Link href="/people" data-people-preview className="group flex w-fit items-center gap-4 rounded-full py-1 pr-3">
+    <Link href="/network" data-people-preview className="group flex w-fit items-center gap-4 rounded-full py-1 pr-3">
       <span className="text-row text-ink">{t("yourPeople", { count: people.length })}</span>
       <span className="flex -space-x-2">
         {people.slice(0, 6).map((u) => (

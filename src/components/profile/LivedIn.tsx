@@ -22,7 +22,7 @@ export function livedInOf(store: ReturnType<typeof useStore>, userId: string, to
     .toSorted((a, b) => b.startDate.localeCompare(a.startDate));
 }
 
-export function LivedInRow({ userId, today, isMe }: { userId: string; today: string; isMe: boolean }) {
+export function LivedInRow({ userId, today, isMe, title }: { userId: string; today: string; isMe: boolean; /** Another heading (the Network page: "Do it again") */ title?: string }) {
   const t = useTranslations("profile.livedIn");
   const store = useStore();
   const router = useRouter();
@@ -42,7 +42,7 @@ export function LivedInRow({ userId, today, isMe }: { userId: string; today: str
     <section data-lived-in aria-labelledby="lived-in-title">
       <div className="flex flex-wrap items-baseline gap-x-3">
         <h2 id="lived-in-title" className="text-row text-ink">
-          {t("title")}
+          {title ?? t("title")}
         </h2>
         <p className="text-body text-muted">{t("summary", { houses: lived.length, people: mates.size })}</p>
       </div>

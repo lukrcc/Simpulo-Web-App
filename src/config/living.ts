@@ -14,11 +14,12 @@ export const LIVING_OPTIONS = {
   order: ["tidy", "relaxed"],
   social: ["social", "quiet", "balanced"],
   work: ["nineToFive", "early", "late", "flexible", "off"],
-  cooking: ["cook", "out"],
-} as const satisfies { [K in keyof Omit<Living, "workTz">]-?: readonly NonNullable<Living[K]>[] };
+  cooking: ["cook", "sometimes", "out"],
+  smoking: ["no", "yes"],
+} as const satisfies { [K in keyof Omit<Living, "workTz" | "workText">]-?: readonly NonNullable<Living[K]>[] };
 
 export type LivingField = keyof typeof LIVING_OPTIONS;
-export const LIVING_FIELDS: readonly LivingField[] = ["rhythm", "order", "social", "work", "cooking"];
+export const LIVING_FIELDS: readonly LivingField[] = ["rhythm", "order", "social", "work", "cooking", "smoking"];
 
 /** The symbol of each answer (the profile's rows); "Flexible" / "Balanced" / "Relaxed" / "Eats out" keep a neutral one. */
 export const LIVING_EMOJI: { [K in LivingField]: Record<(typeof LIVING_OPTIONS)[K][number], string> } = {
@@ -26,7 +27,8 @@ export const LIVING_EMOJI: { [K in LivingField]: Record<(typeof LIVING_OPTIONS)[
   order: { tidy: "🧹", relaxed: "🛋️" },
   social: { social: "🎉", quiet: "🎧", balanced: "⚖️" },
   work: { nineToFive: "💻", early: "💻", late: "💻", flexible: "💻", off: "🏖️" },
-  cooking: { cook: "🍳", out: "🥡" },
+  cooking: { cook: "🍳", sometimes: "🥘", out: "🥡" },
+  smoking: { no: "🚭", yes: "🚬" },
 };
 export const LANGUAGES_EMOJI = "🗣";
 

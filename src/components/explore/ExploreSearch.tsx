@@ -13,11 +13,10 @@ import { ArrowLeft, CirclePlus, MapPin, Search, SlidersHorizontal, Users, X } fr
 import { HousePlusAccent, PeopleAccent } from "@/components/ui/AccentIcons";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMonthName } from "@/components/explore/SearchFields";
 import { SavedToggle } from "@/components/layout/header/SavedToggle";
-import { DesktopNav } from "@/components/layout/header/DesktopNav";
 import { MatchFaces } from "@/components/explore/MatchFaces";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
 import { GO_DURATIONS } from "@/config/go";
@@ -36,7 +35,7 @@ import { registerFeed } from "@/lib/exploreBridge";
 import { themeColor } from "@/config/theme-colors";
 import { themeOptionsOf } from "@/lib/themeOptions";
 import { DURATION_KEYS, eurRange, EMPTY_FILTERS, matchesFilters, FREE_KEYS, HOUSE_TYPE_KEYS, regionOfStay, SEARCH_LENGTH_KEYS, WORK_KEYS, withFilters, type ExploreFilters, type LengthKey } from "@/lib/exploreFilters";
-import { useHeaderSlot } from "@/lib/headerSlot";
+import { useActionZoneSlot, useHeaderSlot } from "@/lib/headerSlot";
 import { FLOAT_CAPSULE } from "@/components/ui/floatCapsule";
 import { useFlowBack } from "@/lib/flowSteps";
 import { LogoSearchMark } from "@/components/layout/LogoSearchMark";
@@ -244,7 +243,8 @@ function useDetailSections(view: SearchView, state: SearchState): Section[] {
             vibes: o.vibe ? (on ? e.vibes.filter((x) => x !== o.vibe) : [...e.vibes.filter((x) => x !== o.vibe), o.vibe]) : e.vibes,
             sub: null,
           });
-          return { key: o.id, label: o.lifestyle ? tModel(`lifestyles.${o.lifestyle}.name`) : format.vibe(o.vibe!), on, patch, tone: o.id };
+          // Neutral like every capsule (CLAUDE.md "Search-Panel und Filter-Pop-up": no theme colours any more).
+          return { key: o.id, label: o.lifestyle ? tModel(`lifestyles.${o.lifestyle}.name`) : format.vibe(o.vibe!), on, patch };
         }),
       },
       pick("work", t("workSetup"), WORK_KEYS, (w) => e.work.includes(w), (w) => t(`work.${w}`), (w) => ex({ work: toggle(e.work, w) })),
@@ -257,6 +257,8 @@ function useDetailSections(view: SearchView, state: SearchState): Section[] {
           { key: "verified", label: t("verifiedHost"), on: e.verifiedOnly, patch: ex({ verifiedOnly: !e.verifiedOnly }) },
         ],
       },
+      // Who: just me (a free spot) or with a friend (two) – the spots filter (lib/exploreFilters, at least n open spots).
+      pick("goWho", t("goWho"), ["solo", "friend"] as const, (k) => e.spots === (k === "solo" ? 1 : 2), (k) => t(k === "solo" ? "justMe" : "withFriend"), (k) => ex({ spots: e.spots === (k === "solo" ? 1 : 2) ? null : k === "solo" ? 1 : 2 })),
       pick("language", t("language"), PANEL_LANGUAGES, (c) => e.languages.includes(c), (c) => format.language(c), (c) => ex({ languages: toggle(e.languages, c) })),
       pick("type", t("type"), HOUSE_TYPE_KEYS, (k) => e.houseTypes.includes(k), (k) => t(k), (k) => ex({ houseTypes: toggle(e.houseTypes, k) })),
     ].filter((x) => x.items.length > 0);
@@ -387,14 +389,14 @@ function CountBadge({ n }: { n: number }) {
   return (
     // The one badge (CLAUDE.md "Akzentfarbe Orange als System"): from 744px --accent, a white number, no ring; its centre exactly on the
     // round end's edge at 45° top right (CLAUDE.md "Geteilte Kapsel als Yin-Yang" › Badge) – half in, half out; the same on every round button.
-    <span aria-hidden className="absolute -right-1.5 -top-1.5 md:right-auto md:left-[calc(100%-0.1464*var(--float-height))] md:top-[calc(0.1464*var(--float-height))] md:-translate-x-1/2 md:-translate-y-1/2 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-(--brand-action-fill) md:bg-(--accent) px-1 text-badge font-semibold leading-none tabular-nums text-on-signal shadow-[0_0_0_2px_var(--plate)] md:shadow-none">
+    <span aria-hidden className="absolute -right-1.5 -top-1.5 md:right-auto md:left-[calc(100%-0.1464*var(--float-height))] md:top-[calc(0.1464*var(--float-height))] md:-translate-x-1/2 md:-translate-y-1/2 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-(--brand-action-fill) md:bg-(--accent) px-1 text-badge font-semibold leading-none tabular-nums text-on-signal shadow-[0_0_0_2px_var(--plate)] md:shadow-[0_0_0_1.5px_var(--float-surface)]">
       {n}
     </span>
   );
 }
 
 /** The header's capsule (from 744px): three fields and ⚙. */
-export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailOpen, flow, global = false }: ToolsProps & { detailOpen: boolean; setDetailOpen: (open: boolean) => void; /** In a flow: its own capsule does nothing */ flow?: "go" | "create"; /** GlobalBar's: steps back for a page's own */ global?: boolean }) {
+export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailOpen, detailMode = "search", setDetailMode, flow, global = false }: ToolsProps & { detailOpen: boolean; setDetailOpen: (open: boolean) => void; /** What the panel shows: the search (simpulo search) or the detail filters (Explore's "Filters") */ detailMode?: PanelMode; setDetailMode?: (mode: PanelMode) => void; /** In a flow: its own capsule does nothing */ flow?: "go" | "create"; /** GlobalBar's: steps back for a page's own */ global?: boolean }) {
   const t = useTranslations("explore.searchBar");
   const router = useRouter();
   const tc = useTranslations("explore.capsule");
@@ -419,6 +421,37 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
   const houseCount = useHouseCount();
   const onFeed = view === "houses" && !flow;
   const applySearch = (s: SearchState) => (onFeed ? onApply(s) : router.push(`/houses${searchQuery(new URLSearchParams(), s)}`));
+  const actionSlot = useActionZoneSlot();
+  const actionsEl = (
+    <>
+        {/* [Find my people] [Open a House] – the same row everywhere (CLAUDE.md "Drei Ebenen"): actions only; Houses · Places is the page's switch. */}
+        <div data-action-capsule data-top-action onClickCapture={closeOnLeave} className={cn(FLOAT_CAPSULE, "shrink-0")}>
+          {flow === "go" ? (
+            <button type="button" aria-current="page" aria-label={tc("findPeople")} data-tooltip={tc("findPeople")} className={FLOAT_SEGMENT}>
+              <PeopleAccent aria-hidden className="size-4 shrink-0" />
+              <span data-action-label data-text={tc("findPeople")} className="truncate">{tc("findPeople")}</span>
+            </button>
+          ) : view === "houses" && !flow ? (
+            <IntentSummary state={state} onApply={onApply} />
+          ) : (
+            <button type="button" onClick={() => router.push("/go")} aria-label={tc("findPeople")} data-tooltip={tc("findPeople")} className={FLOAT_SEGMENT}>
+              <PeopleAccent aria-hidden className="size-4 shrink-0" />
+              <span data-action-label data-text={tc("findPeople")} className="truncate">{tc("findPeople")}</span>
+            </button>
+          )}
+        </div>
+        <div data-action-capsule data-top-action onClickCapture={closeOnLeave} className={cn(FLOAT_CAPSULE, "shrink-0")}>
+          {flow === "create" ? (
+            <button type="button" aria-current="page" aria-label={tc("openHouse")} data-tooltip={tc("openHouse")} className={FLOAT_SEGMENT}>
+              <HousePlusAccent aria-hidden className="size-4 shrink-0" />
+              <span data-action-label data-text={tc("openHouse")} className="truncate">{tc("openHouse")}</span>
+            </button>
+          ) : (
+            <OpenSegment here={false} place={null} wide />
+          )}
+        </div>
+    </>
+  );
   const n = onFeed ? detailCount("houses", state) : 0;
   /** The open Houses panel's animated close (set by it) – the search capsule closes through it. */
   const closePanel = useRef<(() => void) | null>(null);
@@ -437,11 +470,14 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
         onClick={() => {
           setOpen(null);
           if (detailOpen && closePanel.current) closePanel.current();
-          else setDetailOpen(!detailOpen);
+          else {
+            setDetailMode?.("search");
+            setDetailOpen(true);
+          }
         }}
         className={cn(
           "group", FLOAT_CAPSULE, "shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)",
-          detailOpen ? "text-(--on-dark)! [--text:var(--on-dark)]" : "text-(--text)!",
+          detailOpen && detailMode === "search" ? "text-(--on-dark)! [--text:var(--on-dark)]" : "text-(--text)!",
         )}
       >
         {/* The wordmark, its last "o" the orange lens (CLAUDE.md "Such-Kapsel – das letzte o als Lupe"): one cell like a tab, 14px inside –
@@ -451,41 +487,9 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
         </span>
         {n > 0 && <CountBadge n={n} />}
       </button>
-      {/* The areas (CLAUDE.md "Desktop-Navigation oben – eine Leiste", from 1024px): Explore · People · Messages · Manage (guests Explore · How
-          it works · For owners) – usePathname under its own Suspense boundary. */}
-      {/* From 1024px the middle zone (CLAUDE.md "Top-Bar in drei Zonen"): fixed on the window's exact centre, whatever the left and right
-          zones measure – the wrapper is positioned, DesktopNav inside it keeps its zoom. Below 1024px it's just its place in the row. */}
-      <div data-nav-zone className="contents lg:pointer-events-auto lg:fixed lg:left-1/2 lg:top-[calc(var(--band-h)+12px)] lg:flex lg:h-(--float-top-h) lg:-translate-x-1/2 lg:items-center">
-        <Suspense fallback={null}>
-          <DesktopNav />
-        </Suspense>
-      </div>
-      {/* [Find my people] [Open a House] – the same row everywhere (CLAUDE.md "Drei Ebenen"): actions only; Houses · Places is the page's switch. */}
-      <div data-action-capsule onClickCapture={closeOnLeave} className={cn(FLOAT_CAPSULE, "shrink-0")}>
-        {flow === "go" ? (
-          <button type="button" aria-current="page" data-tooltip={tc("findPeople")} className={FLOAT_SEGMENT}>
-            <PeopleAccent aria-hidden className="size-4 shrink-0" />
-            <span data-action-label className="truncate">{tc("findPeople")}</span>
-          </button>
-        ) : view === "houses" && !flow ? (
-          <IntentSummary state={state} onApply={onApply} />
-        ) : (
-          <button type="button" onClick={() => router.push("/go")} data-tooltip={tc("findPeople")} className={FLOAT_SEGMENT}>
-            <PeopleAccent aria-hidden className="size-4 shrink-0" />
-            <span data-action-label className="truncate">{tc("findPeople")}</span>
-          </button>
-        )}
-      </div>
-      <div data-action-capsule onClickCapture={closeOnLeave} className={cn(FLOAT_CAPSULE, "shrink-0")}>
-        {flow === "create" ? (
-          <button type="button" aria-current="page" data-tooltip={tc("openHouse")} className={FLOAT_SEGMENT}>
-            <HousePlusAccent aria-hidden className="size-4 shrink-0" />
-            <span data-action-label className="truncate">{tc("openHouse")}</span>
-          </button>
-        ) : (
-          <OpenSegment here={false} place={null} wide />
-        )}
-      </div>
+      {/* Find my people · Open a House go to the top bar's first column, right after the search capsule (CLAUDE.md "Desktop-Top-Bar – eine
+          Komponente") – the same box on every page and in both flows. Before the slot exists (the very first commit) they sit here. */}
+      {actionSlot ? createPortal(actionsEl, actionSlot) : actionsEl}
       {field && (
         <div role="dialog" aria-label={field.title} className={PANEL}>
           {field.key === "where" && (
@@ -497,7 +501,7 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
           {field.items.length ? <Capsules items={field.items} onPick={pick} /> : <p className="text-body text-muted">{t("noMatches", { text: query.trim() })}</p>}
         </div>
       )}
-      {detailOpen && <DetailPanel state={onFeed ? state : { ex: { ...EMPTY_FILTERS }, pf: EMPTY_PLACE_FILTERS }} onApply={applySearch} count={onFeed ? count : houseCount} onClose={() => setDetailOpen(false)} anchor={rootRef} closeRef={closePanel} />}
+      {detailOpen && <DetailPanel state={onFeed ? state : { ex: { ...EMPTY_FILTERS }, pf: EMPTY_PLACE_FILTERS }} onApply={applySearch} count={onFeed ? count : houseCount} onClose={() => setDetailOpen(false)} anchor={rootRef} closeRef={closePanel} mode={detailMode} />}
     </div>
   );
 }
@@ -528,9 +532,9 @@ function OpenSegment({ here, place, phone = false, wide = false }: { here: boole
   const href = entry.allowed && here && place ? `/create?place=${encodeURIComponent(place)}` : entry.href;
   const go = () => router.push(href);
   return (
-    <button type="button" data-open-segment onClick={go} data-tooltip={wide ? (here ? tc("openHere") : tc("openHouse")) : undefined} className={wide ? FLOAT_SEGMENT : cn(SEGMENT, phone && "flex-1 px-2")}>
+    <button type="button" data-open-segment onClick={go} aria-label={here ? tc("openHere") : tc("openHouse")} data-tooltip={wide ? (here ? tc("openHere") : tc("openHouse")) : undefined} className={wide ? FLOAT_SEGMENT : cn(SEGMENT, phone && "flex-1 px-2")}>
       {phone ? <CirclePlus aria-hidden className="size-4 shrink-0" strokeWidth={1.75} /> : <HousePlusAccent aria-hidden className="size-4 shrink-0" />}
-      <span data-split-label className="truncate">{phone ? tc("openHouseShort") : here ? tc("openHere") : tc("openHouse")}</span>
+      <span data-split-label data-text={phone ? tc("openHouseShort") : here ? tc("openHere") : tc("openHouse")} className="truncate">{phone ? tc("openHouseShort") : here ? tc("openHere") : tc("openHouse")}</span>
     </button>
   );
 }
@@ -582,7 +586,7 @@ function IntentSummary({ state, onApply, phone = false }: { state: SearchState; 
       // Door one: "Find my people" (→ /go) – icon + words, no faces (the hero has them). Its own hover tint; no inner field.
       <button type="button" data-go-open onClick={() => router.push("/go")} aria-label={tc("open")} data-tooltip={phone ? undefined : tc("findPeople")} className={phone ? cn(SEGMENT, "flex-1 px-2") : FLOAT_SEGMENT}>
         {phone ? <Users aria-hidden className="size-4 shrink-0" strokeWidth={1.75} /> : <PeopleAccent aria-hidden className="size-4 shrink-0" />}
-        <span data-split-label className="truncate">{phone ? tc("findPeopleShort") : tc("findPeople")}</span>
+        <span data-split-label data-text={phone ? tc("findPeopleShort") : tc("findPeople")} className="truncate">{phone ? tc("findPeopleShort") : tc("findPeople")}</span>
       </button>
     );
   }
@@ -590,15 +594,22 @@ function IntentSummary({ state, onApply, phone = false }: { state: SearchState; 
   const summary = parts.join(" · ") || tc("question");
   return (
     <span className={cn("flex min-w-0 items-center gap-1", phone ? "flex-1" : "w-full")}>
-      <button type="button" onClick={() => router.push(goHref(e))} aria-label={tc("edit", { summary })} className={phone ? cn(SEGMENT, "gap-3 flex-1 px-2") : cn(FLOAT_SEGMENT, "flex-1 gap-3")}>
+      <button type="button" onClick={() => router.push(goHref(e))} aria-label={tc("edit", { summary })} data-tooltip={phone ? undefined : tc("findPeople")} className={phone ? cn(SEGMENT, "gap-3 flex-1 px-2") : cn(FLOAT_SEGMENT, "flex-1 gap-3")}>
+        {/* From 1024px the capsule is a round icon button (CLAUDE.md "Top-Bar in drei Zonen"): the icon instead of the summary. */}
+        {!phone && <PeopleAccent data-trip-icon aria-hidden className="hidden size-4 shrink-0" />}
         <span data-trip-summary className="truncate font-semibold text-ink">{summary}</span>
         {/* Nobody (e.g. "Daten: Launch" – no invented people): no faces, no 0. */}
         {/* Before the mount the count is unknown (null): nothing – the capsule keeps its height. */}
-        {match && match.count > 0 && <MatchFaces count={match.count} userIds={match.userIds} className={cn("shrink-0 text-small font-semibold text-muted", phone && "max-[379px]:hidden")} />}
+        {match && match.count > 0 && (
+          <span data-match-faces className="contents">
+            <MatchFaces count={match.count} userIds={match.userIds} className={cn("shrink-0 text-small font-semibold text-muted", phone && "max-[379px]:hidden")} />
+          </span>
+        )}
       </button>
       <button
         type="button"
         aria-label={tc("clear")}
+        data-trip-clear
         data-no-tooltip
         onClick={() => onApply({ ...state, ex: { ...e, place: null, month: null, vibes: [], sub: null, text: null, lengths: [] } })}
         className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-(--search-field-hover) hover:text-ink"
@@ -610,28 +621,24 @@ function IntentSummary({ state, onApply, phone = false }: { state: SearchState; 
 }
 
 /** ⚙'s panel under the capsule: the view's filters, a draft until "Show n". */
-function DetailPanel({ state, onApply, count, onClose, anchor, closeRef }: Omit<ToolsProps, "view"> & { onClose: () => void; anchor: React.RefObject<HTMLDivElement | null>; closeRef?: React.RefObject<(() => void) | null> }) {
+function DetailPanel({ state, onApply, count, onClose, anchor, closeRef, mode = "search" }: Omit<ToolsProps, "view"> & { onClose: () => void; anchor: React.RefObject<HTMLDivElement | null>; closeRef?: React.RefObject<(() => void) | null>; mode?: PanelMode }) {
   // ONE search everywhere (CLAUDE.md "Obere Leiste final"): the same panel with the same content on every page with the top bar.
   const [draft, setDraft] = useState(state);
   const sections = useDetailSections("houses", draft);
   const mounted = useHydrated();
   const n = count(draft);
   if (!mounted) return null;
-  return <HousesPanel draft={draft} setDraft={setDraft} sections={sections} n={n} onApply={() => onApply(draft)} onClose={onClose} anchor={anchor} closeRef={closeRef} />;
+  return <HousesPanel mode={mode} draft={draft} setDraft={setDraft} sections={sections} n={n} onApply={() => onApply(draft)} onClose={onClose} anchor={anchor} closeRef={closeRef} />;
 }
 
-/** The Houses' panel (CLAUDE.md "Such- und Filter-Panel"): two columns – WHERE over WHEN, WHO over WHAT; each a small caps title, its groups
- *  under it with small grey headings, apart only by space. */
-const HOUSE_COLUMNS: readonly (readonly { title: string; groups: readonly (string | readonly string[])[] }[])[] = [
-  [
-    { title: "where", groups: ["where"] },
-    { title: "when", groups: ["when", "stay", "price"] },
-  ],
-  [
-    { title: "who", groups: ["crew", ["people", "language"]] },
-    { title: "what", groups: ["theme", ["work", "type"]] },
-  ],
-];
+/** What the panel shows (CLAUDE.md "Search-Panel und Filter-Pop-up"): "search" – search → the quick choices (Where · When · How long · Who), from
+ *  simpulo search; "filters" – the detail filters, from Explore's "Filters". */
+export type PanelMode = "search" | "filters";
+/** The panel's sections, one under the other, apart only by space; a list of keys is ONE section (Crew: the free spots and the people). */
+const PANEL_GROUPS: Readonly<Record<PanelMode, readonly (string | readonly string[])[]>> = {
+  search: ["where", "when", "stay", "goWho"],
+  filters: ["work", ["crew", "people"], "theme", "language", "price", "type"],
+};
 const MORPH_MS = 320;
 const CONTENT_DELAY_MS = 80;
 /** The budget's steps: €100 a bar from €300, the last "€1,500+". */
@@ -645,7 +652,7 @@ const BUDGET = { min: 300, max: 1500, step: 50, bucket: 100 } as const;
  * (cities, themes, hosts – a pick sets the filter); below WHERE · WHEN | WHO · WHAT without scrolling at 1469 × 776. A draft until
  * "Show n houses" (the live count).
  */
-function HousesPanel({ draft, setDraft, sections, n, onApply, onClose, anchor, closeRef }: { draft: SearchState; setDraft: (s: SearchState) => void; sections: Section[]; n: number; onApply: () => void; onClose: () => void; anchor: React.RefObject<HTMLDivElement | null>; closeRef?: React.RefObject<(() => void) | null> }) {
+function HousesPanel({ mode, draft, setDraft, sections, n, onApply, onClose, anchor, closeRef }: { mode: PanelMode; draft: SearchState; setDraft: (s: SearchState) => void; sections: Section[]; n: number; onApply: () => void; onClose: () => void; anchor: React.RefObject<HTMLDivElement | null>; closeRef?: React.RefObject<(() => void) | null> }) {
   const t = useTranslations("explore.searchBar");
   const td = useTranslations("explore.searchBar.detail");
   const panelRef = useRef<HTMLDivElement>(null);
@@ -703,9 +710,13 @@ function HousesPanel({ draft, setDraft, sections, n, onApply, onClose, anchor, c
   const searchLabel = useSearchLabel();
 
   const section = (key: string) => sections.find((x) => x.key === key);
-  const group = (key: string): ReactNode => {
-    const sec = section(key);
-    if (!sec) return null;
+  const group = (spec: string | readonly string[]): ReactNode => {
+    const keys = typeof spec === "string" ? [spec] : spec;
+    const parts = keys.map(section).filter((x): x is Section => Boolean(x));
+    if (parts.length === 0) return null;
+    const key = keys[0];
+    // Crew in the filters: the free spots and the people's two (verified host, friends inside) as one row of capsules.
+    const sec: Section = { ...parts[0], title: key === "stay" ? td("howLong") : parts[0].title, items: parts.flatMap((p) => p.items) };
     let body: ReactNode;
     if (key === "when") body = <MonthRange months={months} value={e.when} onChange={(when) => setDraft(ex({ when })(draft))} />;
     else if (key === "stay")
@@ -721,10 +732,10 @@ function HousesPanel({ draft, setDraft, sections, n, onApply, onClose, anchor, c
     else if (key === "price") body = <BudgetRange value={e.budget} onChange={(budget) => setDraft(ex({ budget })(draft))} label={sec.title} />;
     else body = <Capsules items={sec.items} onPick={(it) => setDraft(it.patch(draft))} />;
     return (
-      <div key={key} className="flex min-w-0 flex-col gap-1.5">
-        <h4 className="text-small font-semibold text-muted">{sec.title}</h4>
+      <section key={key} className="flex min-w-0 flex-col gap-2">
+        <h3 className="text-small font-semibold text-muted">{sec.title}</h3>
         {body}
-      </div>
+      </section>
     );
   };
 
@@ -737,38 +748,29 @@ function HousesPanel({ draft, setDraft, sections, n, onApply, onClose, anchor, c
         aria-modal="true"
         aria-label={t("filterHouses")}
         data-houses-filter
-        className="fixed bottom-(--tabbar-safe) left-1/2 top-[calc(var(--band-h)+12px+var(--float-top-h,var(--float-height))+12px)] z-[39] flex w-[min(1600px,calc(100vw-2*var(--page-gutter)))] -translate-x-1/2 flex-col overflow-hidden rounded-(--card-radius) bg-(--surface) text-left shadow-(--shadow-float)"
+        className="fixed left-1/2 top-[calc(var(--band-h)+12px+var(--float-top-h,var(--float-height))+12px)] z-[39] flex max-h-[calc(100dvh-var(--band-h)-24px-var(--float-top-h,var(--float-height))-var(--tabbar-safe)-12px)] w-[min(760px,calc(100vw-2*var(--page-gutter)))] -translate-x-1/2 flex-col overflow-hidden rounded-(--card-radius) bg-(--surface) text-left shadow-(--shadow-float)"
       >
         <div ref={contentRef} className="flex min-h-0 flex-1 flex-col">
-          <div className="shrink-0 px-8 pt-5">
-            <PanelSearch draft={draft} setDraft={setDraft} />
-          </div>
-          <div className="grid min-h-0 flex-1 grid-cols-2 gap-x-14 overflow-y-auto overscroll-contain px-8 pt-4">
-            {HOUSE_COLUMNS.map((col, i) => (
-              <div key={i} className="flex min-w-0 flex-col gap-5">
-                {col.map((part) => (
-                  <section key={part.title} className="flex flex-col gap-2">
-                    <h3 className="text-eyebrow uppercase text-ink">{td(`part.${part.title}` as "part.where")}</h3>
-                    {part.groups.map((g) =>
-                      typeof g === "string" ? (
-                        group(g)
-                      ) : (
-                        <div key={g.join("-")} className="grid grid-cols-2 gap-x-6">
-                          {g.map(group)}
-                        </div>
-                      ),
-                    )}
-                  </section>
-                ))}
-              </div>
-            ))}
+          {/* One column that scrolls inside the panel when it must – nothing under anything, nothing cut off. */}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-8 pb-2 pt-5">
+            {mode === "search" ? (
+              <PanelSearch draft={draft} setDraft={setDraft} popular={false}>
+                <div className="flex flex-col gap-6 pt-2">{PANEL_GROUPS.search.map(group)}</div>
+              </PanelSearch>
+            ) : (
+              <div className="flex flex-col gap-6">{PANEL_GROUPS.filters.map(group)}</div>
+            )}
           </div>
           <div className="flex shrink-0 items-center justify-between gap-4 px-8 pb-4 pt-3">
-            <button type="button" onClick={() => setDraft(clearDetail("houses", draft))} className="text-body text-muted underline-offset-4 hover:text-ink hover:underline">
-              {t("clear")}
-            </button>
+            {mode === "filters" ? (
+              <button type="button" onClick={() => setDraft(clearDetail("houses", draft))} className="text-body text-muted underline-offset-4 hover:text-ink hover:underline">
+                {t("clear")}
+              </button>
+            ) : (
+              <span />
+            )}
             <Button disabled={n === 0} onClick={() => (rememberSearch({ label: searchLabel(draft.ex), ex: draft.ex }), close(() => (onApply(), onClose())))}>
-              {t("showHouses", { count: n })}
+              {mode === "search" ? td("searchButton") : t("showHouses", { count: n })}
             </Button>
           </div>
         </div>
@@ -1022,9 +1024,11 @@ function FullScreen({ view, state, onApply, count, onClose }: ToolsProps & { onC
 export function ExploreTools(props: ToolsProps) {
   const headerSlot = useHeaderSlot();
   const [detailOpen, setDetailOpen] = useState(false);
+  const [detailMode, setDetailMode] = useState<PanelMode>("search");
   const [mobileOpen, setMobileOpen] = useState(false);
   useEffect(() => {
-    const openFilters = () => (window.matchMedia("(min-width: 46.5rem)").matches ? setDetailOpen(true) : setMobileOpen(true));
+    // Explore's "Filters" (and ?open=filters): the panel with the detail filters (CLAUDE.md "Search-Panel und Filter-Pop-up").
+    const openFilters = () => (window.matchMedia("(min-width: 46.5rem)").matches ? (setDetailMode("filters"), setDetailOpen(true)) : setMobileOpen(true));
     const url = new URL(window.location.href);
     if (url.searchParams.get("open") === "filters") {
       url.searchParams.delete("open");
@@ -1035,7 +1039,7 @@ export function ExploreTools(props: ToolsProps) {
   }, []);
   return (
     <>
-      {headerSlot && createPortal(<ExploreBar {...props} detailOpen={detailOpen} setDetailOpen={setDetailOpen} />, headerSlot)}
+      {headerSlot && createPortal(<ExploreBar {...props} detailOpen={detailOpen} setDetailOpen={setDetailOpen} detailMode={detailMode} setDetailMode={setDetailMode} />, headerSlot)}
       <MobileSearch {...props} open={mobileOpen} setOpen={setMobileOpen} />
     </>
   );

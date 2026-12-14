@@ -1,5 +1,6 @@
 "use client";
 
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { ROOM_TIERS } from "@/config/houses";
 import { CHECKOUT_POLICY } from "@/config/checkout";
 import { useRoomFactors } from "@/lib/houses/useRoomFactors";
@@ -27,7 +28,6 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { InfoTip } from "./AdminNumbers";
 import { TileValue } from "./AdminTiles";
-import { profileHref } from "@/lib/privacy";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { CapsuleGroup } from "@/components/ui/CapsuleGroup";
@@ -446,9 +446,9 @@ function HostDetail({ row, onBack }: { row: HostOverview; onBack: () => void }) 
       <div className="flex items-center gap-4">
         <Avatar user={user} size="md" />
         <div className="min-w-0">
-          <Link href={profileHref(user.id)} className="block text-h3 text-ink hover:underline">
+          <ProfileTrigger userId={user.id} className="block text-h3 text-ink hover:underline">
             {user.name}
-          </Link>
+          </ProfileTrigger>
           <p className="text-small text-muted">{row.hubs.join(", ")}</p>
         </div>
       </div>
@@ -511,9 +511,9 @@ function HostDetail({ row, onBack }: { row: HostOverview; onBack: () => void }) 
 
       <div className="mt-(--adm-inner) flex flex-wrap gap-2">
         <AdminButton onClick={() => (setMessage(`Hi ${first}, `), setWriting(true))}>{t("message")}</AdminButton>
-        <a href={profileHref(user.id)} target="_blank" rel="noreferrer noopener" className={adminButtonStyles("secondary")}>
+        <ProfileTrigger userId={user.id} className={adminButtonStyles("secondary")}>
           {t("openProfile")}
-        </a>
+        </ProfileTrigger>
         {row.warnings.length > 0 && (
           <AdminButton variant="secondary" onClick={() => (actions.remindHost({ title: row.houses[0]?.title ?? "" }, user.name), showToast(tToday("toast.remindHost", { name: user.name })))}>
             {tToday("action.remind")}

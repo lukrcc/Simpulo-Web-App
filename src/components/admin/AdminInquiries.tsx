@@ -18,7 +18,7 @@ import { INQUIRY_LATE_HOURS, inquiriesOf, isOpen, isUnread, waitedHours, type In
 import { useAdminData } from "@/lib/admin/store";
 import { tEn } from "@/lib/i18n/translate";
 import { ownerPartsAny } from "@/lib/ownerParts";
-import { profileHref } from "@/lib/privacy";
+import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { findUser, useStore } from "@/lib/store";
 import type { InquiryRole } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
@@ -168,10 +168,9 @@ function InquiryDetail({ item, refName }: { item: Inquiry; refName: string }) {
       <aside className="flex min-w-0 flex-col gap-5">
         <Fact label={t("ctx.profile")}>
           {person ? (
-            <a href={profileHref(person.id)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline">
+            <ProfileTrigger userId={person.id} className="inline-flex items-center gap-1 text-left hover:underline">
               {person.name} · {person.country}
-              <ExternalLink aria-hidden className="size-3.5" />
-            </a>
+            </ProfileTrigger>
           ) : (
             item.email
           )}

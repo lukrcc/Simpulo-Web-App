@@ -188,13 +188,18 @@ export function Tooltip() {
     };
   }, []);
 
-  // Under the element, 8px away; above it where the window ends; never past the side edges.
+  // Under the element, 8px away; above it where the window ends; never past the side edges (or to its right, data-tooltip-side="right").
   useLayoutEffect(() => {
     const box = boxRef.current;
     if (!tip || !box) return setPlace(null);
     const a = tip.anchor.getBoundingClientRect();
     const w = box.offsetWidth;
     const h = box.offsetHeight;
+    // data-tooltip-side="right": beside the element, vertically centred (the Messages rail) – where it fits.
+    if (tip.anchor.dataset.tooltipSide === "right" && a.right + GAP + w <= document.documentElement.clientWidth - EDGE) {
+      const top = Math.min(Math.max(EDGE, a.top + a.height / 2 - h / 2), window.innerHeight - EDGE - h);
+      return setPlace({ left: a.right + GAP, top, below: true });
+    }
     const below = a.bottom + GAP + h <= window.innerHeight - EDGE;
     const left = Math.min(Math.max(EDGE, a.left + a.width / 2 - w / 2), document.documentElement.clientWidth - EDGE - w);
     setPlace({ left, top: below ? a.bottom + GAP : a.top - GAP - h, below });
