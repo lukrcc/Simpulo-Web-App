@@ -8402,6 +8402,59 @@ const en = {
     "remindedAll": "{count, plural, one {Reminder sent to # person} other {Reminder sent to # people}}",
     "remindAllUsed": "Everyone open was reminded once. Simpulo reminds them again before the time runs out."
   },
+  "startHouse": {
+    "title": "Start “{title}”",
+    "open": "Start this House",
+    "takenTitle": "From the suggestion",
+    "taken": {
+      "title": "Title",
+      "photo": "Photo",
+      "photoValue": "{count, plural, one {# photo} other {# photos}}",
+      "description": "Description",
+      "tags": "Tags",
+      "vibe": "Vibe",
+      "city": "City"
+    },
+    "yoursTitle": "Yours to set",
+    "dates": "Dates",
+    "from": "From",
+    "to": "To",
+    "spots": "Spots",
+    "budget": "Budget per person ({currency})",
+    "budgetMin": "From",
+    "budgetMax": "To",
+    "join": "How people join",
+    "joinModes": { "request": "Request", "instant": "Instant" },
+    "profile": {
+      "title": "Complete your profile to host",
+      "text": "Guests see this before they ask to join.",
+      "photo": "Your photo",
+      "pickPhoto": "Choose a photo",
+      "name": "First name",
+      "languages": "Languages you speak",
+      "bio": "One line about you"
+    },
+    "terms": "I agree to the <link>Host terms</link>",
+    "edit": "Edit details",
+    "publish": "Publish House →",
+    "errors": {
+      "dates": "Pick dates from today on, at least one night.",
+      "budget": "Add a budget from – to.",
+      "required": "Needed to host.",
+      "terms": "Please agree to the Host terms.",
+      "summary": "A few things are still missing – they're marked above."
+    },
+    "done": {
+      "title": "Your House is live 🎉",
+      "text": "Share it and fill your spots.",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "invite": "Invite people",
+      "view": "View House"
+    },
+    "started": "{name} started this for {dates}.",
+    "joinInstead": "Join instead?"
+  },
   "suggested": {
     "label": "Suggested",
     "nobody": "Nobody has started this House yet.",

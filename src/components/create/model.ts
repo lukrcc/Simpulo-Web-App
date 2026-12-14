@@ -1,3 +1,4 @@
+import { SUGGESTED_HOUSES } from "@/lib/data/suggestedHouses";
 import { suggestedDepth, type Depth } from "@/config/depth";
 import { LIFESTYLES, MAX_EXTRAS, type HouseType, type Lifestyle } from "@/config/house-model";
 import { houseTypeOf, lifestyleOf, tagsOf } from "@/lib/houseModel";
@@ -1186,8 +1187,21 @@ export function prefillOf(search: string, today: string, places: readonly Place[
   // "Add a place" (Your houses › Your places, CLAUDE.md "Your houses – Nächster Schritt"): Open a House with "I have a place" and "I live
   // here – save it to Your places" ticked.
   const own = params.get("own") === "1";
-  if (!region && !city && !month && !vibe && !lifestyle && !budget && !own) return null;
+  // "Edit details" from a Suggested House (CLAUDE.md "Suggested → Start this House"): its title, photos, text and crew size come along
+  // (the proposals are a static file – lib/data/suggestedHouses.ts); the place, dates, vibe and budget come as their own parameters.
+  const template = SUGGESTED_HOUSES.find((t) => t.id === params.get("template"));
+  const spotsParam = Math.round(Number(params.get("spots")));
+  const fromTemplate: Partial<FormState> = template
+    ? {
+        title: template.title,
+        ...(template.photos?.length && { photos: template.photos.slice(0, 8) }),
+        ...(template.whyText && { whyText: template.whyText }),
+        spotsTotal: spotsParam >= 2 && spotsParam <= 30 ? spotsParam : template.spotsTotal,
+      }
+    : {};
+  if (!region && !city && !month && !vibe && !lifestyle && !budget && !own && !template) return null;
   return {
+    ...fromTemplate,
     ...(region && { region }),
     ...(city && { city }),
     ...(month && { month }),

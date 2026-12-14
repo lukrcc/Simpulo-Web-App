@@ -1,5 +1,6 @@
 "use client";
 
+import { StartHouseHover } from "@/components/stay/StartHouseSheet";
 import { SuggestedTabContent } from "@/components/ui/SuggestedTab";
 import { useRoomHint } from "@/lib/houses/useRooms";
 import { hostLivesHere } from "@/lib/ownPlaces";
@@ -414,6 +415,8 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
       ) : (
         tabPerson && <CardTab host={tabPerson} label={notch === "you" ? tHome("you") : undefined} linked={tabLinked} className="max-w-[calc(100%-64px)]" />
       )}
+      {/* A Suggested House (CLAUDE.md "Suggested → Start this House"): "Start this House" on hover – the sheet, not the card's page. */}
+      {stay.kind === "suggested" && !gallery && !preview && <StartHouseHover stayId={stay.id} />}
       {/* The light on the ground under the card, on hover (behind the card, 8px under its edge). */}
     </article>
   );

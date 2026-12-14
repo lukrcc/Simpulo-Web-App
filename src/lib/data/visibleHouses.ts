@@ -12,8 +12,9 @@ const isDatasetSuggestion = (s: Pick<Stay, "id">) => s.id.startsWith("sg-");
  * `examples.removeAllAtRealCount` real Houses in all (config/platform.ts). The Suggested Houses (CLAUDE.md "Suggested Houses") always
  * show, after all the others, in every phase. The callers apply listing, head start and blocking on top.
  */
-export function getVisibleHouses<T extends Pick<Stay, "id" | "isExample" | "vibe" | "status">>(stays: readonly T[], phase: PlatformPhase): T[] {
-  const suggested = stays.filter(isDatasetSuggestion);
+export function getVisibleHouses<T extends Pick<Stay, "id" | "isExample" | "vibe" | "status" | "startDate" | "endDate" | "templateId">>(stays: readonly T[], phase: PlatformPhase): T[] {
+  // A proposal someone started for an overlapping time (CLAUDE.md "Suggested → Start this House"): the real House shows instead.
+  const suggested = stays.filter((s) => isDatasetSuggestion(s) && !startedFor(stays, s));
   const rest = stays.filter((s) => !isDatasetSuggestion(s));
   const real = rest.filter((s) => !s.isExample);
   if (!showsExamples(phase)) return [...real, ...suggested];
@@ -22,4 +23,11 @@ export function getVisibleHouses<T extends Pick<Stay, "id" | "isExample" | "vibe
   const perVibe = new Map<string, number>();
   for (const s of live) perVibe.set(s.vibe, (perVibe.get(s.vibe) ?? 0) + 1);
   return [...rest.filter((s) => !s.isExample || (perVibe.get(s.vibe) ?? 0) < examples.hideCategoryAtRealCount), ...suggested];
+}
+
+/** The real Houses started from this proposal (`templateId`) whose time overlaps the proposal's – open or booked, never cancelled. */
+export function startedFor<T extends Pick<Stay, "id" | "isExample" | "status" | "startDate" | "endDate" | "templateId">>(stays: readonly T[], template: Pick<Stay, "id" | "startDate" | "endDate">): T | undefined {
+  return stays.find(
+    (s) => s.templateId === template.id && !s.isExample && (s.status === "published" || s.status === "booked") && s.startDate <= template.endDate && s.endDate >= template.startDate,
+  );
 }

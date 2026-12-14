@@ -10,7 +10,7 @@
 //
 // The pieces that depend on the page come in through slots: a page's bar (its search capsule and panels, ExploreBar) into the search slot,
 // its two actions into the action slot inside the capsule (lib/headerSlot.ts). Pages without a bar of their own get GlobalBar's.
-import { Suspense, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, type ReactNode } from "react";
 import { DesktopAccount, DesktopNav, DesktopRound } from "./DesktopNav";
 import { SavedToggle } from "./SavedToggle";
 import { GlobalBar } from "@/components/explore/ExploreSearch";
@@ -18,9 +18,36 @@ import { HeaderBack } from "@/components/layout/HeaderBack";
 import { setActionZoneSlot, setHeaderSlot } from "@/lib/headerSlot";
 import { cn } from "@/lib/utils";
 
+/** From this scroll (px) on the pills are fully dark (light mode; CLAUDE.md "Top-Bar: Überblendung beim Scrollen"). */
+const SCROLL_FULL_PX = 60;
+
 export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: ReactNode }) {
+  // --scroll-p (0 → 1 over the first 60px) straight on the bar's element: a passive scroll listener, one write per frame, no React state –
+  // no render per scroll event. Set once right after the mount (a reload half-way down the page starts in the right state); the server's
+  // and the first frame's value is 0 (the CSS default).
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    let frame = 0;
+    const apply = () => {
+      frame = 0;
+      const p = Math.min(1, Math.max(0, window.scrollY / SCROLL_FULL_PX));
+      el.style.setProperty("--scroll-p", p.toFixed(3));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    apply();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
   return (
     <div
+      ref={bar}
       data-top-bar
       // From 1024px the page content's own container (.page-container: min(100% − 2 × --page-margin, 1680px), centred – the search pill's
       // left edge on "Where to next"'s and the "All" chip's, the avatar's right edge on the Filters button's; CLAUDE.md "Top-Bar nutzt denselben

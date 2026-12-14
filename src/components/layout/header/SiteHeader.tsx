@@ -95,17 +95,13 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
   useEffect(() => {
     const mark = document.querySelector("[data-top-mark]");
     if (!mark) return;
-    // data-bar-scrolled (CLAUDE.md "Top-Bar: dunkle Pills beim Scrollen"): set only once the page is scrolled past 8px – never in the first
-    // render (the server's and the browser's first frame stay light); read by CSS alone.
     const observer = new IntersectionObserver(([entry]) => {
       document.documentElement.toggleAttribute("data-at-top", entry.isIntersecting);
-      document.documentElement.toggleAttribute("data-bar-scrolled", !entry.isIntersecting);
     });
     observer.observe(mark);
     return () => {
       observer.disconnect();
       document.documentElement.removeAttribute("data-at-top");
-      document.documentElement.removeAttribute("data-bar-scrolled");
     };
   }, []);
 

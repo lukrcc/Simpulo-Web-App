@@ -551,6 +551,9 @@ export interface Stay {
   isExample?: boolean;
   /** CLAUDE.md "Suggested Houses": a proposal without people ("suggested", lib/data/suggestedHouses.ts) or a real House (unset = real) */
   kind?: 'real' | 'suggested';
+  /** A real House started from a Suggested House ("Start this House"): the proposal's id. While their dates overlap, Explore shows this House
+   *  instead of the proposal (lib/data/visibleHouses.ts), and the proposal's page points here. */
+  templateId?: string;
   /** A Suggested House: how many said "Find my people for this" (mock state; starts at 0) */
   interested?: number;
   /** The cover photo's colour (hex) – the stage takes a breath of it (lib/stageTint.ts). Computed on upload (TODO backend); the mock reads it

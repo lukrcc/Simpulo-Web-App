@@ -2,7 +2,7 @@
 
 // A Suggested House's page (CLAUDE.md "Suggested Houses"): no host, no crew, no chat, plan or payment, no join. Where a host would be: the
 // orange "o" + "Suggested" and "Nobody has started this House yet." Then city, month, how long, vibe, crew size, the budget per person, the
-// line and the photo – and two equal actions: "Start this House" (Open a House, ?template=) and "Find my people for this" (/go, ?template=;
+// line and the photo – and two equal actions: "Start this House" (the sheet, components/stay/StartHouseSheet.tsx) and "Find my people for this" (/go, ?template=;
 // the interested counter +1 in the mock). Guests are asked to join only when they tap one.
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -14,7 +14,10 @@ import { useFormat } from "@/i18n/format";
 import { useFormatLocale } from "@/i18n/formatLocale";
 import { placeByName } from "@/lib/data/places";
 import type { Stay } from "@/lib/types";
-import { useStore } from "@/lib/store";
+import { findUser, useStore } from "@/lib/store";
+import { startedFor } from "@/lib/data/visibleHouses";
+import { useStartHouse } from "@/components/stay/StartHouseSheet";
+import Link from "next/link";
 import { planSaved } from "@/lib/exploreEvents";
 
 const monthsOf = (stay: Stay) => Math.max(1, Math.round((Date.parse(`${stay.endDate}T00:00:00Z`) - Date.parse(`${stay.startDate}T00:00:00Z`)) / (30 * 86_400_000)));
@@ -31,6 +34,7 @@ function templateParams(stay: Stay) {
 
 export function SuggestedHouse({ stay }: { stay: Stay }) {
   const t = useTranslations("suggested");
+  const tStart = useTranslations("startHouse");
   const tModel = useTranslations("house.model");
   const format = useFormat();
   const locale = useFormatLocale();
@@ -43,17 +47,12 @@ export function SuggestedHouse({ stay }: { stay: Stay }) {
   const place = [stay.location?.city ?? stay.city, stay.location?.country].filter(Boolean).join(", ");
   const lifestyle = stay.lifestyle ? tModel(`lifestyles.${stay.lifestyle}.name` as "lifestyles.calm.name") : null;
 
-  const start = () => {
-    const q = templateParams(stay);
-    const life = stay.lifestyle;
-    if (life) q.set("life", life);
-    if (stay.budgetPerPerson) {
-      q.set("min", String(stay.budgetPerPerson.min));
-      q.set("max", String(stay.budgetPerPerson.max));
-      q.set("cur", stay.currency ?? "EUR");
-    }
-    requireAuth(() => router.push(`/create?${q}`), { reason: "open" });
-  };
+  // "Start this House" (CLAUDE.md "Suggested → Start this House"): the sheet over this page – no page change.
+  const startHouse = useStartHouse();
+  const start = () => startHouse(stay.id);
+  // Someone started it for an overlapping time: "Lukas started this for Mar 1–31 → Join instead?"
+  const started = startedFor(store.stays, stay);
+  const starter = started ? findUser(store, started.hostId) : undefined;
   const findPeople = () =>
     requireAuth(
       () => {
@@ -101,6 +100,14 @@ export function SuggestedHouse({ stay }: { stay: Stay }) {
               </div>
             ))}
           </dl>
+          {started && starter && (
+            <p data-started-instead className="rounded-2xl bg-(--fill) px-4 py-3 text-body text-ink">
+              {tStart("started", { name: starter.name.split(" ")[0], dates: format.stayDates(started) })}{" "}
+              <Link href={`/house/${started.slug}`} className="font-semibold underline underline-offset-4">
+                {tStart("joinInstead")} →
+              </Link>
+            </p>
+          )}
           <p className="text-small text-muted">{stay.interested ? t("interested", { count: stay.interested }) : t("beFirst")}</p>
           <div className="grid gap-3 sm:grid-cols-2 sm:max-w-[560px]">
             <button type="button" onClick={start} className="flex h-12 items-center justify-center rounded-full bg-ink px-5 text-body font-semibold text-(--text-inverse) transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-(--focus-ring)">

@@ -3843,83 +3843,146 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   }
 }
 
-/* Top bar – dark pills while scrolling (CLAUDE.md "Top-Bar: dunkle Pills beim Scrollen"), light mode only, from 744px: once the page is
-   scrolled past 8px (html[data-bar-scrolled], SiteHeader – an IntersectionObserver, set after mount, never in the first frame) the search pill,
-   the capsule and every round button turn dark glass: the darkest neutral at 72 % + blur 16px. Inside them the colour tokens flip – the text
-   and icons white, the secondary white 65 % (inactive places), the active place white and semibold; the two actions' icons and the logo's
-   "o" keep the accent; the badges' ring takes the pill's colour; the avatar a fine white ring. 200ms for background, colour and border. */
-@media (min-width: 46.5rem) {
-  :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] {
-    --pill-dark: color-mix(in srgb, var(--text) 85%, transparent);
-  }
-  :root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-avatar-button]) {
-    transition: background-color 200ms ease-out, color 200ms ease-out, border-color 200ms ease-out, box-shadow 200ms ease-out, scale 100ms ease-out;
-  }
-  :root:not([data-theme="dark"])[data-bar-scrolled] [data-floating-header] [data-top-bar] {
-    --badge-ring-color: var(--pill-dark);
-  }
-  :root:not([data-theme="dark"])[data-bar-scrolled] [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-avatar-button]) {
-    background-color: var(--pill-dark) !important;
-    -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
-    backdrop-filter: blur(20px) saturate(140%) !important;
-    --text: var(--on-dark);
-    --text-muted: color-mix(in srgb, var(--on-dark) 65%, transparent);
-    --text-inverse: var(--on-dark);
-    --fill: color-mix(in srgb, var(--on-dark) 14%, transparent);
-    color: var(--on-dark);
-  }
-  :root:not([data-theme="dark"])[data-bar-scrolled] [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-avatar-button]):hover {
-    background-color: color-mix(in srgb, var(--pill-dark) 88%, var(--on-dark)) !important;
-  }
-  /* Messages / Manage on their own page: a touch lighter than the others. */
-  :root:not([data-theme="dark"])[data-bar-scrolled] [data-floating-header] [data-top-bar] [data-round-on] {
-    background-color: color-mix(in srgb, var(--pill-dark) 82%, var(--on-dark)) !important;
-  }
-  /* The capsule's places: inactive white 65 %, hover a little brighter, active white. */
-  :root:not([data-theme="dark"])[data-bar-scrolled] [data-floating-header] [data-nav-capsule] [data-nav-item]:hover:not([data-on]) {
-    color: color-mix(in srgb, var(--on-dark) 85%, transparent);
-  }
-}
-
-
 /* The avatar menu (CLAUDE.md "Avatar-Menü schlank, Appearance in Settings"): a solid surface, never glass – light white, dark the raised
    surface, both at 98 %, so it stays readable over anything (also the bar's dark scroll state). */
 :root {
   --avatar-menu-bg: color-mix(in srgb, var(--surface) 98%, transparent);
 }
 
-/* Top bar – one fine inner edge (CLAUDE.md "Top-Bar: feiner Innenrand"): the search pill, the nav capsule, every round button (Messages,
-   Manage, Saved, Theme) and the avatar carry the same 1px edge, drawn INSIDE (inset box-shadow) – the size never changes. Its colour is the
-   opposite of the surface: black 14 % on the light pills, white 22 % on the dark ones (scrolled in light mode, and dark mode). One token,
-   --topbar-ring; it changes with the rest of the colours (200ms). The avatar's photo would cover an inset shadow – there it's an ::after
-   over the photo (no outer ring any more), so the avatar is exactly as big as the other circles. */
+/* Top bar – light → dark while scrolling, as ONE smooth cross-fade (CLAUDE.md "Top-Bar: Überblendung beim Scrollen"), light mode only, from
+   744px. Every element (the search pill, the nav capsule, the round buttons) paints no surface of its own: two layers behind its content do –
+   ::before light (the floating surface, a 1px inner edge black 20 %) and ::after dark (the darkest neutral at 94 %, no blur – a blur made scrolling
+   stutter; a 1px inner edge white 22 %), ::before white 100 %. --scroll-p (0 at scrollY 0, 1 from 60px, linear; set on [data-top-bar] by TopBar –
+   a passive scroll listener + requestAnimationFrame, no React state) drives only the two layers' opacity, and mixes the text tokens from dark to
+   white. No transitions on background, box-shadow, backdrop-filter or border any more – all movement comes from --scroll-p. The avatar: its
+   ring as the same two layers over the photo. Open search capsule / active ♡ (aria-expanded / aria-pressed) keep their own dark surface.
+   Dark mode unchanged (as if --scroll-p were 1): the dark surface, the white 22 % inner edge. */
 @media (min-width: 46.5rem) {
   :root {
-    --topbar-ring: rgb(0 0 0 / 0.14);
+    --topbar-ring: rgb(0 0 0 / 0.2);
   }
-  :root[data-theme="dark"],
-  :root[data-bar-scrolled] {
+  :root[data-theme="dark"] {
     --topbar-ring: rgb(255 255 255 / 0.22);
   }
-  /* The ring and the shadow in ONE declaration (a second box-shadow rule would replace the first, never add to it); --float-ring is set to
-     the same edge too, so the base rule of the floating elements ([data-floating-header] .material) draws it as well. */
-  :root [data-floating-header] [data-top-bar] {
-    --float-ring: inset 0 0 0 1px var(--topbar-ring);
-  }
-  :root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule]) {
-    box-shadow: inset 0 0 0 1px var(--topbar-ring), var(--float-shadow) !important;
-  }
+  /* Both modes: the avatar's ring sits over the photo, its shadow stays outside. */
   :root [data-floating-header] [data-top-bar] [data-avatar-button] {
     position: relative;
     box-shadow: var(--float-shadow) !important;
   }
-  :root [data-floating-header] [data-top-bar] [data-avatar-button]::after {
+
+  /* ── Dark mode: as it was ── */
+  :root[data-theme="dark"] [data-floating-header] [data-top-bar] {
+    --float-ring: inset 0 0 0 1px var(--topbar-ring);
+  }
+  :root[data-theme="dark"] [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule]):not([data-avatar-button]) {
+    box-shadow: inset 0 0 0 1px var(--topbar-ring), var(--float-shadow) !important;
+  }
+  :root[data-theme="dark"] [data-floating-header] [data-top-bar] [data-avatar-button]::after {
     content: "";
     position: absolute;
     inset: 0;
     border-radius: 50%;
     box-shadow: inset 0 0 0 1px var(--topbar-ring);
     pointer-events: none;
-    transition: box-shadow 200ms ease-out;
+  }
+
+  /* ── Light mode: the cross-fade ── */
+  :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] {
+    --scroll-q: calc(1 - var(--scroll-p, 0));
+    --pill-dark: color-mix(in srgb, var(--text-primary) 94%, transparent);
+  }
+  :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule]):not([data-avatar-button], [aria-expanded="true"], [aria-pressed="true"]) {
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: var(--float-shadow) !important;
+    isolation: isolate;
+    transition: scale 100ms ease-out !important;
+    --text: color-mix(in srgb, var(--text-primary) calc(var(--scroll-q) * 100%), var(--on-dark));
+    --text-muted: color-mix(in srgb, var(--text-secondary) calc(var(--scroll-q) * 100%), color-mix(in srgb, var(--on-dark) 65%, transparent));
+    --fill: color-mix(in srgb, var(--surface-2) calc(var(--scroll-q) * 100%), color-mix(in srgb, var(--on-dark) 14%, transparent));
+    color: var(--text);
+  }
+  /* Positioned for its layers – an element that's already absolute keeps its own position. */
+  :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule]):not([data-avatar-button], [aria-expanded="true"], [aria-pressed="true"], .absolute) {
+    position: relative;
+  }
+  :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule]):not([data-avatar-button], [aria-expanded="true"], [aria-pressed="true"])::before,
+  :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule]):not([data-avatar-button], [aria-expanded="true"], [aria-pressed="true"])::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    will-change: opacity;
+  }
+  :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule]):not([data-avatar-button], [aria-expanded="true"], [aria-pressed="true"])::before {
+    background-color: var(--plate);
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2);
+    opacity: var(--scroll-q);
+  }
+  :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule]):not([data-avatar-button], [aria-expanded="true"], [aria-pressed="true"])::after {
+    background-color: var(--pill-dark);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+    opacity: var(--scroll-p, 0);
+  }
+  /* Hover: the layers' own tint (the element has no surface of its own). */
+  :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] .float-press:not([data-avatar-button], [aria-expanded="true"], [aria-pressed="true"]):hover::before {
+    background-image: linear-gradient(var(--float-hover), var(--float-hover));
+  }
+  :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] .float-press:not([data-avatar-button], [aria-expanded="true"], [aria-pressed="true"]):hover::after {
+    background-color: color-mix(in srgb, var(--pill-dark) 88%, var(--on-dark));
+  }
+  /* Messages / Manage on their own page: a touch darker (light) / lighter (dark) than the others. */
+  :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] [data-round-on]::before {
+    background-color: color-mix(in srgb, var(--plate) 88%, var(--text-primary));
+  }
+  :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] [data-round-on]::after {
+    background-color: color-mix(in srgb, var(--pill-dark) 82%, var(--on-dark));
+  }
+  /* The avatar: its ring as the same two layers over the photo; without a photo its circle's fill mixes too. */
+  :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] [data-avatar-button] {
+    --fill: color-mix(in srgb, var(--surface-2) calc(var(--scroll-q) * 100%), color-mix(in srgb, var(--on-dark) 14%, transparent));
+    --text-muted: color-mix(in srgb, var(--text-secondary) calc(var(--scroll-q) * 100%), color-mix(in srgb, var(--on-dark) 65%, transparent));
+    transition: scale 100ms ease-out !important;
+  }
+  :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] [data-avatar-button]::before,
+  :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] [data-avatar-button]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    pointer-events: none;
+    will-change: opacity;
+  }
+  :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] [data-avatar-button]::before {
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2);
+    opacity: var(--scroll-q);
+  }
+  :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] [data-avatar-button]::after {
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+    opacity: var(--scroll-p, 0);
+  }
+}
+
+/* Top bar – no blur, no transitions that fight the scroll (CLAUDE.md "Top-Bar: Überblendung beim Scrollen"): from 744px no element of the top
+   bar, and none of its layers, carries a backdrop-filter (it made scrolling stutter – both modes, also the Dev menu's "glass"); the surfaces are
+   nearly opaque instead (light white 100 %, dark the darkest neutral 94 %). Nothing in them transitions background, colour, box-shadow or
+   filter – the colours follow --scroll-p frame by frame; only pressing scales (100ms). */
+@media (min-width: 46.5rem) {
+  :root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-avatar-button]),
+  :root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-avatar-button])::before,
+  :root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-avatar-button])::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  :root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-avatar-button]) {
+    transition: scale 100ms ease-out !important;
+  }
+  :root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-avatar-button]) *,
+  :root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-avatar-button]) *::before,
+  :root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-avatar-button]) *::after {
+    transition-property: none !important;
   }
 }
