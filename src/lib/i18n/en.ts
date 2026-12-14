@@ -146,7 +146,7 @@ const en = {
         "label": "Languages"
       },
       "openHouse": {
-        "label": "Open a House"
+        "label": "Start a House"
       },
       "pageSkeleton": {
         "loading": "Loading"
@@ -305,7 +305,7 @@ const en = {
       "saved": "Saved"
     },
     "logIn": "Log in",
-    "openHouse": "Open a House",
+    "openHouse": "Start a House",
     "yourProfile": "Your profile",
     "home": "Simpulo – home",
     "menu": {
@@ -366,7 +366,7 @@ const en = {
       "about": "About",
       "impressum": "Impressum",
       "houses": "Houses",
-      "openHouse": "Open a House",
+      "openHouse": "Start a House",
       "proHosts": "Pro hosts"
     },
     "pages": {
@@ -431,7 +431,7 @@ const en = {
         "canggu": "Canggu",
         "remoteWork": "Remote work",
         "surf": "Surf",
-        "openHouse": "Open a House",
+        "openHouse": "Start a House",
         "ownerFaq": "Owner FAQ",
         "help": "Help",
         "impressum": "Impressum",
@@ -751,9 +751,9 @@ const en = {
       "steps": {
         "welcome": { "title": "You're in", "text": "You're one of the hosts on Simpulo – your profile shows it." },
         "welcomeFounding": { "title": "You're in", "text": "You're one of the first hosts on Simpulo – your profile carries the Founding Host badge." },
-        "place": { "title": "Save your place", "text": "Hosting where you live? Save it once and open Houses from it. Optional.", "action": "Do it in Open a House", "skip": "Skip" },
+        "place": { "title": "Save your place", "text": "Hosting where you live? Save it once and open Houses from it. Optional.", "action": "Do it when you start a House", "skip": "Skip" },
         "payouts": { "title": "Set up payouts", "text": "Needed before your first payout – not to open a House. Our payment partner checks your details.", "action": "Set up payouts", "later": "You can do this later" },
-        "house": { "title": "Open your first House", "text": "A theme, a place, a month, your crew size – then share it.", "action": "Open a House" }
+        "house": { "title": "Open your first House", "text": "A theme, a place, a month, your crew size – then share it.", "action": "Start a House" }
       },
       "done": "Done",
       "skipped": "Skipped",
@@ -1136,7 +1136,7 @@ const en = {
     "declined": {
       "title": "Open your own House nearby – your rules.",
       "text": "Your place and dates are already in.",
-      "action": "Open a House"
+      "action": "Start a House"
     },
     "chatNext": {
       "title": "Where next? Keep the crew together.",
@@ -1147,7 +1147,7 @@ const en = {
       "title": "Open another House",
       "text": "Starts with your last one"
     },
-    "profileNext": "Open a House in {place} for {month}?",
+    "profileNext": "Start a House in {place} for {month}?",
     "planWith": "Plan a House together"
   },
   "houseHelp": {
@@ -1440,13 +1440,13 @@ const en = {
       "error": "Couldn't load more",
       "retry": "Retry",
       "allSeen": "{count, plural, one {You've seen the one house} other {You've seen all # houses}}",
-      "findPeople": "Find my people instead"
+      "findPeople": "Find people instead"
     },
     "quickFilters": { "label": "Quick filters", "thisMonth": "This month", "fastWifi": "Fast Wi-Fi", "freeSpots": "Free spots", "filters": "Filters", "filtersCount": "Filters, {count} active" },
     "waiting": {
       "title": "{place} is waiting for its first crew {emoji}",
       "line": "Open a House with your own rules – pick the dates, the vibe and who joins.",
-      "open": "Open a House in {place}",
+      "open": "Start a House in {place}",
       "tellMe": "Tell me when one opens",
       "told": "We'll tell you when one opens in {place}.",
       "checkInbox": "Check your inbox – one click to confirm.",
@@ -1588,8 +1588,8 @@ const en = {
       "back": "Back",
       "skip": "Skip",
       "progress": "Step {step} of {total}",
-      "flowName": "Find my people",
-      "flowStep": "Find my people · Step {current} of {total}",
+      "flowName": "Find people",
+      "flowStep": "Find people · Step {current} of {total}",
       "introTitle": "Find your people",
       "introText": "Tell us where and when. We'll match you with people going the same way.",
       "steps": {
@@ -1599,12 +1599,12 @@ const en = {
         "vibe": "What's your vibe?"
       },
       "anywhere": "Open to anywhere",
-      "openHouse": "Already have a plan or a place? Open a House →",
+      "openHouse": "Already have a plan or a place? Start a House →",
       "flexible": "I'm flexible",
       "durations": { "weekend": "Weekend (2+ nights)", "short": "1–2 weeks", "month": "1 month", "months": "2–3 months", "longer": "Longer" },
       "matches": "{count, plural, one {# person matches} other {# people match}}",
       "next": "Next",
-      "find": "Find my people",
+      "find": "Find people",
       "joinToSave": "Join to save your plan",
       "guestResult": "{count, plural, =0 {Be the first who wants {where} in {month}.} one {# person wants {where} in {month} too.} other {# people want {where} in {month} too.}}",
       "guestAnywhere": "anywhere",
@@ -1632,14 +1632,14 @@ const en = {
       "clear": "Clear your trip",
       "people": "{count, plural, one {# person wants this too} other {# people want this too}}",
       "going": "{count} going",
-      "findPeople": "Find my people",
+      "findPeople": "Find people",
       "findPeopleShort": "Find people",
-      "openHouse": "Open a House",
+      "openHouse": "Start a House",
       "openHouseShort": "Open House",
       "places": "Places",
       "houses": "Houses",
       "viewSwitch": "Houses or Places",
-      "openHere": "Open a House here"
+      "openHere": "Start a House here"
     },
     "intent": {
       "openHouses": "Open Houses",
@@ -1681,7 +1681,7 @@ const en = {
       "andMore": "{first} +{count}",
       "clearField": "Clear {label}",
       "nothingFits": "Nothing fits? Open your own House.",
-      "openYourOwn": "Open a House here",
+      "openYourOwn": "Start a House here",
       "popular": "Popular places",
       "places": "Places",
       "themes": "Themes",
@@ -1748,8 +1748,8 @@ const en = {
         "groupHouses": "Houses",
         "seeAll": "See all →",
         "noneIn": "No Houses in {term} yet.",
-        "openIn": "Open a House in {place}",
-        "findPeopleFor": "Find my people for {place}",
+        "openIn": "Start a House in {place}",
+        "findPeopleFor": "Find people for {place}",
         "kindCity": "City",
         "kindTheme": "Theme",
         "kindHost": "Host",
@@ -1910,7 +1910,7 @@ const en = {
       "openFirst": "Open this House",
       "notifyMe": "Save this search",
       "clearFilters": "Clear filters",
-      "openHere": "Open a House here",
+      "openHere": "Start a House here",
       "openHereIn": "Start the first one in {place}",
       "openHereText": "Start the one you're looking for",
       "nearbyEyebrow": "Nearby",
@@ -3208,7 +3208,7 @@ const en = {
     },
     "builtFor": "House built for {name} – copy the claim link in Admin › Launch",
     "title": {
-      "create": "Open a House",
+      "create": "Start a House",
       "edit": "Edit House"
     },
     "errors": {
@@ -3773,8 +3773,8 @@ const en = {
       "addHostFee": "Add a host fee",
       "parts": { "idea": "The idea", "place": "Where & when", "crew": "Crew & price" },
       "stepLine": "{part} · {left}",
-      "flowName": "Open a House",
-      "flowStep": "Open a House · Step {current} of {total}",
+      "flowName": "Start a House",
+      "flowStep": "Start a House · Step {current} of {total}",
       "introTitle": "Open a House with your crew",
       "introText": "Pick a vibe, a place and a time. People join you.",
       "minLeft": "{count, plural, one {about # min left} other {about # min left}}",
@@ -4084,7 +4084,7 @@ const en = {
         },
         "getStarted": {
           "find": { "title": "Find a House", "line": "Live with people who share your thing" },
-          "open": { "title": "Open a House", "line": "A theme, a place, a month – about three minutes" },
+          "open": { "title": "Start a House", "line": "A theme, a place, a month – about three minutes" },
           "place": { "title": "Add a place", "line": "Host from where you live" }
         },
         "hero": {
@@ -4104,7 +4104,7 @@ const en = {
           "firstTitle": "Your first House is out there",
           "nextTitle": "Your next House is out there",
           "find": "Find a House",
-          "open": "Open a House"
+          "open": "Start a House"
         },
         "hostLine": {
           "earned": "{amount} earned",
@@ -4257,7 +4257,7 @@ const en = {
         "setUpText": "Get the crew's shares paid to your bank.",
         "hostOwnTitle": "Host your own House",
         "hostOwnText": "Open a place and find your crew.",
-        "openHouse": "Open a House",
+        "openHouse": "Start a House",
         "activityTitle": "Activity",
         "seeAll": "See all",
         "activityEmpty": "Nothing yet.",
@@ -4273,7 +4273,7 @@ const en = {
         "newMessages": "{count, plural, one {# new message} other {# new messages}}",
         "moreCount": "+{count} more",
         "nextPayoutChip": "Next payout · {date}",
-        "hostOwnAction": "Open a House",
+        "hostOwnAction": "Start a House",
         "strip": {
           "earned": "earned this year",
           "paidOut": "paid out this year",
@@ -4337,9 +4337,9 @@ const en = {
         },
         "empty": {
           "title": "Nothing planned yet.",
-          "find": "Find my people",
+          "find": "Find people",
           "findText": "Tell us where & when — we find your crew",
-          "open": "Open a House",
+          "open": "Start a House",
           "openText": "Pick a place, invite your people",
           "goingSoon": "Going soon from your people"
         },
@@ -4477,7 +4477,7 @@ const en = {
         "title": "Your Houses live here.",
         "text": "Join a crew or open your own House – everything you're part of shows up here.",
         "find": "Find a House",
-        "open": "Open a House"
+        "open": "Start a House"
       },
       "earningsCard": {
         "eyebrow": "Payouts",
@@ -4491,7 +4491,7 @@ const en = {
         "setupAction": "Set up",
         "hostTitle": "Host your own House",
         "hostText": "Your crew chips in for the stay",
-        "hostAction": "Open a House"
+        "hostAction": "Start a House"
       },
       "host": {
         "requests": "{count, plural, one {# request} other {# requests}}",
@@ -4596,7 +4596,7 @@ const en = {
       "liveNow": "Happening now",
       "you": "You",
       "didntWorkOutLine": "This one didn't work out – here are similar Houses",
-      "openHouse": "Open a House",
+      "openHouse": "Start a House",
       "continue": "Continue",
       "untitled": "Untitled House",
       "crewOf": "{filled} of {total}",
@@ -5186,7 +5186,7 @@ const en = {
       "windowsTitle": "Houses here",
       "windowPast": "Lived in",
       "windowComing": "Coming up",
-      "openWindow": "Open a House here",
+      "openWindow": "Start a House here",
       "openAgain": "Open again",
       "openAgainLabel": "Open {title} again",
       "calendar": "Houses in {name}",
@@ -5851,7 +5851,7 @@ const en = {
         "twoNames": "{a} & {b}",
         "moreNames": "{a}, {b} +{count}",
         "planLine": "{place} · {month}",
-        "openIn": "Open a House in {place}",
+        "openIn": "Start a House in {place}",
         "headingYourWay": "Heading your way",
         "peopleForYou": "People for you",
         "via": "via {name}",
@@ -6093,7 +6093,7 @@ const en = {
     "profilePhotoChanged": "Profile photo updated",
     "dragHint": "Drag to reorder – the first photo is your profile photo.",
     "noPhotos": "{name} hasn't added photos yet.",
-    "openWith": "Open a House with {name}",
+    "openWith": "Start a House with {name}",
     "livedWithEmpty": "Once a House is over, the people you lived with show up here.",
     "stats": "<hostedLink><b>{hosted}</b> hosted</hostedLink> · <joinedLink><b>{joined}</b> joined</joinedLink>",
     "view": {
@@ -6117,7 +6117,7 @@ const en = {
       "spotsLeft": "{count, plural, one {# spot left} other {# spots left}}",
       "openAnother": "Open another House",
       "noOpenHouse": "No open House right now",
-      "openHouse": "Open a House →",
+      "openHouse": "Start a House →",
       "livedWith": "Lived with",
       "livedInSummary": "Lived in {count, plural, one {# House} other {# Houses}} · {places}",
       "seePast": "See your past Houses",
@@ -6132,7 +6132,7 @@ const en = {
       "memberSince": "Member since",
       "noSharedHouses": "No shared Houses yet",
       "livedInTitle": "Lived in {count, plural, one {# House} other {# Houses}}",
-      "openHouseAction": "Open a House",
+      "openHouseAction": "Start a House",
       "upcomingLine": "Upcoming: {count, plural, one {# House} other {# Houses}} →",
       "confirmCount": "{count, plural, one {# housemate to confirm} other {# housemates to confirm}}",
       "confirmTitle": "Did you live together?",
@@ -7250,7 +7250,7 @@ const en = {
       "title": "Host a House. Your crew covers the stay.",
       "intro": "Pick a place and dates, share one link – Simpulo handles requests, chat and payments.",
       "seeHow": "See how it works",
-      "openHouse": "Open a House",
+      "openHouse": "Start a House",
       "heroCardLabel": "A House people opened",
       "why": [
         {
@@ -7551,7 +7551,7 @@ const en = {
       "vibes": "Vibes in {city}"
     },
     "emptyTitle": "No House here yet – open the first one.",
-    "emptyAction": "Open a House",
+    "emptyAction": "Start a House",
     "openFirst": "Open the first one",
     "joinWaitlist": "Join the waitlist",
     "guidesWhileWaiting": "Read while you wait",
@@ -7656,7 +7656,7 @@ const en = {
       "arcStep": { "subject": "{house}: a small next step", "short": "A tip for {house}", "body": "One short thing for your House. Skip it if it doesn't fit.", "action": "Open your House" },
       "dayAfter": { "subject": "How was {house}?", "short": "A question about {house}", "body": "A few quick questions about your House – who you'd live with again stays private.", "action": "Answer" },
       "albumReady": { "subject": "Your album from {house} is ready", "short": "Album ready for {house}", "body": "Photos from your crew, only for your crew.", "action": "Open the album" },
-      "doItAgain": { "subject": "Do {house} again?", "short": "Do {house} again?", "body": "Open the next one with the people you'd live with again.", "action": "Open a House" },
+      "doItAgain": { "subject": "Do {house} again?", "short": "Do {house} again?", "body": "Open the next one with the people you'd live with again.", "action": "Start a House" },
       "thirtyDays": { "subject": "A month after {house}", "short": "A month after {house}", "body": "One question about what stayed with you. Only you see your answer.", "action": "Answer" },
       "yourPeople": { "subject": "You chose each other", "short": "New in Your people", "body": "Someone from your crew wants to live with you again too. They're in Your people now.", "action": "See Your people" },
       "anniversary": { "subject": "One year since {house}", "short": "One year since {house}", "body": "Open the album – or open the next House with the same crew.", "action": "Open the album" },
@@ -7766,7 +7766,7 @@ const en = {
       "views": "Network views",
       "viewPeople": "Your people",
       "viewSuggested": "Suggested",
-      "openTogether": "Open a House together",
+      "openTogether": "Start a House together",
       "suggested": "Suggested for you",
       "doItAgain": "Do it again"
     },
@@ -8205,7 +8205,7 @@ const en = {
     "title": "Open a House. Bring your people.",
     "sentence": "Share a place for a few weeks with people who share your thing – everyone pays their share, and you choose who's in.",
     "apply": "Apply to host",
-    "open": "Open a House",
+    "open": "Start a House",
     "howLink": "How it works",
     "how": {
       "eyebrow": "How hosting works",
@@ -8408,7 +8408,7 @@ const en = {
     "beFirst": "Be the first",
     "interested": "{count, plural, one {# interested} other {# interested}}",
     "start": "Start this House",
-    "findPeople": "Find my people for this",
+    "findPeople": "Find people for this",
     "facts": {
       "where": "Where",
       "when": "When",
@@ -8457,7 +8457,7 @@ const en = {
     "statusYesText": "Your application is accepted. You can open your House now.",
       "statusNo": "Not this time",
       "statusNoText": "Thank you for applying. We can't take every host yet – we'll write when that changes.",
-      "openHouse": "Open a House here",
+      "openHouse": "Start a House here",
       "applied": "Applied {date}",
       "accountGroup": "Hosting",
       "accountRow": "Host application"
@@ -8781,7 +8781,7 @@ const en = {
       "roomFor": "{count, plural, one {Room for #} other {Room for #}}",
       "moreSpots": "+{count}",
       "perPersonMonth": "~{price} pp / month",
-      "openHere": "Open a House here",
+      "openHere": "Start a House here",
       "wantOne": "{name} wants to go",
       "wantMore": "{name} +{more} want to go",
       "wantCount": "{count, plural, one {# wants to go} other {# want to go}}",
@@ -8819,7 +8819,7 @@ const en = {
       "pricesNote": "Prices per room are set by size and bathroom.",
       "openPhoto": "Photo {number} of {count}",
       "beFirst": "No House here yet. Be the first.",
-      "openHere": "Open a House here",
+      "openHere": "Start a House here",
       "join": "I'd join",
       "joinOn": "You'd join",
       "joinNote": "“I'd join” shows you as wanting to go on this place – take it back any time. Saving stays private.",
@@ -8835,7 +8835,7 @@ const en = {
       "onlyAsHouse": "A Place is never booked alone – you live here as a House, with your crew.",
       "example": "This is an example. Real Places open in {month}.",
       "applyHere": "Apply to host",
-      "openHouse": "Open a House",
+      "openHouse": "Start a House",
       "startHere": "Start a House here",
       "joinHereBtn": "I'd join here",
       "capsulePrice": "~{low}–{high} pp",
@@ -8843,7 +8843,7 @@ const en = {
       "back": "Back",
       "prevPhoto": "Previous photo",
       "nextPhoto": "Next photo",
-      "startIn": "Open a House here in {month}",
+      "startIn": "Start a House here in {month}",
       "monthsNote": "Pick a month to open a House here."
     },
     "pick": {
@@ -8904,7 +8904,7 @@ const en = {
     "toOne": "Goes to {house}'s shortlist",
     "toThisHouse": "Goes to this House's shortlist",
     "noHouse": "A shortlist belongs to a House.",
-    "openHouse": "Open a House",
+    "openHouse": "Start a House",
     "shortlist": {
       "title": "Shortlist · {count}",
       "chosen": "Chosen place",

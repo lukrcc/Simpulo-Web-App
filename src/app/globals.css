@@ -3850,7 +3850,7 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
    "o" keep the accent; the badges' ring takes the pill's colour; the avatar a fine white ring. 200ms for background, colour and border. */
 @media (min-width: 46.5rem) {
   :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] {
-    --pill-dark: color-mix(in srgb, var(--text) 72%, transparent);
+    --pill-dark: color-mix(in srgb, var(--text) 85%, transparent);
   }
   :root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-avatar-button]) {
     transition: background-color 200ms ease-out, color 200ms ease-out, border-color 200ms ease-out, box-shadow 200ms ease-out, scale 100ms ease-out;
@@ -3860,8 +3860,8 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   }
   :root:not([data-theme="dark"])[data-bar-scrolled] [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-avatar-button]) {
     background-color: var(--pill-dark) !important;
-    -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
-    backdrop-filter: blur(16px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+    backdrop-filter: blur(20px) saturate(140%) !important;
     --text: var(--on-dark);
     --text-muted: color-mix(in srgb, var(--on-dark) 65%, transparent);
     --text-inverse: var(--on-dark);
@@ -3890,16 +3890,21 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 
 /* Top bar – one fine inner edge (CLAUDE.md "Top-Bar: feiner Innenrand"): the search pill, the nav capsule, every round button (Messages,
    Manage, Saved, Theme) and the avatar carry the same 1px edge, drawn INSIDE (inset box-shadow) – the size never changes. Its colour is the
-   opposite of the surface: black 8 % on the light pills, white 12 % on the dark ones (scrolled in light mode, and dark mode). One token,
+   opposite of the surface: black 14 % on the light pills, white 22 % on the dark ones (scrolled in light mode, and dark mode). One token,
    --topbar-ring; it changes with the rest of the colours (200ms). The avatar's photo would cover an inset shadow – there it's an ::after
    over the photo (no outer ring any more), so the avatar is exactly as big as the other circles. */
 @media (min-width: 46.5rem) {
   :root {
-    --topbar-ring: rgb(0 0 0 / 0.08);
+    --topbar-ring: rgb(0 0 0 / 0.14);
   }
   :root[data-theme="dark"],
   :root[data-bar-scrolled] {
-    --topbar-ring: rgb(255 255 255 / 0.12);
+    --topbar-ring: rgb(255 255 255 / 0.22);
+  }
+  /* The ring and the shadow in ONE declaration (a second box-shadow rule would replace the first, never add to it); --float-ring is set to
+     the same edge too, so the base rule of the floating elements ([data-floating-header] .material) draws it as well. */
+  :root [data-floating-header] [data-top-bar] {
+    --float-ring: inset 0 0 0 1px var(--topbar-ring);
   }
   :root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule]) {
     box-shadow: inset 0 0 0 1px var(--topbar-ring), var(--float-shadow) !important;
