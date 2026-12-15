@@ -5443,8 +5443,8 @@ const en = {
       "pinned": { "leads": "{option} leads", "votes": "{count, plural, one {# vote} other {# votes}}", "ends": "ends {date}" },
       "cards": {
         "deposit": { "you": "You paid the deposit · {amount}. The rest follows on {date}.", "other": "{name} secured their spot." },
-        "kind": { "place": "Place", "poll": "Poll", "payment": "Rent", "cost": "Shared cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House", "notice": "Your plans" },
-        "menu": { "place": "Place", "poll": "Poll", "payment": "Rent", "cost": "Split a cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House together", "notice": "Your plans" },
+        "kind": { "place": "Place", "poll": "Poll", "payment": "Rent", "cost": "Shared cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House", "notice": "Your plans", "joinRequest": "Join request" },
+        "menu": { "place": "Place", "poll": "Poll", "payment": "Rent", "cost": "Split a cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House together", "notice": "Your plans", "joinRequest": "Join request" },
         "notice": {
           "group": "A crew is forming for {where} in {month} – {count} of {size} in.",
           "house": "A House matches your plan: {where} in {month}.",
@@ -5453,7 +5453,7 @@ const en = {
           "seeHouse": "See House",
           "updatePlan": "Update plan"
         },
-        "new": { "place": "Suggest a place", "poll": "New poll", "payment": "Rent", "cost": "Split a cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House together", "notice": "Your plans" },
+        "new": { "place": "Suggest a place", "poll": "New poll", "payment": "Rent", "cost": "Split a cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House together", "notice": "Your plans", "joinRequest": "Join request" },
         "plan": {
           "formText": "Ask if they'd live with you somewhere – you'll open the House, they're invited.",
           "place": "Where (optional)",
@@ -6852,6 +6852,7 @@ const en = {
     "openChat": "Say hi in the House chat"
   },
   "groupInvite": {
+    "manageTitle": "Asked to join",
     "title": "{name} wants to join {title} with you",
     "ownShare": "Everyone confirms with their own account and pays their own share.",
     "confirm": "Confirm",
@@ -8452,8 +8453,33 @@ const en = {
       "invite": "Invite people",
       "view": "View House"
     },
-    "started": "{name} started this for {dates}.",
-    "joinInstead": "Join instead?"
+    "placeLine": "🏢 Place not chosen yet · pick it later, alone or with your crew",
+    "hostNote": "You'll live in this House as the Host.",
+    "budgetHint": "Shown as a range with “est.” until the place is picked."
+  },
+  "coverPicker": {
+    "label": "Cover photos",
+    "searchPlaceholder": "Search photos",
+    "removeTerm": "Remove “{term}”",
+    "hint": "Show the vibe, not the actual place – the exact place stays private until people join.",
+    "fallback": "Showing photos of {city} for now.",
+    "yourCity": "your city",
+    "more": "More",
+    "upload": "Upload your own",
+    "uploadType": "Use a JPG, PNG or WebP.",
+    "uploadSize": "That photo is over 8 MB.",
+    "credit": "Photo by <who>{name}</who> on <unsplash>Unsplash</unsplash>",
+    "creditPlain": "Photo by {name} on Unsplash",
+    "change": "Change",
+    "cover": "Cover"
+  },
+  "joinRequestCard": {
+    "title": "{name} wants to join {house} with you",
+    "review": "Review in Manage →",
+    "in": "✓ You're in",
+    "declined": "Declined",
+    "expired": "Expired",
+    "unknown": "This request is gone."
   },
   "suggested": {
     "label": "Suggested",
@@ -8462,6 +8488,7 @@ const en = {
     "interested": "{count, plural, one {# interested} other {# interested}}",
     "start": "Start this House",
     "findPeople": "Find people for this",
+    "findPeopleShort": "Find people",
     "facts": {
       "where": "Where",
       "when": "When",

@@ -7,6 +7,7 @@
 //   the field first (a second Esc closes the panel); a place or theme sets the filter (the panel's draft), a host or House opens its page;
 // ③ nothing found – "No Houses in {term} yet." with "Open a House in {place}" and "Find my people for {place}" (the place prefilled); every
 //   such search is logged once (search_no_results, mock – for the admin later).
+import { startHref } from "@/lib/startSuggested";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
@@ -143,7 +144,7 @@ export function PanelSearch({ draft, setDraft, children, popular: showPopular = 
     const found: Hit[] = houses
       .filter((h) => has(h.title))
       .slice(0, PER_GROUP)
-      .map((h) => ({ key: `house-${h.id}`, label: h.title, run: () => router.push(`/house/${h.slug}`) }));
+      .map((h) => ({ key: `house-${h.id}`, label: h.title, run: () => router.push(h.isExample ? startHref(h) : `/house/${h.slug}`) }));
     // Houses first, then Places (CLAUDE.md "Places im Produkt"): at most 3 each, each with "See all"; then cities, themes, hosts.
     const groups: { key: string; title: string; hits: Hit[]; seeAll?: string }[] = [
       { key: "houses", title: t("groupHouses"), hits: found, seeAll: `/houses?q=${encodeURIComponent(q.trim())}` },

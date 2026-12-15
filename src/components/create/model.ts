@@ -1,4 +1,5 @@
 import { SUGGESTED_HOUSES } from "@/lib/data/suggestedHouses";
+import type { HouseCover } from "@/lib/data/coverFallbacks";
 import { suggestedDepth, type Depth } from "@/config/depth";
 import { LIFESTYLES, MAX_EXTRAS, type HouseType, type Lifestyle } from "@/config/house-model";
 import { houseTypeOf, lifestyleOf, tagsOf } from "@/lib/houseModel";
@@ -8,10 +9,11 @@ import type { RoomTier } from "@/config/houses";
 import { fitPlan, type RoomPlanEntry } from "@/lib/houses/rules";
 import { normalizeListing } from "@/lib/listings";
 import { WAITLIST_MAX_DEFAULT, waitlistMaxOf } from "@/lib/waitlist";
-import { INVITE_POLICY, STAY_POLICY } from "@/config/policies";
+import { DRAFT_POLICY, INVITE_POLICY, STAY_POLICY } from "@/config/policies";
 import { ACCOMMODATION_CATEGORIES, PRICE_BUDGET_EUR, accommodationOf } from "@/config/accommodation";
 import { convert } from "@/lib/currency";
-import { placeById, placeKindOf } from "@/lib/data/places";
+import { placeById, placeByName, placeKindOf } from "@/lib/data/places";
+import { datesFromTemplate } from "@/lib/startSuggested";
 import { maxHostFee } from "@/lib/fees";
 import { openVote } from "@/lib/crewVotes";
 import type { SearchPlace } from "@/lib/savedSearches";
@@ -190,6 +192,8 @@ export interface FormState {
   rulesText: string;
   /** Theme photos; the first is the cover */
   photos: string[];
+  /** The cover's source (CLAUDE.md "Cover-Bilder"): Unsplash, an upload or a fallback – its url is photos[0]; null = the photos as they are */
+  cover: HouseCover | null;
   /** Optional WhatsApp / Telegram invite link for the crew ("" = none) */
   crewGroupUrl: string;
   /** English names ("German"); none = the host's first language */
@@ -264,6 +268,10 @@ export interface FormState {
   roomsManual: boolean;
   /** The host's own room (index) */
   hostRoom: number;
+  /** Started from a Suggested House (?template=, CLAUDE.md "Suggested Houses haben keine eigene Seite"): its id ("" = none) – Stay.templateId */
+  templateId: string;
+  /** How people join: a request (the default) or straight in – Stay.joinMode */
+  joinMode: "request" | "instant";
 }
 
 export const initialForm: FormState = {
@@ -307,6 +315,7 @@ export const initialForm: FormState = {
   hostNote: "",
   rulesText: "",
   photos: [],
+  cover: null,
   crewGroupUrl: "",
   languages: [],
   inviteIds: [],
@@ -344,6 +353,8 @@ export const initialForm: FormState = {
   roomSplit: [],
   roomsManual: false,
   hostRoom: 0,
+  templateId: "",
+  joinMode: "request",
 };
 
 /** The edit page (and "Open again") start from the House as it is. */
@@ -687,6 +698,7 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
     language: languageOf(form, me),
     languages: languages.length > 1 ? languages.slice(1) : undefined,
     photos: form.photos.length > 0 ? form.photos : editing?.photos,
+    cover: form.cover && form.photos[0] === form.cover.url ? form.cover : editing?.cover,
     currency: locked && editing ? editing.currency : currencyOf(form, me, preferredCurrency),
     pricePerPerson: set ? set.share : editing?.pricePerPerson,
     totalPrice: set ? set.total : editing?.totalPrice,
@@ -723,6 +735,9 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
     // The new flow (CLAUDE.md "Open-a-House-Flow neu"): the vibe, where the place comes from, its honest status (never "booked" on opening),
     // the rooms with rent and what each pays.
     houseVibe: form.houseVibe,
+    // From a Suggested House: a real House that remembers its proposal (Explore then shows it instead of the proposal for its dates).
+    ...(form.templateId && { kind: "real" as const, templateId: form.templateId }),
+    joinMode: form.joinMode,
     placeSource: form.placeSource || editing?.placeSource || (form.simpuloPlaceId ? "simpulo" : form.placeId ? "own" : form.placeMode === "together" ? "crew" : form.placeMode === "set" ? "link" : undefined),
     placeStatus: editing?.placeStatus ?? (form.placeMode === "together" || form.placeSource === "crew" ? "crew_decides" : form.placeMode === "set" ? "chosen" : undefined),
     roomPrices: roomPricesOf(form) ?? editing?.roomPrices,
@@ -1020,6 +1035,12 @@ export function readDraft(): Draft | null {
     // A local preview link doesn't outlive the page.
     const form = { ...stored, photos: stored.photos.filter((photo) => !photo.startsWith("blob:")) };
     if (!hasContent(form)) return null;
+    // Untouched for DRAFT_POLICY.keepDays: gone (read in the browser only, after the mount).
+    const savedAt = typeof draft.savedAt === "string" ? Date.parse(draft.savedAt) : NaN;
+    if (Number.isFinite(savedAt) && Date.now() - savedAt > DRAFT_POLICY.keepDays * 86_400_000) {
+      clearDraft();
+      return null;
+    }
     const step = STEPS.find((key) => key === draft.step) ?? "vibe";
     return { form, step, savedAt: typeof draft.savedAt === "string" ? draft.savedAt : "", ownerId: typeof draft.ownerId === "string" ? draft.ownerId : null };
   } catch {
@@ -1156,7 +1177,7 @@ export function windowHref(placeId: string): string {
  * trip again). A start before the earliest allowed one moves to it; an end that's no longer after the start is dropped. null when the
  * link carries nothing.
  */
-export function prefillOf(search: string, today: string, places: readonly Place[] = []): Partial<FormState> | null {
+export function prefillOf(search: string, today: string, places: readonly Place[] = [], stays: readonly Stay[] = []): Partial<FormState> | null {
   const params = new URLSearchParams(search);
   // "Open a House here" on a Simpulo Place's page: the place comes picked – its rooms, prices, town (CLAUDE.md "Places für Nutzer").
   const simpulo = publicPlaces(places).find((p) => p.id === params.get(SIMPULO_PLACE_PARAM));
@@ -1189,16 +1210,10 @@ export function prefillOf(search: string, today: string, places: readonly Place[
   const own = params.get("own") === "1";
   // "Edit details" from a Suggested House (CLAUDE.md "Suggested → Start this House"): its title, photos, text and crew size come along
   // (the proposals are a static file – lib/data/suggestedHouses.ts); the place, dates, vibe and budget come as their own parameters.
-  const template = SUGGESTED_HOUSES.find((t) => t.id === params.get("template"));
+  const templateParam = params.get("template");
+  const template = templateParam ? (SUGGESTED_HOUSES.find((t) => t.id === templateParam) ?? stays.find((t) => t.id === templateParam && t.isExample)) : undefined;
   const spotsParam = Math.round(Number(params.get("spots")));
-  const fromTemplate: Partial<FormState> = template
-    ? {
-        title: template.title,
-        ...(template.photos?.length && { photos: template.photos.slice(0, 8) }),
-        ...(template.whyText && { whyText: template.whyText }),
-        spotsTotal: spotsParam >= 2 && spotsParam <= 30 ? spotsParam : template.spotsTotal,
-      }
-    : {};
+  const fromTemplate: Partial<FormState> = template ? templateForm(template, today, spotsParam) : {};
   if (!region && !city && !month && !vibe && !lifestyle && !budget && !own && !template) return null;
   return {
     ...fromTemplate,
@@ -1210,6 +1225,43 @@ export function prefillOf(search: string, today: string, places: readonly Place[
     ...(lifestyle && { lifestyle }),
     ...(own && { placeMode: "set" as const, savePlace: true }),
     ...(budget && { placeMode: "together" as const, budgetMin: String(budget.min), budgetMax: String(budget.max), budgetTbd: false, ...(/^[A-Z]{3}$/.test(currencyParam) && { currency: currencyParam as Currency }) }),
+  };
+}
+
+/**
+ * Everything a Suggested House brings (CLAUDE.md "Suggested Houses haben keine eigene Seite"): an idea without a place – title, picture,
+ * description, tags, vibe, lifestyle, city, dates (a past one moves on month by month, datesFromTemplate), spots and the budget range per person
+ * ("est."); the place is picked after publishing, alone or with the crew.
+ */
+export function templateForm(template: Stay, today: string, spots = 0): Partial<FormState> {
+  const named = placeByName(template.location?.city ?? template.city ?? "");
+  const where = named && placeKindOf(named.id) !== "world" ? formPlaceOf(named) : { region: template.region ?? "", city: template.city ?? "" };
+  const { start, end } = datesFromTemplate(template, today);
+  const nights = nightsBetween(start, end);
+  const duration: FormState["duration"] = nights <= 7 ? "short" : nights <= 20 ? "2w" : nights <= 45 ? "1m" : nights <= 75 ? "2m" : "3m";
+  const budget = template.budgetPerPerson;
+  return {
+    templateId: template.id,
+    title: template.title,
+    ...(template.photos?.length && { photos: template.photos.slice(0, 8) }),
+    whyText: template.whyText || template.description || "",
+    tags: (template.tags ?? []).slice(0, 3),
+    vibe: template.vibe,
+    ...(template.lifestyle && { lifestyle: template.lifestyle }),
+    region: where.region,
+    city: where.city,
+    datesMode: "exact",
+    startDate: start,
+    endDate: end,
+    month: start.slice(0, 7),
+    duration,
+    spotsTotal: spots >= 2 && spots <= 30 ? spots : template.spotsTotal,
+    houseType: "crew",
+    placeSource: "crew",
+    placeMode: "together",
+    accommodationCategory: "unsure",
+    ...(budget && budget.min > 0 && { budgetMin: String(Math.round(budget.min)), budgetMax: String(Math.round(Math.max(budget.min, budget.max))), budgetTbd: false }),
+    ...(template.currency && { currency: template.currency }),
   };
 }
 

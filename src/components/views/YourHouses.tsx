@@ -1,6 +1,7 @@
 "use client";
 
 
+import { ManageInvites } from "@/components/stay/GroupInvite";
 import { useMonthName } from "@/components/explore/SearchFields";
 import { GoingSoonCard, useGoingSoon } from "@/components/views/PeopleHub";
 import { HousePlusAccent, PeopleAccent } from "@/components/ui/AccentIcons";
@@ -953,7 +954,13 @@ function Dashboard({ now, running, next, upNext, hosting, going, pastHosting, pa
 
   const strip = running[0] ?? next;
   const noHouses = !strip && hosting.length === 0 && going.length === 0;
-  if (noHouses && plans.length === 0 && upNext.length === 0) return <ManageEmpty />;
+  if (noHouses && plans.length === 0 && upNext.length === 0)
+    return (
+      <>
+        <ManageInvites className="mb-8" />
+        <ManageEmpty />
+      </>
+    );
 
   const hasMoney = money.toPay.total > 0 || (money.earned?.total ?? 0) > 0 || money.next !== null;
   const titleOf = (key: TileKey) => t(`${key}.title`);
@@ -985,6 +992,8 @@ function Dashboard({ now, running, next, upNext, hosting, going, pastHosting, pa
   const LOWER_COLS = ["", "split:grid-cols-1", "split:grid-cols-2", "split:grid-cols-3", "split:grid-cols-4"];
   return (
     <div ref={boxRef} data-dashboard className="relative flex flex-col gap-6">
+      {/* Asked along on a group request: Confirm · Decline only here (CLAUDE.md "Entscheidungen nur in Manage"). */}
+      <ManageInvites />
       {(strip || upNext.length > 0) && (
         <div className={cn(others, strip && upNext.length > 0 && "split:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]", "items-start")} style={othersStyle}>
           {strip && <NowStrip stay={strip} isNow={running.length > 0} now={now} />}

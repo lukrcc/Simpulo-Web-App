@@ -1,5 +1,6 @@
 "use client";
 
+import { startHref } from "@/lib/startSuggested";
 import { FoundingBadge } from "@/components/ui/FoundingBadge";
 import { isFoundingHost } from "@/lib/founding";
 import { MessageCircle } from "lucide-react";
@@ -308,7 +309,8 @@ function Slide({ ref, cardRef, dimRef, stay, host, guests, index, isActive, coun
   const photos = housePhotos(stay, host);
   const tc = useTranslations("common.ui.carousel");
   const format = useFormat();
-  const href = `/house/${stay.slug}`;
+  // A Suggested House has no page of its own: Start a House at its review.
+  const href = stay.isExample ? startHref(stay) : `/house/${stay.slug}`;
   const frameRef = useRef<HTMLDivElement | null>(null);
   const clipRef = useRef<HTMLDivElement>(null);
   useNotchClip(frameRef, clipRef);

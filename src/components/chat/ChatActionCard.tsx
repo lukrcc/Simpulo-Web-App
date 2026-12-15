@@ -23,6 +23,7 @@ import { useHouseMoney } from "@/lib/payments/money/useHouseMoney";
 import { tierOf } from "@/lib/payments/money/client";
 import { useRoomFactors } from "@/lib/houses/useRoomFactors";
 import { clockNow } from "@/lib/clock";
+import { memberIndex, membersOf, missed } from "@/lib/groupRequest";
 
 export const KIND: Record<ChatCard["kind"], { icon: LucideIcon; tone: CardTone }> = {
   place: { icon: Home, tone: "orange" },
@@ -34,6 +35,7 @@ export const KIND: Record<ChatCard["kind"], { icon: LucideIcon; tone: CardTone }
   deposit: { icon: ShieldCheck, tone: "green" },
   plan: { icon: HousePlus, tone: "orange" },
   notice: { icon: Sparkles, tone: "orange" },
+  joinRequest: { icon: Home, tone: "orange" },
 };
 
 /** A few faces in a row – who agreed, voted, paid. */
@@ -55,7 +57,13 @@ function Faces({ ids }: { ids: string[] }) {
  * 60 % wide), the sender's side. On top the symbol square, the kind and the sender; the content; the action capsules; a status line (who
  * agreed / voted / paid / got it). It changes in place – a vote is no new message.
  */
-export function ChatActionCard({ thread, message, mine, nested = false }: { thread: Thread; message: Message; mine: boolean; nested?: boolean }) {
+export function ChatActionCard(props: { thread: Thread; message: Message; mine: boolean; nested?: boolean }) {
+  // A join request (CLAUDE.md "Entscheidungen nur in Manage"): a light status card – never Confirm/Decline here.
+  if (props.message.card?.kind === "joinRequest") return <JoinRequestCard requestId={props.message.card.requestId} />;
+  return <ActionCard {...props} />;
+}
+
+function ActionCard({ thread, message, mine, nested = false }: { thread: Thread; message: Message; mine: boolean; nested?: boolean }) {
   const t = useTranslations("messages.thread.cards");
   const store = useStore();
   const card = message.card!;
@@ -482,6 +490,70 @@ function NoticeBody({ card }: { card: Extract<ChatCard, { kind: "notice" }> }) {
       <Link href={card.href} className="w-fit rounded-full bg-(--action-bg) px-4 py-2 text-body font-semibold text-(--action-text) transition-opacity hover:opacity-90">
         {t(action)}
       </Link>
+    </div>
+  );
+}
+
+/**
+ * A join request in the chat (CLAUDE.md "Entscheidungen nur in Manage"): the Rent card's shape, light and neutral – 🏠, "{name} wants to join
+ * {House} with you", the dates, the faces (the unconfirmed as "?"), "Review in Manage →" (straight to the request there). Once decided in
+ * Manage: the outcome ("✓ You're in", "Declined", "Expired") and no button. Read live from the request.
+ */
+function JoinRequestCard({ requestId }: { requestId: string }) {
+  const t = useTranslations("joinRequestCard");
+  const store = useStore();
+  const f = useFormat();
+  const me = store.currentUserId;
+  const request = store.joinRequests.find((r) => r.id === requestId);
+  const stay = request ? store.stays.find((s) => s.id === request.stayId) : undefined;
+  const requester = request ? findUser(store, request.userId) : undefined;
+  const mineIndex = request && me ? memberIndex(request, { userId: me }) : -1;
+  const member = request && mineIndex > 0 ? request.members![mineIndex] : undefined;
+  const status = !request || !member
+    ? "unknown"
+    : member.status === "confirmed"
+      ? "in"
+      : member.status === "declined" || request.status === "declined"
+        ? "declined"
+        : missed(member, request, clockNow()) || request.status === "expired"
+          ? "expired"
+          : "open";
+  return (
+    <div data-join-request-card className="my-(--msg-gap-group) ml-10 w-[min(520px,70%)] max-md:w-[85%]">
+      <section className="flex flex-col gap-3 rounded-[24px] bg-(--surface) p-4 text-ink shadow-(--shadow-card)">
+        {!request || !stay || !requester ? (
+          <p className="text-body text-muted">{t("unknown")}</p>
+        ) : (
+          <>
+            <div className="flex items-start gap-3">
+              <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-(--fill) text-body">🏠</span>
+              <div className="min-w-0">
+                <p className="text-body font-semibold">{t("title", { name: firstName(requester), house: stay.title })}</p>
+                <p className="text-small text-muted">{f.stayDates(stay)}</p>
+              </div>
+            </div>
+            <div className="flex -space-x-2">
+              {membersOf(request).map((m, i) => {
+                const user = m.userId ? findUser(store, m.userId) : undefined;
+                return user && m.status === "confirmed" ? (
+                  <PersonPhoto key={user.id} src={user.photos[0]} alt={user.name} name={user.name} size={28} className="size-7 ring-2 ring-(--surface)" />
+                ) : (
+                  <span key={m.userId ?? m.inviteToken ?? i} className="grid size-7 place-items-center rounded-full bg-(--fill) text-small text-muted ring-2 ring-(--surface)">
+                    ?
+                  </span>
+                );
+              })}
+            </div>
+            {status === "open" ? (
+              <Link href={`/manage?invite=${request.id}#invite-${request.id}`} className="w-fit rounded-full bg-(--action-bg) px-4 py-2 text-body font-semibold text-(--action-text) transition-opacity hover:opacity-90">
+                {t("review")}
+              </Link>
+            ) : (
+              <p className={cn("text-body font-semibold", status === "in" ? "text-success" : "text-muted")}>{t(status)}</p>
+            )}
+          </>
+        )}
+      </section>
     </div>
   );
 }

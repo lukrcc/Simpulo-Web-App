@@ -42,7 +42,7 @@ import { HouseCard } from "@/components/HouseCard";
 import { MyShare } from "@/components/payments/MyShare";
 import { Container } from "@/components/layout/Container";
 import { CrewVotes } from "@/components/stay/CrewVotes";
-import { SuggestedHouse } from "@/components/stay/SuggestedHouse";
+import { startHref } from "@/lib/startSuggested";
 import { HostOffersCard } from "@/components/stay/HouseDesktop";
 import { HEAD_ROUND, HousePage } from "@/components/stay/HousePage";
 import { HouseArea } from "@/components/stay/HouseArea";
@@ -90,8 +90,9 @@ export function StayDetail({ params }: { params: Promise<{ slug: string }> }) {
   // Taken down after a report (Admin › Posteingang): gone for everyone but the host, who has the reasons in /notices.
   if (stay.takenDownAt && stay.hostId !== store.currentUserId) return <StayUnavailable reason="removed" exceptId={stay.id} />;
 
-  // A Suggested House (CLAUDE.md "Suggested Houses"): its own page – no host, crew, chat, plan, payment or join.
-  if (stay.isExample) return <SuggestedHouse stay={stay} />;
+  // A Suggested House has no page of its own (CLAUDE.md "Suggested Houses haben keine eigene Seite"): old links land on Start a House at its
+  // review (next.config.ts redirects the known ones on the server; this catches the rest).
+  if (stay.isExample) return <SuggestedRedirect id={stay.id} />;
   return <StayDetailContent stay={stay} />;
 }
 
@@ -1263,3 +1264,10 @@ function growAndShow(el: HTMLTextAreaElement) {
   el.scrollIntoView({ block: "nearest" });
 }
 
+function SuggestedRedirect({ id }: { id: string }) {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace(startHref({ id }));
+  }, [router, id]);
+  return null;
+}

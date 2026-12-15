@@ -17,6 +17,7 @@ import type { Intent } from "@/lib/intents/types";
 import { getCurrentUser, useStore } from "@/lib/store";
 import { useNow } from "@/lib/useNow";
 import { openSpots } from "@/lib/utils";
+import { memberIndex } from "@/lib/groupRequest";
 
 /** At most this many notices per intent and kind (the strongest matches). */
 const MAX_PER_KIND = 2;
@@ -53,6 +54,16 @@ export function CrewBridge() {
       openCrewThread(g.id, t("title", { where, month }), g.memberIds);
     }
   }, [groups, me, threads, openCrewThread, t, tIntent, monthName]);
+
+  // Asked along on a group request (CLAUDE.md "Entscheidungen nur in Manage"): a status card in your Simpulo chat, once per request – the
+  // decision itself only in Manage.
+  const { joinRequests } = store;
+  useEffect(() => {
+    if (!me) return;
+    for (const r of joinRequests) {
+      if (memberIndex(r, { userId: me }) > 0) addSimpuloNotice(`ntc-join-${r.id}`, { kind: "joinRequest", requestId: r.id });
+    }
+  }, [joinRequests, me, addSimpuloNotice]);
 
   // Notices about your plans.
   useEffect(() => {

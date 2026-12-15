@@ -4,9 +4,11 @@
 // "The place" (your places · a Simpulo Place · a link · the crew decides – each with what it needs, "Where to look" under a link and the
 // crew's way), "Crew & rooms" (people incl. the host; the rooms the same or each its size and bath; the rent per room live, what each pays
 // incl. the guests' fee; manual rents under Advanced; the host's room) and "Cover & title". Every question once.
-import { Check, ClipboardPaste, Home, ImagePlus, Link2, Minus, Plus, Sparkles, Users } from "lucide-react";
+import { CoverPicker } from "@/components/create/CoverPicker";
+import type { HouseCover } from "@/lib/data/coverFallbacks";
+import { Check, ClipboardPaste, Home, Link2, Minus, Plus, Sparkles, Users } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { shortMonth, upcomingMonths, yearLabelOf } from "@/components/form/MonthChips";
 import { formInput } from "@/components/form/FormLayout";
 import { useMonthName } from "@/components/explore/SearchFields";
@@ -21,7 +23,7 @@ import { maxCrewOf } from "@/lib/ownPlaces";
 import { splitRent } from "@/lib/roomSplit";
 import type { Currency, Place } from "@/lib/types";
 import { addDays, cn } from "@/lib/utils";
-import { AmountInput, CapsuleChoice, ErrorLine, ExactDates, fileToPhoto, useTitleSuggestions, WhereStep, type StepProps } from "./HouseSteps";
+import { AmountInput, CapsuleChoice, ErrorLine, ExactDates, useTitleSuggestions, WhereStep, type StepProps } from "./HouseSteps";
 import { SimpuloPlacesStep } from "./SimpuloPlacesStep";
 import { fieldId, isLink, MAX_COVER_PHOTOS, placeRent, roomsInputOf, TITLE_MAX_NEW, type FormState } from "./model";
 
@@ -327,32 +329,16 @@ export function CrewRoomsStep(props: StepProps & { currency: Currency; minSpots:
 
 /* ───────────────────────── 6 · Cover & title ───────────────────────── */
 
-export function CoverTitleStep({ form, patch, errorOf, touch, suggestions }: StepProps & { suggestions: string[] }) {
+export function CoverTitleStep({ form, patch, errorOf, touch }: StepProps & { /** The theme's pictures – the picker's fallbacks took their place (kept for the caller) */ suggestions: string[] }) {
   const t = useTranslations("create.newFlow.cover");
   const titles = useTitleSuggestions(form, TITLE_MAX_NEW);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  // Automatically: the place's photos (a Simpulo Place, your place – already on the form), else the theme's picture; the title suggested.
+  // The title suggested once. The cover: the picker (Unsplash via the server, uploads, the city's fallbacks – CLAUDE.md "Cover-Bilder"); a
+  // House that came with pictures (a Simpulo Place, your place, a Suggested House) keeps them unless another one is picked.
   const fill = useEffectEvent(() => {
-    const changes: Partial<FormState> = {};
-    if (form.photos.length === 0 && suggestions[0]) {
-      changes.photos = [suggestions[0]];
-      changes.photoSources = { ...form.photoSources, [suggestions[0]]: { source: "area_library" } };
-    }
-    if (!form.title && titles[0]) changes.title = titles[0];
-    if (Object.keys(changes).length) patch(changes);
+    if (!form.title && titles[0]) patch({ title: titles[0] });
   });
   useEffect(() => fill(), []);
-  async function own(files: FileList | null) {
-    const images = [...(files ?? [])].filter((f) => f.type.startsWith("image/")).slice(0, MAX_COVER_PHOTOS);
-    if (images.length === 0) return;
-    setBusy(true);
-    const results = await Promise.allSettled(images.map(fileToPhoto));
-    setBusy(false);
-    const photos = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
-    if (photos.length) patch({ photos, photoSources: Object.fromEntries(photos.map((src) => [src, { source: "own" as const }])) });
-    touch("photos");
-  }
+  const pickCover = (cover: HouseCover) => patch({ cover, photos: [cover.url, ...form.photos.filter((p) => p !== form.cover?.url && p !== cover.url).slice(0, 7)], photoSources: {} });
   return (
     <div className="space-y-5">
       <div id={fieldId("photos")} className="space-y-3">
@@ -361,11 +347,7 @@ export function CoverTitleStep({ form, patch, errorOf, touch, suggestions }: Ste
             <Img src={form.photos[0]} alt="" fill sizes="448px" className="object-cover" />
           </div>
         )}
-        <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} className="inline-flex items-center gap-2 text-body font-semibold text-ink underline-offset-4 hover:underline">
-          <ImagePlus aria-hidden className="size-4" />
-          {t("own")}
-        </button>
-        <input ref={inputRef} type="file" accept="image/*" multiple hidden onChange={(e) => { void own(e.target.files); e.target.value = ""; }} />
+        <CoverPicker city={form.city || form.region} tags={form.tags} value={form.cover} onChange={pickCover} autoPick={form.photos.length === 0} />
         <ErrorLine text={errorOf("photos")} />
       </div>
       <label className="block space-y-1.5" id={fieldId("title")}>

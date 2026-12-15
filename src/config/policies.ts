@@ -378,6 +378,9 @@ export const VALUE_CHECK = {
  */
 export const STAY_POLICY = { minNights: 1 } as const;
 
+/** Start a House's draft (CLAUDE.md "Start a House – Draft automatisch"): saved by itself, gone after publishing or this many days without a change. */
+export const DRAFT_POLICY = { keepDays: 14 } as const;
+
 /**
  * Lived with (CLAUDE.md "Profile luftiger"): comes by itself after at least this many days together in the same House (overlapping stays in
  * it) – no confirmation. On moving out only the host gets the Simpulo card "Who lived here?" (everyone ticked, untick to leave someone out).

@@ -1,7 +1,9 @@
 "use client";
 
 
+import { TemplatePublished, TemplateReview } from "@/components/create/TemplateReview";
 import { setFlowBack, useStepHistory } from "@/lib/flowSteps";
+import { FlowShell } from "@/components/flow/FlowShell";
 import { SimpuloPlacesStep } from "@/components/create/SimpuloPlacesStep";
 import { CoverTitleStep, CrewRoomsStep, DURATIONS, PlaceSourceStep, WhereWhenStep } from "@/components/create/NewFlowSteps";
 import { roomPricesOf } from "@/components/create/model";
@@ -101,9 +103,7 @@ import { copyText } from "@/lib/clipboard";
 import { useSearchDemand } from "@/components/create/SearchDemandHint";
 import { OpenedInvite } from "@/components/InviteSheet";
 
-import { useDismiss } from "@/components/explore/Filters";
 import { useHostShare } from "@/components/share/HostShareTools";
-import { BuildingCard } from "@/components/create/BuildingCard";
 import { OPEN_HOUSE_STEPS, SECONDS_PER_STEP, openHouseSteps } from "@/config/open-house-steps";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { HouseCard } from "@/components/HouseCard";
@@ -125,7 +125,6 @@ import type { Stay, User } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { usePreferredCurrency } from "@/lib/usePreferredCurrency";
 import { useMonthName } from "@/components/explore/SearchFields";
-import { MenuLayer } from "@/components/ui/MenuLayer";
 import { useVisualViewport } from "@/lib/useVisualViewport";
 import { useCodeGate } from "@/components/consent/Agreements";
 import { useRequireVerified } from "@/lib/verification";
@@ -193,9 +192,10 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const startFor = (filled: FormState) => firstOpenStep({ form: filled, me, minSpots, today: todayString(), starters, place: store.places.find((p) => p.id === filled.placeId) }, newFlowOf(filled).filter((k) => k !== "ready"));
 
   // Coming back: straight into the flow, where it was left off. A link with its own answers asks which it'll be, right in the flow.
-  const [draft] = useState(() => (restore && !editing ? readDraft() : null));
+  // A Suggested House's link (?template=, CLAUDE.md "Suggested Houses haben keine eigene Seite") starts fresh – it brings everything along.
+  const [draft] = useState(() => (restore && !editing && !new URLSearchParams(window.location.search).get("template") ? readDraft() : null));
   // Read here on a full page load; after a client-side navigation the URL only arrives through LinkParams below.
-  const [prefill] = useState(() => (restore && !editing ? prefillOf(window.location.search, todayString(), store.places) : null));
+  const [prefill] = useState(() => (restore && !editing ? prefillOf(window.location.search, todayString(), store.places, store.stays) : null));
   const [prefillApplied, setPrefillApplied] = useState(prefill !== null);
   // The steps a start (a link, a copy, Do it again, a window) already answered: the flow skips them and doesn't count them – the progress
   // shows the steps really left (CLAUDE.md "Einstiege in Open a House").
@@ -203,12 +203,13 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     const ctx = { me, minSpots, today: todayString(), starters, place: store.places.find((p) => p.id === filled.placeId) };
     return answeredSteps({ ...ctx, form: filled }, { ...ctx, form: initialForm, place: undefined }, newFlowOf(filled).filter((k) => k !== "ready"));
   };
-  const [skip, setSkip] = useState<ReadonlySet<StepKey>>(() => new Set(prefill && !editing ? answeredBy({ ...initialForm, ...prefill }) : []));
+  // A Suggested House's steps all count (they stay reachable and show in the progress – the review is the last of them).
+  const [skip, setSkip] = useState<ReadonlySet<StepKey>>(() => new Set(prefill && !editing && !prefill.templateId ? answeredBy({ ...initialForm, ...prefill }) : []));
   // Which entry opened the flow (?entry=, the event open_house_entry) – it goes with the published House.
   const [entry, setEntry] = useState<OpenEntry | null>(null);
   const [continuing, setContinuing] = useState<string | null>(draft ? draft.savedAt : null);
-  const [conflict, setConflict] = useState<Partial<FormState> | null>(draft && prefill ? prefill : null);
-  const [form, setForm] = useState<FormState>(() => (editing ? formFromStay(editing) : draft ? draft.form : { ...initialForm, ...prefill }));
+  // A draft comes back by itself (CLAUDE.md "Start a House – Draft automatisch"); a link's own answers (place, month, theme) go over it.
+  const [form, setForm] = useState<FormState>(() => (editing ? formFromStay(editing) : draft ? { ...draft.form, ...(prefill && !prefill.templateId ? prefill : {}) } : { ...initialForm, ...prefill }));
   // Editing from Manage's "Your House page" list (?detail=space | extras): straight to that part, its button back to the list.
   const [detailParam] = useState<StepKey | null>(() => {
     if (!editing || typeof window === "undefined") return null;
@@ -217,7 +218,12 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     const from: Record<string, StepKey> = { space: "space", extras: EXTRAS_STEP, price: "crew", rooms: "kind", rules: "rules", dates: "where" };
     return detail ? (from[detail] ?? null) : null;
   });
-  const [step, setStep] = useState<StepKey>(() => (editing ? (detailParam ?? "details") : draft ? startFor(draft.form) : prefill ? startFor({ ...initialForm, ...prefill }) : "vibe"));
+  // ?step=review with a template: straight to the last step; the steps before stay reachable through Back (filled in).
+  const reviewOf = (filled: Partial<FormState>, params: URLSearchParams) => Boolean(filled.templateId) && params.get("step") === "review";
+  const [step, setStep] = useState<StepKey>(() =>
+    // A draft goes on at the step it was left at (if that step is still in its flow).
+    editing ? (detailParam ?? "details") : draft ? (newFlowOf(draft.form).includes(draft.step) ? draft.step : startFor(draft.form)) : prefill ? (reviewOf(prefill, new URLSearchParams(window.location.search)) ? "ready" : startFor({ ...initialForm, ...prefill })) : "vibe",
+  );
   // The steps of this form (a new House: the flow; editing: its own list), and the optional details behind them.
   const flowAll = newFlowOf(form);
   const flowSteps0: StepKey[] = flowAll.filter((k) => k !== "ready");
@@ -265,14 +271,16 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       pendingFocus.current = fieldId("hostFee");
       setStep("price");
     }
-    const linked = prefillOf(params.toString(), todayString(), store.places);
+    const linked = prefillOf(params.toString(), todayString(), store.places, store.stays);
     if (linked && !prefillApplied) {
       setPrefillApplied(true);
-      if (continuing !== null) return setConflict(linked);
-      const filled = { ...form, city: "", ...linked };
+      // A draft is on: the link's answers go over it, the step stays where the draft was.
+      if (continuing !== null && !linked.templateId) return setForm((f) => ({ ...f, ...linked }));
+      const filled = linked.templateId ? { ...initialForm, ...linked } : { ...form, city: "", ...linked };
       setForm(filled);
-      setSkip(new Set(answeredBy(filled)));
-      setStep(startFor(filled));
+      setContinuing(null);
+      setSkip(new Set(linked.templateId ? [] : answeredBy(filled)));
+      setStep(reviewOf(linked, params) ? "ready" : startFor(filled));
     }
   }
   // Errors show once a field was left (touched) or moving on was tried on its step.
@@ -320,7 +328,6 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     const filled = againForm(againSource, crewIds);
     setForm(filled);
     setContinuing(null);
-    setConflict(null);
     setSkip(new Set(answeredBy(filled)));
     setStep(startFor(filled));
   }
@@ -331,7 +338,6 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     setForm(filled);
     setSkip(new Set(answeredBy(filled)));
     setContinuing(null);
-    setConflict(null);
     setSourceAsked(true);
     setStep(startFor(filled));
   }
@@ -356,9 +362,9 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   // Autosave: every change is the draft (not while it's still open which one it'll be, not once opened, and never when editing).
   const ownerId = me?.id ?? null;
   useEffect(() => {
-    if (!restore || editing || conflict || openedId || !hasContent(form)) return;
+    if (!restore || editing || openedId || !hasContent(form)) return;
     writeDraft({ form, step, savedAt: new Date().toISOString(), ownerId });
-  }, [form, step, restore, editing, conflict, openedId, ownerId]);
+  }, [form, step, restore, editing, openedId, ownerId]);
 
   function startOver(filled: Partial<FormState> = {}) {
     clearDraft();
@@ -366,7 +372,6 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     setForm(fresh);
     setStep(startFor(fresh));
     setContinuing(null);
-    setConflict(null);
     setTouched(new Set());
     setAttempted(new Set());
   }
@@ -502,6 +507,19 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     }, userId)), { reason: "open" });
   }
 
+  // A House from a Suggested House (CLAUDE.md "Suggested Houses haben keine eigene Seite"): its review checks dates, budget, the Host terms and
+  // the profile itself (TemplateReview), then this makes it – a real House with its templateId, no place yet, the host the signed-in person.
+  const templatePublish = useRef<() => void>(() => {});
+  const tStart = useTranslations("startHouse");
+  function publishTemplate() {
+    requireAuth(() => {
+      const { id } = store.createStay(input(), [], { invite: [], link: false, ...(entry && { entry }) });
+      clearDraft();
+      setOpenedId(id);
+      window.scrollTo({ top: 0 });
+    }, { reason: "open" });
+  }
+
   /** The place found for this House, saved as the host's own: kind, photos, rooms (free spots + the host's), rules, city, rental, rent. */
   function savePlace(): string | null {
     const kind = accommodationOf(form.accommodationType);
@@ -618,7 +636,6 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const tNew = useTranslations("create.newFlow");
   const tCommon = useTranslations("common");
   const share = placeShare(form);
-  const tKind = useTranslations("create.kind");
   // "Host from your place": the rental period on "Where and when?", what the price came from on "Crew and price".
   const rentSource = rentSourceOf(form, ownPlace);
   const windowBounds = form.datesMode === "exact" ? { start: form.startDate, end: form.endDate } : monthBounds(form.month, today, form.monthEnd);
@@ -627,31 +644,26 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const rentNote = rentSource && windowNights > 0 ? tHome("fromRent", { rent: format.price(rentSource.monthlyRent, ownPlace?.currency ?? previewStay.currency), nights: windowNights }) : undefined;
   const kindPlace = accommodationOf(form.accommodationType);
   // "Villa" – or "Picked with the crew" for "Not sure yet".
-  const kindLine = kindPlace ? kindPlace.type.label.charAt(0).toUpperCase() + kindPlace.type.label.slice(1) : form.accommodationCategory === "unsure" ? tKind("unsureLine") : "";
   const placeLine = form.placeMode === "set" ? (share ? tFlow("placeSet", { total: format.price(share.total, previewStay.currency) }) : tFlow("placeSetTitle")) : form.placeMode === "together" ? tFlow("placeTogether") : "";
   // Until there's a cover, the preview shows what's chosen: the picture of the kind of place, else a picture of the theme (and the place,
   // once there is one) from the Houses – never an empty surface once there's an answer.
   const kindCategory = kindPlace?.category.id ?? (form.accommodationCategory && form.accommodationCategory !== "unsure" ? form.accommodationCategory : "");
   const previewImage = (form.accommodationType && TYPE_IMAGE[form.accommodationType]) || (kindCategory && CATEGORY_IMAGE[kindCategory as AccommodationCategoryId]) || (form.vibe && form.customVibe === null ? suggestions[0] : undefined) || undefined;
   // The preview of a new House builds itself up from the answers; editing shows the House as it is.
-  const card = editing ? (
-    <HouseCard stay={previewStay} host={me} crew={me ? [me] : []} preview photoPlaceholder={t("photoPlaceholder")} />
-  ) : (
-    <BuildingCard
-      stay={previewStay}
+  // The live preview (CLAUDE.md "Start a House – Draft automatisch" › Vorschau-Karte): exactly Explore's House card (HouseCard, one feed
+  // column wide – .explore-slide), not a variant of its own. Until there's a photo or a title: the kind's or the theme's picture, a suggested title.
+  const cardStay: Stay = editing ? previewStay : { ...previewStay, title: previewStay.title || titleIdeas[0] || themeName };
+  const card = (
+    <HouseCard
+      stay={cardStay}
       host={me}
-      theme={themeName || null}
-      showTitle={form.title.trim() !== ""}
-      showMeta={form.region.trim() !== "" || form.month !== ""}
-      showDates={form.month !== ""}
-      showPrice={form.placeMode === "set" ? share !== null : form.placeMode === "together" && (form.budgetMin !== "" || form.budgetTbd)}
-      showCrew
-      fallbackImage={previewImage}
-      // The honest status (CLAUDE.md "Open-a-House-Flow neu"): never "Place booked" when opening.
-      placeLabel={form.placeMode === "set" ? tNew("placeStatus.chosen") : form.placeMode === "together" ? tNew("placeStatus.crew_decides") : null}
-      kindLabel={kindLine || null}
+      crew={me ? [me] : []}
+      preview
+      photos={!editing && form.photos.length === 0 && previewImage ? [previewImage] : undefined}
+      photoPlaceholder={t("photoPlaceholder")}
     />
   );
+
 
   // "Check & open" (CLAUDE.md "Open-a-House-Flow neu"): the place's honest status, the rooms' prices, the host's own room, getting paid.
   const placeStatusLine = form.placeSource === "simpulo" ? tNew("ready.placeSimpulo") : form.placeSource === "link" ? tNew("ready.placeLink") : form.placeSource === "own" ? tNew("ready.placeOwn") : form.placeSource === "crew" || form.placeMode === "together" ? tNew("ready.placeCrew") : placeLine;
@@ -719,7 +731,10 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
           />
         </div>
       )}
-      {step === "ready" && (
+      {step === "ready" && form.templateId && (
+        <TemplateReview form={form} patch={patch} me={me} today={today} currency={previewStay.currency} placeLabel={format.placeLabel(previewStay)} publishRef={templatePublish} onPublish={publishTemplate} />
+      )}
+      {step === "ready" && !form.templateId && (
         <div className="space-y-6">
           <ReadySummary
             onEdit={(key) => {
@@ -814,6 +829,10 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
         </Button>
       )
     ) : null
+  ) : step === "ready" && form.templateId ? (
+    <Button size="md" onClick={() => templatePublish.current()}>
+      {tStart("publish")}
+    </Button>
   ) : step === "ready" ? (
     <Button size="md" onClick={publish} disabled={!profileReady}>
       {/* Guests ran the whole flow (CLAUDE.md "Gäste"): they join here – the draft stays and is opened right after signing in. */}
@@ -839,13 +858,10 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     </>
   );
 
-  // Coming back to a draft (CLAUDE.md "Tab-Leiste in den Abläufen"): a quiet line at the top – "Continue your draft" with Continue (the line
-  // goes) and Start over. The draft saves itself, so leaving the flow (a tab, the capsule) needs no question.
-  const [draftOffer, setDraftOffer] = useState(() => continuing !== null && !editing && !conflict);
   // No box: the question lies free on the page. Each new one cross-fades in (200ms; the key restarts it). Back and Next always sit in one
   // row at the bottom of the column – level with the card's bottom edge while the question is shorter than the card.
   const question = (
-    <section className="flex flex-col split:min-h-(--create-card-h)">
+    <section className={cn("flex flex-col", editing ? "split:min-h-(--create-card-h)" : "md:my-auto")}>
       <div key={step} className="animate-[fade-in_200ms_ease-out] motion-reduce:animate-none">
         {/* The flow's name on top (CLAUDE.md "Einstieg in den Abläufen"): the first step introduces it (big heading, one sentence, the question a
             step smaller); from the second only the small grey line "Open a House · Step n of m". Editing keeps its own head. */}
@@ -863,10 +879,10 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
         ) : (
           <h1 className="text-h1 text-ink">{step === INVITE_STEP && form.againFrom ? t("questions.inviteAgain") : t(`questions.${(!editing && flowStep ? flowStep.title : step) as "vibe"}`)}</h1>
         )}
-        <div ref={bodyRef} className="mt-6">
+        <div ref={bodyRef} className={editing ? "mt-6" : "mt-(--flow-gap)"}>
           {body}
         </div>
-        {step === "ready" && (
+        {step === "ready" && !form.templateId && (
           <div className="mt-8 space-y-3">
             <ProfileNote me={me} />
             {/* Voluntary: never a lock on publishing, only why it helps. */}
@@ -877,9 +893,12 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
             )}
           </div>
         )}
+        {/* "Start over": only here, in the overview at the end – a quiet text link that asks once (CLAUDE.md "Start a House – Draft automatisch"). */}
+        {step === "ready" && !editing && <StartOverLink onConfirm={() => startOver()} />}
       </div>
-      {/* Back and Next: a fixed bar at the bottom on every width (CLAUDE.md "Open a House – gemeinsame UI-Regel"), always at the same place –
-          the page's tone, no line; its buttons on the question's column. Phones: over the safe area and, with the keyboard open, right on it. */}
+      {/* Editing (a list, no guided steps): Back and Next as a fixed bar at the bottom – the page's tone, no line; its buttons on the question's
+          column. The new House's steps have theirs in the shared frame (FlowShell). */}
+      {editing && (
       <div data-create-bar className="fixed inset-x-0 bottom-(--vv-kb,0px) z-30 bg-(--bg) pb-[max(12px,var(--safe-bottom))] pt-3 md:bottom-(--tabbar-safe) md:pb-4 md:pt-4">
         <div className="mx-auto w-[min(100%-2*var(--page-margin),1200px)] md:max-split:w-[min(100%-2*var(--page-margin),640px)] split:grid split:grid-cols-[62fr_38fr] split:gap-16">
           <div className="flex flex-nowrap items-center gap-3">
@@ -893,10 +912,12 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
           </div>
         </div>
       </div>
+      )}
     </section>
   );
 
   const openedStay = openedId ? store.stays.find((s) => s.id === openedId) : undefined;
+  if (openedStay && openedStay.templateId) return <TemplatePublished stay={openedStay} me={me} />;
   if (openedStay) return <OpenedScreen stay={openedStay} notified={notified} host={me} form={form} linkToken={linkToken} preselect={preselect} />;
 
   return (
@@ -906,42 +927,22 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
           <LinkParams onRead={readLinkParams} />
         </Suspense>
       )}
-      {progress !== null && (
-        // Phones only: along the foot of the focus bar (56px under the status bar's strip). From 744px the flow has the floating top bar –
-        // no full-width line under it (CLAUDE.md "Geteilte Kapsel mit schrägem Schnitt"); "Step 4 of 9 · about 2 min left" stays.
-        <div aria-hidden className="fixed inset-x-0 top-(--header-total) z-30 h-0.5 bg-ink/8 max-md:top-[calc(var(--header-total)+3.5rem-2px)] max-md:z-41 md:hidden">
-          <div className="h-full bg-ink transition-[width] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none" style={{ width: `${progress * 100}%` }} />
-        </div>
-      )}
       <span className="sr-only" aria-live="polite">
         {progress !== null ? tFlow("progress", { current: flowIndex + 1, total: flowSteps.length }) : ""}
       </span>
-      <CreateLayout
-        bar
-        aside={
+      {(() => {
+        const aside = (
           <>
-            <div className={CARD_BOX}>{card}</div>
+            <div className={editing ? CARD_BOX : FLOW_CARD_BOX}>{card}</div>
             {!editing && me && (me.socials ?? []).length === 0 && (
-              <p className={cn(CARD_BOX, "mt-3 text-small text-muted")}>
+              <p className={cn(FLOW_CARD_BOX, "mt-3 text-small text-muted")}>
                 {t.rich("socialsHint", { link: (chunks) => <a href="/profile?edit=1" target="_blank" rel="noopener noreferrer" className="text-ink underline underline-offset-4">{chunks}</a> })}
               </p>
             )}
           </>
-        }
-      >
-        {/* A link with answers of its own while a draft came back: which it'll be. */}
-        {draftOffer && continuing !== null && !conflict && !editing && (
-          <div data-draft-offer className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted">
-            <span>{tFlow("continueDraft")}</span>
-            <button type="button" onClick={() => setDraftOffer(false)} className="font-semibold text-ink underline-offset-4 hover:underline">
-              {tFlow("continue")}
-            </button>
-            <button type="button" onClick={() => (setDraftOffer(false), startOver())} className="font-semibold text-ink underline-offset-4 hover:underline">
-              {tFlow("startOver")}
-            </button>
-          </div>
-        )}
-        {conflict && continuing !== null && !editing && <DraftLine savedAt={continuing} conflict={conflict} onKeep={() => setConflict(null)} onStartOver={startOver} />}
+        );
+        const inner = (
+          <>
         {/* Phones and narrow windows: the live preview behind a button. */}
         <div className="mb-4 flex justify-end split:hidden">
           <Button variant="secondary" onClick={() => setPreviewOpen(true)}>
@@ -962,7 +963,27 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
           />
         )}
         {question}
-      </CreateLayout>
+          </>
+        );
+        if (editing) return <CreateLayout bar aside={aside}>{inner}</CreateLayout>;
+        // A new House: the guided steps' frame (CLAUDE.md "Abläufe – ein Step-Gerüst") – segmented progress, Back · Next at the bottom, from
+        // 744px one window without scrolling, full width on the page grid, the preview card on the right (as high as the window lets it).
+        return (
+          <FlowShell
+            data-create-steps
+            steps={flowSteps.length}
+            current={Math.max(0, flowIndex)}
+            progressLabel={tFlow("progress", { current: flowIndex + 1, total: flowSteps.length })}
+            onBack={canGoBack ? back : null}
+            backLabel={t("back")}
+            actions={actions}
+            aside={aside}
+            className="create-flow animate-[fade-in_150ms_ease-out] motion-reduce:animate-none"
+          >
+            {inner}
+          </FlowShell>
+        );
+      })()}
 
       <Sheet open={previewOpen} onClose={() => setPreviewOpen(false)} title={t("livePreview")}>
         <div className="mx-auto max-w-90">{card}</div>
@@ -975,6 +996,8 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
 /** The preview card's fixed size: 360 × 450 (4:5) – the same in every step and on the success screen. */
 const CARD_W = 360;
 const CARD_BOX = "mx-auto w-[min(100%,360px)]";
+/** In the steps' frame: exactly one Explore feed column wide (.explore-slide), the same card as in the feed. */
+const FLOW_CARD_BOX = "explore-slide mx-auto max-w-full";
 
 /**
  * Open a House's page: one centred container (at most 1200px, the header's margins), two columns 62 : 38 (the golden section), 64px apart,
@@ -994,54 +1017,6 @@ function CreateLayout({ aside, children, bar = false }: { aside: ReactNode; chil
           <div className="w-full">{aside}</div>
         </div>
       </aside>
-    </div>
-  );
-}
-
-/** Above the steps when a draft came back: from when, and the way to start over. A link with answers of its own asks which it'll be. */
-function DraftLine({ savedAt, conflict, onKeep, onStartOver }: { savedAt: string; conflict: Partial<FormState> | null; onKeep: () => void; onStartOver: (filled?: Partial<FormState>) => void }) {
-  const t = useTranslations("create.resume");
-  const format = useFormat();
-  const anchor = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const [confirming, setConfirming] = useState(false);
-  const open = confirming || conflict !== null;
-  const close = () => {
-    setConfirming(false);
-    onKeep();
-  };
-  useDismiss(open, close, anchor, anchor, panel);
-  const place = conflict?.city || conflict?.region?.split(",")[0];
-  return (
-    <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted">
-      <span>{savedAt ? t("line", { date: format.day(savedAt) }) : t("lineNoDate")}</span>
-      <button ref={anchor} type="button" onClick={() => setConfirming((on) => !on)} aria-expanded={open} className="font-semibold text-ink underline-offset-4 hover:underline">
-        {t("startOver")}
-      </button>
-      <MenuLayer open={open} onClose={close} anchor={anchor} panelRef={panel} align="start" width={280} label={conflict ? t("conflictLabel") : t("discardTitle")} tone="light" panelProps={{ role: "dialog", "aria-label": conflict ? t("conflictLabel") : t("discardTitle") }} panelClassName="glass-panel animate-fade-in w-[min(280px,calc(100vw-32px))] rounded-[20px]! p-4">
-            {conflict ? (
-              <div className="flex flex-col gap-2">
-                <Button size="md" onClick={close}>
-                  {t("continueDraft")}
-                </Button>
-                <Button variant="secondary" size="md" onClick={() => onStartOver(conflict)}>
-                  {place ? t("startNewWith", { place }) : t("startNew")}
-                </Button>
-              </div>
-            ) : (
-              <>
-                <p className="text-body font-semibold text-ink">{t("discardTitle")}</p>
-                <div className="mt-3 flex items-center gap-3">
-                  <Button size="md" onClick={() => onStartOver()}>
-                    {t("discard")}
-                  </Button>
-                  <Button variant="tertiary" onClick={close}>
-                    {t("keep")}
-                  </Button>
-                </div>
-              </>
-            )}
-      </MenuLayer>
     </div>
   );
 }
@@ -1153,4 +1128,30 @@ function LinkParams({ onRead }: { onRead: (params: URLSearchParams) => void }) {
   const read = useEffectEvent(() => onRead(new URLSearchParams(key)));
   useEffect(() => read(), [key]);
   return null;
+}
+
+/** The overview's quiet "Start over": a first tap asks "Discard this draft?" right in the line (Discard · Keep), the second clears it. */
+function StartOverLink({ onConfirm }: { onConfirm: () => void }) {
+  const t = useTranslations("create.resume");
+  const [asking, setAsking] = useState(false);
+  const link = "font-semibold text-ink underline-offset-4 hover:underline";
+  return (
+    <p data-start-over className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted">
+      {asking ? (
+        <>
+          <span>{t("discardTitle")}</span>
+          <button type="button" onClick={() => (setAsking(false), onConfirm())} className={link}>
+            {t("discard")}
+          </button>
+          <button type="button" onClick={() => setAsking(false)} className={link}>
+            {t("keep")}
+          </button>
+        </>
+      ) : (
+        <button type="button" onClick={() => setAsking(true)} className="underline-offset-4 hover:text-ink hover:underline">
+          {t("startOver")}
+        </button>
+      )}
+    </p>
+  );
 }

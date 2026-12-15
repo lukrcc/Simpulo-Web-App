@@ -21,7 +21,7 @@ export function houseShareDescription(stay: Stay): string {
     tEn(`house.model.lifestyles.${lifestyleOf(stay)}.name`),
     tEn(`house.model.duration.${living.duration}`),
     tEn(`house.model.room.${living.room}`),
-    ...(price ? [tEn("share.meta.price", { approx: stay.currency !== "EUR" || price.estimated ? "≈ " : "", amount: euro(price.amount) })] : []),
+    ...(price ? [tEn("share.meta.price", { approx: stay.currency !== "EUR" || price.estimated ? "≈ " : "", amount: price.max ? `${euro(price.amount)}–${euro(price.max)}` : euro(price.amount) })] : []),
     tEn("share.meta.crew", { in: stay.spotsFilled, total: stay.spotsTotal }),
   ];
   return parts.join(" · ");

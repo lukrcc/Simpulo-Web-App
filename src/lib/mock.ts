@@ -554,6 +554,9 @@ export interface Stay {
   /** A real House started from a Suggested House ("Start this House"): the proposal's id. While their dates overlap, Explore shows this House
    *  instead of the proposal (lib/data/visibleHouses.ts), and the proposal's page points here. */
   templateId?: string;
+  /** The cover (CLAUDE.md "Cover-Bilder"): where it comes from – Unsplash (hotlinked, the photographer credited), an upload or a fallback. Its
+   *  url is also photos[0]. Unset: the House's own photos as before. */
+  cover?: import("./data/coverFallbacks").HouseCover;
   /** A Suggested House: how many said "Find my people for this" (mock state; starts at 0) */
   interested?: number;
   /** The cover photo's colour (hex) – the stage takes a breath of it (lib/stageTint.ts). Computed on upload (TODO backend); the mock reads it
@@ -952,7 +955,10 @@ export type ChatCard =
   | { kind: 'plan'; place?: string; month?: string; answer?: 'in' | 'notNow' }
   /** A Simpulo notice about your plans (CLAUDE.md "Benachrichtigungen bei Intent-Treffern"): a group forming or a House matches your intent,
    *  or your plan's month is over – words from en.ts (messages.thread.cards.notice), the link to act. */
-  | { kind: 'notice'; notice: 'group' | 'house' | 'expired'; where: string; month: string; href: string; count?: number; size?: number };
+  | { kind: 'notice'; notice: 'group' | 'house' | 'expired'; where: string; month: string; href: string; count?: number; size?: number }
+  /** Someone asked you along on a group request (CLAUDE.md "Entscheidungen nur in Manage"): a status card in your Simpulo chat – "Review in
+   *  Manage →" while it's open, the outcome after. Read live from the request. */
+  | { kind: 'joinRequest'; requestId: string };
 
 /**
  * App-generated line in a House thread: a translation key plus its values. Membership and the House's milestones only

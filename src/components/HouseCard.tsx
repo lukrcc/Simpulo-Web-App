@@ -1,6 +1,6 @@
 "use client";
 
-import { StartHouseHover } from "@/components/stay/StartHouseSheet";
+import { findHref, startHref } from "@/lib/startSuggested";
 import { SuggestedTabContent } from "@/components/ui/SuggestedTab";
 import { useRoomHint } from "@/lib/houses/useRooms";
 import { hostLivesHere } from "@/lib/ownPlaces";
@@ -8,8 +8,8 @@ import { DEPTH_CAPSULE, depthOf } from "@/config/depth";
 import { usePeopleSignal, useYourPeople } from "@/lib/useYourPeople";
 import { useTodayIso } from "@/lib/birthDate";
 import { canPay, useDepthChoice, usePlatformPhase } from "@/config/platform";
-import { Camera, ChevronLeft, ChevronRight, MessageCircle, UserRound } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { Camera, ChevronLeft, ChevronRight, MessageCircle, UserRound, Info, Users } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
@@ -147,6 +147,7 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
   const example = Boolean(stay.isExample);
   const tPlatform = useTranslations("platform");
   const tSuggested = useTranslations("suggested");
+  const tCover = useTranslations("coverPicker");
   // The social depth (config/depth.ts): "Easy House" / "Deep House" in the same slot, last in line – only while the choice is on, never in the
   // Spotlight; Balanced (the default) stays quiet.
   const depthOn = useDepthChoice();
@@ -184,7 +185,10 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
   const clipRef = useRef<HTMLDivElement>(null);
   useNotchClip(revealRef, clipRef);
 
-  const target = href ?? `/house/${stay.slug}`;
+  // A Suggested House has no page of its own (CLAUDE.md "Suggested Houses haben keine eigene Seite"): the card is Start a House at its review.
+  const target = href ?? (example ? startHref(stay) : `/house/${stay.slug}`);
+  const formatter = useFormatter();
+  const monthYear = formatter.dateTime(new Date(`${stay.startDate.slice(0, 7)}-01T00:00:00Z`), { month: "long", year: "numeric", timeZone: "UTC" });
   // "you": the viewer; logged out (How it works shows how a host sees it) the person given as host stands in.
   // "none": no tab at all (the House page names its host beside the photo).
   const tabPerson = notch === "none" ? undefined : notch === "you" ? (me ?? host) : host;
@@ -304,8 +308,9 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
               Crew House – a Hosted House says what the host offers further down. */}
           {footer === "explore" && <ModelLine stay={stay} />}
           {/* Date · Place.short – the city or region, never the country. */}
+          {/* Date · Place.short – the city or region, never the country. A Suggested House: "Month Year · City" (an idea, its dates move). */}
           <p className="mt-1 truncate text-small text-on-image/85">
-            {format.stayDates(stay)}
+            {example ? monthYear : format.stayDates(stay)}
             {placeShortOf(stay) && ` · ${placeShortOf(stay)}`}
           </p>
           {footer === "archive" ? (
@@ -328,6 +333,7 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
               <p className="mt-1 flex min-w-0 items-baseline gap-1.5 text-body text-on-image">
                 <CardPrice as="span" stay={stay} className="truncate font-semibold" />
                 {!example && <span className="shrink-0 text-small text-on-image/85">· {tModel("inLine", { in: crewInOf(store, stay), total: stay.spotsTotal })}</span>}
+                {example && <span className="shrink-0 text-small text-on-image/85">· {tSuggested("facts.people", { count: stay.spotsTotal })}</span>}
               </p>
               {offer && (
                 <p className="mt-1 truncate text-small text-on-image/85">{tModel("hostOffers", { offer: offer.text })}</p>
@@ -354,7 +360,18 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
                   Spotlight: no footer, no socials. */}
               {/* An example: no faces – quietly how many it's for. */}
               {/* A Suggested House: nobody in it yet – "Be the first", or how many want to go once someone does. */}
-              {example && <p className="mt-3 text-small text-on-image/85">{stay.interested ? tSuggested("interested", { count: stay.interested }) : tSuggested("beFirst")}</p>}
+              {/* A Suggested House: two ways in – start it yourself (the review of Start a House) or find people for it. */}
+              {example && !preview && (
+                <div className="pointer-events-auto mt-3 flex flex-wrap gap-2 [text-shadow:none]">
+                  <Link href={startHref(stay)} data-start-house className="inline-flex h-9 items-center rounded-full bg-plate px-4 text-small font-semibold text-(--plate-ink) transition-[filter] hover:brightness-95">
+                    {tSuggested("start")}
+                  </Link>
+                  <Link href={findHref(stay)} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-(--image-badge) px-4 text-small font-semibold text-on-image backdrop-blur-md transition-colors hover:bg-(--image-badge)/80">
+                    <Users aria-hidden className="size-4" />
+                    {tSuggested("findPeopleShort")}
+                  </Link>
+                </div>
+              )}
               {context === "grid" && host && !example && (
                 <div className="mt-3 flex items-center justify-between gap-3">
                   <CompactCrew stay={stay} crew={crew} urgent={urgent} facesOnly />
@@ -415,8 +432,19 @@ export function HouseCard({ stay, host, crew = [], notch = "host", footer = "exp
       ) : (
         tabPerson && <CardTab host={tabPerson} label={notch === "you" ? tHome("you") : undefined} linked={tabLinked} className="max-w-[calc(100%-64px)]" />
       )}
-      {/* A Suggested House (CLAUDE.md "Suggested → Start this House"): "Start this House" on hover – the sheet, not the card's page. */}
-      {stay.kind === "suggested" && !gallery && !preview && <StartHouseHover stayId={stay.id} />}
+      {/* An Unsplash cover on show: a small ⓘ bottom right on the picture, its tooltip the credit (CLAUDE.md "Cover-Bilder"). */}
+      {!gallery && stay.cover?.source === "unsplash" && stay.cover.photographerName && photos[active] === stay.cover.url && (
+        <span
+          tabIndex={0}
+          role="img"
+          aria-label={tCover("creditPlain", { name: stay.cover.photographerName })}
+          data-tooltip-info={tCover("creditPlain", { name: stay.cover.photographerName })}
+          data-cover-info
+          className="absolute bottom-3 right-3 z-30 grid size-6 place-items-center rounded-full bg-(--image-badge) text-on-image backdrop-blur-md"
+        >
+          <Info aria-hidden className="size-3.5" strokeWidth={2.25} />
+        </span>
+      )}
       {/* The light on the ground under the card, on hover (behind the card, 8px under its edge). */}
     </article>
   );

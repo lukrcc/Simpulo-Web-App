@@ -46,7 +46,7 @@ const money = (amount: number, currency: string) => new Intl.NumberFormat("en", 
 export function ogPrice(stay: Pick<Stay, "accommodationStatus" | "pricePerPerson" | "budgetPerPerson" | "currency" | "priceCap">): string {
   const price = guestPrice(stay);
   if (!price) return tEn("og.priceTbd");
-  return `${money(price.amount, stay.currency)} pp${price.estimated ? ` ${tEn("common.estimated")}` : ""}`;
+  return `${money(price.amount, stay.currency)}${price.max ? `–${money(price.max, stay.currency)}` : ""} pp${price.estimated ? ` ${tEn("common.estimated")}` : ""}`;
 }
 
 /** "Feb 12 – 26" – stored dates are calendar dates, so in UTC. */

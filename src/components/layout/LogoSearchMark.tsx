@@ -16,7 +16,7 @@ export function LogoSearchMark({ className }: { className?: string }) {
   const label = useDevSetting("searchLabel");
   return (
     <span className={cn("inline-flex items-baseline whitespace-nowrap", className)}>
-      <span className="text-ink text-logo-xs">
+      <span data-logo-text className="text-ink text-logo-xs">
         simpul
         <span className="text-(--accent)">o</span>
       </span>

@@ -2,7 +2,8 @@
 
 import { messagesBase, useMessagesScope } from "@/lib/messagesScope";
 import { useBack } from "@/components/ui/BackButton";
-import { BellOff, ChevronLeft, ChevronRight, LifeBuoy, MapPin, Sparkles } from "lucide-react";
+import { BellOff, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
+import { SimpuloO } from "@/components/ui/SuggestedTab";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { openGetHelp } from "@/lib/support/feedback";
@@ -20,19 +21,22 @@ import type { Stay, Thread, User } from "@/lib/types";
 import type { MoreMenuItem } from "@/components/ui/MoreMenu";
 import { cn, housePhotos } from "@/lib/utils";
 
-/**
- * The chat's head (CLAUDE.md "Messages neu – ruhig wie ein Messenger"): fixed at the top of the chat, a fine line under it. Left the picture and
- * the name (+ Verified), under it the context in a slightly darker secondary ("Writers' House Tbilisi · Sololaki · Nov 3–10"). A person's
- * picture and name open their card (openProfile); a House chat's picture and name open the House page. Right "{House} ›" to the House page
- * when a person's chat is about one, then the chat's "…". Phones: the way back to the list first.
- */
-export function ChatTitleBar({ thread, stay, other, embedded, menu }: { thread?: Thread; stay?: Stay; other?: User; embedded: boolean; /** The chat's "…" */ menu?: React.ReactNode }) {
+/** What a chat's head shows (the phone's head row and, from 744px, the top bar's pill on /messages): the picture – a House a rounded square,
+ *  a person a circle, Simpulo and Support their mark on a neutral ground –, the name, the context line, where a click leads. */
+function useChatHead({ thread, stay, other, size }: { thread?: Thread; stay?: Stay; other?: User; size: 28 | 40 }) {
   const t = useTranslations("messages.thread");
   const tSupport = useTranslations("help.conversation");
   const f = useFormat();
   const store = useStore();
   const muted = thread ? (settingsOf(getCurrentUser(store)).mutedThreads ?? []).includes(thread.id) : false;
-  const box = "relative size-10 shrink-0 overflow-hidden bg-line";
+  const dim = size === 28 ? "size-7" : "size-10";
+  const box = cn("relative shrink-0 overflow-hidden bg-line", dim);
+  const square = size === 28 ? "rounded-[8px]" : "rounded-[10px]";
+  const mark = (
+    <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-(--fill)", dim)}>
+      <SimpuloO size={size === 28 ? 14 : 18} />
+    </span>
+  );
   let picture: React.ReactNode = null;
   let name = "";
   let href: string | null = null;
@@ -41,18 +45,14 @@ export function ChatTitleBar({ thread, stay, other, embedded, menu }: { thread?:
     const request = store.placeRequests.find((r) => r.id === thread.placeRequestId);
     const place = store.places.find((p) => p.id === thread.placeId);
     name = request?.houseTitle ?? t("unknown");
-    picture = <span className={cn(box, "rounded-[10px]")}>{place?.photos[0] && <Img src={place.photos[0]} alt="" fill sizes="40px" className="object-cover" />}</span>;
+    picture = <span className={cn(box, square)}>{place?.photos[0] && <Img src={place.photos[0]} alt="" fill sizes={`${size}px`} className="object-cover" />}</span>;
   } else if (thread && isSimpuloThread(thread)) {
     name = tSupport("simpulo");
-    picture = (
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-(--brand-action) text-on-signal">
-        <Sparkles aria-hidden className="size-4" />
-      </span>
-    );
+    picture = mark;
   } else if (thread?.type === "crew") {
     name = thread.title ?? t("unknown");
     picture = (
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-(--chip-bg) text-ink">
+      <span className={cn("flex shrink-0 items-center justify-center bg-(--chip-bg) text-ink", dim, square)}>
         <MapPin aria-hidden className="size-4" />
       </span>
     );
@@ -60,18 +60,14 @@ export function ChatTitleBar({ thread, stay, other, embedded, menu }: { thread?:
     const cover = housePhotos(stay, findUser(store, stay.hostId))[0];
     name = stay.title;
     href = `/house/${stay.slug}`;
-    picture = <span className={cn(box, "rounded-[10px]")}>{cover && <Img src={cover} alt="" fill sizes="40px" className="object-cover" />}</span>;
+    picture = <span className={cn(box, square)}>{cover && <Img src={cover} alt="" fill sizes={`${size}px`} className="object-cover" />}</span>;
   } else if (other) {
     name = other.name.split(" ")[0];
     person = other;
-    picture = <PersonPhoto src={other.photos[0]} alt="" name={other.name} size={40} className="size-10" />;
+    picture = <PersonPhoto src={other.photos[0]} alt="" name={other.name} size={size} className={dim} />;
   } else if (!thread) {
     name = tSupport("title");
-    picture = (
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-inverse">
-        <LifeBuoy aria-hidden className="size-4" />
-      </span>
-    );
+    picture = mark;
   } else {
     name = t("unknown");
   }
@@ -82,6 +78,53 @@ export function ChatTitleBar({ thread, stay, other, embedded, menu }: { thread?:
       ? [place, f.stayDates(stay), t("headInOf", { in: crewInOf(store, stay), total: stay.spotsTotal })].filter(Boolean).join(" · ")
       : [stay.title, place, f.stayDates(stay)].filter(Boolean).join(" · ")
     : null;
+  return { picture, name, context, href, person, muted };
+}
+
+/**
+ * The top bar's pill on /messages (CLAUDE.md "Messages – Chat-Info in der Top-Bar", from 744px): where the search pill stands, the open chat –
+ * the picture (a House a rounded square, a person a circle), the title on one line (…), under it small "place · dates · N of M in" or a person's
+ * context; the same height and style as the bar's other pills. A House chat leads to the House page, a person opens their card (openProfile).
+ */
+export function ChatTopPill({ thread, stay, other }: { thread?: Thread; stay?: Stay; other?: User }) {
+  const { picture, name, context, href, person } = useChatHead({ thread, stay, other, size: 28 });
+  const pill = "material float-press pointer-events-auto flex h-(--float-height) max-w-[min(360px,32vw)] min-w-0 items-center gap-2.5 rounded-full pl-1.5 pr-4 text-left";
+  const inner = (
+    <>
+      {picture}
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="truncate text-nav font-semibold text-ink">{name}</span>
+        {context && <span className="truncate text-caption text-muted">{context}</span>}
+      </span>
+    </>
+  );
+  if (person)
+    return (
+      <ProfileTrigger userId={person.id} data-chat-top-pill className={pill}>
+        {inner}
+      </ProfileTrigger>
+    );
+  if (href)
+    return (
+      <Link href={href} data-chat-top-pill className={pill}>
+        {inner}
+      </Link>
+    );
+  return (
+    <span data-chat-top-pill className={pill}>
+      {inner}
+    </span>
+  );
+}
+
+/**
+ * The chat's head on phones (CLAUDE.md "Messages neu – ruhig wie ein Messenger"; from 744px the top bar's pill takes its place – ChatTopPill):
+ * left the picture and the name (+ Verified), under it the context. A person opens their card (openProfile); a House chat the House page. Right
+ * "{House} ›" when a person's chat is about one, then the chat's "…". The way back to the list first.
+ */
+export function ChatTitleBar({ thread, stay, other, embedded, menu }: { thread?: Thread; stay?: Stay; other?: User; embedded: boolean; /** The chat's "…" */ menu?: React.ReactNode }) {
+  const t = useTranslations("messages.thread");
+  const { picture, name, context, href, person, muted } = useChatHead({ thread, stay, other, size: 40 });
   const label = (
     <span className="flex min-w-0 items-center gap-1">
       <span className="truncate text-body font-semibold text-ink">{name}</span>

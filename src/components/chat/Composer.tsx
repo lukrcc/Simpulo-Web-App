@@ -5,7 +5,7 @@ import { DIRECT_MESSAGE_POLICY } from "@/config/policies";
 import { Receipt, ArrowUp, ShieldCheck, ClipboardList, CreditCard, FileText, Home, HousePlus, Paperclip, Plus, Reply, Smile, Vote, X, type LucideIcon, Sparkles } from "lucide-react";
 import { ChatCardSheet, type ChatCardKind } from "./ChatCardSheet";
 
-const CARD_ICONS: Record<ChatCardKind, LucideIcon> = { place: Home, poll: Vote, payment: CreditCard, cost: Receipt, checkin: ClipboardList, deposit: ShieldCheck, plan: HousePlus, notice: Sparkles };
+const CARD_ICONS: Record<ChatCardKind, LucideIcon> = { place: Home, poll: Vote, payment: CreditCard, cost: Receipt, checkin: ClipboardList, deposit: ShieldCheck, plan: HousePlus, notice: Sparkles, joinRequest: Home };
 import { useTranslations } from "next-intl";
 import { contactsUnlocked, hasContacts } from "@/lib/contactFilter";
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";

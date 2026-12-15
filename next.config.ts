@@ -20,6 +20,13 @@ const nextConfig: NextConfig = {
     return [
       // The password page of the preview gate and the demo is /preview (old demo links keep working, with ?next=).
       { source: "/demo-login", destination: "/preview", permanent: false },
+      // Suggested Houses have no page of their own (CLAUDE.md "Suggested Houses haben keine eigene Seite"): the card leads straight into Start a
+      // House at its review (/start = /create), "Find people" into Find people (/find = /go) – the query goes along. Old links to a proposal's
+      // page land on its review.
+      { source: "/start", destination: "/create", permanent: false },
+      { source: "/find", destination: "/go", permanent: false },
+      { source: "/house/suggested-:num(\\d{3})-:rest", destination: "/start?template=sg-:num&step=review", permanent: true },
+      { source: "/house/:id(sg-\\d{3})", destination: "/start?template=:id&step=review", permanent: true },
       // Themes and Short Trips are no pages of their own any more (CLAUDE.md "Explore – Houses | Places"): Explore with the filter set.
       { source: "/themes", destination: "/houses", permanent: true },
       { source: "/themes/:theme", destination: "/houses?vibe=:theme", permanent: true },

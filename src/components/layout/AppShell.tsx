@@ -4,7 +4,6 @@ import { QuickIntroSheet } from "@/components/profile/QuickIntroSheet";
 import { HelpFeedbackSheet } from "@/components/help/HelpFeedback";
 import { ContactSimpuloSheet } from "@/components/help/ContactSimpulo";
 import { InviteFriendsSheet } from "@/components/people/InviteFriendsSheet";
-import { StartHouseSheet } from "@/components/stay/StartHouseSheet";
 import { WaitlistSheet } from "@/components/platform/WaitlistSheet";
 import { OfflineBanner } from "@/components/states/OfflineBanner";
 import { GetAppDialog } from "@/components/GetAppDialog";
@@ -44,7 +43,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* "Invite friends": one sheet, opened from wherever it stands (lib/inviteFriends.ts). */}
       <Suspense fallback={null}>
         <InviteFriendsSheet />
-        <StartHouseSheet />
       </Suspense>
       {/* The move-in sheet from the address (?movein=) – every "Pay" (CLAUDE.md "Move-in-Blatt"). */}
       <Suspense fallback={null}>

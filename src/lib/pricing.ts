@@ -1,9 +1,9 @@
 // A House's price per person for guests – ONE function for cards, the Spotlight, the House page and the request (CLAUDE.md "Preis auf Karten –
 // eine Zahl"). Always what a guest pays: the rent share plus Simpulo's service fee (lib/fees.ts guestFee – the same as the payment step), never
-// a range and never "≈".
+// "≈"; a range only while no place is picked (the budget per person, "est.").
 //   · fixed (the place is locked): the share + fee, exact in the House's currency;
-//   · variable (found together): the price at the host's planned crew size – the middle of the host's budget per person + fee –, rounded to
-//     whole tens of the viewer's currency, marked as an estimate ("€560 pp est.");
+//   · variable (no place picked yet): the host's budget range per person + fee, rounded to whole tens of the viewer's currency, marked as an
+//     estimate ("€500–700 pp est.");
 //   · the cap (variable only): `priceCap` + fee – "You never pay more than €X"; without one in the data, no cap.
 import { guestFee, stayMonths } from "./fees";
 import { convertApprox } from "./rates";
@@ -24,6 +24,11 @@ export interface GuestPrice {
   currency: string;
   /** Rooms by tier (CLAUDE.md "Move-in-Konfigurator"): the cheapest free room without extras – shown "from €x pp" */
   from?: boolean;
+  /**
+   * No place picked yet (CLAUDE.md "Suggested Houses haben keine eigene Seite"): the top of the budget range per person (with the fee) – shown
+   * "€X–Y pp est."; `amount` is then the bottom. Undefined when the range is one number.
+   */
+  max?: number;
 }
 
 /** Share + the guest's service fee, in the House's currency (unrounded share in, whole units out). */
@@ -61,9 +66,11 @@ export function guestPrice(stay: PricedStay, to?: Currency | string | null): Gue
   if (stay.accommodationStatus === "locked" && stay.pricePerPerson)
     return { amount: Math.round(convert(withFee(stay.pricePerPerson, stay.currency, stayMonths(stay)))), estimated: false, cap: null, currency: code };
   if (stay.budgetPerPerson) {
-    const planned = (stay.budgetPerPerson.min + stay.budgetPerPerson.max) / 2;
+    // No place picked yet: the budget as a range (both ends with the fee), an estimate.
     const cap = stay.priceCap ? Math.round(convert(withFee(stay.priceCap, stay.currency, stayMonths(stay)))) : null;
-    return { amount: roundEstimate(convert(withFee(planned, stay.currency, stayMonths(stay)))), estimated: true, cap, currency: code };
+    const low = roundEstimate(convert(withFee(stay.budgetPerPerson.min, stay.currency, stayMonths(stay))));
+    const high = roundEstimate(convert(withFee(Math.max(stay.budgetPerPerson.min, stay.budgetPerPerson.max), stay.currency, stayMonths(stay))));
+    return { amount: low, estimated: true, cap, currency: code, ...(high > low && { max: high }) };
   }
   return null;
 }

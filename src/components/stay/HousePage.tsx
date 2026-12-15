@@ -9,6 +9,7 @@
 //     chat) · A typical day · House rules (only with data);
 //   – "More houses like this" under it (the caller).
 // Phones: the head row is ‹ Back and the icons, the capsule a fixed bar at the bottom; the hero in one column.
+import { CoverCredit } from "@/components/create/CoverPicker";
 import { BadgeCheck, ChevronLeft, MessageCircle, Share, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -318,7 +319,11 @@ function HouseHero({ archive, stay, host, crew, conflict, onMessageHost }: { arc
     <div data-house-hero className="grid gap-(--card-gap) md:grid-cols-[minmax(0,40fr)_minmax(0,60fr)]">
       {/* ONE cover (CLAUDE.md "House-Detail": the vibe or the city, never the real place – findable by image search otherwise): no gallery, no
           counter, no arrows; the host's pill top left stays. Phones 16:9; from 744px the box's height (object-fit: cover), at least 4:5. */}
-      <HouseCard stay={stay} host={host} crew={crew} gallery eager tabLinked noSave photos={cover ? [cover] : undefined} className="max-md:aspect-video md:aspect-auto md:h-full md:min-h-[clamp(360px,calc((100vw-2*var(--page-gutter))*0.4*1.25),640px)]" />
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <HouseCard stay={stay} host={host} crew={crew} gallery eager tabLinked noSave photos={cover ? [cover] : undefined} className="max-md:aspect-video md:aspect-auto md:flex-1 md:min-h-[clamp(360px,calc((100vw-2*var(--page-gutter))*0.4*1.25),640px)]" />
+        {/* An Unsplash cover: "Photo by NAME on Unsplash" under it, both linked (CLAUDE.md "Cover-Bilder"). */}
+        {stay.cover && stay.cover.url === cover && <CoverCredit cover={stay.cover} className="px-1" />}
+      </div>
       <div data-house-box className="ground-dark flex min-w-0 flex-col rounded-(--card-radius) p-6 text-ink md:p-7">
         <p className="truncate text-eyebrow uppercase text-muted">
           {stay.customVibe?.trim() || format.vibe(stay.vibe)} · {tModel(`lifestyles.${lifestyleOf(stay)}.name`)}

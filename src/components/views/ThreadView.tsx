@@ -14,7 +14,10 @@ import { DoItAgainCard } from "@/components/chat/ChatCards";
 import { Composer, type ReplyDraft } from "@/components/chat/Composer";
 import { MessageList } from "@/components/chat/MessageList";
 import { DEFAULT_CHAT_COLOR, OwnChatColorContext, useChatColor, type ChatColor } from "@/lib/chatColors";
-import { ChatTitleBar, CrewChatMenu } from "@/components/chat/ThreadHeader";
+import { ChatTitleBar, ChatTopPill, CrewChatMenu } from "@/components/chat/ThreadHeader";
+import { createPortal } from "react-dom";
+import { useHeaderSlot } from "@/lib/headerSlot";
+import type { User } from "@/lib/types";
 import { SafetyMenu } from "@/components/safety/SafetyMenu";
 import { useRouter } from "next/navigation";
 import { useOfferInstall } from "@/components/installPromptContext";
@@ -76,7 +79,7 @@ function SupportContent({ embedded }: { embedded: boolean }) {
   return (
     <ThreadFrame
       embedded={embedded}
-      head={<ChatTitleBar embedded={embedded} />}
+      head={embedded ? <ChatTopSlot /> : <ChatTitleBar embedded={embedded} />}
       composer={
         <Composer
           threadId={SUPPORT_THREAD_ID}
@@ -258,6 +261,12 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
   const me = store.currentUserId;
   const fromName = request ? (findUser(store, request.fromId)?.name.split(" ")[0] ?? "") : "";
   const toName = request ? (findUser(store, request.toId)?.name.split(" ")[0] ?? "") : "";
+  const menu =
+    thread.type === "house" && stay ? (
+      <CrewChatMenu stay={stay} threadId={thread.id} />
+    ) : other ? (
+      <SafetyMenu target={{ kind: "user", id: other.id }} user={other} onBlocked={() => router.push("/messages")} />
+    ) : undefined;
   const requestBar =
     request && request.toId === me && request.state === "pending" ? (
       <div data-message-request className="glass-float mx-4 mt-2 flex flex-wrap items-center justify-center gap-3 rounded-[24px] px-4 py-2.5 shadow-(--shadow-float)">
@@ -292,23 +301,19 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
       // From 744px the House or person, the crew, settings and "…" are the info bar under list and chat (ChatInfoBar); phones keep the head.
       head={
         <>
-          {/* The title capsule (CLAUDE.md "Messages – Titel-Kapsel"): picture, name, for a House "· 3/5", a chevron – it opens the info. */}
-          <ChatTitleBar
-            thread={thread}
-            stay={stay}
-            other={other}
-            embedded={embedded}
-            menu={
-              thread.type === "house" && stay ? (
-                <CrewChatMenu stay={stay} threadId={thread.id} />
-              ) : other ? (
-                <SafetyMenu target={{ kind: "user", id: other.id }} user={other} onBlocked={() => router.push("/messages")} />
-              ) : undefined
-            }
-          />
-          {thread.type === "house" && stay && <div className="w-full px-4 pt-2 empty:hidden">{<CrewVotes stay={stay} pinned />}</div>}
+          {/* From 744px no head row (CLAUDE.md "Messages – Chat-Info in der Top-Bar"): the chat's picture, name and context are the top bar's pill
+              on the left, the "…" floats top right in the chat. Phones keep their head row (no top bar there). */}
+          {embedded ? (
+            <>
+              <ChatTopSlot thread={thread} stay={stay} other={other} />
+              {menu && <div data-chat-menu className="absolute right-4 top-3 z-30">{menu}</div>}
+            </>
+          ) : (
+            <ChatTitleBar thread={thread} stay={stay} other={other} embedded={embedded} menu={menu} />
+          )}
+          {thread.type === "house" && stay && <div className={cn("w-full px-4 pt-2 empty:hidden", embedded && "pr-16")}>{<CrewVotes stay={stay} pinned />}</div>}
           {/* A crew in the making: "Next step: pick a place" (CLAUDE.md "I'm in → Crew in the making"). */}
-          {thread.type === "crew" && thread.groupId && <div className="w-full px-4 pt-2"><CrewPlaceCard groupId={thread.groupId} /></div>}
+          {thread.type === "crew" && thread.groupId && <div className={cn("w-full px-4 pt-2", embedded && "pr-16")}><CrewPlaceCard groupId={thread.groupId} /></div>}
           {requestBar}
         </>
       }
@@ -335,4 +340,11 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
     </ThreadFrame>
     </OwnChatColorContext.Provider>
   );
+}
+
+/** From 744px: the open chat as the top bar's left pill (the search pill's place), portalled into the header's slot – GlobalBar steps back
+ *  while something stands there. No chat open: nothing here, the search pill as everywhere. */
+function ChatTopSlot({ thread, stay, other }: { thread?: Thread; stay?: Stay; other?: User }) {
+  const slot = useHeaderSlot();
+  return slot ? createPortal(<ChatTopPill thread={thread} stay={stay} other={other} />, slot) : null;
 }

@@ -128,7 +128,7 @@ export function useFormat() {
       priceLabel: (stay: PricedStay) => {
         const price = guestPrice(stay);
         if (!price) return t("budgetTbd");
-        const label = t("pricePerPersonShort", { price: f.price(price.amount, stay.currency) });
+        const label = t("pricePerPersonShort", { price: price.max ? `${f.price(price.amount, stay.currency)}–${f.price(price.max, stay.currency)}` : f.price(price.amount, stay.currency) });
         return price.estimated ? `${label} ${t("estimated")}` : label;
       },
       /** One amount of the House (e.g. the place's total) in the viewer's currency: exact when it's the same, else 3 significant digits. */
@@ -138,14 +138,14 @@ export function useFormat() {
         return clean(money.format(convertApprox(amount, from, code as Currency)));
       },
       /**
-       * On cards (CLAUDE.md "Preis auf Karten – eine Zahl"): ONE number per person in the viewer's currency and number format, never a range,
-       * never "≈" – `amount` "€560", `label` "€560 pp", `estimated` for the small grey "est." after it; `cap` "€640" (variable with a cap).
+       * On cards (CLAUDE.md "Preis auf Karten – eine Zahl"): one number per person in the viewer's currency and number format – a range only
+       * while no place is picked ("€500–700 pp est.") –, never "≈" – `amount` "€560", `label` "€560 pp", `estimated` for the small grey "est." after it; `cap` "€640" (variable with a cap).
        */
       viewerPrice: (stay: PricedStay, code: string, numberLocale: string) => {
         const price = guestPrice(stay, code);
         if (!price) return { amount: null, label: t("budgetTbd"), estimated: false, cap: null };
         const money = new Intl.NumberFormat(numberLocale, { style: "currency", currency: code, maximumFractionDigits: 0 });
-        const amount = clean(money.format(price.amount));
+        const amount = price.max ? `${clean(money.format(price.amount))}–${clean(money.format(price.max))}` : clean(money.format(price.amount));
         return { amount, label: t(price.from ? "pricePerPersonFrom" : "pricePerPersonShort", { price: amount }), estimated: price.estimated, cap: price.cap === null ? null : clean(money.format(price.cap)) };
       },
       /** The same as one string ("€560 pp est.") – for lines of text (the request's summary, the floating bar). */
@@ -153,7 +153,8 @@ export function useFormat() {
         const price = guestPrice(stay, code);
         if (!price) return t("budgetTbd");
         const money = new Intl.NumberFormat(numberLocale, { style: "currency", currency: code, maximumFractionDigits: 0 });
-        const label = t(price.from ? "pricePerPersonFrom" : "pricePerPersonShort", { price: clean(money.format(price.amount)) });
+        const shown = price.max ? `${clean(money.format(price.amount))}–${clean(money.format(price.max))}` : clean(money.format(price.amount));
+        const label = t(price.from ? "pricePerPersonFrom" : "pricePerPersonShort", { price: shown });
         return price.estimated ? `${label} ${t("estimated")}` : label;
       },
     };

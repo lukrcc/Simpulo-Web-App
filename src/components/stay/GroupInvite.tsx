@@ -6,7 +6,7 @@
 import { Check, Link2Off } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { use } from "react";
+import { use, useEffect, useState } from "react";
 import { useRequireAuth } from "@/components/auth/AuthProvider";
 import { Container } from "@/components/layout/Container";
 import { ProfileTrigger } from "@/components/profile/ProfileModal";
@@ -50,7 +50,7 @@ export function GroupInviteCard({ request, token, compact = false }: { request: 
   const answered = mine && mine.userId === me && mine.status !== "pending" ? mine.status : null;
   const name = firstName(requester);
   return (
-    <div data-group-invite className={cn("flex gap-4 rounded-(--card-radius) bg-(--surface) p-4 shadow-(--shadow-card)", !compact && "md:p-6")}>
+    <div id={`invite-${request.id}`} data-group-invite className={cn("scroll-mt-24 flex gap-4 rounded-(--card-radius) bg-(--surface) p-4 shadow-(--shadow-card)", !compact && "md:p-6")}>
       <Link href={`/house/${stay.slug}`} className={cn("relative shrink-0 overflow-hidden rounded-2xl bg-(--fill)", compact ? "size-16" : "size-24")}>
         {stay.photos?.[0] && <Img src={stay.photos[0]} alt="" fill sizes="96px" className="object-cover" />}
       </Link>
@@ -95,16 +95,33 @@ export function GroupInviteCard({ request, token, compact = false }: { request: 
   );
 }
 
-/** The top of Messages: every group request waiting for my answer. */
-export function GroupInvitesList({ className }: { className?: string }) {
+/**
+ * Manage (CLAUDE.md "Entscheidungen nur in Manage"): every group request waiting for my answer – Confirm · Decline only here (the chat shows a
+ * status card that links here). `?invite=` (from the chat card) scrolls to that one and marks it.
+ */
+export function ManageInvites({ className }: { className?: string }) {
+  const t = useTranslations("groupInvite");
   const invites = useMyGroupInvites();
+  const [focus, setFocus] = useState<string | null>(null);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("invite");
+    if (!id) return;
+    const frame = requestAnimationFrame(() => {
+      setFocus(id);
+      document.getElementById(`invite-${id}`)?.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [invites.length]);
   if (invites.length === 0) return null;
   return (
-    <div data-group-invites className={cn("flex flex-col gap-2", className)}>
+    <section data-manage-invites aria-labelledby="manage-invites" className={cn("flex flex-col gap-3", className)}>
+      <h2 id="manage-invites" className="text-row text-ink">{t("manageTitle")}</h2>
       {invites.map((r) => (
-        <GroupInviteCard key={r.id} request={r} compact />
+        <div key={r.id} className={cn("rounded-(--card-radius)", focus === r.id && "outline-2 outline-offset-2 outline-(--text)")}>
+          <GroupInviteCard request={r} compact />
+        </div>
       ))}
-    </div>
+    </section>
   );
 }
 

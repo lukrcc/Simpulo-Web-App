@@ -1,11 +1,12 @@
 "use client";
 
-import { GroupInvitesList } from "@/components/stay/GroupInvite";
+import { CountBadge } from "@/components/ui/CountBadge";
+import { SimpuloO } from "@/components/ui/SuggestedTab";
 import { contactsUnlocked, maskContacts } from "@/lib/contactFilter";
 import { isSimpuloThread } from "@/lib/store";
 import { messagesBase, useMessagesScope } from "@/lib/messagesScope";
 import { useReloadOnReturn } from "@/lib/useReloadOnReturn";
-import { ChevronRight, LifeBuoy, MessageCircle, Search } from "lucide-react";
+import { ChevronRight, MessageCircle, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSearchParams } from "next/navigation";
@@ -186,8 +187,6 @@ function InboxContent({ selected }: { selected?: string }) {
       />
     ) : (
       <>
-        {/* Asked along on a group request: Confirm · Decline at the top (CLAUDE.md "Gemeinsam beitreten = Gruppen-Anfrage"). */}
-        {scope !== "owner" && <GroupInvitesList className="mt-4 mb-2 md:mt-0" />}
         {current.length > 0 && <div className="mt-4 md:mt-0">{list(current)}</div>}
         {current.length === 0 && past.length === 0 && q === "" && <p className="mt-6 text-small text-muted">{t("housesEmpty")}</p>}
         {past.length > 0 && (
@@ -303,11 +302,12 @@ function useRowInfo(thread: Thread) {
 /** The row's picture: Simpulo Support's mark, a person in a circle (with the House's badge), or the House in a rounded square – 48px. */
 function RowPicture({ row, size = 48, active = false, plain = false }: { row: ThreadRow; /** 44px in the list, 56px in the rail, 48 / 40 / 32 elsewhere */ size?: 32 | 40 | 44 | 48 | 52 | 56; /** The open chat: a 2px ring round the circle (dark: light) */ active?: boolean; /** No House badge on a person (CLAUDE.md "Messages neu") */ plain?: boolean }) {
   const { avatar, cover } = row;
-  const box = cn(size === 32 ? "size-8" : size === 40 ? "size-10" : size === 44 ? "size-11" : size === 52 ? "size-13" : size === 56 ? "size-14" : "size-12", active && "rounded-full ring-2 ring-(--text) ring-offset-2 ring-offset-(--chat-bg)");
+  const box = cn(size === 32 ? "size-8" : size === 40 ? "size-10" : size === 44 ? "size-11" : size === 52 ? "size-13" : size === 56 ? "size-14" : "size-12", active && "rounded-full ring-[1.5px] ring-(--text)/45 ring-offset-2 ring-offset-(--chat-bg)");
+  // Simpulo Support and your Simpulo chat: the Simpulo mark on a neutral circle (CLAUDE.md "Messages – linke Spalte ruhig").
   if (row.support)
     return (
-      <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-ink text-inverse", box)}>
-        <LifeBuoy aria-hidden className="size-5" />
+      <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-(--fill)", box)}>
+        <SimpuloO size={size >= 52 ? 22 : 18} />
       </span>
     );
   if (avatar)
@@ -333,7 +333,7 @@ function RowPicture({ row, size = 48, active = false, plain = false }: { row: Th
   // Every chat has a picture (CLAUDE.md "Chatliste als Kreis-Leiste"): without a cover the title's initials.
   const initials = row.title.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
   return (
-    <span aria-hidden className={cn("flex shrink-0 items-center justify-center rounded-full bg-(--fill) text-small font-semibold text-ink", box)}>
+    <span aria-hidden className={cn("flex shrink-0 items-center justify-center bg-(--fill) text-small font-semibold text-ink", isSquare(row) ? (size >= 52 ? "rounded-[14px]" : "rounded-[10px]") : "rounded-full", box)}>
       {initials}
     </span>
   );
@@ -359,9 +359,10 @@ function ThreadRowLink({ row, active }: { row: ThreadRow; active: boolean }) {
         <span className="relative shrink-0">
           <RowPicture row={row} size={44} active={active} plain />
           {unread && (
-            <span role="img" aria-label={t("unreadCount", { count: unreadCount })} data-unread-badge className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-(--brand-action-fill) px-1.5 text-badge font-semibold tabular-nums text-on-signal ring-2 ring-(--surface)">
-              {unreadCount > 9 ? "9+" : unreadCount}
-            </span>
+            <>
+              <span className="sr-only">{t("unreadCount", { count: unreadCount })}</span>
+              <CountBadge count={unreadCount} />
+            </>
           )}
         </span>
         <span className="block min-w-0 flex-1">
@@ -397,8 +398,8 @@ function ChatRail({ rows, activeId, panelOpen, setPanelOpen, onSearch, children 
   // hover or focus shows the name to the right. The column scrolls on its own; a 1px line on its right from the top bar to the foot.
   return (
     <div ref={boxRef} data-chat-rail className="relative z-30 flex w-[88px] shrink-0 flex-col items-center border-r border-line">
-      <button type="button" onClick={onSearch} aria-expanded={panelOpen} aria-label={t("searchLabel")} data-tooltip-side="right" className="mt-4 grid size-11 shrink-0 place-items-center rounded-full bg-(--fill) text-ink transition-colors hover:bg-ink/10">
-        <Search aria-hidden className="size-5" />
+      <button type="button" onClick={onSearch} aria-expanded={panelOpen} aria-label={t("searchLabel")} data-tooltip-side="right" className="mt-4 grid size-14 shrink-0 place-items-center rounded-full bg-(--fill) text-ink transition-colors hover:bg-ink/10">
+        <Search aria-hidden className="size-[22px]" strokeWidth={1.75} />
       </button>
       <ul className="no-scrollbar mt-3 flex min-h-0 w-full flex-1 flex-col items-center gap-3 overflow-y-auto overscroll-contain px-2 pb-[calc(var(--tabbar-safe)+12px)] pt-2 lg:pb-4">
         {rows.map((row) => (
@@ -433,13 +434,14 @@ function RailCircle({ row, active, href }: { row: ThreadRow; active: boolean; hr
       data-tooltip-side="right"
       aria-current={active ? "page" : undefined}
       data-tap="none"
-      className={cn("relative block outline-offset-4", square ? "rounded-[14px]" : "rounded-full", active && "ring-2 ring-(--text) ring-offset-2 ring-offset-(--chat-bg)")}
+      className={cn("relative block outline-offset-4", square ? "rounded-[14px]" : "rounded-full", active && "ring-[1.5px] ring-(--text)/45 ring-offset-2 ring-offset-(--chat-bg)")}
     >
       <RowPicture row={row} size={56} plain />
       {unread && (
-        <span role="img" aria-label={t("unreadCount", { count: unreadCount })} data-unread-badge className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-(--brand-action-fill) px-1.5 text-badge font-semibold tabular-nums text-on-signal ring-2 ring-(--chat-bg)">
-          {unreadCount > 9 ? "9+" : unreadCount}
-        </span>
+        <>
+          <span className="sr-only">{t("unreadCount", { count: unreadCount })}</span>
+          <CountBadge count={unreadCount} />
+        </>
       )}
     </Link>
   );
