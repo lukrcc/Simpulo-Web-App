@@ -81,8 +81,13 @@ const nextConfig: NextConfig = {
       // The legal pages live at /impressum, /privacy, /terms – /legal/… (links from outside) lands there.
       { source: "/legal/:page(impressum|privacy|terms)", destination: "/:page", permanent: true },
       // The People tab is called Network now (CLAUDE.md "Benennung") – old links keep working (the query, e.g. a trip from /go, goes along).
-      { source: "/people", destination: "/network", permanent: true },
-      { source: "/people/:path*", destination: "/network/:path*", permanent: true },
+      // You (CLAUDE.md "You-Tab"): Manage and Network in one page – their old addresses lead there (the query goes along; Manage's sub-pages
+      // – one House, editing, "See all" – stay under /manage).
+      { source: "/manage", destination: "/you", permanent: true },
+      { source: "/network", destination: "/you", permanent: true },
+      { source: "/network/:path*", destination: "/you", permanent: true },
+      { source: "/people", destination: "/you", permanent: true },
+      { source: "/people/:path*", destination: "/you", permanent: true },
       // /people is "Find my people"'s results page now (CLAUDE.md "Houses aufräumen") – Your people stays on the profile (/profile#spotlight).
       // Messages was "Chats · Updates": the updates are Your houses' Activity now.
       { source: "/messages", has: [{ type: "query", key: "tab", value: "updates" }], destination: "/manage", permanent: true },

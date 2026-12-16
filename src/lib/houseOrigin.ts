@@ -6,9 +6,9 @@ import { useEffect, useState } from "react";
 /**
  * Where the visitor came from before a House's detail page (CLAUDE.md "House-Detail" › contextual back): every page that isn't a House page
  * is remembered in this tab's sessionStorage (`simpulo:house-origin`, config/storage.ts) with the page before it; the House page reads it after
- * mount (CLAUDE.md "Hydration") and labels its back "‹ Explore", "‹ Network", "‹ Messages", "‹ Manage", "‹ Saved".
+ * mount (CLAUDE.md "Hydration") and labels its back "‹ Explore", "‹ You", "‹ Messages", "‹ Saved".
  */
-export type HouseOrigin = "explore" | "network" | "messages" | "manage" | "saved";
+export type HouseOrigin = "explore" | "you" | "messages" | "saved";
 
 const KEY = "simpulo:house-origin";
 type Stored = { href: string | null; depth: number };
@@ -19,9 +19,9 @@ const isHousePage = (path: string) => /^\/(house|h|houses)\/[^/]+/.test(path);
 export function originOf(href: string): HouseOrigin {
   const [path, query = ""] = href.split("?");
   if (/(^|&)saved=1/.test(query) || path.startsWith("/saved")) return "saved";
-  if (path.startsWith("/network")) return "network";
+  // You (CLAUDE.md "You-Tab": Manage and Network in one), its sub-pages under /manage too.
+  if (path.startsWith("/you") || path.startsWith("/manage")) return "you";
   if (path.startsWith("/messages")) return "messages";
-  if (path.startsWith("/manage")) return "manage";
   return "explore";
 }
 

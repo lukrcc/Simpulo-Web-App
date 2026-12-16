@@ -1,4 +1,5 @@
 // /go – "Where to next?" in four steps (CLAUDE.md "Such-Kapsel als Einstieg"). Structure only, no words (en.ts explore.go).
+import type { DurationStepKey } from "@/config/durations";
 import type { LengthKey } from "@/lib/exploreFilters";
 
 /** Step 1: the six destinations as picture tiles (+ the "Open to anywhere" pill). `image`: a city/landscape photo of the place, never an
@@ -14,14 +15,26 @@ export const GO_DESTINATIONS = [
 
 /** Step 3: how long – the weeks (for the intent) and the Houses filter's length (?len=). */
 export const GO_DURATIONS = [
-  { key: "weekend", weeks: { min: 0, max: 1 }, length: "weekend" },
-  { key: "short", weeks: { min: 1, max: 2 }, length: "weeks" },
-  { key: "month", weeks: { min: 3, max: 6 }, length: "month" },
-  { key: "months", weeks: { min: 8, max: 13 }, length: "long" },
-  { key: "longer", weeks: { min: 13, max: 52 }, length: "long" },
-] as const satisfies readonly { key: string; weeks: { min: number; max: number }; length: LengthKey }[];
+  { key: "weekend", weeks: { min: 0, max: 1 }, length: "weekend", step: "weekend" },
+  { key: "short", weeks: { min: 1, max: 2 }, length: "weeks", step: "w2" },
+  { key: "month", weeks: { min: 3, max: 6 }, length: "month", step: "m1" },
+  { key: "months", weeks: { min: 8, max: 13 }, length: "long", step: "m2" },
+  { key: "longer", weeks: { min: 13, max: 52 }, length: "long", step: "m4" },
+] as const satisfies readonly { key: string; weeks: { min: number; max: number }; length: LengthKey; /** Start a House's duration step (the saved search's shape) */ step: DurationStepKey }[];
 export type GoDurationKey = (typeof GO_DURATIONS)[number]["key"];
 
-/** The steps. */
-export const GO_STEPS = ["where", "when", "long", "vibe"] as const;
+/** The steps (CLAUDE.md "Find my people – Ablauf und Ergebnis"): start (only with saved searches) · where · when · how long · themes · vibe ·
+ *  the result on the same page. */
+// The creator steps only with the theme Creator (CLAUDE.md "Creator-Unterschritte").
+// The emotional order (CLAUDE.md "Find my people – emotionaler Ablauf"): who → (creator: formats, size) → what → how (creator: filming) →
+// when → how long → where (optional) → the result.
+export const GO_STEPS = ["start", "people", "creatorFormats", "creatorSize", "activities", "vibe", "creatorFilming", "when", "long", "where", "result"] as const;
+/** The live counter shows a number only from this many matches – below, "We'll find them for you". */
+export const FIND_COUNTER_MIN = 10;
+export const GO_CREATOR_STEPS = ["creatorFormats", "creatorSize", "creatorFilming"] as const;
+/** At most this many places, and themes. */
+export const GO_MAX_PLACES = 3;
+export const GO_MAX_THEMES = 3;
+/** The avatars fly together before the result (ms). */
+export const GO_GATHER_MS = 800;
 export type GoStep = (typeof GO_STEPS)[number];

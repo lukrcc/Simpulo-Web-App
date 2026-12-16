@@ -147,7 +147,7 @@ export function HouseArea({ stay, role }: { stay: Stay; role: "member" | "host";
                 <Link href={isHost ? `/house/${stay.slug}?preview=guest` : `/house/${stay.slug}`} className="panel-cap">
                   {t("viewPage")}
                 </Link>
-                {isHost && <CrewMenu stay={stay} afterLeaveHref="/manage" minimal top={<ArcMute compact />} extraItems={[{ label: tMenu("edit"), href: `/manage/${stay.id}/edit` }, { label: t("me.helpLine"), onSelect: openHelp }]} buttonClassName={iconButtonStyles("sm")} />}
+                {isHost && <CrewMenu stay={stay} afterLeaveHref="/you" minimal top={<ArcMute compact />} extraItems={[{ label: tMenu("edit"), href: `/manage/${stay.id}/edit` }, { label: t("me.helpLine"), onSelect: openHelp }]} buttonClassName={iconButtonStyles("sm")} />}
                 {helpAvailable(stay, helpNow) && <HelpSheet stay={stay} open={helpOpen} onClose={() => setHelpOpen(false)} />}
               </div>
             </div>

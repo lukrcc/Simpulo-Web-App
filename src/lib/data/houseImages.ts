@@ -3,6 +3,7 @@
 // Built from pictures Simpulo already has (the Suggested Houses' and the places' – public/destinations, public/mock/places, public/mock/homes),
 // never from an outside listing (Airbnb & co.). Shaped for a picture API to hang on later as a fallback (Unsplash: `source`, the credit).
 import type { Vibe } from "@/lib/mock";
+import { placeByName } from "./places";
 import { SUGGESTED_HOUSES } from "./suggestedHouses";
 
 export interface HouseImage {
@@ -45,8 +46,32 @@ const SETS: { places: string[]; alt: string; srcs: string[]; tags?: Record<strin
   { places: ["da nang"], alt: "Da Nang", srcs: ["/mock/homes/villa-1.webp", "/mock/homes/rooftop-2.webp", "/mock/homes/desk-5.webp"] },
 ];
 
-/** A calm neutral one for any place without pictures – a shared home. */
-export const NEUTRAL_HOUSE_IMAGE: HouseImage = { id: "neutral-1", src: "/mock/homes/rooftop-7.webp", alt: "A shared home", places: [], tags: [], source: "library" };
+/** A calm neutral one for a place without pictures, even in its country – a bright kitchen, no city in it (the rooftop it was showed a European
+ *  skyline: a draft in Phuket looked like Berlin). */
+export const NEUTRAL_HOUSE_IMAGE: HouseImage = { id: "neutral-1", src: "/mock/homes/kitchen-1.webp", alt: "A shared home", places: [], tags: [], source: "library" };
+/** Shared-home moods without a city (no skyline, no landmark) – they fit any place; "Pick a photo" fills up with them when a place has few. */
+export const MOOD_HOUSE_IMAGES: readonly HouseImage[] = [
+  NEUTRAL_HOUSE_IMAGE,
+  ...["table-1", "desk-1", "villa-1", "kitchen-2", "table-3"].map((name, i): HouseImage => ({ id: `mood-${i + 2}`, src: `/mock/homes/${name}.webp`, alt: "A shared home", places: [], tags: [], source: "library" })),
+];
+
+/** The pictures "Pick a photo" offers: the place's own first, then the moods – `count` in all. */
+export function photoChoicesFor(place: string, count = 6): HouseImage[] {
+  const own = houseImagesFor(place, count);
+  return [...own, ...MOOD_HOUSE_IMAGES.filter((m) => !own.some((o) => o.src === m.src))].slice(0, count);
+}
+
+/** A place without pictures of its own takes its country's (most fitting first: Phuket → the Thai beach, then the cities). */
+const COUNTRY_KEYS: Record<string, readonly string[]> = {
+  Thailand: ["krabi", "chiang mai", "bangkok"],
+  Indonesia: ["canggu", "ubud"],
+  Portugal: ["lisbon", "ericeira", "madeira"],
+  Spain: ["tarifa", "mallorca"],
+  Mexico: ["mexico city"],
+  Colombia: ["medellin"],
+  Georgia: ["tbilisi"],
+  Vietnam: ["da nang"],
+};
 
 const ALIASES: Record<string, string> = { "chiangmai": "chiang mai", medellín: "medellin", "ciudad de méxico": "mexico city", danang: "da nang", cdmx: "mexico city" };
 
@@ -76,7 +101,12 @@ function keysOf(place: string): string[] {
   for (const [alias, key] of Object.entries(ALIASES)) if (q.includes(alias)) keys.add(key);
   for (const image of HOUSE_IMAGES) for (const key of image.places) if (q.includes(key)) keys.add(key);
   // The most precise first: a town before its region ("canggu" before "bali").
-  return [...keys].sort((a, b) => q.indexOf(a) - q.indexOf(b));
+  const own = [...keys].sort((a, b) => q.indexOf(a) - q.indexOf(b));
+  if (own.length > 0) return own;
+  // None of its own: its country's (by the place search's data, else the country named in the text – "Phuket, Thailand") – only the first,
+  // the most general picture of the country (Thailand: Krabi's coast). Another town's pictures (Chiang Mai's for Koh Phangan) never stand in.
+  const country = placeByName(place.split(",")[0])?.country ?? Object.keys(COUNTRY_KEYS).find((c) => q.includes(c.toLowerCase()));
+  return country ? (COUNTRY_KEYS[country] ?? []).slice(0, 1) : [];
 }
 
 /** Up to `count` pictures of a place (its own first), for "Change photo". */

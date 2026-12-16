@@ -59,7 +59,7 @@ function MyProfileContent() {
     if (!me || done.current) return;
     done.current = true;
     const q = new URLSearchParams(window.location.search);
-    if (q.get("invite") === "1") return router.replace("/network?invite=1");
+    if (q.get("invite") === "1") return router.replace("/you?invite=1");
     router.replace("/");
     openProfile(me.id, { edit: q.get("edit") === "1" });
   }, [me, router, openProfile]);

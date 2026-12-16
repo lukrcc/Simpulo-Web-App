@@ -7,6 +7,7 @@
 // "want to go" is only who said "I'd join" on the place's page (public, opt-in, Place.wantToGo); a saved heart never shows.
 // At the foot, on the photo: the name, "5 bedrooms · pool · Bali", "~€530 pp · free Jan–Jun" (the month's rent ÷ n × the guests' fee).
 // The whole card leads to the place's page.
+import { Check } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo, useRef } from "react";
@@ -58,7 +59,15 @@ function usePlaceNotch(place: Place, town: string): Notch {
   }, [place, me, store, t, town]);
 }
 
-export function PlaceCard({ place, className }: { place: Place; className?: string }) {
+export function PlaceCard({ place, photo: photoProp, onSelect, selected = false, className }: {
+  place: Place;
+  /** Another of its pictures (a row never shows one twice) */
+  photo?: string;
+  /** Instead of the place's page: pick it (Start a House › "Which place?" – the same cards as Explore's "Places for a crew") */
+  onSelect?: () => void;
+  selected?: boolean;
+  className?: string;
+}) {
   const t = useTranslations("simpuloPlaces.card");
   const price = usePlacePrice();
   const l = place.listing;
@@ -73,7 +82,7 @@ export function PlaceCard({ place, className }: { place: Place; className?: stri
   const n = rooms.length;
   // The card (CLAUDE.md "Places im Produkt"): name, where · rooms, "from {price} / month" (the cheapest room, the viewer's currency),
   // "👥 n people interested" (who said "I'd join"; none – no line). No heart, no booking: the card leads to the place's page.
-  const photo = place.photos[0];
+  const photo = photoProp ?? place.photos[0];
   const cheapest = rooms.length ? Math.min(...rooms.map((r) => r.pricePerMonth)) : place.monthlyRent || 0;
   const facts = [town, t("rooms", { count: n })].filter(Boolean).join(" · ");
   const interested = (place.wantToGo ?? []).length;
@@ -92,10 +101,10 @@ export function PlaceCard({ place, className }: { place: Place; className?: stri
   );
 
   return (
-    <article ref={frameRef} data-notch="pending" data-place-card={place.id} className={cn("notch-frame card-hover group relative isolate aspect-video cursor-pointer", className)}>
+    <article ref={frameRef} data-notch="pending" data-place-card={place.id} className={cn("notch-frame card-hover group relative isolate aspect-4/5 cursor-pointer", className)}>
       <div className="card-depth h-full w-full">
         <div ref={clipRef} data-notch-clip data-surface="dark" className="relative h-full w-full overflow-hidden rounded-3xl rounded-tl-none bg-surface">
-          <Link href={href} aria-label={place.name} className="absolute inset-0 block outline-none">
+          <Link href={href} aria-label={place.name} role={onSelect ? "radio" : undefined} aria-checked={onSelect ? selected : undefined} onClick={onSelect ? (e) => (e.preventDefault(), onSelect()) : undefined} className="absolute inset-0 block outline-none">
             {photo && <Img src={photo} alt={t("photoAlt", { name: place.name, number: 1 })} fill sizes={CARD_SIZES} loading="lazy" className="object-cover" />}
             {photo && [1, 2, 3, 4].map((level) => <Img key={level} src={photo} alt="" aria-hidden fill sizes={CARD_SIZES} className={`card-blur-img card-blur-img-${level} object-cover`} />)}
             {photo && <span aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: shadeOf(photo) }} />}
@@ -108,6 +117,11 @@ export function PlaceCard({ place, className }: { place: Place; className?: stri
             {cheapest > 0 && <p className="mt-1 truncate text-body font-semibold text-on-image">{t("fromMonth", { price: price(cheapest, place.currency) })}</p>}
             {interested > 0 && <p className="mt-1 truncate text-small text-on-image/85">{t("interested", { count: interested })}</p>}
           </div>
+          {selected && (
+            <span aria-hidden data-place-picked className="pointer-events-none absolute right-4 top-4 z-20 grid size-8 place-items-center rounded-full bg-(--text) text-(--text-inverse)">
+              <Check className="size-4" strokeWidth={3} />
+            </span>
+          )}
           <svg aria-hidden data-card-edge className="card-edge pointer-events-none absolute inset-0 z-30 size-full overflow-visible">
             <path fill="none" strokeWidth={2} vectorEffect="non-scaling-stroke" />
           </svg>

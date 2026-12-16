@@ -51,17 +51,17 @@ export interface EmailTemplate {
 
 export const EMAIL_TEMPLATES = [
   // ── Transactional ──
-  { id: "requestReceived", kind: "transactional", catalog: ["requestReceived"], path: "/manage" },
-  { id: "acceptedPay", kind: "transactional", catalog: ["requestAccepted", "paymentDue"], offsetHours: 48, path: "/manage" },
-  { id: "paymentConfirmed", kind: "transactional", catalog: ["paid"], path: "/manage" },
-  { id: "startCheck", kind: "transactional", offsetDays: -7, path: "/manage" },
+  { id: "requestReceived", kind: "transactional", catalog: ["requestReceived"], path: "/you" },
+  { id: "acceptedPay", kind: "transactional", catalog: ["requestAccepted", "paymentDue"], offsetHours: 48, path: "/you" },
+  { id: "paymentConfirmed", kind: "transactional", catalog: ["paid"], path: "/you" },
+  { id: "startCheck", kind: "transactional", offsetDays: -7, path: "/you" },
   { id: "newMessages", kind: "transactional", catalog: ["chatMessage"], offsetHours: MESSAGES_EVERY_HOURS, path: "/messages" },
   // ── Lifecycle ──
   { id: "welcome", kind: "lifecycle", catalog: ["welcome"], path: "/houses" },
   { id: "finishProfile", kind: "lifecycle", offsetDays: 2, path: "/profile?edit=1" },
   { id: "requestUnfinished", kind: "lifecycle", offsetHours: 24, path: "/houses" },
   { id: "stayEnding", kind: "lifecycle", offsetDays: -7, path: "/create" },
-  { id: "keepGoing", kind: "lifecycle", offsetDays: -28, path: "/manage" },
+  { id: "keepGoing", kind: "lifecycle", offsetDays: -28, path: "/you" },
   // ── Win-back (lifecycle consent; network news its own "Your people") ──
   { id: "viewedNotAsked", kind: "lifecycle", winback: true, offsetDays: 3, path: "/houses" },
   { id: "waitlistNoAccount", kind: "lifecycle", winback: true, offsetDays: 14, path: "/houses" },

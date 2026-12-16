@@ -44,7 +44,7 @@ export interface RecentSearch {
   label: string;
   ex: ExploreFilters;
 }
-function readRecent(): RecentSearch[] {
+export function readRecent(): RecentSearch[] {
   if (!USES_MOCK_DATA) return [];
   try {
     const raw = window.localStorage.getItem(RECENT_KEY);

@@ -47,6 +47,7 @@ import { useStore } from "@/lib/store";
 import {
   budgetScaleOf,
   CUSTOM_VIBE_MAX,
+  customIsMain,
   HOST_NOTE_MAX,
   LOOKING_FOR_MAX,
   MAX_COVER_PHOTOS,
@@ -142,11 +143,11 @@ export function VibeStep({ form, patch, errorOf, editing = false }: StepProps & 
     <div id={fieldId("vibe")} className="space-y-4">
       <div role="group" aria-label={t("vibe")} className="relative flex flex-wrap gap-1.5">
         {VIBES.map((v) => (
-          <PanelCapsule key={v.key} on={!custom && form.vibe === v.key} aria-pressed={!custom && form.vibe === v.key} onClick={() => patch({ vibe: v.key, customVibe: null })}>
+          <PanelCapsule key={v.key} on={!custom && form.vibe === v.key} aria-pressed={!custom && form.vibe === v.key} onClick={() => patch({ vibe: v.key, customVibe: null, ownThemeFirst: false })}>
             {format.vibe(v.key)}
           </PanelCapsule>
         ))}
-        <PanelCapsule on={custom} aria-pressed={custom} onClick={() => patch({ customVibe: custom ? null : "" })}>
+        <PanelCapsule on={custom} aria-pressed={custom} onClick={() => patch({ customVibe: custom ? null : "", ownThemeFirst: !custom })}>
           {editing ? t("custom") : t("ownTheme")}
         </PanelCapsule>
       </div>
@@ -831,7 +832,7 @@ export function WhereStep({ form, patch, errorOf, touch, today, editing, rentalN
             {rentalNote && <p className="text-small text-muted">{rentalNote}</p>}
             <ErrorLine text={errorOf("month")} />
             {form.datesMode !== "crew" && !allowedMonths && (
-              <Button variant="tertiary" className="-ml-4" onClick={() => patch({ datesMode: exact ? "month" : "exact" })}>
+              <Button variant="tertiary" className="-ml-4" onClick={() => patch({ datesMode: exact ? "flexible" : "exact" })}>
                 {exact ? tFlow("justMonths") : tFlow("exactDates")}
               </Button>
             )}
@@ -1874,7 +1875,7 @@ export function DatesDetail({ form, patch, errorOf, touch, today }: StepProps & 
         value={form.datesMode}
         onChange={setMode}
         options={[
-          { value: "month", label: t("monthOnly") },
+          { value: "flexible", label: t("monthOnly") },
           { value: "exact", label: t("exact") },
           { value: "crew", label: t("decideWithCrew") },
         ]}
@@ -2137,7 +2138,7 @@ function useDetailSummary(form: FormState) {
     if (key === "title") return form.title.trim() || undefined;
     if (key === "photos" && form.photos.length > 0) return String(form.photos.length);
     if (key === "languages") return form.languages.join(", ") || undefined;
-    if (key === "dates") return form.datesMode === "crew" ? t("decideWithCrew") : form.datesMode === "month" && form.month ? monthName(form.month) : undefined;
+    if (key === "dates") return form.datesMode === "crew" ? t("decideWithCrew") : form.datesMode === "flexible" && form.month ? monthName(form.month) : undefined;
     if (key === "accommodation" && form.accommodationMode === "crew") return t("decideWithCrew");
     if (key === "rules") return form.rulesText.split("\n").find((rule) => rule.trim());
     if (key === "why") return form.whyText.trim() || undefined;
@@ -2168,8 +2169,8 @@ export function ProfileNote({ me }: { me?: User }) {
 /** Three title ideas from vibe + place + duration ("Fitness House Canggu", "Canggu Fitness Month", "Two Weeks of Training in Bali"). */
 export function useTitleSuggestions(form: FormState, titleMax: number): string[] {
   const t = useTranslations("create.house");
-  const customLabel = form.customVibe?.trim();
-  const vibe: Vibe | "" = form.customVibe !== null ? (customLabel ? "social" : "") : form.vibe;
+  const customLabel = customIsMain(form) ? form.customVibe?.trim() : undefined;
+  const vibe: Vibe | "" = customIsMain(form) ? (customLabel ? "social" : "") : form.vibe;
   const region = regionShortName(form.region);
   if (!vibe || !region) return [];
   const place = form.city.trim() || region;

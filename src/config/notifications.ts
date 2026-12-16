@@ -42,20 +42,20 @@ export interface CatalogEntry {
   path: string;
 }
 
-const money = (trigger: string | null, to: Recipient, path = "/manage", extra: Partial<CatalogEntry> = {}): CatalogEntry => ({ trigger, to, category: "bookings", mandatory: true, email: "instant", push: true, inApp: true, path, ...extra });
+const money = (trigger: string | null, to: Recipient, path = "/you", extra: Partial<CatalogEntry> = {}): CatalogEntry => ({ trigger, to, category: "bookings", mandatory: true, email: "instant", push: true, inApp: true, path, ...extra });
 const account = (trigger: string | null, to: Recipient, path = "/", extra: Partial<CatalogEntry> = {}): CatalogEntry => ({ trigger, to, category: "account", mandatory: true, email: "instant", push: false, inApp: false, path, ...extra });
-const tip = (trigger: string | null, category: OptionalCategory, path = "/manage", extra: Partial<CatalogEntry> = {}): CatalogEntry => ({ trigger, to: "guest", category, mandatory: false, email: "daily", push: true, inApp: true, path, ...extra });
+const tip = (trigger: string | null, category: OptionalCategory, path = "/you", extra: Partial<CatalogEntry> = {}): CatalogEntry => ({ trigger, to: "guest", category, mandatory: false, email: "daily", push: true, inApp: true, path, ...extra });
 
 export const NOTIFY_CATALOG = {
   // ── Account ──
   signIn: account("auth/AuthSheet › sendLink (the magic link)", "account", "/"),
   welcome: account("store › agree (the first Terms = a new account)", "account", "/settings/profile?setup=1", { inApp: true }),
   // ── Requests ──
-  requestSent: money("store › requestToJoin", "guest", "/manage", { push: false }),
+  requestSent: money("store › requestToJoin", "guest", "/you", { push: false }),
   requestReceived: money("store › requestToJoin, requestWaitlist, withdrawRequest", "host"),
   requestAccepted: money("store › acceptRequest, takeWaitlistSpot, syncWaitlist", "guest"),
-  requestDeclined: money("store › declineRequest, removeFromWaitlist", "guest", "/manage"),
-  requestExpired: money("deadlines (request 72 h) › store applyDeadlineEvents; store › syncWaitlist (offer ran out)", "guest", "/manage"),
+  requestDeclined: money("store › declineRequest, removeFromWaitlist", "guest", "/you"),
+  requestExpired: money("deadlines (request 72 h) › store applyDeadlineEvents; store › syncWaitlist (offer ran out)", "guest", "/you"),
   invited: money("store › createStay, inviteToStay, redeemHouseInvite", "invitee"),
   hostReminder: money("deadlines (request 24 h · 48 h) and store › remindHost (applyDeadlineEvents)", "host"),
   friendSpots: money("deadlines (invite 48 h) › store applyDeadlineEvents", "host"),

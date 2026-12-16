@@ -46,7 +46,7 @@ interface Person {
  * in the same order: "Your people · {n}" with the search, the invites, the people's cards, the suggestions' rows. No page of its own (/people
  * leads to /profile#spotlight).
  */
-export function PeopleContent({ belowTitle }: { /** Right under the section's heading (People's view switch) */ belowTitle?: ReactNode } = {}) {
+export function PeopleContent({ belowTitle, compact = false, last = [] }: { /** Right under the section's heading (People's view switch) */ belowTitle?: ReactNode; /** You (CLAUDE.md "You-Tab"): "All people (n)", one row and "Show all" */ compact?: boolean; /** Shown above on the page already: at the end of the list, so the first row has nobody twice */ last?: readonly string[] } = {}) {
   const t = useTranslations("people.page");
   const store = useStore();
   // The one clock (lib/useNow.ts – in dev with the Clock's time travel).
@@ -56,6 +56,7 @@ export function PeopleContent({ belowTitle }: { /** Right under the section's he
   const me = store.currentUserId;
   const settings = settingsOf(store.users.find((u) => u.id === me));
   const [query, setQuery] = useState("");
+  const [expanded, setExpanded] = useState(false);
   const needle = query.trim().toLowerCase();
 
   // Blocked either way and the ones I removed – silently gone from every list.
@@ -89,7 +90,8 @@ export function PeopleContent({ belowTitle }: { /** Right under the section's he
   }, [store, me, gone]);
 
   const hasPlans = (u: User) => Boolean(today && activeInForOf(store.inFor, u.id, today).length > 0);
-  const sorted = people.toSorted((a, b) => Number(hasPlans(b.user)) - Number(hasPlans(a.user)) || b.lastTogether.localeCompare(a.lastTogether));
+  const later = (u: User) => Number(last.includes(u.id));
+  const sorted = people.toSorted((a, b) => later(a.user) - later(b.user) || Number(hasPlans(b.user)) - Number(hasPlans(a.user)) || b.lastTogether.localeCompare(a.lastTogether));
   const shown = sorted.filter((p) => !needle || p.user.name.toLowerCase().includes(needle) || p.shared.some((s) => shortNameOf(s).toLowerCase().includes(needle) || s.title.toLowerCase().includes(needle)));
 
   const remove = (user: User) => {
@@ -100,7 +102,7 @@ export function PeopleContent({ belowTitle }: { /** Right under the section's he
   return (
     <section data-your-people aria-labelledby="your-people-title">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 id="your-people-title" className="text-row text-ink">{t("titleCount", { count: people.length })}</h2>
+        <h2 id="your-people-title" className="text-row text-ink">{compact ? t("titleAll", { count: people.length }) : t("titleCount", { count: people.length })}</h2>
         {/* The search: a filled capsule field, no border – name or House name. */}
         <label className="relative w-full md:w-80">
           <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted" />
@@ -131,6 +133,20 @@ export function PeopleContent({ belowTitle }: { /** Right under the section's he
         </div>
       ) : shown.length === 0 ? (
         <p className="mt-10 text-muted">{t("noMatch")}</p>
+      ) : compact && !expanded && !needle ? (
+        // You: one row of people, the rest behind "Show all" (a search shows every match).
+        <div className="mt-6 flex flex-col items-start gap-4">
+          <ul className="grid w-full gap-x-8 gap-y-4 md:grid-cols-2 split:grid-cols-3">
+            {shown.slice(0, COMPACT_ROW).map((p) => (
+              <PersonCard key={p.user.id} person={p} today={today} onRemove={() => remove(p.user)} />
+            ))}
+          </ul>
+          {shown.length > COMPACT_ROW && (
+            <button type="button" data-show-all onClick={() => setExpanded(true)} className="text-small font-semibold text-ink underline-offset-4 hover:underline">
+              {t("showAll", { count: shown.length })}
+            </button>
+          )}
+        </div>
       ) : (
         <GridPager key={needle} items={shown} maxPages={MAX_PAGES} seeAll={{ href: "/profile#spotlight", count: people.length }} render={(p) => <PersonCard key={p.user.id} person={p} today={today} onRemove={() => remove(p.user)} />} />
       )}
@@ -183,6 +199,8 @@ function PersonCard({ person, today, onRemove }: { person: Person; today: string
   );
 }
 
+/** You's compact list: one row (three from 1100px). */
+const COMPACT_ROW = 3;
 /** Rows a page (CLAUDE.md "Your people als blätterbares Raster"); at most this many pages. */
 const PAGE_ROWS = 4;
 const MAX_PAGES = 5;

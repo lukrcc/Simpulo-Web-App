@@ -28,6 +28,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           The 1px mark at the page's top: while it shows, the header's glass is a little more opaque (SiteHeader, IntersectionObserver). */}
       <div aria-hidden data-top-mark className="pointer-events-none absolute left-0 top-0 h-2 w-px" />
       <Tooltip />
+      {/* The global search ("search" in the top bar's capsule, the phones' magnifier) – one panel for every page, opened in place. */}
       {/* "Help & feedback": one sheet for the whole app, opened from the footer and Settings (lib/support/feedback.ts). */}
       <Suspense fallback={null}>
         <HelpFeedbackSheet />

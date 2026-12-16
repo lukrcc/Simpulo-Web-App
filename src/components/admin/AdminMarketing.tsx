@@ -2,6 +2,7 @@
 import { contentMix, MarketingAudiences } from "./MarketingAudiences";
 import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
 import { MarketingStrategy } from "./MarketingStrategy";
+import { MarketingCreators } from "@/components/admin/MarketingCreators";
 import { MarketingContacts } from "./MarketingContacts";
 import { MarketingExploreSystem } from "./MarketingExploreSystem";
 import { STRATEGY_OVERVIEW } from "@/lib/data/marketingStrategy";
@@ -82,9 +83,9 @@ import { useMemorySrc } from "@/lib/memoryMedia";
 import type { HouseMemory } from "@/lib/types";
 import { copyText } from "@/lib/clipboard";
 
-type Tab = "overview" | "stairs" | "motors" | "countdown" | "pipeline" | "partners" | "content" | "levers" | "akquise" | "channels" | "email" | "search" | "audiences" | "strategy" | "contacts" | "exploreSystem";
+type Tab = "overview" | "stairs" | "motors" | "countdown" | "pipeline" | "partners" | "content" | "levers" | "akquise" | "channels" | "email" | "search" | "audiences" | "strategy" | "contacts" | "exploreSystem" | "creators";
 /** Überblick first and by default (CLAUDE.md "Überblick zuerst"); deep links (?tab=pipeline|partners|content) open their tab. */
-const TABS: readonly Tab[] = ["overview", "stairs", "motors", "countdown", "pipeline", "partners", "content", "levers", "akquise", "channels", "email", "search", "audiences", "strategy", "contacts", "exploreSystem"];
+const TABS: readonly Tab[] = ["overview", "stairs", "motors", "countdown", "pipeline", "partners", "content", "levers", "akquise", "channels", "email", "search", "audiences", "strategy", "contacts", "exploreSystem", "creators"];
 const STATUSES: readonly MarketingContactStatus[] = ["open", "replied", "demo", "house", "later"];
 const WAYS: readonly MarketingContactWay[] = ["email", "dm", "form"];
 const DAY_MS = 86_400_000;
@@ -260,7 +261,7 @@ export function AdminMarketing() {
       tabs={<TopicHeader page="marketing" title={t("title")} />}
       subTabs={tab === "content" ? <ContentPlanTabs /> : undefined}
       // The weekly plan follows the admin's one period (which weeks it shows).
-      period={tab === "content" && contentView === "week"}
+      period={(tab === "content" && contentView === "week") || tab === "creators"}
       aside={controls}
     >
       {tab === "overview" && (
@@ -275,11 +276,12 @@ export function AdminMarketing() {
       {tab === "strategy" && <MarketingStrategy />}
       {tab === "contacts" && <MarketingContacts />}
       {tab === "exploreSystem" && <MarketingExploreSystem />}
+      {tab === "creators" && <MarketingCreators />}
       {tab === "stairs" && <MarketingStairs />}
       {tab === "motors" && <MarketingMotors />}
       {tab === "email" && <MarketingEmail />}
       {tab === "search" && <MarketingSearch />}
-      {tab !== "overview" && tab !== "strategy" && tab !== "contacts" && tab !== "exploreSystem" && tab !== "stairs" && tab !== "motors" && tab !== "email" && tab !== "search" && (
+      {tab !== "overview" && tab !== "strategy" && tab !== "contacts" && tab !== "exploreSystem" && tab !== "creators" && tab !== "stairs" && tab !== "motors" && tab !== "email" && tab !== "search" && (
         <MarketingOverview
           onOpen={(next) => {
             setTab(next);

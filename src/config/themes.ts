@@ -25,11 +25,12 @@ export interface SubThemeDef extends ThemeDef {
 
 /** The top themes, in the order lists show them. */
 export const THEMES = [
-  { id: "fitness", status: "active" },
-  { id: "surf-water", status: "active" },
-  { id: "remote-work", status: "active" },
-  { id: "founder", status: "active" },
+  // CLAUDE.md "Creator-Unterschritte" › Sichtbarkeit: Creator first, Remote work no longer leading.
   { id: "creator", status: "active" },
+  { id: "founder", status: "active" },
+  { id: "surf-water", status: "active" },
+  { id: "fitness", status: "active" },
+  { id: "remote-work", status: "active" },
   { id: "wellness", status: "active" },
   { id: "adventure", status: "active" },
   { id: "culture", status: "active" },

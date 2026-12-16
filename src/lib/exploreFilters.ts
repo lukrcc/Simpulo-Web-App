@@ -2,6 +2,8 @@
 // lives in the URL (?place=lisbon&month=2027-02&lang=en&vibe=fitness,surf&budget=200-900&sort=newest), so a filtered Explore can be
 // shared and survives a reload.
 import { SUB_THEMES } from "@/config/themes";
+import { FILMING, type Filming } from "@/lib/creator";
+import { isActivity, isPeople, taxaOf, type HouseVibeKey, type TaxonKey } from "@/lib/data/taxonomy";
 import { subThemeOf } from "@/lib/themes";
 import { stayMonths, withGuestFee } from "@/lib/fees";
 import { DEFAULT_DEPTH, DEPTHS, type Depth } from "@/config/depth";
@@ -60,6 +62,11 @@ export const HOST_EXPERIENCE_KEYS: readonly HostExperienceKey[] = ["included", "
 export const DEPTH_KEYS: readonly Depth[] = DEPTHS;
 
 export interface ExploreFilters {
+  /** The three layers (CLAUDE.md "Themes in drei Ebenen"): people + activities (?t=, OR) and the House vibe (?hv=) */
+  taxa: TaxonKey[];
+  houseVibe: HouseVibeKey | null;
+  /** Filming in the House (?film=, OR): none · some · stream (CLAUDE.md "Creator-Unterschritte"); a House without an answer counts as none */
+  filming: Filming[];
   vibes: Vibe[];
   /** Where? A place's id (data/places): Houses within 50km of a city, inside a region or country */
   place: string | null;
@@ -114,7 +121,7 @@ export interface ExploreFilters {
   sort: SortKey;
 }
 
-export const EMPTY_FILTERS: ExploreFilters = { vibes: [], place: null, month: null, languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, lifestyles: [], hostOffers: false, depth: null, sub: null, text: null, host: null, houseTypes: [], regions: [], when: null, durations: [], work: [], soon: null, free: [], friendsInside: false, savedOnly: false, sort: "forYou" };
+export const EMPTY_FILTERS: ExploreFilters = { taxa: [], houseVibe: null, filming: [], vibes: [], place: null, month: null, languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, lifestyles: [], hostOffers: false, depth: null, sub: null, text: null, host: null, houseTypes: [], regions: [], when: null, durations: [], work: [], soon: null, free: [], friendsInside: false, savedOnly: false, sort: "forYou" };
 
 /** "Bali, Indonesia" → "Indonesia" */
 export const countryOf = (stay: Pick<Stay, "region">) => stay.region.split(",").at(-1)?.trim() ?? stay.region;
@@ -124,7 +131,11 @@ const list = (value: string | null) => (value ? value.split(",").map((v) => v.tr
 
 export function parseFilters(params: URLSearchParams, knownVibes: readonly string[]): ExploreFilters {
   const [min, max] = (params.get("budget") ?? "").split("-").map(Number);
+  const hv = params.get("hv");
   return {
+    taxa: list(params.get("t")).filter((k): k is TaxonKey => isPeople(k) || isActivity(k)),
+    houseVibe: hv === "own" || hv === "balanced" || hv === "together" ? hv : null,
+    filming: list(params.get("film")).filter((f): f is Filming => (FILMING as readonly string[]).includes(f)),
     vibes: list(params.get("vibe") ?? params.get("category")).filter((v): v is Vibe => knownVibes.includes(v)),
     // ?q= – a place typed somewhere else (the WebSite SearchAction of Google and AI search): its place.
     place: placeById(params.get("place"))?.id ?? placeByName(params.get("q"))?.id ?? null,
@@ -174,6 +185,9 @@ export function withFilters(params: URLSearchParams, filters: ExploreFilters): s
   set("month", filters.month ? [filters.month] : []);
   set("lang", filters.languages);
   set("vibe", filters.vibes);
+  set("t", filters.taxa);
+  set("hv", filters.houseVibe ? [filters.houseVibe] : []);
+  set("film", filters.filming);
   set("budget", filters.budget ? [`${filters.budget.min}-${filters.budget.max}`] : []);
   set("len", filters.lengths);
   set("spots", filters.spots ? [String(filters.spots)] : []);
@@ -209,6 +223,9 @@ export function withFilters(params: URLSearchParams, filters: ExploreFilters): s
 export function activeCount(filters: ExploreFilters): number {
   return (
     filters.vibes.length +
+    filters.taxa.length +
+    (filters.houseVibe ? 1 : 0) +
+    filters.filming.length +
     (filters.place ? 1 : 0) +
     (filters.month ? 1 : 0) +
     filters.languages.length +
@@ -317,6 +334,10 @@ type FilterKey = Exclude<keyof ExploreFilters, "sort">;
 /** OR within a filter, AND across them. `except` leaves one filter out – for the counts next to its own options. `verifiedHosts`: who's verified, from the people. */
 /** `friendHouses`: the Houses with someone from Your people inside (for "Friends inside"). */
 export function matchesFilters(stay: Stay, filters: ExploreFilters, except?: FilterKey, verifiedHosts?: ReadonlySet<string>, friendHouses?: ReadonlySet<string>, savedHouses?: ReadonlySet<string>): boolean {
+  // The layers (CLAUDE.md "Themes in drei Ebenen"): any picked person or activity (OR), the House vibe exact.
+  if (except !== "taxa" && filters.taxa.length > 0 && !taxaOf(stay).some((k) => filters.taxa.includes(k))) return false;
+  if (except !== "filming" && filters.filming.length > 0 && !filters.filming.includes(stay.filming ?? "none")) return false;
+  if (except !== "houseVibe" && filters.houseVibe && (stay.houseVibe ?? "balanced") !== filters.houseVibe) return false;
   // Theme (CLAUDE.md "Filter Houses"): themes and lifestyles are one section – OR across both.
   const themed = filters.vibes.length > 0 || filters.lifestyles.length > 0;
   if (except !== "vibes" && except !== "lifestyles" && themed && !filters.vibes.includes(stay.vibe) && !filters.lifestyles.includes(lifestyleOf(stay))) return false;

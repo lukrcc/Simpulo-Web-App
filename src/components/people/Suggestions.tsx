@@ -12,7 +12,7 @@ import { activeInForOf } from "@/lib/inFor";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Anchored } from "@/components/ui/Anchored";
 import { buttonStyles } from "@/components/ui/ActionButton";
 import { ChevronRight } from "lucide-react";
@@ -207,13 +207,13 @@ function SuggestionCard({ s, line, blocked, today }: { s: Suggestion; line: stri
 
 /** At most this many in the Spotlight. */
 const SPOTLIGHT_MAX = 12;
-/** One kind per reason: its symbol and its colour (CLAUDE.md "Spotlight als gemischte Inspiration"). */
+/** One kind per reason: its symbol and its colour – only the plan (where they go) in orange, every other reason grey (CLAUDE.md "You-Tab" › Farben). */
 const REASON_LOOK: Record<SuggestionReason["kind"], { icon: LucideIcon; color: string }> = {
   plans: { icon: Plane, color: "var(--card-icon-orange)" },
-  through: { icon: Users, color: "var(--card-icon-blue)" },
-  crossed: { icon: Milestone, color: "var(--card-icon-indigo)" },
-  interest: { icon: Heart, color: "var(--card-icon-green)" },
-  placeNow: { icon: MapPin, color: "var(--card-icon-teal)" },
+  through: { icon: Users, color: "var(--text-muted)" },
+  crossed: { icon: Milestone, color: "var(--text-muted)" },
+  interest: { icon: Heart, color: "var(--text-muted)" },
+  placeNow: { icon: MapPin, color: "var(--text-muted)" },
 };
 
 /**
@@ -390,12 +390,12 @@ const FOR_YOU_PAGES = 3;
 /** The card's look: same height in a row (the track stretches its children), the button always bottom left, the card grey, no shadow. */
 const DISCOVER_CARD = "flex h-full w-72 flex-col gap-3 rounded-(--card-radius) bg-(--fill) p-5 transition-transform duration-150 hover:scale-[0.98] motion-reduce:hover:scale-100";
 
-/** The coloured first line of "People for you": crossed paths purple, through your people blue, shared interests green, the same place teal. */
+/** The first line of "People for you": grey for every reason (CLAUDE.md "You-Tab" › Farben – orange only for where someone goes). */
 const FOR_YOU_LOOK: Record<Exclude<SuggestionReason["kind"], "plans">, { icon: LucideIcon; color: string }> = {
-  crossed: { icon: Milestone, color: "var(--card-icon-indigo)" },
-  through: { icon: Users, color: "var(--card-icon-blue)" },
-  interest: { icon: Heart, color: "var(--card-icon-green)" },
-  placeNow: { icon: MapPin, color: "var(--card-icon-teal)" },
+  crossed: { icon: Milestone, color: "var(--text-muted)" },
+  through: { icon: Users, color: "var(--text-muted)" },
+  interest: { icon: Heart, color: "var(--text-muted)" },
+  placeNow: { icon: MapPin, color: "var(--text-muted)" },
 };
 
 /**
@@ -405,7 +405,7 @@ const FOR_YOU_LOOK: Record<Exclude<SuggestionReason["kind"], "plans">, { icon: L
  * line 1 the coloured reason, line 2 the detail; every source mixed by score, paged like Your people (at most 3 pages); on hover a small 🏠+
  * (Plan a House together); a click on the person opens their profile.
  */
-export function DiscoverMore({ me, today, part }: { me: string; today: string; /** Only one block (the profile puts the Spotlight between them) */ part?: "heading" | "forYou" }) {
+export function DiscoverMore({ me, today, part, lead = [], leadIds = [] }: { me: string; today: string; /** Only one block (the profile puts the Spotlight between them); "merged" – You's one section "Heading your way" (CLAUDE.md "You-Tab") */ part?: "heading" | "forYou" | "merged"; /** merged: cards first in the row (Going soon) and the people on them – nobody twice */ lead?: ReactNode[]; leadIds?: readonly string[] }) {
   const t = useTranslations("profile.grid.discover");
   const store = useStore();
   const suggestions = suggestionsFor(store, me, today);
@@ -423,6 +423,30 @@ export function DiscoverMore({ me, today, part }: { me: string; today: string; /
   const heading = [...groups.values()].toSorted((a, b) => b.score - a.score);
   // People for you: everyone with a reason beyond plans, by score.
   const forYou = suggestions.filter((s) => s.reasons.some((r) => r.kind !== "plans")).toSorted((a, b) => b.score - a.score);
+  // You (CLAUDE.md "You-Tab"): ONE section – Going soon (lead), the plans cards, then the people for you; each person once on the page.
+  if (part === "merged") {
+    const seen = new Set(leadIds);
+    const plans = heading.flatMap((g) => {
+      const people = g.people.filter((p) => !seen.has(p.user.id));
+      people.forEach((p) => seen.add(p.user.id));
+      return people.length ? [{ ...g, people }] : [];
+    });
+    const rest = forYou.filter((x) => !seen.has(x.user.id));
+    if (lead.length === 0 && plans.length === 0 && rest.length === 0) return null;
+    return (
+      <section aria-labelledby="heading-title" data-spotlight data-discover data-discover-block="merged" className="flex flex-col gap-4">
+        <h2 id="heading-title" className="text-row text-ink">
+          {t("headingYourWay")}
+        </h2>
+        {(lead.length > 0 || plans.length > 0) && (
+          <Shelf variant="flat" hoverArrows>
+            {[...lead, ...plans.map((g) => <PlansCard key={g.key} group={g} />)]}
+          </Shelf>
+        )}
+        {rest.length > 0 && <GridPager items={rest} maxPages={FOR_YOU_PAGES} render={(x) => <ForYouPerson key={x.user.id} s={x} today={today} />} />}
+      </section>
+    );
+  }
   const showHeading = part !== "forYou" && heading.length > 0;
   const showForYou = part !== "heading" && forYou.length > 0;
   if (!showHeading && !showForYou) return null;
@@ -520,8 +544,8 @@ function ForYouPerson({ s, today }: { s: Suggestion; today: string }) {
       <PersonPhoto src={user.photos[0]} alt="" name={user.name} size={64} className="size-16 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="text-body font-semibold text-ink">{firstName(user)}</p>
-        <p className="flex items-center gap-1.5 text-small font-medium" style={{ color: look.color }}>
-          <look.icon aria-hidden className="size-3.5 shrink-0" strokeWidth={2.25} />
+        <p className="flex items-center gap-1.5 text-small text-muted">
+          <look.icon aria-hidden className="size-3.5 shrink-0" style={{ color: look.color }} strokeWidth={2.25} />
           {first}
         </p>
         {second && <p className="text-small text-muted">{second}</p>}

@@ -26,7 +26,7 @@ import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { Fragment, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useDevSetting } from "@/lib/devSettings";
 import { RequireLogin } from "@/components/auth/RequireLogin";
-import { clearDraft, readDraft, toInput } from "@/components/create/model";
+import { clearDraft, readDrafts, toInput, type Draft } from "@/components/create/model";
 import { CardStatusAction, CardStatusChip, HouseCard } from "@/components/HouseCard";
 import { Container } from "@/components/layout/Container";
 import { PayoutSetupSheet } from "@/components/payouts/PayoutSetup";
@@ -40,6 +40,8 @@ import { activitySummary, isDiscovery } from "@/config/activity";
 import { useNotifications } from "@/components/notifications/useNotifications";
 import { livingOf } from "@/config/living";
 import { ACTION_OF, ComingRow, type UpLine } from "@/components/yourhouses/ComingUp";
+import { useStatusText, useTaskLabel } from "@/components/yourhouses/houseStatus";
+import { YouZones } from "@/components/you/YouZones";
 import { getUpcoming } from "@/lib/upcoming";
 import { Sheet } from "@/components/ui/Sheet";
 import { canPay, usePlatformPhase } from "@/config/platform";
@@ -67,7 +69,6 @@ import { didntWorkOut } from "@/lib/requests";
 import { crewInOf, crewThreadId, findUser, getCrew, getCrewThread, getCurrentUser, getMyPayment, isCrewMember, useStore } from "@/lib/store";
 import type { JoinRequest, Stay } from "@/lib/types";
 import { cn, housePhotos, openSpots } from "@/lib/utils";
-import { waitlistPosition } from "@/lib/waitlist";
 import { useHydrated } from "@/lib/useHydrated";
 
 /**
@@ -77,16 +78,20 @@ import { useHydrated } from "@/lib/useHydrated";
  * newest first). Drafts are cards too ("Draft" + Continue, "…" › Delete draft); the dashed "Open a House" card only under Hosting. The
  * money ("€7,510 received · View payouts →") beside the segment, for hosts. A new account: one calm empty state.
  */
-export function YourHouses({ group }: { /** "See all": only this row, as a grid */ group?: YourRowKey } = {}) {
+export function YourHouses({ group, embedded = false }: { /** "See all": only this row, as a grid */ group?: YourRowKey; /** Inside You (CLAUDE.md "You-Tab"): "Needs you" on top, the page's top bar stays, the caller checks the login */ embedded?: boolean } = {}) {
   // The installed app coming back to the front: read again (no pull-to-refresh there).
   useReloadOnReturn();
   const t = useTranslations("houses");
+  const content = (
+    // useSearchParams (the Joining · Hosting tab) suspends while prerendering – its own boundary.
+    <Suspense fallback={null}>
+      <YourHousesContent group={group} embedded={embedded} />
+    </Suspense>
+  );
+  if (embedded) return content;
   return (
     <RequireLogin title={t("loginTitle")} description={t("loginDescription")}>
-      {/* useSearchParams (the Joining · Hosting tab) suspends while prerendering – its own boundary. */}
-      <Suspense fallback={null}>
-        <YourHousesContent group={group} />
-      </Suspense>
+      {content}
     </RequireLogin>
   );
 }
@@ -102,7 +107,7 @@ interface Item {
   node: ReactNode;
 }
 
-function YourHousesContent({ group }: { group?: YourRowKey }) {
+function YourHousesContent({ group, embedded = false }: { group?: YourRowKey; embedded?: boolean }) {
   const t = useTranslations("houses.home");
   const store = useStore();
   // The one clock (lib/clock.ts): in dev with the Dev menu's time shift, so the round tasks can be walked to.
@@ -120,13 +125,15 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
   const [picking, setPicking] = useState<[Stay, Stay][] | null>(null);
   const [roundTask, setRoundTask] = useState<RoundTask | null>(null);
   const repo = useNotifications();
+  const monthName = useMonthName();
+  const draftName = (city: string, month: string) => [city, month ? monthName(month, "bare") : ""].filter(Boolean).join(" · ");
 
-  // The Open a House flow's own draft (this browser), shown with the draft Houses.
+  // The Open a House flow's drafts (this browser; several – CLAUDE.md "Start a House – mehrere Drafts"), shown with the draft Houses.
   // Read after the mount only (CLAUDE.md "Browser-only-Werte"): the server has no localStorage.
   const hydratedDraft = useHydrated();
-  const [draftGone, setDraftGone] = useState(false);
-  const localDraft = hydratedDraft && !draftGone ? readDraft() : null;
-  const ownLocalDraft = localDraft && (!localDraft.ownerId || localDraft.ownerId === me) ? localDraft : null;
+  const [draftsGone, setDraftsGone] = useState<ReadonlySet<string>>(() => new Set());
+  const localDrafts = hydratedDraft ? readDrafts().filter((d) => !draftsGone.has(d.id) && (!d.ownerId || d.ownerId === me)) : [];
+  const ownLocalDraft = localDrafts[0] ?? null;
 
   const over = (s: Stay) => s.status === "completed" || s.endDate < today;
   // Example Houses (pre-launch, beta) belong to nobody: never yours, never "Lived in" (only the real ones count here).
@@ -147,31 +154,32 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
   // Before the launch and in the beta nothing is paid (config/platform.ts): no Pay column, no Payouts strip.
   const payOk = canPay(usePlatformPhase());
   const waits = (s: Stay) => taskOf(s, now) !== null;
-  const localStay: Stay | null = ownLocalDraft
-    ? {
-        ...toInput(ownLocalDraft.form, { me: meUser, today, preferredCurrency: "EUR" }),
-        title: ownLocalDraft.form.title || t("localDraft"),
-        location: locationOf(ownLocalDraft.form.city.trim(), ownLocalDraft.form.region.trim()),
-        id: "local-draft",
-        slug: "",
-        hostId: me ?? "",
-        lat: 0,
-        lng: 0,
-        mapPreviewUrl: "",
-        spotsFilled: 1,
-        currency: "EUR",
-        status: "draft",
-        acceptingRequests: false,
-        featured: false,
-        createdAt: "",
-      }
-    : null;
+  const localStayOf = (draft: Draft): Stay => ({
+    ...toInput(draft.form, { me: meUser, today, preferredCurrency: "EUR" }),
+    // A draft's name (CLAUDE.md "You-Tab – drei Zonen"): its typed title, else "{place} · {month}", only without both "Your draft".
+    title: draft.form.title || draftName(draft.form.city.trim(), draft.form.month || draft.form.startDate.slice(0, 7)) || t("localDraft"),
+    location: locationOf(draft.form.city.trim(), draft.form.region.trim()),
+    id: `local-draft:${draft.id}`,
+    slug: "",
+    hostId: me ?? "",
+    lat: 0,
+    lng: 0,
+    mapPreviewUrl: "",
+    spotsFilled: 1,
+    currency: "EUR",
+    status: "draft",
+    acceptingRequests: false,
+    featured: false,
+    createdAt: "",
+  });
 
   const items: Item[] = [
-    ...(localStay
-      ? [{ key: "local-draft", stay: localStay, waits: false, kind: "draft" as const, node: <DraftCard stay={localStay} href="/create" onDelete={() => { clearDraft(); setDraftGone(true); }} /> }]
-      : []),
-    ...drafts.map((stay) => ({ key: stay.id, stay, waits: false, kind: "draft" as const, node: <DraftCard stay={stay} href={`/manage/${stay.id}/edit`} onDelete={() => store.deleteDraft(stay.id)} /> })),
+    ...localDrafts.map((draft) => {
+      const stay = localStayOf(draft);
+      // Each draft goes on at its own step (/create?draft=<id>).
+      return { key: stay.id, stay, waits: false, kind: "draft" as const, node: <DraftCard stay={stay} href={`/create?draft=${draft.id}`} onDelete={() => { clearDraft(draft.id); setDraftsGone((gone) => new Set(gone).add(draft.id)); }} /> };
+    }),
+    ...drafts.map((stay) => ({ key: stay.id, stay, waits: false, kind: "draft" as const, node: <DraftCard stay={{ ...stay, title: stay.title || draftName(stay.location.city, stay.startDate.slice(0, 7)) || t("localDraft") }} href={`/manage/${stay.id}/edit`} onDelete={() => store.deleteDraft(stay.id)} /> })),
     ...hosting.map((stay) => ({ key: stay.id, stay, waits: waits(stay), kind: "hosting" as const, node: <YourHouseCard stay={stay} now={now} /> })),
     ...joined.map(({ request, stay }) => ({ key: stay.id, stay, waits: waits(stay), kind: "joined" as const, node: <YourHouseCard stay={stay} now={now} request={request} /> })),
   ];
@@ -423,7 +431,7 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
     const row = rows.find((r) => r.key === group)!;
     return (
       <Container className="explore-width explore-root pb-16 pt-8 md:pt-10">
-        <BackLink href="/manage" className="inline-flex items-center gap-1 text-small font-semibold text-muted transition-colors hover:text-ink">
+        <BackLink href="/you" className="inline-flex items-center gap-1 text-small font-semibold text-muted transition-colors hover:text-ink">
           <ChevronLeft aria-hidden className="size-4" />
           {tDash("rows.back")}
         </BackLink>
@@ -440,6 +448,33 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
     );
   }
 
+  // You (CLAUDE.md "You-Tab – drei Zonen"): Now (Needs you · Now + Next up) and Your Houses (Going · Hosting · Searching · Drafts) – nothing
+  // twice. Needs you takes the payments, the join requests and the ID check; everything else with a date stands in Next up.
+  if (embedded) {
+    const NEED_KINDS: readonly TodoKind[] = ["pay", "offer", "requests", "verify"];
+    const needKeys = new Set(tasks.filter((e) => NEED_KINDS.includes(e.kind)).map((e) => e.key));
+    const toItem = (item: Item) => ({ key: item.key, stay: item.stay, request: requestOf(item.stay) });
+    return (
+      <>
+        <YouZones
+          now={now}
+          stay={stayNow[0] ?? stayNext}
+          isNow={stayNow.length > 0}
+          lines={coming.toSorted((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"))}
+          needKeys={needKeys}
+          going={[...groups.find((g) => g.key === "going")!.items, ...groups.find((g) => g.key === "waiting")!.items].map(toItem)}
+          hosting={groups.find((g) => g.key === "hosting")!.items.filter((i) => i.kind !== "draft").map(toItem)}
+          drafts={items.filter((i) => i.kind === "draft").map((i) => ({ key: i.key, node: i.node }))}
+          money={{ next: dashMoney.next ? { amount: dashMoney.next.amount, date: dashMoney.next.date } : null, toPay: dashMoney.toPay.total }}
+          before={<ManageInvites className="page-grid" />}
+        />
+        <PayoutSetupSheet open={payoutSheet} onClose={() => setPayoutSheet(false)} />
+        <PickOneSheet pairs={picking} onClose={() => setPicking(null)} />
+        <RoundTaskSheet task={roundTask} onClose={() => setRoundTask(null)} />
+      </>
+    );
+  }
+
   return (
     <>
       {/* One page grid (CLAUDE.md "Seitenraster"): everything flush with --page-gutter, blocks --section-gap apart, cards --card-gap. */}
@@ -448,13 +483,14 @@ function YourHousesContent({ group }: { group?: YourRowKey }) {
       {/* CLAUDE.md "Manage – Kacheln füllen den Bildschirm": no head, no dark band – the page's own ground (light the grey of /houses, dark
           dark). From 1100 × 760 the 3 × 2 tiles fill the window: 24px above, left, right and between them, the grid ending 24px over the tab
           bar (it sits 12px inside --tabbar-safe), both rows equally high. Smaller: the tiles one under the other, the page scrolls. */}
-      <div data-your-houses data-no-header className="px-6 pt-6 max-md:px-(--page-margin)">
+      <div data-your-houses data-no-header={embedded ? undefined : true} className={embedded ? "page-grid" : "px-6 pt-6 max-md:px-(--page-margin)"}>
         <div data-manage-dashboard className="flex flex-col pb-6">
           <Dashboard
             now={now}
             running={stayNow}
             next={stayNext}
             upNext={coming.toSorted((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"))}
+            needs={embedded}
             hosting={hostingItems}
             going={goingItems}
             pastHosting={pastItems.filter((i) => i.stay.hostId === me)}
@@ -486,39 +522,6 @@ function SavedTile({ stay }: { stay: Stay; now: string }) {
   return <HouseCard variant="shelf" stay={stay} host={findUser(store, stay.hostId)} crew={getCrew(store, stay)} />;
 }
 
-/** What a task asks, as the tile's label: "Review 4 requests", "Pay · 48h", "Answer invite" (houses.home.task.*.action). */
-function useTaskLabel() {
-  const t = useTranslations("houses.home.task");
-  return (task: NonNullable<ReturnType<ReturnType<typeof useCardTask>>>, now: string) => {
-    const hours = task.date ? Math.max(1, Math.ceil((Date.parse(task.date) - Date.parse(now)) / 3_600_000)) : 0;
-    return t(`${task.kind}.action`, { count: task.count ?? 0, hours });
-  };
-}
-
-/**
- * The card pill's text when nothing is asked of you – short, so it never needs an ellipsis: "Cancelled", "Didn't work out", "Waiting for host",
- * "Waitlist #2", "Happening now", "Booked", "You're in", "2 spots left", "Crew complete".
- */
-function useStatusText() {
-  const t = useTranslations("houses.home");
-  const store = useStore();
-  return (stay: Stay, now: string, request?: JoinRequest): string => {
-    const today = now.slice(0, 10);
-    if (stay.status === "closed") return t("guest.cancelled");
-    if (request && didntWorkOut(request)) return t("guest.didntWorkOut");
-    if (request?.status === "pending" || request?.status === "waitlist_requested") return t("guest.waitingForHost");
-    if (request?.status === "waitlisted") return t("guest.waitlisted", { position: waitlistPosition(store, stay.id, request.userId) ?? 1 });
-    // A spot reserved in the beta (no payment until launch).
-    if (request?.reserved && request.status === "accepted") return t("guest.reserved");
-    if (stay.startDate <= today) return t("liveNow");
-    if (stay.bookingConfirmedAt) return t("guest.booked");
-    // A guest who's in (accepted, paid or not): "You're in". The host: the spots still open, else the crew is complete.
-    if (request) return t("guest.youreIn");
-    const spots = openSpots(stay);
-    if (spots > 0 && stay.acceptingRequests) return t("liveSpotsLeft", { count: spots });
-    return t("host.complete");
-  };
-}
 
 
 
@@ -897,7 +900,8 @@ function TileHead({ tileKey, title, count, onOpen }: { tileKey: TileKey; title: 
  * (no Houses, no plans, no tasks – or the Dev menu's "Manage: empty state"): "Nothing planned yet." with Find my people · Open a House and
  * "Going soon from your people". A tile's title or "+ n more" grows it over the whole grid (FLIP, transform, 350ms); ✕, Esc, back run it back.
  */
-function Dashboard({ now, running, next, upNext, hosting, going, pastHosting, pastGoing, requestOf, hostAnotherHref, money }: { now: string; running: Stay[]; next?: Stay; upNext: UpLine[]; hosting: DashItem[]; going: DashItem[]; pastHosting: DashItem[]; pastGoing: DashItem[]; requestOf: (stay: Stay) => JoinRequest | undefined; hostAnotherHref: string; money: DashMoney }) {
+function Dashboard({ now, running, next, upNext: allUp, needs = false, hosting, going, pastHosting, pastGoing, requestOf, hostAnotherHref, money }: { now: string; running: Stay[]; next?: Stay; upNext: UpLine[]; /** You (CLAUDE.md "You-Tab"): the tasks as "Needs you" on top, Next up only the dates */ needs?: boolean; hosting: DashItem[]; going: DashItem[]; pastHosting: DashItem[]; pastGoing: DashItem[]; requestOf: (stay: Stay) => JoinRequest | undefined; hostAnotherHref: string; money: DashMoney }) {
+  const tYou = useTranslations("you");
   const t = useTranslations("houses.home.dash.tiles");
   const router = useRouter();
   const params = useSearchParams();
@@ -942,7 +946,7 @@ function Dashboard({ now, running, next, upNext, hosting, going, pastHosting, pa
     }
     const q = new URLSearchParams(params.toString());
     q.delete("open");
-    router.replace(q.size ? `?${q}` : "/manage", { scroll: false });
+    router.replace(q.size ? `?${q}` : "/you", { scroll: false });
   };
   useEffect(() => {
     if (!open) return;
@@ -952,9 +956,12 @@ function Dashboard({ now, running, next, upNext, hosting, going, pastHosting, pa
     // eslint-disable-next-line react-hooks/exhaustive-deps -- close reads the current URL
   }, [open]);
 
+  // You: the tasks with an action stand on top as "Needs you" (hidden when empty); Next up keeps the dates.
+  const needsLines = needs ? allUp.filter((l) => l.action && l.type !== "date") : [];
+  const upNext = needs ? allUp.filter((l) => !needsLines.includes(l)) : allUp;
   const strip = running[0] ?? next;
   const noHouses = !strip && hosting.length === 0 && going.length === 0;
-  if (noHouses && plans.length === 0 && upNext.length === 0)
+  if (noHouses && plans.length === 0 && allUp.length === 0)
     return (
       <>
         <ManageInvites className="mb-8" />
@@ -994,6 +1001,20 @@ function Dashboard({ now, running, next, upNext, hosting, going, pastHosting, pa
     <div ref={boxRef} data-dashboard className="relative flex flex-col gap-6">
       {/* Asked along on a group request: Confirm · Decline only here (CLAUDE.md "Entscheidungen nur in Manage"). */}
       <ManageInvites />
+      {needsLines.length > 0 && (
+        <section aria-labelledby="needs-you-title" data-needs-you className={cn(others, "gap-3")} style={othersStyle}>
+          <h2 id="needs-you-title" className="text-row text-ink">
+            {tYou("needsYou")}
+          </h2>
+          <ul className={cn(TILE, "min-h-0 gap-0.5 py-3")}>
+            {needsLines.map((l) => (
+              <li key={l.key}>
+                <ComingRow line={l} now={now} dense />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {(strip || upNext.length > 0) && (
         <div className={cn(others, strip && upNext.length > 0 && "split:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]", "items-start")} style={othersStyle}>
           {strip && <NowStrip stay={strip} isNow={running.length > 0} now={now} />}
@@ -1002,6 +1023,7 @@ function Dashboard({ now, running, next, upNext, hosting, going, pastHosting, pa
           )}
         </div>
       )}
+      {needs && lower.length > 0 && <h2 className="text-row text-ink">{tYou("yourHouses")}</h2>}
       {lower.length > 0 && (
         <div className={cn(others, "md:grid-cols-2", LOWER_COLS[lower.length])} style={othersStyle}>
           {lower}
@@ -1260,7 +1282,7 @@ function useDashHouse(item: DashItem, now: string, request?: JoinRequest) {
             ? t("tileInDays", { days })
             : statusText(stay, now, request);
   // A past House its archive; a draft into the flow; hosting the House's area (Manage); going the area; asked, invited, waitlisted the page.
-  const href = past ? `/house/${stay.slug}?archive=1` : draft ? (item.key === "local-draft" ? "/create" : `/manage/${stay.id}/edit`) : hosting ? hostManageHref(stay, task ? focusOfTask(task.kind) : undefined) : going ? areaHref(stay, task ? undefined : "chat", task ? focusOfTask(task.kind) : undefined) : `/house/${stay.slug}`;
+  const href = past ? `/house/${stay.slug}?archive=1` : draft ? (item.key.startsWith("local-draft:") ? `/create?draft=${item.key.slice("local-draft:".length)}` : `/manage/${stay.id}/edit`) : hosting ? hostManageHref(stay, task ? focusOfTask(task.kind) : undefined) : going ? areaHref(stay, task ? undefined : "chat", task ? focusOfTask(task.kind) : undefined) : `/house/${stay.slug}`;
   return { href, status, task, title: stay.title || t("tiles.untitled"), cover: housePhotos(stay, findUser(store, stay.hostId))[0] };
 }
 

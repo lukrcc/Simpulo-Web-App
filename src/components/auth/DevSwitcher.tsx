@@ -62,8 +62,9 @@ function DevSwitcherInner() {
   const [confirmReset, setConfirmReset] = useState(false);
   const simOffline = useDevSetting("simOffline");
   const nowTileSim = useDevSetting("nowTile");
+  const findResultSim = useDevSetting("findResult");
+  const findFoundSim = useDevSetting("findFound");
   const consentBump = useDevSetting("consentBump");
-  const searchLabel = useDevSetting("searchLabel");
   const barMaterial = useDevSetting("barMaterial");
   // The floating bars' material on <html> (CLAUDE.md "Material der schwebenden Leisten") – CSS reads data-bar-material; solid = none.
   useEffect(() => {
@@ -165,6 +166,13 @@ function DevSwitcherInner() {
                     <DevRow label={t("nowTile")}>
                       <DevCapsules label={t("nowTile")} value={nowTileSim} onChange={(value) => setDevSetting("nowTile", value)} options={(["auto", "now", "next", "none"] as const).map((value) => ({ value, content: t(`nowTile_${value}`) }))} />
                     </DevRow>
+                    {/* Find my people's result: the real one, or force A Houses · B people · C nobody. */}
+                    <DevRow label={t("findResult")}>
+                      <DevCapsules label={t("findResult")} value={findResultSim} onChange={(value) => setDevSetting("findResult", value)} options={(["auto", "a", "b", "c"] as const).map((value) => ({ value, content: t(`findResult_${value}`) }))} />
+                    </DevRow>
+                    <DevRow label={t("findFound")}>
+                      <Switch on={findFoundSim} label={t("findFound")} onChange={(on) => setDevSetting("findFound", on)} />
+                    </DevRow>
                     <DevRow label={t("simOffline")}>
                       <Switch on={simOffline} label={t("simOffline")} onChange={(on) => setDevSetting("simOffline", on)} />
                     </DevRow>
@@ -198,11 +206,8 @@ function DevSwitcherInner() {
                       </Link>
                     </DevRow>
                   </DevSection>
-                  {/* Design (provisional, until decided): the search capsule's label and the floating bars' material. */}
+                  {/* Design (provisional, until decided): the floating bars' material. */}
                   <DevSection title={t("sectionDesign")}>
-                    <DevRow label={t("searchLabel")}>
-                      <DevCapsules label={t("searchLabel")} value={searchLabel} onChange={(value) => setDevSetting("searchLabel", value)} options={(["none", "sans", "script"] as const).map((value) => ({ value, content: t(`searchLabels.${value}`) }))} />
-                    </DevRow>
                     <DevRow label={t("barMaterial")}>
                       <DevCapsules label={t("barMaterial")} value={barMaterial} onChange={(value) => setDevSetting("barMaterial", value)} options={(["solid", "glass"] as const).map((value) => ({ value, content: t(`barMaterials.${value}`) }))} />
                     </DevRow>

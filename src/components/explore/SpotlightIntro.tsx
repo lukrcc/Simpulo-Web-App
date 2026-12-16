@@ -3,9 +3,6 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useSpotlightThemeLines } from "./themeLines";
-import { useFormat } from "@/i18n/format";
-import { EMPTY_FILTERS, withFilters } from "@/lib/exploreFilters";
 import type { Vibe } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/ActionButton";
@@ -49,19 +46,14 @@ const FADE_MS = 250;
  * "8 Creator Houses →" (without a theme sentence "8 Houses open →"), its baseline on the sentence's – one grid row, items-baseline, no
  * measuring. Sentence and link change together (one clock, one fade). Only the link takes the pointer.
  */
-export function SpotlightGreeting({ name, vibes, countOf, onPick, launch }: GreetingProps) {
+export function SpotlightGreeting({ name, launch }: GreetingProps) {
   const t = useTranslations("explore.spotlightGreeting");
   const tIntro = useTranslations("explore.spotlightIntro");
   const tPlatform = useTranslations("platform");
-  const format = useFormat();
-  const { lines } = useSpotlightThemeLines(name === null);
-  const { index, out, pause } = useThemeClock(launch ? 0 : vibes.length);
   const title = launch ? tIntro("second") : name ? t("whereNextName", { name }) : t("guestTitle");
-  const shown = vibes[index % Math.max(1, vibes.length)];
   const { intents } = useIntentState();
   const store = useStore();
   const crowd = useMatching(ALL_ANSWERS, intents, store.currentUserId);
-  const fade = cn("transition-opacity duration-[250ms] ease-in-out motion-reduce:transition-none", out && "opacity-0");
   return (
     <div data-spotlight-greeting className="pointer-events-none relative grid motion-safe:animate-[fade-in_150ms_ease-out] grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6">
       {launch && <p className="spot-kicker col-span-2 mb-2">{launch.label}</p>}
@@ -101,22 +93,7 @@ export function SpotlightGreeting({ name, vibes, countOf, onPick, launch }: Gree
           ) : (
             <span />
           )}
-          {shown && (
-            <Link
-              href={`/houses${withFilters(new URLSearchParams(), { ...EMPTY_FILTERS, vibes: [shown] })}`}
-              onClick={(e) => {
-                e.preventDefault();
-                onPick(shown);
-              }}
-              onMouseEnter={() => pause(true)}
-              onMouseLeave={() => pause(false)}
-              data-theme-link
-              aria-live="polite"
-              className={cn("spot-link pointer-events-auto col-start-2 self-end whitespace-nowrap pr-8 underline-offset-4 hover:underline", fade)}
-            >
-              {lines[shown] ? t("themeHouses", { count: countOf(shown), theme: format.vibe(shown) }) : t("housesOpen", { count: countOf(shown) })}
-            </Link>
-          )}
+          {/* No "N Creator Houses →" link any more (CLAUDE.md "Explore – Ideas for you"): the chips under the search filter by theme. */}
         </>
       )}
     </div>

@@ -3,30 +3,56 @@
 // (create/HouseSteps.tsx). Editing a House keeps its own list (create/model.ts EDIT_REQUIRED_STEPS + the details).
 // Everything else (About the space, description, photos of the place, languages, who, crew age, house rules) comes after opening, in Manage.
 
-export const OPEN_HOUSE_PARTS = ["idea", "place", "crew"] as const;
+/** The four chapters of the progress bar (CLAUDE.md "Start a House – eine Frage pro Bildschirm"); "idea" is step 0 (no segment). */
+export const OPEN_HOUSE_PARTS = ["idea", "where", "about", "crew", "review"] as const;
 export type OpenHousePart = (typeof OPEN_HOUSE_PARTS)[number];
+/** The chapters the bar shows, in order. */
+export const BAR_PARTS = ["where", "about", "crew", "review"] as const;
 
 export interface OpenHouseStep {
-  id: "start" | "vibe" | "houseType" | "where" | "place" | "crew" | "depth" | "cover" | "ready";
+  id: "start" | "where" | "dateMode" | "length" | "whichMonth" | "vibe" | "activities" | "creatorFormats" | "creatorSize" | "creatorFilming" | "houseVibe" | "crew" | "placeChoice" | "placePick" | "placeLink" | "priceRooms" | "depth" | "finishTitle" | "finishPhoto" | "finishJoin" | "finishOffer" | "ready";
   part: OpenHousePart;
   /** Key under create.questions */
   title: string;
   required: boolean;
   component: string;
-  /** Only sometimes: "depth" – only while the depth choice is on */
-  when?: "set" | "notOwn" | "depth";
+  /** Only sometimes: depth – while the depth choice is on · hasPlace – after "I have a place" · linkPlace – "Bring my own link" ·
+   *  flexible – flexible dates only · creator – only with the theme Creator (CLAUDE.md "Creator-Unterschritte") */
+  when?: "depth" | "hasPlace" | "linkPlace" | "flexible" | "creator";
+  /** A single choice: picking it moves on by itself (~300ms) */
+  autoAdvance?: boolean;
 }
 
-// Start a House in four steps (CLAUDE.md "Start a House – vier Schritte"): as few questions as it takes – where, when, what about, how many.
-// 0 Start (from scratch; templates follow) · 1 Where & when (place, month, how long) · 2 What's it about (theme, House vibe) · 3 Crew & place
-// (people, a link or the crew decides) · 4 Review (title, join, "Offer something?", open). Everything else has a default, changeable later.
+// Start a House: one question a screen, in four chapters (CLAUDE.md "Start a House – eine Frage pro Bildschirm"):
+// 0 Start · 1 Where & when (Where? · Flexible or exact dates? · How long? / the dates · Which month?) · 2 About (themes · vibe) ·
+// 3 Crew & place (how many · the place · find it · price & rooms) · 4 Review. Everything else has a default, changeable later.
 export const OPEN_HOUSE_STEPS: readonly OpenHouseStep[] = [
   { id: "start", part: "idea", title: "start", required: false, component: "StartStep" },
-  { id: "where", part: "place", title: "whereWhen", required: true, component: "WhereWhenStep" },
-  { id: "vibe", part: "idea", title: "vibe", required: true, component: "VibeStep" },
-  { id: "crew", part: "crew", title: "crewPlace", required: true, component: "CrewPlaceStep" },
+  { id: "where", part: "where", title: "whereOnly", required: true, component: "WherePickStep", autoAdvance: true },
+  { id: "dateMode", part: "where", title: "dateMode", required: true, component: "DateModeStep", autoAdvance: true },
+  { id: "length", part: "where", title: "length", required: true, component: "LengthStep" },
+  { id: "whichMonth", part: "where", title: "whichMonth", required: true, component: "MonthStep", when: "flexible" },
+  // The three layers (CLAUDE.md "Themes in drei Ebenen"): who (people, step id "vibe" – the old theme step's place) · with creators the
+  // creator steps · what (activities, optional) · how (the House vibe) · with creators: filming.
+  { id: "vibe", part: "about", title: "whoFor", required: true, component: "PeopleStep" },
+  { id: "creatorFormats", part: "about", title: "creatorFormats", required: true, component: "CreatorFormatsStep", when: "creator" },
+  { id: "creatorSize", part: "about", title: "creatorSize", required: true, component: "CreatorSizeStep", when: "creator", autoAdvance: true },
+  { id: "activities", part: "about", title: "activities", required: false, component: "ActivitiesStep" },
+  { id: "houseVibe", part: "about", title: "houseVibe", required: true, component: "HouseVibeStep", autoAdvance: true },
+  { id: "creatorFilming", part: "about", title: "creatorFilming", required: true, component: "CreatorFilmingStep", when: "creator", autoAdvance: true },
+  { id: "crew", part: "crew", title: "howMany", required: true, component: "YourCrewStep" },
+  { id: "placeChoice", part: "crew", title: "thePlace", required: true, component: "PlaceChoiceStep", autoAdvance: true },
+  // 3.3 Simpulo Places in exactly this place + "Bring my own link" · 3.4 the link (open a site, copy, paste) · 3.5 price & rooms – only with a place.
+  { id: "placePick", part: "crew", title: "placePick", required: true, component: "PlacePickStep", when: "hasPlace", autoAdvance: true },
+  { id: "placeLink", part: "crew", title: "placeLink", required: true, component: "PlaceLinkStep", when: "linkPlace" },
+  { id: "priceRooms", part: "crew", title: "priceRooms", required: false, component: "PriceRoomsStep", when: "hasPlace" },
   { id: "depth", part: "crew", title: "depth", required: true, component: "DepthStep", when: "depth" },
-  { id: "ready", part: "crew", title: "review", required: false, component: "ReviewStep" },
+  // 4 Finish (CLAUDE.md "Start a House – Finish in Einzelschritten"): title · photo · who may join · offer something? · the review.
+  { id: "finishTitle", part: "review", title: "finishTitle", required: false, component: "FinishTitleStep" },
+  { id: "finishPhoto", part: "review", title: "finishPhoto", required: false, component: "FinishPhotoStep", autoAdvance: true },
+  { id: "finishJoin", part: "review", title: "finishJoin", required: false, component: "FinishJoinStep", autoAdvance: true },
+  { id: "finishOffer", part: "review", title: "finishOffer", required: false, component: "FinishOfferStep" },
+  { id: "ready", part: "review", title: "review", required: false, component: "ReviewStep" },
 ];
 
 /** About how long a step takes – "about M min left" */
@@ -34,8 +60,10 @@ export const SECONDS_PER_STEP = 20;
 /** The crew stepper's bounds (the host included) */
 export const PEOPLE_MIN = 2;
 export const PEOPLE_MAX = 30;
+/** A new House's crew stepper (CLAUDE.md "Start a House – eine Frage pro Bildschirm"): at most 12 */
+export const NEW_CREW_MAX = 12;
 
 /** The steps that apply: all seven (the depth only while its choice is on). */
-export function openHouseSteps({ depthOn }: { placeMode?: string; ownPlace?: boolean; simpuloPlace?: boolean; depthOn: boolean }): OpenHouseStep[] {
-  return OPEN_HOUSE_STEPS.filter((s) => (s.when === "depth" ? depthOn : true));
+export function openHouseSteps({ depthOn, hasPlace = false, linkPlace = false, flexible = true, creator = false }: { /** The theme Creator is picked */ creator?: boolean; placeMode?: string; ownPlace?: boolean; simpuloPlace?: boolean; depthOn: boolean; /** "I have a place" (a link or a Simpulo Place to find) */ hasPlace?: boolean; /** "Bring my own link" */ linkPlace?: boolean; /** Flexible dates (a month to pick) */ flexible?: boolean }): OpenHouseStep[] {
+  return OPEN_HOUSE_STEPS.filter((s) => (s.when === "depth" ? depthOn : s.when === "hasPlace" ? hasPlace : s.when === "linkPlace" ? linkPlace : s.when === "flexible" ? flexible : s.when === "creator" ? creator : true));
 }

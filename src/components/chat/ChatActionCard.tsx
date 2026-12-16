@@ -545,7 +545,7 @@ function JoinRequestCard({ requestId }: { requestId: string }) {
               })}
             </div>
             {status === "open" ? (
-              <Link href={`/manage?invite=${request.id}#invite-${request.id}`} className="w-fit rounded-full bg-(--action-bg) px-4 py-2 text-body font-semibold text-(--action-text) transition-opacity hover:opacity-90">
+              <Link href={`/you?invite=${request.id}#invite-${request.id}`} className="w-fit rounded-full bg-(--action-bg) px-4 py-2 text-body font-semibold text-(--action-text) transition-opacity hover:opacity-90">
                 {t("review")}
               </Link>
             ) : (

@@ -904,7 +904,7 @@ function mockInbox(stays: Stay[], requests: JoinRequest[], users: User[], thread
     (i) => { const s = pick(locked, i); return s ? { key: "reminderPayDue", values: { title: s.title, price: s.pricePerPerson!, payBy: s.payByDate ?? s.startDate }, stayId: s.id } : null; },
     (i) => { const s = pick(others, i * 7); return s ? { key: "searchOpened", values: { place: s.city || s.region, title: s.title, hours: SEARCH_HEAD_START_HOURS }, stayId: s.id } : null; },
     (i) => { const s = pick(locked, i + 1); return s ? { key: "locked", values: { title: s.title, price: s.pricePerPerson!, payBy: s.payByDate ?? s.startDate }, stayId: s.id } : null; },
-    (i) => { const g = i < gone.length ? gone[i] : undefined; return g ? { key: g.key, values: { title: g.stay.title }, stayId: g.stay.id, href: "/manage?tab=past" } : null; },
+    (i) => { const g = i < gone.length ? gone[i] : undefined; return g ? { key: g.key, values: { title: g.stay.title }, stayId: g.stay.id, href: "/you?tab=past" } : null; },
     (i) => { const s = pick(hosted, i + 1); return s ? { key: "crewFull", values: { title: s.title }, stayId: s.id } : null; },
     (i) => ({ key: (["systemVerify", "systemPhoto", "systemWelcome"] as const)[i % 3], values: {}, href: (["/settings", "/profile?edit=1", "/help"] as const)[i % 3] }),
   ];
@@ -1082,7 +1082,7 @@ const GROWTH_KEY = "simpulo:growth";
  * The whole mock state, per data state, so a reload keeps requests, payments, messages (the login has its own key). Versioned: a new
  * MOCK_VERSION drops what an older build saved. Dev menu › "Reset mock data" clears it (resetMockData).
  */
-const MOCK_VERSION = 66;
+const MOCK_VERSION = 68;
 const MOCK_PREFIX = "simpulo:mock:";
 const mockKey = (phase: PlatformPhase) => `${MOCK_PREFIX}v${MOCK_VERSION}:${phase}`;
 /** Saved before the phases, under the data state's old name (launch → beta, full → live): moved over once. */
@@ -1511,12 +1511,12 @@ function applyDeadlineEvents(state: StoreState, events: readonly DeadlineEvent[]
     const stay = next.stays.find((s) => s.id === g.event.stayId);
     const step = DEADLINES[g.event.flow].find((s) => s.id === g.event.step);
     const values = { count: g.count, title: stay?.title ?? "", name: firstNameOf(next, g.event.guestId), hours: Math.max(0, PAYMENT_WINDOW_HOURS - (step?.afterHours ?? 0)) };
-    const href = g.event.flow === "invite" ? `/h/${g.event.stayId}` : g.key === "deadlineRequestExpired" ? "/manage?tab=past" : g.event.flow === "payment" ? `/checkout/${g.event.stayId}` : g.count > 1 ? "/manage" : `/h/${g.event.stayId}?tab=manage&focus=requests`;
+    const href = g.event.flow === "invite" ? `/h/${g.event.stayId}` : g.key === "deadlineRequestExpired" ? "/you?tab=past" : g.event.flow === "payment" ? `/checkout/${g.event.stayId}` : g.count > 1 ? "/you" : `/h/${g.event.stayId}?tab=manage&focus=requests`;
     const same = next.notifications.find((n) => n.userId === g.to && n.key === g.key && n.createdAt.slice(0, 10) === day && n.eventId.startsWith("deadline-"));
     if (same) {
       // The same kind already went out today: it now counts these too – no second message.
       const count = Number(same.values.count ?? 1) + g.count;
-      next = { ...next, notifications: next.notifications.map((n) => (n === same ? { ...n, values: { ...n.values, count }, readAt: undefined, href: count > 1 && g.event.flow === "request" && g.key !== "deadlineRequestExpired" ? "/manage" : n.href } : n)) };
+      next = { ...next, notifications: next.notifications.map((n) => (n === same ? { ...n, values: { ...n.values, count }, readAt: undefined, href: count > 1 && g.event.flow === "request" && g.key !== "deadlineRequestExpired" ? "/you" : n.href } : n)) };
     } else {
       next = { ...next, notifications: notifyInApp(next, [g.to], g.key, values, `deadline-${g.key}-${g.to}-${day}`, g.count === 1 ? g.event.stayId : undefined, undefined, { href }) };
     }
@@ -1873,7 +1873,17 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       return { ...state, foundPlaces: state.foundPlaces.map((f) => (f.stayId === found.stayId ? { ...f, chosen: on && f.id === found.id } : f)) };
     }
     case "interestSuggested":
-      return { ...state, stays: state.stays.map((st) => (st.id === action.stayId && st.isExample ? { ...st, interested: (st.interested ?? 0) + 1 } : st)) };
+      // "I'm in" on an idea (CLAUDE.md "Explore – Ideas for you"): signed in once per person (the faces in its notch), else only the count.
+      return {
+        ...state,
+        stays: state.stays.map((st) => {
+          if (st.id !== action.stayId || !st.isExample) return st;
+          const ids = st.interestedIds ?? [];
+          if (me && ids.includes(me)) return st;
+          const next = me ? [...ids, me] : ids;
+          return { ...st, interestedIds: next, interested: Math.max(next.length, (st.interested ?? 0) + (me ? 0 : 1)) };
+        }),
+      };
     case "toggleWantToGo": {
       if (!me) return state;
       return {
@@ -2506,7 +2516,7 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       return {
         ...state,
         joinRequests: state.joinRequests.map((r) => (r.id === request.id ? { ...r, status: "declined" } : r)),
-        notifications: notifyInApp(state, [request.userId], "declined", { title: stay.title }, `${request.id}-declined`, stay.id, undefined, { href: "/manage?tab=past" }),
+        notifications: notifyInApp(state, [request.userId], "declined", { title: stay.title }, `${request.id}-declined`, stay.id, undefined, { href: "/you?tab=past" }),
       };
     }
 

@@ -92,7 +92,7 @@ export const TEST_ROUTES: readonly TestRoute[] = [
   // Signed in
   { route: "/messages", key: "messages-liste", label: "Messages (Liste)", core: true },
   { route: "/messages/[threadId]", key: "messages-chat", label: "Messages (Chat)", example: "/messages/t-s1", core: true },
-  { route: "/manage", key: "your-houses", label: "Manage", core: true },
+  { route: "/you", key: "your-houses", label: "You (Manage + Network)", core: true },
   { route: "/manage/[id]", key: "your-houses-house", label: "Manage › House", skip: "leitet auf /h/[id] bzw. /h/[id]?tab=manage" },
   { route: "/manage/[id]/edit", key: "house-bearbeiten", label: "House bearbeiten", example: "/manage/s1/edit" },
   { route: "/manage/all/[group]", key: "your-houses-alle", label: "Manage › See all", example: "/manage/all/hosting" },
@@ -100,7 +100,6 @@ export const TEST_ROUTES: readonly TestRoute[] = [
   { route: "/profile", key: "profil", label: "Profil (öffnet das eigene Pop-up über Explore)", core: true },
   { route: "/saved", key: "saved", label: "Saved" },
   { route: "/go", key: "go", label: "Go somewhere (Intent)" },
-  { route: "/network", key: "people-find", label: "Network-Tab (Your people · Going soon · Suggested; mit ?place= die Ergebnisse von Find my people)" },
   { route: "/invite", key: "invite-friends", label: "Invite friends", skip: "leitet auf /profile?invite=1 (das Fenster „Invite friends“)" },
   { route: "/settings", key: "settings", label: "Settings", core: true },
   { route: "/settings/[...path]", key: "settings-bereich", label: "Settings › Bereich", example: "/settings/account" },

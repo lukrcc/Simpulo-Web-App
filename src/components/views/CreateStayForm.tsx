@@ -6,7 +6,9 @@ import { autoHouseImage } from "@/lib/data/houseImages";
 import { setFlowBack, useStepHistory } from "@/lib/flowSteps";
 import { FlowShell } from "@/components/flow/FlowShell";
 import { SimpuloPlacesStep } from "@/components/create/SimpuloPlacesStep";
-import { CrewPlaceStep, ReviewStep, StartStep, useAutoTitle, WhereWhenStep } from "@/components/create/NewFlowSteps";
+import { CreatorFilmingStep, CreatorFormatsStep, CreatorSizeStep } from "@/components/creator/CreatorSteps";
+import { hasCreatorTheme, sizeKey } from "@/lib/creator";
+import { type ReviewRow, DateModeStep, FinishJoinStep, FinishOfferStep, FinishPhotoStep, FinishTitleStep, HouseVibeStep, PlaceLinkStep, PlacePickStep, LengthStep, MonthStep, PlaceChoiceStep, PriceRoomsStep, ReviewStep, SourceLogo, StartStep, useAutoTitle, WherePickStep, YourCrewStep } from "@/components/create/NewFlowSteps";
 import { confirmContact, patchOnboarding } from "@/lib/admin/store";
 import { cleanSpace } from "@/config/space";
 import { useDepthChoice } from "@/config/platform";
@@ -79,7 +81,11 @@ import {
   kindBudget,
   prefillOf,
   simpuloRent,
-  readDraft,
+  readDrafts,
+  draftById,
+  newDraftId,
+  stepsLeftOf,
+  type Draft,
   readTemplates,
   removeTemplate,
   saveTemplate,
@@ -95,7 +101,11 @@ import {
   type HouseTemplate,
   type StepKey,
   isLink,
+  customIsMain,
+  mainThemeOf,
+  withLayers,
 } from "@/components/create/model";
+import { ActivitiesStep, PeopleStep, useTaxonName } from "@/components/creator/TaxonomySteps";
 import { availableMonthsOf } from "@/lib/simpuloPlaces";
 import { ENTRY_PARAM, isOpenEntry, type OpenEntry } from "@/config/open-house-entries";
 import { copyText } from "@/lib/clipboard";
@@ -103,7 +113,8 @@ import { useSearchDemand } from "@/components/create/SearchDemandHint";
 import { OpenedInvite } from "@/components/InviteSheet";
 
 import { useHostShare } from "@/components/share/HostShareTools";
-import { OPEN_HOUSE_STEPS, SECONDS_PER_STEP, openHouseSteps } from "@/config/open-house-steps";
+import { checkPlaceLink } from "@/lib/data/placeSearchSources";
+import { BAR_PARTS, OPEN_HOUSE_STEPS, openHouseSteps } from "@/config/open-house-steps";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { HouseCard } from "@/components/HouseCard";
 import { PayoutSetupSheet } from "@/components/payouts/PayoutSetup";
@@ -119,6 +130,8 @@ import { friendsOf, livedWithPeople, yourPeople } from "@/lib/yourPeople";
 import { maxCrewOf, placeById, placesOf, windowsOf } from "@/lib/ownPlaces";
 import { nightsBetween } from "@/lib/utils";
 import { locationOf } from "@/lib/catalog";
+import type { Vibe } from "@/lib/mock";
+import { DURATION_STEPS } from "@/config/durations";
 import { coversFromHouses } from "@/lib/coverSuggestions";
 import type { Stay, User } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -176,7 +189,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   // Social depth (config/platform.ts): its step only while the choice is on; fixed after the first booking (lib/depth.ts).
   const depthOn = useDepthChoice();
   // A new House: one step, one question (config/open-house-steps.ts) – which steps apply follows the answers ("I have a place", one's own place).
-  const newFlowOf = (f: FormState) => openHouseSteps({ placeMode: f.placeMode, ownPlace: Boolean(f.placeId), simpuloPlace: Boolean(f.simpuloPlaceId), depthOn }).map((s) => s.id as StepKey);
+  const newFlowOf = (f: FormState) => openHouseSteps({ placeMode: f.placeMode, ownPlace: Boolean(f.placeId), simpuloPlace: Boolean(f.simpuloPlaceId), depthOn, hasPlace: f.placeSource === "link" || f.placeSource === "simpulo", linkPlace: f.placeSource === "link", flexible: f.datesMode !== "exact", creator: (editing ? hasCreatorTheme([f.vibe, ...f.moreVibes]) : f.people.includes("creators")) }).map((s) => s.id as StepKey);
   const depthIsLocked = editing ? depthLocked(editing, store) : false;
   /** Where an optional detail leads back to: the list when editing, "Ready to open?" for a new House. */
   const home: StepKey = editing ? "details" : "ready";
@@ -189,9 +202,20 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   /** A link's answers count as done: the flow starts at the first step that isn't. */
   const startFor = (filled: FormState) => firstOpenStep({ form: filled, me, minSpots, today: todayString(), starters, place: store.places.find((p) => p.id === filled.placeId) }, newFlowOf(filled).filter((k) => k !== "ready"));
 
-  // Coming back: straight into the flow, where it was left off. A link with its own answers asks which it'll be, right in the flow.
-  // A Suggested House's link (?template=, CLAUDE.md "Suggested Houses haben keine eigene Seite") starts fresh – it brings everything along.
-  const [draft] = useState(() => (restore && !editing && !new URLSearchParams(window.location.search).get("template") ? readDraft() : null));
+  // No resuming by itself (CLAUDE.md "Start a House – mehrere Drafts"): /create always opens at step 0, where the last edited draft waits as
+  // "Continue". Only a draft's own link (/create?draft=<id>, from Manage › Hosting) goes straight back to its step.
+  const [draft] = useState<Draft | null>(() => {
+    if (!restore || editing) return null;
+    const id = new URLSearchParams(window.location.search).get("draft");
+    return id ? draftById(id) : null;
+  });
+  // Which draft this flow writes to – a new one unless a draft was opened; "From scratch", a template and the top bar start another.
+  const [draftId, setDraftId] = useState(() => draft?.id ?? (restore ? newDraftId() : ""));
+  // Step 0's "Continue" card: the last edited draft (not the one open now).
+  // Step 0's draft cards: every draft of this person, the newest first (CLAUDE.md "Start a House – Schritt 0").
+  const [drafts, setDrafts] = useState<Draft[]>(() => (restore && !editing && !draft ? readDrafts() : []));
+  // A jump from the review (CLAUDE.md "Sprünge aus dem Review"): the steps of the row it opened; confirmed there, straight back to the review.
+  const [jump, setJump] = useState<readonly StepKey[] | null>(null);
   // Read here on a full page load; after a client-side navigation the URL only arrives through LinkParams below.
   const [prefill] = useState(() => (restore && !editing ? prefillOf(window.location.search, todayString(), store.places, store.stays) : null));
   const [prefillApplied, setPrefillApplied] = useState(prefill !== null);
@@ -253,6 +277,12 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const pendingFocus = useRef<string | null>(null);
   const priceLinkRead = useRef(false);
   function readLinkParams(params: URLSearchParams) {
+    // A draft's link after a client-side navigation (the URL only arrives here): that draft, at its step.
+    const linkedDraft = params.get("draft");
+    if (linkedDraft && linkedDraft !== draftId) {
+      const found = draftById(linkedDraft);
+      if (found) return continueDraft(found);
+    }
     setAgainId(params.get(AGAIN_PARAM));
     setAgainWith(params.get(WITH_PARAM)?.split(",").filter(Boolean) ?? null);
     setInviteIds(params.get(INVITE_PARAM)?.split(",").filter(Boolean) ?? []);
@@ -361,12 +391,46 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   // Autosave: every change is the draft (not while it's still open which one it'll be, not once opened, and never when editing).
   const ownerId = me?.id ?? null;
   useEffect(() => {
-    if (!restore || editing || openedId || !hasContent(form)) return;
-    writeDraft({ form, step, savedAt: new Date().toISOString(), ownerId });
-  }, [form, step, restore, editing, openedId, ownerId]);
+    if (!restore || editing || openedId || !draftId || !hasContent(form)) return;
+    writeDraft({ id: draftId, form, step, savedAt: new Date().toISOString(), ownerId });
+  }, [form, step, restore, editing, openedId, ownerId, draftId]);
+
+  /** A fresh form under a new draft id (the open draft stays saved as it is). */
+  function freshDraft(filled: FormState) {
+    setDraftId(newDraftId());
+    setForm(filled);
+    setSkip(new Set());
+    setContinuing(null);
+    setTouched(new Set());
+    setAttempted(new Set());
+    setJump(null);
+  }
+
+  /** Step 0 again, with nothing filled in – the top bar's "Start a House" from anywhere in the flow. */
+  function restart() {
+    if (step === "start" && !hasContent(form)) return setDrafts(readDrafts());
+    freshDraft(initialForm);
+    setDrafts(readDrafts());
+    open("start");
+  }
+
+  /** "Continue" (step 0) or a draft's link: that draft, at the step it was left at (if that step is still in its flow). */
+  function continueDraft(d: Draft) {
+    setDraftId(d.id);
+    setForm(d.form);
+    setSkip(new Set());
+    setContinuing(d.savedAt);
+    setTouched(new Set());
+    setAttempted(new Set());
+    setJump(null);
+    setDrafts([]);
+    open(newFlowOf(d.form).includes(d.step) ? d.step : startFor(d.form));
+  }
 
   function startOver(filled: Partial<FormState> = {}) {
-    clearDraft();
+    clearDraft(draftId);
+    setDraftId(newDraftId());
+    setJump(null);
     const fresh = { ...initialForm, ...filled };
     setForm(fresh);
     setStep(startFor(fresh));
@@ -395,7 +459,22 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const simpuloMonths = simpuloPlace ? availableMonthsOf(simpuloPlace) : undefined;
   const patch = (changes: Partial<FormState>) =>
     setForm((f) => {
-      const next = { ...f, ...changes };
+      let next = { ...f, ...changes };
+      // The three layers (CLAUDE.md "Themes in drei Ebenen"): the old theme follows people + activities (a new House only).
+      if (!editing && ("people" in changes || "activities" in changes)) next = withLayers(next);
+      const placeMoved = ("city" in changes || "region" in changes) && (next.city !== f.city || next.region !== f.region);
+      // Another place: a Simpulo Place picked for the old one goes (its photo too, unless picked by hand) – the card's picture and place follow.
+      if (placeMoved && f.simpuloPlaceId && !("simpuloPlaceId" in changes)) {
+        next = { ...next, simpuloPlaceId: "", placeSource: "link", placeMode: "together", totalPrice: "", autoTotal: "", budgetTbd: true, ...(!next.photoPicked && { photos: [] }) };
+      }
+      // Another place: a picture from the library ("Change photo") belongs to the old place – the card takes the new place's again. An own
+      // uploaded photo (data:/blob:) stays.
+      if (placeMoved && next.photoPicked && (next.photos[0] ?? "").startsWith("/") && !next.simpuloPlaceId && !next.placeId) next = { ...next, photoPicked: false, photos: [] };
+      // The title made by itself (a template's too) follows place, theme and length until it's typed (CLAUDE.md "Start a House – Review").
+      const shapes: (keyof FormState)[] = ["city", "region", "people", "activities", "vibe", "customVibe", "ownThemeFirst", "durationStep", "datesMode", "startDate", "endDate"];
+      if (!editing && !next.titleEdited && next.title && shapes.some((k) => k in changes && changes[k] !== f[k])) next = { ...next, title: "" };
+      // Creator taken off the themes: its answers go too (CLAUDE.md "Creator-Unterschritte").
+      if (!hasCreatorTheme([next.vibe, ...next.moreVibes]) && (next.creator || next.filming)) next = { ...next, creator: null, filming: null };
       const simpulo = next.simpuloPlaceId ? store.places.find((p) => p.id === next.simpuloPlaceId) : undefined;
       return simpulo ? { ...next, totalPrice: simpuloRent(simpulo, next, todayString()) } : next;
     });
@@ -430,6 +509,8 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   }
 
   function open(target: StepKey) {
+    // Back on step 0: "Continue" shows the last edited draft as it's saved now.
+    if (target === "start" && !editing) setDrafts(readDrafts());
     setStep(target);
     if (target !== step) window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -485,7 +566,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     if (claimFor) {
       const { id } = store.createStay(withCover(input()), [], { invite: [], claimFor: { name: claimFor.name, photoUrl: "", contactId: claimFor.contactId } });
       patchOnboarding(claimFor.contactId, { status: "draftBuilt", stayId: id });
-      clearDraft();
+      clearDraft(draftId);
       showToast(t("builtFor", { name: claimFor.name }));
       router.push("/admin/launch?topic=onboarding&tab=onboarding");
       return;
@@ -500,7 +581,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
         confirmContact(founding.contactId, todayString());
       }
       setLinkToken(linkToken ?? null);
-      clearDraft();
+      clearDraft(draftId);
       setNotified(demand.count);
       setOpenedId(id);
       window.scrollTo({ top: 0 });
@@ -530,6 +611,16 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     });
   }
 
+  // A single choice (Flexible or exact, the vibe, the place) moves on by itself after ~300ms – Next stays (CLAUDE.md "eine Frage pro Bildschirm").
+  const nextRef = useRef<() => void>(() => {});
+  const [advanceTick, setAdvanceTick] = useState(0);
+  useEffect(() => {
+    if (!advanceTick) return;
+    const id = window.setTimeout(() => nextRef.current(), 300);
+    return () => window.clearTimeout(id);
+  }, [advanceTick]);
+  const advanceSoon = () => setAdvanceTick((n) => n + 1);
+
   function next() {
     if (Object.keys(currentErrors).length > 0) return showProblems(step, currentErrors);
     // "Host from your place": a saved place fills in what it knows – the flow goes on at the first step still open.
@@ -545,18 +636,29 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       setFromList(false);
       return open(home);
     }
+    // Opened from the review: on only through the row's own steps (and a step the change made necessary), then straight back.
+    if (jump && !editing) {
+      let at = flowSteps0.indexOf(step) + 1;
+      while (at < flowSteps0.length && !jump.includes(flowSteps0[at]) && Object.keys(errorsOf(flowSteps0[at])).length === 0) at++;
+      const target = flowSteps0[at] ?? "ready";
+      if (target === "ready") setJump(null);
+      return open(target);
+    }
     goOn(step);
   }
 
   /** A template from step 0 (a Suggested House): place, month, how long, theme, vibe, crew, picture filled in – straight to the Review; Back goes
    *  through every step before it (all answered, all changeable). */
   function applyTemplate(template: Stay) {
-    const filled: FormState = { ...initialForm, ...templateForm(template, todayString()) };
-    setForm(filled);
-    setSkip(new Set());
-    setTouched(new Set());
-    setAttempted(new Set());
+    // Always a new draft (the template brings everything).
+    freshDraft({ ...initialForm, ...templateForm(template, todayString()) });
     open("ready");
+  }
+
+  /** "From scratch": always a new draft, no question – the one left behind stays as it was. */
+  function fromScratch() {
+    if (hasContent(form)) freshDraft(initialForm);
+    goOn("start");
   }
 
   /** On to the step after `from` in the flow (with what entering "Price" fills in). */
@@ -573,6 +675,11 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
 
   /** Back one step – every answer stays. In the flow through the history (CLAUDE.md "Obere Leiste Feinschliff": each step its own address). */
   function back() {
+    // Opened from the review: Back at the row's first step goes back to the review.
+    if (jump && !editing && step === jump[0]) {
+      setJump(null);
+      return stepBack("ready");
+    }
     if (isDetail(step) || fromList || step === EXTRAS_STEP) {
       setFromList(false);
       return stepBack(home);
@@ -598,6 +705,22 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     e.preventDefault();
     next();
   }
+
+  // "Start a House" (top bar, tab bar – any link to plain /create) while in the flow: always step 0, the open draft is saved already
+  // (CLAUDE.md "Neustart über die Top-Bar"). Caught on the click: Next doesn't always re-read the address of the page it's already on.
+  const onRestartClick = useEffectEvent((e: MouseEvent) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const link = (e.target as Element | null)?.closest?.("a[href]");
+    if (!link) return;
+    const url = new URL((link as HTMLAnchorElement).href, window.location.href);
+    if (url.origin === window.location.origin && url.pathname === "/create" && url.search === "") restart();
+  });
+  useEffect(() => {
+    if (editing || !restore) return;
+    const listener = (e: MouseEvent) => onRestartClick(e);
+    document.addEventListener("click", listener, true);
+    return () => document.removeEventListener("click", listener, true);
+  }, [editing, restore]);
 
   // Enter = Next from anywhere on the page – Safari doesn't focus a clicked button, so the key lands on the body, not in the question.
   const onWindowKey = useEffectEvent((e: globalThis.KeyboardEvent) => {
@@ -629,7 +752,8 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     createdAt: "",
   };
   const demand = useSearchDemand({ city: form.city, region: form.region, startDate: previewStay.startDate, endDate: previewStay.endDate, vibe: form.vibe });
-  const themeName = form.customVibe?.trim() || (form.vibe ? format.vibe(form.vibe) : "");
+  const mainTheme = mainThemeOf(form);
+  const themeName = !mainTheme ? "" : "custom" in mainTheme ? mainTheme.custom : format.vibe(mainTheme.vibe);
   const tFlow = useTranslations("create.flow");
   // "Host from your place": the rental period on "Where and when?", what the price came from on "Crew and price".
   const rentSource = rentSourceOf(form, ownPlace);
@@ -640,14 +764,29 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   // The picture (CLAUDE.md "Start a House – Bild automatisch"): picked by hand ("Change photo") or brought by a Simpulo Place / the host's own
   // place, it stays; otherwise it follows the place and the theme by itself (lib/data/houseImages.ts – never a listing's photos).
   const fixedPhoto = !editing && (form.photoPicked || Boolean(form.simpuloPlaceId || form.placeId)) ? form.photos[0] : undefined;
-  const previewImage = editing ? undefined : (fixedPhoto ?? autoHouseImage(form.city || form.region, form.customVibe === null ? form.vibe : "").src);
+  const previewImage = editing ? undefined : (fixedPhoto ?? autoHouseImage(form.city || form.region, customIsMain(form) ? "" : form.vibe).src);
   // A new House opens with exactly the picture its preview shows.
   const withCover = <T extends { photos?: string[] }>(i: T): T => (editing || !previewImage || fixedPhoto ? i : { ...i, photos: [previewImage] });
   // The preview of a new House builds itself up from the answers; editing shows the House as it is.
   // The live preview (CLAUDE.md "Start a House – Draft automatisch" › Vorschau-Karte): exactly Explore's House card (HouseCard, one feed
   // column wide – .explore-slide), not a variant of its own. Until there's a photo or a title: the kind's or the theme's picture, a suggested title.
   const tHouseVibe = useTranslations("create.newFlow");
+  const taxonName = useTaxonName();
+  const tCreator = useTranslations("creator");
+  const tReview = useTranslations("create.newFlow.review");
   const cardStay: Stay = editing ? previewStay : { ...previewStay, title: previewStay.title || titleIdeas[0] || themeName };
+  const placeLabelOf = () => {
+    const rooms = Number(form.linkRooms) > 0 ? ` · ${tHouseVibe("crewPlace.cardRooms", { count: Math.round(Number(form.linkRooms)) })}` : "";
+    if (form.placeSource === "simpulo" && simpuloPlace) return `${simpuloPlace.name}${rooms}`;
+    const linkCheck = form.placeSource === "link" && form.listingUrl.trim() ? checkPlaceLink(form.listingUrl) : null;
+    if (!linkCheck || linkCheck.kind === "invalid" || linkCheck.kind === "search") return undefined;
+    return (
+      <>
+        <SourceLogo logo={linkCheck.kind === "place" ? linkCheck.source.logo : null} />
+        <span className="truncate">{`${tHouseVibe("crewPlace.picked")}${rooms}`}</span>
+      </>
+    );
+  };
   const card = (
     <HouseCard
       stay={cardStay}
@@ -657,9 +796,10 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       badge={editing ? undefined : tHouseVibe(`vibes.${form.houseVibe}.name`)}
       // The place (CLAUDE.md "Start a House – Schritt 3"): a picked Simpulo Place by its name (its photo is the card's), a pasted link only
       // "Place picked" – nothing of the outside page is ever shown.
-      placeLabel={editing ? undefined : form.placeSource === "simpulo" && simpuloPlace ? simpuloPlace.name : form.placeSource === "link" && isLink(form.listingUrl.trim()) ? tHouseVibe("crewPlace.picked") : undefined}
+      // Never the link itself – only the site's logo, "Place picked" and the bedrooms (CLAUDE.md "Start a House – Find a place").
+      placeLabel={editing ? undefined : placeLabelOf()}
       // Exact dates as on every card; only a month: "July · dates with crew" (CLAUDE.md "Start a House – Dauer und Datum").
-      dateLine={editing || form.datesMode === "exact" || !form.month ? undefined : `${monthName(form.month)} · ${tHouseVibe("datesWithCrew")}`}
+      dateLine={editing || form.datesMode === "exact" || !form.month ? undefined : `${monthName(form.month, "bare")} · ${tHouseVibe("datesWithCrew")}`}
       photos={previewImage ? [previewImage] : undefined}
       photoPlaceholder={t("photoPlaceholder")}
     />
@@ -681,11 +821,88 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
         ...(depthOn ? [{ step: "depth" as const, value: [tDepth(`${form.depth ?? editing.depth ?? suggestedDepth(form.vibe || null)}.title`), depthIsLocked ? tDepth("fixed") : ""].filter(Boolean).join(" · ") }] : []),
       ]
     : undefined;
+  // Step 0's "Continue": the last edited draft of this person (CLAUDE.md "Start a House – mehrere Drafts").
+  const tStart = useTranslations("create.newFlow.start");
+  const tLength = useTranslations("common.durationSteps");
+  const resume = drafts
+    .filter((d) => !d.ownerId || d.ownerId === me?.id)
+    .map((d) => ({ id: d.id, form: d.form, stepsLeft: stepsLeftOf(d, newFlowOf(d.form)), open: () => continueDraft(d), remove: () => removeDraft(d) }));
+  /** ✕ on a draft card: gone at once, "Draft deleted · Undo" for 5s at the bottom – no question first. */
+  function removeDraft(d: Draft) {
+    clearDraft(d.id);
+    setDrafts((all) => all.filter((x) => x.id !== d.id));
+    showToast(tStart("deleted"), "done", undefined, {
+      placement: "bottom",
+      ms: 5000,
+      action: {
+        label: tStart("undo"),
+        onClick: () => {
+          writeDraft(d);
+          setDrafts(readDrafts());
+        },
+      },
+    });
+  }
+  // The review's rows (CLAUDE.md "Sprünge aus dem Review"): each opens its first step; the row's steps follow, then back to the review.
+  const jumpTo = (rowSteps: StepKey[]) => () => {
+    const target = rowSteps.find((k) => flowSteps0.includes(k));
+    if (!target) return;
+    setJump(rowSteps.filter((k) => flowSteps0.includes(k)));
+    open(target);
+  };
+  const themeNames = !editing ? [...form.people, ...form.activities].map(taxonName) : [
+    ...(form.customVibe?.trim() && form.ownThemeFirst ? [form.customVibe.trim()] : []),
+    ...[form.vibe, ...form.moreVibes].filter(Boolean).map((v) => format.vibe(v as Vibe)),
+    ...(form.customVibe?.trim() && !form.ownThemeFirst ? [form.customVibe.trim()] : []),
+  ];
+  const lengthKey = DURATION_STEPS[form.durationStep]?.key;
+  const placeSteps: StepKey[] = ["placeChoice", "placePick", "placeLink", "priceRooms"];
+  const reviewRows: ReviewRow[] = editing
+    ? []
+    : [
+        { key: "where", value: form.city.trim() || form.region.trim(), onOpen: jumpTo(["where"]) },
+        {
+          key: "when",
+          value: form.datesMode === "exact" ? (form.startDate && form.endDate ? (format.longRange(form.startDate, form.endDate) ?? "") : "") : [form.month ? monthName(form.month, "bare") : "", lengthKey ? tLength(lengthKey) : ""].filter(Boolean).join(" · "),
+          onOpen: jumpTo(["dateMode", "length", "whichMonth"]),
+        },
+        { key: "themes", value: themeNames.join(", "), onOpen: jumpTo(["vibe", "activities"]) },
+        // The creator answers – only with the theme Creator.
+        ...(flowSteps0.includes("creatorFormats")
+          ? [{ key: "creator" as const, value: [(form.creator?.formats ?? []).map((f) => tCreator(`formats.${f}`)).join(", "), form.creator?.size ? tCreator(`sizes.${sizeKey(form.creator.size)}`) : "", form.filming ? tCreator(`filming.${form.filming}.name`) : ""].filter(Boolean).join(" · "), onOpen: jumpTo(["creatorFormats", "creatorSize", "creatorFilming"]) }]
+          : []),
+        { key: "vibe", value: tHouseVibe(`vibes.${form.houseVibe}.name`), onOpen: jumpTo(["houseVibe"]) },
+        { key: "crew", value: format.people(form.spotsTotal), onOpen: jumpTo(["crew"]) },
+        {
+          key: "place",
+          value: form.placeSource === "simpulo" && simpuloPlace ? simpuloPlace.name : form.placeId && ownPlace ? ownPlace.name : form.placeSource === "link" ? tHouseVibe("crewPlace.picked") : tHouseVibe("crewPlace.crew"),
+          onOpen: jumpTo(placeSteps),
+        },
+        { key: "price", value: format.priceLabel(previewStay), onOpen: jumpTo(flowSteps0.includes("priceRooms") ? ["priceRooms"] : placeSteps) },
+        { key: "title", value: form.title.trim() || autoTitle, onOpen: jumpTo(["finishTitle"]) },
+        { key: "photo", value: tReview(form.photoPicked ? "photoOwn" : "photoAuto"), onOpen: jumpTo(["finishPhoto"]) },
+        { key: "join", value: tReview(form.joinMode === "instant" ? "anyone" : "request"), onOpen: jumpTo(["finishJoin"]) },
+        { key: "offer", value: form.houseType === "hosted" ? form.offerText.trim() || tReview("offerYes") : tReview("offerNo"), onOpen: jumpTo(["finishOffer"]) },
+      ];
   const body = (
     <>
       {step === SOURCE_STEP && <SourceStep {...stepProps} places={myPlaces} windows={windowCounts} />}
-      {step === "start" && <StartStep onScratch={() => goOn("start")} onTemplate={applyTemplate} />}
-      {step === "vibe" && <VibeStep {...stepProps} editing={Boolean(editing)} />}
+      {step === "start" && <StartStep onScratch={fromScratch} onTemplate={applyTemplate} drafts={resume} />}
+      {step === "vibe" && (editing ? <VibeStep {...stepProps} editing /> : (
+        <div id={fieldId("vibe")} tabIndex={-1} className="w-full space-y-3 outline-none">
+          <PeopleStep value={form.people} onChange={(people) => patch({ people })} />
+          {errorOf("vibe") && <p role="alert" className="text-small text-danger">{errorOf("vibe")}</p>}
+        </div>
+      ))}
+      {step === "activities" && !editing && <ActivitiesStep value={form.activities} onChange={(activities) => patch({ activities })} />}
+      {step === "creatorFormats" && !editing && <CreatorFormatsStep value={form.creator?.formats ?? []} onChange={(formats) => patch({ creator: { formats, size: form.creator?.size ?? null } })} />}
+      {step === "creatorSize" && !editing && <CreatorSizeStep value={form.creator?.size ?? null} onPick={(size) => { patch({ creator: { formats: form.creator?.formats ?? [], size } }); advanceSoon(); }} />}
+      {step === "creatorFilming" && !editing && <CreatorFilmingStep value={form.filming} onPick={(filming) => { patch({ filming }); advanceSoon(); }} />}
+      {step === "houseVibe" && !editing && <HouseVibeStep {...stepProps} onPicked={advanceSoon} />}
+      {step === "dateMode" && !editing && <DateModeStep {...stepProps} today={today} onPicked={advanceSoon} />}
+      {step === "length" && !editing && <LengthStep {...stepProps} today={today} />}
+      {step === "whichMonth" && !editing && <MonthStep {...stepProps} today={today} allowedMonths={simpuloMonths} />}
+      {step === "priceRooms" && !editing && <PriceRoomsStep {...stepProps} />}
       {step === "placeSave" && <PlaceSaveStep {...stepProps} currency={previewStay.currency} />}
       {step === "houseType" && <HouseTypeStep {...stepProps} currency={previewStay.currency} editing={Boolean(editing)} />}
       {step === "when" && <WhereStep {...stepProps} today={today} editing={false} rentalNote={rentalNote} part="when" allowedMonths={simpuloMonths} />}
@@ -695,9 +912,16 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       {step === EXTRAS_STEP && <ExtrasStep {...stepProps} />}
       {step === "space" && <SpaceStep {...stepProps} />}
       {step === "where" && editing && <WhereStep {...stepProps} today={today} editing rentalNote={rentalNote} part="both" allowedMonths={simpuloMonths} />}
-      {step === "where" && !editing && <WhereWhenStep {...stepProps} today={today} allowedMonths={simpuloMonths} />}
+      {step === "where" && !editing && <WherePickStep {...stepProps} today={today} onPicked={advanceSoon} />}
       {step === "cover" && editing && <CoverStep {...stepProps} suggestions={suggestions} />}
-      {step === "crew" && !editing && <CrewPlaceStep {...stepProps} minSpots={minSpots} maxSpots={form.placeId && ownPlace ? maxCrewOf(ownPlace) : undefined} placeName={simpuloPlace?.name ?? ownPlace?.name} />}
+      {step === "crew" && !editing && <YourCrewStep {...stepProps} minSpots={minSpots} maxSpots={form.placeId && ownPlace ? maxCrewOf(ownPlace) : undefined} />}
+      {step === "placeChoice" && !editing && <PlaceChoiceStep {...stepProps} placeName={ownPlace?.name} onPicked={advanceSoon} />}
+      {step === "placePick" && !editing && <PlacePickStep {...stepProps} onPicked={advanceSoon} />}
+      {step === "placeLink" && !editing && <PlaceLinkStep {...stepProps} />}
+      {step === "finishTitle" && !editing && <FinishTitleStep {...stepProps} autoTitle={autoTitle} />}
+      {step === "finishPhoto" && !editing && <FinishPhotoStep {...stepProps} photo={previewImage} onPicked={advanceSoon} />}
+      {step === "finishJoin" && !editing && <FinishJoinStep {...stepProps} onPicked={advanceSoon} />}
+      {step === "finishOffer" && !editing && <FinishOfferStep {...stepProps} currency={previewStay.currency} />}
       {step === "crew" && editing && <CrewStep {...stepProps} currency={previewStay.currency} locked={locked} minSpots={minSpots} editing={Boolean(editing)} rentNote={rentNote} maxSpots={form.placeId && ownPlace ? maxCrewOf(ownPlace) : undefined} />}
       {step === "title" && <TitleDetail {...stepProps} titleMax={titleMax} />}
       {step === "photos" && <PhotosDetail {...stepProps} />}
@@ -725,10 +949,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       )}
       {step === "ready" && (
         <ReviewStep
-          {...stepProps}
-          autoTitle={autoTitle}
-          currency={previewStay.currency}
-          photo={previewImage}
+          rows={reviewRows}
           after={
             <div className="space-y-2">
               <ProfileNote me={me} />
@@ -754,6 +975,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const backRef = useRef<() => void>(() => {});
   useEffect(() => {
     backRef.current = back;
+    nextRef.current = next;
   });
   const flowBack = useCallback(() => backRef.current(), []);
   useEffect(() => {
@@ -767,13 +989,21 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const flowSteps: StepKey[] = flowAll.filter((k) => k === step || !skip.has(k) || Object.keys(errorsOf(k)).length > 0);
   const flowIndex = flowSteps.indexOf(step);
   const barSteps: StepKey[] = flowSteps.filter((k) => k !== "start");
+  const partOf = (k: StepKey) => OPEN_HOUSE_STEPS.find((x) => x.id === k)?.part;
+  const chapter = (() => {
+    const index = Math.max(0, BAR_PARTS.indexOf(partOf(step) as (typeof BAR_PARTS)[number]));
+    const fills = BAR_PARTS.map((part, i) => {
+      if (step === "start") return 0;
+      if (i < index) return 1;
+      if (i > index) return 0;
+      const inPart = barSteps.filter((k) => partOf(k) === part);
+      // The steps done in this chapter (the current one isn't yet).
+      return inPart.length ? Math.max(0, inPart.indexOf(step)) / inPart.length : 0;
+    });
+    return { index, fills };
+  })();
   const progress = !editing && flowIndex >= 0 ? flowIndex / Math.max(1, flowSteps.length - 1) : null;
   const flowStep = OPEN_HOUSE_STEPS.find((s) => s.id === step);
-  const secondsLeft = (flowSteps.length - flowIndex) * SECONDS_PER_STEP;
-  const stepLine =
-    !editing && flowStep && flowIndex >= 0
-      ? tFlow("stepLine", { part: tFlow(`parts.${flowStep.part}`), current: flowIndex + 1, total: flowSteps.length, left: secondsLeft < 60 ? tFlow("underMinute") : tFlow("minLeft", { count: Math.round(secondsLeft / 60) }) })
-      : null;
   // Phones: the fixed Next stands on the keyboard (--vv-kb).
   useVisualViewport(true);
   const actions = onList ? (
@@ -811,32 +1041,47 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
           {tFlow("skip")}
         </Button>
       )}
-      {/* Looks disabled until the step is valid, but a tap still shows what's missing. */}
-      <Button size="md" onClick={next} aria-disabled={!stepValid || undefined} className="aria-disabled:cursor-not-allowed aria-disabled:bg-ink/10 aria-disabled:text-muted aria-disabled:hover:bg-ink/10">
-        {(isDetail(step) && !(step === "space" && !editing)) || fromList ? tDetails("done") : t("next")}
-      </Button>
+      {/* Looks disabled until the step is valid, but a tap still shows what's missing. A single choice (Where?, Flexible/Exact, the vibe, the
+          place) has none – the pick goes on by itself; Back stays where it is (CLAUDE.md "Next nur bei Bestätigungsschritten"). */}
+      {/* On an auto-advance step Next keeps its room, invisible – Back never moves (CLAUDE.md "Start a House – ein Layout für alle Schritte"). */}
+      {(() => {
+        const hidden = !editing && Boolean(flowStep?.autoAdvance) && !isDetail(step) && !fromList;
+        return (
+          <Button size="md" onClick={next} aria-hidden={hidden || undefined} tabIndex={hidden ? -1 : undefined} aria-disabled={!stepValid || undefined} className={cn("aria-disabled:cursor-not-allowed aria-disabled:bg-ink/10 aria-disabled:text-muted aria-disabled:hover:bg-ink/10", hidden && "invisible")}>
+            {(isDetail(step) && !(step === "space" && !editing)) || fromList ? tDetails("done") : t("next")}
+          </Button>
+        );
+      })()}
     </>
   );
 
   // No box: the question lies free on the page. Each new one cross-fades in (200ms; the key restarts it). Back and Next always sit in one
   // row at the bottom of the column – level with the card's bottom edge while the question is shorter than the card.
+  // A new House's heading + line (CLAUDE.md "Start a House – ein Layout für alle Schritte"): top left, in a row of fixed height.
+  const stepHeadNode = editing || step === "start" ? undefined : (
+    <div key={step} className="animate-[fade-in_200ms_ease-out] motion-reduce:animate-none">
+            <h1 className="text-h1 text-ink">{step === INVITE_STEP && form.againFrom ? t("questions.inviteAgain") : t(`questions.${(!editing && flowStep ? (step === "length" && form.datesMode === "exact" ? "lengthExact" : flowStep.title) : step) as "vibe"}`)}</h1>
+            {/* One line under the question where it helps ("Including you.", "Pick up to 3 …") – no tooltips. */}
+            {!editing && flowStep && t.has(`subtitles.${flowStep.title}` as "subtitles.themes") && <p className="mt-2 max-w-[60ch] text-body text-muted">{t(`subtitles.${step === "length" && form.datesMode === "exact" ? "lengthExact" : flowStep.title}` as "subtitles.themes")}</p>}
+          </div>
+  );
   const question = (
     // Step 0 fills the frame (its cards take the height there is); every other step sits in the middle of it.
-    <section className={cn("flex flex-col", editing ? "split:min-h-(--create-card-h)" : step === "start" ? "md:min-h-0 md:flex-1" : "md:my-auto")}>
+    <section className={cn("flex flex-col", editing ? "split:min-h-(--create-card-h)" : step === "start" ? "md:min-h-0 md:flex-1" : "")}>
       <div key={step} className={cn("animate-[fade-in_200ms_ease-out] motion-reduce:animate-none", step === "start" && "flex min-h-0 flex-1 flex-col")}>
         {/* The flow's name on top (CLAUDE.md "Einstieg in den Abläufen"): the first step introduces it (big heading, one sentence, the question a
             step smaller); from the second only the small grey line "Open a House · Step n of m". Editing keeps its own head. */}
-        {stepLine && <p className="mb-2 text-small text-muted">{tFlow("flowName")}</p>}
         {/* Step 0 (CLAUDE.md "Start a House – Templates"): "Open a House" and a short line; every other step its question. */}
-        {!editing && step === "start" ? (
+        {/* Step 0's head stands above the stage (the FlowShell's head). */}
+        {/* A new House: the heading stands in the frame's fixed head row (FlowShell stepHead) – the same place in every step. */}
+        {editing && (
           <>
-            <h1 className="text-h1 text-ink">{t("newFlow.start.title")}</h1>
-            <p className="mt-1 max-w-[60ch] text-body text-muted">{t("newFlow.start.subtitle")}</p>
+            <h1 className="text-h1 text-ink">{step === INVITE_STEP && form.againFrom ? t("questions.inviteAgain") : t(`questions.${(!editing && flowStep ? (step === "length" && form.datesMode === "exact" ? "lengthExact" : flowStep.title) : step) as "vibe"}`)}</h1>
+            {/* One line under the question where it helps ("Including you.", "Pick up to 3 …") – no tooltips. */}
+            {!editing && flowStep && t.has(`subtitles.${flowStep.title}` as "subtitles.themes") && <p className="mt-2 max-w-[60ch] text-body text-muted">{t(`subtitles.${step === "length" && form.datesMode === "exact" ? "lengthExact" : flowStep.title}` as "subtitles.themes")}</p>}
           </>
-        ) : (
-          <h1 className="text-h1 text-ink">{step === INVITE_STEP && form.againFrom ? t("questions.inviteAgain") : t(`questions.${(!editing && flowStep ? flowStep.title : step) as "vibe"}`)}</h1>
         )}
-        <div ref={bodyRef} className={editing ? "mt-6" : cn("mt-(--flow-gap)", step === "start" && "flex min-h-0 flex-1 flex-col")}>
+        <div ref={bodyRef} className={editing ? "mt-6" : cn(step === "start" && "flex min-h-0 flex-1 flex-col")}>
           {body}
         </div>
       </div>
@@ -916,15 +1161,37 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
           <FlowShell
             data-create-steps
             // Step 0 isn't a segment (only steps 1–4); from a template steps 1–3 already show as done. No preview card on step 0.
-            steps={barSteps.length}
-            current={barSteps.indexOf(step)}
+            // Four chapters (CLAUDE.md "Start a House – eine Frage pro Bildschirm"): each fills as its steps on this way go by (skipped ones don't count).
+            steps={BAR_PARTS.length}
+            current={chapter.index}
+            fills={chapter.fills}
+            // One question a screen (CLAUDE.md "Start a House – Layout der Teilschritte"): the buttons under the content, one continuous
+            // orange progress bar bottom centre – the steps done of this way's steps.
+            variant="steps"
+            progressFill={barSteps.length ? Math.max(0, barSteps.indexOf(step)) / barSteps.length : 0}
             progressLabel={tFlow("progress", { current: Math.max(1, barSteps.indexOf(step) + 1), total: barSteps.length })}
             onBack={canGoBack ? back : null}
             backLabel={t("back")}
             actions={actions}
+            stepHead={stepHeadNode}
             aside={step === "start" ? undefined : aside}
             noBar={step === "start"}
-            className="create-flow animate-[fade-in_150ms_ease-out] motion-reduce:animate-none"
+            head={
+              step === "start" ? (
+                <>
+                  <h1 className="text-h1 text-ink">{t("newFlow.start.title")}</h1>
+                  <p className="mt-1 flex max-w-[80ch] flex-wrap items-baseline gap-x-3 text-body text-muted">
+                    <span>{t("newFlow.start.subtitle")}</span>
+                    {/* Always in reach, however far the row is scrolled: the same as the "From scratch" card. */}
+                    <button type="button" data-scratch-link onClick={fromScratch} className="font-semibold text-ink underline-offset-4 hover:underline">
+                      {t("newFlow.start.scratchLink")}
+                    </button>
+                  </p>
+                </>
+              ) : undefined
+            }
+            // Step 0 only (CLAUDE.md "Start a House – Schritt 0"): the left margin of heading, line and card row = the gap between the cards.
+            className={cn("create-flow animate-[fade-in_150ms_ease-out] motion-reduce:animate-none", step === "start" && "[--page-gutter:var(--card-gap)]")}
           >
             {inner}
           </FlowShell>
@@ -943,7 +1210,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
 const CARD_W = 360;
 const CARD_BOX = "mx-auto w-[min(100%,360px)]";
 /** In the steps' frame: exactly one Explore feed column wide (.explore-slide), the same card as in the feed. */
-const FLOW_CARD_BOX = "explore-slide mx-auto max-w-full";
+const FLOW_CARD_BOX = "explore-slide ml-auto max-w-full";
 
 /**
  * Open a House's page: one centred container (at most 1200px, the header's margins), two columns 62 : 38 (the golden section), 64px apart,

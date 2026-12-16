@@ -15,7 +15,8 @@ import { Avatar } from "@/components/ui/Avatar";
 import { getCurrentUser, isThreadUnread, simpuloUnreadCount, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { filledIconOf } from "./header/FilledNavIcons";
-import { CompassTab, HouseTab, ManageTab, PeopleTab, PlaceTab } from "@/components/ui/AccentIcons";
+import { CompassTab, HouseTab, PlaceTab } from "@/components/ui/AccentIcons";
+import { useNavBadges } from "@/lib/useNavBadges";
 import { hidesTabBar, isNavActive, NAV_ITEMS, type NavItem } from "./nav";
 import { useViewMode } from "@/lib/viewMode";
 import { ProfileTrigger } from "@/components/profile/ProfileModal";
@@ -34,7 +35,7 @@ const OWNER_MESSAGES = { href: "/owner/messages", key: "messages" as const, icon
 
 const item = (href: NavItem["href"]) => NAV_ITEMS.find((i) => i.href === href)!;
 /** The tabs drawn with an accent detail (components/ui/AccentIcons). */
-const ACCENT_TABS: Partial<Record<NavItem["href"], typeof HouseTab>> = { "/": HouseTab, "/places": PlaceTab, "/manage": ManageTab };
+const ACCENT_TABS: Partial<Record<NavItem["href"], typeof HouseTab>> = { "/": HouseTab, "/places": PlaceTab };
 
 /** Phones: one cell, the icon over its word (13px), centred. From 744px: a capsule entry, the icon beside its word. */
 export const CELL =
@@ -82,7 +83,6 @@ function UnreadBadge({ count }: { count: number }) {
 
 export function BottomTabBar() {
   const pathname = usePathname();
-  const peopleActive = pathname === "/network" || pathname.startsWith("/network/");
   const store = useStore();
   const me = getCurrentUser(store);
   // Your own profile: the old /profile (edit mode) or your card's /u/{profile id}.
@@ -103,6 +103,8 @@ export function BottomTabBar() {
   // Unread owner chats (the travel badge counts the other chats).
   const ownerUnread = store.threads.filter((th) => th.type === "owner" && Boolean(me) && th.participantIds.includes(me?.id ?? "") && isThreadUnread(store, th)).length;
   const plansUnread = simpuloUnreadCount(store);
+  // You's badge: the open tasks (lib/useNavBadges.ts – the same count the top bar's You shows).
+  const youBadge = useNavBadges().manage;
   // Open requests whose 48 h haven't run out (expired ones aren't waiting any more).
   const nowMs = useNow();
   const pendingRequests = store.placeRequests.filter((r) => r.status === "pending" && (nowMs === null || Date.parse(r.createdAt) + PLACE_REQUEST_HOURS * 3_600_000 > nowMs) && store.places.some((p) => p.id === r.placeId && p.ownerId === me?.id)).length;
@@ -203,19 +205,10 @@ export function BottomTabBar() {
           {/* From 744px (CLAUDE.md "Navigation umbauen"): Explore · Manage · Messages · Profile – Places lives in the top bar; phones keep "Houses"
               and their Places tab. */}
           {tab("/", t("items.explore"), me && plansUnread > 0 ? <UnreadBadge count={plansUnread} /> : undefined, "md:order-1", t("items.exploreWide"))}
-          {tab("/places", t("items.places"), undefined, "md:hidden")}
           {me ? (
             <>
-              {/* From 744px (CLAUDE.md "People-Tab"): Explore · People · Messages · Manage · Profile (md:order); phones keep their order. */}
-              <li className="max-md:hidden md:order-2">
-                <Link href="/network" aria-current={peopleActive ? "page" : undefined} data-tooltip={t("items.people")} className={cn(CELL, peopleActive ? ON : OFF)}>
-                  <span className="relative flex">
-                    <PeopleTab aria-hidden active={peopleActive} className="size-[18px]" strokeWidth={peopleActive ? 1.5 : 1.75} />
-                  </span>
-                  <span className="bar-label">{t("items.people")}</span>
-                </Link>
-              </li>
-              {tab("/manage", t("items.yourHouses"), plansUnread > 0 ? <UnreadBadge count={plansUnread} /> : undefined, "md:order-4")}
+              {/* You (CLAUDE.md "You-Tab": Manage and Network in one): Explore · You · Messages · Profile; its badge the open tasks. */}
+              {tab("/you", t("items.you"), youBadge > 0 ? <UnreadBadge count={youBadge} /> : undefined, "md:order-2")}
               {/* Open a House: phones and tablets only (their header has none) – in the middle, never orange. */}
               <li className="flex flex-1 items-center justify-center split:hidden md:order-5 md:flex-none">
                 <Link href={openEntry.href} aria-label={openEntry.allowed ? t("openHouse") : openEntry.label} className="press flex h-10 w-14 items-center justify-center rounded-full bg-(--header-pill-active) text-ink md:h-8 md:w-11 transition-colors duration-150 active:bg-(--header-pill-hover)">

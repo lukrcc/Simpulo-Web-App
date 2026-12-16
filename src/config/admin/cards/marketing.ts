@@ -8,6 +8,9 @@ export const MARKETING_CARDS: readonly CardDef[] = [
   { topic: "strategy", icon: "Compass", tab: "strategy", main: "strategyMotors", subs: ["strategyFocus", "strategyPhase"], target: false },
   // Kontakte (CLAUDE.md "Marketing › Kontakte"): the mini CRM – in the topic row only (no own card; the cards stay eleven).
   { topic: "contacts", icon: "Contact", tab: "contacts", main: "strategyMotors", subs: [], target: false, hideCard: true },
+  // Creators (CLAUDE.md "Marketing › Creators"): who makes content and could live in a House – per platform, the pipeline, Creator Houses.
+  // Topic row only (no own card – Marketing has eleven); inside, its own overview of seven cards.
+  { topic: "creators", icon: "Megaphone", tab: "creators", main: "strategyMotors", subs: [], target: false, hideCard: true },
   // Explore-System (CLAUDE.md "Marketing › Explore-System"): the plan from the curated feed to the algorithm – read only, topic row only.
   { topic: "exploreSystem", icon: "LayoutGrid", tab: "exploreSystem", main: "strategyMotors", subs: [], target: false, hideCard: true },
   // Treppe (CLAUDE.md "Marketing › Treppe"), the first capsule: the current step of the 10-step plan and when it goes on.

@@ -2,9 +2,9 @@ import type { LucideIcon } from "lucide-react";
 import { NAV_ICONS } from "@/config/nav";
 
 export interface NavItem {
-  href: "/" | "/places" | "/manage" | "/messages" | "/profile" | "/saved";
+  href: "/" | "/places" | "/you" | "/messages" | "/profile" | "/saved";
   /** Message key under nav.items */
-  labelKey: "explore" | "places" | "host" | "howItWorks" | "houses" | "messages" | "profile" | "saved";
+  labelKey: "explore" | "places" | "host" | "howItWorks" | "houses" | "you" | "messages" | "profile" | "saved";
   icon: LucideIcon;
   /** Who sees the tab: guests only, logged-in members only, or everyone */
   audience: "guest" | "member" | "all";
@@ -18,7 +18,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   // Houses (/ – the feed) and Places, for everyone (CLAUDE.md "Navigation neu – Houses & Places in der Tab-Leiste").
   { href: "/", labelKey: "explore", icon: NAV_ICONS.explore, audience: "all" },
   { href: "/places", labelKey: "places", icon: NAV_ICONS.places, audience: "all" },
-  { href: "/manage", labelKey: "houses", headerLabelKey: "yourHouses", icon: NAV_ICONS.houses, audience: "member" },
+  { href: "/you", labelKey: "you", icon: NAV_ICONS.you, audience: "member" },
   { href: "/messages", labelKey: "messages", icon: NAV_ICONS.messages, audience: "member" },
   { href: "/profile", labelKey: "profile", icon: NAV_ICONS.profile, audience: "member", tabBarOnly: true },
   // Logged out on phones: their saved Houses (the heart on every card).
@@ -39,7 +39,8 @@ export function navItemsFor(loggedIn: boolean, place: "header" | "tabBar" = "tab
 export function isNavActive(href: NavItem["href"], pathname: string | null): boolean {
   if (!pathname) return false;
   // Your houses: /your-houses and everything under it (one House, editing).
-  if (href === "/manage") return pathname === "/manage" || pathname.startsWith("/manage/");
+  // You (Manage and Network in one): /you and the Manage sub-pages (one House, editing, "See all").
+  if (href === "/you") return pathname === "/you" || pathname.startsWith("/manage/");
   // Explore covers the feed, House pages and the city landing pages.
   if (href === "/") return pathname === "/" || pathname === "/houses" || /^\/(house|co-living|collections)\//.test(pathname);
   // Places: the list and a place's page – not listing your own (/places/new).

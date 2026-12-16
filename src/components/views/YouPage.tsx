@@ -1,0 +1,41 @@
+"use client";
+
+// You (CLAUDE.md "You-Tab – drei Zonen"): three zones, nothing twice.
+//   1 Now – Needs you (left) · Now + Next up (right)   2 Your Houses – Going · Hosting · Searching · Drafts, "€ Money →"   (both from
+//   YourHouses embedded, components/you/YouZones.tsx)   3 Your people – Heading your way · Do it again · All (components/you/YouPeople.tsx).
+// With a trip from Find my people in the address (?place=&month=…) it shows that's results (as /network did).
+import { useTranslations } from "next-intl";
+import { useSearchParams } from "next/navigation";
+import { RequireLogin } from "@/components/auth/RequireLogin";
+import { YouPeople } from "@/components/you/YouPeople";
+import { FindPeople } from "@/components/views/FindPeople";
+import { YourHouses } from "@/components/views/YourHouses";
+import { useStore } from "@/lib/store";
+import { useNow } from "@/lib/useNow";
+
+const TRIP_PARAMS = ["place", "month", "len", "vibe"] as const;
+
+export function YouPage() {
+  const params = useSearchParams();
+  const t = useTranslations("you");
+  if (TRIP_PARAMS.some((k) => params.get(k))) return <FindPeople />;
+  return (
+    <RequireLogin title={t("loginTitle")} description={t("loginText")}>
+      <YouContent />
+    </RequireLogin>
+  );
+}
+
+function YouContent() {
+  const store = useStore();
+  const now = useNow();
+  const today = now === null ? null : new Date(now).toISOString().slice(0, 10);
+  const me = store.currentUserId;
+  if (!me) return null;
+  return (
+    <div data-you-page className="flex flex-col gap-(--section-gap) pb-(--section-gap) pt-6">
+      <YourHouses embedded />
+      {today && <YouPeople me={me} today={today} />}
+    </div>
+  );
+}

@@ -14,6 +14,7 @@ import { withEntry } from "@/config/open-house-entries";
 import { useFormatLocale } from "@/i18n/formatLocale";
 import { findUser, getCrew, isCrewMember, useStore } from "@/lib/store";
 import type { Stay } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 /** The past Houses a person hosted or lived in, the newest first (no examples). */
 export function livedInOf(store: ReturnType<typeof useStore>, userId: string, today: string): Stay[] {
@@ -22,7 +23,7 @@ export function livedInOf(store: ReturnType<typeof useStore>, userId: string, to
     .toSorted((a, b) => b.startDate.localeCompare(a.startDate));
 }
 
-export function LivedInRow({ userId, today, isMe, title }: { userId: string; today: string; isMe: boolean; /** Another heading (the Network page: "Do it again") */ title?: string }) {
+export function LivedInRow({ userId, today, isMe, title, hideHead = false }: { userId: string; today: string; isMe: boolean; /** Another heading (the Network page: "Do it again") */ title?: string; /** Under a tab that already names it (You › Your people › Do it again) */ hideHead?: boolean }) {
   const t = useTranslations("profile.livedIn");
   const store = useStore();
   const router = useRouter();
@@ -39,14 +40,14 @@ export function LivedInRow({ userId, today, isMe, title }: { userId: string; tod
   };
   const together = (stay: Stay) => Boolean(me) && me !== userId && (stay.hostId === me || isCrewMember(store, stay, me!));
   return (
-    <section data-lived-in aria-labelledby="lived-in-title">
-      <div className="flex flex-wrap items-baseline gap-x-3">
+    <section data-lived-in aria-labelledby={hideHead ? undefined : "lived-in-title"}>
+      <div className={cn("flex flex-wrap items-baseline gap-x-3", hideHead && "sr-only")}>
         <h2 id="lived-in-title" className="text-row text-ink">
           {title ?? t("title")}
         </h2>
         <p className="text-body text-muted">{t("summary", { houses: lived.length, people: mates.size })}</p>
       </div>
-      <Shelf variant="flat" top="mt-4">
+      <Shelf variant="flat" top={hideHead ? "mt-0" : "mt-4"}>
         {lived.map((stay) => (
           <div key={stay.id} className="lived-slide shrink-0">
             <HouseCard

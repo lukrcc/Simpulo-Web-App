@@ -1,6 +1,5 @@
 "use client";
 
-import { CompactSearch } from "./header/CompactSearch";
 import { HeaderBack } from "@/components/layout/HeaderBack";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
@@ -14,7 +13,7 @@ const isExplorePath = (p: string) => p === "/" || p === "/houses" || p === "/pla
 
 /**
  * Phones' header (< md), the same in Safari and in the installed app, logged in or out: the wordmark left, then ONE light search field across
- * the rest with the filter button inside (CompactSearch – "Where to next?" opens as a sheet from the bottom). No account buttons – they live in the tab bar; logged out (no tab bar) "Log in" at the right. Graphite like the desktop header, 56px, under the status bar's
+ * (the search lives in Explore only – CLAUDE.md "Suche nur in Explore"). No account buttons – they live in the tab bar; logged out (no tab bar) "Log in" at the right. Graphite like the desktop header, 56px, under the status bar's
  * graphite strip (AppShell, --safe-top: 0 in a browser tab); no veil, no gradient. A normal row above the page (not sticky). Not on flows with their own head.
  */
 export function MobileHeader() {
@@ -32,7 +31,7 @@ function RoutedHeader() {
   const hydrated = useHydrated();
   if (hidesMobileHeader(pathname)) return null;
   if (hydrated && isExplorePath(pathname)) return <Bar search={<div ref={setMobileSlot} data-mobile-slot className="ml-auto flex shrink-0 items-center" />} />;
-  return <Bar search={<CompactSearch />} />;
+  return <Bar />;
 }
 
 function Bar({ search }: { search?: React.ReactNode }) {

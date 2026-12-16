@@ -1,5 +1,7 @@
+import { hasCreatorTheme, type CreatorInfo, type Filming } from "@/lib/creator";
+import { legacyVibesOf, migrateThemes, taxonomyOf, isActivity, isPeople, ACTIVITIES_MAX, PEOPLE_MAX, type ActivityKey, type PeopleKey } from "@/lib/data/taxonomy";
 import { SUGGESTED_HOUSES } from "@/lib/data/suggestedHouses";
-import { sourceIdOfUrl, type PlaceChoice } from "@/lib/data/placeSearchSources";
+import { checkPlaceLink, sourceIdOfUrl, type PlaceChoice } from "@/lib/data/placeSearchSources";
 import type { HouseCover } from "@/lib/data/coverFallbacks";
 import { suggestedDepth, type Depth } from "@/config/depth";
 import { LIFESTYLES, MAX_EXTRAS, type HouseType, type Lifestyle } from "@/config/house-model";
@@ -11,9 +13,11 @@ import { fitPlan, type RoomPlanEntry } from "@/lib/houses/rules";
 import { normalizeListing } from "@/lib/listings";
 import { WAITLIST_MAX_DEFAULT, waitlistMaxOf } from "@/lib/waitlist";
 import { DRAFT_POLICY, INVITE_POLICY, STAY_POLICY } from "@/config/policies";
+import { DEFAULT_DURATION_STEP, DURATION_STEPS, nearestDurationStep } from "@/config/durations";
 import { TEXT_LIMITS, textProblem, validateUserText, type TextProblem, type UserTextKind } from "@/lib/moderation";
 import { ACCOMMODATION_CATEGORIES, PRICE_BUDGET_EUR, accommodationOf } from "@/config/accommodation";
 import { convert } from "@/lib/currency";
+import { houseImagesFor, MOOD_HOUSE_IMAGES } from "@/lib/data/houseImages";
 import { placeById, placeByName, placeKindOf } from "@/lib/data/places";
 import { datesFromTemplate } from "@/lib/startSuggested";
 import { maxHostFee } from "@/lib/fees";
@@ -87,7 +91,7 @@ export const DETAIL_STEPS = ["title", "photos", "why", "dates", "accommodation",
  */
 export const SOURCE_STEP = "source" as const;
 /** The new flow's own steps (config/open-house-steps.ts): the place's details after "I have a place", "When?" and "Price" on their own. */
-export const NEW_FLOW_ONLY = ["start", "placeSave", "houseType", "when", "price"] as const;
+export const NEW_FLOW_ONLY = ["start", "placeSave", "houseType", "when", "price", "placeChoice", "placePick", "placeLink", "dateMode", "length", "whichMonth", "houseVibe", "activities", "creatorFormats", "creatorSize", "creatorFilming", "priceRooms", "finishTitle", "finishPhoto", "finishJoin", "finishOffer"] as const;
 export const STEPS = [SOURCE_STEP, ...REQUIRED_STEPS, ...NEW_FLOW_ONLY, EXTRAS_STEP, INVITE_STEP, "ready", "details", ...DETAIL_STEPS] as const;
 export type StepKey = (typeof STEPS)[number];
 export type DetailKey = (typeof DETAIL_STEPS)[number];
@@ -108,7 +112,8 @@ export const isDetail = (key: StepKey): key is DetailKey => (DETAIL_STEPS as rea
 
 export type HostExperience = "rent" | "program";
 /** "month": only the month is settled · "exact": the host's dates · "crew": the crew votes on proposals */
-export type DatesMode = "month" | "exact" | "crew";
+/** "flexible": a month + how long (dates with crew) · "exact": start and end · "crew" (editing): dates voted on */
+export type DatesMode = "flexible" | "exact" | "crew";
 /** "later": the host locks a place on the Manage page · "crew": the crew votes on proposals */
 export type AccommodationMode = "later" | "crew";
 export interface DateProposal {
@@ -130,6 +135,10 @@ export type AgeKey = "" | "18-25" | "25-35" | "35+";
 export const AGE_RANGES: Record<Exclude<AgeKey, "">, { min: number; max: number }> = { "18-25": { min: 18, max: 25 }, "25-35": { min: 25, max: 35 }, "35+": { min: 35, max: 99 } };
 
 export interface FormState {
+  /** The three layers (CLAUDE.md "Themes in drei Ebenen"): who (at most 2) · what (at most 3, optional); the House vibe is `houseVibe`.
+   *  `vibe` / `moreVibes` follow from them (legacyVibesOf, `withLayers`) for the older parts. */
+  people: PeopleKey[];
+  activities: ActivityKey[];
   /** "" = not picked yet */
   vibe: Vibe | "";
   placeMode: PlaceMode;
@@ -150,6 +159,10 @@ export interface FormState {
   ageKey: AgeKey;
   /** The host's own vibe label – non-null means "+ Custom" is the pick (saved as vibe "social") */
   customVibe: string | null;
+  /** More themes (the new flow: up to 3 together with the main one) */
+  moreVibes: Vibe[];
+  /** The own theme was picked first – it's the House's main theme */
+  ownThemeFirst: boolean;
   /** "Bali, Indonesia" */
   region: string;
   /** The area ("Canggu"); "" = still open */
@@ -258,15 +271,23 @@ export interface FormState {
   // ── The new flow (CLAUDE.md "Open-a-House-Flow neu") ──
   /** "House vibe": each does their thing · balanced · together (we cook and plan together) */
   houseVibe: "own" | "balanced" | "together";
+  /** Creator steps (CLAUDE.md "Creator-Unterschritte"): only with the theme Creator – what they make and their size; null without */
+  creator: CreatorInfo | null;
+  /** Filming in the House (null: not answered – only asked with Creator) */
+  filming: Filming | null;
   /** Step 4 "The place": your places · a Simpulo Place · a link · the crew decides ("" = not answered) */
   placeSource: "" | "own" | "simpulo" | "link" | "crew";
   /** Step 3: how long ("" = the dates typed) – short 2–7 nights · 2 weeks · 1 month · 2 months · 3 months */
-  /** "Where & when" (CLAUDE.md "Start a House – vier Schritte"): 3w · 1m · 2m · 3m · custom (own dates); short · 2w from older drafts and templates */
-  duration: "" | "weekend" | "1w" | "short" | "2w" | "3w" | "1m" | "2m" | "3m" | "custom";
-  /** How long in days (CLAUDE.md "Start a House – Dauer und Datum"): from the duration, or Custom's stepper. Under 3 weeks the dates are exact. */
+  /** Flexible: the step of how long (index into config/durations.ts DURATION_STEPS – CLAUDE.md "Start a House – Schritt 1 Where & when") */
+  durationStep: number;
+  /** The title was typed by the user (else it's made by itself and follows place, theme and length) */
+  titleEdited: boolean;
+  /** How long in days: flexible the step's days, exact the nights between start and end */
   durationDays: number;
   /** "I have a link": how many rooms (as typed) */
   linkRooms: string;
+  /** "Find a place": bathrooms (optional, "" = not given) */
+  linkBaths: string;
   /** "Are the rooms about the same?" – yes: an even split */
   roomsSame: boolean;
   /** No: each room's size and bath; Advanced: a rent by hand */
@@ -284,6 +305,8 @@ export interface FormState {
 }
 
 export const initialForm: FormState = {
+  people: [],
+  activities: [],
   vibe: "",
   // Start a House: the crew decides the place by default (CLAUDE.md "Start a House – vier Schritte"), the price follows from it.
   placeMode: "together",
@@ -296,10 +319,12 @@ export const initialForm: FormState = {
   who: "mixed",
   ageKey: "",
   customVibe: null,
+  moreVibes: [],
+  ownThemeFirst: false,
   region: "",
   city: "",
   month: "",
-  datesMode: "month",
+  datesMode: "flexible",
   startDate: "",
   endDate: "",
   dateProposals: [],
@@ -357,10 +382,14 @@ export const initialForm: FormState = {
   photoSources: {},
   linkPreview: null,
   houseVibe: "balanced",
+  creator: null,
+  filming: null,
   placeSource: "crew",
-  duration: "1m",
+  durationStep: DEFAULT_DURATION_STEP,
+  titleEdited: false,
   durationDays: 30,
   linkRooms: "",
+  linkBaths: "",
   roomsSame: true,
   roomSplit: [],
   roomsManual: false,
@@ -389,7 +418,7 @@ export function formFromStay(stay: Stay): FormState {
     ageKey,
     month: stay.startDate.slice(0, 7),
     monthEnd: stay.datesOpen && stay.endDate.slice(0, 7) !== stay.startDate.slice(0, 7) ? stay.endDate.slice(0, 7) : "",
-    datesMode: datesVote ? "crew" : stay.datesOpen ? "month" : "exact",
+    datesMode: datesVote ? "crew" : stay.datesOpen ? "flexible" : "exact",
     dateProposals: datesVote?.options.map((o) => ({ id: o.id, start: o.startDate ?? "", end: o.endDate ?? "" })) ?? [],
     datesDeadline: datesVote?.deadline ?? "",
     accommodationMode: placeVote ? "crew" : "later",
@@ -400,8 +429,14 @@ export function formFromStay(stay: Stay): FormState {
     roomTiers: stay.roomPlan?.map((r) => r.tier) ?? [],
     photos: stay.photos ?? [],
     languages: [stay.language, ...(stay.languages ?? [])].flatMap((code) => nameOf(code) ?? []),
+    ...(() => {
+      const t = taxonomyOf(stay);
+      return { people: t.people, activities: t.activities };
+    })(),
     vibe: stay.vibe,
     customVibe: stay.customVibe ?? null,
+    ownThemeFirst: Boolean(stay.customVibe),
+    moreVibes: stay.moreVibes ?? [],
     houseType: houseTypeOf(stay),
     offerText: stay.offer?.text ?? "",
     offerIncluded: stay.offer?.included ?? true,
@@ -459,7 +494,7 @@ export function againForm(source: Stay, crewIds: string[]): FormState {
     hostFee: "",
     month: "",
     monthEnd: "",
-    datesMode: "month",
+    datesMode: "flexible",
     startDate: "",
     endDate: "",
     dateProposals: [],
@@ -532,9 +567,20 @@ export function invitesOf(form: FormState, people: PersonEntry[]): string[] {
   return form.inviteIds.filter((id) => offered.has(id)).slice(0, Math.max(0, form.spotsTotal - 1));
 }
 
+/** The own theme is the House's main theme: picked first, or the only theme (CLAUDE.md "Start a House – eine Frage pro Bildschirm"). */
+export function customIsMain(form: Pick<FormState, "customVibe" | "vibe" | "ownThemeFirst">): boolean {
+  return form.customVibe !== null && (form.ownThemeFirst || !form.vibe);
+}
+
+/** The main theme's words ("" none yet): the own theme, else the picked one's name (the caller formats it). */
+export function mainThemeOf(form: Pick<FormState, "customVibe" | "vibe" | "ownThemeFirst">): { custom: string } | { vibe: Vibe } | null {
+  if (customIsMain(form)) return { custom: (form.customVibe ?? "").trim() };
+  return form.vibe ? { vibe: form.vibe } : null;
+}
+
 /** The vibe whose suggestions (titles, starters) apply: a custom vibe uses the "social" ones. */
 export function suggestionVibe(form: FormState): Vibe {
-  return form.customVibe !== null || !form.vibe ? "social" : form.vibe;
+  return customIsMain(form) || !form.vibe ? "social" : form.vibe;
 }
 
 /** The House language as saved: the host's pick, else their first language, else English. */
@@ -643,7 +689,7 @@ export function detailDone(key: DetailKey, form: FormState): boolean {
     case "why":
       return form.whyText.trim() !== "" || form.dayText.trim() !== "";
     case "dates":
-      return form.datesMode !== "month";
+      return form.datesMode !== "flexible";
     case "accommodation":
       return form.accommodationMode === "crew";
     case "host":
@@ -695,8 +741,13 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
     friendSpotsMax: form.friendSpotsMax,
     verifiedGuestsOnly: form.verifiedGuestsOnly || undefined,
     accommodationPhoto: form.accommodationPhoto || undefined,
-    vibe: form.customVibe !== null || !form.vibe ? "social" : form.vibe,
-    customVibe: form.customVibe?.trim() || undefined,
+    // The main theme (the first picked); the others as more themes, an own theme that isn't the main one as a tag.
+    vibe: customIsMain(form) || !form.vibe ? "social" : form.vibe,
+    customVibe: customIsMain(form) ? form.customVibe?.trim() || undefined : undefined,
+    moreVibes: (() => {
+      const more = [...(customIsMain(form) && form.vibe ? [form.vibe] : []), ...form.moreVibes];
+      return more.length > 0 ? more.slice(0, 2) : undefined;
+    })(),
     // The House model (CLAUDE.md "House-Modell für Nutzer"): crew or hosted (with what's offered), the lifestyle, the tags.
     houseType: form.houseType,
     offer:
@@ -705,7 +756,11 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
         : undefined,
     extras: extrasOf(form),
     lifestyle: form.lifestyle || undefined,
-    tags: form.tags.length > 0 ? form.tags : undefined,
+    tags: (() => {
+      const own = !customIsMain(form) && form.customVibe?.trim() ? [form.customVibe.trim()] : [];
+      const all = [...form.tags, ...own.filter((x) => !form.tags.includes(x))];
+      return all.length > 0 ? all : undefined;
+    })(),
     // Where the photos came from: own (no label) or area library ("Area photo"); a link to the place is only a link.
     photoInfo: photoInfoOf(form),
     placeChoice: editing ? editing.placeChoice : placeChoiceOf(form),
@@ -751,6 +806,13 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
     // The new flow (CLAUDE.md "Open-a-House-Flow neu"): the vibe, where the place comes from, its honest status (never "booked" on opening),
     // the rooms with rent and what each pays.
     houseVibe: form.houseVibe,
+    // The three layers (CLAUDE.md "Themes in drei Ebenen"); editing keeps the old theme list – the layers follow from it.
+    ...(() => {
+      const t = editing ? migrateThemes([customIsMain(form) || !form.vibe ? "social" : form.vibe, ...form.moreVibes]) : { people: form.people, activities: form.activities };
+      return { people: t.people, activities: t.activities };
+    })(),
+    // A Creator House (CLAUDE.md "Creator-Unterschritte"): what the host makes, their size, filming – only with the theme Creator.
+    ...(hasCreatorTheme([form.vibe, ...form.moreVibes]) && form.creator ? { creator: form.creator, filming: form.filming ?? "none" } : { creator: undefined, filming: undefined }),
     // From a Suggested House: a real House that remembers its proposal (Explore then shows it instead of the proposal for its dates).
     ...(form.templateId && { kind: "real" as const, templateId: form.templateId }),
     joinMode: form.joinMode,
@@ -795,18 +857,18 @@ export function isValidGroupUrl(raw: string): boolean {
 }
 
 /** Fields that can be invalid – also their DOM ids (`create-<key>`) for jumping to them. */
-export type FieldKey = "source" | "rentPeriod" | "monthlyRent" | "allowedToHost" | "placeMode" | "accommodationType" | "totalPrice" | "photos" | "vibe" | "region" | "month" | "startDate" | "endDate" | "spotsTotal" | "budget" | "title" | "lookingForText" | "hostFee" | "crewGroupUrl" | "dateProposals" | "placeProposals" | "lifestyle" | "offerText" | "listingUrl" | "offerLink";
+export type FieldKey = "creator" | "source" | "rentPeriod" | "monthlyRent" | "allowedToHost" | "placeMode" | "accommodationType" | "totalPrice" | "photos" | "vibe" | "region" | "month" | "startDate" | "endDate" | "spotsTotal" | "budget" | "title" | "lookingForText" | "hostFee" | "crewGroupUrl" | "dateProposals" | "placeProposals" | "lifestyle" | "offerText" | "listingUrl" | "offerLink";
 
 /** A field's problem: the key of its `create.errors` message. */
 export type FieldError =
-  | { key: "cover" | "vibe" | "region" | "startDate" | "startPast" | "endDate" | "dateOrder" | "minNights" | "budget" | "budgetOrder" | "hostFee" | "crewGroupUrl" | "lookingForUnfinished" | "month" | "dateProposal" | "placeProposal" }
+  | { key: "cover" | "vibe" | "region" | "startDate" | "startPast" | "endDate" | "dateOrder" | "minNights" | "budget" | "budgetOrder" | "hostFee" | "crewGroupUrl" | "lookingForUnfinished" | "month" | "dateProposal" | "placeProposal" | "creatorFormats" | "creatorSize" | "creatorFilming" | "people" }
   | { key: "tooLong"; max: number }
   | { key: "titleLength"; min: number; max: number }
   | { key: "spots"; min: number }
   | { key: "source" | "rentPeriod" | "monthlyRent" | "allowedToHost" | "outsideRental" }
   | { key: "spotsRooms"; max: number }
   | { key: "placeMode" | "totalPrice" | "accommodationType" }
-  | { key: "lifestyle" | "offerText" | "listingUrl" | "placeNeeded" }
+  | { key: "lifestyle" | "offerText" | "listingUrl" | "placeNeeded" | "searchLink" }
   | { key: "hostFeeTooHigh"; max: number }
   | { key: "roomsSum"; total: number }
   /** A free-typed text that fails the one check (lib/moderation.ts) */
@@ -878,7 +940,14 @@ export function stepErrors(step: StepKey, context: ValidationContext): FieldErro
       if (!form.source) errors.source = { key: "source" };
       break;
     case "vibe":
-      if (form.customVibe !== null ? !form.customVibe.trim() : !form.vibe) errors.vibe = { key: "vibe" };
+      // The new flow asks who the House is for (CLAUDE.md "Themes in drei Ebenen") – at least one.
+      if (!editing) {
+        if (form.people.length === 0) errors.vibe = { key: "people" };
+        break;
+      }
+      // Editing: up to 3 themes (the new flow) – at least one; an own theme picked needs its words.
+      if (!form.vibe && form.customVibe === null) errors.vibe = { key: "vibe" };
+      else if (form.customVibe !== null && !form.customVibe.trim()) errors.vibe = { key: "vibe" };
       // An own theme through the one text check (lib/moderation.ts validateUserText).
       else if (form.customVibe !== null && textProblem(form.customVibe, "theme")) errors.vibe = userTextError(form.customVibe, "theme");
       // The new flow asks no lifestyle (CLAUDE.md "Open-a-House-Flow neu"); editing keeps it.
@@ -894,13 +963,9 @@ export function stepErrors(step: StepKey, context: ValidationContext): FieldErro
     case "when": {
       // A new House asks "Where?" and "When?" one at a time; editing keeps them together.
       if (step !== "when" && !form.region.trim()) errors.region = { key: "region" };
-      // The new flow: "Where & when?" in one – the place, then the dates the duration suggested (always exact).
-      // Start a House: exact dates (under 3 weeks always, or "I know the exact dates") – else a month (dates with crew).
-      if (step === "where" && !editing) {
-        if (form.datesMode === "exact") Object.assign(errors, datesErrors(context));
-        else if (!form.month) errors.month = { key: "month" };
-        break;
-      }
+      // Start a House: "Dates" – start and end; "Flexible" – a month (how long always has a step).
+      // Start a House (CLAUDE.md "Start a House – eine Frage pro Bildschirm"): "Where?" asks only the place; the dates come after.
+      if (step === "where" && !editing) break;
       if (form.datesMode === "exact") Object.assign(errors, datesErrors(context));
       else if (!form.month) errors.month = { key: "month" };
       // A window of the host's own place lies inside their rental period.
@@ -911,6 +976,34 @@ export function stepErrors(step: StepKey, context: ValidationContext): FieldErro
       }
       break;
     }
+    case "length":
+    case "whichMonth": {
+      // "How long?" / the dates, and "Which month?" (flexible only).
+      if (step === "length" && form.datesMode === "exact") Object.assign(errors, datesErrors(context));
+      if (step === "whichMonth" && !form.month) errors.month = { key: "month" };
+      if (step === "length" && form.datesMode !== "exact") break;
+      const rental = rentSourceOf(form, place);
+      const { start, end } = form.datesMode === "exact" ? { start: form.startDate, end: form.endDate } : monthBounds(form.month, today, form.monthEnd);
+      if (rental?.rentFrom && rental.rentTo && start && end && !errors.month && !errors.startDate && !errors.endDate && !insideRental(rental, start, end)) {
+        errors[form.datesMode === "exact" ? "startDate" : "month"] = { key: "outsideRental" };
+      }
+      break;
+    }
+    // The creator steps (only with the theme Creator): at least one format, a size, an answer about filming.
+    case "creatorFormats":
+      if (!form.creator?.formats.length) errors.creator = { key: "creatorFormats" };
+      break;
+    case "creatorSize":
+      if (!form.creator?.size) errors.creator = { key: "creatorSize" };
+      break;
+    case "creatorFilming":
+      if (!form.filming) errors.creator = { key: "creatorFilming" };
+      break;
+    case "dateMode":
+    case "houseVibe":
+    case "priceRooms":
+      // A choice with a default / optional numbers – always answered.
+      break;
     case "place":
       // "The place" (CLAUDE.md "Open-a-House-Flow neu"): one of four ways, each with what it needs.
       if (!form.placeSource) errors.placeMode = { key: "placeMode" };
@@ -946,9 +1039,6 @@ export function stepErrors(step: StepKey, context: ValidationContext): FieldErro
       else if (form.placeId && place && form.spotsTotal > maxCrewOf(place)) errors.spotsTotal = { key: "spotsRooms", max: maxCrewOf(place) };
       // A new House: "I have a link" needs a link (CLAUDE.md "Start a House – vier Schritte"); hand-typed rents (Advanced) must add up.
       if (!editing) {
-        // "I have a place" needs one: a Simpulo Place picked or a link pasted (http/https) – CLAUDE.md "Start a House – Schritt 3".
-        if (form.placeSource === "link" && !form.listingUrl.trim()) errors.listingUrl = { key: "placeNeeded" };
-        else if (form.placeSource === "link" && !isLink(form.listingUrl.trim())) errors.listingUrl = { key: "listingUrl" };
         const total = Math.round(Number(form.totalPrice));
         if (form.placeMode === "set" && !form.roomsSame && form.roomsManual && total > 0) {
           const typed = roomsInputOf(form).map((r) => Math.round(Number(r.manual)));
@@ -959,9 +1049,30 @@ export function stepErrors(step: StepKey, context: ValidationContext): FieldErro
       Object.assign(errors, stepErrors("price", context));
       break;
     }
+    case "placeChoice":
+      // "I have a place" or "Crew decides" – always answered (Crew decides by default).
+      break;
+    case "placePick":
+      // A Simpulo Place picked, or "Bring my own link" (its link is the next step).
+      if (form.placeSource === "simpulo" && !form.simpuloPlaceId) errors.placeMode = { key: "placeMode" };
+      break;
+    case "placeLink":
+      // The link pasted (http/https) – CLAUDE.md "Start a House – Place in Einzelschritten".
+      if (form.placeSource === "link" && !form.listingUrl.trim()) errors.listingUrl = { key: "placeNeeded" };
+      else if (form.placeSource === "link") {
+        // Judged from the address alone (lib/data/placeSearchSources.ts): only http/https; a search page isn't a place yet.
+        const check = checkPlaceLink(form.listingUrl);
+        if (check.kind === "invalid") errors.listingUrl = { key: "listingUrl" };
+        else if (check.kind === "search") errors.listingUrl = { key: "searchLink" };
+      }
+      break;
+    case "finishTitle":
+    case "finishPhoto":
+    case "finishJoin":
+    case "finishOffer":
     case "ready":
-      // The review's "Offer something?" (a Hosted House): the offer's name and its price per person.
-      if (!editing && form.houseType === "hosted") {
+      // Finish (CLAUDE.md "Start a House – Finish in Einzelschritten"): "Offer something?" (a Hosted House) – the offer's name and its price per person.
+      if (!editing && form.houseType === "hosted" && (step === "finishOffer" || step === "ready")) {
         if (!form.offerText.trim()) errors.offerText = { key: "offerText" };
         else if (textProblem(form.offerText, "offer")) errors.offerText = userTextError(form.offerText, "offer");
         if (!(Math.round(Number(form.hostFee)) > 0)) errors.hostFee = { key: "hostFee" };
@@ -969,7 +1080,7 @@ export function stepErrors(step: StepKey, context: ValidationContext): FieldErro
         if (form.offerLink.trim() && !isLink(form.offerLink.trim())) errors.offerLink = { key: "listingUrl" };
       }
       // The title: the suggested one until it's changed – a typed one through the one text check.
-      if (!editing && form.title.trim() && textProblem(form.title, "title")) errors.title = userTextError(form.title, "title");
+      if (!editing && (step === "finishTitle" || step === "ready") && form.title.trim() && textProblem(form.title, "title")) errors.title = userTextError(form.title, "title");
       break;
     case "price": {
       // The optional host fee: at most the share itself.
@@ -1041,8 +1152,10 @@ export function firstOpenStep(context: ValidationContext, steps: readonly StepKe
 
 // ─── Draft ─────────────────────────────────────────────────────────────────────
 
-/** The one draft (one per person; in this browser while it's a mock). */
+/** A draft of a new House – several may wait (CLAUDE.md "Start a House – mehrere Drafts"); in this browser while it's a mock. */
 export interface Draft {
+  /** Its own id – "From scratch" always starts a new one */
+  id: string;
   form: FormState;
   step: StepKey;
   /** When it last changed ("" for older drafts) */
@@ -1051,8 +1164,31 @@ export interface Draft {
   ownerId: string | null;
 }
 
+/** All drafts, a list (later Firebase `drafts/{id}`, one per House being built). */
+export const DRAFTS_KEY = "draftHouses";
+
+/** The old themes stored beside the three layers (people first, then activities); an own theme isn't part of the new flow. */
+export function withLayers<T extends Pick<FormState, "people" | "activities">>(form: T): T & Pick<FormState, "vibe" | "moreVibes" | "customVibe" | "ownThemeFirst"> {
+  const people = form.people.filter(isPeople).slice(0, PEOPLE_MAX);
+  const activities = form.activities.filter(isActivity).slice(0, ACTIVITIES_MAX);
+  const legacy = legacyVibesOf(people, activities);
+  return { ...form, people, activities, vibe: legacy[0] ?? "", moreVibes: legacy.slice(1), customVibe: null, ownThemeFirst: false };
+}
+
 /** Only the keys this form knows, with their defaults – older drafts and templates may carry others or miss some. */
-function cleanForm(raw: object): FormState {
+function cleanForm(input: object): FormState {
+  // Older drafts: "month" is now "flexible"; how long came as a word + days – now a step.
+  const old = input as { datesMode?: unknown; durationStep?: unknown; durationDays?: unknown; customVibe?: unknown; ownThemeFirst?: unknown; people?: unknown; activities?: unknown; vibe?: unknown; moreVibes?: unknown };
+  // Older drafts: their themes into the three layers (CLAUDE.md "Themes in drei Ebenen").
+  const layers = Array.isArray(old.people) || Array.isArray(old.activities) ? null : migrateThemes([typeof old.vibe === "string" ? old.vibe : null, ...(Array.isArray(old.moreVibes) ? old.moreVibes : [])]);
+  const raw: object = {
+    ...input,
+    ...(layers && { people: layers.people, activities: layers.activities }),
+    ...(old.datesMode === "month" && { datesMode: "flexible" }),
+    // Before several themes an own theme was always the main one.
+    ...(typeof old.ownThemeFirst !== "boolean" && typeof old.customVibe === "string" && { ownThemeFirst: true }),
+    ...(typeof old.durationStep !== "number" && typeof old.durationDays === "number" && old.durationDays > 0 && { durationStep: nearestDurationStep(old.durationDays) }),
+  };
   const fits = (key: string, value: unknown) =>
     key === "customVibe" ? value === null || typeof value === "string" : typeof value === typeof initialForm[key as keyof FormState];
   const known = Object.entries(raw).filter(([key, value]) => key in initialForm && fits(key, value));
@@ -1064,42 +1200,135 @@ export function hasContent(form: FormState): boolean {
   return (Object.keys(initialForm) as Array<keyof FormState>).some((key) => JSON.stringify(form[key]) !== JSON.stringify(initialForm[key]));
 }
 
-export function readDraft(): Draft | null {
+/** A new draft's id, unique (only called from event handlers and after the mount): crypto.randomUUID where there is one (a secure
+ *  context – CLAUDE.md "Im lokalen Netzwerk testen"), else time + randomness. */
+export function newDraftId(): string {
   try {
-    const raw = localStorage.getItem(DRAFT_KEY);
-    if (!raw) return null;
-    const draft = JSON.parse(raw) as { form?: object; step?: unknown; savedAt?: unknown; ownerId?: unknown };
-    const stored = cleanForm(draft.form ?? {});
-    // A local preview link doesn't outlive the page.
-    const form = { ...stored, photos: stored.photos.filter((photo) => !photo.startsWith("blob:")) };
-    if (!hasContent(form)) return null;
-    // Untouched for DRAFT_POLICY.keepDays: gone (read in the browser only, after the mount).
-    const savedAt = typeof draft.savedAt === "string" ? Date.parse(draft.savedAt) : NaN;
-    if (Number.isFinite(savedAt) && Date.now() - savedAt > DRAFT_POLICY.keepDays * 86_400_000) {
-      clearDraft();
-      return null;
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return `d-${crypto.randomUUID()}`;
+  } catch {
+    // not in a secure context
+  }
+  return `d-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** Set once the one draft of older builds has moved into the list – it never moves twice. */
+const DRAFTS_MIGRATED_KEY = "simpulo:drafts-migrated";
+
+/**
+ * A draft's picture made right (CLAUDE.md "Start a House – Schritt 0"): its own photo (uploaded) or a place's stays; a library picture
+ * picked by hand stays only while it belongs to the draft's place – anything else (an older build's neutral rooftop, another place's picture)
+ * goes, and the card takes the place's own again.
+ */
+function fitPhoto(form: FormState): FormState {
+  const first = form.photos[0];
+  if (!first || form.simpuloPlaceId || form.placeId) return form;
+  // Not a library picture (an upload: data:/https:) – the host's own.
+  if (!first.startsWith("/")) return form;
+  const place = form.city.trim() || form.region.trim();
+  if (form.photoPicked && [...houseImagesFor(place, Infinity), ...MOOD_HOUSE_IMAGES].some((i) => i.src === first)) return form;
+  return { ...form, photos: [], photoPicked: false };
+}
+
+/** One stored draft made safe (older forms, local preview links gone); null when empty or malformed. */
+function cleanDraft(value: unknown, fallbackId: string): Draft | null {
+  if (!value || typeof value !== "object") return null;
+  const draft = value as { id?: unknown; form?: object; step?: unknown; savedAt?: unknown; ownerId?: unknown };
+  const stored = cleanForm(draft.form ?? {});
+  // A local preview link doesn't outlive the page.
+  const form = { ...stored, photos: stored.photos.filter((photo) => !photo.startsWith("blob:")) };
+  if (!hasContent(form)) return null;
+  const step = STEPS.find((key) => key === draft.step) ?? "vibe";
+  return { id: typeof draft.id === "string" && draft.id ? draft.id : fallbackId, form: fitPhoto(form), step, savedAt: typeof draft.savedAt === "string" ? draft.savedAt : "", ownerId: typeof draft.ownerId === "string" ? draft.ownerId : null };
+}
+
+/** Untouched for DRAFT_POLICY.keepDays: gone (read in the browser only, after the mount). */
+const stale = (draft: Draft) => {
+  const savedAt = Date.parse(draft.savedAt);
+  return Number.isFinite(savedAt) && Date.now() - savedAt > DRAFT_POLICY.keepDays * 86_400_000;
+};
+
+function storeDrafts(drafts: Draft[]) {
+  try {
+    if (drafts.length) localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts));
+    else localStorage.removeItem(DRAFTS_KEY);
+  } catch {
+    // storage full or blocked – the drafts just won't survive a refresh
+  }
+}
+
+/**
+ * Every draft, the last edited first. The one draft of older builds ("draftHouse") moves into the list exactly once (a flag); ids are unique
+ * (an older "d-legacy-…" gets a new one); duplicates – the same id, or the same content – are merged (the newest kept); stale ones go.
+ */
+export function readDrafts(): Draft[] {
+  try {
+    const raw = localStorage.getItem(DRAFTS_KEY);
+    const list: unknown[] = raw ? (JSON.parse(raw) as unknown[]) : [];
+    const legacy = localStorage.getItem(DRAFT_KEY);
+    let changed = false;
+    if (legacy) {
+      if (!localStorage.getItem(DRAFTS_MIGRATED_KEY)) list.push(JSON.parse(legacy));
+      localStorage.removeItem(DRAFT_KEY);
+      changed = true;
     }
-    const step = STEPS.find((key) => key === draft.step) ?? "vibe";
-    return { form, step, savedAt: typeof draft.savedAt === "string" ? draft.savedAt : "", ownerId: typeof draft.ownerId === "string" ? draft.ownerId : null };
+    if (!localStorage.getItem(DRAFTS_MIGRATED_KEY)) localStorage.setItem(DRAFTS_MIGRATED_KEY, "1");
+    const all = (Array.isArray(list) ? list : []).map((d) => cleanDraft(d, "")).filter((d): d is Draft => d !== null);
+    const byKey = new Map<string, Draft>();
+    const ids = new Set<string>();
+    for (const d of all.toSorted((a, b) => b.savedAt.localeCompare(a.savedAt))) {
+      if (stale(d)) {
+        changed = true;
+        continue;
+      }
+      // The same content twice (an older build's repeated migration): one of them.
+      const content = JSON.stringify(d.form);
+      if (byKey.has(content)) {
+        changed = true;
+        continue;
+      }
+      // No id, an old "d-legacy-…" one or an id seen already: a new, unique one.
+      let { id } = d;
+      if (!id || id.startsWith("d-legacy-") || ids.has(id)) {
+        id = newDraftId();
+        changed = true;
+      }
+      ids.add(id);
+      byKey.set(content, { ...d, id });
+    }
+    const kept = [...byKey.values()];
+    // Anything made right on reading (a picture too) is stored back once.
+    if (changed || JSON.stringify(kept) !== raw) storeDrafts(kept);
+    return kept;
   } catch {
-    return null;
+    return [];
   }
 }
 
+/** The last edited draft (step 0's "Continue" card, the top bar's toast, Needs you). */
+export function readDraft(): Draft | null {
+  return readDrafts()[0] ?? null;
+}
+
+/** One draft by its id. */
+export function draftById(id: string): Draft | null {
+  return readDrafts().find((d) => d.id === id) ?? null;
+}
+
+/** Saves a draft (a new one, or over the one with its id). */
 export function writeDraft(draft: Draft) {
-  try {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-  } catch {
-    // storage full or blocked – the draft just won't survive a refresh
-  }
+  storeDrafts([draft, ...readDrafts().filter((d) => d.id !== draft.id)]);
 }
 
-export function clearDraft() {
-  try {
-    localStorage.removeItem(DRAFT_KEY);
-  } catch {
-    // nothing to clear
-  }
+/** Deletes one draft (opened, started over, deleted in Manage). */
+export function clearDraft(id: string) {
+  storeDrafts(readDrafts().filter((d) => d.id !== id));
+}
+
+/** The steps still open from a draft's step to the review (start not counted, the review counted as the last one). */
+export function stepsLeftOf(draft: Draft, flow: readonly string[]): number {
+  const steps = flow.filter((k) => k !== "start");
+  const at = steps.indexOf(draft.step);
+  return at < 0 ? steps.length : steps.length - at;
 }
 
 // ─── Templates ("Save as template") ────────────────────────────────────────────
@@ -1111,7 +1340,7 @@ export interface HouseTemplate {
   form: FormState;
 }
 
-const withoutDates = (form: FormState): FormState => ({ ...form, totalPrice: form.autoTotal && form.totalPrice === form.autoTotal ? "" : form.totalPrice, autoTotal: "", savePlace: false, allowedToHost: false, month: "", datesMode: "month", startDate: "", endDate: "", dateProposals: [], datesDeadline: "", photos: [], inviteIds: [], inviteLink: false, againFrom: "" });
+const withoutDates = (form: FormState): FormState => ({ ...form, totalPrice: form.autoTotal && form.totalPrice === form.autoTotal ? "" : form.totalPrice, autoTotal: "", savePlace: false, allowedToHost: false, month: "", datesMode: "flexible", startDate: "", endDate: "", dateProposals: [], datesDeadline: "", photos: [], inviteIds: [], inviteLink: false, againFrom: "" });
 
 export function readTemplates(): HouseTemplate[] {
   try {
@@ -1235,7 +1464,16 @@ export function prefillOf(search: string, today: string, places: readonly Place[
   const end = ISO_DATE.test(to) && start && to > start ? to : "";
   const linkedMonth = params.get("month") ?? "";
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(linkedMonth) && linkedMonth >= today.slice(0, 7) ? linkedMonth : start.slice(0, 7);
-  const vibe = VIBES.find((v) => v.key === (params.get("category") ?? params.get("vibe")))?.key;
+  // Find my people's "Start it together" (CLAUDE.md "Find my people – Ablauf und Ergebnis"): up to three themes, how long, the House vibe.
+  const themes = (params.get("themes") ?? "").split(",").flatMap((k) => VIBES.find((v) => v.key === k)?.key ?? []).slice(0, 3);
+  const vibe = VIBES.find((v) => v.key === (params.get("category") ?? params.get("vibe")))?.key ?? themes[0];
+  // The three layers (CLAUDE.md "Themes in drei Ebenen"): ?people=&acts= (Find my people), else from an old theme in the link.
+  const linkedPeople = (params.get("people") ?? "").split(",").filter(isPeople);
+  const linkedActs = (params.get("acts") ?? "").split(",").filter(isActivity);
+  const layers = linkedPeople.length || linkedActs.length ? { people: linkedPeople, activities: linkedActs } : vibe ? migrateThemes([vibe, ...themes]) : null;
+  const durIndex = DURATION_STEPS.findIndex((d) => d.key === params.get("dur"));
+  const hvParam = params.get("hv");
+  const houseVibe = hvParam === "own" || hvParam === "balanced" || hvParam === "together" ? hvParam : undefined;
   // A copy of a House (CLAUDE.md "Einstiege in Open a House"): its lifestyle and price range per person (found together, in its currency).
   const lifeParam = params.get("life");
   const lifestyle = (LIFESTYLES as readonly string[]).includes(lifeParam ?? "") ? (lifeParam as Lifestyle) : undefined;
@@ -1252,14 +1490,16 @@ export function prefillOf(search: string, today: string, places: readonly Place[
   const template = templateParam ? (SUGGESTED_HOUSES.find((t) => t.id === templateParam) ?? stays.find((t) => t.id === templateParam && t.isExample)) : undefined;
   const spotsParam = Math.round(Number(params.get("spots")));
   const fromTemplate: Partial<FormState> = template ? templateForm(template, today, spotsParam) : {};
-  if (!region && !city && !month && !vibe && !lifestyle && !budget && !own && !template) return null;
+  if (!region && !city && !month && !vibe && !layers && !lifestyle && !budget && !own && !template && durIndex < 0 && !houseVibe) return null;
   return {
     ...fromTemplate,
     ...(region && { region }),
     ...(city && { city }),
     ...(month && { month }),
     ...(start && end && { datesMode: "exact" as const, startDate: start, endDate: end }),
-    ...(vibe && { vibe }),
+    ...(layers && withLayers({ people: layers.people, activities: layers.activities })),
+    ...(durIndex >= 0 && { datesMode: "flexible" as const, durationStep: durIndex, durationDays: DURATION_STEPS[durIndex].days }),
+    ...(houseVibe && { houseVibe }),
     ...(lifestyle && { lifestyle }),
     ...(own && { placeMode: "set" as const, savePlace: true }),
     ...(budget && { placeMode: "together" as const, budgetMin: String(budget.min), budgetMax: String(budget.max), budgetTbd: false, ...(/^[A-Z]{3}$/.test(currencyParam) && { currency: currencyParam as Currency }) }),
@@ -1276,7 +1516,6 @@ export function templateForm(template: Stay, today: string, spots = 0): Partial<
   const where = named && placeKindOf(named.id) !== "world" ? formPlaceOf(named) : { region: template.region ?? "", city: template.city ?? "" };
   const { start, end } = datesFromTemplate(template, today);
   const nights = nightsBetween(start, end);
-  const duration: FormState["duration"] = nights <= 3 ? "weekend" : nights <= 10 ? "1w" : nights <= 20 ? "2w" : nights <= 45 ? "1m" : nights <= 75 ? "2m" : "3m";
   const budget = template.budgetPerPerson;
   return {
     templateId: template.id,
@@ -1284,17 +1523,24 @@ export function templateForm(template: Stay, today: string, spots = 0): Partial<
     ...(template.photos?.length && { photos: template.photos.slice(0, 8) }),
     whyText: template.whyText || template.description || "",
     tags: (template.tags ?? []).slice(0, 3),
-    vibe: template.vibe,
+    // The three layers (CLAUDE.md "Themes in drei Ebenen"); the old theme follows from them.
+    ...(() => {
+      const t = taxonomyOf({ vibe: template.vibe, moreVibes: template.moreVibes });
+      return withLayers({ people: t.people, activities: t.activities });
+    })(),
     ...(template.lifestyle && { lifestyle: template.lifestyle }),
+    // A creator template (e.g. "IRL Stream House · Bangkok"): its formats, size and filming come along.
+    ...(template.creator && { creator: { formats: [...template.creator.formats], size: template.creator.size } }),
+    ...(template.filming && { filming: template.filming }),
     region: where.region,
     city: where.city,
-    // A template's month with "dates set with crew" from 3 weeks on (CLAUDE.md "Start a House – Dauer und Datum"); shorter ones exact.
-    datesMode: nights < 21 ? "exact" : "month",
+    // A template opens flexible (CLAUDE.md "Start a House – Schritt 1"): its month and the step nearest to its length.
+    datesMode: "flexible",
     startDate: start,
     endDate: end,
     month: start.slice(0, 7),
-    duration,
-    durationDays: nights,
+    durationStep: nearestDurationStep(nights),
+    durationDays: DURATION_STEPS[nearestDurationStep(nights)].days,
     spotsTotal: spots >= 2 && spots <= 30 ? spots : template.spotsTotal,
     houseType: "crew",
     placeSource: "crew",
@@ -1432,10 +1678,11 @@ export function simpuloRent(place: Place, form: Pick<FormState, "datesMode" | "s
 
 
 /** The place as one shape (CLAUDE.md "Start a House – Schritt 3"): a Simpulo Place, an outside link, or none yet (the crew decides). */
-export function placeChoiceOf(form: Pick<FormState, "placeSource" | "simpuloPlaceId" | "listingUrl">): PlaceChoice {
-  if (form.placeSource === "simpulo" && form.simpuloPlaceId) return { type: "simpulo", placeId: form.simpuloPlaceId };
+export function placeChoiceOf(form: Pick<FormState, "placeSource" | "simpuloPlaceId" | "listingUrl" | "linkRooms" | "linkBaths">): PlaceChoice {
+  const rooms = { ...(Number(form.linkRooms) > 0 && { bedrooms: Math.round(Number(form.linkRooms)) }), ...(Number(form.linkBaths) > 0 && { bathrooms: Math.round(Number(form.linkBaths)) }) };
+  if (form.placeSource === "simpulo" && form.simpuloPlaceId) return { type: "simpulo", placeId: form.simpuloPlaceId, ...rooms };
   const url = form.listingUrl.trim();
-  if (form.placeSource === "link" && isLink(url)) return { type: "external", url, sourceId: sourceIdOfUrl(url) };
+  if (form.placeSource === "link" && isLink(url)) return { type: "external", url, sourceId: sourceIdOfUrl(url), ...rooms };
   return { type: "none" };
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { MapPin, Search } from "lucide-react";
+import { Check, MapPin, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, useState, type KeyboardEvent } from "react";
 import { formInput } from "@/components/form/FormLayout";
@@ -16,11 +16,11 @@ export type PlacePick = { kind: "place"; place: SearchPlace } | { kind: "text"; 
  * Open a House's "Where": cities, regions and countries worldwide (lib/places.ts › worldPlaces), each with the same pin – the place bold,
  * its country muted. Nothing that fits: what was typed can be used as it is (free text).
  */
-export function PlaceSearch({ id, onPick }: { id: string; onPick: (pick: PlacePick) => void }) {
+export function PlaceSearch({ id, onPick, selected }: { id: string; onPick: (pick: PlacePick) => void; /** The place picked before – marked in the list (Start a House "Where?") */ selected?: string }) {
   const t = useTranslations("create.flow");
   const phone = useIsPhone();
   const [open, setOpen] = useState(false);
-  if (!phone) return <PlaceSearchInline id={id} onPick={onPick} />;
+  if (!phone) return <PlaceSearchInline id={id} onPick={onPick} selected={selected} />;
   // Phones: a field-like button that opens the search as a full-height sheet – the field on top with the keyboard up, the places under it.
   return (
     <>
@@ -31,6 +31,7 @@ export function PlaceSearch({ id, onPick }: { id: string; onPick: (pick: PlacePi
       <Sheet open={open} onClose={() => setOpen(false)} title={t("searchLabel")} fullOnPhone>
         <PlaceSearchInline
           id={`${id}-sheet`}
+          selected={selected}
           autoFocus
           onPick={(pick) => {
             setOpen(false);
@@ -42,13 +43,18 @@ export function PlaceSearch({ id, onPick }: { id: string; onPick: (pick: PlacePi
   );
 }
 
-function PlaceSearchInline({ id, onPick, autoFocus = false }: { id: string; onPick: (pick: PlacePick) => void; autoFocus?: boolean }) {
+function PlaceSearchInline({ id, onPick, autoFocus = false, selected }: { id: string; onPick: (pick: PlacePick) => void; autoFocus?: boolean; selected?: string }) {
   const t = useTranslations("create.flow");
   const listId = useId();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const typed = query.trim();
-  const hits = typed ? worldPlaces.search(typed) : worldPlaces.popular();
+  // Nothing typed: the popular places – the one picked before first when it isn't among them (marked).
+  const sel = selected?.trim().toLowerCase() ?? "";
+  const popular = worldPlaces.popular();
+  const picked = sel && !popular.some((p) => p.name.toLowerCase() === sel) ? worldPlaces.search(selected!.split(",")[0].trim()).find((p) => p.name.toLowerCase() === sel.split(",")[0].trim()) : undefined;
+  const hits = typed ? worldPlaces.search(typed) : [...(picked ? [picked] : []), ...popular].slice(0, Math.max(popular.length, 1));
+  const isSelected = (name: string) => Boolean(sel) && (name.toLowerCase() === sel || name.toLowerCase() === sel.split(",")[0].trim());
   const exact = hits.some((p) => p.name.toLowerCase() === typed.toLowerCase());
   const rows: PlacePick[] = [...hits.map((place): PlacePick => ({ kind: "place", place })), ...(typed && !exact ? [{ kind: "text", text: typed } as PlacePick] : [])];
   const pick = (row: PlacePick | undefined) => {
@@ -90,12 +96,12 @@ function PlaceSearchInline({ id, onPick, autoFocus = false }: { id: string; onPi
       />
       <ul id={listId} role="listbox" aria-label={t("searchLabel")} className="mt-2 space-y-0.5">
         {rows.map((row, i) => (
-          <li key={row.kind === "place" ? row.place.id : `text:${row.text}`} role="option" aria-selected={i === active}>
+          <li key={row.kind === "place" ? row.place.id : `text:${row.text}`} role="option" aria-selected={row.kind === "place" && isSelected(row.place.name) ? true : i === active}>
             <button
               type="button"
               onMouseEnter={() => setActive(i)}
               onClick={() => pick(row)}
-              className={cn("flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150", i === active ? "bg-ink/5" : "hover:bg-ink/5")}
+              className={cn("flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150", row.kind === "place" && isSelected(row.place.name) ? "bg-ink/8" : i === active ? "bg-ink/5" : "hover:bg-ink/5")}
             >
               <MapPin className="size-4 shrink-0 text-muted" aria-hidden />
               {row.kind === "place" ? (
@@ -106,6 +112,7 @@ function PlaceSearchInline({ id, onPick, autoFocus = false }: { id: string; onPi
               ) : (
                 <span className="min-w-0 truncate text-body text-ink">{t("useTyped", { query: row.text })}</span>
               )}
+              {row.kind === "place" && isSelected(row.place.name) && <Check aria-label={t("picked")} className="ml-auto size-4 shrink-0 text-ink" />}
             </button>
           </li>
         ))}

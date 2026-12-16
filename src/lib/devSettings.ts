@@ -27,6 +27,10 @@ export interface DevSettings {
   viewAs: "anonymous" | "signedIn" | "host" | "crew" | "friend" | null;
   /** "Now tile" (Manage, CLAUDE.md "Manage – Now-Zustände"): force a) now · b) next · c) none; "auto" = the real one */
   nowTile: "auto" | "now" | "next" | "none";
+  /** "Find people result" (CLAUDE.md "Find my people – Ablauf und Ergebnis"): force A Houses · B people · C nobody; "auto" = the real one */
+  findResult: "auto" | "a" | "b" | "c";
+  /** "Find people: found" (CLAUDE.md "Find my people – Suche und Gefunden"): play the "found" moment before the result (for later, testable now) */
+  findFound: boolean;
   /** "Daten" (CLAUDE.md "Daten: Test / Launch", replaces the platform phase's switch): Test = the full mock (Houses, hosts, crews, chats,
    *  money, network); Launch = the release day as a newly registered person sees it – no invented people, no Houses, nothing of their own. */
   dataMode: "test" | "launch";
@@ -38,7 +42,7 @@ export interface DevSettings {
   barMaterial: "solid" | "glass";
 }
 
-const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, viewAs: null, nowTile: "auto", dataMode: "test", searchLabel: "sans", barMaterial: "solid" };
+const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, viewAs: null, nowTile: "auto", findResult: "auto", findFound: false, dataMode: "test", searchLabel: "sans", barMaterial: "solid" };
 export const DEV_SETTINGS_KEY = "simpulo:dev";
 const DEV = APP_MODE === "dev";
 

@@ -2,6 +2,7 @@ import { convert, currencyForCountry, type CurrencyCode } from './currency';
 import { withMockListing } from "./mock-listings";
 import { withHouseDetail } from "./mock-houseDetail";
 import { withFoundation } from "./mock-foundation";
+import { withCreatorInfo, withTaxonomy } from "./mock-creator";
 import { withRoomPlan } from "./mock-roomPlans";
 import type { HouseSpace } from "@/config/space";
 
@@ -461,6 +462,8 @@ export interface StayPractical {
   updatedAt?: string;
 }
 
+import type { CreatorInfo, Filming } from "@/lib/creator";
+import type { ActivityKey, PeopleKey } from "@/lib/data/taxonomy";
 export interface Stay {
   id: string;
   /** Stripe: the transfer of the crew's money to the host (tr_…) – set by the backend; Admin › Geld › Auszahlungen links to it (config/tools.ts) */
@@ -559,6 +562,8 @@ export interface Stay {
   cover?: import("./data/coverFallbacks").HouseCover;
   /** A Suggested House: how many said "Find my people for this" (mock state; starts at 0) */
   interested?: number;
+  /** A Suggested House ("Ideas for you", CLAUDE.md "Explore – Ideas for you"): who said "I'm in" – the faces in its notch; the count is its length */
+  interestedIds?: string[];
   /** The cover photo's colour (hex) – the stage takes a breath of it (lib/stageTint.ts). Computed on upload (TODO backend); the mock reads it
    *  from data/image-meta.json. */
   accentColor?: string;
@@ -664,8 +669,17 @@ export interface Stay {
   simpuloPlaceId?: string;
   /** The place, one shape for a Simpulo Place and an outside link (CLAUDE.md "Start a House – Schritt 3"): only the type differs */
   placeChoice?: import("@/lib/data/placeSearchSources").PlaceChoice;
+  /** More themes besides the main one (Start a House: up to 3 together) */
+  moreVibes?: Vibe[];
   /** Open a House (CLAUDE.md "Open-a-House-Flow neu"): how the crew lives together – each their own thing · balanced · together */
   houseVibe?: "own" | "balanced" | "together";
+  /** A Creator House (CLAUDE.md "Creator-Unterschritte"): what the host makes and their (self-reported) size */
+  creator?: CreatorInfo;
+  /** Filming in the House: none · some · stream (a "Stream House") */
+  filming?: Filming;
+  /** The three layers (CLAUDE.md "Themes in drei Ebenen", lib/data/taxonomy.ts): who (at most 2) and what (at most 3); the how is houseVibe */
+  people?: PeopleKey[];
+  activities?: ActivityKey[];
   /** Where the place comes from: a Simpulo Place · a link · one of the host's own places · the crew decides */
   placeSource?: "simpulo" | "link" | "own" | "crew";
   /** Honest status: chosen (not booked yet) · the crew decides · booked (only after the confirmation). New Houses never start "booked". */
@@ -2160,7 +2174,7 @@ const withPriceCap = (stay: Stay): Stay => (stay.accommodationStatus !== 'locked
   base.minRoomsToStart = 5;
 }
 
-export const stays: Stay[] = withUniqueNames([...coreStays, ...extraHouses.map(houseToStay)].map(withFoundation).map(withPriceCap).map(inLocalCurrency).map((stay) => ({ ...stay, shortName: stay.shortName ?? shortNameOf(stay) })).map(withMockListing).map(withRoomPlan).map(withHouseDetail));
+export const stays: Stay[] = withUniqueNames([...coreStays, ...extraHouses.map(houseToStay)].map(withFoundation).map(withPriceCap).map(inLocalCurrency).map((stay) => ({ ...stay, shortName: stay.shortName ?? shortNameOf(stay) })).map(withMockListing).map(withRoomPlan).map(withHouseDetail).map(withCreatorInfo).map(withTaxonomy));
 
 // "ID verified" on the profile card (CLAUDE.md "Profil als Karte"): hosts mostly yes, everyone else mixed – deterministic per person.
 {

@@ -1,72 +1,65 @@
 "use client";
 
-// Explore's filter row (CLAUDE.md "Explore – Filterleiste"): under the greeting and "X people are planning …", over the Spotlight. Left All ·
-// Open · Ideas as ONE segment in the top bar's glass (chosen: graphite with white words), then the quick filters (config/explore.ts
-// QUICK_FILTERS) as neutral capsules, right "Filters" with its icon and the number of active filters – it opens the feed's filter panel.
-// One line, never wrapping: too narrow, it scrolls sideways.
-import { SlidersHorizontal } from "lucide-react";
+// Explore's head on the page (CLAUDE.md "Suche in der Logo-Pille"): the search and its filters live in the logo pill's panel (from 744px the
+// pill "simpulo search" opens it, ⌘K and "/" too). Left on the page:
+//   phones only: a slim line "Search places, Houses…" opening the same panel as a sheet (and the ♡ beside it)
+//   [Creators] [Founders] [Remote workers] [Students] [Travelers] – the people chips, one line (phones: sideways with a fading edge)
+//   the active filters as removable mini chips – only when there are some
+import { Search } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { QUICK_FILTERS, type QuickFilter } from "@/config/explore";
-import { useTodayIso } from "@/lib/birthDate";
-import { placeByName } from "@/lib/data/places";
-import { requestFeedFilters } from "@/lib/exploreBridge";
-import { activeCount, type ExploreFilters } from "@/lib/exploreFilters";
+import { Suspense, useRef, type ReactNode } from "react";
+import { useTaxonName } from "@/components/creator/TaxonomySteps";
+import { SavedToggle } from "@/components/layout/header/SavedToggle";
+import { useTabScroll } from "@/components/ui/useTabScroll";
+import { PEOPLE, TAXON_ICON } from "@/lib/data/taxonomy";
+import type { ExploreFilters } from "@/lib/exploreFilters";
+import { openExploreSearch } from "@/lib/exploreSearchPanel";
 import { cn } from "@/lib/utils";
 
+/** The Explore view the feed shows (kept for older callers – the "All Houses" menu is gone). */
 export type ShowKind = "all" | "open" | "ideas";
 export const SHOW_KINDS: readonly ShowKind[] = ["all", "open", "ideas"];
 
-const HEIGHT = "h-9";
-const CHIP = cn(HEIGHT, "press inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-nav font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)");
+const CHIP = "press inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3.5 text-nav font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)";
 const ON = "bg-ink text-(--text-inverse)";
 const OFF = "bg-(--chip-bg) text-ink hover:bg-(--chip-bg-hover)";
 
-export function ExploreFilterRow({ filters, update, show, setShow, className }: { filters: ExploreFilters; update: (patch: Partial<ExploreFilters>) => void; show: ShowKind; setShow: (s: ShowKind) => void; className?: string }) {
-  const t = useTranslations("explore");
-  const today = useTodayIso();
-  const month = today?.slice(0, 7) ?? null;
-  const n = activeCount(filters);
-
-  const quick = (q: QuickFilter) => {
-    if (q.kind === "thisMonth") return { label: t("quickFilters.thisMonth"), on: month !== null && filters.month === month, toggle: () => month && update({ month: filters.month === month ? null : month }) };
-    if (q.kind === "work") {
-      const on = filters.work.includes(q.work);
-      return { label: t(`quickFilters.${q.key}` as "quickFilters.fastWifi"), on, toggle: () => update({ work: on ? filters.work.filter((w) => w !== q.work) : [...filters.work, q.work] }) };
-    }
-    if (q.kind === "spots") {
-      const on = filters.spots === q.min;
-      return { label: t(`quickFilters.${q.key}` as "quickFilters.freeSpots"), on, toggle: () => update({ spots: on ? null : q.min }) };
-    }
-    const id = placeByName(q.place)?.id ?? null;
-    const on = id !== null && filters.place === id;
-    return { label: q.place, on, toggle: () => id && update({ place: on ? null : id }) };
-  };
+export function ExploreFilterRow({ filters, update, chips, className }: { filters: ExploreFilters; update: (patch: Partial<ExploreFilters>) => void; /** The active filters as removable chips, under the people chips */ chips?: ReactNode; className?: string }) {
+  const t = useTranslations("explore.searchRow");
+  const taxonName = useTaxonName();
+  const chipsRef = useRef<HTMLDivElement>(null);
+  useTabScroll(chipsRef, filters.taxa.join(","));
 
   return (
-    <div data-explore-filter-row className={cn("no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto py-1", className)}>
-      {/* All · Open · Ideas: one segment in the top bar's glass. */}
-      <div role="group" aria-label={t("kindFilter.label")} className={cn("flex shrink-0 items-center gap-0.5 rounded-full bg-(--chip-bg) p-0.5", HEIGHT)}>
-        {SHOW_KINDS.map((key) => (
-          <button key={key} type="button" aria-pressed={show === key} onClick={() => setShow(key)} className={cn(CHIP, "h-8 px-3.5", show === key ? ON : "text-ink hover:bg-(--chip-bg-hover)")}>
-            {t(`kindFilter.${key}`)}
-          </button>
-        ))}
+    <div data-explore-search-row className={cn("flex flex-col gap-3", className)}>
+      {/* Phones: the slim search line (from 744px the logo pill opens the panel). */}
+      <div className="flex items-center gap-2 md:hidden">
+        <button type="button" data-explore-search-line onClick={openExploreSearch} className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-(--surface) px-4 text-left text-body text-muted shadow-(--shadow-card)">
+          <Search aria-hidden className="size-4 shrink-0" strokeWidth={2} />
+          <span className="truncate">{filters.text ?? t("placeholder")}</span>
+        </button>
+        <span className="shrink-0 [&_[data-saved-toggle]]:size-10">
+          {/* Route hooks under their own Suspense boundary (CLAUDE.md "Suspense für Routen-Hooks"); fallback: the same size, empty. */}
+          <Suspense fallback={<span className="block size-10" />}>
+            <SavedToggle />
+          </Suspense>
+        </span>
       </div>
-      <div role="group" aria-label={t("quickFilters.label")} className="flex shrink-0 items-center gap-2">
-        {QUICK_FILTERS.map((q) => {
-          const c = quick(q);
+      {/* The people chips (CLAUDE.md "Themes in drei Ebenen"): a tap filters, a second takes it off; several are OR. */}
+      <div ref={chipsRef} role="group" aria-label={t("themes")} data-theme-chips data-bleed className="tab-scroll flex flex-nowrap gap-2">
+        {PEOPLE.map((key) => {
+          const on = filters.taxa.includes(key);
+          const Icon: LucideIcon = TAXON_ICON[key];
           return (
-            <button key={q.key} type="button" aria-pressed={c.on} onClick={c.toggle} className={cn(CHIP, c.on ? ON : OFF)}>
-              {c.label}
+            <button key={key} type="button" aria-pressed={on} data-theme-chip={key} onClick={() => update({ taxa: on ? filters.taxa.filter((k) => k !== key) : [...filters.taxa, key] })} className={cn(CHIP, on ? ON : OFF)}>
+              <Icon aria-hidden className="size-4" strokeWidth={1.75} />
+              {taxonName(key)}
             </button>
           );
         })}
       </div>
-      <button type="button" onClick={() => requestFeedFilters()} aria-label={n > 0 ? t("quickFilters.filtersCount", { count: n }) : t("quickFilters.filters")} className={cn(CHIP, OFF, "ml-auto")}>
-        <SlidersHorizontal aria-hidden className="size-4" strokeWidth={1.75} />
-        {t("quickFilters.filters")}
-        {n > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1.5 text-badge font-semibold tabular-nums text-(--text-inverse)">{n}</span>}
-      </button>
+      {chips && <div data-explore-chips>{chips}</div>}
     </div>
   );
 }

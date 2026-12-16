@@ -113,6 +113,8 @@ export const EXPLORE_RHYTHM = {
 /** From this many columns a real last spot can show two columns wide (lib/highlight.ts feedLayout). */
 export const HIGHLIGHT_MIN_COLS = 3;
 /** "Places waiting for a crew" in the "All" view (CLAUDE.md "Explore – Places neu platziert"): at most this many cards; "See all" opens Ideas. */
+/** "Ideas for you" (CLAUDE.md "Explore – Ideas for you"): at most this many idea cards in the row. */
+export const IDEAS_ROW_MAX = 12;
 export const PLACES_ROW_MAX = 10;
 /** The "Ideas" view mixes about this many Suggested Houses, then one Place. */
 export const IDEAS_PER_PLACE = 3;

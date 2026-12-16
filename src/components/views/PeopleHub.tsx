@@ -139,11 +139,12 @@ export function GoingSoonCard({ user, plan }: { user: User; plan: InFor }) {
   const href = `/create?${new URLSearchParams({ place: plan.placeId, month: plan.monthFrom, invite: user.id, entry: "planWith" }).toString()}`;
   return (
     <div className="flex h-full flex-col gap-3 rounded-(--card-radius) bg-(--surface) p-4">
-      <ProfileTrigger userId={user.id} className="flex min-w-0 items-center gap-3 rounded-2xl">
+      <ProfileTrigger userId={user.id} className="flex min-w-0 items-center justify-start gap-3 rounded-2xl text-left">
         <PersonPhoto src={user.photos[0]} alt="" name={user.name} size={48} className="size-12 shrink-0 rounded-full" />
         <span className="min-w-0">
           <span className="block break-words text-body font-semibold text-ink">{user.name.split(" ")[0]}</span>
-          <span className="block text-small text-muted">{t("goingWhere", { place: where, month: monthName(plan.monthFrom, "bare") })}</span>
+          {/* Where they go: the one orange line (CLAUDE.md "You-Tab" › Farben). */}
+          <span className="block text-small font-medium text-accent">✈ {t("goingWhere", { place: where, month: monthName(plan.monthFrom, "bare") })}</span>
         </span>
       </ProfileTrigger>
       <Link href={href} className="inline-flex h-9 w-fit items-center rounded-full bg-(--chip-bg) px-4 text-nav font-medium text-ink transition-colors duration-150 hover:bg-(--chip-bg-hover)">
@@ -159,7 +160,7 @@ export function YourPeoplePreview() {
   const people = useYourPeopleList();
   if (people.length === 0) return null;
   return (
-    <Link href="/network" data-people-preview className="group flex w-fit items-center gap-4 rounded-full py-1 pr-3">
+    <Link href="/you" data-people-preview className="group flex w-fit items-center gap-4 rounded-full py-1 pr-3">
       <span className="text-row text-ink">{t("yourPeople", { count: people.length })}</span>
       <span className="flex -space-x-2">
         {people.slice(0, 6).map((u) => (

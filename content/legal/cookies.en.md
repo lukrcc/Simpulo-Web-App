@@ -32,7 +32,11 @@ Your browser keeps these on your device. They never leave it unless you send som
 | simpulo:push-asked | When we asked about notifications – at most twice. | Until you clear it |
 | simpulo:install-seen:{id} | Which of your bookings already showed the app hint, so it doesn't repeat. | Until you clear it |
 | simpulo:standalone-welcomed | That the installed app already welcomed you. | Until you clear it |
-| draftHouse | Your unfinished House in Open a House. | Until you open or delete it |
+| simpulo:find-searches:v1 | Your saved searches in Find my people. | Until you delete them |
+| simpulo:explore-recent:v1 | Your last three searches on Explore. | Until you clear your browser data |
+| simpulo:get-app-banner-dismissed | That you closed the “Get the app” banner, so it doesn't come back. | Until you clear your browser data |
+| draftHouses | Your unfinished Houses in Start a House. | Until you open or delete them, or 14 days without a change |
+| simpulo:drafts-migrated | Remembers that an older draft was moved into your list, so it moves only once. | Until you clear your browser's data |
 | simpulo:house-templates | Houses you saved as a template. | Until you delete them |
 | simpulo:idea-votes | Ideas you voted for. | Until you clear it |
 | simpulo:admin:period | Team only: the last time range picked in Admin. | Until you clear it |

@@ -2,5 +2,5 @@ import { redirect } from "next/navigation";
 
 /** /invite – "Invite friends" is a sheet now (CLAUDE.md "Netzwerk im Profil"): the old page leads to the profile, which opens it. */
 export default function InvitePage() {
-  redirect("/network?invite=1");
+  redirect("/you?invite=1");
 }

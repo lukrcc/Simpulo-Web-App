@@ -228,7 +228,7 @@ function InboxContent({ selected }: { selected?: string }) {
       <div className="md:hidden">
         <MasterDetail title={t("title")} fullHeight list={<div className="[--bleed-l:var(--page-margin)] [--bleed-r:var(--page-margin)]">{chats}</div>} detail={null} />
       </div>
-      <div data-messenger data-app-pane="desktop" data-chat-color={chatColor} className="relative hidden h-[calc(100dvh-var(--header-h)-var(--band-h))] min-h-0 md:flex">
+      <div data-messenger data-app-pane="desktop" data-chat-color={chatColor} className="relative hidden h-[calc(100dvh-var(--band-h))] min-h-0 md:-mt-(--header-h) md:flex md:pt-(--header-h)">
         {/* The chat list as a rail of circles (CLAUDE.md "Chatliste als Kreis-Leiste"): 88px, a search button on top, the chats as 52px circles
             with a colour ring (House blue, person violet, Simpulo orange), "Past" (⋯) at the foot. Hover or keyboard focus opens the whole list
             as a glass panel over the chat (300px) – the chat doesn't move; it closes 200ms after the pointer leaves. */}

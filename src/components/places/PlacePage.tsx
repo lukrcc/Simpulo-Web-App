@@ -58,7 +58,7 @@ export function PlacePage({ params }: { params: Promise<{ id: string }> }) {
   // A listed place (Simpulo Places) is public while live; everything else only for its owner.
   const visible = mine || place?.listing?.status === "live";
   useEffect(() => {
-    if (ready && !visible) router.replace("/manage");
+    if (ready && !visible) router.replace("/you");
   }, [ready, visible, router]);
   if (!ready || !place || !visible) return <PageSkeleton />;
   if (place.listing) return <ListedPlace place={place} mine={mine} />;
@@ -70,7 +70,7 @@ export function PlacePage({ params }: { params: Promise<{ id: string }> }) {
   const kind = accommodationOf(place.accommodationType)?.type.label ?? "";
   return (
     <Container className="explore-width pb-16 pt-8 md:pt-10">
-      <BackLink href="/manage" className="inline-flex items-center gap-1 text-small font-semibold text-muted transition-colors hover:text-ink">
+      <BackLink href="/you" className="inline-flex items-center gap-1 text-small font-semibold text-muted transition-colors hover:text-ink">
         <ChevronLeft aria-hidden className="size-4" />
         {t("back")}
       </BackLink>

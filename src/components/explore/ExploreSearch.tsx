@@ -9,8 +9,11 @@
 //   workspaces, crew-ready) as chips with a ground, a draft until "Show n", its count on the ⚙.
 // · Phones (< 744px): the capsule shows only "🔍 Search" and the count; it opens a full-screen search (Back, the fields, the filters as
 //   sections that fold open, a fixed "Show n") – a draft until then.
+import { closeExploreSearch, openExploreSearch, useExploreSearchOpen } from "@/lib/exploreSearchPanel";
+import { isPeople } from "@/lib/data/taxonomy";
 import { ArrowLeft, CirclePlus, MapPin, Search, SlidersHorizontal, Users, X } from "lucide-react";
 import { HousePlusAccent, PeopleAccent } from "@/components/ui/AccentIcons";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -34,10 +37,9 @@ import { getVisibleHouses } from "@/lib/data/visibleHouses";
 import { registerFeed } from "@/lib/exploreBridge";
 import { themeColor } from "@/config/theme-colors";
 import { themeOptionsOf } from "@/lib/themeOptions";
-import { DURATION_KEYS, eurRange, EMPTY_FILTERS, matchesFilters, FREE_KEYS, HOUSE_TYPE_KEYS, regionOfStay, SEARCH_LENGTH_KEYS, WORK_KEYS, withFilters, type ExploreFilters, type LengthKey } from "@/lib/exploreFilters";
+import { activeCount, DURATION_KEYS, eurRange, EMPTY_FILTERS, matchesFilters, FREE_KEYS, HOUSE_TYPE_KEYS, regionOfStay, SEARCH_LENGTH_KEYS, WORK_KEYS, withFilters, type ExploreFilters, type LengthKey } from "@/lib/exploreFilters";
 import { useActionZoneSlot, useHeaderSlot } from "@/lib/headerSlot";
 import { FLOAT_CAPSULE } from "@/components/ui/floatCapsule";
-import { LogoSearchMark } from "@/components/layout/LogoSearchMark";
 import { PanelSearch, rememberSearch, useSearchLabel } from "@/components/explore/PanelSearch";
 import { useHydrated } from "@/lib/useHydrated";
 import { DESK_MINS, EMPTY_PLACE_FILTERS, FITS_SIZES, PLACE_TYPE_KEYS, placeDetailCount, ROOM_MINS, ROOM_PRICE_STEPS, withPlaceFilters, type PlaceFilters } from "@/lib/placeFilters";
@@ -395,10 +397,11 @@ function CountBadge({ n }: { n: number }) {
 }
 
 /** The header's capsule (from 744px): three fields and ⚙. */
-export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailOpen, detailMode = "search", setDetailMode, flow, global = false }: ToolsProps & { detailOpen: boolean; setDetailOpen: (open: boolean) => void; /** What the panel shows: the search (simpulo search) or the detail filters (Explore's "Filters") */ detailMode?: PanelMode; setDetailMode?: (mode: PanelMode) => void; /** In a flow: its own capsule does nothing */ flow?: "go" | "create"; /** GlobalBar's: steps back for a page's own */ global?: boolean }) {
+export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailOpen, detailMode = "search", flow, global = false }: ToolsProps & { detailOpen: boolean; setDetailOpen: (open: boolean) => void; /** What the panel shows: the search (simpulo search) or the detail filters (Explore's "Filters") */ detailMode?: PanelMode; setDetailMode?: (mode: PanelMode) => void; /** In a flow: its own capsule does nothing */ flow?: "go" | "create"; /** GlobalBar's: steps back for a page's own */ global?: boolean }) {
   const t = useTranslations("explore.searchBar");
   const router = useRouter();
   const tc = useTranslations("explore.capsule");
+  const tLogo = useTranslations("nav");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<FieldKey | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -419,6 +422,11 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
   // The search is global (CLAUDE.md "Obere Leiste final"): on the Houses feed it applies in place, everywhere else it opens Houses with it.
   const houseCount = useHouseCount();
   const onFeed = view === "houses" && !flow;
+  // Explore itself (its own bar, not the fallback of other pages): the pill searches.
+  const exploreHere = onFeed && !global;
+  const tRow = useTranslations("explore.searchRow");
+  const searchOpen = useExploreSearchOpen();
+  const pillCount = activeCount({ ...state.ex, text: null, place: null, taxa: state.ex.taxa.filter((k) => !isPeople(k)) });
   const applySearch = (s: SearchState) => (onFeed ? onApply(s) : router.push(`/houses${searchQuery(new URLSearchParams(), s)}`));
   const actionSlot = useActionZoneSlot();
   const actionsEl = (
@@ -451,41 +459,57 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
         </div>
     </>
   );
-  const n = onFeed ? detailCount("houses", state) : 0;
-  /** The open Houses panel's animated close (set by it) – the search capsule closes through it. */
+  /** The open Houses panel's animated close (set by it) – the logo capsule closes through it. */
   const closePanel = useRef<(() => void) | null>(null);
   return (
-    // The top bar's own part (CLAUDE.md "Obere Leiste final"): [simpulo. 🔍] – one capsule that opens the search and filter panel – and ONE
-    // shared capsule with two equal halves, Houses "Find my people" (→ /go, or the trip's summary) · "Open a House", Places "Find a place"
-    // (the place search's panel) · "Open a House here". The floating surface, --float-height high; the ♡ follows in SiteHeader.
-    <div ref={rootRef} role="search" data-global-bar={global || undefined} className="pointer-events-auto flex min-w-0 flex-nowrap items-center gap-2 lg:gap-3">
-      <button
-        type="button"
-        data-filter-toggle
-        data-search-toggle
-        aria-label={n ? t("filtersCount", { count: n }) : t("openSearch")}
-        aria-expanded={detailOpen}
-       
-        onClick={() => {
-          setOpen(null);
-          if (detailOpen && closePanel.current) closePanel.current();
-          else {
-            setDetailMode?.("search");
-            setDetailOpen(true);
-          }
-        }}
-        className={cn(
-          "group", FLOAT_CAPSULE, "shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)",
-          detailOpen && detailMode === "search" ? "text-(--on-dark)! [--text:var(--on-dark)]" : "text-(--text)!",
-        )}
-      >
-        {/* The wordmark, its last "o" the orange lens (CLAUDE.md "Such-Kapsel – das letzte o als Lupe"): one cell like a tab, 14px inside –
-            the same padding as the other capsules, centred. */}
-        <span className="flex h-8 items-center px-3.5">
-          <LogoSearchMark />
-        </span>
-        {n > 0 && <CountBadge n={n} />}
-      </button>
+    // The top bar's own part (CLAUDE.md "Suche nur in Explore"): the plain Simpulo wordmark (→ Explore) – the search lives in Explore only.
+    // The capsules Find my people · Open a House follow in the slot; Explore's "Filters" still opens its panel from here.
+    <div ref={rootRef} data-global-bar={global || undefined} role={global ? undefined : "search"} className="pointer-events-auto flex min-w-0 flex-nowrap items-center gap-2 lg:gap-3">
+      {/* The logo pill (CLAUDE.md "Suche in der Logo-Pille"): on Explore "simpulo search" + magnifier (+ the active filters' badge) – it opens
+          the search panel (⌘K and "/" too); everywhere else only "simpulo" → Explore. The "search" part grows in (@starting-style). */}
+      {exploreHere ? (
+        <button
+          type="button"
+          data-logo-home
+          data-logo-search
+          aria-label={pillCount > 0 ? tRow("openSearchCount", { count: pillCount }) : tRow("openSearch")}
+          aria-haspopup="dialog"
+          aria-expanded={searchOpen}
+          onClick={() => (searchOpen ? closeExploreSearch() : openExploreSearch())}
+          className={cn("group relative inline-flex items-center", FLOAT_CAPSULE, "shrink-0 text-(--text)! focus-visible:outline-2 focus-visible:outline-(--focus-ring)")}
+        >
+          <span className="flex h-8 items-center gap-1.5 px-3.5">
+            <span data-logo-text className="text-ink text-logo-xs">
+              simpul
+              <span className="text-(--accent)">o</span>
+            </span>
+            <span data-logo-search-word className="logo-search-word flex items-center gap-1.5 overflow-hidden whitespace-nowrap">
+              <span className="text-nav font-normal text-(--text-muted)">{tRow("pillSearch")}</span>
+              <Search aria-hidden className="size-4 shrink-0 text-(--text-muted)" strokeWidth={2} />
+              {pillCount > 0 && <span data-logo-search-badge className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ink px-1 text-badge font-semibold tabular-nums text-(--text-inverse)">{pillCount}</span>}
+            </span>
+          </span>
+        </button>
+      ) : (
+        <Link
+          href="/"
+          data-logo-home
+          data-filter-toggle
+          aria-label={tLogo("logoHome")}
+          onClick={() => {
+            setOpen(null);
+            if (detailOpen) setDetailOpen(false);
+          }}
+          className={cn("group relative inline-flex items-center", FLOAT_CAPSULE, "shrink-0 text-(--text)! focus-visible:outline-2 focus-visible:outline-(--focus-ring)")}
+        >
+          <span className="flex h-8 items-center px-3.5">
+            <span data-logo-text className="text-ink text-logo-xs">
+              simpul
+              <span className="text-(--accent)">o</span>
+            </span>
+          </span>
+        </Link>
+      )}
       {/* Find my people · Open a House go to the top bar's first column, right after the search capsule (CLAUDE.md "Desktop-Top-Bar – eine
           Komponente") – the same box on every page and in both flows. Before the slot exists (the very first commit) they sit here. */}
       {actionSlot ? createPortal(actionsEl, actionSlot) : actionsEl}
@@ -897,46 +921,10 @@ function MobileSearch({ view, state, onApply, count, open, setOpen }: ToolsProps
   const tc = useTranslations("explore.capsule");
   const fields = useFields(view, state, "");
   const n = detailCount(view, state);
-  const mounted = useHydrated();
-  useEffect(() => {
-    document.documentElement.setAttribute("data-bottom-capsule", "");
-    return () => document.documentElement.removeAttribute("data-bottom-capsule");
-  }, []);
+  // Phones (CLAUDE.md "Suche nur in Explore"): the search bar stands at the top of Explore (ExploreFilterRow) – no bottom capsule any more;
+  // its "Filters" opens this full-screen sheet.
   return (
     <>
-      {mounted &&
-        createPortal(
-          <div data-bottom-search className="fixed inset-x-0 bottom-[calc(var(--tabbar-clear)+8px)] z-30 px-(--page-margin) md:hidden">
-            <div role="search" className="material flex h-(--bar-h) items-center gap-1 rounded-full p-1">
-              {/* Phones: no wordmark, the two doors with short labels, ⚙ and (Houses) ♡ on the right. */}
-              {view === "houses" ? (
-                <IntentSummary state={state} onApply={onApply} phone />
-              ) : (
-                <button type="button" onClick={() => setOpen(true)} className={cn(SEGMENT, "flex-1 px-2", fields[0].value && "font-semibold")}>
-                  <MapPin aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
-                  <span className="truncate">{fields[0].value ?? tc("findPlace")}</span>
-                </button>
-              )}
-              <span aria-hidden className="h-5 w-px shrink-0 bg-ink/12" />
-              <OpenSegment here={view === "places"} place={state.ex.place} phone />
-              <button
-                type="button"
-                aria-label={n ? t("filtersCount", { count: n }) : t("filters")}
-                onClick={() => setOpen(true)}
-                className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-ink hover:bg-(--search-field-hover)"
-              >
-                <SlidersHorizontal aria-hidden className="size-4.5" strokeWidth={2} />
-                {n > 0 && <CountBadge n={n} />}
-              </button>
-              {view === "houses" && (
-                <span className="shrink-0 [&_[data-saved-toggle]]:size-9">
-                  <SavedToggle />
-                </span>
-              )}
-            </div>
-          </div>,
-          document.body,
-        )}
       {open && createPortal(<FullScreen view={view} state={state} onApply={onApply} count={count} onClose={() => setOpen(false)} />, document.body)}
     </>
   );

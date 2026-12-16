@@ -1,5 +1,7 @@
 "use client";
 
+import { useTaxonName } from "@/components/creator/TaxonomySteps";
+import { isPeople } from "@/lib/data/taxonomy";
 import { depthOf, depthShiftDays } from "@/config/depth";
 import { boostShiftDays } from "@/lib/houseHelp";
 import { feedLayout, type FeedItem } from "@/lib/highlight";
@@ -27,7 +29,9 @@ import { scrollUnderHeader } from "@/lib/scrollUnderHeader";
 import { ExplorePrelaunch } from "@/components/explore/ExplorePrelaunch";
 import { BeFirstHere, NearbyShelf, NoHouseYet, NotifyLine } from "@/components/explore/NoHouseYet";
 import { IntentResults } from "@/components/explore/IntentResults";
-import { PlacesWaitingRow } from "@/components/places/PlacesWaitingRow";
+import { IdeasRow, PlacesCrewRow } from "@/components/explore/IdeasRows";
+import { ExploreSearchPanel } from "@/components/explore/ExploreSearchPanel";
+import { openExploreSearch } from "@/lib/exploreSearchPanel";
 import { getVisibleHouses } from "@/lib/data/visibleHouses";
 import { canPay, launch, showsExamples, useDepthChoice, usePlatformPhase } from "@/config/platform";
 import { HOST_APPLY_HREF, useJoinWaitlist } from "@/components/platform/useJoinWaitlist";
@@ -179,13 +183,9 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   const phase = usePlatformPhase();
   // The kind filter on top (CLAUDE.md "Explore-Kuration"): All · Open Houses (real only) · Ideas (Suggested only) – for the Spotlight, the
   // rows and the grid alike.
-  const [show, setShow] = useState<ShowKind>("all");
-  // A new view (All · Open · Ideas) starts the feed at its first batch and glides to the feed's start, like a filter.
-  const pickShow = (next: ShowKind) => {
-    if (next === show) return;
-    setShow(next);
-    scrollPending.current = true;
-  };
+  // The feed shows the open Houses only (CLAUDE.md "Explore – Ideas for you"): the ideas and the Places have their own rows after it – the
+  // "All Houses" menu is gone.
+  const show: ShowKind = "open";
   // After any filter change (Short trips, Themes, the panel, Where · When, the sort): once the new results are drawn, the page glides to the
   // results' head – the count and the active filters in view (CLAUDE.md "Filtern ohne Springen").
   useEffect(() => {
@@ -193,7 +193,10 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
     scrollPending.current = false;
     return glideToHead(headRef, 0);
   }, [filters, show]);
-  const visible = useMemo(() => getVisibleHouses(store.stays, phase).filter((s) => show === "all" || (show === "ideas") === Boolean(s.isExample)), [store.stays, phase, show]);
+  const allVisible = useMemo(() => getVisibleHouses(store.stays, phase), [store.stays, phase]);
+  const visible = useMemo(() => allVisible.filter((s) => !s.isExample), [allVisible]);
+  // "Ideas for you": the Suggested Houses, real ones' order kept (CLAUDE.md "Explore – Ideas for you").
+  const ideas = useMemo(() => allVisible.filter((s) => s.isExample), [allVisible]);
   const curation = useExploreCuration();
   // Hosts who paused their account (Settings › Your data): their Houses are off Explore until they're back.
   const pausedHosts = useMemo(() => new Set(store.users.filter((u) => u.privacy?.paused).map((u) => u.id)), [store.users]);
@@ -307,7 +310,7 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   // don't apply to Places); "Open" never shows Places.
   const pageKey = withFilters(new URLSearchParams(), filters);
   const feedKey = `${show}|${pageKey}`;
-  const ideasMix = show === "ideas" && !scoped && !headless && !filtered;
+  const ideasMix = false;
   const livePlaces = useMemo(() => (ideasMix ? publicPlaces(store.places) : []), [ideasMix, store.places]);
   const entries: Entry[] = ideasMix ? mixIdeas(ordered, livePlaces) : ordered.map((stay) => ({ kind: "stay", stay }));
   const feed = useInfiniteFeed({ list: entries, keyOf: entryKey, resetKey: feedKey });
@@ -324,8 +327,7 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
     } catch {}
     if (!memory || !cameBackTo(window.location.pathname) || memory.key.slice(memory.key.indexOf("|") + 1) !== pageKey) return;
     pendingRestore.current = memory;
-    const frame = requestAnimationFrame(() => setShow(memory.show));
-    return () => cancelAnimationFrame(frame);
+    return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, after the mount
   }, []);
   const restoreRef = useRef(feed.restore);
@@ -390,10 +392,18 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   const monthName = useMonthName();
   const tSubTheme = useTranslations("common.subThemes");
   const tSearch = useTranslations("explore.searchBar");
+  const tTax = useTranslations("taxonomy");
+  const tSearchRow = useTranslations("explore.searchRow");
+  const tCreatorWords = useTranslations("creator");
+  const taxonName = useTaxonName();
   const activeChips: { key: string; label: string; patch: Partial<ExploreFilters> }[] = [
     ...(filters.place ? [{ key: "place", label: placeById(filters.place)?.name.split(",")[0] ?? filters.place, patch: { place: null } }] : []),
     ...(filters.month ? [{ key: "month", label: monthName(filters.month, true), patch: { month: null } }] : []),
     ...filters.vibes.map((vibe) => ({ key: `vibe-${vibe}`, label: format.vibe(vibe), patch: { vibes: filters.vibes.filter((v) => v !== vibe), sub: null } })),
+    // The people chips show themselves in the bar – only the activities as mini chips.
+    ...filters.taxa.filter((k) => !isPeople(k)).map((k) => ({ key: `taxon-${k}`, label: taxonName(k), patch: { taxa: filters.taxa.filter((x) => x !== k) } })),
+    ...(filters.houseVibe ? [{ key: "house-vibe", label: tTax(`vibes.${filters.houseVibe}`), patch: { houseVibe: null } }] : []),
+    ...filters.filming.map((k) => ({ key: `film-${k}`, label: tSearchRow("chipFilming", { value: tCreatorWords(`filming.${k}.name`) }), patch: { filming: filters.filming.filter((x) => x !== k) } })),
     ...(filters.sub ? [{ key: "sub", label: tSubTheme(filters.sub as "running"), patch: { sub: null } }] : []),
     ...filters.lengths.map((length) => ({ key: `len-${length}`, label: length === "weekend" ? tf("shortTrips") : tf(`lengthOptions.${length}`), patch: { lengths: filters.lengths.filter((l) => l !== length) } })),
     ...filters.crewSizes.map((size) => ({ key: `crew-${size}`, label: `${tf("crewSize")} ${size.replace("-", "–")}`, patch: { crewSizes: filters.crewSizes.filter((c) => c !== size) } })),
@@ -487,10 +497,16 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   if (preLaunch) return <ExplorePrelaunch />;
 
   const Wrap = headless ? Fragment : Container;
-  const showPlacesRow = show === "all" && showSpotlight && browsing && !searchView;
-  const filterRow = !scoped && !headless ? <ExploreFilterRow filters={filters} update={update} show={show} setShow={pickShow} /> : null;
+  // After the feed (CLAUDE.md "Explore – Ideas for you"): Open Houses → "Ideas for you" → "Places for a crew" – only while browsing.
+  const showIdeaRows = !scoped && !headless && !filtered;
+  // The one search (CLAUDE.md "Suche nur in Explore"): the bar over the cards, the active filters as removable chips under it.
+  const barChips = activeChips.length > 0 ? <ActiveFilterChips chips={activeChips} label={tf("sectionActive")} removeLabel={(label) => tf("remove", { label })} clearLabel={tf("clearAll")} onRemove={(chip) => update(chip.patch)} onClear={clearFilters} /> : undefined;
+  const filterRow = !scoped && !headless ? <ExploreFilterRow filters={filters} update={update} chips={barChips} /> : null;
   return (
     <div className="explore-root" onClickCapture={rememberFeed}>
+      {/* The search panel under the logo pill (CLAUDE.md "Suche in der Logo-Pille"): one, opened by the pill, ⌘K / "/" and the phones' line. */}
+      {filterRow && <ExploreSearchPanel filters={filters} update={update} count={(f) => countFor({ ex: f, pf: EMPTY_PLACE_FILTERS })} stays={listed} />}
+      {filterRow && <SearchShortcut />}
       {/* The header's search (CLAUDE.md "Explore – Houses | Places"): Houses | Places · the field · ⚙ in the bar from 744px; the round 🔍
           and the full-screen search on phones. No second bar, no search or filter buttons in the page. */}
       {quickSearch && <ExploreTools view="houses" state={searchState} onApply={applySearch} count={countFor} />}
@@ -516,11 +532,6 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
         <div data-explore-blocks>
           {/* "All" (CLAUDE.md "Explore – Places neu platziert"): "Places waiting for a crew" right after the Spotlight, before the endless feed –
               at most 10, "See all →" opens Ideas. Ideas mixes the Places into the feed; Open shows none. */}
-          {showPlacesRow && (
-            <FullBleedSection inner="explore-width" padding={EXPLORE_SPACING.underHero}>
-              <PlacesWaitingRow onSeeAll={() => pickShow("ideas")} />
-            </FullBleedSection>
-          )}
           {/* Groups and people belong to "Find my people" (CLAUDE.md "Houses aufräumen"): the intent strip ("Groups forming now", "People going
               your way") lives on /people now – /houses keeps Houses only. */}
           <FullBleedSection inner={headless ? undefined : "explore-width"} padding={cn(showSpotlight ? EXPLORE_SPACING.underHero : EXPLORE_SPACING.scopedTop, interleave ? "pb-0" : EXPLORE_SPACING.feedEnd)}>
@@ -554,7 +565,7 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
                         </SortCapsule>
                       ) : undefined
                     }
-                    chips={detailChips.length > 0 ? <ActiveFilterChips chips={detailChips} label={tf("sectionActive")} removeLabel={(label) => tf("remove", { label })} clearLabel={tf("clearAll")} onRemove={(chip) => update(chip.patch)} onClear={clearFilters} /> : undefined}
+                    chips={!filterRow && detailChips.length > 0 ? <ActiveFilterChips chips={detailChips} label={tf("sectionActive")} removeLabel={(label) => tf("remove", { label })} clearLabel={tf("clearAll")} onRemove={(chip) => update(chip.patch)} onClear={clearFilters} /> : undefined}
                   />
                 </div>
               </>
@@ -611,7 +622,16 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
             ))}
         </div>
       </Wrap>
-
+      {showIdeaRows && (
+        <>
+          <FullBleedSection inner="explore-width" padding="pb-16">
+            <IdeasRow ideas={ideas} />
+          </FullBleedSection>
+          <FullBleedSection inner="explore-width" padding="pb-16">
+            <PlacesCrewRow />
+          </FullBleedSection>
+        </>
+      )}
     </div>
   );
 }
@@ -726,4 +746,20 @@ function matchesText(s: Stay, text: string, vibeLabel: string, hostName: string 
     .join(" ")
     .toLowerCase();
   return text.split(/\s+/).every((word) => hay.includes(word));
+}
+
+/** ⌘K (Ctrl+K) and "/" open Explore's search panel – not while typing in a field. */
+function SearchShortcut() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]");
+      if ((e.key === "k" && (e.metaKey || e.ctrlKey)) || (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey)) {
+        e.preventDefault();
+        openExploreSearch();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  return null;
 }

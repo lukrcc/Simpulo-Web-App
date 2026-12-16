@@ -82,6 +82,8 @@ function build(): Stay[] {
         // Suggested Houses use the example House's whole handling (no faces, no urgency, never in Manage, Messages or People).
         isExample: true,
         interested: 0,
+        // Mock: some ideas already have people in (deterministic) – the first one Lukas + three, so "who hosts?" shows under Needs you.
+        interestedIds: n === 0 ? ["u1", "u3", "u4", "u5"] : n % 3 === 0 ? Array.from({ length: n % 5 }, (_, k) => `u${6 + ((n + k * 7) % 24)}`) : [],
         slug: `suggested-${id.slice(3)}-${c.key}-${month}`,
         title,
         // Its own pseudo host: unique, so "one per host" (the Spotlight) never folds the proposals – there's no such user.

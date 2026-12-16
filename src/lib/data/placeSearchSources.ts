@@ -11,15 +11,21 @@ export interface PlaceSearchSource {
   regions: "global" | readonly string[];
   /** The search URL with {location}, {checkin}, {checkout} (YYYY-MM-DD), {guests} */
   urlTemplate: string;
+  /** Its small logo, self-hosted under public/brands (no request to the site at runtime); null → a neutral globe */
+  logo: string | null;
+  /** A link's path that is one place (an Airbnb /rooms/123) – checked locally, nothing of the page is loaded */
+  placePattern: RegExp;
+  /** A link's path that is a search page (an Airbnb /s/…) – not a place yet */
+  searchPattern: RegExp;
 }
 
 export const PLACE_SEARCH_SOURCES: readonly PlaceSearchSource[] = [
-  { id: "airbnb", name: "Airbnb", regions: "global", urlTemplate: "https://www.airbnb.com/s/{location}/homes?checkin={checkin}&checkout={checkout}&adults={guests}&room_types%5B%5D=Entire%20home%2Fapt" },
-  { id: "booking", name: "Booking.com", regions: "global", urlTemplate: "https://www.booking.com/searchresults.html?ss={location}&checkin={checkin}&checkout={checkout}&group_adults={guests}&no_rooms=1" },
-  { id: "vrbo", name: "Vrbo", regions: ["United States", "Mexico", "Costa Rica", "Portugal", "Spain", "France", "Italy", "Greece"], urlTemplate: "https://www.vrbo.com/search?destination={location}&startDate={checkin}&endDate={checkout}&adults={guests}" },
-  { id: "agoda", name: "Agoda", regions: ["Indonesia", "Thailand", "Vietnam", "Malaysia", "Philippines", "Japan", "Sri Lanka", "Cambodia"], urlTemplate: "https://www.agoda.com/search?textToSearch={location}&checkIn={checkin}&checkOut={checkout}&adults={guests}&rooms=1" },
-  { id: "flatio", name: "Flatio", regions: ["Portugal", "Spain", "Czechia", "Germany", "Italy", "France", "Austria", "Poland", "Croatia"], urlTemplate: "https://www.flatio.com/search?location={location}&dateFrom={checkin}&dateTo={checkout}" },
-  { id: "housinganywhere", name: "HousingAnywhere", regions: ["Netherlands", "Germany", "Spain", "Portugal", "Italy", "Belgium", "France"], urlTemplate: "https://housinganywhere.com/s/{location}" },
+  { id: "airbnb", logo: "/brands/airbnb.png", placePattern: /^\/rooms\/(plus\/)?\d+/, searchPattern: /^\/s\//, name: "Airbnb", regions: "global", urlTemplate: "https://www.airbnb.com/s/{location}/homes?checkin={checkin}&checkout={checkout}&adults={guests}&room_types%5B%5D=Entire%20home%2Fapt" },
+  { id: "booking", logo: "/brands/booking.png", placePattern: /^\/hotel\/[a-z]{2}\/[^/]+\.html/, searchPattern: /^\/searchresults/, name: "Booking.com", regions: "global", urlTemplate: "https://www.booking.com/searchresults.html?ss={location}&checkin={checkin}&checkout={checkout}&group_adults={guests}&no_rooms=1" },
+  { id: "vrbo", logo: "/brands/vrbo.png", placePattern: /^\/(\d+(ha)?|vacation-rental\/.+)\/?$/, searchPattern: /^\/search/, name: "Vrbo", regions: ["United States", "Mexico", "Costa Rica", "Portugal", "Spain", "France", "Italy", "Greece"], urlTemplate: "https://www.vrbo.com/search?destination={location}&startDate={checkin}&endDate={checkout}&adults={guests}" },
+  { id: "agoda", logo: "/brands/agoda.png", placePattern: /\/hotel\/[^/]+\.html/, searchPattern: /^\/search/, name: "Agoda", regions: ["Indonesia", "Thailand", "Vietnam", "Malaysia", "Philippines", "Japan", "Sri Lanka", "Cambodia"], urlTemplate: "https://www.agoda.com/search?textToSearch={location}&checkIn={checkin}&checkOut={checkout}&adults={guests}&rooms=1" },
+  { id: "flatio", logo: "/brands/flatio.png", placePattern: /^\/(rent|apartment|apartments)\/.+/, searchPattern: /^\/search/, name: "Flatio", regions: ["Portugal", "Spain", "Czechia", "Germany", "Italy", "France", "Austria", "Poland", "Croatia"], urlTemplate: "https://www.flatio.com/search?location={location}&dateFrom={checkin}&dateTo={checkout}" },
+  { id: "housinganywhere", logo: "/brands/housinganywhere.png", placePattern: /^\/(room|apartment|studio)\/.+/, searchPattern: /^\/s\//, name: "HousingAnywhere", regions: ["Netherlands", "Germany", "Spain", "Portugal", "Italy", "Belgium", "France"], urlTemplate: "https://housinganywhere.com/s/{location}" },
 ];
 
 /** The order per country (ids, the first fitting four are shown); any other country: the global ones. */
@@ -69,17 +75,52 @@ export function sourceHref(source: PlaceSearchSource, q: PlaceSearchQuery): stri
 export interface PlaceChoice {
   type: "simpulo" | "external" | "none";
   placeId?: string;
+  /** The link to the place – only for the host and the crew (placeChoiceFor) */
   url?: string;
   sourceId?: string;
+  /** Public: how many bedrooms and bathrooms (as the host typed them, or the Simpulo Place's) */
+  bedrooms?: number;
+  bathrooms?: number;
 }
 
-/** The source an outside URL comes from (its id when it's one of the list's sites). */
-export function sourceIdOfUrl(url: string): string | undefined {
-  let host = "";
+/**
+ * The place as someone may see it (CLAUDE.md "Start a House – Find a place" › Sichtbarkeit): the link only for the host and the crew (in the
+ * House or accepted); everyone else sees the site, the rooms and the price per person – never the URL.
+ */
+export function placeChoiceFor(choice: PlaceChoice | undefined, canSeeUrl: boolean): PlaceChoice | undefined {
+  if (!choice || canSeeUrl) return choice;
+  const { url: _url, ...open } = choice; // eslint-disable-line @typescript-eslint/no-unused-vars
+  return open;
+}
+
+/** What a pasted link is, judged from its address alone: one place on a known site, a search page, a site we don't know, or no link. */
+export type PlaceLinkCheck = { kind: "place" | "search"; source: PlaceSearchSource } | { kind: "unknown"; host: string } | { kind: "invalid" };
+
+export function checkPlaceLink(text: string): PlaceLinkCheck {
+  let url: URL;
   try {
-    host = new URL(url).hostname.replace(/^www\./, "");
+    url = new URL(text.trim());
+  } catch {
+    return { kind: "invalid" };
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return { kind: "invalid" };
+  const id = sourceIdOfUrl(url.href);
+  const source = PLACE_SEARCH_SOURCES.find((s) => s.id === id);
+  if (!source) return { kind: "unknown", host: url.hostname.replace(/^www\./, "") };
+  if (source.searchPattern.test(url.pathname)) return { kind: "search", source };
+  return source.placePattern.test(url.pathname) ? { kind: "place", source } : { kind: "unknown", host: url.hostname.replace(/^www\./, "") };
+}
+
+/** The source an outside URL comes from (its id when it's one of the list's sites) – any country domain (airbnb.de, airbnb.co.uk). */
+export function sourceIdOfUrl(url: string): string | undefined {
+  let labels: string[];
+  try {
+    labels = new URL(url).hostname.toLowerCase().split(".");
   } catch {
     return undefined;
   }
-  return PLACE_SEARCH_SOURCES.find((s) => new URL(s.urlTemplate.replace(/\{\w+\}/g, "x")).hostname.replace(/^www\./, "").split(".").slice(-2).join(".") === host.split(".").slice(-2).join("."))?.id;
+  return PLACE_SEARCH_SOURCES.find((s) => {
+    const brand = new URL(s.urlTemplate.replace(/\{\w+\}/g, "x")).hostname.replace(/^www\./, "").split(".")[0];
+    return labels.includes(brand);
+  })?.id;
 }

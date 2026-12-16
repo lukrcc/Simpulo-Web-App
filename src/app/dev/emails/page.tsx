@@ -48,7 +48,7 @@ export default async function EmailsPage() {
     {
       key: "daily bundle",
       note: "Everything of a day that isn't money or a deadline – one email",
-      node: <DailyDigestEmail origin={ORIGIN} items={[{ headline: catalogText("dayAfter", HOUSE).subject, href: "/manage" }, { headline: catalogText("albumReady", HOUSE).subject, href: "/manage" }, { headline: catalogText("newHouse").subject, href: "/houses" }]} />,
+      node: <DailyDigestEmail origin={ORIGIN} items={[{ headline: catalogText("dayAfter", HOUSE).subject, href: "/you" }, { headline: catalogText("albumReady", HOUSE).subject, href: "/you" }, { headline: catalogText("newHouse").subject, href: "/houses" }]} />,
     },
     {
       key: "chat (collected)",

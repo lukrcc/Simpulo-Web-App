@@ -1,45 +1,37 @@
 "use client";
+import { ThemeIcon } from "@/components/creator/ThemeIcon";
 
 // Start a House – the new flow's own steps (CLAUDE.md "Start a House – vier Schritte"): Start (from scratch), "Where & when?" (place, month,
 // how long → the dates), "Crew & place" (people; a link or the crew decides) and the Review (title made by itself, join, "Offer something?").
-import { ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, ImagePlus, Minus, Plus } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Globe, Link2, Minus, Plus, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { IconButton } from "@/components/ui/IconButton";
 import { houseTemplates } from "@/lib/data/houseTemplates";
 import { Img } from "@/components/ui/Img";
-import { houseImagesFor, NEUTRAL_HOUSE_IMAGE } from "@/lib/data/houseImages";
+import { autoHouseImage, photoChoicesFor } from "@/lib/data/houseImages";
 import { HouseCard } from "@/components/HouseCard";
 import { upcomingMonths } from "@/components/form/MonthChips";
 import { MonthCapsules } from "@/components/form/MonthCapsules";
-import { Switch } from "@/components/ui/Switch";
 import { formInput } from "@/components/form/FormLayout";
-import { PEOPLE_MAX, PEOPLE_MIN } from "@/config/open-house-steps";
+import { NEW_CREW_MAX, PEOPLE_MAX, PEOPLE_MIN } from "@/config/open-house-steps";
+import { DURATION_STEPS, nearestDurationStep } from "@/config/durations";
 import { useFormat } from "@/i18n/format";
 import type { Currency, Stay } from "@/lib/types";
-import { addDays, cn } from "@/lib/utils";
-import { CapsuleChoice, ErrorLine, OfferFields, WhereStep, type StepProps } from "./HouseSteps";
-import { fieldId, monthBounds, simpuloPick, simpuloRent, TITLE_MAX_NEW, type FormState } from "./model";
+import { addDays, cn, VIBES } from "@/lib/utils";
+import { PanelCapsule } from "@/components/ui/PanelCapsule";
+import { PlaceSearch } from "./PlaceSearch";
+import type { Vibe } from "@/lib/mock";
+import { ErrorLine, OfferFields, WhereStep, type StepProps } from "./HouseSteps";
+import { CUSTOM_VIBE_MAX, customIsMain, fieldId, formPlaceOf, mainThemeOf, monthBounds, simpuloPick, simpuloRent, TITLE_MAX_NEW, type FormState } from "./model";
 import { freeFor } from "./SimpuloPlacesStep";
-import { PlacePhoto } from "@/components/places/PlacePhoto";
-import { usePlacePrice } from "@/components/places/PlaceCard";
-import { cheapestRoom, publicPlaces, roomsOf } from "@/lib/simpuloPlaces";
-import { countryOfPlace, sourceHref, sourcesForCountry } from "@/lib/data/placeSearchSources";
+import { PlaceCard } from "@/components/places/PlaceCard";
+import { publicPlaces, roomsOf } from "@/lib/simpuloPlaces";
+import { checkPlaceLink, countryOfPlace, sourceHref, sourcesForCountry } from "@/lib/data/placeSearchSources";
+import { currencySymbol } from "@/lib/currency";
+import { FIRST_MONTH_FEE_PERCENT, withGuestFee } from "@/lib/fees";
 import { useStore } from "@/lib/store";
 import { useNow } from "@/lib/useNow";
 import type { Place } from "@/lib/types";
-
-/* ───────────────────────── Where & when: how long ───────────────────────── */
-
-/** "How long?" (CLAUDE.md "Start a House – Dauer und Datum"): Weekend, 1 week, 2 weeks, 1, 2, 3 months – or Custom (a stepper in days or weeks). */
-export const DURATIONS = ["weekend", "1w", "2w", "1m", "2m", "3m", "custom"] as const;
-/** Nights each duration means (3w · short from older drafts and templates). */
-const NIGHTS: Record<Exclude<FormState["duration"], "" | "custom">, number> = { weekend: 2, "1w": 7, short: 5, "2w": 14, "3w": 21, "1m": 30, "2m": 61, "3m": 91 };
-/** From this many days on a month is enough ("dates set with crew"); shorter Houses need their exact dates. */
-export const EXACT_UNDER_DAYS = 21;
-/** Custom's bounds (days). */
-const CUSTOM_MIN = 2;
-const CUSTOM_MAX = 120;
 
 /* ───────────────────────── 0 · Start ───────────────────────── */
 
@@ -52,7 +44,16 @@ const CUSTOM_MAX = 120;
 /** Step 0 shows at most this many templates (the first of lib/data/houseTemplates.ts). */
 const START_TEMPLATES = 10;
 
-export function StartStep({ onScratch, onTemplate }: { onScratch: () => void; onTemplate: (template: Stay) => void }) {
+/** A draft on step 0 (CLAUDE.md "Start a House – Schritt 0"): its form (title and picture come from it), the steps still open, open and delete. */
+export interface StartDraft {
+  id: string;
+  form: FormState;
+  stepsLeft: number;
+  open: () => void;
+  remove: () => void;
+}
+
+export function StartStep({ onScratch, onTemplate, drafts = [] }: { onScratch: () => void; onTemplate: (template: Stay) => void; drafts?: StartDraft[] }) {
   const t = useTranslations("create.newFlow.start");
   const tShelf = useTranslations("explore.collections");
   // At most START_TEMPLATES, in the list's order.
@@ -72,131 +73,235 @@ export function StartStep({ onScratch, onTemplate }: { onScratch: () => void; on
   const page = (dir: 1 | -1) => {
     const row = rowRef.current;
     if (!row) return;
-    const card = row.querySelector<HTMLElement>("[data-template]");
+    const card = row.querySelector<HTMLElement>("[data-template], [data-template-row-card]");
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    row.scrollBy({ left: dir * ((card?.offsetWidth ?? 300) + 12), behavior: reduce ? "auto" : "smooth" });
+    row.scrollBy({ left: dir * ((card?.offsetWidth ?? 300) + parseFloat(getComputedStyle(row).columnGap || "16")), behavior: reduce ? "auto" : "smooth" });
   };
-  const arrow = "absolute top-1/2 z-20 hidden -translate-y-1/2 opacity-0 transition-opacity duration-150 group-hover/row:opacity-100 group-focus-within/row:opacity-100 md:flex pointer-coarse:hidden";
+  // ONE row (CLAUDE.md "Start a House – Schritt 0 Kartenreihe"): Continue (a draft) → From scratch → the templates, nothing sticky, no loop.
+  // It starts on the page's left margin (flush with the heading) and runs over the right margin to the window's edge, like Explore's rows.
+  // The arrows round and light like Back: right from the start (on the right margin), left only after the first scroll; each hides at its end.
+  const arrow = "absolute top-1/2 z-20 hidden size-11 -translate-y-1/2 place-items-center rounded-full bg-(--surface) text-ink shadow-(--shadow-sm) transition-[opacity,filter] duration-150 hover:brightness-95 md:grid";
   return (
-    <div className="flex items-start gap-3">
-      <button type="button" onClick={onScratch} className="explore-slide press relative flex aspect-4/5 shrink-0 flex-col justify-end gap-2 rounded-(--card-radius) bg-(--action-bg) p-6 pr-20 text-left text-(--action-text) transition-[filter] duration-150 hover:brightness-110">
-        <span className="text-h3">{t("scratch")}</span>
-        <span className="text-small opacity-75">{t("scratchText")}</span>
-        <span aria-hidden className="absolute bottom-6 right-6 grid size-11 place-items-center rounded-full bg-(--action-text) text-(--action-bg)">
-          <ArrowRight className="size-5" />
-        </span>
-      </button>
-      {/* The templates: sideways, the last one cut by the page's edge (the row reaches into the page's margin). */}
-      {/* Its own frame (not .shelf-frame – that one reaches to the window's edges and slid the row under "From scratch"): it starts one card gap
-          right of "From scratch", clips there (overflow hidden), and reaches into the page's right margin. The arrows show on hover. */}
-      <div className="group/row relative -mr-(--page-gutter) min-w-0 flex-1 overflow-hidden">
-        <div ref={rowRef} onScroll={measure} className="flex snap-x snap-mandatory gap-3 overflow-x-auto pr-(--page-gutter) [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {templates.map((template) => (
-            <button key={template.id} data-template type="button" onClick={() => onTemplate(template)} aria-label={t("useTemplate", { title: template.title })} className="explore-slide press block shrink-0 snap-start text-left">
-              <HouseCard stay={template} preview variant="shelf" notch="none" />
-            </button>
-          ))}
-        </div>
-        <IconButton variant="onImage" size="lg" tabIndex={ends.prev ? undefined : -1} aria-hidden={!ends.prev} aria-label={tShelf("scrollBack")} onClick={() => page(-1)} className={cn(arrow, "left-4", !ends.prev && "pointer-events-none invisible")}>
-          <ChevronLeft className="size-5" aria-hidden />
-        </IconButton>
-        <IconButton variant="onImage" size="lg" tabIndex={ends.next ? undefined : -1} aria-hidden={!ends.next} aria-label={tShelf("scrollOn")} onClick={() => page(1)} className={cn(arrow, "right-4", !ends.next && "pointer-events-none invisible")}>
-          <ChevronRight className="size-5" aria-hidden />
-        </IconButton>
+    // Centred in the height between the line and the bottom edge (the step's body is a flex column).
+    <div className="relative my-auto -mr-(--page-gutter)">
+      <div ref={rowRef} onScroll={measure} className="flex snap-x snap-mandatory scroll-pl-0 gap-(--card-gap) overflow-x-auto pr-(--page-gutter) [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {/* From scratch: always the first card – black (dark mode: the graphite a step above the page), the logo's orange "o" as a big ring cut
+            off top right, the arrow orange with a white arrow (CLAUDE.md "Start a House – Schritt 0"). */}
+        <button type="button" onClick={onScratch} data-template-row-card data-scratch-card className="ground-dark explore-slide press relative flex aspect-4/5 shrink-0 snap-start flex-col justify-end gap-2 overflow-hidden rounded-(--card-radius) p-6 pr-20 text-left text-ink transition-[filter] duration-150 hover:brightness-110">
+          <svg aria-hidden viewBox="0 0 100 100" className="pointer-events-none absolute -right-[22%] -top-[18%] w-[78%] opacity-45">
+            <circle cx="50" cy="50" r="38" fill="none" stroke="var(--accent)" strokeWidth="14" />
+          </svg>
+          <span className="relative text-h3">{t("scratch")}</span>
+          <span className="relative text-small text-muted">{t("scratchText")}</span>
+          <span aria-hidden className="absolute bottom-6 right-6 grid size-11 place-items-center rounded-full bg-(--accent) text-on-image">
+            <ArrowRight className="size-5" />
+          </span>
+        </button>
+        {/* The drafts, the newest first: a photo card each – the place's picture (or its own), its title, the place, the steps left; ✕ deletes. */}
+        {drafts.map((d) => (
+          <DraftStartCard key={d.id} draft={d} />
+        ))}
+        {templates.map((template) => (
+          <button key={template.id} data-template type="button" onClick={() => onTemplate(template)} aria-label={t("useTemplate", { title: template.title })} className="explore-slide press block shrink-0 snap-start text-left">
+            <HouseCard stay={template} preview variant="shelf" notch="none" />
+          </button>
+        ))}
       </div>
+      <button type="button" tabIndex={ends.prev ? undefined : -1} aria-hidden={!ends.prev} aria-label={tShelf("scrollBack")} onClick={() => page(-1)} className={cn(arrow, "left-0 -translate-x-1/2", !ends.prev && "pointer-events-none opacity-0")}>
+        <ChevronLeft className="size-5" aria-hidden />
+      </button>
+      <button type="button" tabIndex={ends.next ? undefined : -1} aria-hidden={!ends.next} aria-label={tShelf("scrollOn")} onClick={() => page(1)} className={cn(arrow, "right-(--page-gutter) translate-x-1/2", !ends.next && "pointer-events-none opacity-0")}>
+        <ChevronRight className="size-5" aria-hidden />
+      </button>
     </div>
   );
 }
 
 /* ───────────────────────── 1 · Where & when ───────────────────────── */
 
+/** A big choice card – one question a screen (CLAUDE.md "Start a House – eine Frage pro Bildschirm"): title + one line, picked graphite. */
+export function ChoiceCard({ on, title, text, onClick }: { on: boolean; title: string; text: string; onClick: () => void }) {
+  return (
+    <button type="button" role="radio" aria-checked={on} onClick={onClick} className={cn("press flex min-h-[clamp(120px,22dvh,190px)] flex-col items-start gap-2 rounded-3xl p-6 text-left transition-colors duration-150", on ? "bg-ink text-inverse" : "bg-(--create-option) text-ink hover:bg-(--create-option-hover)")}>
+      <span className="text-h3">{title}</span>
+      <span className={cn("text-body", on ? "opacity-75" : "text-muted")}>{text}</span>
+    </button>
+  );
+}
+
 /**
- * Step 1 (CLAUDE.md "Start a House – Dauer und Datum"): the place → "How long?" → when. Under 3 weeks the exact dates (a calm calendar: the
- * first day, the end follows from how long, changeable); from 3 weeks the month (capsules) – "I know the exact dates" opens the same calendar.
- * Without exact dates the House says "dates set with crew".
+ * 1.1 "Where?": always the search and its list (the popular places) – a click picks and moves on; back here, the place picked is marked in
+ * the list and the field is empty. A window of the host's own place keeps its fixed place.
  */
-export function WhereWhenStep(props: StepProps & { today: string; allowedMonths?: readonly string[] }) {
-  const { form, patch, errorOf, today, allowedMonths } = props;
+export function WherePickStep(props: StepProps & { today: string; onPicked: () => void }) {
+  const { form, patch, touch, errorOf, onPicked } = props;
+  if (form.placeId) return <WhereStep {...props} editing={false} part="where" />;
+  const picked = form.city.trim() || form.region.split(",")[0].trim();
+  return (
+    <div id={fieldId("region")}>
+      <PlaceSearch
+        id="create-place-search"
+        selected={picked}
+        onPick={(pick) => {
+          patch(pick.kind === "place" ? formPlaceOf(pick.place) : { region: pick.text.slice(0, 80), city: "" });
+          touch("region");
+          onPicked();
+        }}
+      />
+      <ErrorLine text={errorOf("region")} />
+    </div>
+  );
+}
+
+/** 1.2 "Flexible or exact dates?": two big cards; switching keeps what fits (month ↔ the start's month, the step ↔ the range). */
+export function DateModeStep({ form, patch, today, onPicked }: StepProps & { today: string; onPicked: () => void }) {
+  const t = useTranslations("create.newFlow");
+  const exact = form.datesMode === "exact";
+  const step = Math.min(Math.max(0, form.durationStep), DURATION_STEPS.length - 1);
+  const nights = form.startDate && form.endDate ? Math.round((Date.parse(form.endDate) - Date.parse(form.startDate)) / 86_400_000) : 0;
+  const toExact = () => {
+    if (form.startDate && form.endDate) return patch({ datesMode: "exact" });
+    const min = today ? addDays(today, 1) : "";
+    const first = form.month ? `${form.month}-01` : "";
+    const start = first && min && first < min ? min : first;
+    patch({ datesMode: "exact", ...(start && { startDate: start, endDate: addDays(start, DURATION_STEPS[step].days) }) });
+  };
+  const toFlexible = () => {
+    const i = nights > 0 ? nearestDurationStep(nights) : step;
+    patch({ datesMode: "flexible", month: form.startDate ? form.startDate.slice(0, 7) : form.month, monthEnd: "", durationStep: i, durationDays: DURATION_STEPS[i].days });
+  };
+  return (
+    <div>
+      <div role="radiogroup" aria-label={t("timeMode")} className="grid max-w-3xl grid-cols-1 gap-3 md:grid-cols-2">
+        <ChoiceCard on={!exact} title={t("flexible")} text={t("flexibleText")} onClick={() => { if (exact) toFlexible(); onPicked(); }} />
+        <ChoiceCard on={exact} title={t("exactTitle")} text={t("exactText")} onClick={() => { if (!exact) toExact(); onPicked(); }} />
+      </div>
+      <p className="mt-3 text-small text-muted">{t("changeLater")}</p>
+    </div>
+  );
+}
+
+/** 1.3 Flexible: "How long?" – a big stepper over the fixed steps. Exact: the calendar picking a range, its nights small under it. */
+export function LengthStep({ form, patch, errorOf, today }: StepProps & { today: string }) {
+  const t = useTranslations("create.newFlow");
+  const tSteps = useTranslations("common.durationSteps");
+  const months = today ? upcomingMonths(new Date(`${today}T00:00:00Z`)) : [];
+  const step = Math.min(Math.max(0, form.durationStep), DURATION_STEPS.length - 1);
+  const setStep = (i: number) => patch({ durationStep: i, durationDays: DURATION_STEPS[i].days });
+  const nights = form.datesMode === "exact" && form.startDate && form.endDate ? Math.round((Date.parse(form.endDate) - Date.parse(form.startDate)) / 86_400_000) : 0;
+  if (form.datesMode === "exact") {
+    return (
+      <div>
+        <DayCalendar start={form.startDate} end={form.endDate} min={today ? addDays(today, 1) : ""} startMonth={form.startDate.slice(0, 7) || form.month || months[0] || ""} onPick={(startDate, endDate) => patch({ startDate, endDate, month: startDate.slice(0, 7), ...(endDate && { durationDays: Math.round((Date.parse(endDate) - Date.parse(startDate)) / 86_400_000) }) })} />
+        <p className="mt-1 text-small text-muted" aria-live="polite">{nights > 0 ? t("nightsCount", { count: nights }) : form.startDate ? t("pickEnd") : t("pickStart")}</p>
+        <ErrorLine text={errorOf("startDate") ?? errorOf("endDate")} />
+      </div>
+    );
+  }
+  return <BigStepper label={t("duration")} value={tSteps(DURATION_STEPS[step].key)} canDown={step > 0} canUp={step < DURATION_STEPS.length - 1} onDown={() => setStep(step - 1)} onUp={() => setStep(step + 1)} downLabel={t("fewer")} upLabel={t("more")} />;
+}
+
+/** 1.4 (flexible only) "Which month?": the month capsules of the next 12 months. */
+export function MonthStep({ form, patch, errorOf, today, allowedMonths }: StepProps & { today: string; allowedMonths?: readonly string[] }) {
   const t = useTranslations("create.newFlow");
   const months = today ? upcomingMonths(new Date(`${today}T00:00:00Z`)) : [];
-  const days = form.durationDays > 0 ? form.durationDays : 30;
-  const exactOnly = days < EXACT_UNDER_DAYS;
-  // A new length: the end follows the start (if there is one); under 3 weeks the dates are exact, crossing back over 3 weeks the month again.
-  const setLength = (duration: FormState["duration"], durationDays: number) => {
-    const exact = durationDays < EXACT_UNDER_DAYS || (form.datesMode === "exact" && days >= EXACT_UNDER_DAYS);
-    patch({ duration, durationDays, datesMode: exact ? "exact" : "month", monthEnd: "", ...(form.startDate && { endDate: addDays(form.startDate, durationDays) }) });
-  };
-  const pickDuration = (d: (typeof DURATIONS)[number]) => setLength(d, d === "custom" ? days : NIGHTS[d]);
-  const custom = form.duration === "custom";
-  const unitWeeks = custom && days % 7 === 0 && days >= 14;
   return (
-    <div className="space-y-(--flow-gap-s)">
-      <WhereStep {...props} editing={false} part="where" />
-      {form.region.trim() && (
-        <>
-          <div role="group" aria-label={t("duration")}>
-            <p className="mb-2 text-small text-muted">{t("duration")}</p>
-            <CapsuleChoice label={t("duration")} value={(DURATIONS as readonly string[]).includes(form.duration) ? (form.duration as (typeof DURATIONS)[number]) : "custom"} onChange={pickDuration} options={DURATIONS.map((d) => ({ value: d, label: t(`durations.${d}`) }))} />
-            {custom && (
-              // Custom: a stepper in days or weeks.
-              <div className="mt-3 flex flex-wrap items-center gap-4">
-                <div className="flex items-center gap-3">
-                  <button type="button" aria-label={t("fewer")} disabled={days <= CUSTOM_MIN} onClick={() => setLength("custom", Math.max(CUSTOM_MIN, days - (unitWeeks ? 7 : 1)))} className="grid size-10 place-items-center rounded-full bg-(--fill) text-ink disabled:opacity-35">
-                    <Minus aria-hidden className="size-4" />
-                  </button>
-                  <span className="min-w-24 text-center text-h3 tabular-nums text-ink">{unitWeeks ? t("weeksCount", { count: days / 7 }) : t("daysCount", { count: days })}</span>
-                  <button type="button" aria-label={t("more")} disabled={days >= CUSTOM_MAX} onClick={() => setLength("custom", Math.min(CUSTOM_MAX, days + (unitWeeks ? 7 : 1)))} className="grid size-10 place-items-center rounded-full bg-(--fill) text-ink disabled:opacity-35">
-                    <Plus aria-hidden className="size-4" />
-                  </button>
-                </div>
-                <CapsuleChoice label={t("unit")} value={unitWeeks ? "weeks" : "days"} onChange={(u) => setLength("custom", u === "weeks" ? Math.max(14, Math.round(days / 7) * 7) : days === 14 ? 13 : days)} options={[{ value: "days", label: t("unitDays") }, { value: "weeks", label: t("unitWeeks") }]} />
-              </div>
-            )}
-          </div>
-          <div>
-            <p className="mb-2 text-small text-muted">{exactOnly || form.datesMode === "exact" ? t("dates") : t("month")}</p>
-            {form.datesMode === "exact" ? (
-              <>
-                <DayCalendar
-                  start={form.startDate}
-                  end={form.endDate}
-                  min={today ? addDays(today, 1) : ""}
-                  startMonth={form.startDate.slice(0, 7) || form.month || months[0] || ""}
-                  onPick={(startDate, endDate) => patch({ startDate, endDate, month: startDate.slice(0, 7) })}
-                  days={days}
-                />
-                <ErrorLine text={errorOf("startDate") ?? errorOf("endDate")} />
-                {!exactOnly && (
-                  <button type="button" onClick={() => patch({ datesMode: "month", month: form.month || form.startDate.slice(0, 7) })} className="mt-2 text-small text-muted underline-offset-4 hover:text-ink hover:underline">
-                    {t("monthLink")}
-                  </button>
-                )}
-              </>
-            ) : (
-              <>
-                {/* The same month capsules as Find my people (one month here). */}
-                <MonthCapsules id={fieldId("month")} months={months} label={t("month")} isOn={(m) => form.month === m} onPick={(month) => patch({ month, datesMode: "month" })} isDisabled={allowedMonths ? (m) => !allowedMonths.includes(m) : undefined} />
-                <ErrorLine text={errorOf("month")} />
-                <p className="mt-2 flex flex-wrap items-center gap-x-3 text-small text-muted">
-                  <span>{t("datesWithCrewNote")}</span>
-                  <button type="button" onClick={() => patch({ datesMode: "exact", ...(form.month && !form.startDate.startsWith(form.month) && { startDate: "", endDate: "" }) })} className="underline-offset-4 hover:text-ink hover:underline">
-                    {t("exactLink")}
-                  </button>
-                </p>
-              </>
-            )}
-          </div>
-        </>
+    <div>
+      <MonthCapsules id={fieldId("month")} months={months} label={t("month")} isOn={(m) => form.month === m} onPick={(month) => patch({ month, monthEnd: "" })} isDisabled={allowedMonths ? (m) => !allowedMonths.includes(m) : undefined} />
+      <ErrorLine text={errorOf("month")} />
+      <p className="mt-3 text-small text-muted">{t("datesWithCrewNote")}</p>
+    </div>
+  );
+}
+
+/** A big − value + stepper (how long, how many) – the value large in the middle. */
+function BigStepper({ label, value, canDown, canUp, onDown, onUp, downLabel, upLabel, id }: { label: string; value: string | number; canDown: boolean; canUp: boolean; onDown: () => void; onUp: () => void; downLabel: string; upLabel: string; id?: string }) {
+  const btn = "grid size-14 shrink-0 place-items-center rounded-full bg-(--fill) text-ink transition-colors hover:bg-(--chip-bg-hover) disabled:opacity-35";
+  return (
+    <div role="group" aria-label={label} id={id} className="mx-auto flex w-fit items-center gap-6">
+      <button type="button" aria-label={downLabel} disabled={!canDown} onClick={onDown} className={btn}>
+        <Minus aria-hidden className="size-5" />
+      </button>
+      <span className="min-w-40 text-center text-h1 tabular-nums text-ink" aria-live="polite">{value}</span>
+      <button type="button" aria-label={upLabel} disabled={!canUp} onClick={onUp} className={btn}>
+        <Plus aria-hidden className="size-5" />
+      </button>
+    </div>
+  );
+}
+
+/* ───────────────────────── 2 · About ───────────────────────── */
+
+/** At most this many themes together (the first is the main one). */
+const MAX_THEMES = 3;
+
+/**
+ * 2.1 "What's the House about?": theme capsules, up to 3 together, "+ Own theme" (the field and its one text check). The first picked is
+ * the card's main theme.
+ */
+export function ThemesStep({ form, patch, errorOf }: StepProps) {
+  const t = useTranslations("create.house");
+  const format = useFormat();
+  const custom = form.customVibe !== null;
+  const count = (form.vibe ? 1 : 0) + form.moreVibes.length + (custom ? 1 : 0);
+  const isOn = (v: Vibe) => form.vibe === v || form.moreVibes.includes(v);
+  const toggle = (v: Vibe) => {
+    if (form.vibe === v) return patch({ vibe: form.moreVibes[0] ?? "", moreVibes: form.moreVibes.slice(1), ownThemeFirst: custom && (form.ownThemeFirst || form.moreVibes.length === 0) });
+    if (form.moreVibes.includes(v)) return patch({ moreVibes: form.moreVibes.filter((x) => x !== v) });
+    if (count >= MAX_THEMES) return;
+    if (!form.vibe) return patch({ vibe: v, ownThemeFirst: custom });
+    patch({ moreVibes: [...form.moreVibes, v] });
+  };
+  const toggleOwn = () => {
+    if (custom) return patch({ customVibe: null, ownThemeFirst: false });
+    if (count >= MAX_THEMES) return;
+    patch({ customVibe: "", ownThemeFirst: !form.vibe });
+  };
+  return (
+    <div id={fieldId("vibe")} className="space-y-4">
+      <div role="group" aria-label={t("vibe")} className="flex flex-wrap gap-1.5">
+        {VIBES.map((v) => (
+          <PanelCapsule key={v.key} on={isOn(v.key)} aria-pressed={isOn(v.key)} disabled={!isOn(v.key) && count >= MAX_THEMES} onClick={() => toggle(v.key)} className="inline-flex items-center gap-1.5 disabled:opacity-40">
+            <ThemeIcon vibe={v.key} />
+            {format.vibe(v.key)}
+          </PanelCapsule>
+        ))}
+        <PanelCapsule on={custom} aria-pressed={custom} disabled={!custom && count >= MAX_THEMES} onClick={toggleOwn} className="disabled:opacity-40">
+          {t("ownTheme")}
+        </PanelCapsule>
+      </div>
+      {custom && (
+        <div className="flex max-w-80 items-center gap-3">
+          <input autoFocus value={form.customVibe ?? ""} maxLength={CUSTOM_VIBE_MAX} onChange={(e) => patch({ customVibe: e.target.value })} placeholder={t("customPlaceholder")} aria-label={t("customLabel")} aria-invalid={Boolean(errorOf("vibe")) || undefined} className={cn(formInput, "min-w-0 flex-1 rounded-full outline-none focus-visible:outline-none")} />
+          {(form.customVibe ?? "").length >= 15 && (
+            <span aria-live="polite" className="shrink-0 text-small tabular-nums text-muted">
+              {t("customCount", { count: (form.customVibe ?? "").length, max: CUSTOM_VIBE_MAX })}
+            </span>
+          )}
+        </div>
       )}
+      <ErrorLine text={errorOf("vibe")} />
+    </div>
+  );
+}
+
+/** 2.2 "What's the vibe?": three big cards, each with one line of what it looks like (Balanced by default). */
+export function HouseVibeStep({ form, patch, onPicked }: StepProps & { onPicked: () => void }) {
+  const t = useTranslations("create.newFlow");
+  return (
+    <div role="radiogroup" aria-label={t("vibeLabel")} className="grid max-w-4xl grid-cols-1 gap-3 md:grid-cols-3">
+      {(["own", "balanced", "together"] as const).map((v) => (
+        <ChoiceCard key={v} on={form.houseVibe === v} title={t(`vibes.${v}.name`)} text={t(`vibes.${v}.example`)} onClick={() => { patch({ houseVibe: v }); onPicked(); }} />
+      ))}
     </div>
   );
 }
 
 /**
- * A calm calendar (one month, ‹ ›), its cells growing with the window's height: the first tap the start – the end follows from how long; a
- * later day moves the end, an earlier one the start.
+ * A calm calendar (one month, ‹ ›) picking a range: the first tap the start, the second the end (an earlier day starts again); its cells grow
+ * with the window's height.
  */
-function DayCalendar({ start, end, min, startMonth, onPick, days }: { start: string; end: string; min: string; startMonth: string; onPick: (start: string, end: string) => void; days: number }) {
+function DayCalendar({ start, end, min, startMonth, onPick }: { start: string; end: string; min: string; startMonth: string; onPick: (start: string, end: string) => void }) {
   const t = useTranslations("create.newFlow");
   const format = useFormatter();
   const [month, setMonth] = useState(startMonth || (min ? min.slice(0, 7) : ""));
@@ -210,10 +315,8 @@ function DayCalendar({ start, end, min, startMonth, onPick, days }: { start: str
     d.setUTCMonth(d.getUTCMonth() + n);
     setMonth(d.toISOString().slice(0, 7));
   };
-  const pick = (day: string) => {
-    if (start && day > start) return onPick(start, day);
-    onPick(day, addDays(day, days));
-  };
+  // A start without an end: a later day is the end. Otherwise (nothing yet, a full range, or an earlier day) a new start.
+  const pick = (day: string) => (start && !end && day > start ? onPick(start, day) : onPick(day, ""));
   const weekdays = Array.from({ length: 7 }, (_, i) => format.dateTime(new Date(Date.UTC(2024, 0, 1 + i)), { weekday: "narrow", timeZone: "UTC" }));
   const canBack = !min || month > min.slice(0, 7);
   return (
@@ -246,14 +349,13 @@ function DayCalendar({ start, end, min, startMonth, onPick, days }: { start: str
               aria-pressed={isEdge || inside}
               aria-label={format.dateTime(new Date(`${day}T00:00:00Z`), { day: "numeric", month: "long", timeZone: "UTC" })}
               onClick={() => pick(day)}
-              className={cn("h-[clamp(26px,4dvh,40px)] text-small tabular-nums transition-colors disabled:opacity-30", isEdge ? "rounded-full bg-(--chip-on-bg) font-semibold text-(--chip-on-text)" : inside ? "bg-(--search-chip) text-ink" : "rounded-full text-ink hover:bg-(--fill)")}
+              className={cn("h-[clamp(24px,3.6dvh,40px)] text-small tabular-nums transition-colors disabled:opacity-30", isEdge ? "rounded-full bg-(--chip-on-bg) font-semibold text-(--chip-on-text)" : inside ? "bg-(--search-chip) text-ink" : "rounded-full text-ink hover:bg-(--fill)")}
             >
               {Number(day.slice(8))}
             </button>
           );
         })}
       </div>
-      <p className="mt-1 text-small text-muted">{t("calendarHint")}</p>
     </div>
   );
 }
@@ -283,108 +385,259 @@ export function PeopleStepper({ form, patch, errorOf, minSpots, maxSpots }: Step
   );
 }
 
+/** 3.1 "How many people?" (including you): a big stepper, a fixed number, 2–12. */
+export function YourCrewStep({ form, patch, errorOf, minSpots, maxSpots }: StepProps & { minSpots: number; maxSpots?: number }) {
+  const t = useTranslations("create.newFlow.rooms");
+  const min = Math.max(PEOPLE_MIN, minSpots);
+  const max = Math.min(NEW_CREW_MAX, maxSpots ?? NEW_CREW_MAX);
+  const setPeople = (n: number) => patch({ spotsTotal: n, hostRoom: Math.min(form.hostRoom, n - 1) });
+  return (
+    <div>
+      <BigStepper id={fieldId("spotsTotal")} label={t("people")} value={form.spotsTotal} canDown={form.spotsTotal > min} canUp={form.spotsTotal < max} onDown={() => setPeople(form.spotsTotal - 1)} onUp={() => setPeople(form.spotsTotal + 1)} downLabel={t("fewer")} upLabel={t("more")} />
+      <ErrorLine text={errorOf("spotsTotal")} />
+    </div>
+  );
+}
+
+/** Leaving a picked Simpulo Place: the price and – unless picked by hand – its photo go with it. */
+const clearSimpuloOf = (form: FormState) => ({ simpuloPlaceId: "", placeMode: "together" as const, totalPrice: "", autoTotal: "", budgetTbd: true, ...(form.simpuloPlaceId && !form.photoPicked && { photos: [] }) });
+
 /**
- * Step 3: how many (a stepper, 4 by default) and the place – "I have a link" (its address) or "Crew decides" (the default). A place that came
- * with the start (a Simpulo Place, the host's own) shows as a third, picked capsule.
+ * "The place" (CLAUDE.md "Start a House – Crew und Ort in Einzelschritten"): two big cards side by side, the same size – "I have a place" or
+ * "Crew decides" (the default). A place that came with the start (the host's own) stands as the picked one with its note.
  */
-export function CrewPlaceStep(props: StepProps & { minSpots: number; maxSpots?: number; placeName?: string }) {
-  const { form, patch, errorOf, touch, placeName } = props;
+export function PlaceChoiceStep(props: StepProps & { placeName?: string; onPicked?: () => void }) {
+  const { form, patch, placeName, onPicked } = props;
   const t = useTranslations("create.newFlow.crewPlace");
-  const store = useStore();
-  const now = useNow();
-  const today = now === null ? "" : new Date(now).toISOString().slice(0, 10);
-  const price = usePlacePrice();
-  // The host's own place (Host from your place) stays as it came – it isn't swapped here.
   const own = form.placeSource === "own" && placeName;
-  const has = own || form.placeSource === "link" || form.placeSource === "simpulo";
-  const location = form.city.trim() || form.region.split(",")[0].trim();
-  // Simpulo Places in this place that fit the crew and are free in the months (the picked one always stays in the list).
-  const places = useMemo(() => {
-    const where = [form.city, form.region.split(",")[0]].map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const has = form.placeSource === "link" || form.placeSource === "simpulo";
+  if (own) return <p className="text-body text-muted">{t("fixedNote")} · {placeName}</p>;
+  const options = [
+    { value: "have", title: t("have"), text: t("haveText"), on: has, pick: () => !has && patch({ placeSource: "link", placeId: "", ...clearSimpuloOf(form) }) },
+    { value: "crew", title: t("crew"), text: t("crewText"), on: !has, pick: () => patch({ placeSource: "crew", placeId: "", listingUrl: "", ...clearSimpuloOf(form) }) },
+  ];
+  return (
+    <div role="radiogroup" aria-label={t("label")} id={fieldId("placeMode")} className="grid max-w-3xl grid-cols-1 gap-3 md:grid-cols-2">
+      {options.map((o) => (
+        <ChoiceCard key={o.value} on={o.on} title={o.title} text={o.text} onClick={() => { o.pick(); onPicked?.(); }} />
+      ))}
+    </div>
+  );
+}
+
+/** A small round − / + stepper for a count ("" = not given yet: + starts at 1, − at 1 empties it when optional). */
+function CountStepper({ label, value, onChange, optional = false, id }: { label: string; value: string; onChange: (v: string) => void; optional?: boolean; id?: string }) {
+  const t = useTranslations("create.newFlow.crewPlace");
+  const n = Math.max(0, Math.round(Number(value) || 0));
+  const btn = "grid size-9 place-items-center rounded-full bg-(--fill) text-ink disabled:opacity-35";
+  return (
+    <div id={id}>
+      <p className="mb-1.5 text-small text-muted">
+        {label}
+        {optional && <span className="text-muted"> · {t("optional")}</span>}
+      </p>
+      <div className="flex items-center gap-3">
+        <button type="button" aria-label={`${t("fewer")} · ${label}`} disabled={n <= (optional ? 0 : 1)} onClick={() => onChange(n - 1 <= 0 ? "" : String(n - 1))} className={btn}>
+          <Minus aria-hidden className="size-4" />
+        </button>
+        <span className="w-8 text-center text-h3 tabular-nums text-ink" aria-live="polite">{n > 0 ? n : "–"}</span>
+        <button type="button" aria-label={`${t("more")} · ${label}`} disabled={n >= 20} onClick={() => onChange(String(n + 1))} className={btn}>
+          <Plus aria-hidden className="size-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** A site's small logo (public/brands, self-hosted) – or a neutral globe. */
+export function SourceLogo({ logo }: { logo: string | null | undefined }) {
+  return logo ? <Img src={logo} alt="" width={18} height={18} unoptimized className="size-[18px] shrink-0 rounded-[4px]" /> : <Globe aria-hidden className="size-[18px] shrink-0" />;
+}
+
+/** The Simpulo Places in exactly the chosen place (its city or area – a region picked: its region), that fit the crew and are free in the months. */
+function usePlacesHere(form: FormState) {
+  const store = useStore();
+  return useMemo(() => {
+    const norm = (x?: string) => (x ?? "").trim().toLowerCase();
+    const city = norm(form.city);
+    const region = norm(form.region.split(",")[0]);
     const inPlace = (p: Place) => {
       const l = p.listing?.location;
-      const names = [l?.city, l?.area, l?.region, p.address.city, p.address.region].filter(Boolean).map((x) => x!.toLowerCase());
-      return where.some((w) => names.some((n) => n === w || n.includes(w) || w.includes(n)));
+      if (city) return [l?.city, l?.area, p.address.city].some((n) => norm(n) === city);
+      return Boolean(region) && [l?.region, p.address.region, l?.city, p.address.city].some((n) => norm(n) === region);
     };
-    const fits = publicPlaces(store.places).filter((p) => inPlace(p) && roomsOf(p).length >= form.spotsTotal && (!form.month || freeFor(p, form)));
-    const picked = store.places.find((p) => p.id === form.simpuloPlaceId);
-    return [...(picked && !fits.includes(picked) ? [picked] : []), ...fits].slice(0, 3);
-  }, [store.places, form.city, form.region, form.spotsTotal, form.month, form.monthEnd, form.simpuloPlaceId]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The outside sites, prefiltered: place, period (exact dates, else the month's start + the length), guests – as far as each site takes it.
+    return publicPlaces(store.places)
+      .filter((p) => inPlace(p) && roomsOf(p).length >= form.spotsTotal && (!form.month || freeFor(p, form)))
+      .slice(0, 3);
+  }, [store.places, form.city, form.region, form.spotsTotal, form.month, form.monthEnd]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+const todayOf = (now: number | null) => (now === null ? "" : new Date(now).toISOString().slice(0, 10));
+
+/**
+ * 3.3 "Which place?" (only after "I have a place"; CLAUDE.md "Start a House – Place in Einzelschritten"): the Places on Simpulo in exactly the
+ * chosen place – only real matches – as photo cards, and the card "Bring my own link". A pick moves on by itself (a Place to price & rooms,
+ * the link to 3.4).
+ */
+export function PlacePickStep(props: StepProps & { onPicked: () => void }) {
+  const { form, patch, onPicked } = props;
+  const t = useTranslations("create.newFlow.crewPlace");
+  const today = todayOf(useNow());
+  const places = usePlacesHere(form);
+  const location = form.city.trim() || form.region.split(",")[0].trim();
+  const pick = (place: Place) => {
+    const baths = place.listing?.crew?.bathrooms;
+    patch({ ...simpuloPick(place, { photos: [] }), photoPicked: false, listingUrl: "", spotsTotal: form.spotsTotal, totalPrice: simpuloRent(place, form, today), autoTotal: "", linkRooms: String(roomsOf(place).length), linkBaths: baths ? String(baths) : "" });
+    onPicked();
+  };
+  const ownLink = () => {
+    patch({ placeSource: "link", ...clearSimpuloOf(form), ...(form.simpuloPlaceId && { linkRooms: "", linkBaths: "" }) });
+    onPicked();
+  };
+  const linkOn = form.placeSource === "link";
+  return (
+    <div className="space-y-(--flow-gap-s)" id={fieldId("placeMode")}>
+      {places.length === 0 && <p className="text-center text-small text-muted">{t("noSimpulo", { place: location })}</p>}
+      <div role="radiogroup" aria-label={t("label")} className={cn("grid gap-3", places.length === 0 ? "mx-auto max-w-80 grid-cols-1" : places.length === 1 ? "grid-cols-2" : "grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]")}>
+        {/* The same Place cards as Explore's "Places for a crew" (CLAUDE.md "Explore – Ideas for you") – a tap picks it. */}
+        {places.map((p) => (
+          <PlaceCard key={p.id} place={p} onSelect={() => pick(p)} selected={form.simpuloPlaceId === p.id} />
+        ))}
+        <button type="button" role="radio" aria-checked={linkOn} onClick={ownLink} className={cn("press flex min-h-[clamp(120px,22dvh,190px)] min-w-0 flex-col items-start justify-end gap-2 rounded-3xl p-5 text-left transition-colors duration-150", linkOn ? "bg-ink text-inverse" : "bg-(--create-option) text-ink hover:bg-(--create-option-hover)")}>
+          <Link2 aria-hidden className="mb-auto size-6" />
+          <span className="text-h3">{t("ownLink")}</span>
+          <span className={cn("text-small", linkOn ? "opacity-75" : "text-muted")}>{t("ownLinkText")}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 3.4 "Paste the link" (after "Bring my own link"): three small numbered steps – 1 open a site (prefiltered, their logos), 2 copy the place's
+ * link, 3 paste it here (Paste reads the clipboard where it may, else focuses the field). The link is judged from its address only. A problem
+ * shows once something was typed or Next was tried – never on opening.
+ */
+export function PlaceLinkStep(props: StepProps) {
+  const { form, patch, errorOf, touch } = props;
+  const t = useTranslations("create.newFlow.crewPlace");
+  const today = todayOf(useNow());
+  const inputRef = useRef<HTMLInputElement>(null);
+  const location = form.city.trim() || form.region.split(",")[0].trim();
   const sources = sourcesForCountry(countryOfPlace(form.city, form.region));
   const checkin = form.datesMode === "exact" ? form.startDate : form.month && today ? monthBounds(form.month, today).start : "";
   const checkout = form.datesMode === "exact" ? form.endDate : checkin ? addDays(checkin, form.durationDays) : "";
   const query = { location, checkin, checkout, guests: form.spotsTotal };
-  const clearSimpulo = { simpuloPlaceId: "", placeMode: "together" as const, totalPrice: "", autoTotal: "", budgetTbd: true, ...(form.simpuloPlaceId && !form.photoPicked && { photos: [] }) };
-  const choose = (value: string) => {
-    if (value === "have" && !has) patch({ placeSource: "link", placeId: "", ...clearSimpulo });
-    if (value === "crew") patch({ placeSource: "crew", placeId: "", listingUrl: "", ...clearSimpulo });
+  // Paste: the clipboard where the browser lets us (secure context), else the field gets the focus for a normal paste.
+  const paste = async () => {
+    try {
+      if (window.isSecureContext && navigator.clipboard?.readText) {
+        const text = (await navigator.clipboard.readText()).trim();
+        if (text) {
+          patch({ listingUrl: text, placeMode: "set" });
+          touch("listingUrl");
+          return;
+        }
+      }
+    } catch {
+      // not allowed – the field takes over
+    }
+    inputRef.current?.focus();
   };
-  const pick = (place: Place) => {
-    if (form.simpuloPlaceId === place.id) return patch({ placeSource: "link", ...clearSimpulo });
-    patch({ ...simpuloPick(place, { photos: [] }), photoPicked: false, listingUrl: "", spotsTotal: form.spotsTotal, totalPrice: simpuloRent(place, form, today), autoTotal: "" });
-  };
+  const link = form.listingUrl.trim();
+  const check = link ? checkPlaceLink(link) : null;
+  const steps = (n: number, title: string, body: ReactNode) => (
+    <li className="flex gap-3">
+      <span aria-hidden className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-(--fill) text-small font-semibold text-ink">{n}</span>
+      <div className="min-w-0 flex-1">
+        <p className="text-body text-ink">{title}</p>
+        {body && <div className="mt-2">{body}</div>}
+      </div>
+    </li>
+  );
+  return (
+    <ol className="space-y-(--flow-gap)">
+      {steps(
+        1,
+        t("step1"),
+        sources.length > 0 && location ? (
+          <div className="flex flex-wrap gap-2">
+            {sources.map((source) => (
+              <a key={source.id} href={sourceHref(source, query)} target="_blank" rel="noopener noreferrer" className="panel-cap gap-2">
+                <SourceLogo logo={source.logo} />
+                {source.name}
+                <ArrowUpRight aria-hidden className="size-4" />
+                <span className="sr-only">{t("newTab")}</span>
+              </a>
+            ))}
+          </div>
+        ) : null,
+      )}
+      {steps(2, t("step2"), null)}
+      {steps(
+        3,
+        t("step3"),
+        <div>
+          <div className="flex items-center gap-2">
+            {/* Left without typing, nothing is wrong yet: the problem waits for a link or for Next. */}
+            <input ref={inputRef} id={fieldId("listingUrl")} type="url" inputMode="url" value={form.listingUrl} onChange={(e) => patch({ listingUrl: e.target.value, placeMode: "set" })} onBlur={() => form.listingUrl.trim() && touch("listingUrl")} placeholder={t("linkPlaceholder")} aria-label={t("step3")} aria-invalid={Boolean(errorOf("listingUrl")) || undefined} className={cn(formInput, "min-w-0 flex-1")} />
+            <button type="button" onClick={paste} className="panel-cap shrink-0">{t("paste")}</button>
+          </div>
+          {/* What the link is – judged from its address only. */}
+          {check?.kind === "place" && (
+            <p className="mt-2 flex flex-wrap items-center gap-2 text-small text-ink">
+              <SourceLogo logo={check.source.logo} />
+              {t("placeFound", { site: check.source.name })}
+              <a href={link} target="_blank" rel="noopener noreferrer" className="text-muted underline-offset-4 hover:text-ink hover:underline">{t("open")} ↗</a>
+            </p>
+          )}
+          {check?.kind === "unknown" && (
+            <p className="mt-2 flex flex-wrap items-center gap-2 text-small text-muted">
+              <Globe aria-hidden className="size-[18px] shrink-0" />
+              {t("unknownSite")}
+              <a href={link} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:text-ink hover:underline">{t("open")} ↗</a>
+            </p>
+          )}
+          <ErrorLine text={errorOf("listingUrl")} />
+        </div>,
+      )}
+    </ol>
+  );
+}
+
+/**
+ * 3.4 "Price & rooms" (after "I have a place"): the total for the stay (€; a Simpulo Place in its currency, filled in), the bedrooms and – if
+ * known – the bathrooms; under the price what each pays (÷ the crew + Simpulo's fee, lib/fees.ts).
+ */
+export function PriceRoomsStep({ form, patch }: StepProps) {
+  const t = useTranslations("create.newFlow.crewPlace");
+  const store = useStore();
+  const format = useFormat();
+  const currency = form.simpuloPlaceId ? currencyFor(form, store.places) : "EUR";
+  const total = Math.round(Number(form.totalPrice));
+  const months = Math.max(1, Math.round((form.durationDays || 30) / 30));
+  const perPerson = total > 0 && form.spotsTotal > 0 ? withGuestFee(Math.round(total / form.spotsTotal), currency, months) : 0;
   return (
     <div className="space-y-(--flow-gap)">
-      <PeopleStepper {...props} />
-      <div id={fieldId("placeMode")}>
-        <p className="mb-2 text-small text-muted">{t("label")}</p>
-        <CapsuleChoice label={t("label")} value={has ? "have" : "crew"} onChange={choose} options={[{ value: "have", label: t("have") }, { value: "crew", label: t("crew") }]} />
-        <p className="mt-2 text-small text-muted">{own ? t("fixedNote") : has ? t("haveNote") : t("crewNote")}</p>
+      <label className="block" htmlFor={fieldId("totalPrice")}>
+        <span className="mb-1.5 block text-small text-muted">{t("priceTitle")}</span>
+        <span className="flex max-w-sm items-center gap-2">
+          <span className="text-h3 text-muted">{currencySymbol(currency)}</span>
+          <input id={fieldId("totalPrice")} autoFocus type="number" inputMode="numeric" min={0} value={form.totalPrice} onChange={(e) => patch({ totalPrice: e.target.value.replace(/[^\d]/g, ""), placeMode: "set", ...(!form.simpuloPlaceId && { currency: "EUR" as const }) })} className={cn(formInput, "min-w-0 flex-1 tabular-nums")} />
+        </span>
+        {perPerson > 0 && <span className="mt-2 block text-small text-muted">{t("perPerson", { price: format.price(perPerson, currency), fee: FIRST_MONTH_FEE_PERCENT })}</span>}
+      </label>
+      <div className="flex flex-wrap gap-x-10 gap-y-4">
+        <CountStepper label={t("bedrooms")} value={form.linkRooms} onChange={(linkRooms) => patch({ linkRooms })} />
+        <CountStepper label={t("bathrooms")} value={form.linkBaths} onChange={(linkBaths) => patch({ linkBaths })} optional />
       </div>
-      {has && !own && (
-        <div className="space-y-(--flow-gap-s)">
-          {places.length > 0 && (
-            <section>
-              <p className="mb-2 text-small text-muted">{t("simpuloTitle", { place: location })}</p>
-              <div className="grid max-w-4xl grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-2">
-                {places.map((p) => {
-                  const on = form.simpuloPlaceId === p.id;
-                  return (
-                    <button key={p.id} type="button" aria-pressed={on} onClick={() => pick(p)} className={cn("flex min-w-0 items-center gap-3 rounded-2xl p-2 text-left transition-colors duration-150", on ? "bg-(--chip-on-bg) text-(--chip-on-text)" : "bg-(--search-chip) hover:bg-(--search-chip-hover)")}>
-                      <span className="relative size-12 shrink-0 overflow-hidden rounded-xl">
-                        <PlacePhoto src={p.photos[0]} sizes="48px" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-body font-semibold">{p.name}</span>
-                        <span className={cn("block truncate text-small", on ? "opacity-75" : "text-muted")}>{t("simpuloLine", { rooms: roomsOf(p).length, price: price(cheapestRoom(p), p.currency) })}</span>
-                      </span>
-                      {on && <Check aria-hidden className="ml-auto size-4 shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-          {!form.simpuloPlaceId && (
-            <>
-              {sources.length > 0 && location && (
-                <section>
-                  <p className="mb-2 text-small text-muted">{t("findOn")}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {sources.map((source) => (
-                      <a key={source.id} href={sourceHref(source, query)} target="_blank" rel="noopener noreferrer" className="panel-cap gap-1.5">
-                        {source.name}
-                        <ArrowUpRight aria-hidden className="size-4" />
-                        <span className="sr-only">{t("newTab")}</span>
-                      </a>
-                    ))}
-                  </div>
-                </section>
-              )}
-              <section>
-                <label htmlFor={fieldId("listingUrl")} className="mb-2 block text-small text-muted">{t("pasteTitle")}</label>
-                <div className="max-w-xl">
-                  <input id={fieldId("listingUrl")} type="url" inputMode="url" value={form.listingUrl} onChange={(e) => patch({ listingUrl: e.target.value })} onBlur={() => touch("listingUrl")} placeholder={t("linkPlaceholder")} aria-invalid={Boolean(errorOf("listingUrl")) || undefined} className={formInput} />
-                  <ErrorLine text={errorOf("listingUrl")} />
-                </div>
-              </section>
-            </>
-          )}
-        </div>
-      )}
     </div>
   );
+}
+
+/** The currency of the picked Simpulo Place (its prices are in it). */
+function currencyFor(form: FormState, places: readonly Place[]) {
+  return places.find((p) => p.id === form.simpuloPlaceId)?.currency ?? "EUR";
 }
 
 /* ───────────────────────── 4 · Review ───────────────────────── */
@@ -393,104 +646,173 @@ export function CrewPlaceStep(props: StepProps & { minSpots: number; maxSpots?: 
 export function useAutoTitle(form: FormState): string {
   const t = useTranslations("create.newFlow.autoTitle");
   const format = useFormat();
-  const theme = form.customVibe?.trim() || (form.vibe ? format.vibe(form.vibe) : "");
+  // The main theme – the first picked (CLAUDE.md "Start a House – eine Frage pro Bildschirm").
+  const main = mainThemeOf(form);
+  const theme = !main ? "" : "custom" in main ? main.custom : format.vibe(main.vibe);
   const place = form.city.trim() || form.region.split(",")[0].trim();
   if (!theme || !place) return "";
-  const length = form.duration === "weekend" ? "weekend" : form.duration === "1w" ? "w1" : form.duration === "2w" ? "w2" : form.duration === "3w" ? "w3" : form.duration === "1m" ? "m1" : form.duration === "2m" ? "m2" : form.duration === "3m" ? "m3" : "other";
+  const steps = DURATION_STEPS[form.datesMode === "exact" ? nearestDurationStep(form.durationDays) : Math.min(Math.max(0, form.durationStep), DURATION_STEPS.length - 1)].key;
+  const length = (["weekend", "w1", "w2", "w3", "m1", "m2", "m3"] as const).find((k) => k === steps) ?? "other";
   const full = t(length, { theme, place });
   return full.length <= TITLE_MAX_NEW ? full : t("other", { theme, place }).slice(0, TITLE_MAX_NEW);
 }
 
-/** The review: the title (made by itself, editable in place), who may join, "Offer something?", the photo (later), Start over (the caller). */
-export function ReviewStep(props: StepProps & { autoTitle: string; currency: Currency; /** The picture the card shows now */ photo?: string; /** Under Join: Start over and the profile hints (the caller's) */ after?: ReactNode }) {
-  const { form, patch, errorOf, touch, autoTitle, currency, photo, after } = props;
+/** One answer in the review: what it is, its value, and the step it opens. */
+export interface ReviewRow {
+  key: "where" | "when" | "themes" | "creator" | "vibe" | "crew" | "place" | "price" | "title" | "photo" | "join" | "offer";
+  value: string;
+  onOpen: () => void;
+}
+
+/* 4 · Finish (CLAUDE.md "Start a House – Finish in Einzelschritten"): one question a screen – title · photo · join · offer · review. */
+
+/** 4.1 "Name your House": the suggestion filled in (theme + place + length) – big and in the middle, editable; typed, it's checked. */
+export function FinishTitleStep({ form, patch, errorOf, touch, autoTitle }: StepProps & { autoTitle: string }) {
   const t = useTranslations("create.newFlow.review");
-  const hosted = form.houseType === "hosted";
-  // Two columns from 1100px (CLAUDE.md "Start a House – vier Schritte" › Review): left the title, Join and Start over; right "Offer something?"
-  // and "Change photo" – so everything fits above the bar, the offer's fields and the picture row open too.
   return (
-    <div className="grid gap-(--flow-gap) split:grid-cols-2 split:gap-x-10">
-      <div className="min-w-0 space-y-(--flow-gap)">
-        <label className="block space-y-1.5" id={fieldId("title")}>
-          <span className="block text-small text-muted">{t("title")}</span>
-          {/* Suggested from theme + place + length while it's untouched (form.title empty); typed, it's checked (lib/moderation.ts). */}
-          <input value={form.title || autoTitle} maxLength={TITLE_MAX_NEW} onChange={(e) => patch({ title: e.target.value })} onBlur={() => touch("title")} aria-label={t("title")} aria-invalid={Boolean(errorOf("title")) || undefined} className="w-full border-0 bg-transparent p-0 text-h2 text-ink outline-none focus-visible:underline focus-visible:decoration-ink/30 focus-visible:underline-offset-8" />
-        </label>
-        <ErrorLine text={errorOf("title")} />
-        <div role="group" aria-label={t("join")}>
-          <p className="mb-2 text-small text-muted">{t("join")}</p>
-          <CapsuleChoice label={t("join")} value={form.joinMode} onChange={(joinMode) => patch({ joinMode })} options={[{ value: "instant", label: t("anyone") }, { value: "request", label: t("request") }]} />
-          {/* One line that changes with the pick – no hover, no tooltip. */}
-          <p className="mt-2 text-small text-muted">{form.joinMode === "instant" ? t("anyoneNote") : t("requestNote")}</p>
-        </div>
-        {after}
-      </div>
-      <div className="min-w-0 space-y-(--flow-gap)">
-        <div className="space-y-(--flow-gap-s)">
-          <div className="flex items-center justify-between gap-4">
-            <span>
-              <span className="block text-body text-ink">{t("offer")}</span>
-              <span className="block text-small text-muted">{t("offerHint")}</span>
-            </span>
-            <Switch on={hosted} label={t("offer")} noTooltip onChange={(on) => patch({ houseType: on ? "hosted" : "crew", hostExperience: on ? "program" : "rent", ...(!on && { hostFee: "" }) })} />
-          </div>
-          {hosted && (
-            <>
-              <OfferFields {...props} currency={currency} />
-              <label className="block max-w-md space-y-1.5">
-                <span className="block text-small font-semibold text-ink">{t("workLink")}</span>
-                <input id={fieldId("offerLink")} type="url" inputMode="url" value={form.offerLink} onChange={(e) => patch({ offerLink: e.target.value })} onBlur={() => touch("offerLink")} placeholder={t("workLinkPlaceholder")} aria-invalid={Boolean(errorOf("offerLink")) || undefined} className={formInput} />
-              </label>
-              <ErrorLine text={errorOf("offerLink")} />
-              <p className="text-small text-muted">{t("verifyNote")}</p>
-            </>
-          )}
-        </div>
-        <ChangePhoto form={form} patch={patch} photo={photo} />
-      </div>
+    <div id={fieldId("title")} className="text-center">
+      <input
+        value={form.title || autoTitle}
+        maxLength={TITLE_MAX_NEW}
+        onChange={(e) => patch({ title: e.target.value, titleEdited: true })}
+        onBlur={() => form.title.trim() && touch("title")}
+        aria-label={t("title")}
+        aria-invalid={Boolean(errorOf("title")) || undefined}
+        className="w-full rounded-3xl border-0 bg-(--create-field) px-6 py-5 text-center text-h2 text-ink outline-none focus-visible:ring-[1.5px] focus-visible:ring-(--text)"
+      />
+      <p className="mt-2 text-small tabular-nums text-muted">{(form.title || autoTitle).length} / {TITLE_MAX_NEW}</p>
+      <ErrorLine text={errorOf("title")} />
     </div>
   );
 }
 
 /**
- * "Change photo" (CLAUDE.md "Start a House – Bild automatisch"): a calm row of the place's pictures (3–5, from the House picture collection –
- * never a listing's), side by side, no page scrolling. A pick stays, whatever the theme or place does afterwards.
+ * 4.2 "Pick a photo": the place's pictures from the House picture collection (never a listing's) – a tap picks it and moves on. A pick stays,
+ * whatever the theme or place does afterwards.
  */
-function ChangePhoto({ form, patch, photo }: Pick<StepProps, "form" | "patch"> & { photo?: string }) {
+export function FinishPhotoStep({ form, patch, photo, onPicked }: Pick<StepProps, "form" | "patch"> & { photo?: string; onPicked: () => void }) {
   const t = useTranslations("create.newFlow.review");
-  const [open, setOpen] = useState(false);
-  const images = houseImagesFor(form.city || form.region, 5);
+  const images = photoChoicesFor(form.city || form.region, 6);
   return (
-    <div>
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="inline-flex items-center gap-2 text-small font-semibold text-muted underline-offset-4 hover:text-ink hover:underline">
-        <ImagePlus aria-hidden className="size-4" />
-        {t("changePhoto")}
-      </button>
-      {open && (
-        <div role="radiogroup" aria-label={t("changePhoto")} className="mt-3 flex gap-2 overflow-x-auto [scrollbar-width:none]">
-          {(images.length ? images : [NEUTRAL_HOUSE_IMAGE]).map((image) => {
-            const on = image.src === photo;
-            return (
-              <button
-                key={image.id}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                aria-label={image.alt}
-                onClick={() => patch({ photos: [image.src], photoPicked: true, cover: null, photoSources: {} })}
-                className={cn("relative aspect-4/5 w-[clamp(64px,9dvh,96px)] shrink-0 overflow-hidden rounded-xl bg-(--fill) outline-offset-2", on && "outline-2 outline-(--text)")}
-              >
-                <Img src={image.src} alt="" fill sizes="96px" className="object-cover" />
-                {on && (
-                  <span aria-hidden className="absolute right-1 top-1 grid size-5 place-items-center rounded-full bg-(--text) text-(--text-inverse)">
-                    <Check className="size-3" strokeWidth={3} />
-                  </span>
-                )}
-              </button>
-            );
-          })}
+    <div role="radiogroup" aria-label={t("changePhoto")} className="mx-auto grid max-w-[34rem] grid-cols-3 gap-3">
+      {images.map((image) => {
+        const on = image.src === photo;
+        return (
+          <button
+            key={image.id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            aria-label={image.alt}
+            onClick={() => {
+              patch({ photos: [image.src], photoPicked: true, cover: null, photoSources: {} });
+              onPicked();
+            }}
+            className={cn("press relative aspect-4/5 w-full overflow-hidden rounded-2xl bg-(--fill) outline-offset-2", on && "outline-2 outline-(--text)")}
+          >
+            <Img src={image.src} alt="" fill sizes="180px" className="object-cover" />
+            {on && (
+              <span aria-hidden className="absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-(--text) text-(--text-inverse)">
+                <Check className="size-3.5" strokeWidth={3} />
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 4.3 "Who can join?": two cards, each one sentence – a pick moves on. */
+export function FinishJoinStep({ form, patch, onPicked }: StepProps & { onPicked: () => void }) {
+  const t = useTranslations("create.newFlow.review");
+  return (
+    <div role="radiogroup" aria-label={t("join")} className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <ChoiceCard on={form.joinMode === "instant"} title={t("anyone")} text={t("anyoneNote")} onClick={() => { patch({ joinMode: "instant" }); onPicked(); }} />
+      <ChoiceCard on={form.joinMode === "request"} title={t("request")} text={t("requestNote")} onClick={() => { patch({ joinMode: "request" }); onPicked(); }} />
+    </div>
+  );
+}
+
+/** 4.4 "Offer something?": No (a Crew House) or Yes – then the short fields (what, its price per person, a link to one's work). */
+export function FinishOfferStep(props: StepProps & { currency: Currency }) {
+  const { form, patch, errorOf, touch, currency } = props;
+  const t = useTranslations("create.newFlow.review");
+  const hosted = form.houseType === "hosted";
+  const set = (on: boolean) => patch({ houseType: on ? "hosted" : "crew", hostExperience: on ? "program" : "rent", ...(!on && { hostFee: "" }) });
+  return (
+    <div className="space-y-(--flow-gap)">
+      <div role="radiogroup" aria-label={t("offer")} className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <ChoiceCard on={!hosted} title={t("offerNo")} text={t("offerNoText")} onClick={() => set(false)} />
+        <ChoiceCard on={hosted} title={t("offerYes")} text={t("offerYesText")} onClick={() => set(true)} />
+      </div>
+      {hosted && (
+        <div className="space-y-(--flow-gap-s)">
+          <OfferFields {...props} currency={currency} />
+          <label className="block space-y-1.5">
+            <span className="block text-small font-semibold text-ink">{t("workLink")}</span>
+            <input id={fieldId("offerLink")} type="url" inputMode="url" value={form.offerLink} onChange={(e) => patch({ offerLink: e.target.value })} onBlur={() => form.offerLink.trim() && touch("offerLink")} placeholder={t("workLinkPlaceholder")} aria-invalid={Boolean(errorOf("offerLink")) || undefined} className={formInput} />
+          </label>
+          <ErrorLine text={errorOf("offerLink")} />
+          <p className="text-small text-muted">{t("verifyNote")}</p>
         </div>
       )}
+    </div>
+  );
+}
+
+/** 4.5 The review: only a compact summary – each row opens its step and comes straight back – and what the caller adds (hints, Start over). */
+export function ReviewStep({ rows, after }: { /** Under the rows: the verify hint, profile hints, Start over (the caller's) */ after?: ReactNode; /** The answers, each opening its step (CLAUDE.md "Sprünge aus dem Review") */ rows?: ReviewRow[] }) {
+  const tRows = useTranslations("create.newFlow.review.rows");
+  return (
+    <div className="space-y-(--flow-gap)">
+      {rows && rows.length > 0 && (
+        <ul aria-label={tRows("label")} className="grid gap-x-8 md:grid-cols-2">
+          {rows.map((row) => (
+            <li key={row.key}>
+              <button type="button" data-review-row={row.key} onClick={row.onOpen} aria-label={tRows("edit", { what: tRows(row.key) })} className="-mx-2 flex h-10 w-[calc(100%+16px)] items-center gap-3 rounded-xl px-2 text-left transition-colors duration-150 hover:bg-(--fill)">
+                <span className="w-16 shrink-0 text-small text-muted">{tRows(row.key)}</span>
+                <span className="min-w-0 flex-1 truncate text-body text-ink">{row.value || "–"}</span>
+                <ChevronRight aria-hidden className="size-4 shrink-0 text-muted" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {after}
+    </div>
+  );
+}
+
+/** One draft on step 0: a photo card like the templates – "Draft" top left, ✕ top right, the title, the place, "{n} steps left". */
+function DraftStartCard({ draft }: { draft: StartDraft }) {
+  const t = useTranslations("create.newFlow.start");
+  const { form } = draft;
+  const auto = useAutoTitle(form);
+  const format = useFormat();
+  const place = form.city.trim() || form.region.trim();
+  const main = mainThemeOf(form);
+  const theme = !main ? "" : "custom" in main ? main.custom : format.vibe(main.vibe);
+  // Its title: typed, else the one made from theme + place + length – with only one of them "House in Phuket" / "Surf House"; only with nothing
+  // picked yet "Untitled House".
+  const title = form.title.trim() || auto || (place ? t("houseIn", { place: place.split(",")[0] }) : theme ? t("themeHouse", { theme }) : t("untitled"));
+  // Its picture: picked by hand or a place's, else the place's own from the collection (no place: the calm neutral one).
+  const photo = (form.photoPicked || form.simpuloPlaceId || form.placeId) && form.photos[0] ? form.photos[0] : autoHouseImage(place, customIsMain(form) ? "" : form.vibe).src;
+  return (
+    <div data-template-row-card data-draft-card={draft.id} className="explore-slide relative aspect-4/5 shrink-0 snap-start">
+      <button type="button" onClick={draft.open} aria-label={t("continueLabel", { title })} className="press relative block size-full overflow-hidden rounded-(--card-radius) bg-(--fill) text-left">
+        <Img src={photo} alt="" fill sizes="(min-width: 744px) 28vw, 85vw" className="object-cover" />
+        <span aria-hidden className="absolute inset-0 bg-linear-to-t from-shade/80 via-shade/25 to-transparent" />
+        <span className="absolute left-4 top-4 rounded-full bg-(--image-badge) px-3 py-1.5 text-small font-semibold text-on-image backdrop-blur-md">{t("draft")}</span>
+        <span className="absolute inset-x-0 bottom-0 flex flex-col gap-1 p-5 text-on-image">
+          <span className="line-clamp-2 text-card-title">{title}</span>
+          {place && <span className="truncate text-small opacity-85">{place}</span>}
+          <span className="text-small opacity-85">{t("stepsLeft", { count: draft.stepsLeft })}</span>
+        </span>
+      </button>
+      <button type="button" onClick={draft.remove} aria-label={t("deleteDraft", { title })} data-tooltip={t("deleteDraft", { title })} className="absolute right-3 top-3 grid size-9 place-items-center rounded-full bg-(--image-badge) text-on-image backdrop-blur-md transition-colors duration-150 hover:bg-shade/70">
+        <X aria-hidden className="size-4" strokeWidth={2.25} />
+      </button>
     </div>
   );
 }

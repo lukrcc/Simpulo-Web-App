@@ -3858,12 +3858,15 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 @media (min-width: 46.5rem) {
   :root {
     --topbar-ring: rgb(0 0 0 / 0.08);
-    --topbar-bg: #e2e2e5;
+    /* Glass (CLAUDE.md "Top-Leiste: nur schwebende Glas-Kapseln"): white 75 % – dark 70 % –, blurred and saturated behind. */
+    --topbar-bg: rgb(255 255 255 / 0.75);
+    --topbar-glass-filter: blur(20px) saturate(180%);
     --topbar-ink: #161616;
     --topbar-ink-muted: #4a4a4f;
   }
   :root[data-theme="dark"] {
-    --topbar-ring: rgb(255 255 255 / 0.22);
+    --topbar-ring: rgb(255 255 255 / 0.12);
+    --topbar-bg: rgb(28 28 30 / 0.7);
   }
   /* Both modes: the avatar's edge sits over the photo, its shadow stays outside. */
   :root [data-floating-header] [data-top-bar] [data-avatar-button] {
@@ -3885,6 +3888,12 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   }
   :root[data-theme="dark"] [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule]):not([data-avatar-button]) {
     box-shadow: inset 0 0 0 1px var(--topbar-ring), var(--float-shadow) !important;
+  }
+  :root[data-theme="dark"] [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule]):not([data-avatar-button], [aria-expanded="true"], [aria-pressed="true"]) {
+    background: var(--topbar-bg) !important;
+  }
+  :root[data-theme="dark"] [data-floating-header] [data-top-bar] .float-press:not([data-avatar-button], [aria-expanded="true"], [aria-pressed="true"]):hover {
+    background: color-mix(in srgb, var(--topbar-bg) 88%, white) !important;
   }
 
   /* ── Light mode: the fixed state ── */
@@ -3908,13 +3917,17 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   }
 }
 
-/* Top bar – no blur, no transitions (CLAUDE.md "Top-Bar Light Mode: ein fester Zustand"): from 744px no element of the top bar carries a
-   backdrop-filter (both modes, also the Dev menu's "glass"); nothing in them transitions background, colour, box-shadow or filter – only
-   pressing scales (100ms). */
+/* Top bar – each capsule its own glass (CLAUDE.md "Top-Leiste: nur schwebende Glas-Kapseln"), from 744px: the logo pill, the nav capsule and every
+   round button blur and saturate what's behind them (with -webkit- for Safari); the avatar is a photo – no glass. Nothing transitions
+   background, colour, box-shadow or filter – only pressing scales (100ms). Without backdrop-filter: nearly solid. */
 @media (min-width: 46.5rem) {
-  :root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-avatar-button]),
+  :root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule]):not([data-avatar-button]) {
+    -webkit-backdrop-filter: var(--topbar-glass-filter) !important;
+    backdrop-filter: var(--topbar-glass-filter) !important;
+  }
   :root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-avatar-button])::before,
-  :root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-avatar-button])::after {
+  :root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-avatar-button])::after,
+  :root [data-floating-header] [data-top-bar] [data-avatar-button] {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
@@ -3927,12 +3940,24 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
     transition-property: none !important;
   }
 }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media (min-width: 46.5rem) {
+    :root { --topbar-bg: rgb(255 255 255 / 0.96); }
+    :root[data-theme="dark"] { --topbar-bg: rgb(28 28 30 / 0.96); }
+  }
+}
 
 /* ── The guided steps' frame (CLAUDE.md "Abläufe – ein Step-Gerüst", components/flow/FlowShell.tsx): from 744px the frame is exactly the
    window under the top bar – nothing scrolls, so its spaces and headings scale with the height (dvh) instead of wrapping and running over. ── */
 .flow-shell {
   --flow-gap: clamp(12px, 3dvh, 36px);
   --flow-gap-s: clamp(8px, 1.6dvh, 18px);
+  /* The fixed stage (from 1100px): exactly as high as the preview card – one Explore feed column wide (.explore-slide), 4:5. The room above
+     it fits Start a House's step-0 head (title + line) and stays free in every step, so the stage never moves. A window too low for both:
+     the stage gives way (its content scales). */
+  --flow-stage-h: calc((var(--explore-w) - (var(--explore-cols) - 1) * var(--explore-gap)) / var(--explore-cols) * 1.25);
+  --flow-head-min: calc(var(--flow-gap) + min(var(--text-h1), 4.4dvh) * 1.1 + 4px + 1.5em + var(--flow-gap-s));
+  --flow-stage-row: min(var(--flow-stage-h), 100dvh - var(--header-total) - var(--tabbar-safe) - var(--flow-head-min) - var(--flow-gap-s));
 }
 @media (min-width: 46.5rem) {
   .flow-shell .text-h1 {
@@ -3958,4 +3983,56 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 /* Start a House's switches ("Offer something?"): graphite when on, like Settings – not sage. */
 .create-flow {
   --switch-on: var(--settings-switch-on);
+}
+
+/* The floating top bar has no ground (CLAUDE.md "Top-Leiste: nur schwebende Glas-Kapseln"): between the capsules it's transparent, the page
+   scrolls visibly behind them. */
+
+
+
+/* The logo pill's "search" part on Explore (CLAUDE.md "Suche in der Logo-Pille"): it grows in when Explore opens – the pill's width eases from
+   "simpulo" to "simpulo search 🔍" (250ms); reduced motion: no animation. */
+.logo-search-word {
+  max-width: 12rem;
+  opacity: 1;
+  transition:
+    max-width 250ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 200ms ease-out;
+}
+@starting-style {
+  .logo-search-word {
+    max-width: 0;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-search-word {
+    transition: none;
+  }
+}
+
+/* No band behind the top bar (CLAUDE.md "Top-Leiste: kein Streifen dahinter"), from 744px: the floating header and every wrapper in it
+   (the bar, its three zones, the search slot, the centre slot) paint nothing over the full width – no background, no blur, no mask, no
+   shadow, no ::before / ::after overlay – and let the pointer through. Only the capsules (logo pill, nav capsule, round buttons) take it
+   back and carry their own glass (the block "each capsule its own glass" above). */
+@media (min-width: 46.5rem) {
+  :root header[data-floating-header],
+  :root [data-floating-header] :is([data-top-bar], [data-top-start], [data-top-center], [data-top-end], [data-search-capsule], [data-center-slot], [data-account-zone], [data-round-zone]) {
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+    box-shadow: none !important;
+    pointer-events: none;
+  }
+  :root header[data-floating-header]::before,
+  :root header[data-floating-header]::after,
+  :root [data-floating-header] :is([data-top-bar], [data-top-start], [data-top-center], [data-top-end], [data-search-capsule], [data-center-slot])::before,
+  :root [data-floating-header] :is([data-top-bar], [data-top-start], [data-top-center], [data-top-end], [data-search-capsule], [data-center-slot])::after {
+    content: none !important;
+  }
+  :root [data-floating-header] :is(.material, [data-account-capsule], [data-avatar-button], [data-logo-home], [data-center-slot] > *, [data-saved-capsule], [data-open-house-capsule]) {
+    pointer-events: auto;
+  }
 }

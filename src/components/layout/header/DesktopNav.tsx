@@ -6,14 +6,16 @@
 // Right of ♡ the theme button (☾/☀) and the account: signed in the avatar (its menu), as a guest "Log in" and "Join" (the one filled capsule). Phones and tablets
 // below 1024px: nothing of this – they keep the tab bar.
 import { ProfileTrigger } from "@/components/profile/ProfileModal";
-import { CalendarCheck, LogOut, MessageCircle, Moon, Settings as SettingsIcon, Sun, UserRound, ArrowLeftRight, CircleHelp } from "lucide-react";
+import { CircleUserRound, LogOut, MessageCircle, Moon, Settings as SettingsIcon, Smartphone, Sun, UserRound, ArrowLeftRight, CircleHelp } from "lucide-react";
+import { openGetApp } from "@/components/GetAppDialog";
+import { useIsStandalone } from "@/lib/install";
 import { useThemeToggle } from "@/components/settings/ThemeSwitch";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useRequireAuth } from "@/components/auth/AuthProvider";
-import { CompassTab, HousePlusAccent, PeopleAccent, PeopleTab } from "@/components/ui/AccentIcons";
+import { CompassTab, HousePlusAccent, PeopleAccent } from "@/components/ui/AccentIcons";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
 import { Img } from "@/components/ui/Img";
 import { CountBadge } from "@/components/ui/CountBadge";
@@ -33,10 +35,13 @@ const NAV_ITEM =
 /** The word, with an invisible bold copy under it that holds the width (height 0). */
 const WORD = "inline-flex flex-col after:invisible after:block after:h-0 after:overflow-hidden after:font-semibold after:content-[attr(data-text)]";
 
-export function NavItem({ href, label, icon, active, accent = false }: { href: string; label: string; icon: ReactNode; active: boolean; /** Find my people / Open a House: the icon in the accent */ accent?: boolean }) {
+export function NavItem({ href, label, icon, active, accent = false, badge = 0 }: { href: string; label: string; icon: ReactNode; active: boolean; /** Find my people / Open a House: the icon in the accent */ accent?: boolean; /** A count on the icon (You: the open tasks) */ badge?: number }) {
   return (
     <Link href={href} aria-current={active ? "page" : undefined} data-on={active || undefined} data-nav-item className={NAV_ITEM}>
-      <span className={cn("flex", accent && "text-(--accent)")}>{icon}</span>
+      <span className={cn("relative flex", accent && "text-(--accent)")}>
+        {icon}
+        <CountBadge count={badge} />
+      </span>
       <span data-nav-word data-text={label} className={WORD}>
         {label}
       </span>
@@ -54,10 +59,13 @@ export function DesktopNav() {
   // Open a House: the existing way in (before the launch "Apply to host"; the first time the host onboarding) – guests run the flow too.
   const openEntry = useOpenHouseEntry();
   const on = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
+  const badges = useNavBadges();
+  const signedIn = Boolean(useStore().currentUserId);
   return (
     <nav data-desktop-nav aria-label={t("label")} className="flex h-full shrink-0 items-center gap-1 max-lg:hidden">
       <NavItem href="/" label={t("explore")} icon={<CompassTab aria-hidden active={false} strokeWidth={1.75} />} active={EXPLORE_RE.test(pathname)} />
-      <NavItem href="/network" label={t("people")} icon={<PeopleTab aria-hidden active={false} strokeWidth={1.75} />} active={on("/network")} />
+      {/* You (CLAUDE.md "You-Tab"): Manage and Network in one; its badge the open tasks (the round Manage button is gone). */}
+      <NavItem href="/you" label={t("you")} icon={<CircleUserRound aria-hidden strokeWidth={1.75} />} active={on("/you") || on("/manage")} badge={signedIn ? badges.manage : 0} />
       <span aria-hidden data-nav-divider className="mx-1 h-5 w-px shrink-0 bg-line" />
       <NavItem href="/go" label={tc("findPeople")} icon={<PeopleAccent aria-hidden />} active={on("/go")} accent />
       <NavItem href={openEntry.href} label={tc("openHouse")} icon={<HousePlusAccent aria-hidden />} active={on("/create")} accent />
@@ -98,14 +106,6 @@ export function DesktopRound() {
         <MessageCircle aria-hidden className="size-[18px]" strokeWidth={1.75} />,
         pathname === "/messages" || pathname.startsWith("/messages/"),
         <CountBadge count={badges.messages} />,
-      )}
-      {round(
-        "manage",
-        "/manage",
-        t("manage"),
-        <CalendarCheck aria-hidden className="size-[18px]" strokeWidth={1.75} />,
-        pathname === "/manage" || pathname.startsWith("/manage/"),
-        <CountBadge count={badges.manage} />,
       )}
     </div>
   );
@@ -161,6 +161,8 @@ function AvatarMenu() {
   const switchView = useSwitchView(router.push);
   // The owner view only for admins (CLAUDE.md "Avatar-Menü schlank"): null while the sign-in is being looked up – then nothing.
   const isAdmin = useIsAdmin() === true;
+  // "Get the app" – not in the installed app.
+  const standalone = useIsStandalone();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const menuId = useId();
@@ -219,6 +221,20 @@ function AvatarMenu() {
             <CircleHelp aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
             {t("help")}
           </Link>
+          {!standalone && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                close();
+                openGetApp();
+              }}
+              className={row}
+            >
+              <Smartphone aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
+              {t("getApp")}
+            </button>
+          )}
           {isAdmin && (
             <>
               {rule}

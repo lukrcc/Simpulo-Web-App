@@ -5,7 +5,7 @@
  */
 
 /** The top level – reached from the header's tabs or the tab bar, nothing to go back to. */
-const ROOTS = ["/", "/houses", "/manage", "/messages", "/profile"];
+const ROOTS = ["/", "/houses", "/you", "/messages", "/profile"];
 
 /** Pages that draw their own arrow (BackButton / BackLink in their head) – the header shows none, so there's only one. */
 const OWN_BACK = ["/house/", "/h/", "/u/", "/profile", "/me", "/settings", "/money", "/manage/all/", "/messages/", "/create", "/admin", "/preview"];
@@ -14,8 +14,8 @@ const OWN_BACK = ["/house/", "/h/", "/u/", "/profile", "/me", "/settings", "/mon
 const PARENTS: [prefix: string, parent: string][] = [
   ["/saved", "/profile"],
   ["/settings", "/profile"],
-  ["/invite/", "/manage"],
-  ["/claim/", "/manage"],
+  ["/invite/", "/you"],
+  ["/claim/", "/you"],
 ];
 
 /** The header's back target for this path in the installed app – null on the roots and on pages with their own arrow. */
