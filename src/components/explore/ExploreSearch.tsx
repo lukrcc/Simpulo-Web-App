@@ -37,7 +37,6 @@ import { themeOptionsOf } from "@/lib/themeOptions";
 import { DURATION_KEYS, eurRange, EMPTY_FILTERS, matchesFilters, FREE_KEYS, HOUSE_TYPE_KEYS, regionOfStay, SEARCH_LENGTH_KEYS, WORK_KEYS, withFilters, type ExploreFilters, type LengthKey } from "@/lib/exploreFilters";
 import { useActionZoneSlot, useHeaderSlot } from "@/lib/headerSlot";
 import { FLOAT_CAPSULE } from "@/components/ui/floatCapsule";
-import { useFlowBack } from "@/lib/flowSteps";
 import { LogoSearchMark } from "@/components/layout/LogoSearchMark";
 import { PanelSearch, rememberSearch, useSearchLabel } from "@/components/explore/PanelSearch";
 import { useHydrated } from "@/lib/useHydrated";
@@ -1089,33 +1088,15 @@ export function PeopleBar() {
 /**
  * The top bar inside the two flows (CLAUDE.md "Navigation umbauen", from 744px): exactly the row of Explore – [simpulo search] [Places]
  * [Find my people] [Open a House] (♡) – portalled into the header's slot. The flow's own capsule does nothing; everything else leaves the flow
- * (Open a House's draft saves itself). Top left a round ← from the second step (one step back), nothing at the first.
+ * (Open a House's draft saves itself). No ← top left: Back lives in the flow's bottom bar (CLAUDE.md "Abläufe – ein Step-Gerüst").
  */
 export function FlowBar({ flow }: { flow: "go" | "create" }) {
   const tFlow = useTranslations("explore.flowBar");
   const headerSlot = useHeaderSlot();
-  // One step back (CLAUDE.md "Navigation umbauen"): at the first step nothing top left; from the second a round ← like the ♡.
-  const stepBack = useFlowBack();
-  const header = headerSlot?.closest<HTMLElement>("[data-floating-header]") ?? null;
   if (!headerSlot) return null;
   return createPortal(
     <div role="navigation" aria-label={tFlow("label")} className="pointer-events-auto flex min-w-0 flex-nowrap items-center gap-2">
       <StandaloneBar flow={flow} />
-      {header &&
-        stepBack &&
-        createPortal(
-          // Top left on the page's edge, level with the bar: a round ← like the ♡ (its height, surface, shadow and interaction) – one step back.
-          <button
-            type="button"
-            data-flow-close
-            aria-label={tFlow("back")}
-            onClick={() => stepBack()}
-            className="material float-press pointer-events-auto absolute left-(--page-gutter) top-0 grid size-(--float-height) lg:top-[calc(100%+12px)] place-items-center rounded-full text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)"
-          >
-            <ArrowLeft aria-hidden className="size-5 md:size-[18px]" strokeWidth={2} />
-          </button>,
-          header,
-        )}
     </div>,
     headerSlot,
   );

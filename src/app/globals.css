@@ -3945,3 +3945,17 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
     font-size: min(var(--text-body-lg), 2.2dvh);
   }
 }
+/* Dev only: in the flows the dev button shrinks into the window's bottom-left corner – left of the page's margin and under the bottom bar, where
+   no content is (it never covers the cards, the review or the progress). */
+:root:has([data-flow-shell]) [data-dev-switcher] {
+  left: 6px;
+  bottom: 6px;
+}
+:root:has([data-flow-shell]) [data-dev-switcher] > button:last-child {
+  transform: scale(0.55);
+  transform-origin: bottom left;
+}
+/* Start a House's switches ("Offer something?"): graphite when on, like Settings – not sage. */
+.create-flow {
+  --switch-on: var(--settings-switch-on);
+}

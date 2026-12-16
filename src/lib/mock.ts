@@ -596,7 +596,7 @@ export interface Stay {
    *  Unset: hosted with a host fee, else crew (lib/houseModel.ts houseTypeOf). */
   houseType?: import("@/config/house-model").HouseType;
   /** Hosted: what the host offers ("daily surf lessons") and whether it's in the price */
-  offer?: { text: string; included: boolean; /** one emoji for the offer (the move-in sheet, the House page) */ emoji?: string; /** one line: what's included */ details?: string };
+  offer?: { text: string; included: boolean; /** one emoji for the offer (the move-in sheet, the House page) */ emoji?: string; /** one line: what's included */ details?: string; /** the host's work (Instagram, a website) */ link?: string };
   /**
    * Optional extras a guest can add in the move-in sheet (CLAUDE.md "Move-in-Konfigurator"), at most 4 – each with its price per person (in
    * the House's currency). Unset: from `offer` when it's an optional extra (lib/houseModel.ts optionalExtrasOf).
@@ -662,6 +662,8 @@ export interface Stay {
   placeId?: string;
   /** A Simpulo place (CLAUDE.md "Open a House – Place aus Simpulo Places"): a listed place it's booked in, through Simpulo */
   simpuloPlaceId?: string;
+  /** The place, one shape for a Simpulo Place and an outside link (CLAUDE.md "Start a House – Schritt 3"): only the type differs */
+  placeChoice?: import("@/lib/data/placeSearchSources").PlaceChoice;
   /** Open a House (CLAUDE.md "Open-a-House-Flow neu"): how the crew lives together – each their own thing · balanced · together */
   houseVibe?: "own" | "balanced" | "together";
   /** Where the place comes from: a Simpulo Place · a link · one of the host's own places · the crew decides */

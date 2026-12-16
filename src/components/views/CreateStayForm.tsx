@@ -1,13 +1,12 @@
 "use client";
 
 
-import { TemplatePublished, TemplateReview } from "@/components/create/TemplateReview";
+import { TemplatePublished } from "@/components/create/TemplatePublished";
+import { autoHouseImage } from "@/lib/data/houseImages";
 import { setFlowBack, useStepHistory } from "@/lib/flowSteps";
 import { FlowShell } from "@/components/flow/FlowShell";
 import { SimpuloPlacesStep } from "@/components/create/SimpuloPlacesStep";
-import { CoverTitleStep, CrewRoomsStep, DURATIONS, PlaceSourceStep, WhereWhenStep } from "@/components/create/NewFlowSteps";
-import { roomPricesOf } from "@/components/create/model";
-import { verificationOf } from "@/lib/verification";
+import { CrewPlaceStep, ReviewStep, StartStep, useAutoTitle, WhereWhenStep } from "@/components/create/NewFlowSteps";
 import { confirmContact, patchOnboarding } from "@/lib/admin/store";
 import { cleanSpace } from "@/config/space";
 import { useDepthChoice } from "@/config/platform";
@@ -37,7 +36,6 @@ import {
   PriceStep,
   DepthStep,
   ProfileNote,
-  ReadySummary,
   RulesDetail,
   SourceStep,
   TemplatePicker,
@@ -75,9 +73,9 @@ import {
   formFromStay,
   hasContent,
   initialForm,
+  templateForm,
   invitesOf,
   isDetail,
-  placeShare,
   kindBudget,
   prefillOf,
   simpuloRent,
@@ -96,6 +94,7 @@ import {
   type FormState,
   type HouseTemplate,
   type StepKey,
+  isLink,
 } from "@/components/create/model";
 import { availableMonthsOf } from "@/lib/simpuloPlaces";
 import { ENTRY_PARAM, isOpenEntry, type OpenEntry } from "@/config/open-house-entries";
@@ -114,7 +113,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { useFeatureFlag } from "@/lib/featureFlags";
 import { useFormat } from "@/i18n/format";
-import { CATEGORY_IMAGE, TYPE_IMAGE, accommodationOf, type AccommodationCategoryId } from "@/config/accommodation";
+import { accommodationOf } from "@/config/accommodation";
 import { findUser, getCrew, getCurrentUser, houseInviteUrl, isCrewMember, useStore, type PersonEntry } from "@/lib/store";
 import { friendsOf, livedWithPeople, yourPeople } from "@/lib/yourPeople";
 import { maxCrewOf, placeById, placesOf, windowsOf } from "@/lib/ownPlaces";
@@ -167,7 +166,6 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const tErrors = useTranslations("create.errors");
   const tDraft = useTranslations("growth.draft");
   const tDetails = useTranslations("create.details");
-  const tReady = useTranslations("create.ready");
   const tModel = useTranslations("house.model");
   const tDepth = useTranslations("create.depth");
   const tHome = useTranslations("create.home");
@@ -222,7 +220,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const reviewOf = (filled: Partial<FormState>, params: URLSearchParams) => Boolean(filled.templateId) && params.get("step") === "review";
   const [step, setStep] = useState<StepKey>(() =>
     // A draft goes on at the step it was left at (if that step is still in its flow).
-    editing ? (detailParam ?? "details") : draft ? (newFlowOf(draft.form).includes(draft.step) ? draft.step : startFor(draft.form)) : prefill ? (reviewOf(prefill, new URLSearchParams(window.location.search)) ? "ready" : startFor({ ...initialForm, ...prefill })) : "vibe",
+    editing ? (detailParam ?? "details") : draft ? (newFlowOf(draft.form).includes(draft.step) ? draft.step : startFor(draft.form)) : prefill ? (reviewOf(prefill, new URLSearchParams(window.location.search)) ? "ready" : startFor({ ...initialForm, ...prefill })) : "start",
   );
   // The steps of this form (a new House: the flow; editing: its own list), and the optional details behind them.
   const flowAll = newFlowOf(form);
@@ -289,7 +287,6 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const bodyRef = useRef<HTMLDivElement>(null);
   const shownStep = useRef(step);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [payoutsLater, setPayoutsLater] = useState(false);
   // Read on the client only: the page is prerendered, and a clock value must not be baked into it.
   // "" (server / hydration) simply means "no earliest date yet".
   const today = useSyncExternalStore(noSubscribe, todayString, () => "");
@@ -356,7 +353,9 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const errorsOf = (key: StepKey): FieldErrors => stepErrors(key, { form, me, minSpots, today, editing, starters, place: ownPlace });
   const titleMax = titleMaxFor(editing);
   const titleIdeas = useTitleSuggestions(form, titleMax);
-  const input = () => toInput(form, { me, editing, today, fallbackTitle: titleIdeas[0] ?? "", preferredCurrency, depthOn });
+  // A new House's title makes itself (theme + place + how long, CLAUDE.md "Start a House – vier Schritte") until it's typed over.
+  const autoTitle = useAutoTitle(form);
+  const input = () => toInput(form, { me, editing, today, fallbackTitle: (editing ? "" : autoTitle) || titleIdeas[0] || "", preferredCurrency, depthOn });
   const suggestions = useMemo(() => coversFromHouses(store.stays, { vibe: form.vibe, city: form.city, region: form.region }), [store.stays, form.vibe, form.city, form.region]);
 
   // Autosave: every change is the draft (not while it's still open which one it'll be, not once opened, and never when editing).
@@ -411,6 +410,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     if (error.key === "tooLong") return tErrors("tooLong", { max: error.max });
     if (error.key === "titleLength") return tErrors("titleLength", { min: error.min, max: error.max });
     if (error.key === "hostFeeTooHigh") return tErrors("hostFeeTooHigh", { max: format.price(error.max, previewStay.currency) });
+    if (error.key === "userText") return tErrors(`userText.${error.problem}`, { max: error.max });
     if (error.key === "roomsSum") return tErrors("roomsSum", { total: format.price(error.total, previewStay.currency) });
     return tErrors(error.key);
   }
@@ -439,7 +439,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
 
   /** First invalid step jumps into view with its errors; true when everything is valid. */
   function validateAll(): boolean {
-    for (const key of steps) {
+    for (const key of editing ? steps : [...steps, "ready" as StepKey]) {
       const errors = errorsOf(key);
       if (Object.keys(errors).length > 0) {
         showProblems(key, errors);
@@ -483,7 +483,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     // Logged out: log in first, then publish – the draft is still in state, nothing is lost.
     // Built for someone else (admin mode): a prepared House with a claim link, assigned to the contact – not the admin's.
     if (claimFor) {
-      const { id } = store.createStay(input(), [], { invite: [], claimFor: { name: claimFor.name, photoUrl: "", contactId: claimFor.contactId } });
+      const { id } = store.createStay(withCover(input()), [], { invite: [], claimFor: { name: claimFor.name, photoUrl: "", contactId: claimFor.contactId } });
       patchOnboarding(claimFor.contactId, { status: "draftBuilt", stayId: id });
       clearDraft();
       showToast(t("builtFor", { name: claimFor.name }));
@@ -493,7 +493,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     requireAuth((userId) => hostCode.gate(userId, () => requireVerified(() => {
       // "I live here": the place is saved to Your places first (only with the host's statement), and this House is its first window.
       const savedPlaceId = form.placeMode === "set" && form.savePlace && !form.placeId && form.allowedToHost ? savePlace() : null;
-      const { id, linkToken } = store.createStay({ ...input(), ...(savedPlaceId && { placeId: savedPlaceId }) }, [], { invite: [], againFrom: form.againFrom || undefined, link: false, ...(entry && { entry }) });
+      const { id, linkToken } = store.createStay({ ...withCover(input()), ...(savedPlaceId && { placeId: savedPlaceId }) }, [], { invite: [], againFrom: form.againFrom || undefined, link: false, ...(entry && { entry }) });
       // Their Founding-Link (path A): the badge, and the contact „Bestätigt“ in Akquise.
       if (founding) {
         store.setFoundingHost(userId, true);
@@ -505,19 +505,6 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       setOpenedId(id);
       window.scrollTo({ top: 0 });
     }, userId)), { reason: "open" });
-  }
-
-  // A House from a Suggested House (CLAUDE.md "Suggested Houses haben keine eigene Seite"): its review checks dates, budget, the Host terms and
-  // the profile itself (TemplateReview), then this makes it – a real House with its templateId, no place yet, the host the signed-in person.
-  const templatePublish = useRef<() => void>(() => {});
-  const tStart = useTranslations("startHouse");
-  function publishTemplate() {
-    requireAuth(() => {
-      const { id } = store.createStay(input(), [], { invite: [], link: false, ...(entry && { entry }) });
-      clearDraft();
-      setOpenedId(id);
-      window.scrollTo({ top: 0 });
-    }, { reason: "open" });
   }
 
   /** The place found for this House, saved as the host's own: kind, photos, rooms (free spots + the host's), rules, city, rental, rent. */
@@ -548,7 +535,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     // "Host from your place": a saved place fills in what it knows – the flow goes on at the first step still open.
     if (step === SOURCE_STEP) {
       const place = form.source === "own" ? placeById(placeRecords, form.placeId) : undefined;
-      if (!place) return open("vibe");
+      if (!place) return open("where");
       const filled = placeForm(place, lastWindowOf(place.id));
       const target = startFor(filled);
       setForm(target === "price" ? { ...filled, ...placeRent(filled, today, place) } : filled);
@@ -559,6 +546,17 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       return open(home);
     }
     goOn(step);
+  }
+
+  /** A template from step 0 (a Suggested House): place, month, how long, theme, vibe, crew, picture filled in – straight to the Review; Back goes
+   *  through every step before it (all answered, all changeable). */
+  function applyTemplate(template: Stay) {
+    const filled: FormState = { ...initialForm, ...templateForm(template, todayString()) };
+    setForm(filled);
+    setSkip(new Set());
+    setTouched(new Set());
+    setAttempted(new Set());
+    open("ready");
   }
 
   /** On to the step after `from` in the flow (with what entering "Price" fills in). */
@@ -633,25 +631,22 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const demand = useSearchDemand({ city: form.city, region: form.region, startDate: previewStay.startDate, endDate: previewStay.endDate, vibe: form.vibe });
   const themeName = form.customVibe?.trim() || (form.vibe ? format.vibe(form.vibe) : "");
   const tFlow = useTranslations("create.flow");
-  const tNew = useTranslations("create.newFlow");
-  const tCommon = useTranslations("common");
-  const share = placeShare(form);
   // "Host from your place": the rental period on "Where and when?", what the price came from on "Crew and price".
   const rentSource = rentSourceOf(form, ownPlace);
   const windowBounds = form.datesMode === "exact" ? { start: form.startDate, end: form.endDate } : monthBounds(form.month, today, form.monthEnd);
   const windowNights = windowBounds.start && windowBounds.end ? nightsBetween(windowBounds.start, windowBounds.end) : 0;
   const rentalNote = rentSource?.rentFrom && rentSource.rentTo ? tHome("rental", { range: format.longRange(rentSource.rentFrom, rentSource.rentTo) ?? "" }) : undefined;
   const rentNote = rentSource && windowNights > 0 ? tHome("fromRent", { rent: format.price(rentSource.monthlyRent, ownPlace?.currency ?? previewStay.currency), nights: windowNights }) : undefined;
-  const kindPlace = accommodationOf(form.accommodationType);
-  // "Villa" – or "Picked with the crew" for "Not sure yet".
-  const placeLine = form.placeMode === "set" ? (share ? tFlow("placeSet", { total: format.price(share.total, previewStay.currency) }) : tFlow("placeSetTitle")) : form.placeMode === "together" ? tFlow("placeTogether") : "";
-  // Until there's a cover, the preview shows what's chosen: the picture of the kind of place, else a picture of the theme (and the place,
-  // once there is one) from the Houses – never an empty surface once there's an answer.
-  const kindCategory = kindPlace?.category.id ?? (form.accommodationCategory && form.accommodationCategory !== "unsure" ? form.accommodationCategory : "");
-  const previewImage = (form.accommodationType && TYPE_IMAGE[form.accommodationType]) || (kindCategory && CATEGORY_IMAGE[kindCategory as AccommodationCategoryId]) || (form.vibe && form.customVibe === null ? suggestions[0] : undefined) || undefined;
+  // The picture (CLAUDE.md "Start a House – Bild automatisch"): picked by hand ("Change photo") or brought by a Simpulo Place / the host's own
+  // place, it stays; otherwise it follows the place and the theme by itself (lib/data/houseImages.ts – never a listing's photos).
+  const fixedPhoto = !editing && (form.photoPicked || Boolean(form.simpuloPlaceId || form.placeId)) ? form.photos[0] : undefined;
+  const previewImage = editing ? undefined : (fixedPhoto ?? autoHouseImage(form.city || form.region, form.customVibe === null ? form.vibe : "").src);
+  // A new House opens with exactly the picture its preview shows.
+  const withCover = <T extends { photos?: string[] }>(i: T): T => (editing || !previewImage || fixedPhoto ? i : { ...i, photos: [previewImage] });
   // The preview of a new House builds itself up from the answers; editing shows the House as it is.
   // The live preview (CLAUDE.md "Start a House – Draft automatisch" › Vorschau-Karte): exactly Explore's House card (HouseCard, one feed
   // column wide – .explore-slide), not a variant of its own. Until there's a photo or a title: the kind's or the theme's picture, a suggested title.
+  const tHouseVibe = useTranslations("create.newFlow");
   const cardStay: Stay = editing ? previewStay : { ...previewStay, title: previewStay.title || titleIdeas[0] || themeName };
   const card = (
     <HouseCard
@@ -659,21 +654,19 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       host={me}
       crew={me ? [me] : []}
       preview
-      photos={!editing && form.photos.length === 0 && previewImage ? [previewImage] : undefined}
+      badge={editing ? undefined : tHouseVibe(`vibes.${form.houseVibe}.name`)}
+      // The place (CLAUDE.md "Start a House – Schritt 3"): a picked Simpulo Place by its name (its photo is the card's), a pasted link only
+      // "Place picked" – nothing of the outside page is ever shown.
+      placeLabel={editing ? undefined : form.placeSource === "simpulo" && simpuloPlace ? simpuloPlace.name : form.placeSource === "link" && isLink(form.listingUrl.trim()) ? tHouseVibe("crewPlace.picked") : undefined}
+      // Exact dates as on every card; only a month: "July · dates with crew" (CLAUDE.md "Start a House – Dauer und Datum").
+      dateLine={editing || form.datesMode === "exact" || !form.month ? undefined : `${monthName(form.month)} · ${tHouseVibe("datesWithCrew")}`}
+      photos={previewImage ? [previewImage] : undefined}
       photoPlaceholder={t("photoPlaceholder")}
     />
   );
 
 
-  // "Check & open" (CLAUDE.md "Open-a-House-Flow neu"): the place's honest status, the rooms' prices, the host's own room, getting paid.
-  const placeStatusLine = form.placeSource === "simpulo" ? tNew("ready.placeSimpulo") : form.placeSource === "link" ? tNew("ready.placeLink") : form.placeSource === "own" ? tNew("ready.placeOwn") : form.placeSource === "crew" || form.placeMode === "together" ? tNew("ready.placeCrew") : placeLine;
-  const roomShares = roomPricesOf(form) ?? [];
-  const hostShare = roomShares.find((r) => r.host);
-  const guestPays = roomShares.filter((r) => !r.host).map((r) => r.pays);
-  const roomsLine = form.placeMode === "together"
-    ? form.budgetMin && form.budgetMax ? `${format.price(Number(form.budgetMin), previewStay.currency)}–${format.price(Number(form.budgetMax), previewStay.currency)} ${tCommon("pp")}` : ""
-    : guestPays.length ? (Math.min(...guestPays) === Math.max(...guestPays) ? format.price(guestPays[0], previewStay.currency) : `${format.price(Math.min(...guestPays), previewStay.currency)}–${format.price(Math.max(...guestPays), previewStay.currency)}`) : "";
-  const needsPayouts = !me || verificationOf(me).level !== "payouts_ready";
+  const tVerify = useTranslations("verification");
   const locked = editing?.accommodationStatus === "locked";
   const stepProps: StepProps = { form, patch, errorOf, touch };
   const invalid = steps.filter((key) => Object.keys(errorsOf(key)).length > 0 && (Boolean(editing) || isDetail(key)));
@@ -691,8 +684,8 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const body = (
     <>
       {step === SOURCE_STEP && <SourceStep {...stepProps} places={myPlaces} windows={windowCounts} />}
+      {step === "start" && <StartStep onScratch={() => goOn("start")} onTemplate={applyTemplate} />}
       {step === "vibe" && <VibeStep {...stepProps} editing={Boolean(editing)} />}
-      {step === "place" && !editing && <PlaceSourceStep {...stepProps} today={today} currency={previewStay.currency} myPlaces={myPlaces} />}
       {step === "placeSave" && <PlaceSaveStep {...stepProps} currency={previewStay.currency} />}
       {step === "houseType" && <HouseTypeStep {...stepProps} currency={previewStay.currency} editing={Boolean(editing)} />}
       {step === "when" && <WhereStep {...stepProps} today={today} editing={false} rentalNote={rentalNote} part="when" allowedMonths={simpuloMonths} />}
@@ -704,8 +697,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       {step === "where" && editing && <WhereStep {...stepProps} today={today} editing rentalNote={rentalNote} part="both" allowedMonths={simpuloMonths} />}
       {step === "where" && !editing && <WhereWhenStep {...stepProps} today={today} allowedMonths={simpuloMonths} />}
       {step === "cover" && editing && <CoverStep {...stepProps} suggestions={suggestions} />}
-      {step === "cover" && !editing && <CoverTitleStep {...stepProps} suggestions={form.simpuloPlaceId || form.placeId ? [] : suggestions} />}
-      {step === "crew" && !editing && <CrewRoomsStep {...stepProps} currency={previewStay.currency} minSpots={minSpots} maxSpots={form.placeId && ownPlace ? maxCrewOf(ownPlace) : undefined} />}
+      {step === "crew" && !editing && <CrewPlaceStep {...stepProps} minSpots={minSpots} maxSpots={form.placeId && ownPlace ? maxCrewOf(ownPlace) : undefined} placeName={simpuloPlace?.name ?? ownPlace?.name} />}
       {step === "crew" && editing && <CrewStep {...stepProps} currency={previewStay.currency} locked={locked} minSpots={minSpots} editing={Boolean(editing)} rentNote={rentNote} maxSpots={form.placeId && ownPlace ? maxCrewOf(ownPlace) : undefined} />}
       {step === "title" && <TitleDetail {...stepProps} titleMax={titleMax} />}
       {step === "photos" && <PhotosDetail {...stepProps} />}
@@ -731,62 +723,33 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
           />
         </div>
       )}
-      {step === "ready" && form.templateId && (
-        <TemplateReview form={form} patch={patch} me={me} today={today} currency={previewStay.currency} placeLabel={format.placeLabel(previewStay)} publishRef={templatePublish} onPublish={publishTemplate} />
-      )}
-      {step === "ready" && !form.templateId && (
-        <div className="space-y-6">
-          <ReadySummary
-            onEdit={(key) => {
-              setFromList(true);
-              open(key);
-            }}
-            // A calm list, each row with "Edit" back to its step (and back here with "Done"). What's optional comes after opening, in Manage.
-            rows={[
-              { key: "theme", label: tReady("theme"), value: themeName, step: "vibe" as StepKey },
-              { key: "vibe", label: tNew("ready.vibe"), value: tNew(`vibes.${form.houseVibe}.name`), step: "vibe" as StepKey },
-              { key: "houseType", label: tNew("ready.type"), value: [form.houseType === "hosted" ? tNew("hostedHouse") : tNew("crewHouse"), form.houseType === "hosted" ? form.offerText.trim() : ""].filter(Boolean).join(" · "), step: "houseType" as StepKey },
-              { key: "where", label: tNew("ready.where"), value: format.placeLabel(previewStay), step: "where" as StepKey },
-              { key: "when", label: tNew("ready.when"), value: [format.stayDatesLong(previewStay), (DURATIONS as readonly string[]).includes(form.duration) ? tNew(`durations.${form.duration as "1m"}`) : ""].filter(Boolean).join(" · "), step: "where" as StepKey },
-              { key: "place", label: tNew("ready.place"), value: placeStatusLine, step: "place" as StepKey },
-              { key: "crew", label: tNew("ready.crew"), value: format.people(form.spotsTotal), step: "crew" as StepKey },
-              { key: "rooms", label: tNew("ready.rooms"), value: roomsLine, step: "crew" as StepKey },
-              { key: "title", label: tNew("ready.title"), value: form.title.trim(), step: "cover" as StepKey },
-              ...(depthOn ? [{ key: "depth", label: tReady("depth"), value: tDepth(`${form.depth ?? suggestedDepth(form.vibe || null)}.title`), step: "depth" as StepKey }] : []),
-            ]}
-          />
-          {/* What happens next (CLAUDE.md "Open-a-House-Flow neu"): the four steps; the host's own room; getting paid – opening needs no verification. */}
-          <section className="space-y-3">
-            <h2 className="text-body font-semibold text-ink">{tNew("ready.nextTitle")}</h2>
-            <ol className="space-y-2">
-              {(["next1", "next2", "next3", "next4"] as const).map((k, i) => (
-                <li key={k} className="flex items-baseline gap-3 text-body text-ink">
-                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-ink/8 text-small font-semibold tabular-nums">{i + 1}</span>
-                  {tNew(`ready.${k}`)}
-                </li>
-              ))}
-            </ol>
-            {hostShare && <p className="text-small text-muted">{tNew("ready.ownRoom", { amount: format.price(hostShare.pays, previewStay.currency) })}</p>}
-          </section>
-          {needsPayouts && !payoutsLater && (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-(--create-option) px-4 py-3">
-              <p className="min-w-0 flex-1 text-small text-ink">{tNew("ready.getPaid")}</p>
-              <Link href="/settings/verification" className="text-small font-semibold text-ink underline-offset-4 hover:underline">
-                {tNew("ready.verifyNow")}
-              </Link>
-              <button type="button" onClick={() => setPayoutsLater(true)} className="text-small font-semibold text-muted hover:text-ink">
-                {tNew("ready.later")}
-              </button>
+      {step === "ready" && (
+        <ReviewStep
+          {...stepProps}
+          autoTitle={autoTitle}
+          currency={previewStay.currency}
+          photo={previewImage}
+          after={
+            <div className="space-y-2">
+              <ProfileNote me={me} />
+              {/* Voluntary: never a lock on publishing, only why it helps. */}
+              {me && !me.verified && (
+                <p className="text-small text-muted">
+                  {tVerify.rich("createHint", { link: (chunks) => <Link href="/settings/verification" className="font-semibold text-ink underline-offset-4 hover:underline">{chunks}</Link> })}
+                </p>
+              )}
+              {/* "Start over": only here, in the overview at the end – a quiet text link that asks once (CLAUDE.md "Start a House – Draft automatisch"). */}
+              {!editing && <StartOverLink onConfirm={() => startOver()} />}
             </div>
-          )}
-        </div>
+          }
+        />
       )}
     </>
   );
 
-  const tVerify = useTranslations("verification");
   const stepValid = Object.keys(currentErrors).length === 0;
-  const canGoBack = step !== SOURCE_STEP && step !== "vibe" && !(editing && step === "details");
+  // Back from the flow's second step on (Start, or "Host from your place", is the first); editing from anything but the list and the theme.
+  const canGoBack = step !== SOURCE_STEP && (editing ? step !== "vibe" && step !== "details" : flowAll.indexOf(step) > 0);
   // The top bar's ← (from the second step; at the first its ✕ leaves the flow).
   const backRef = useRef<() => void>(() => {});
   useEffect(() => {
@@ -803,6 +766,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   // The steps a start answered don't count (unless one is open again): the count says what's really left.
   const flowSteps: StepKey[] = flowAll.filter((k) => k === step || !skip.has(k) || Object.keys(errorsOf(k)).length > 0);
   const flowIndex = flowSteps.indexOf(step);
+  const barSteps: StepKey[] = flowSteps.filter((k) => k !== "start");
   const progress = !editing && flowIndex >= 0 ? flowIndex / Math.max(1, flowSteps.length - 1) : null;
   const flowStep = OPEN_HOUSE_STEPS.find((s) => s.id === step);
   const secondsLeft = (flowSteps.length - flowIndex) * SECONDS_PER_STEP;
@@ -829,11 +793,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
         </Button>
       )
     ) : null
-  ) : step === "ready" && form.templateId ? (
-    <Button size="md" onClick={() => templatePublish.current()}>
-      {tStart("publish")}
-    </Button>
-  ) : step === "ready" ? (
+  ) : step === "start" ? null : step === "ready" ? (
     <Button size="md" onClick={publish} disabled={!profileReady}>
       {/* Guests ran the whole flow (CLAUDE.md "Gäste"): they join here – the draft stays and is opened right after signing in. */}
       {store.currentUserId ? t("publish.button") : t("publish.joinToOpen")}
@@ -861,40 +821,24 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   // No box: the question lies free on the page. Each new one cross-fades in (200ms; the key restarts it). Back and Next always sit in one
   // row at the bottom of the column – level with the card's bottom edge while the question is shorter than the card.
   const question = (
-    <section className={cn("flex flex-col", editing ? "split:min-h-(--create-card-h)" : "md:my-auto")}>
-      <div key={step} className="animate-[fade-in_200ms_ease-out] motion-reduce:animate-none">
+    // Step 0 fills the frame (its cards take the height there is); every other step sits in the middle of it.
+    <section className={cn("flex flex-col", editing ? "split:min-h-(--create-card-h)" : step === "start" ? "md:min-h-0 md:flex-1" : "md:my-auto")}>
+      <div key={step} className={cn("animate-[fade-in_200ms_ease-out] motion-reduce:animate-none", step === "start" && "flex min-h-0 flex-1 flex-col")}>
         {/* The flow's name on top (CLAUDE.md "Einstieg in den Abläufen"): the first step introduces it (big heading, one sentence, the question a
             step smaller); from the second only the small grey line "Open a House · Step n of m". Editing keeps its own head. */}
-        {stepLine && flowIndex === 0 ? (
+        {stepLine && <p className="mb-2 text-small text-muted">{tFlow("flowName")}</p>}
+        {/* Step 0 (CLAUDE.md "Start a House – Templates"): "Open a House" and a short line; every other step its question. */}
+        {!editing && step === "start" ? (
           <>
-            <p className="text-small text-muted">{tFlow("flowName")}</p>
-            <p className="mt-1 text-h1 text-ink">{tFlow("introTitle")}</p>
-            <p className="mb-5 mt-2 max-w-[60ch] text-body-lg text-muted">{tFlow("introText")}</p>
+            <h1 className="text-h1 text-ink">{t("newFlow.start.title")}</h1>
+            <p className="mt-1 max-w-[60ch] text-body text-muted">{t("newFlow.start.subtitle")}</p>
           </>
-        ) : (
-          stepLine && <p className="mb-2 text-small text-muted">{tFlow("flowStep", { current: flowIndex + 1, total: flowSteps.length })}</p>
-        )}
-        {stepLine && flowIndex === 0 ? (
-          <h1 className="text-h2 text-ink">{step === INVITE_STEP && form.againFrom ? t("questions.inviteAgain") : t(`questions.${(!editing && flowStep ? flowStep.title : step) as "vibe"}`)}</h1>
         ) : (
           <h1 className="text-h1 text-ink">{step === INVITE_STEP && form.againFrom ? t("questions.inviteAgain") : t(`questions.${(!editing && flowStep ? flowStep.title : step) as "vibe"}`)}</h1>
         )}
-        <div ref={bodyRef} className={editing ? "mt-6" : "mt-(--flow-gap)"}>
+        <div ref={bodyRef} className={editing ? "mt-6" : cn("mt-(--flow-gap)", step === "start" && "flex min-h-0 flex-1 flex-col")}>
           {body}
         </div>
-        {step === "ready" && !form.templateId && (
-          <div className="mt-8 space-y-3">
-            <ProfileNote me={me} />
-            {/* Voluntary: never a lock on publishing, only why it helps. */}
-            {me && !me.verified && (
-              <p className="text-small text-muted">
-                {tVerify.rich("createHint", { link: (chunks) => <Link href="/settings/verification" className="font-semibold text-ink underline-offset-4 hover:underline">{chunks}</Link> })}
-              </p>
-            )}
-          </div>
-        )}
-        {/* "Start over": only here, in the overview at the end – a quiet text link that asks once (CLAUDE.md "Start a House – Draft automatisch"). */}
-        {step === "ready" && !editing && <StartOverLink onConfirm={() => startOver()} />}
       </div>
       {/* Editing (a list, no guided steps): Back and Next as a fixed bar at the bottom – the page's tone, no line; its buttons on the question's
           column. The new House's steps have theirs in the shared frame (FlowShell). */}
@@ -971,13 +915,15 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
         return (
           <FlowShell
             data-create-steps
-            steps={flowSteps.length}
-            current={Math.max(0, flowIndex)}
-            progressLabel={tFlow("progress", { current: flowIndex + 1, total: flowSteps.length })}
+            // Step 0 isn't a segment (only steps 1–4); from a template steps 1–3 already show as done. No preview card on step 0.
+            steps={barSteps.length}
+            current={barSteps.indexOf(step)}
+            progressLabel={tFlow("progress", { current: Math.max(1, barSteps.indexOf(step) + 1), total: barSteps.length })}
             onBack={canGoBack ? back : null}
             backLabel={t("back")}
             actions={actions}
-            aside={aside}
+            aside={step === "start" ? undefined : aside}
+            noBar={step === "start"}
             className="create-flow animate-[fade-in_150ms_ease-out] motion-reduce:animate-none"
           >
             {inner}
@@ -1136,7 +1082,7 @@ function StartOverLink({ onConfirm }: { onConfirm: () => void }) {
   const [asking, setAsking] = useState(false);
   const link = "font-semibold text-ink underline-offset-4 hover:underline";
   return (
-    <p data-start-over className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted">
+    <p data-start-over className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted">
       {asking ? (
         <>
           <span>{t("discardTitle")}</span>

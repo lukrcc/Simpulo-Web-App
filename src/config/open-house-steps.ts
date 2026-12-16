@@ -7,28 +7,26 @@ export const OPEN_HOUSE_PARTS = ["idea", "place", "crew"] as const;
 export type OpenHousePart = (typeof OPEN_HOUSE_PARTS)[number];
 
 export interface OpenHouseStep {
-  id: "vibe" | "houseType" | "where" | "place" | "crew" | "depth" | "cover" | "ready";
+  id: "start" | "vibe" | "houseType" | "where" | "place" | "crew" | "depth" | "cover" | "ready";
   part: OpenHousePart;
   /** Key under create.questions */
   title: string;
   required: boolean;
   component: string;
-  /** Only sometimes: "set" – only with "I have a place" (a new one); "notOwn" – not for a window of the host's own place; "depth" – only while the depth choice is on */
+  /** Only sometimes: "depth" – only while the depth choice is on */
   when?: "set" | "notOwn" | "depth";
 }
 
-// The new flow (CLAUDE.md "Open-a-House-Flow neu"): three parts, seven steps, every question once – the idea (theme + vibe, Crew or Hosted),
-// where & when (place, month, duration → dates; the place: your places · a Simpulo Place · a link · the crew decides), crew & price (people
-// and rooms with the rent per room; cover and title; check and open).
+// Start a House in four steps (CLAUDE.md "Start a House – vier Schritte"): as few questions as it takes – where, when, what about, how many.
+// 0 Start (from scratch; templates follow) · 1 Where & when (place, month, how long) · 2 What's it about (theme, House vibe) · 3 Crew & place
+// (people, a link or the crew decides) · 4 Review (title, join, "Offer something?", open). Everything else has a default, changeable later.
 export const OPEN_HOUSE_STEPS: readonly OpenHouseStep[] = [
-  { id: "vibe", part: "idea", title: "vibe", required: true, component: "VibeStep" },
-  { id: "houseType", part: "idea", title: "houseTypeNew", required: true, component: "HouseTypeStep" },
+  { id: "start", part: "idea", title: "start", required: false, component: "StartStep" },
   { id: "where", part: "place", title: "whereWhen", required: true, component: "WhereWhenStep" },
-  { id: "place", part: "place", title: "thePlace", required: true, component: "PlaceSourceStep" },
-  { id: "crew", part: "crew", title: "crewRooms", required: true, component: "CrewRoomsStep" },
+  { id: "vibe", part: "idea", title: "vibe", required: true, component: "VibeStep" },
+  { id: "crew", part: "crew", title: "crewPlace", required: true, component: "CrewPlaceStep" },
   { id: "depth", part: "crew", title: "depth", required: true, component: "DepthStep", when: "depth" },
-  { id: "cover", part: "crew", title: "cover", required: true, component: "CoverStep" },
-  { id: "ready", part: "crew", title: "ready", required: false, component: "ReadySummary" },
+  { id: "ready", part: "crew", title: "review", required: false, component: "ReviewStep" },
 ];
 
 /** About how long a step takes – "about M min left" */

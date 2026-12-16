@@ -1,5 +1,6 @@
 "use client";
 
+import { TEXT_LIMITS } from "@/lib/moderation";
 import { useProfileModal } from "@/components/profile/ProfileModal";
 import { useFeatureFlag } from "@/lib/featureFlags";
 import { Check, ChevronRight, Home, ImagePlus, KeyRound, MapPin, Minus, Plus, Sparkles, Users, X } from "lucide-react";
@@ -146,19 +147,29 @@ export function VibeStep({ form, patch, errorOf, editing = false }: StepProps & 
           </PanelCapsule>
         ))}
         <PanelCapsule on={custom} aria-pressed={custom} onClick={() => patch({ customVibe: custom ? null : "" })}>
-          {t("custom")}
+          {editing ? t("custom") : t("ownTheme")}
         </PanelCapsule>
       </div>
       {custom && (
-        <input
-          autoFocus
-          value={form.customVibe ?? ""}
-          maxLength={CUSTOM_VIBE_MAX}
-          onChange={(e) => patch({ customVibe: e.target.value })}
-          placeholder={t("customPlaceholder")}
-          aria-label={t("customLabel")}
-          className={cn(formInput, "max-w-80")}
-        />
+        // A light filled capsule, the fine graphite focus ring (the field rules – no black edge), at most 20 characters; the count from 15 on.
+        // What's typed goes through the one text check (lib/moderation.ts validateUserText) – its error only after Next.
+        <div className="flex max-w-80 items-center gap-3">
+          <input
+            autoFocus
+            value={form.customVibe ?? ""}
+            maxLength={CUSTOM_VIBE_MAX}
+            onChange={(e) => patch({ customVibe: e.target.value })}
+            placeholder={t("customPlaceholder")}
+            aria-label={t("customLabel")}
+            aria-invalid={Boolean(errorOf("vibe")) || undefined}
+            className={cn(formInput, "min-w-0 flex-1 rounded-full outline-none focus-visible:outline-none")}
+          />
+          {(form.customVibe ?? "").length >= 15 && (
+            <span aria-live="polite" className="shrink-0 text-small tabular-nums text-muted">
+              {t("customCount", { count: (form.customVibe ?? "").length, max: CUSTOM_VIBE_MAX })}
+            </span>
+          )}
+        </div>
       )}
       <ErrorLine text={errorOf("vibe")} />
       {editing ? (
@@ -177,6 +188,8 @@ export function VibeStep({ form, patch, errorOf, editing = false }: StepProps & 
               );
             })}
           </div>
+          {/* What the picked vibe means – one line that changes with the choice (no hover, no tooltip). */}
+          <p aria-live="polite" className="text-small text-muted">{tNew(`vibeMeans.${form.houseVibe}`)}</p>
         </div>
       )}
     </div>
@@ -294,27 +307,12 @@ export function HouseTypeStep({ form, patch, errorOf, touch, currency, editing =
           );
         })}
       </div>
-      {form.houseType === "hosted" && !editing && (
-        // The new flow (CLAUDE.md "Open-a-House-Flow neu"): one field, included or optional, the price per person – no emoji, no extras.
-        <div className="space-y-3">
-          <label className="block space-y-1.5">
-            <span className="block text-small font-semibold text-ink">{tNew("offerLabel")}</span>
-            <input value={form.offerText} maxLength={80} onChange={(e) => patch({ offerText: e.target.value })} placeholder={tNew("offerPlaceholder")} className={cn(formInput, "max-w-md")} />
-          </label>
-          <ErrorLine text={errorOf("offerText")} />
-          <CapsuleChoice label={tNew("included")} value={form.offerIncluded ? "in" : "opt"} onChange={(v) => patch({ offerIncluded: v === "in" })} options={[{ value: "in", label: tNew("included") }, { value: "opt", label: tNew("optional") }]} />
-          <label className="block max-w-56 space-y-1.5" id={fieldId("hostFee")}>
-            <span className="block text-small font-semibold text-ink">{tNew("offerPrice")}</span>
-            <AmountInput value={form.hostFee} onChange={(v) => patch({ hostFee: v, hostExperience: "program" })} currency={currency ?? "EUR"} label={tNew("offerPrice")} invalid={Boolean(errorOf("hostFee"))} onBlur={() => touch("hostFee")} />
-          </label>
-          <ErrorLine text={errorOf("hostFee")} />
-        </div>
-      )}
+      {form.houseType === "hosted" && !editing && <OfferFields form={form} patch={patch} errorOf={errorOf} touch={touch} currency={currency ?? "EUR"} />}
       {form.houseType === "hosted" && editing && (
         <div className="space-y-3">
           <label className="block space-y-1.5">
             <span className="block text-small font-semibold text-ink">{t("offerLabel")}</span>
-            <input value={form.offerText} maxLength={80} onChange={(e) => patch({ offerText: e.target.value })} placeholder={t("offerPlaceholder")} className={cn(formInput, "max-w-md")} />
+            <input value={form.offerText} maxLength={TEXT_LIMITS.offer} onChange={(e) => patch({ offerText: e.target.value })} placeholder={t("offerPlaceholder")} className={cn(formInput, "max-w-md")} />
           </label>
           <ErrorLine text={errorOf("offerText")} />
           <div className="flex max-w-md items-center justify-between gap-4">
@@ -323,6 +321,26 @@ export function HouseTypeStep({ form, patch, errorOf, touch, currency, editing =
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** A Hosted House's offer (new House): one field, included or optional, the price per person – no emoji, no extras. Also the review's "Offer something?". */
+export function OfferFields({ form, patch, errorOf, touch, currency }: StepProps & { currency: Currency }) {
+  const tNew = useTranslations("create.newFlow");
+  return (
+    <div className="space-y-3">
+      <label className="block space-y-1.5">
+        <span className="block text-small font-semibold text-ink">{tNew("offerLabel")}</span>
+        <input id={fieldId("offerText")} value={form.offerText} maxLength={TEXT_LIMITS.offer} onChange={(e) => patch({ offerText: e.target.value })} onBlur={() => touch("offerText")} aria-invalid={Boolean(errorOf("offerText")) || undefined} placeholder={tNew("offerPlaceholder")} className={cn(formInput, "max-w-md")} />
+      </label>
+      <ErrorLine text={errorOf("offerText")} />
+      <CapsuleChoice label={tNew("included")} value={form.offerIncluded ? "in" : "opt"} onChange={(v) => patch({ offerIncluded: v === "in" })} options={[{ value: "in", label: tNew("included") }, { value: "opt", label: tNew("optional") }]} />
+      <label className="block max-w-56 space-y-1.5" id={fieldId("hostFee")}>
+        <span className="block text-small font-semibold text-ink">{tNew("offerPrice")}</span>
+        <AmountInput value={form.hostFee} onChange={(v) => patch({ hostFee: v, hostExperience: "program" })} currency={currency} label={tNew("offerPrice")} invalid={Boolean(errorOf("hostFee"))} onBlur={() => touch("hostFee")} />
+      </label>
+      <ErrorLine text={errorOf("hostFee")} />
     </div>
   );
 }

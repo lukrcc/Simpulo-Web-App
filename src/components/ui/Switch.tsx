@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
  * too, not only from colour. 44px high to tap; aria-checked; the focus ring shows on keyboard focus. The knob slides in 200ms (none with
  * reduced motion). Never orange (orange means "join in").
  */
-export function Switch({ on, label, onChange, disabled = false, className }: { on: boolean; label: string; onChange: (on: boolean) => void; disabled?: boolean; className?: string }) {
+export function Switch({ on, label, onChange, disabled = false, noTooltip = false, className }: { on: boolean; label: string; onChange: (on: boolean) => void; disabled?: boolean; /** Its label stands right beside it: no tooltip repeating it */ noTooltip?: boolean; className?: string }) {
   return (
     <button
       type="button"
@@ -17,6 +17,7 @@ export function Switch({ on, label, onChange, disabled = false, className }: { o
       disabled={disabled}
       onClick={() => onChange(!on)}
       data-switch
+      data-no-tooltip={noTooltip || undefined}
       className={cn("group inline-flex h-11 w-[51px] shrink-0 items-center rounded-full disabled:cursor-not-allowed disabled:opacity-50", className)}
     >
       <span aria-hidden className={cn("relative h-[31px] w-[51px] rounded-full transition-colors duration-200 motion-reduce:transition-none", on ? "bg-(--switch-on)" : "bg-(--switch-off)")}>

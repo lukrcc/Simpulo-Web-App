@@ -1,4 +1,5 @@
 import { SUGGESTED_HOUSES } from "@/lib/data/suggestedHouses";
+import { sourceIdOfUrl, type PlaceChoice } from "@/lib/data/placeSearchSources";
 import type { HouseCover } from "@/lib/data/coverFallbacks";
 import { suggestedDepth, type Depth } from "@/config/depth";
 import { LIFESTYLES, MAX_EXTRAS, type HouseType, type Lifestyle } from "@/config/house-model";
@@ -10,6 +11,7 @@ import { fitPlan, type RoomPlanEntry } from "@/lib/houses/rules";
 import { normalizeListing } from "@/lib/listings";
 import { WAITLIST_MAX_DEFAULT, waitlistMaxOf } from "@/lib/waitlist";
 import { DRAFT_POLICY, INVITE_POLICY, STAY_POLICY } from "@/config/policies";
+import { TEXT_LIMITS, textProblem, validateUserText, type TextProblem, type UserTextKind } from "@/lib/moderation";
 import { ACCOMMODATION_CATEGORIES, PRICE_BUDGET_EUR, accommodationOf } from "@/config/accommodation";
 import { convert } from "@/lib/currency";
 import { placeById, placeByName, placeKindOf } from "@/lib/data/places";
@@ -39,11 +41,11 @@ export const TITLE_MIN = 4;
 /** Editing: Houses opened before the 28-character limit keep their longer titles. */
 export const TITLE_MAX = 60;
 /** A new House's title (the counter in the form shows it). */
-export const TITLE_MAX_NEW = 40;
+export const TITLE_MAX_NEW = TEXT_LIMITS.title;
 
 /** The title limit: 40 for a new House, 60 when editing one. */
 export const titleMaxFor = (editing?: Stay) => (editing ? TITLE_MAX : TITLE_MAX_NEW);
-export const CUSTOM_VIBE_MAX = 20;
+export const CUSTOM_VIBE_MAX = TEXT_LIMITS.theme;
 export const LOOKING_FOR_MIN = 20;
 export const LOOKING_FOR_MAX = 160;
 export const MAX_NIGHTS = 120;
@@ -85,7 +87,7 @@ export const DETAIL_STEPS = ["title", "photos", "why", "dates", "accommodation",
  */
 export const SOURCE_STEP = "source" as const;
 /** The new flow's own steps (config/open-house-steps.ts): the place's details after "I have a place", "When?" and "Price" on their own. */
-export const NEW_FLOW_ONLY = ["placeSave", "houseType", "when", "price"] as const;
+export const NEW_FLOW_ONLY = ["start", "placeSave", "houseType", "when", "price"] as const;
 export const STEPS = [SOURCE_STEP, ...REQUIRED_STEPS, ...NEW_FLOW_ONLY, EXTRAS_STEP, INVITE_STEP, "ready", "details", ...DETAIL_STEPS] as const;
 export type StepKey = (typeof STEPS)[number];
 export type DetailKey = (typeof DETAIL_STEPS)[number];
@@ -233,6 +235,8 @@ export interface FormState {
   /** The offer's emoji and one line "What's included" (the move-in sheet, the House page, Payouts – CLAUDE.md "Move-in-Blatt") */
   offerEmoji: string;
   offerDetails: string;
+  /** "Link to your work" (Instagram, a website) of a Hosted House's host – Stay.offer.link */
+  offerLink: string;
   /**
    * More optional extras (CLAUDE.md "Move-in-Konfigurator"): emoji, name, price per person as typed. Together with the offer – when that's an
    * optional extra – at most MAX_EXTRAS.
@@ -257,7 +261,10 @@ export interface FormState {
   /** Step 4 "The place": your places · a Simpulo Place · a link · the crew decides ("" = not answered) */
   placeSource: "" | "own" | "simpulo" | "link" | "crew";
   /** Step 3: how long ("" = the dates typed) – short 2–7 nights · 2 weeks · 1 month · 2 months · 3 months */
-  duration: "" | "short" | "2w" | "1m" | "2m" | "3m";
+  /** "Where & when" (CLAUDE.md "Start a House – vier Schritte"): 3w · 1m · 2m · 3m · custom (own dates); short · 2w from older drafts and templates */
+  duration: "" | "weekend" | "1w" | "short" | "2w" | "3w" | "1m" | "2m" | "3m" | "custom";
+  /** How long in days (CLAUDE.md "Start a House – Dauer und Datum"): from the duration, or Custom's stepper. Under 3 weeks the dates are exact. */
+  durationDays: number;
   /** "I have a link": how many rooms (as typed) */
   linkRooms: string;
   /** "Are the rooms about the same?" – yes: an even split */
@@ -272,11 +279,14 @@ export interface FormState {
   templateId: string;
   /** How people join: a request (the default) or straight in – Stay.joinMode */
   joinMode: "request" | "instant";
+  /** The picture was picked by hand ("Change photo") – it stays, whatever the place or theme does (CLAUDE.md "Start a House – Bild automatisch") */
+  photoPicked: boolean;
 }
 
 export const initialForm: FormState = {
   vibe: "",
-  placeMode: "",
+  // Start a House: the crew decides the place by default (CLAUDE.md "Start a House – vier Schritte"), the price follows from it.
+  placeMode: "together",
   totalPrice: "",
   placeLink: "",
   accommodationCategory: "",
@@ -305,7 +315,7 @@ export const initialForm: FormState = {
   currency: "",
   budgetMin: "",
   budgetMax: "",
-  budgetTbd: false,
+  budgetTbd: true,
   title: "",
   lookingForText: "",
   hostExperience: "rent",
@@ -337,6 +347,7 @@ export const initialForm: FormState = {
   offerIncluded: true,
   offerEmoji: "✨",
   offerDetails: "",
+  offerLink: "",
   offerExtras: [],
   lifestyle: "",
   tags: [],
@@ -346,8 +357,9 @@ export const initialForm: FormState = {
   photoSources: {},
   linkPreview: null,
   houseVibe: "balanced",
-  placeSource: "",
+  placeSource: "crew",
   duration: "1m",
+  durationDays: 30,
   linkRooms: "",
   roomsSame: true,
   roomSplit: [],
@@ -355,6 +367,7 @@ export const initialForm: FormState = {
   hostRoom: 0,
   templateId: "",
   joinMode: "request",
+  photoPicked: false,
 };
 
 /** The edit page (and "Open again") start from the House as it is. */
@@ -394,6 +407,7 @@ export function formFromStay(stay: Stay): FormState {
     offerIncluded: stay.offer?.included ?? true,
     offerEmoji: stay.offer?.emoji ?? "✨",
     offerDetails: stay.offer?.details ?? "",
+    offerLink: stay.offer?.link ?? "",
     offerExtras: (stay.extras ?? []).filter((x) => x.id !== "offer").map((x) => ({ emoji: x.emoji ?? "✨", text: x.text, price: String(x.price) })),
     lifestyle: lifestyleOf(stay),
     tags: tagsOf(stay),
@@ -664,7 +678,8 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
     city: form.city.trim(),
     region: form.region.trim(),
     startDate: exact ? form.startDate : bounds.start,
-    endDate: exact ? form.endDate : bounds.end,
+    // A new House with only a month (dates with crew): from the month's start, as long as chosen; editing keeps the month's bounds.
+    endDate: exact ? form.endDate : !editing && bounds.start && form.durationDays > 0 ? addDays(bounds.start, form.durationDays) : bounds.end,
     datesOpen: !exact,
     datesVote:
       form.datesMode === "crew"
@@ -686,13 +701,14 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
     houseType: form.houseType,
     offer:
       form.houseType === "hosted" && form.offerText.trim()
-        ? { text: form.offerText.trim(), included: form.offerIncluded, ...(form.offerEmoji && { emoji: form.offerEmoji }), ...(form.offerDetails.trim() && { details: form.offerDetails.trim() }) }
+        ? { text: form.offerText.trim(), included: form.offerIncluded, ...(form.offerEmoji && { emoji: form.offerEmoji }), ...(form.offerDetails.trim() && { details: form.offerDetails.trim() }), ...(isLink(form.offerLink.trim()) && { link: form.offerLink.trim() }) }
         : undefined,
     extras: extrasOf(form),
     lifestyle: form.lifestyle || undefined,
     tags: form.tags.length > 0 ? form.tags : undefined,
     // Where the photos came from: own (no label) or area library ("Area photo"); a link to the place is only a link.
     photoInfo: photoInfoOf(form),
+    placeChoice: editing ? editing.placeChoice : placeChoiceOf(form),
     listing: isLink(form.listingUrl.trim()) ? { url: form.listingUrl.trim(), ...(form.listingTitle.trim() && { title: form.listingTitle.trim() }) } : undefined,
     linkPreview: isLink(form.listingUrl.trim()) && form.linkPreview ? form.linkPreview : undefined,
     language: languageOf(form, me),
@@ -779,7 +795,7 @@ export function isValidGroupUrl(raw: string): boolean {
 }
 
 /** Fields that can be invalid – also their DOM ids (`create-<key>`) for jumping to them. */
-export type FieldKey = "source" | "rentPeriod" | "monthlyRent" | "allowedToHost" | "placeMode" | "accommodationType" | "totalPrice" | "photos" | "vibe" | "region" | "month" | "startDate" | "endDate" | "spotsTotal" | "budget" | "title" | "lookingForText" | "hostFee" | "crewGroupUrl" | "dateProposals" | "placeProposals" | "lifestyle" | "offerText" | "listingUrl";
+export type FieldKey = "source" | "rentPeriod" | "monthlyRent" | "allowedToHost" | "placeMode" | "accommodationType" | "totalPrice" | "photos" | "vibe" | "region" | "month" | "startDate" | "endDate" | "spotsTotal" | "budget" | "title" | "lookingForText" | "hostFee" | "crewGroupUrl" | "dateProposals" | "placeProposals" | "lifestyle" | "offerText" | "listingUrl" | "offerLink";
 
 /** A field's problem: the key of its `create.errors` message. */
 export type FieldError =
@@ -790,9 +806,11 @@ export type FieldError =
   | { key: "source" | "rentPeriod" | "monthlyRent" | "allowedToHost" | "outsideRental" }
   | { key: "spotsRooms"; max: number }
   | { key: "placeMode" | "totalPrice" | "accommodationType" }
-  | { key: "lifestyle" | "offerText" | "listingUrl" }
+  | { key: "lifestyle" | "offerText" | "listingUrl" | "placeNeeded" }
   | { key: "hostFeeTooHigh"; max: number }
-  | { key: "roomsSum"; total: number };
+  | { key: "roomsSum"; total: number }
+  /** A free-typed text that fails the one check (lib/moderation.ts) */
+  | { key: "userText"; problem: TextProblem; max: number };
 
 export type FieldErrors = Partial<Record<FieldKey, FieldError>>;
 
@@ -861,11 +879,14 @@ export function stepErrors(step: StepKey, context: ValidationContext): FieldErro
       break;
     case "vibe":
       if (form.customVibe !== null ? !form.customVibe.trim() : !form.vibe) errors.vibe = { key: "vibe" };
+      // An own theme through the one text check (lib/moderation.ts validateUserText).
+      else if (form.customVibe !== null && textProblem(form.customVibe, "theme")) errors.vibe = userTextError(form.customVibe, "theme");
       // The new flow asks no lifestyle (CLAUDE.md "Open-a-House-Flow neu"); editing keeps it.
       if (editing && !form.lifestyle) errors.lifestyle = { key: "lifestyle" };
       break;
     case "houseType":
       if (form.houseType === "hosted" && !form.offerText.trim()) errors.offerText = { key: "offerText" };
+      else if (form.houseType === "hosted" && textProblem(form.offerText, "offer")) errors.offerText = userTextError(form.offerText, "offer");
       // A Hosted House: its price per person (the host fee) in the new flow.
       if (!editing && form.houseType === "hosted" && !(Math.round(Number(form.hostFee)) > 0)) errors.hostFee = { key: "hostFee" };
       break;
@@ -874,8 +895,10 @@ export function stepErrors(step: StepKey, context: ValidationContext): FieldErro
       // A new House asks "Where?" and "When?" one at a time; editing keeps them together.
       if (step !== "when" && !form.region.trim()) errors.region = { key: "region" };
       // The new flow: "Where & when?" in one – the place, then the dates the duration suggested (always exact).
+      // Start a House: exact dates (under 3 weeks always, or "I know the exact dates") – else a month (dates with crew).
       if (step === "where" && !editing) {
-        Object.assign(errors, datesErrors(context));
+        if (form.datesMode === "exact") Object.assign(errors, datesErrors(context));
+        else if (!form.month) errors.month = { key: "month" };
         break;
       }
       if (form.datesMode === "exact") Object.assign(errors, datesErrors(context));
@@ -921,8 +944,11 @@ export function stepErrors(step: StepKey, context: ValidationContext): FieldErro
       if (!(form.spotsTotal >= Math.max(SPOTS_MIN, minSpots))) errors.spotsTotal = { key: "spots", min: Math.max(SPOTS_MIN, minSpots) };
       // The host lives there and counts as one of the crew: at most the free rooms + the host.
       else if (form.placeId && place && form.spotsTotal > maxCrewOf(place)) errors.spotsTotal = { key: "spotsRooms", max: maxCrewOf(place) };
-      // A new House: hand-typed rents (Advanced) must add up to the whole rent.
+      // A new House: "I have a link" needs a link (CLAUDE.md "Start a House – vier Schritte"); hand-typed rents (Advanced) must add up.
       if (!editing) {
+        // "I have a place" needs one: a Simpulo Place picked or a link pasted (http/https) – CLAUDE.md "Start a House – Schritt 3".
+        if (form.placeSource === "link" && !form.listingUrl.trim()) errors.listingUrl = { key: "placeNeeded" };
+        else if (form.placeSource === "link" && !isLink(form.listingUrl.trim())) errors.listingUrl = { key: "listingUrl" };
         const total = Math.round(Number(form.totalPrice));
         if (form.placeMode === "set" && !form.roomsSame && form.roomsManual && total > 0) {
           const typed = roomsInputOf(form).map((r) => Math.round(Number(r.manual)));
@@ -933,6 +959,18 @@ export function stepErrors(step: StepKey, context: ValidationContext): FieldErro
       Object.assign(errors, stepErrors("price", context));
       break;
     }
+    case "ready":
+      // The review's "Offer something?" (a Hosted House): the offer's name and its price per person.
+      if (!editing && form.houseType === "hosted") {
+        if (!form.offerText.trim()) errors.offerText = { key: "offerText" };
+        else if (textProblem(form.offerText, "offer")) errors.offerText = userTextError(form.offerText, "offer");
+        if (!(Math.round(Number(form.hostFee)) > 0)) errors.hostFee = { key: "hostFee" };
+        // "Link to your work" is optional – typed in, it must be a link (http/https).
+        if (form.offerLink.trim() && !isLink(form.offerLink.trim())) errors.offerLink = { key: "listingUrl" };
+      }
+      // The title: the suggested one until it's changed – a typed one through the one text check.
+      if (!editing && form.title.trim() && textProblem(form.title, "title")) errors.title = userTextError(form.title, "title");
+      break;
     case "price": {
       // The optional host fee: at most the share itself.
       const hostFee = Math.round(Number(form.hostFee));
@@ -1238,7 +1276,7 @@ export function templateForm(template: Stay, today: string, spots = 0): Partial<
   const where = named && placeKindOf(named.id) !== "world" ? formPlaceOf(named) : { region: template.region ?? "", city: template.city ?? "" };
   const { start, end } = datesFromTemplate(template, today);
   const nights = nightsBetween(start, end);
-  const duration: FormState["duration"] = nights <= 7 ? "short" : nights <= 20 ? "2w" : nights <= 45 ? "1m" : nights <= 75 ? "2m" : "3m";
+  const duration: FormState["duration"] = nights <= 3 ? "weekend" : nights <= 10 ? "1w" : nights <= 20 ? "2w" : nights <= 45 ? "1m" : nights <= 75 ? "2m" : "3m";
   const budget = template.budgetPerPerson;
   return {
     templateId: template.id,
@@ -1250,11 +1288,13 @@ export function templateForm(template: Stay, today: string, spots = 0): Partial<
     ...(template.lifestyle && { lifestyle: template.lifestyle }),
     region: where.region,
     city: where.city,
-    datesMode: "exact",
+    // A template's month with "dates set with crew" from 3 weeks on (CLAUDE.md "Start a House – Dauer und Datum"); shorter ones exact.
+    datesMode: nights < 21 ? "exact" : "month",
     startDate: start,
     endDate: end,
     month: start.slice(0, 7),
     duration,
+    durationDays: nights,
     spotsTotal: spots >= 2 && spots <= 30 ? spots : template.spotsTotal,
     houseType: "crew",
     placeSource: "crew",
@@ -1390,3 +1430,17 @@ export function simpuloRent(place: Place, form: Pick<FormState, "datesMode" | "s
   return start && end ? String(Math.round(windowRent(place, start, end))) : String(place.monthlyRent);
 }
 
+
+/** The place as one shape (CLAUDE.md "Start a House – Schritt 3"): a Simpulo Place, an outside link, or none yet (the crew decides). */
+export function placeChoiceOf(form: Pick<FormState, "placeSource" | "simpuloPlaceId" | "listingUrl">): PlaceChoice {
+  if (form.placeSource === "simpulo" && form.simpuloPlaceId) return { type: "simpulo", placeId: form.simpuloPlaceId };
+  const url = form.listingUrl.trim();
+  if (form.placeSource === "link" && isLink(url)) return { type: "external", url, sourceId: sourceIdOfUrl(url) };
+  return { type: "none" };
+}
+
+/** The field error of a free-typed text (the one check, lib/moderation.ts). */
+function userTextError(text: string, kind: UserTextKind): FieldError {
+  const result = validateUserText(text, kind);
+  return { key: "userText", problem: result.ok ? "characters" : result.problem, max: TEXT_LIMITS[kind] };
+}

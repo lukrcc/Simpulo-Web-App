@@ -15,6 +15,7 @@ import { setFlowBack, useStepHistory } from "@/lib/flowSteps";
 import { useMonthName } from "@/components/explore/SearchFields";
 import { MatchFaces } from "@/components/explore/MatchFaces";
 import { FlowShell } from "@/components/flow/FlowShell";
+import { CHOICE, CHOICE_OFF, CHOICE_ON, MonthCapsules } from "@/components/form/MonthCapsules";
 import { Button } from "@/components/ui/ActionButton";
 import { Img } from "@/components/ui/Img";
 import { GO_DESTINATIONS, GO_DURATIONS, GO_STEPS, type GoDurationKey } from "@/config/go";
@@ -31,9 +32,8 @@ import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
 
 const TILE = "relative flex items-end overflow-hidden rounded-(--card-radius) text-left transition-transform duration-150 hover:scale-[0.98] focus-visible:outline-2 focus-visible:outline-(--focus-ring)";
-const CHOICE = "flex min-h-12 items-center justify-center rounded-2xl px-3 text-body transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-(--focus-ring)";
-const ON = "bg-(--chip-on-bg) text-(--chip-on-text) font-semibold";
-const OFF = "bg-(--search-chip) text-ink hover:bg-(--search-chip-hover)";
+const ON = CHOICE_ON;
+const OFF = CHOICE_OFF;
 
 export function GoSomewhere() {
   const t = useTranslations("explore.go");
@@ -171,7 +171,7 @@ export function GoSomewhere() {
         </div>
       ) : (
         <div className="mb-(--flow-gap) shrink-0">
-          <p className="text-small text-muted">{t("flowStep", { current: step + 1, total: GO_STEPS.length })}</p>
+          <p className="text-small text-muted">{t("flowName")}</p>
           <h1 className="mt-1 text-h1 text-ink">{t(`steps.${key}`)}</h1>
         </div>
       )}
@@ -219,19 +219,17 @@ export function GoSomewhere() {
       )}
 
       {key === "when" && (
-        <div className="grid grid-cols-3 gap-2 md:grid-cols-6">
-          {monthsList.map((m) => {
-            const on = months?.includes(m) ?? false;
-            return (
-              <button key={m} type="button" aria-pressed={on} onClick={() => setMonths(on ? (months ?? []).filter((x) => x !== m) : [...(months ?? []), m])} className={cn(CHOICE, on ? ON : OFF)}>
-                {monthName(m, true)}
-              </button>
-            );
-          })}
-          <button type="button" aria-pressed={months !== null && months.length === 0} onClick={() => setMonths(months !== null && months.length === 0 ? null : [])} className={cn(CHOICE, "col-span-3 md:col-span-6", months !== null && months.length === 0 ? ON : OFF)}>
-            {t("flexible")}
-          </button>
-        </div>
+        <MonthCapsules
+          months={monthsList}
+          label={t(`steps.${key}`)}
+          isOn={(m) => months?.includes(m) ?? false}
+          onPick={(m) => setMonths(months?.includes(m) ? (months ?? []).filter((x) => x !== m) : [...(months ?? []), m])}
+          after={
+            <button type="button" aria-pressed={months !== null && months.length === 0} onClick={() => setMonths(months !== null && months.length === 0 ? null : [])} className={cn(CHOICE, "col-span-3 md:col-span-6", months !== null && months.length === 0 ? ON : OFF)}>
+              {t("flexible")}
+            </button>
+          }
+        />
       )}
 
       {key === "long" && (
