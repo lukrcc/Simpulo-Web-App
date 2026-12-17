@@ -44,6 +44,8 @@ export const ADMIN_PAGE_STYLE = {
   market: { color: "brown", icon: "PieChart" },
   funding: { color: "teal", icon: "Landmark" },
   platform: { color: "gray", icon: "SlidersHorizontal" },
+  // Treppe: a topic of Marketing with its own side-list entry – Marketing's yellow.
+  stairs: { color: "yellow", icon: "ListOrdered" },
 } as const satisfies Record<string, { color: AdminColor; icon: AdminIconName }>;
 export type AdminPageKey = keyof typeof ADMIN_PAGE_STYLE;
 
@@ -73,6 +75,7 @@ export const ADMIN_PAGE_HREF: Readonly<Record<AdminPageKey, string>> = {
   market: "/admin/market",
   funding: "/admin/funding",
   platform: "/admin/platform",
+  stairs: "/admin/marketing?topic=stairs",
 };
 
 /** The card pages (config/admin/cards) by their side-list page. */

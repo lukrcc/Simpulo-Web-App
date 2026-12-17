@@ -35,6 +35,7 @@ export const TILES_LABS = {
       phases: "–",
       community: "Wiederkehrer {value}",
       impact: "noch in Kontakt {value}",
+      teams: "–",
     },
     /** No number yet – said in words, never a bare "–" */
     metricNone: {
@@ -47,6 +48,7 @@ export const TILES_LABS = {
       phases: "noch keine Kennzahl",
       community: "Wiederkehrer: noch keine Daten",
       impact: "noch in Kontakt: noch nicht messbar",
+      teams: "noch keine Kennzahl",
     },
     /** The main number's label per lab (the card shows the number large, this under it) */
     metricLabel: {
@@ -59,6 +61,7 @@ export const TILES_LABS = {
       phases: "Kennzahl",
       community: "Wiederkehrer",
       impact: "noch in Kontakt",
+      teams: "Kennzahl",
     },
     noMetric: "noch keine Kennzahl",
     metricInfo: "Die echte Kennzahl des Labors von heute (dieselbe Rechnung wie auf seiner Seite). Obergrenze: Schätzung pro Jahr, keine Marktstudie.",

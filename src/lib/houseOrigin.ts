@@ -11,6 +11,16 @@ import { useEffect, useState } from "react";
 export type HouseOrigin = "explore" | "you" | "messages" | "saved";
 
 const KEY = "simpulo:house-origin";
+const LAST_PRODUCT_KEY = "simpulo:last-product-page";
+
+/** The last page visited outside the admin in this tab (null: none, or storage blocked). Browser only – read after mount. */
+export function readLastProductPage(): string | null {
+  try {
+    return sessionStorage.getItem(LAST_PRODUCT_KEY);
+  } catch {
+    return null;
+  }
+}
 type Stored = { href: string | null; depth: number };
 
 /** A House's detail page – not an origin. */
@@ -47,6 +57,8 @@ export function HouseOriginTracker() {
     // scroll position; more: the back goes to the origin directly).
     const next: Stored = isHousePage(pathname) ? { href: before?.href ?? null, depth: (before?.depth ?? 0) + 1 } : { href, depth: 0 };
     try {
+      // Admin's "← Zurück zu Simpulo" (CLAUDE.md "Admin-Sidebar nach oben"): the last page outside the admin.
+      if (!pathname.startsWith("/admin")) sessionStorage.setItem(LAST_PRODUCT_KEY, href);
       sessionStorage.setItem(KEY, JSON.stringify(next));
     } catch {
       /* storage blocked – the back falls back to Explore */

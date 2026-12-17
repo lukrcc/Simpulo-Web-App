@@ -14,4 +14,5 @@ export const LAB_REVENUE_MOCK: Readonly<Record<LabId, number>> = {
   phases: 1500,
   community: 3000,
   impact: 200,
+  teams: 900,
 };

@@ -805,6 +805,7 @@ export function labNumbers(inputs: AdminInputs) {
     phases: { kind: "none" as const, value: null },
     community: { kind: "pct" as const, value: algorithmMetrics(inputs).repeatRate === null ? null : Math.round(algorithmMetrics(inputs).repeatRate! * 100) },
     impact: { kind: "pct" as const, value: touch },
+    teams: { kind: "none" as const, value: null },
   };
 }
 

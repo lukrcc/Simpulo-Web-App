@@ -89,6 +89,9 @@ export const TILES_COCKPIT = {
   repeatGuests: "{repeat} von {guests} Gästen",
   // Planen
   launchOn: "am {date}",
+  currentMilestone: "{name} · {date}",
+  productReadyOn: "Produkt fertig {date}",
+  launchOpen: "Launch: Datum offen",
   marketingOn: "Marketing ab {date}",
   partnersActive: "Partner aktiv {active} von {all}",
   launchDate: "{date} · Marketing-Start {start}",

@@ -13,14 +13,14 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { FALLBACK_RULES, LAUNCH_PHASES } from "@/config/marketing";
-import { CODE_MILESTONES, LAUNCH, TODO_DUES, TODO_STATUSES, type TodoStatus } from "@/config/roadmap";
+import { CODE_MILESTONES, PAST_CODE_MILESTONES, PRODUCT_READY, TODO_DUES, TODO_STATUSES, type TodoStatus } from "@/config/roadmap";
 import { useAdminActions } from "@/lib/admin/actions";
 import { launchProgress } from "@/lib/admin/metrics";
 import { useAdminData } from "@/lib/admin/store";
 import { useAdminInputs } from "@/lib/admin/useAdminInputs";
 import { setAdminSearch, useAdminSearch, useAdminTab } from "@/lib/admin/urlState";
 import { day, num } from "@/lib/i18n/adminFormat";
-import { daysBetween, daysToLaunch, dueProgress, isOpenTodo, isOverdue, nextMilestone, PLAN_GROUPS, planGroupLabel, planMilestones, planTodos, roadmapTodos, weekStart, type PlanGroup, type PlanMilestone, type PlanTodo } from "@/lib/roadmap";
+import { daysBetween, daysToProductReady, dueProgress, isOpenTodo, isOverdue, nextMilestone, PLAN_GROUPS, planGroupLabel, planMilestones, planTodos, roadmapTodos, weekStart, type PlanGroup, type PlanMilestone, type PlanTodo } from "@/lib/roadmap";
 import { cn } from "@/lib/utils";
 import { CapsuleGroup } from "@/components/ui/CapsuleGroup";
 import { StatusDot } from "./AdminCharts";
@@ -104,10 +104,12 @@ function CountdownLine() {
   const data = useAdminData();
   const name = useMilestoneName();
   const next = nextMilestone(today, data);
-  const launch = daysToLaunch(today);
+  const ready = daysToProductReady(today);
   const parts = [
     next && { key: "next", text: `${t("now.next")} ${t("inDays", { days: next.days })}`, tip: `${name(next)} · ${day(next.date)}` },
-    { key: "launch", text: `${t("now.launch")} ${t("inDays", { days: launch })}`, tip: day(LAUNCH.date) },
+    // "Produkt fertig" counts down; the launch has no date yet – no countdown (CLAUDE.md "Zeitplan – Meilensteine bis Produkt fertig").
+    { key: "ready", text: `${t("now.productReady")} ${t("inDays", { days: Math.max(0, ready) })}`, tip: day(PRODUCT_READY.date) },
+    { key: "launch", text: `${t("now.launch")}: ${t("now.launchOpen")}`, tip: t("now.launchOpenTip") },
   ].filter((p): p is { key: string; text: string; tip: string } => Boolean(p));
   return (
     <p data-countdowns className="text-small whitespace-nowrap text-muted">
@@ -142,6 +144,24 @@ function LaneView({ lane, focus }: { lane: "code" | "marketing"; focus: string |
       {milestones.map((m) => (
         <MilestoneBlock key={m.id} m={m} todos={todos.filter((x) => x.milestone === m.id)} marked={focus === m.id} />
       ))}
+      {lane === "code" && (
+        // The former milestones as history: done or superseded by the plan up to "Produkt fertig".
+        <section aria-label={t("past.title")} data-past-milestones className="flex flex-col gap-2">
+          <h2 className="text-eyebrow uppercase text-(--adm-label)">{t("past.title")}</h2>
+          <ul className="flex flex-col">
+            {PAST_CODE_MILESTONES.map((m) => (
+              <li key={m.label + m.date} className="grid grid-cols-[132px_minmax(0,1fr)_auto] items-center gap-x-6 border-b border-ink/8 py-2 text-small">
+                <span className="text-muted tabular-nums">{day(m.date)}</span>
+                <span className={cn("min-w-0 truncate text-muted", m.outcome === "superseded" && "line-through")}>{`${m.label} ${m.title}`}</span>
+                <span className="flex items-center gap-1.5 text-muted">
+                  <StatusDot status={m.outcome === "done" ? "good" : "warning"} />
+                  {t(`past.${m.outcome}`)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section aria-label={t("lane.own")} className="flex flex-col gap-(--adm-inner)">
         <h2 className="text-eyebrow uppercase text-(--adm-label)">{t("lane.own")}</h2>
         {own.length > 0 && <TodoList todos={own} />}
@@ -170,11 +190,18 @@ function MilestoneBlock({ m, todos, marked }: { m: PlanMilestone; todos: readonl
     <section data-milestone={m.id} data-milestone-status={m.status} data-focus-key={m.id} data-marked={marked || undefined} aria-label={label} className="flex flex-col gap-2">
       <div className={cn("grid gap-x-6 gap-y-2 border-b border-ink/8 pb-3 lg:grid-cols-[132px_minmax(0,1fr)_minmax(0,260px)_auto]", m.status === "reached" && "opacity-70")}>
         <div className="text-small">
-          <p className="font-semibold text-ink tabular-nums">
-            {day(m.date)}
-            {m.uncertain && ` (${t("todos.approx")})`}
-          </p>
-          <p className="text-muted">{m.status === "reached" ? t("milestones.reachedOn", { date: day(m.reachedAt!.slice(0, 10)) }) : days >= 0 ? t("inDays", { days }) : t("ago", { days: -days })}</p>
+          {/* The launch: date open on purpose – no date, no countdown. */}
+          {m.kind === "launch" ? (
+            <p className="font-semibold text-ink">{t("now.launchOpen")}</p>
+          ) : (
+            <>
+              <p className="font-semibold text-ink tabular-nums">
+                {day(m.date)}
+                {m.uncertain && ` (${t("todos.approx")})`}
+              </p>
+              <p className="text-muted">{m.status === "reached" ? t("milestones.reachedOn", { date: day(m.reachedAt!.slice(0, 10)) }) : days >= 0 ? t("inDays", { days }) : t("ago", { days: -days })}</p>
+            </>
+          )}
         </div>
         <div className="min-w-0">
           <p className="text-body font-semibold text-ink">{label}</p>

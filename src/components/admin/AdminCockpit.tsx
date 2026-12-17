@@ -27,8 +27,8 @@ import { useAdminActions } from "@/lib/admin/actions";
 import { useAdminInputs } from "@/lib/admin/useAdminInputs";
 import { useAdminTasks } from "@/lib/admin/useAdminTasks";
 import { taskArea, taskCounts } from "@/lib/admin/tasks";
-import { daysToLaunch, nextMilestone } from "@/lib/roadmap";
-import { LAUNCH, MARKETING_START } from "@/config/roadmap";
+import { currentCodeMilestone, daysToProductReady, nextMilestone } from "@/lib/roadmap";
+import { PRODUCT_READY } from "@/config/roadmap";
 import { getLiveVisitors, getPlatformPayouts } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { useNow } from "@/lib/useNow";
@@ -104,7 +104,9 @@ export function AdminCockpit() {
   // Planen: the launch countdown, the pipeline (contacts → Houses opened), active partners, shorts published this week, theses supported.
   const acq = acquisitionNumbers(inputs.admin.acquisitionContacts ?? []);
   const partnersActive = (inputs.admin.marketingPartners ?? []).filter((p) => p.agreement.status === "active").length;
-  const toLaunch = daysToLaunch(inputs.today);
+  // "Produkt fertig" (CLAUDE.md "Zeitplan – Meilensteine bis Produkt fertig"): the countdown to 1 May 2027; the launch date stays open – never shown.
+  const toReady = daysToProductReady(inputs.today);
+  const codeMs = currentCodeMilestone(inputs.today, inputs.admin);
   // Detail lines (CLAUDE.md "Überblick je Seitentyp"): two small lines per tile; on a short window one (the tiles are compact there).
   const td = useTranslations("admin.pageTiles.cockpit");
   const tall = useTallScreen();
@@ -207,7 +209,7 @@ export function AdminCockpit() {
           ),
           href: "/admin/market-cap",
         },
-        { key: "launch", group: "plan", label: t("tiles.launch"), info: t("tiles.info.launch"), value: toLaunch >= 0 ? t("tiles.inDays", { days: toLaunch }) : t("tiles.launched"), small: true, details: lines(td("launchOn", { date: dayLabel(LAUNCH.date) }), td("marketingOn", { date: dayLabel(MARKETING_START.date) }), td("criteriaMet", { met: num([launch.houses, launch.hubs, launch.reservedShare, launch.waitlist].filter((x) => x.value >= x.target).length), total: num(4) })), href: "/admin/marketing" },
+        { key: "launch", group: "plan", label: t("tiles.launch"), info: t("tiles.info.launch"), value: toReady >= 0 ? t("tiles.inDays", { days: toReady }) : t("tiles.launched"), small: true, details: lines(codeMs ? td("currentMilestone", { name: codeMs.title, date: shortDate(codeMs.date) }) : null, td("productReadyOn", { date: shortDate(PRODUCT_READY.date) }), td("launchOpen")), href: "/admin/zeitplan" },
         {
           key: "pipeline",
           group: "plan",
@@ -332,8 +334,7 @@ export function AdminCockpit() {
   const ready = fundingReadiness(inputs);
   const crit = launchProgress(inputs);
   const critMet = [crit.houses, crit.hubs, crit.reservedShare, crit.waitlist].filter((p) => p.value >= p.target).length;
-  const nextMs = nextMilestone(inputs.today, inputs.admin);
-  const msName = useMilestoneName();
+  const codeMsCard = currentCodeMilestone(inputs.today, inputs.admin);
   const fullNow = inputs.stays.filter((x) => !x.isExample && x.spotsTotal > 0 && x.spotsFilled >= x.spotsTotal && x.endDate >= inputs.today && x.status !== "closed").length;
   // The numbers (CLAUDE.md "Karten-Inhalte als Konfiguration"): which of them a card shows is config/admin/cards/overview.ts.
   const tiles = allRows.flatMap((r) => r.tiles);
@@ -355,7 +356,9 @@ export function AdminCockpit() {
     replyRate: { label: ts("replyRate"), value: acq.replyRate === null ? "–" : pct(Math.round(acq.replyRate * 100)) },
     readiness: { label: ts("readiness"), value: `${num(ready.met)} / ${num(ready.total)}` },
     criteria: { label: ts("criteria"), value: `${num(critMet)} / 4` },
-    nextMilestone: nextMs ? { label: ts("nextMilestone"), value: msName(nextMs) } : null,
+    // The current code milestone, "UI fertig · 31.01." – never the launch (its date is open).
+    nextMilestone: codeMsCard ? { label: ts("nextMilestone"), value: `${codeMsCard.title} · ${shortDate(codeMsCard.date)}` } : null,
+    launchOpen: { label: ts("launchOpen"), value: ts("launchOpenValue") },
   });
 
   return (
@@ -560,4 +563,9 @@ export function Withdrawals() {
       )}
     </AdminSection>
   );
+}
+
+/** "31.01." – the short day the Zeitplan cards use. */
+function shortDate(iso: string) {
+  return `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
 }

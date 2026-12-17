@@ -271,7 +271,87 @@ function LabDetail({ lab, onBack }: { lab: Lab; onBack?: () => void }) {
       {onBack && <BackToList onBack={onBack} />}
       <LabHead lab={lab} view={spaceView} />
       {spaceView === "architecture" ? <Architecture /> : spaceView === "plan" ? <DataPlan /> : <LabWay lab={lab} />}
+      {lab.dossier && spaceView === "overview" && <LabDossierView dossier={lab.dossier} />}
     </article>
+  );
+}
+
+/**
+ * A business field's brief (CLAUDE.md "Labor Teams (B2B)") as blocks, never running text: the short line, the models side by side (who
+ * organises · who pays · what Simpulo needs), what on purpose not, why it fits, revenue, phases as steps, next steps, open questions.
+ */
+function LabDossierView({ dossier }: { dossier: NonNullable<Lab["dossier"]> }) {
+  const D = T.dossier;
+  const block = "min-w-0";
+  const title = "text-eyebrow uppercase text-(--adm-label)";
+  const list = "mt-2 space-y-1.5 text-body text-ink";
+  return (
+    <section data-lab-dossier className="mt-(--adm-section) space-y-(--adm-section)">
+      <p className="max-w-3xl text-adm-block text-ink">{dossier.short}</p>
+      <div className={block}>
+        <h3 className={title}>{D.models}</h3>
+        <div className="mt-3 grid gap-(--adm-grid-gap) md:grid-cols-2">
+          {dossier.models.map((m) => (
+            <div key={m.key} className="adm-tile rounded-2xl p-5">
+              <p className="flex items-baseline gap-2">
+                <span className="text-h3 font-semibold text-(--adm-page-color)">{m.key}</span>
+                <span className="text-h3 font-semibold text-ink">{m.name}</span>
+              </p>
+              <p className="mt-1 text-body text-muted">{m.summary}</p>
+              <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-body">
+                <dt className="text-muted">{D.organizes}</dt>
+                <dd className="text-ink">{m.organizes}</dd>
+                <dt className="text-muted">{D.pays}</dt>
+                <dd className="text-ink">{m.pays}</dd>
+                <dt className="text-muted">{D.needs}</dt>
+                <dd className="text-ink">{m.needs}</dd>
+              </dl>
+              <p className="mt-3 text-small text-muted">{m.note}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className={block}>
+        <h3 className={title}>{D.not}</h3>
+        <p className="mt-2 text-body text-ink">
+          <span className="font-semibold">{dossier.not.what}</span> – {dossier.not.why}
+        </p>
+      </div>
+      <div className="grid gap-(--adm-section) md:grid-cols-2">
+        <div className={block}>
+          <h3 className={title}>{D.why}</h3>
+          <ul className={cn(list, "list-disc pl-5")}>{dossier.why.map((x) => <li key={x}>{x}</li>)}</ul>
+        </div>
+        <div className={block}>
+          <h3 className={title}>{D.revenue}</h3>
+          <ul className={cn(list, "list-disc pl-5")}>{dossier.revenue.map((x) => <li key={x}>{x}</li>)}</ul>
+        </div>
+      </div>
+      <div className={block}>
+        <h3 className={title}>{D.phases}</h3>
+        <ol className="mt-3 grid gap-(--adm-grid-gap) md:grid-cols-3">
+          {dossier.phases.map((p) => (
+            <li key={p.no} className="flex gap-3">
+              <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-(--adm-block) text-small font-semibold tabular-nums text-ink">{p.no}</span>
+              <span className="min-w-0">
+                <span className="block text-body font-semibold text-ink">{p.title}</span>
+                <span className="block text-small text-muted">{p.text}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className="grid gap-(--adm-section) md:grid-cols-2">
+        <div className={block}>
+          <h3 className={title}>{D.next}</h3>
+          <ul className={cn(list, "list-disc pl-5")}>{dossier.next.map((x) => <li key={x}>{x}</li>)}</ul>
+        </div>
+        <div className={block}>
+          <h3 className={title}>{D.open}</h3>
+          <ul className={cn(list, "list-disc pl-5")}>{dossier.open.map((x) => <li key={x}>{x}</li>)}</ul>
+        </div>
+      </div>
+    </section>
   );
 }
 

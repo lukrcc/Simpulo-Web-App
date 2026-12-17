@@ -113,13 +113,16 @@ function SettingsContent({ me, path }: { me: User; path: string }) {
   }, [path, router]);
 
   return (
-    <div className="settings-page mx-auto w-(--explore-w) max-w-full pb-10 pt-6 md:pt-10 lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start lg:gap-12">
-      {/* The sidebar: on phones only on /settings (the list), from 1024px always. */}
-      <div className={cn(picked ? "max-lg:hidden" : "", "lg:sticky lg:top-[calc(var(--header-total)+24px)]")}>
+    // From 1024px the page itself doesn't scroll (CLAUDE.md "Profil → Einstellungen im macOS-Stil"): exactly the window under the notch and
+    // over the tab bar (data-settings-fixed locks html/body, tokens.css); the sidebar never moves, only the area on the right scrolls.
+    <div data-settings-fixed className="settings-page mx-auto w-(--explore-w) max-w-full pb-10 pt-6 md:pt-10 lg:grid lg:h-[calc(100dvh-var(--header-total)-var(--tabbar-safe))] lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-12 lg:overflow-hidden lg:pb-0">
+      {/* The sidebar: on phones only on /settings (the list), from 1024px always – static. */}
+      <div className={cn(picked ? "max-lg:hidden" : "", "lg:min-h-0 lg:overflow-hidden")}>
         <SettingsSidebar me={me} isAdmin={isAdmin} active={picked ? section : path ? null : "account"} />
       </div>
-      {/* The area: on phones only as its own page, from 1024px always (on /settings "Profile & sign-in"). */}
-      <div className={cn("min-w-0 max-w-[720px]", !picked && "max-lg:hidden")}>
+      {/* The area: on phones only as its own page, from 1024px always (on /settings "Profile & sign-in") – the only thing that scrolls. */}
+      <div className={cn("min-w-0 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pb-10 lg:pr-2", !picked && "max-lg:hidden")}>
+        <div className="max-w-[720px]">
         {/* Phones: back one level, like iOS – from a page behind an area to the area, from an area to the list. Not from 1024px (the sidebar). */}
         <Link href={subpage ? `/settings/${section}` : "/settings"} className="mb-3 inline-flex items-center gap-1 text-body text-muted transition-colors hover:text-ink lg:hidden">
           <ChevronLeft aria-hidden className="size-4" strokeWidth={2} />
@@ -134,31 +137,25 @@ function SettingsContent({ me, path }: { me: User; path: string }) {
         {section === "help" && <HelpArea me={me} />}
         {section === "general" && (subpage === "general/currency" ? <CurrencyPage me={me} /> : subpage === "general/language" && SHOW_LANGUAGE_SETTING ? <LanguagePage /> : <GeneralArea me={me} />)}
       </div>
+      </div>
     </div>
   );
 }
 
 /**
  * The sidebar: the account card (photo, name, "Profile & sign-in"), the rows of config/settings.ts with their symbols (Admin only for admins,
- * Get the app not in the installed app), the chosen one on a soft fill like the Mac's; at its foot "Log out" (red, quiet – it asks first) and
- * small Impressum · Privacy · Terms.
+ * Get the app not in the installed app), the chosen one on a soft fill like the Mac's. No Log out, no legal links here – they're at the foot
+ * of Profile & sign-in and Help & contact.
  */
 function SettingsSidebar({ me, isAdmin, active }: { me: User; isAdmin: boolean; active: SettingsSection | null }) {
   const tu = useTranslations("settings.ui");
-  const tm = useTranslations("nav.menu");
-  const tFooter = useTranslations("footer");
-  const store = useStore();
-  const router = useRouter();
-  const showToast = useToast();
   const standalone = useIsStandalone();
-  const [confirming, setConfirming] = useState(false);
   const rows = SETTINGS_ENTRIES.filter((e) => (!e.adminOnly || isAdmin) && (!e.browserOnly || !standalone));
   const row = (on: boolean) =>
     cn(
       "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-body text-ink transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)",
       on ? "bg-ink/8 font-semibold" : "hover:bg-ink/4",
     );
-  const legal = "rounded underline-offset-4 hover:text-ink hover:underline";
   return (
     <nav aria-label={tu("sidebarTitle")} className="flex flex-col gap-4">
       <Link href="/settings/account" aria-current={active === "account" ? "page" : undefined} className={cn(row(active === "account"), "gap-3 py-2.5")}>
@@ -184,31 +181,6 @@ function SettingsSidebar({ me, isAdmin, active }: { me: User; isAdmin: boolean; 
           );
         })}
       </ul>
-      <div className="mt-4 flex flex-col gap-2 px-3">
-        <button type="button" onClick={() => setConfirming(true)} className="w-fit rounded text-body text-(--settings-danger) opacity-85 transition-opacity hover:opacity-100 focus-visible:outline-2 focus-visible:outline-(--focus-ring)">
-          {tm("logOut")}
-        </button>
-        <p className="flex flex-wrap items-center gap-x-1.5 text-small text-muted">
-          <Link href="/impressum" className={legal}>{tFooter("links.impressum")}</Link>
-          <span aria-hidden>·</span>
-          <Link href="/privacy" className={legal}>{tFooter("links.privacy")}</Link>
-          <span aria-hidden>·</span>
-          <Link href="/terms" className={legal}>{tFooter("links.terms")}</Link>
-        </p>
-      </div>
-      <ConfirmSheet
-        open={confirming}
-        title={tu("account.logOutConfirmTitle")}
-        description={tu("account.logOutConfirmText")}
-        confirmLabel={tm("logOut")}
-        onClose={() => setConfirming(false)}
-        onConfirm={() => {
-          setConfirming(false);
-          store.logout();
-          showToast(tm("loggedOut"));
-          router.push("/");
-        }}
-      />
     </nav>
   );
 }
@@ -279,7 +251,7 @@ function AccountArea({ me }: { me: User }) {
       {/* At the very bottom, plain: Log out (this device) and Log out of all devices – each asks first. Deleting the account lives in
           Privacy & safety › Your data. */}
       <SettingsGroup className="pt-2">
-        <SettingsRow title={t("logOut")} onClick={() => setConfirming("one")} />
+        <SettingsRow title={<span className="text-(--settings-danger)">{t("logOut")}</span>} onClick={() => setConfirming("one")} />
         <SettingsRow title={t("logOutAll")} subtitle={t("logOutAllSub")} onClick={() => setConfirming("all")} />
       </SettingsGroup>
       <ConfirmSheet
@@ -713,14 +685,14 @@ function HelpArea({ me }: { me: User }) {
         <SettingsRow title={tFooter("links.reportContent")} chevron href="/report-content" />
       </SettingsGroup>
       {/* Legal: Impressum, Privacy, Terms, Cookies, Cancellation, Community guidelines – reachable from every page without a footer (Messages, Admin) via the avatar menu › Settings. */}
-      <SettingsGroup title={tu("general.legal")}>
-        <SettingsRow title={tFooter("links.impressum")} chevron href="/impressum" />
-        <SettingsRow title={tFooter("links.privacy")} chevron href="/privacy" />
-        <SettingsRow title={tFooter("links.terms")} chevron href="/terms" />
-        <SettingsRow title={tFooter("links.cookies")} chevron href="/cookies" />
-        <SettingsRow title={tFooter("links.cancellation")} chevron href="/cancellation" />
-        <SettingsRow title={tFooter("links.guidelines")} chevron href="/community-guidelines" />
-      </SettingsGroup>
+      {/* At the very foot, small: Impressum · Privacy · Terms (signed in there's no footer). */}
+      <p className="flex flex-wrap items-center gap-x-1.5 px-1 text-small text-muted">
+        <Link href="/impressum" className="rounded underline-offset-4 hover:text-ink hover:underline">{tFooter("links.impressum")}</Link>
+        <span aria-hidden>·</span>
+        <Link href="/privacy" className="rounded underline-offset-4 hover:text-ink hover:underline">{tFooter("links.privacy")}</Link>
+        <span aria-hidden>·</span>
+        <Link href="/terms" className="rounded underline-offset-4 hover:text-ink hover:underline">{tFooter("links.terms")}</Link>
+      </p>
     </div>
   );
 }

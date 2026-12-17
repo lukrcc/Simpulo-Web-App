@@ -1605,3 +1605,12 @@
     animation: none;
   }
 }
+
+/* Settings from 1024px (CLAUDE.md "Profil → Einstellungen im macOS-Stil"): the page itself never scrolls – only its content column does. A
+   page Next keeps mounted but hidden doesn't count. */
+@media (min-width: 64rem) {
+  :root:has([data-settings-fixed]:not([style*="display: none"], [style*="display: none"] *)),
+  :root:has([data-settings-fixed]:not([style*="display: none"], [style*="display: none"] *)) body {
+    overflow: hidden;
+  }
+}

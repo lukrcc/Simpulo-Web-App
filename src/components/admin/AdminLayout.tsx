@@ -279,6 +279,69 @@ export function PeriodMenu() {
 }
 
 /**
+ * THE period switch of the head (CLAUDE.md "Admin-Sidebar wiederherstellen"): one dropdown right, "Zeitraum: Woche ▾" – Woche · Monat ·
+ * Quartal · Jahr (default Woche), beside it small what it covers. No day tabs: a single day only by a click on a chart's bar; a day chosen
+ * there shows in the capsule, and the menu offers "Ganze Woche" to go back.
+ */
+export function PeriodSelect() {
+  const t = useTranslations("admin.cockpit.compare");
+  const [period, setPeriod] = useAdminPeriod();
+  const [day, setDay] = useAdminDay();
+  const { today } = useAdminInputs();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", key);
+    };
+  }, [open]);
+  const todayIndex = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const chosenDay = period === "week" && day !== null && day <= todayIndex ? day : null;
+  const item = "flex h-9 w-full items-center justify-between gap-3 rounded-[10px] px-3 text-left text-nav-main text-ink hover:bg-ink/8";
+  return (
+    <span data-period-select className="flex shrink-0 items-center gap-3">
+      <PeriodRange />
+      <div ref={ref} className="relative shrink-0">
+        <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="adm-cap" data-open={open || undefined}>
+          <span className="adm-cap-count">{t("label")}:</span>
+          {t(period)}
+          {chosenDay !== null && ` · ${t(`days.d${chosenDay}` as "days.d0")}`}
+          <ChevronDown aria-hidden className={cn("size-4 transition-transform", open && "rotate-180")} />
+        </button>
+        {open && (
+          <div role="menu" aria-label={t("label")} className="bar-menu absolute right-0 top-full z-30 mt-2 w-52">
+            {COMPARE_PERIODS.map((value) => (
+              <button
+                key={value}
+                type="button"
+                role="menuitemradio"
+                aria-checked={value === period && chosenDay === null}
+                data-tooltip-info={t(`info.${value}`)}
+                onClick={() => {
+                  setPeriod(value);
+                  setDay(null);
+                  setOpen(false);
+                }}
+                className={item}
+              >
+                {t(value)}
+                {value === period && chosenDay === null && <Check aria-hidden className="size-4" />}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </span>
+  );
+}
+
+/**
  * Beside the period: what it covers, small – "KW 48 · 23.–29. Nov" (a day chosen: "Mo 23. Nov."), "1.–23. Nov", "Q4 · 1. Okt – 23. Nov",
  * "1. Jan – 23. Nov"; its ⓘ says what it is compared with and that a missing comparison reads "neu".
  */

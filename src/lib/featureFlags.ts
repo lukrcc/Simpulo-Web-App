@@ -21,6 +21,8 @@ export interface FeatureFlags {
   /** Start a House › "Offer something?" (a Hosted House with a host fee) – off: the step and its review row are not shown (CLAUDE.md
    *  "Interessen, Skills, Crew-Art") */
   offerSomething: boolean;
+  /** Teams (B2B, CLAUDE.md "Labor Teams (B2B)"): Simpulo for remote companies – no function in the product yet */
+  teamsB2B: boolean;
 }
 
 export type FeatureFlag = keyof FeatureFlags;
@@ -33,6 +35,7 @@ export const DEFAULT_FLAGS: FeatureFlags = {
   simulateHostWithoutPayouts: false,
   payouts: false,
   offerSomething: false,
+  teamsB2B: false,
 };
 
 const FLAGS_KEY = "simpulo:flags";

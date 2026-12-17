@@ -739,7 +739,9 @@ html.sim-standalone {
   display: none !important;
 }
 @media (min-width: 744px) {
-  :root:not(:has([data-search-page]:not([style*="display: none"], [style*="display: none"] *), [data-house-booking], [data-place-capsule], [data-house-head-bar]:not([style*="display: none"], [style*="display: none"] *))) {
+  /* The admin keeps its bar's height (CLAUDE.md "Admin-Sidebar wiederherstellen"): without header[data-admin] here the side list started at 0
+     under the fixed bar and the logo covered "HEUTE". */
+  :root:not(:has([data-search-page]:not([style*="display: none"], [style*="display: none"] *), [data-house-booking], [data-place-capsule], [data-house-head-bar]:not([style*="display: none"], [style*="display: none"] *), header[data-admin])) {
     --header-h: 0px;
     --header-total: var(--band-h);
     --header-open-total: var(--band-h);

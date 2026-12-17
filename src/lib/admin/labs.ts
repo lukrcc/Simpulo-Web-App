@@ -5,7 +5,7 @@
 import type { Moment } from "@/config/data-points";
 
 export type LabLevel = "foundation" | "core" | "extended" | "top" | "band";
-export type LabId = "marketplace" | "crew" | "arc" | "space" | "places" | "trust" | "phases" | "community" | "impact";
+export type LabId = "marketplace" | "crew" | "arc" | "space" | "places" | "trust" | "phases" | "community" | "impact" | "teams";
 export type TestValue = "yes" | "no" | "open";
 /**
  * Where a lab stands on its way to money: an idea · being tested · earning (Einnahme). "Einnahme" only when the test's "zahlender Käufer" is
@@ -41,6 +41,20 @@ export interface Lab {
   next: string;
   /** The same step in two or three words – one line on the lab's card */
   nextShort: string;
+  /** A business idea's structured brief under the lab's way (Teams) – shown as blocks, never as running text */
+  dossier?: LabDossier;
+}
+
+/** A business field's brief (CLAUDE.md "Labor Teams (B2B)"): short, models, what not, why, revenue, phases, next steps, open questions. */
+export interface LabDossier {
+  short: string;
+  models: readonly { key: string; name: string; summary: string; organizes: string; pays: string; needs: string; note: string }[];
+  not: { what: string; why: string };
+  why: readonly string[];
+  revenue: readonly string[];
+  phases: readonly { no: number; title: string; text: string }[];
+  next: readonly string[];
+  open: readonly string[];
 }
 
 export type TestKey = "uniqueData" | "strengthensCore" | "littleCapital" | "littlePersonalData" | "payingBuyer";
@@ -56,6 +70,42 @@ export const LABS: readonly Lab[] = [
   { id: "trust", number: 5, name: "Vertrauen", level: "extended", question: "Wem kann man vertrauen?", data: "–", internal: "Frühwarnung, Sicherheit", external: "Ruf als Mitbewohner als Dienst", physical: "–", from: null, ceiling: "0,2–1 Mrd. €", test: OPEN_TEST, moments: ["request", "afterTheStay", "support"], status: "idea", next: "Meldegründe der ersten 3 Monate sichten", nextShort: "Meldegründe sichten" },
   { id: "phases", number: 6, name: "Lebensphasen", level: "extended", question: "Wer braucht Menschen in einem Übergang?", data: "–", internal: "Houses für Neu in der Stadt, Ausland, Sprache, Ruhestand, Longevity", external: "Programme für Arbeitgeber, Unis, Sprachschulen", physical: "–", from: null, ceiling: "1–10 Mrd. €", test: OPEN_TEST, moments: ["onboarding", "search"], status: "idea", next: "Ein House „Neu in der Stadt“ testen", nextShort: "Test-House planen" },
   { id: "community", number: 7, name: "Gemeinschaft", level: "top", question: "Wie wird aus einer Crew ein Zuhause?", data: "–", internal: "Werkzeuge für Langzeit-Crews", external: "Genossenschaft, Betrieb", physical: "Festival, Stadthof, Dorf", from: null, ceiling: "5–50 Mrd. €", test: OPEN_TEST, moments: ["afterTheStay"], status: "idea", next: "Crews mit 2+ gemeinsamen Houses befragen", nextShort: "Crews befragen" },
+  // Teams (B2B, CLAUDE.md "Labor Teams (B2B)"): a sales channel for the B2C product – a lab next to the marketplace, not in the pyramid.
+  {
+    id: "teams",
+    number: 9,
+    name: "Teams",
+    level: "foundation",
+    question: "Wie bringen Remote-Firmen ihre Leute in Houses?",
+    data: "–",
+    internal: "Private Houses mit Firmen-Label, Zuschuss-Codes",
+    external: "Workation-Benefit für Remote-Firmen",
+    physical: "–",
+    from: "ab ca. Mitte 2027",
+    ceiling: "noch offen",
+    test: OPEN_TEST,
+    moments: ["create", "request"],
+    status: "idea",
+    next: "5–10 Kollegen-Interviews, gezielt Modell A testen",
+    nextShort: "Interviews führen",
+    dossier: {
+      short: "B2B als Vertriebskanal für das B2C-Produkt: Remote-Firmen ermöglichen ihren Mitarbeitern Workations mit Simpulo.",
+      models: [
+        { key: "A", name: "Selbst", summary: "Kollegen organisieren selbst ein privates House.", organizes: "die Kollegen selbst", pays: "jeder selbst", needs: "House nur auf Einladung + Firmen-Label", note: "Sofort testbar." },
+        { key: "B", name: "Benefit", summary: "Die Firma gibt ein Workation-Budget pro Mitarbeiter (Zuschuss-Code); Mitarbeiter buchen selbst beliebige Houses – mit Kollegen oder anderen.", organizes: "jeder Mitarbeiter selbst", pays: "Mitarbeiter, die Firma über den Zuschuss-Code", needs: "Zuschuss-Codes", note: "Kein Team-Admin, keine Firmenrechnung pro Buchung." },
+      ],
+      not: { what: "„Firma bucht und zahlt ein House für alle“", why: "Dafür reicht Airbnb – Simpulos Kern (Leute finden, Kosten teilen, gemeinsam organisieren) bringt dort keinen Mehrwert." },
+      why: ["Selten will ein ganzes Team gleichzeitig weg – einzelne Mitarbeiter brauchen andere Leute zum Zusammenwohnen.", "Mitarbeiter verschiedener Firmen landen im selben House – ein größeres Netzwerk."],
+      revenue: ["Normale Simpulo-Gebühr pro Buchung.", "Das Benefit-Budget bringt zusätzliche Buchungen."],
+      phases: [
+        { no: 1, title: "B2C zuerst", text: "Das Produkt für Einzelne läuft." },
+        { no: 2, title: "Pilot", text: "1–2 Remote-Firmen mit Modell A – eigener Arbeitgeber, Netzwerk." },
+        { no: 3, title: "Benefit", text: "Angebot an Remote-Firmen, ab ca. Mitte 2027." },
+      ],
+      next: ["Kollegen-Interviews (5–10), gezielt Modell A testen.", "Landingpage „Simpulo for Teams“ mit Warteliste."],
+      open: ["A1-Bescheinigung und Steuer bei Arbeit im Ausland.", "Geldwerter Vorteil beim Zuschuss.", "Wie Zuschuss-Codes technisch und rechtlich abgerechnet werden."],
+    },
+  },
   { id: "impact", number: 8, name: "Wirkung", level: "band", question: "Was bewirkt Simpulo?", data: "Verbindungsrate", internal: "–", external: "State of Connection, Forschung mit Universitäten", physical: "Album", from: null, ceiling: "unter 0,1 Mrd. € direkt", test: OPEN_TEST, moments: ["afterTheStay"], status: "idea", next: "30-Tage-Frage „noch in Kontakt“ auswerten", nextShort: "Kontakt auswerten" },
 ];
 
@@ -63,6 +113,7 @@ export const labOf = (id: LabId) => LABS.find((l) => l.id === id)!;
 
 export const LABS_TEXT = {
   tabs: { pyramid: "Pyramide", map: "Karte", labs: "Labore", flow: "Fluss", potential: "Potenzial" },
+  dossier: { models: "Modelle", organizes: "Wer organisiert", pays: "Wer zahlt", needs: "Was Simpulo braucht", not: "Bewusst nicht", why: "Warum es passt", revenue: "Einnahmen", phases: "Phasen", next: "Nächste Schritte", open: "Offene Fragen" },
   level: { foundation: "Fundament", core: "Kern", extended: "Erweitert", top: "Spitze", band: "Band" },
   fields: { level: "Ebene", question: "Frage", data: "Daten", internal: "Intern", external: "Extern", physical: "Physisch", from: "Ab wann", ceiling: "Markt", test: "Labor-Test" },
   /** The lab's way in four columns (Detail): ① Daten → ② Intern → ③ Extern → ④ Test */
@@ -133,6 +184,7 @@ export const LAB_MAP: Record<LabId, { x: number; y: number }> = {
   space: { x: 0.16, y: 0.84 },
   community: { x: 0.08, y: 0.95 },
   impact: { x: 0.92, y: 0.05 },
+  teams: { x: 0.7, y: 0.4 },
 };
 
 /** Tab Fluss, below it: the tree of physical products – the marketplace as the digital trunk, the branches by lab. */

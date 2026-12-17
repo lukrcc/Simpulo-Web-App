@@ -14,8 +14,13 @@ export const ROADMAP_RANGE = { from: "2026-11-01", to: "2027-06-30" } as const;
 
 /** Marketing starts – its four phases follow in weeks (config/marketing.ts LAUNCH_PHASES). */
 export const MARKETING_START: RoadmapDate = { date: "2027-03-01" };
-/** The launch, early May 2027. */
-export const LAUNCH: RoadmapDate = { date: "2027-05-03" };
+/**
+ * The launch: date OPEN on purpose (CLAUDE.md "Zeitplan – Meilensteine bis Produkt fertig") – never shown, no countdown. `date` stays as an
+ * internal planning anchor only for the marketing maths (config/marketing.ts, prelaunch) and the drawing of the timeline's open launch bar.
+ */
+export const LAUNCH: RoadmapDate & { open: true } = { date: "2027-05-03", uncertain: true, open: true };
+/** Product ready (M3): UI, backend, payments, mails, test and launch environment done. The overview card counts down to it. */
+export const PRODUCT_READY: RoadmapDate = { date: "2027-05-01" };
 /** Leaving Germany, about mid-January. */
 export const DEPARTURE: RoadmapDate = { date: "2027-01-15" };
 
@@ -25,90 +30,77 @@ export interface MilestoneTask {
   title: string;
 }
 
+/** A code milestone: its stretch (`from` → `date`), one sentence goal, its tasks (Zeitplan › Code, to-dos due on its date). */
+export interface CodeMilestone {
+  id: string;
+  label: string;
+  title: string;
+  from: string;
+  date: string;
+  uncertain?: boolean;
+  goal: string;
+  tasks: readonly MilestoneTask[];
+}
+
 /**
- * Code: milestones with what is done by then; each section runs from the previous one (the first from the timeline's start). `goal`: one
- * sentence; `tasks`: the milestone's steps (a first list from the backlog and CLAUDE.md – edit freely here).
+ * Code until "Produkt fertig" (1 May 2027): M1 UI fertig → UI-Freeze, M2 Backend (two environments: test and launch), M3 Produkt fertig.
+ * New ids (ui · backend · product), so marks stored for the old M1–M6 never count for these.
  */
-export const CODE_MILESTONES: readonly { id: string; label: string; title: string; date: string; uncertain?: boolean; goal: string; tasks: readonly MilestoneTask[] }[] = [
+export const CODE_MILESTONES: readonly CodeMilestone[] = [
   {
-    id: "m1",
+    id: "ui",
     label: "M1",
-    title: "Footer + Dashboard",
-    date: "2026-11-30",
-    goal: "Footer-System und Admin-Dashboard sind fertig.",
+    title: "UI fertig",
+    from: "2026-12-01",
+    date: "2027-01-31",
+    goal: "UI fertig auf Desktop, Tablet und Mobile – danach UI-Freeze: nur noch Bugfixes, neue Design-Ideen auf die Liste „Nach dem Launch“.",
     tasks: [
-      { id: "footerLinks", title: "Footer-Links: jede Seite vorhanden" },
-      { id: "footerPhone", title: "Footer auf Telefonen: aufklappbare Gruppen" },
-      { id: "dashboardTabs", title: "Dashboard-Tabs mit echten Kennzahlen" },
-      { id: "overviewFit", title: "Übersicht ohne Scrollen bei 1440 × 900" },
-    ],
-  },
-  {
-    id: "m2",
-    label: "M2",
-    title: "Desktop, iPad, Mobile final",
-    date: "2026-12-20",
-    goal: "Alle Seiten auf Telefon, Tablet und Desktop abgenommen.",
-    tasks: [
-      { id: "widthTest", title: "Breiten-Test grün über alle Seiten" },
       { id: "desktop", title: "Desktop abnehmen" },
-      { id: "tablet", title: "iPad hochkant und quer abnehmen" },
-      { id: "phone", title: "Telefon in Safari und als Web-App abnehmen" },
+      { id: "tablet", title: "Tablet (iPad hochkant und quer) abnehmen" },
+      { id: "phone", title: "Mobile in Safari und als Web-App abnehmen" },
+      { id: "widthTest", title: "Breiten-Test grün über alle Seiten" },
+      { id: "freeze", title: "UI-Freeze: ab jetzt nur Bugfixes, Ideen auf „Nach dem Launch“" },
     ],
   },
   {
-    id: "m3",
+    id: "backend",
+    label: "M2",
+    title: "Backend",
+    from: "2027-02-01",
+    date: "2027-04-30",
+    goal: "Firebase (Datenbank, Login), Stripe, E-Mails, Testen – in zwei getrennten Umgebungen: Test-Version und Launch-Version.",
+    tasks: [
+      { id: "firebase", title: "Firebase: Datenbank (Firestore, Security Rules)" },
+      { id: "login", title: "Firebase: Login (Magic Link, Passkey)" },
+      { id: "stripe", title: "Stripe: Bezahlen und Auszahlen" },
+      { id: "emails", title: "E-Mails: Versand und Vorlagen" },
+      { id: "testing", title: "Testen über alle Abläufe" },
+      { id: "envTest", title: "Test-Version (eigene Umgebung)" },
+      { id: "envLaunch", title: "Launch-Version (eigene Umgebung)" },
+    ],
+  },
+  {
+    id: "product",
     label: "M3",
-    title: "Dark Mode, Mehrsprachigkeit, Performance, Umzugsfähigkeit",
-    date: "2027-01-10",
-    goal: "Dunkler Modus, Sprachen vorbereitet, schnell und bereit für Firebase.",
-    tasks: [
-      { id: "darkMode", title: "Dark Mode: Seiten einzeln anpassen" },
-      { id: "i18n", title: "Mehrsprachigkeit vorbereiten (I1)" },
-      { id: "performance", title: "Performance messen und senken" },
-      { id: "dataLayer", title: "Alle Zugriffe über lib/data" },
-    ],
+    title: "Produkt fertig",
+    from: "2027-05-01",
+    date: PRODUCT_READY.date,
+    goal: "Das Produkt ist fertig. Der Launch folgt – sein Datum ist bewusst noch offen.",
+    tasks: [],
   },
-  {
-    id: "m4",
-    label: "M4",
-    title: "Firebase",
-    date: "2027-02-07",
-    goal: "Echte Daten statt Mock: Firebase läuft.",
-    tasks: [
-      { id: "project", title: "Projekt simpulo-7c099 einrichten (Staging, Produktion)" },
-      { id: "firestore", title: "Firestore-Schema und Security Rules" },
-      { id: "auth", title: "Authentication: Magic Link und Passkey" },
-      { id: "storage", title: "Storage für Fotos" },
-      { id: "functions", title: "Cloud Functions: Fristen, Statistiken, Benachrichtigungen" },
-      { id: "adapter", title: "Adapter lib/data auf Firestore umstellen" },
-    ],
-  },
-  {
-    id: "m5",
-    label: "M5",
-    title: "Stripe Connect (Test)",
-    date: "2027-02-21",
-    goal: "Bezahlen und Auszahlen laufen im Testmodus.",
-    tasks: [
-      { id: "adapter", title: "Stripe-Adapter lib/payments/stripe.ts" },
-      { id: "connect", title: "Connect Express: Onboarding der Hosts" },
-      { id: "element", title: "Payment Element im Bezahl-Blatt" },
-      { id: "refunds", title: "Rückerstattungen und Webhooks" },
-    ],
-  },
-  {
-    id: "m6",
-    label: "M6",
-    title: "PWA, Puffer, Code fertig",
-    date: "2027-02-28",
-    goal: "Der Code ist fertig für den Marketing-Start.",
-    tasks: [
-      { id: "pwa", title: "PWA: Installation und Push" },
-      { id: "buffer", title: "Puffer: offene Fehler beheben" },
-      { id: "freeze", title: "Code fertig – danach nur Fehlerbehebungen" },
-    ],
-  },
+];
+
+/**
+ * The former milestones, kept as history (Zeitplan › Code „Frühere Meilensteine“): done or superseded by the plan above. Their to-dos
+ * are no longer listed.
+ */
+export const PAST_CODE_MILESTONES: readonly { label: string; title: string; date: string; outcome: "done" | "superseded" }[] = [
+  { label: "M1", title: "Footer + Dashboard", date: "2026-11-30", outcome: "done" },
+  { label: "M2", title: "Desktop, iPad, Mobile final", date: "2026-12-20", outcome: "superseded" },
+  { label: "M3", title: "Dark Mode, Mehrsprachigkeit, Performance, Umzugsfähigkeit", date: "2027-01-10", outcome: "superseded" },
+  { label: "M4", title: "Firebase", date: "2027-02-07", outcome: "superseded" },
+  { label: "M5", title: "Stripe Connect (Test)", date: "2027-02-21", outcome: "superseded" },
+  { label: "M6", title: "PWA, Puffer, Code fertig", date: "2027-02-28", outcome: "superseded" },
 ];
 
 /** A milestone's state (Zeitplan › Meilensteine): open · läuft (today in its stretch) · erreicht (marked) · verschoben (marked). */

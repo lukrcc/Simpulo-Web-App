@@ -3,7 +3,7 @@
 // tasks of the strategy, config/marketing.ts) and own to-dos (added by hand – in Zeitplan or in the Marketing countdown). Every status,
 // note and cost is stored in AdminData.roadmapTodos (older ticks of the countdown – launchTasks, marketingSteps – are still read). Pure, no
 // clock (today comes in).
-import { CODE_MILESTONES, DEPARTURE, LAUNCH, ROADMAP_RANGE, TODO_DUES, type MilestoneStatus, type TodoDue, type TodoStatus } from "@/config/roadmap";
+import { CODE_MILESTONES, DEPARTURE, LAUNCH, PRODUCT_READY, TODO_DUES, type MilestoneStatus, type TodoDue, type TodoStatus } from "@/config/roadmap";
 import { SETUP_GROUPS, SETUP_TODOS, type SetupGroup, type SetupTodo } from "@/config/setup-todos";
 import { MARKETING_NEXT_STEPS, STRATEGY_WEEK_TASKS } from "@/config/marketing";
 import { strategyDates, strategyPhases, weekTarget } from "@/lib/admin/metrics";
@@ -40,7 +40,7 @@ export function planMilestones(admin: Pick<AdminData, "roadmapReached" | "roadma
   const stored = admin.roadmapMilestones ?? {};
   const phases = strategyPhases(strategyDates().start);
   const raw: Omit<PlanMilestone, "status" | "reachedAt" | "note">[] = [
-    ...CODE_MILESTONES.map((m, i) => ({ id: m.id, kind: "code" as const, label: m.label, title: m.title, from: i === 0 ? ROADMAP_RANGE.from : CODE_MILESTONES[i - 1].date, date: m.date, uncertain: m.uncertain, goal: m.goal })),
+    ...CODE_MILESTONES.map((m) => ({ id: m.id, kind: "code" as const, label: m.label, title: m.title, from: m.from, date: m.date, uncertain: m.uncertain, goal: m.goal })),
     ...phases.map((p) => ({ id: p.key, kind: "marketing" as const, label: "", title: p.label, weeks: p.weeks, from: p.from, date: p.to, goal: null })),
     { id: "launch", kind: "launch" as const, label: "", title: "", from: addDays(phases.at(-1)!.to, 1), date: LAUNCH.date, uncertain: LAUNCH.uncertain, goal: null },
   ];
@@ -53,11 +53,20 @@ export function planMilestones(admin: Pick<AdminData, "roadmapReached" | "roadma
     .toSorted((a, b) => a.date.localeCompare(b.date));
 }
 
-/** The next milestone not reached, on or after today (a postponed one counts – it's still ahead); null after all. */
+/** The next milestone not reached, on or after today (a postponed one counts – it's still ahead); null after all. The launch's date is open – never "next". */
 export function nextMilestone(today: string, admin: Pick<AdminData, "roadmapReached" | "roadmapMilestones"> = {}) {
-  const next = planMilestones(admin, today).find((m) => m.status !== "reached" && m.date >= today);
+  const next = planMilestones(admin, today).find((m) => m.kind !== "launch" && m.status !== "reached" && m.date >= today);
   return next ? { ...next, days: daysBetween(today, next.date) } : null;
 }
+
+/** The current code milestone (M1 UI fertig, M2 Backend, M3 Produkt fertig): the first not reached that hasn't ended. */
+export function currentCodeMilestone(today: string, admin: Pick<AdminData, "roadmapReached" | "roadmapMilestones"> = {}) {
+  const next = planMilestones(admin, today).find((m) => m.kind === "code" && m.status !== "reached" && m.date >= today);
+  return next ? { ...next, days: daysBetween(today, next.date) } : null;
+}
+
+/** Days to "Produkt fertig" (1 May 2027). */
+export const daysToProductReady = (today: string) => daysBetween(today, PRODUCT_READY.date);
 
 /** Admin › Zeitplan › Zeitleiste: from the first day of today's month to the last day of December of the following year (Nov 2026 – Dez 2027). */
 export function timelineRange(today: string): { from: string; to: string } {

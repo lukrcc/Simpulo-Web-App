@@ -13,5 +13,5 @@ export const OVERVIEW_CARDS: readonly CardDef[] = [
   { topic: "hosts", icon: "Users", tab: "", href: "/admin/hosts", main: "activeHosts", subs: ["newHosts", "applicationsOpen"] },
   { topic: "marketing", icon: "Megaphone", tab: "", href: "/admin/marketing", main: "pipeline", subs: ["replyRate", "waitlist"] },
   { topic: "funding", icon: "Landmark", tab: "", href: "/admin/funding", main: "marketCap", subs: ["readiness"] },
-  { topic: "launch", icon: "CalendarRange", tab: "", href: "/admin/zeitplan", main: "launch", subs: ["criteria", "nextMilestone"] },
+  { topic: "launch", icon: "CalendarRange", tab: "", href: "/admin/zeitplan", main: "launch", subs: ["nextMilestone", "launchOpen"], target: false },
 ];

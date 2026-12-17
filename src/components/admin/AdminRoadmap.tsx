@@ -6,18 +6,20 @@
 // bar per due date, from the one before to it: "{Frist} · x offen", the done share filled, the rest tinted) · Launch (the launch window: the
 // star and its date on 3 May, two weeks of buffer dashed after it – the fallback rule). Each row in its capsule's unit colour (config/
 // admin-tiles.ts "zeitplan"); a click on a bar opens that capsule with the entry marked (?focus=). The journey (config/roadmap.ts TRAVEL)
-// stays in the config but isn't shown. Nothing overlaps: a label never crosses the "heute" line. German, the admin's tokens.
+// stays in the config but isn't shown. Nothing overlaps: a label never crosses today's place. German, the admin's tokens.
+// Milestones up to "Produkt fertig" (CLAUDE.md "Zeitplan – Meilensteine bis Produkt fertig"): bars only on the time axis – no today line, no
+// grid lines –, the current code milestone highlighted (stronger fill, a ring); the launch row one open dashed bar "Datum offen", no date.
 import { pageInset } from "@/lib/admin/inset";
 import { useTranslations } from "next-intl";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { CODE_MILESTONES, LAUNCH, ROADMAP_RANGE, type TodoDue } from "@/config/roadmap";
+import { CODE_MILESTONES, PRODUCT_READY, type TodoDue } from "@/config/roadmap";
 import { unitColorOf } from "@/config/admin-tiles";
 import { FALLBACK_RULES } from "@/config/marketing";
 import { isRunningSpan, launchProgress, strategyDates, strategyPhases } from "@/lib/admin/metrics";
 import { useAdminData } from "@/lib/admin/store";
 import { useAdminInputs } from "@/lib/admin/useAdminInputs";
 import { day, month, num } from "@/lib/i18n/adminFormat";
-import { dueProgress, isOpenTodo, roadmapTodos, timelineRange, type PlanMilestone } from "@/lib/roadmap";
+import { currentCodeMilestone, dueProgress, isOpenTodo, roadmapTodos, timelineRange, type PlanMilestone } from "@/lib/roadmap";
 import { cn } from "@/lib/utils";
 
 const ms = (d: string) => Date.parse(`${d}T00:00:00Z`);
@@ -37,9 +39,8 @@ const MIN_ROW = 64;
 const ROWS = 4;
 /** Due dates closer than this (days) share one preparation bar – a bar of a day or two would carry no label. */
 const MERGE_DAYS = 7;
-/** The launch window: the launch week solid, then the buffer of the fallback rule ("Launch +2 Wochen") dashed. */
-const LAUNCH_WEEK_DAYS = 7;
-const LAUNCH_BUFFER_DAYS = 14;
+/** A one-day milestone (M3 Produkt fertig) is drawn a week wide – a bar of a day would carry nothing. */
+const MIN_BAR_DAYS = 7;
 const addDays = (d: string, n: number) => new Date(ms(d) + n * 86_400_000).toISOString().slice(0, 10);
 let measureCtx: CanvasRenderingContext2D | null = null;
 /** A label's width in the band's type (15px semibold), measured once per label; on the server an estimate (≈ 9px per character). */
@@ -99,10 +100,10 @@ function Row({ name, children }: { name: string; children: ReactNode }) {
 }
 
 /** A band on the track: one section, its short label inside (kept off the today line), the full text in the tooltip; a button when it opens something. */
-function Band({ id, from, to, tone, state, label, labels, tip, now, track, onClick, dashed = false, done, children }: { id: string; from: number; to: number; tone: Tone; state: State; label: string; /** Shorter labels to fall back on when `label` doesn't fit */ labels?: readonly string[]; tip: string; now: number | null; track: number; onClick?: () => void; /** A dashed edge while keeping its fill (an uncertain due date) */ dashed?: boolean; /** The done share (0–1): filled in the full colour, the rest stays tinted (Vorbereitung) */ done?: number; children?: ReactNode }) {
+function Band({ id, from, to, tone, state, label, labels, tip, now, track, onClick, dashed = false, done, current = false, children }: { id: string; from: number; to: number; tone: Tone; state: State; label: string; /** Shorter labels to fall back on when `label` doesn't fit */ labels?: readonly string[]; tip: string; now: number | null; track: number; onClick?: () => void; /** A dashed edge while keeping its fill (an uncertain due date) */ dashed?: boolean; /** The done share (0–1): filled in the full colour, the rest stays tinted (Vorbereitung) */ done?: number; /** The current milestone: stronger fill and a ring */ current?: boolean; children?: ReactNode }) {
   const centre = labelCentre(from, to, now);
   const shown = label ? fitting([label, ...(labels ?? [])], ((to - from) / 100) * track) : null;
-  const className = cn("absolute top-1/2 h-(--band-h) -translate-y-1/2 overflow-hidden rounded-lg border-[1.5px] text-body font-semibold", BAND[state], dashed && "border-dashed", onClick && "adm-press cursor-pointer");
+  const className = cn("absolute top-1/2 h-(--band-h) -translate-y-1/2 overflow-hidden rounded-lg border-[1.5px] text-body font-semibold", BAND[state], dashed && "border-dashed", current && "border-solid bg-[color-mix(in_srgb,var(--tone)_45%,var(--bg))] ring-2 ring-(--tone) ring-offset-2 ring-offset-(--bg)", onClick && "adm-press cursor-pointer");
   const style = { left: `${from}%`, width: `calc(${to - from}% - 2px)`, "--tone": TONE[tone] } as CSSProperties;
   // Over a partly filled bar the label sits on a small plate of the ground, so it reads on both parts.
   const inner = (
@@ -193,6 +194,7 @@ export function RoadmapTimeline({ onOpen }: { onOpen: (lane: "code" | "marketing
   }
 
   const stateOf = (id: string, from: string, to: string): State => (reached[id] ? "reached" : isRunningSpan(from, to, today) ? "running" : "open");
+  const currentMs = currentCodeMilestone(today, data)?.id ?? null;
   // The launch window: the launch week solid (the star and its date), the buffer dashed; the tooltip with the criteria and how many are met.
   const lp = launchProgress(inputs);
   const tc = useTranslations("admin.overview");
@@ -203,10 +205,10 @@ export function RoadmapTimeline({ onOpen }: { onOpen: (lane: "code" | "marketing
     { key: "waitlist", label: tc("criteria.waitlist"), p: lp.waitlist, unit: "" },
   ];
   const met = criteria.filter((c) => c.p.ratio >= 1).length;
-  const launchEnd = addDays(LAUNCH.date, LAUNCH_WEEK_DAYS - 1);
-  const bufferEnd = addDays(LAUNCH.date, LAUNCH_WEEK_DAYS + LAUNCH_BUFFER_DAYS - 1);
+  // The launch: date open – one dashed bar from after "Produkt fertig" to the range's end, no star, no date.
+  const launchFrom = addDays(PRODUCT_READY.date, MIN_BAR_DAYS);
   const launchTip = [
-    `${t("launch", { date: day(LAUNCH.date) })} · ${t("criteriaMet", { met, total: criteria.length })}`,
+    `${tz("now.launch")}: ${tz("now.launchOpen")} · ${t("criteriaMet", { met, total: criteria.length })}`,
     ...criteria.map((c) => `${c.p.ratio >= 1 ? "✓" : "○"} ${c.label}: ${num(c.p.value)}${c.unit} / ${num(c.p.target)}${c.unit}`),
     `${t("fallback")}: ${FALLBACK_RULES.map((r) => r.text).join(" · ")}`,
   ].join(" · ");
@@ -234,9 +236,9 @@ export function RoadmapTimeline({ onOpen }: { onOpen: (lane: "code" | "marketing
         </div>
 
         <Row name={t("rows.code")}>
-          {CODE_MILESTONES.map((m, i) => {
-            const from = i === 0 ? ROADMAP_RANGE.from : CODE_MILESTONES[i - 1].date;
-            return <Band key={m.id} id={m.id} from={at(from)} to={endOf(m.date)} tone="code" state={m.uncertain ? "uncertain" : stateOf(m.id, from, m.date)} label={m.label} tip={`${m.label} ${m.title} · ${t("due", { date: day(m.date) })}`} now={now} track={track} onClick={() => onOpen("code", m.id)} />;
+          {CODE_MILESTONES.map((m) => {
+            const to = m.from === m.date ? addDays(m.date, MIN_BAR_DAYS - 1) : m.date;
+            return <Band key={m.id} id={m.id} from={at(m.from)} to={endOf(to)} tone="code" state={m.uncertain ? "uncertain" : stateOf(m.id, m.from, to)} current={m.id === currentMs} label={`${m.label} ${m.title}`} labels={[m.label]} tip={`${m.label} ${m.title} · ${m.from === m.date ? day(m.date) : `${day(m.from)} – ${day(m.date)}`}`} now={now} track={track} onClick={() => onOpen("code", m.id)} />;
           })}
         </Row>
 
@@ -268,27 +270,9 @@ export function RoadmapTimeline({ onOpen }: { onOpen: (lane: "code" | "marketing
         </Row>
 
         <Row name={t("rows.launch")}>
-          {/* The star and the date right before the window (the week itself is too narrow to carry them). */}
-          <span aria-hidden data-launch-star className="pointer-events-none absolute top-1/2 flex -translate-x-full -translate-y-1/2 items-center gap-1.5 pr-2 text-body font-semibold whitespace-nowrap text-ink" style={{ left: `${at(LAUNCH.date)}%`, "--tone": TONE.launch } as CSSProperties}>
-            <svg viewBox="0 0 24 24" className="size-(--mark) shrink-0 fill-(--tone) stroke-(--tone)" strokeWidth={1.5}>
-              <path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.5 1.3 6.6L12 17.2l-5.9 3.3 1.3-6.6-4.9-4.5 6.6-.8z" />
-            </svg>
-            {day(LAUNCH.date)}
-          </span>
-          <Band id="launch" from={at(LAUNCH.date)} to={endOf(launchEnd)} tone="launch" state="reached" label="" tip={launchTip} now={now} track={track} onClick={() => onOpen("launch", "launch")} />
-          <Band id="launch-buffer" from={endOf(launchEnd)} to={endOf(bufferEnd)} tone="launch" state="uncertain" label={t("buffer")} labels={[t("bufferShort")]} tip={launchTip} now={now} track={track} onClick={() => onOpen("launch", "launch")} />
+          <Band id="launch" from={at(launchFrom)} to={endOf(range.to)} tone="launch" state="uncertain" label={`${tz("now.launch")} · ${tz("now.launchOpen")}`} labels={[tz("now.launchOpen")]} tip={launchTip} now={now} track={track} onClick={() => onOpen("launch", "launch")} />
         </Row>
 
-        {/* Fine month lines and the thin today line across the rows. */}
-        <div aria-hidden className="pointer-events-none absolute bottom-0 grid w-full grid-cols-[220px_minmax(0,1fr)]" style={{ top: AXIS_H }}>
-          <span />
-          <div className="relative">
-            {months.map((m) => (
-              <span key={m.start} style={{ left: `${at(m.start)}%` }} className="absolute top-0 bottom-0 border-l border-ink/6" />
-            ))}
-            {now !== null && <span data-today-line style={{ left: `${now}%` }} className="absolute -top-5 bottom-0 w-px bg-adm-chart-1" />}
-          </div>
-        </div>
       </div>
 
       <p ref={legend} className="border-t border-ink/8 pt-2 text-small text-muted">{t("legend")}</p>

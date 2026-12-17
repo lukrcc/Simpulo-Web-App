@@ -2,7 +2,7 @@
 // and the short labels of the sub numbers. German, admin only; the structure in config/admin-topics.ts.
 export const TOPIC_CARDS = {
   barLabel: "Themen: {page}",
-  overview: { inquiries: "Anfragen", stairs: "Treppe", money: "Geld", growth: "Wachstum", analysis: "Analyse", houses: "Houses", hosts: "Hosts", marketing: "Marketing", funding: "Finanzierung", launch: "Launch" },
+  overview: { inquiries: "Anfragen", stairs: "Treppe", money: "Geld", growth: "Wachstum", analysis: "Analyse", houses: "Houses", hosts: "Hosts", marketing: "Marketing", funding: "Finanzierung", launch: "Produkt fertig" },
   money: { history: "Verlauf", costs: "Kosten", guests: "Gäste", hosts: "Hosts", payments: "Zahlungen", taxes: "Steuern", withdrawals: "Entnahmen", forecast: "Prognose", sources: "Einnahmequellen", calculator: "Rechner", calculatorCard: "Rechner · Simulation", flow: "Zahlungsfluss" },
   growth: { visitors: "Besucher", signups: "Anmeldungen", requests: "Anfragen", origin: "Herkunft", bestChannel: "Bester Kanal", costPerBooking: "Kosten pro Buchung", waitlist: "Warteliste", usage: "Nutzung", platforms: "Plattformen" },
   analysis: { value: "Wert-Check", audiences: "Zielgruppen", hosts: "Hosts", places: "Orte", entries: "Einstiege", sweetSpot: "Sweet Spot", topic: "Thema", length: "Länge", crew: "Crew", category: "Ort-Typ", hub: "Hub", tier: "Host-Stufe" },
@@ -16,7 +16,7 @@ export const TOPIC_CARDS = {
   launch: { founding: "Founding Hosts", dms: "Anschreiben", calls: "Calls", events: "Vor Ort", referrals: "Empfehlungen", phase: "Fahrplan", budget: "Budget", launchDay: "Launch-Tag", posts: "Beiträge", online: "Houses online", checkpoints: "Prüfpunkte", prelaunch: "Pre-Launch" },
   owners: { season: "Saison", contacts: "Kontakte", applications: "Bewerbungen", review: "In Prüfung", live: "Live", replyRate: "Antwortquote", templates: "Vorlagen", automation: "Automatik", reminders: "Erinnerungen", found: "Gefundene Orte", sources: "Quellen" },
   prelaunch: { goals: "Ziele", schedule: "Zeitplan", hosts: "Hosts", waitlist: "Warteliste", places: "Places", content: "Content", launchDay: "Launch-Tag", insights: "Erkenntnisse" },
-  labs: { marketplace: "Marktplatz", crew: "Crew", arc: "Bogen", space: "Raum", places: "Orte", trust: "Vertrauen", phases: "Lebensphasen", community: "Gemeinschaft", impact: "Wirkung" },
+  labs: { marketplace: "Marktplatz", crew: "Crew", arc: "Bogen", space: "Raum", places: "Orte", trust: "Vertrauen", phases: "Lebensphasen", community: "Gemeinschaft", impact: "Wirkung", teams: "Teams" },
   /** The sub numbers' short labels (where a pool entry has none of its own) */
   sub: {
     hostFeeShare: "Host-Fee-Anteil",
@@ -122,6 +122,8 @@ export const TOPIC_CARDS = {
     readiness: "Bereitschaft",
     criteria: "Kriterien",
     nextMilestone: "nächster Meilenstein",
+    launchOpen: "Launch",
+    launchOpenValue: "Datum offen",
     hostsInfo: "Hosts mit einem House, das gerade läuft oder in den nächsten 90 Tagen beginnt.",
   },
 } as const;

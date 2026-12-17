@@ -64,18 +64,17 @@ body:has(.admin-scope) {
   /* The side list never scrolls: its rows follow the window's height. 15 entries and 3 gaps between the 4 areas share what's left under the
      header after the top padding, the 4 area headings (28px each, + 4px), the appearance row (36px) and 16px of air: 28–40px a row; a gap half a row. Room for more
      entries: the rows shrink first; below 28px the list folds (AdminSideList: only the current area's entries, the others by their heading). */
-  --sidebar-heading-h: 28px;
+  --sidebar-heading-h: 24px;
   /* The appearance strip at the very bottom (System · Hell · Dunkel): as high as a group heading, a neutral surface, the chosen field a step lighter. */
   --adm-theme-strip-bg: color-mix(in srgb, var(--text) 5%, transparent);
   --adm-theme-strip-on: color-mix(in srgb, var(--text) 11%, transparent);
-  /* The side list (CLAUDE.md "Seitenleiste"): one flex column over the full height under the header, the same inset top and bottom. The entries
-     take what's left after the 5 group headings, the appearance strip, its 8px gap and the 4 spacers at their minimum (8px), shared by the
-     15 entries – at most 36px; from 900px window height 39px and the words 1px larger (below). The spacers between the groups share the rest
-     equally (flex), so the strip sits flush at the bottom. Too flat for 28px entries: the list folds (AdminSideList). */
-  --sidebar-gap-min: 8px;
+  /* The side list (CLAUDE.md "Admin-Sidebar nach oben"): from 24px under the window's top; "← Zurück zu Simpulo", the 4 folders (headings
+     +2px), System and the appearance strip. Folders up to 16px apart, entries up to 36px – on flatter windows the gaps shrink first (down to
+     4px), then the rows (down to 20px), shared by the 26 rows (back, 24 entries, System). Never scrolls and never folds by itself. */
+  --sidebar-gap-min: 4px;
   --sidebar-strip-gap: 8px;
-  --sidebar-item-h: clamp(28px, calc((100dvh - var(--header-h) - 2 * var(--adm-page-top) - 5 * (var(--sidebar-heading-h) + 4px) - var(--sidebar-heading-h) - var(--sidebar-strip-gap) - 4 * var(--sidebar-gap-min)) / 18), 36px);
-  --sidebar-gap: calc(var(--sidebar-item-h) * 0.5);
+  --sidebar-gap: clamp(4px, calc((100dvh - 980px) / 5 + 16px), 16px);
+  --sidebar-item-h: clamp(20px, calc((100dvh - 48px - 4 * (var(--sidebar-heading-h) + 2px) - 5 * var(--sidebar-gap) - var(--sidebar-heading-h) - var(--sidebar-strip-gap)) / 26), 36px);
   --sidebar-item-font: 15px;
   --sidebar-icon: 18px;
   --adm-nav-h: var(--sidebar-item-h);
@@ -116,14 +115,7 @@ body:has(.admin-scope) {
  * others white 70 % regular, their icon the area colour muted; hover white 90 %, no surface. Rows of a fixed height, so nothing moves. The
  * sizes are tokens (--sidebar-item-h, --sidebar-item-font, --sidebar-icon, --sidebar-gap).
  */
-/* Enough height (≥ 900px): the entries a little larger – rows 39px (+3), words 16px (+1); the icons stay. */
-@media (min-height: 900px) {
-  .admin-scope,
-  body:has(.admin-scope) {
-    --sidebar-item-h: 39px;
-    --sidebar-item-font: 16px;
-  }
-}
+
 .admin-scope [data-admin-nav] nav a,
 .admin-scope [data-admin-nav] button {
   user-select: none;

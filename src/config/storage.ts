@@ -42,6 +42,8 @@ export const STORAGE: readonly StorageEntry[] = [
   { name: "simpulo:house-templates", kind: "localStorage", purpose: "Als Vorlage gespeicherte Houses", necessary: true, scope: "product" },
   { name: "simpulo:idea-votes", kind: "localStorage", purpose: "Ideen-Liste: schon abgestimmt (Funktion aus)", necessary: true, scope: "product" },
   { name: "simpulo:admin:period", kind: "localStorage", purpose: "Admin: zuletzt gewählter Zeitraum", necessary: true, scope: "product" },
+  { name: "simpulo:admin:nav-folded:v3", kind: "localStorage", purpose: "Admin: eingeklappte Ordner der Seitenleiste (v3 – die alten Schlüssel werden einmal gelöscht)", necessary: true, scope: "product" },
+  { name: "simpulo:last-product-page", kind: "sessionStorage", purpose: "Admin: „Zurück zu Simpulo“ – die zuletzt besuchte Seite außerhalb des Admins", necessary: true, scope: "product" },
   { name: "simpulo:mock-user", kind: "localStorage", purpose: "Mock-Login", necessary: true, scope: "mock" },
   { name: "simpulo:mock:explore-curation:v1", kind: "localStorage", purpose: "Admin › Explore-Kuration: Spotlight und Reihen von Explore (Mock, lib/admin/exploreCurationStore.ts)", necessary: true, scope: "mock" },
   { name: "simpulo:mock:crm-contacts:v1", kind: "localStorage", purpose: "Admin › Marketing › Kontakte: das Mini-CRM (Mock, lib/admin/contactsStore.ts)", necessary: true, scope: "mock" },

@@ -18,6 +18,8 @@ export interface CapsuleDef {
   key: string;
   /** Its unit colour – set by position (UNIT_PALETTE, after "overview"); null: none (Überblick, Aufgaben's kinds have their own) */
   unit?: UnitColor | null;
+  /** Declared neutral on purpose (no unit colour, not counted as a unit): a capsule only in the topic row, without a card of its own */
+  neutral?: boolean;
 }
 
 export interface TileRoute {
@@ -49,6 +51,8 @@ const caps = (...keys: string[]): CapsuleDef[] => {
 const capsAs = (...pairs: readonly (readonly [string, UnitColor | null])[]): CapsuleDef[] => pairs.map(([key, unit]) => ({ key, unit }));
 /** Aufgaben: its kinds have their own colours – no units. */
 const plain = (...keys: string[]): CapsuleDef[] => keys.map((key) => ({ key, unit: null }));
+/** Capsules without a colour on a page that already uses its hues (Marketing's topic-row-only capsules): neutral, not counted as units. */
+const neutral = (...keys: string[]): CapsuleDef[] => keys.map((key) => ({ key, unit: null, neutral: true }));
 
 export const ADMIN_PAGES: Readonly<Record<AdminPageKey, AdminPageDef>> = {
   // Übersicht: Überblick (all 20 tiles) and one capsule per row's group – Heute · Richtung · Geld · Nachfrage · Qualität (CLAUDE.md
@@ -188,7 +192,9 @@ export const ADMIN_PAGES: Readonly<Record<AdminPageKey, AdminPageDef>> = {
   },
   marketing: {
     path: "/admin/marketing",
-    capsules: caps("overview", "countdown", "pipeline", "partners", "content", "levers", "akquise"),
+    // The six units; Zielgruppen, Strategie, Kontakte, Explore-System and Creators are topic-row capsules without a unit of their own
+    // (CLAUDE.md "Admin: Kapseln vollständig definiert") – neutral, so dev doesn't report them as "Kapsel ohne Farbe".
+    capsules: [...caps("overview", "countdown", "pipeline", "partners", "content", "levers", "akquise"), ...neutral("audiences", "strategy", "contacts", "exploreSystem", "creators")],
     tiles: {
       launch: { tab: "countdown" },
       levers: { tab: "levers" },
@@ -313,7 +319,7 @@ export const CAPSULE_OF: Partial<Record<AdminPageKey, Readonly<Record<string, st
 export function unitClashes(): string[] {
   const out: string[] = [];
   for (const [page, def] of Object.entries(ADMIN_PAGES)) {
-    const units = def.capsules.filter((c) => c.key !== "overview");
+    const units = def.capsules.filter((c) => c.key !== "overview" && !c.neutral);
     const colours = units.map((c) => c.unit).filter((u): u is UnitColor => Boolean(u));
     const twice = colours.filter((u, i) => colours.indexOf(u) !== i);
     if (twice.length) out.push(`${page}: ${[...new Set(twice)].join(", ")} doppelt`);

@@ -6,12 +6,12 @@ import { APP_MODE } from "@/lib/appMode";
 import { adminNumberMismatches } from "@/lib/admin/consistency";
 import { unitClashes } from "@/config/admin-tiles";
 import { topicClashes } from "@/config/admin-topics";
-import { Compass, Megaphone, Menu, X, FlaskConical, Gauge, Home, Inbox, Landmark, Network, SlidersHorizontal, Tags, TrendingUp, Users, Wallet, type LucideIcon, CalendarRange, Rocket, MessagesSquare, Flag, Building2, Target, Mail, Percent, Contact, LayoutGrid, PieChart } from "lucide-react";
+import { ArrowLeft, ChevronDown, Compass, Megaphone, Menu, X, FlaskConical, Gauge, Home, Inbox, Landmark, Network, SlidersHorizontal, Tags, TrendingUp, Users, Wallet, type LucideIcon, CalendarRange, Rocket, MessagesSquare, Flag, Building2, Target, Mail, Percent, Contact, LayoutGrid, PieChart, ListOrdered } from "lucide-react";
 import { launchCockpitFirst, usePlatformPhase } from "@/config/platform";
 import Link from "next/link";
 import { notFound, usePathname } from "next/navigation";
 import { NextIntlClientProvider, useMessages, useTranslations } from "next-intl";
-import { createContext, isValidElement, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, isValidElement, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { lockScroll } from "@/components/ui/ModalOverlay";
 import { useTabScroll } from "@/components/ui/useTabScroll";
 import type { Locale } from "@/i18n/config";
@@ -21,8 +21,7 @@ import { ScrollRow } from "@/components/ui/ScrollRow";
 import { useIsAdmin } from "@/lib/admin/access";
 import type { Status } from "@/lib/admin/metrics";
 import { StatusDot } from "./AdminCharts";
-import { useAdminPeriod } from "@/lib/admin/period";
-import { AdminPageHeader, PeriodDays, PeriodRange, PeriodRow, PeriodTabs, TabLevelContext } from "./AdminLayout";
+import { AdminPageHeader, PeriodSelect, TabLevelContext } from "./AdminLayout";
 import { AdminTooltip } from "./AdminTooltip";
 import { AdminThemeSwitch, useAdminThemeLabels } from "./AdminThemeSwitch";
 import { useAdminSearch } from "@/lib/admin/urlState";
@@ -31,11 +30,13 @@ import { taskCounts } from "@/lib/admin/tasks";
 import { inquiriesOf, openInquiryStats } from "@/lib/admin/inquiries";
 import { useAdminData } from "@/lib/admin/store";
 import { ADMIN_PAGE_STYLE, pageColorVars } from "@/config/admin/pages";
+import { readLastProductPage } from "@/lib/houseOrigin";
+import { useHydrated } from "@/lib/useHydrated";
 import { ADMIN_ICONS } from "./adminIcons";
 import { TopicHeader } from "./AdminTopics";
 import { cn } from "@/lib/utils";
 
-type AreaKey = "launch" | "prelaunch" | "owners" | "intents" | "emails" | "cockpit" | "inbox" | "inquiries" | "zeitplan" | "money" | "growth" | "topics" | "houses" | "hosts" | "marketing" | "data" | "labs" | "vision" | "funding" | "fees" | "platform" | "contacts" | "curation" | "market";
+type AreaKey = "stairs" | "launch" | "prelaunch" | "owners" | "intents" | "emails" | "cockpit" | "inbox" | "inquiries" | "zeitplan" | "money" | "growth" | "topics" | "houses" | "hosts" | "marketing" | "data" | "labs" | "vision" | "funding" | "fees" | "platform" | "contacts" | "curation" | "market";
 interface Area {
   key: AreaKey;
   href: string;
@@ -55,12 +56,10 @@ const areasFor = (areas: readonly Area[], prelaunch: boolean) => areas.filter((a
  * (Marketing · Algorithmus · Labore · Vision · Finanzierung); System small under it, without a group. Warteliste is a tab of Wachstum,
  * Bewerbungen a tab of Hosts.
  */
-const GROUPS: readonly { key: "today" | "numbers" | "platform" | "plan"; areas: readonly Area[] }[] = [
+const GROUPS: readonly { key: AreaColor; areas: readonly Area[] }[] = [
   {
     key: "today",
     areas: [
-      { key: "launch", href: "/admin/launch", icon: Rocket, phase: "prelaunch" },
-      { key: "prelaunch", href: "/admin/prelaunch", icon: Flag },
       { key: "cockpit", href: "/admin", icon: Gauge },
       { key: "inbox", href: "/admin/aufgaben", icon: Inbox },
       { key: "inquiries", href: "/admin/anfragen", icon: MessagesSquare },
@@ -84,20 +83,23 @@ const GROUPS: readonly { key: "today" | "numbers" | "platform" | "plan"; areas: 
       { key: "curation", href: "/admin/explore", icon: LayoutGrid },
       { key: "hosts", href: "/admin/hosts", icon: Users },
       { key: "owners", href: "/admin/owners", icon: Building2 },
+      { key: "marketing", href: "/admin/marketing", icon: Megaphone },
+      { key: "contacts", href: "/admin/contacts", icon: Contact },
+      { key: "emails", href: "/admin/emails", icon: Mail },
     ],
   },
   {
     key: "plan",
     areas: [
-      { key: "marketing", href: "/admin/marketing", icon: Megaphone },
-      { key: "contacts", href: "/admin/contacts", icon: Contact },
-      { key: "emails", href: "/admin/emails", icon: Mail },
-      { key: "data", href: "/admin/data", icon: Network },
+      { key: "prelaunch", href: "/admin/prelaunch", icon: Flag },
+      // Treppe is a topic of Marketing (its card in Übersicht leads there) – its own entry, Marketing stays marked while it's open.
+      { key: "stairs", href: "/admin/marketing?topic=stairs", icon: ListOrdered },
+      { key: "launch", href: "/admin/launch", icon: Rocket },
+      { key: "funding", href: "/admin/funding", icon: Landmark, also: ["/admin/market-cap"] },
       { key: "labs", href: "/admin/labore", icon: FlaskConical },
+      { key: "data", href: "/admin/data", icon: Network },
       { key: "vision", href: "/admin/vision", icon: Compass },
       { key: "market", href: "/admin/market", icon: PieChart },
-      { key: "funding", href: "/admin/funding", icon: Landmark, also: ["/admin/market-cap"] },
-      { key: "launch", href: "/admin/launch", icon: Rocket, phase: "after" },
     ],
   },
 ];
@@ -109,7 +111,7 @@ const AREAS: readonly Area[] = [...GROUPS.flatMap((g) => g.areas), SYSTEM];
  * Group colours (styles/admin-tokens.css --adm-group-*, never status, never dots): Heute blue, Zahlen green, Plattform lilac, Planen orange;
  * System neutral. Whole class names, so Tailwind finds them. The overview's tiles are tinted in their row's group (AREA_TILE).
  */
-export type AreaColor = (typeof GROUPS)[number]["key"];
+export type AreaColor = "today" | "numbers" | "platform" | "plan";
 export const AREA_TEXT: Record<AreaColor, string> = { today: "text-adm-group-today", numbers: "text-adm-group-numbers", platform: "text-adm-group-platform", plan: "text-adm-group-plan" };
 /** The group headings in the side list: small grey caps, no block behind (CLAUDE.md "Admin hell nach Apple-Art", Hell and Dunkel). */
 const AREA_CHIP: Record<AreaColor, string> = {
@@ -128,7 +130,7 @@ export const AREA_TILE: Record<AreaColor, string> = { today: "adm-tile", numbers
  * Houses (/admin/houses/prepared) under Houses.
  */
 function activeHref(pathname: string): string {
-  const matches = AREAS.flatMap((a) => [a.href, ...(a.also ?? [])].map((path) => ({ path, href: a.href }))).filter(
+  const matches = AREAS.filter((a) => !a.href.includes("?")).flatMap((a) => [a.href, ...(a.also ?? [])].map((path) => ({ path, href: a.href }))).filter(
     ({ path }) => pathname === path || (path !== "/admin" && pathname.startsWith(`${path}/`)),
   );
   return matches.toSorted((a, b) => b.path.length - a.path.length)[0]?.href ?? "/admin";
@@ -252,7 +254,7 @@ function AdminFrameInner({ children }: { children: ReactNode }) {
     badge: needs[a.key] ? <NavBadge count={needs[a.key]!} label={t("needsYou", { count: needs[a.key]! })} urgent={a.key === "inbox" && counts.safetyOpen} /> : undefined,
   });
 
-  const navGroups = <AdminSideList active={active} item={item} needs={needs} />;
+  const navGroups = <AdminSideList item={item} needs={needs} />;
 
   return (
     // .admin-scope: the admin colours (styles/admin-tokens.css) exist only in here.
@@ -267,8 +269,8 @@ function AdminFrameInner({ children }: { children: ReactNode }) {
       {/* The side list fills the height: entries --sidebar-item-h (from the window's height), the active one white 8 %; before each area
           capsule 0.8 × an entry. */}
       {/* Never scrolls (overflow hidden): the rows follow the window's height; a very flat window folds the other areas (AdminSideList fit). */}
-      <aside className="max-lg:hidden lg:sticky lg:top-(--header-h) lg:h-[calc(100dvh-var(--header-h))] lg:w-[220px] lg:overflow-hidden lg:pb-(--adm-page-top) lg:pt-(--adm-page-top)" data-admin-nav>
-        <AdminSideList active={active} item={item} needs={needs} fit />
+      <aside className="max-lg:hidden lg:sticky lg:top-(--header-h) lg:h-[calc(100dvh-var(--header-h))] lg:w-[220px] lg:overflow-hidden lg:pb-6 lg:pt-6" data-admin-nav>
+        <AdminSideList item={item} needs={needs} fit />
       </aside>
       <div data-admin-content className="min-w-0 px-4 pb-(--adm-page-inset) pt-(--adm-page-top) md:px-(--adm-page-inset)">
         {/* Phones (< 744px): two rows – the four areas (Markt · Wachstum · Betrieb · Launch) as a scrolling row of capsules, under it the
@@ -306,70 +308,95 @@ function AdminFrameInner({ children }: { children: ReactNode }) {
   );
 }
 
-/** A count that needs you, right-aligned in a side-list entry: ember, cream number (the admin's "needs you" colour). */
+/** The folded groups of the side list, remembered in this browser (CLAUDE.md "Admin-Sidebar wiederherstellen") – read after the mount. */
+const FOLD_KEY = "simpulo:admin:nav-folded:v3";
+/** The former keys (folders often left folded, partly by the old accordion): removed once, so every folder opens again. */
+const OLD_FOLD_KEYS = ["simpulo:admin:nav-folded", "simpulo:admin:nav-folded:v2"];
+const foldListeners = new Set<() => void>();
+let oldFoldRemoved = false;
+function readFold(): string | null {
+  try {
+    if (!oldFoldRemoved) {
+      oldFoldRemoved = true;
+      for (const k of OLD_FOLD_KEYS) localStorage.removeItem(k);
+    }
+    return localStorage.getItem(FOLD_KEY);
+  } catch {
+    return null;
+  }
+}
+function writeFold(keys: readonly string[]) {
+  try {
+    localStorage.setItem(FOLD_KEY, JSON.stringify(keys));
+  } catch {
+    // storage blocked – the folding just isn't remembered
+  }
+  foldListeners.forEach((l) => l());
+}
+function useStoredFold(): string[] | null {
+  const raw = useSyncExternalStore(
+    (l) => {
+      foldListeners.add(l);
+      return () => foldListeners.delete(l);
+    },
+    readFold,
+    () => null,
+  );
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * The admin's side list: the four areas, each its coloured heading (unchanged) and its entries (SideNav compact, sizes from the tokens).
- * `fit` (the standing side list): it must never scroll – when even the smallest rows don't fit (a very flat window), only the current area
- * shows its entries; the others show only their heading, a tap opens that one instead (with its count, if something needs you there).
+ * The admin's side list (CLAUDE.md "Admin-Sidebar wiederherstellen"): the four groups as folders – the heading a button with an arrow, a
+ * click folds or unfolds it (remembered in this browser, read after the mount); equal gaps between the groups, SYSTEM and the appearance
+ * strip at the bottom. `fit` (the standing side list) never scrolls: when everything open doesn't fit (measured in an invisible copy), the
+ * folders start folded except the one you're in – also when a remembered choice wouldn't fit. A folded folder shows its count of what
+ * needs you.
  */
-function AdminSideList({ active, item, needs, fit = false }: { active: string | undefined; item: (a: Area) => SideNavItem; needs: Partial<Record<AreaKey, number>>; fit?: boolean }) {
+function AdminSideList({ item, needs, fit = false }: { item: (a: Area) => SideNavItem; needs: Partial<Record<AreaKey, number>>; fit?: boolean }) {
   const t = useTranslations("admin");
   const prelaunch = launchCockpitFirst(usePlatformPhase());
-  const current = GROUPS.find((g) => areasFor(g.areas, prelaunch).some((a) => a.href === active))?.key ?? GROUPS[0].key;
-  const [folded, setFolded] = useState(false);
-  const [open, setOpen] = useState<string>(current);
-  const [openFor, setOpenFor] = useState(current);
-  if (openFor !== current) {
-    setOpenFor(current);
-    setOpen(current);
-  }
-  const probe = useRef<HTMLDivElement>(null);
-  const box = useRef<HTMLDivElement>(null);
-  // The whole list, measured in an invisible copy: does it fit the side list's height?
-  useLayoutEffect(() => {
-    if (!fit) return;
-    const check = () => {
-      const full = probe.current?.offsetHeight ?? 0;
-      const room = box.current?.clientHeight ?? 0;
-      setFolded(room > 0 && full > room);
-    };
-    check();
-    const observer = new ResizeObserver(check);
-    if (box.current) observer.observe(box.current);
-    if (probe.current) observer.observe(probe.current);
-    return () => observer.disconnect();
-  }, [fit]);
-  // The standing side list (fit) is ONE flex column over the full height: between the groups equal spacers that grow with the room (at least
-  // --sidebar-gap-min), SYSTEM and the appearance strip at the bottom – the strip flush with the bottom inset (CLAUDE.md "Seitenleiste").
-  // The sheet (tablets) keeps fixed gaps.
-  const spacer = (key: string) => <div key={key} aria-hidden data-nav-spacer className="min-h-(--sidebar-gap-min) flex-1 shrink-0" />;
-  const list = (fold: boolean) =>
-    GROUPS.flatMap((group, i) => {
-      const shown = !fold || group.key === open;
-      const heading = cn("mb-1 flex h-(--sidebar-heading-h) w-full items-center gap-2 rounded-lg px-3 text-nav-group uppercase", AREA_CHIP[group.key]);
+  // Every folder on its own (CLAUDE.md "Admin-Sidebar unabhängig einklappbar"): open unless remembered folded; a click changes only that
+  // folder – no accordion, no automatic folding. Read after the mount (the first render: all open, like the server).
+  const folded: readonly string[] = useStoredFold() ?? [];
+  const toggle = (key: string) => writeFold(folded.includes(key) ? folded.filter((k) => k !== key) : [...folded, key]);
+  const list = (fold: readonly string[], interactive: boolean) =>
+    GROUPS.map((group, i) => {
+      const shut = fold.includes(group.key);
       const waiting = areasFor(group.areas, prelaunch).reduce((sum, a) => sum + (needs[a.key] ?? 0), 0);
-      const block = (
-        <div key={group.key} className={cn(!fit && i > 0 && "mt-(--sidebar-gap)")}>
-          {fold && !shown ? (
-            <button type="button" aria-expanded={false} onClick={() => setOpen(group.key)} className={cn(heading, "text-left")}>
-              <span className="min-w-0 flex-1 truncate">{t(`navGroup.${group.key}`)}</span>
-              {waiting > 0 && <NavBadge count={waiting} label={t("needsYou", { count: waiting })} />}
-            </button>
-          ) : (
-            <p className={heading}>{t(`navGroup.${group.key}`)}</p>
-          )}
-          {shown && <SideNav compact label={t(`navGroup.${group.key}`)} items={areasFor(group.areas, prelaunch).map(item)} />}
+      return (
+        <div key={group.key} className={cn(i > 0 && "mt-(--sidebar-gap)")}>
+          <button
+            type="button"
+            aria-expanded={!shut}
+            tabIndex={interactive ? undefined : -1}
+            onClick={() => toggle(group.key)}
+            className={cn("mb-0.5 flex h-(--sidebar-heading-h) w-full items-center gap-2 rounded-lg px-3 text-left text-nav-group uppercase hover:text-ink", AREA_CHIP[group.key])}
+          >
+            <span className="min-w-0 flex-1 truncate">{t(`navGroup.${group.key}`)}</span>
+            {shut && waiting > 0 && <NavBadge count={waiting} label={t("needsYou", { count: waiting })} />}
+            {/* ▾ open · ▸ folded, turning 200ms (no motion with "reduce motion"). */}
+            <ChevronDown aria-hidden className={cn("size-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none", shut && "-rotate-90")} strokeWidth={2.25} />
+          </button>
+          {!shut && <SideNav compact label={t(`navGroup.${group.key}`)} items={areasFor(group.areas, prelaunch).map(item)} />}
         </div>
       );
-      return fit ? [block, spacer(`gap-${group.key}`)] : [block];
     });
-  // SYSTEM: its own group like the others (heading strip in slate, the entry's symbol in the same colour); under it, at the very bottom, the
-  // appearance (System · Hell · Dunkel – the product's one setting) as a full-width strip as high as a heading (CLAUDE.md "Seitenleiste").
+  // "← Zurück zu Simpulo" (CLAUDE.md "Admin-Sidebar nach oben"): the last page outside the admin (this tab, read after the mount), else Explore.
+  const hydrated = useHydrated();
+  const back = (hydrated && readLastProductPage()) || "/";
+  const backLink = <SideNav compact label={t("backToSimpulo")} items={[{ key: "back", href: back, label: t("backToSimpulo"), icon: ArrowLeft, selected: false }]} className="mb-(--sidebar-gap) shrink-0" />;
+  // SYSTEM: its own group (heading strip in slate, the entry's symbol in the same colour); under it, at the very bottom, the appearance
+  // (System · Hell · Dunkel – the product's one setting) as a full-width strip as high as a heading.
   const themeLabels = useAdminThemeLabels();
   const system = (
     <>
-      <div className={cn("shrink-0", !fit && "mt-(--sidebar-gap)")} data-admin-system>
-        <p className="mb-1 flex h-(--sidebar-heading-h) w-full items-center gap-2 rounded-lg px-3 text-nav-group uppercase text-(--adm-label)">{t("navGroup.system")}</p>
+      <div className={cn("shrink-0", fit ? "mt-auto pt-(--sidebar-gap)" : "mt-(--sidebar-gap)")} data-admin-system>
         <SideNav compact label={t("navGroup.system")} items={[item(SYSTEM)]} />
       </div>
       <div data-admin-theme-row className={cn("shrink-0", fit ? "mt-(--sidebar-strip-gap)" : "mt-(--sidebar-gap)")}>
@@ -380,17 +407,15 @@ function AdminSideList({ active, item, needs, fit = false }: { active: string | 
   if (!fit)
     return (
       <>
-        {list(false)}
+        {backLink}
+        {list(folded, true)}
         {system}
       </>
     );
   return (
-    <div ref={box} className="relative flex h-full flex-col overflow-hidden">
-      <div aria-hidden inert ref={probe} className="pointer-events-none invisible absolute inset-x-0 top-0">
-        {list(false)}
-        {system}
-      </div>
-      {list(folded)}
+    <div className="relative flex h-full flex-col overflow-hidden">
+      {backLink}
+      {list(folded, true)}
       {system}
     </div>
   );
@@ -438,9 +463,8 @@ export function AdminShell({
 }) {
   let aside = asideProp;
   let subTabs = subTabsProp;
-  let tabs = tabsProp;
+  const tabs = tabsProp;
   const nest = useContext(NestContext);
-  const [chosen] = useAdminPeriod();
   // "Acht Karten": in a topic view the first row holds "← Seite" and the topics; the period's capsule row and the page's own controls (search,
   // sort, filters) go to a second row – the period left, the controls and what the period covers right – so the topics fit one row.
   const topicOpen = useAdminSearch().has("topic");
@@ -461,31 +485,21 @@ export function AdminShell({
     aside = undefined;
     subTabs = (
       <div data-topic-controls className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-3">
-          {subTabs}
-          {hasPeriod && <PeriodRow level="sub" />}
-        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-3">{subTabs}</div>
         <div className="ml-auto flex shrink-0 flex-wrap items-center gap-(--adm-cap-gap)">
           {own}
-          {hasPeriod && <PeriodRange />}
+          {hasPeriod && <PeriodSelect />}
         </div>
       </div>
     );
   }
-  // The period as ONE capsule row (CLAUDE.md "Zeitraum als eine Kapsel-Reihe"): on the overview left in the head's row (Woche · Monat ·
-  // Quartal · Jahr | the days), what it covers right ("KW 48 · 23.–29. Nov ⓘ").
-  const withPeriod = hasPeriod && !topicOpen;
-  if (withPeriod)
-    tabs = (
-      <div className="flex min-w-0 items-center gap-3">
-        {tabs}
-        <PeriodRow />
-      </div>
-    );
+  // The period as ONE dropdown right (CLAUDE.md "Admin-Sidebar wiederherstellen"): "Zeitraum: Woche ▾" and beside it what it covers – the
+  // last control of the row; no day tabs (a day only by a click on a chart's bar).
+  const withPeriod = (hasPeriod || period === "center") && !topicOpen;
   const controls = withPeriod ? (
     <>
       {aside}
-      <PeriodRange />
+      <PeriodSelect />
     </>
   ) : (
     aside
@@ -518,25 +532,12 @@ export function AdminShell({
     );
   return (
     <>
-      {/* With a period: "Woche" brings its days (Mo … So · Ganze Woche) as the second row. */}
       <AdminPageHeader
         title={title}
         badge={badge}
         tabs={tabs}
         controls={controls}
-        center={period === "center" ? <PeriodTabs /> : undefined}
-        subTabs={
-          period === "center" && chosen === "week" ? (
-            <div className={cn("flex flex-wrap items-center gap-3", period === "center" ? "justify-center" : "justify-between")}>
-              {subTabs}
-              <span className={period === "center" ? "" : "ml-auto"}>
-                <PeriodDays />
-              </span>
-            </div>
-          ) : (
-            subTabs
-          )
-        }
+        subTabs={subTabs}
       />
       {children}
     </>

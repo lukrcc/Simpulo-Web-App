@@ -40,6 +40,7 @@ Your browser keeps these on your device. They never leave it unless you send som
 | simpulo:house-templates | Houses you saved as a template. | Until you delete them |
 | simpulo:idea-votes | Ideas you voted for. | Until you clear it |
 | simpulo:admin:period | Team only: the last time range picked in Admin. | Until you clear it |
+| simpulo:admin:nav-folded:v3 | Team only: which folders of Admin's side list are folded. | Until you clear it |
 
 ## Until you close the tab {#session}
 
@@ -50,6 +51,7 @@ Your browser keeps these on your device. They never leave it unless you send som
 | simpulo:hero | Which Houses the Spotlight already showed you, so it shows new ones. | Until you close the tab |
 | simpulo:explore-feed | How far you had scrolled on Explore before opening a House, so going back lands in the same place. | Until you close the tab |
 | simpulo:house-origin | The page you came from before a House, so its back button can name it and return there. | Until you close the tab |
+| simpulo:last-product-page | Team only: the last page outside Admin, so “Back to Simpulo” returns there. | Until you close the tab |
 | simpulo:in-app-hint-dismissed | That you closed the "Open in your browser" hint. | Until you close the tab |
 
 ## Files you add {#files}
