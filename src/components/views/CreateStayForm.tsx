@@ -216,6 +216,8 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   // A draft is saved only once a question was answered by hand (CLAUDE.md "Start a House – Schritt 0 in zwei Reihen"): opening /create, a
   // link's prefill (?place=…), a template or "Host again" alone write nothing – an opened draft is answered already.
   const [answered, setAnswered] = useState(() => Boolean(draft));
+  // The vibe is optional (CLAUDE.md "Karten radikal vereinfacht"): until a card is tapped, Next reads "Skip" (Balanced stays).
+  const [vibePicked, setVibePicked] = useState(false);
   // Step 0's "Continue" card: the last edited draft (not the one open now).
   // Step 0's draft cards: every draft of this person, the newest first (CLAUDE.md "Start a House – Schritt 0").
   const [drafts, setDrafts] = useState<Draft[]>(() => (restore && !editing && !draft ? readDrafts() : []));
@@ -468,6 +470,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const patch = (changes: Partial<FormState>) => {
     // A question answered (by hand): from now on the draft saves itself.
     setAnswered(true);
+    if ("houseVibe" in changes) setVibePicked(true);
     setForm((f) => {
       let next = { ...f, ...changes };
       // The three layers (CLAUDE.md "Themes in drei Ebenen"): the old theme follows people + activities (a new House only).
@@ -785,7 +788,6 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const taxonName = useTaxonName();
   const tCreator = useTranslations("creator");
   const tReview = useTranslations("create.newFlow.review");
-  const tMix = useTranslations("crewMix");
   const cardStay: Stay = editing ? previewStay : { ...previewStay, title: previewStay.title || titleIdeas[0] || themeName };
   const placeLabelOf = () => {
     const rooms = Number(form.linkRooms) > 0 ? ` · ${tHouseVibe("crewPlace.cardRooms", { count: Math.round(Number(form.linkRooms)) })}` : "";
@@ -805,7 +807,6 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       host={me}
       crew={me ? [me] : []}
       preview
-      badge={editing ? undefined : tHouseVibe(`vibes.${form.houseVibe}.name`)}
       // The place (CLAUDE.md "Start a House – Schritt 3"): a picked Simpulo Place by its name (its photo is the card's), a pasted link only
       // "Place picked" – nothing of the outside page is ever shown.
       // Never the link itself – only the site's logo, "Place picked" and the bedrooms (CLAUDE.md "Start a House – Find a place").
@@ -896,7 +897,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
         ...(flowSteps0.includes("creatorFormats")
           ? [{ key: "creator" as const, value: [(form.creator?.formats ?? []).map((f) => tCreator(`formats.${f}`)).join(", "), form.creator?.size ? tCreator(`sizes.${sizeKey(form.creator.size)}`) : "", form.filming ? tCreator(`filming.${form.filming}.name`) : ""].filter(Boolean).join(" · "), onOpen: jumpTo(["creatorFormats", "creatorSize", "creatorFilming"]) }]
           : []),
-        { key: "vibe", value: [tHouseVibe(`vibes.${form.houseVibe}.name`), form.crewMix ? tMix(`${form.crewMix}.name`) : ""].filter(Boolean).join(" · "), onOpen: jumpTo(["houseVibe"]) },
+        { key: "vibe", value: tHouseVibe(`vibes.${form.houseVibe}.name`), onOpen: jumpTo(["houseVibe"]) },
         { key: "crew", value: format.people(form.spotsTotal), onOpen: jumpTo(["crew"]) },
         {
           key: "place",
@@ -916,7 +917,14 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       {step === "start" && <StartStep onScratch={fromScratch} onTemplate={applyTemplate} drafts={resume} hostAgain={hostAgain} />}
       {step === "vibe" && (editing ? <VibeStep {...stepProps} editing /> : (
         <div id={fieldId("vibe")} tabIndex={-1} className="w-full space-y-3 outline-none">
-          <PeopleStep value={form.people} onChange={(people) => patch({ people })} />
+          <PeopleStep
+            value={form.people}
+            onChange={(people) => {
+              patch({ people });
+              // "Open to all" is exclusive and goes on by itself (CLAUDE.md "Find my people – 8 Kategorien").
+              if (people.length === 1 && people[0] === "open") advanceSoon();
+            }}
+          />
           {errorOf("vibe") && <p role="alert" className="text-small text-danger">{errorOf("vibe")}</p>}
         </div>
       ))}
@@ -1074,7 +1082,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
         const hidden = !editing && Boolean(flowStep?.autoAdvance) && !isDetail(step) && !fromList;
         return (
           <Button size="md" onClick={next} aria-hidden={hidden || undefined} tabIndex={hidden ? -1 : undefined} aria-disabled={!stepValid || undefined} className={cn("aria-disabled:cursor-not-allowed aria-disabled:bg-ink/10 aria-disabled:text-muted aria-disabled:hover:bg-ink/10", hidden && "invisible")}>
-            {(isDetail(step) && !(step === "space" && !editing)) || fromList ? tDetails("done") : t("next")}
+            {(isDetail(step) && !(step === "space" && !editing)) || fromList ? tDetails("done") : step === "houseVibe" && !vibePicked && !editing ? tFlow("skip") : t("next")}
           </Button>
         );
       })()}

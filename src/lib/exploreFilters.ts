@@ -120,10 +120,13 @@ export interface ExploreFilters {
   friendsInside: boolean;
   /** Only the Houses you saved (?saved=1, the ♡ beside the header's search) – which ones comes from the caller (matchesFilters' `savedHouses`) */
   savedOnly: boolean;
+  /** A row's "See all" (?shelf=, CLAUDE.md "Explore nur aus Reihen"): the results page under the row's name – "all" every House and idea,
+   *  "ideas" the ideas only; the row's own filter comes as the usual parameters beside it. */
+  shelf: string | null;
   sort: SortKey;
 }
 
-export const EMPTY_FILTERS: ExploreFilters = { taxa: [], houseVibe: null, filming: [], vibes: [], place: null, month: null, months: [], languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, lifestyles: [], hostOffers: false, depth: null, sub: null, text: null, host: null, houseTypes: [], regions: [], when: null, durations: [], work: [], soon: null, free: [], friendsInside: false, savedOnly: false, sort: "forYou" };
+export const EMPTY_FILTERS: ExploreFilters = { taxa: [], houseVibe: null, filming: [], vibes: [], place: null, month: null, months: [], languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, lifestyles: [], hostOffers: false, depth: null, sub: null, text: null, host: null, houseTypes: [], regions: [], when: null, durations: [], work: [], soon: null, free: [], friendsInside: false, savedOnly: false, shelf: null, sort: "forYou" };
 
 /** "Bali, Indonesia" → "Indonesia" */
 /** A House's country: its location's country (the region's last part only as a fallback – "Bali" alone named an island, not a country:
@@ -178,6 +181,7 @@ export function parseFilters(params: URLSearchParams, knownVibes: readonly strin
     })(),
     friendsInside: params.get("friends") === "1",
     savedOnly: params.get("saved") === "1",
+    shelf: params.get("shelf") || null,
     sort: SORT_KEYS.find((key) => key === params.get("sort")) ?? "forYou",
   };
 }
@@ -220,6 +224,7 @@ export function withFilters(params: URLSearchParams, filters: ExploreFilters): s
   set("free", filters.free);
   set("friends", filters.friendsInside ? ["1"] : []);
   set("saved", filters.savedOnly ? ["1"] : []);
+  set("shelf", filters.shelf ? [filters.shelf] : []);
   set("sort", filters.sort === "forYou" ? [] : [filters.sort]);
   const query = next.toString();
   return query ? `?${query.replace(/%2C/g, ",")}` : "";
@@ -259,7 +264,8 @@ export function activeCount(filters: ExploreFilters): number {
     filters.work.length +
     filters.free.length +
     (filters.friendsInside ? 1 : 0) +
-    (filters.savedOnly ? 1 : 0)
+    (filters.savedOnly ? 1 : 0) +
+    (filters.shelf ? 1 : 0)
   );
 }
 

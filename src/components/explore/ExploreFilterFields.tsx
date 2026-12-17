@@ -1,12 +1,11 @@
 "use client";
 
 // Explore's filters (CLAUDE.md "Suche in der Logo-Pille"): the lower half of the search panel under the logo pill – When (months or flexible) ·
-// For how long · Vibe · Activities (Surf … Food) · Price · Filming, on a draft the panel keeps until "Show N Houses".
+// For how long · Vibe · Activities (Surf … Food) · Price (no Filming any more), on a draft the panel keeps until "Show N Houses".
 import { useTranslations } from "next-intl";
 import { useMonthName } from "@/components/explore/SearchFields";
 import { useTaxonName } from "@/components/creator/TaxonomySteps";
 import { useTodayIso } from "@/lib/birthDate";
-import { FILMING, type Filming } from "@/lib/creator";
 import { ACTIVITIES, TAXON_ICON, isPeople, type ActivityKey, type HouseVibeKey } from "@/lib/data/taxonomy";
 import { LENGTH_KEYS, type ExploreFilters, type LengthKey } from "@/lib/exploreFilters";
 import { useFormat } from "@/i18n/format";
@@ -30,11 +29,10 @@ export function panelCount(f: ExploreFilters): number {
 export const clearedPanel = (f: ExploreFilters): Partial<ExploreFilters> => ({ month: null, lengths: [], houseVibe: null, taxa: f.taxa.filter(isPeople), budget: null, filming: [] });
 
 /** The panel's filters (the search panel under the logo pill, CLAUDE.md "Suche in der Logo-Pille"): When · For how long · Vibe · Activities ·
- *  Price · Filming – on a draft the caller keeps. */
+ *  Price – on a draft the caller keeps. */
 export function FilterFields({ draft, set }: { draft: ExploreFilters; set: (patch: Partial<ExploreFilters>) => void }) {
   const t = useTranslations("explore.searchRow.panel");
   const tTax = useTranslations("taxonomy");
-  const tCreator = useTranslations("creator");
   const taxonName = useTaxonName();
   const monthName = useMonthName();
   const format = useFormat();
@@ -102,14 +100,6 @@ export function FilterFields({ draft, set }: { draft: ExploreFilters; set: (patc
             </button>
           );
         }),
-      )}
-      {section(
-        t("filming"),
-        FILMING.map((k: Filming) => (
-          <button key={k} type="button" aria-pressed={draft.filming.includes(k)} onClick={() => set({ filming: toggle(draft.filming, k) })} className={cn(CAP, draft.filming.includes(k) ? ON : OFF)}>
-            {tCreator(`filming.${k}.name`)}
-          </button>
-        )),
       )}
     </div>
   );

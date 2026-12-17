@@ -10,9 +10,8 @@ import { createHrefOf } from "@/components/create/model";
 import { HouseCard } from "@/components/HouseCard";
 import { Button } from "@/components/ui/ActionButton";
 import { SectionHeader } from "@/components/ui/SectionHeader";
-import { TabBand } from "@/components/explore/TabBand";
 import { Shelf } from "@/components/ui/Shelf";
-import { EXPLORE_GRID } from "@/config/explore";
+import { EXPLORE_GRID, EXPLORE_SPACING } from "@/config/explore";
 import { housesNearby, type SearchDraft } from "@/lib/savedSearches";
 import { findUser, getCrew, useStore } from "@/lib/store";
 import type { Stay } from "@/lib/types";
@@ -155,17 +154,17 @@ export function NearbyShelf({ draft, stays, results }: { draft: SearchDraft; sta
     );
   }, [stays, draft, results]);
   if (nearby.length === 0) return null;
-  // Every sideways row on Explore lies on the dark band with its title (CLAUDE.md "Explore – jede Reihe auf dunklem Band").
   return (
-    <TabBand id="nearby" title={t("nearbyTitle")} className="my-8 md:my-10">
-      <Shelf variant="flat" top="mt-0">
+    <section className={EXPLORE_SPACING.between}>
+      <SectionHeader variant="explore" eyebrow={t("nearbyEyebrow")} title={t("nearbyTitle")} subline={t("nearbySubline")} />
+      <Shelf variant="flat" top={EXPLORE_SPACING.headContent}>
         {nearby.map((stay) => (
           <div key={stay.id} className="explore-slide shrink-0">
             <HouseCard variant="shelf" stay={stay} host={findUser(store, stay.hostId)} crew={getCrew(store, stay)} />
           </div>
         ))}
       </Shelf>
-    </TabBand>
+    </section>
   );
 }
 

@@ -26,7 +26,7 @@ import { Switch } from "@/components/ui/Switch";
 import { useToast } from "@/components/ui/Toast";
 import { askIntoOnce } from "@/lib/intoPrompt";
 import { CREW_MIX, type CrewMix } from "@/lib/crewProfile";
-import { FIND_COUNTER_MIN, GO_CREATOR_STEPS, GO_DURATIONS, GO_MAX_PLACES, GO_STEPS, type GoDurationKey } from "@/config/go";
+import { FIND_COUNTER_MIN, GO_CREATOR_STEPS, GO_DURATIONS, GO_HIDDEN_STEPS, GO_MAX_PLACES, GO_STEPS, type GoDurationKey } from "@/config/go";
 import { ActivitiesStep, PeopleStep } from "@/components/creator/TaxonomySteps";
 import { legacyVibesOf, migrateThemes, taxonomyOf, type ActivityKey, type PeopleKey } from "@/lib/data/taxonomy";
 import { CreatorFilmingStep, CreatorFormatsStep, CreatorSizeStep } from "@/components/creator/CreatorSteps";
@@ -107,6 +107,8 @@ export function GoSomewhere() {
   /** Your people picked – taking Creators off clears the creator answers. */
   const pickPeople = (next: PeopleKey[]) => {
     setPeopleSel(next);
+    // "Open to all" is exclusive and goes on by itself (CLAUDE.md "Find my people – 8 Kategorien").
+    if (next.length === 1 && next[0] === "open") autoNext("people");
     if (!next.includes("creators")) {
       setCreator(null);
       setFilming(null);
@@ -167,7 +169,7 @@ export function GoSomewhere() {
   const shownPeople = people.length ? people : result === "b" ? seekers.filter((k) => k.userId !== me).slice(0, 3) : [];
 
   // Steps: start only with saved searches; each its own address – the browser's back goes step by step.
-  const order: Step[] = GO_STEPS.filter((s) => s !== "start" && (isCreator || !(GO_CREATOR_STEPS as readonly string[]).includes(s)));
+  const order: Step[] = GO_STEPS.filter((s) => s !== "start" && !GO_HIDDEN_STEPS.includes(s) && (isCreator || !(GO_CREATOR_STEPS as readonly string[]).includes(s)));
   const index = order.indexOf(step);
   const stepBack = useStepHistory(step, (raw) => {
     if ((GO_STEPS as readonly string[]).includes(raw)) setStep(raw as Step);
@@ -255,8 +257,7 @@ export function GoSomewhere() {
     autoNext("where");
   };
 
-  // The search's numbers and faces: from everyone down to the matches; the matching people first.
-  const everyone = useMemo(() => (hydrated ? countMatching({ where: null, months: null, weeks: null, vibes: null }, intents, me, launch).count + seekers.length : 0), [hydrated, intents, me, launch, seekers]);
+  // The search's faces: the matching people first (no countdown from everyone – no total is shown).
   const searchFaces = useMemo(() => {
     const ids = [...people.map((k) => k.userId), ...(match?.userIds ?? [])];
     const found = [...new Set(ids)].flatMap((id) => store.users.find((u) => u.id === id && u.photos[0]) ?? []);
@@ -355,8 +356,9 @@ export function GoSomewhere() {
     go("people");
   };
   // What a step needs before Next (the single choices have no Next – it keeps its room).
-  const valid = step === "where" ? (places?.length ?? 0) > 0 : step === "when" ? months !== null : step === "long" ? duration !== null : step === "people" ? peopleSel.length > 0 : step === "creatorFormats" ? (creator?.formats.length ?? 0) > 0 : step === "creatorSize" ? Boolean(creator?.size) : step === "creatorFilming" ? filming !== null : step === "vibe" ? houseVibe !== null : step === "crewMix" ? crewMix !== null : true;
-  const autoStep = step === "long" || step === "vibe" || step === "crewMix" || step === "creatorSize" || step === "creatorFilming" || step === "start" || step === "result";
+  const valid = step === "where" ? (places?.length ?? 0) > 0 : step === "when" ? months !== null : step === "long" ? duration !== null : step === "people" ? peopleSel.length > 0 : step === "creatorFormats" ? (creator?.formats.length ?? 0) > 0 : step === "creatorSize" ? Boolean(creator?.size) : step === "creatorFilming" ? filming !== null : step === "vibe" ? true : step === "crewMix" ? crewMix !== null : true;
+  // The vibe is optional (CLAUDE.md "Karten radikal vereinfacht"): Next stays, "Skip" without a pick.
+  const autoStep = step === "long" || (step === "vibe" && houseVibe !== null) || step === "crewMix" || step === "creatorSize" || step === "creatorFilming" || step === "start" || step === "result";
   const next = () => {
     if (!valid || step === "result" || step === "start") return;
     go(order[index + 1]);
@@ -396,15 +398,16 @@ export function GoSomewhere() {
   const head = step === "result" ? null : (
     <div data-find-head className="mb-(--flow-gap) text-center">
       <h1 className="text-h1 text-ink">{tf(`steps.${step}.title`)}</h1>
-      <p className="mx-auto mt-2 max-w-[60ch] text-body text-muted">{tf(`steps.${step}.sub`)}</p>
+      {tf(`steps.${step}.sub`) && <p className="mx-auto mt-2 max-w-[60ch] text-body text-muted">{tf(`steps.${step}.sub`)}</p>}
     </div>
   );
-  const running = states.filter((x) => x.status === "searching").length;
 
+  // Never a total of everyone searching (CLAUDE.md "Explore-Kopf aufgeräumt ohne Kapseln"): a number only once an answer narrows it.
+  const narrowed = (places?.length ?? 0) > 0 || (months?.length ?? 0) > 0 || themes.length > 0 || peopleSel.length > 0 || acts.length > 0 || dur !== undefined;
   const counter =
     step === "result" || step === "start" ? null : match === null ? (
       <span aria-hidden className="block h-6" />
-    ) : match.count < FIND_COUNTER_MIN ? (
+    ) : match.count < FIND_COUNTER_MIN || !narrowed ? (
       // Few matches: no number – a promise (CLAUDE.md "Find my people – emotionaler Ablauf").
       <span className="text-small font-semibold text-ink">{tf("findThem")}</span>
     ) : (
@@ -451,7 +454,7 @@ export function GoSomewhere() {
           </span>
         ) : (
         <Button onClick={next} aria-hidden={autoStep || undefined} tabIndex={autoStep ? -1 : undefined} aria-disabled={!valid || undefined} className={cn("shrink-0 aria-disabled:cursor-not-allowed aria-disabled:bg-ink/10 aria-disabled:text-muted aria-disabled:hover:bg-ink/10", autoStep && "invisible")}>
-          {step === "activities" && acts.length === 0 ? tf("skip") : t("next")}
+          {(step === "activities" && acts.length === 0) || (step === "vibe" && houseVibe === null) ? tf("skip") : t("next")}
         </Button>
         )
       }
@@ -588,19 +591,7 @@ export function GoSomewhere() {
         )}
 
         {/* Who · what (CLAUDE.md "Themes in drei Ebenen") – the same tiles as Start a House. */}
-        {step === "people" && (
-          <>
-            <PeopleStep value={peopleSel} onChange={pickPeople} />
-            {/* Searches already running: a calm link to them in the You tab (Searching) – they're managed there now. */}
-            {running > 0 && (
-              <p className="mt-(--flow-gap-s) text-center">
-                <Link href="/you?tab=searching" data-searches-running className="text-small font-semibold text-muted underline-offset-4 hover:text-ink hover:underline">
-                  {tf("runningLink", { count: running })}
-                </Link>
-              </p>
-            )}
-          </>
-        )}
+        {step === "people" && <PeopleStep value={peopleSel} onChange={pickPeople} />}
         {step === "activities" && <ActivitiesStep value={acts} onChange={setActs} />}
 
         {/* The creator steps – the same components as Start a House. */}
@@ -660,7 +651,7 @@ export function GoSomewhere() {
 
         {step === "result" &&
           (phase === "search" ? (
-            <SearchingPulse people={searchFaces} from={everyone} to={total} />
+            <SearchingPulse people={searchFaces} from={total} to={total} />
           ) : phase === "found" ? (
             <FoundTogether people={searchFaces} stay={foundStay} host={store.users.find((u) => u.id === foundStay?.hostId)} crew={foundStay ? getCrew(store, foundStay) : []} place={places?.[0]?.label ?? t("anywhere")} />
           ) : phase === "fade" ? null : result !== "c" ? (

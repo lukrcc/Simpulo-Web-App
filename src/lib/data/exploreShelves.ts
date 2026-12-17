@@ -25,6 +25,8 @@ export interface ShelfFilter {
   network?: boolean;
   /** Not Houses: Simpulo Places (the "places" row) */
   places?: boolean;
+  /** Ideas only, no real House ("Ideas to start") */
+  ideasOnly?: boolean;
 }
 
 export interface ExploreShelf {
@@ -48,14 +50,17 @@ export const EXPLORE_SHELVES: readonly ExploreShelf[] = [
   { id: "forYou", titled: true, icon: "✨", size: "normal", filter: {}, minCards: 6 },
   { id: "creators", titled: true, icon: "🎥", subtitle: true, size: "normal", filter: { people: ["creators"], filming: ["stream"] }, pinnedIdeaIds: ids("bangkok-5", "lisbon-3"), minCards: 6 },
   { id: "founders", titled: true, icon: "🚀", size: "normal", filter: { people: ["founders"] }, pinnedIdeaIds: ids("chiangmai-1", "canggu-11"), minCards: 6 },
+  // Houses "Open to all" (CLAUDE.md "Find my people – 8 Kategorien"): any mix, good company.
+  { id: "open", titled: true, icon: "☕", size: "normal", filter: { people: ["open"] }, minCards: 6 },
   { id: "network", titled: true, icon: "👥", size: "normal", filter: { network: true }, minCards: 6 },
+  { id: "ideasStart", titled: true, icon: "✦", size: "normal", filter: { ideasOnly: true }, minCards: 3 },
   { id: "places", titled: true, icon: "🏡", size: "normal", filter: { places: true }, minCards: 3 },
 ];
 
 /** A row needs at least this many cards to show. */
 export const SHELF_MIN_SHOWN = 3;
-/** At most this many real Houses in a row (the ideas after them are not limited). */
-export const SHELF_MAX = 14;
+/** At most this many cards in a row before its "See all N →" card (CLAUDE.md "Explore nur aus Reihen"): real Houses first, then ideas. */
+export const SHELF_MAX = 12;
 /** "Starting soon" for Last spots: within this many days. */
 const SOON_DAYS = 45;
 
@@ -122,11 +127,16 @@ function fits(stay: Stay, filter: ShelfFilter, ctx: ShelfContext, city: string |
 export function fillShelf(shelf: ExploreShelf, real: readonly Stay[], ideas: readonly Stay[], ctx: ShelfContext): Stay[] {
   const city = shelf.filter.location === "top" ? topCityNow(real, ctx.today) : null;
   const upcoming = (s: Stay) => s.endDate >= ctx.today;
-  const own = real.filter((s) => upcoming(s) && fits(s, shelf.filter, ctx, city, false)).toSorted((a, b) => a.startDate.localeCompare(b.startDate)).slice(0, SHELF_MAX);
+  const own = shelf.filter.ideasOnly ? [] : real.filter((s) => upcoming(s) && fits(s, shelf.filter, ctx, city, false)).toSorted((a, b) => a.startDate.localeCompare(b.startDate));
   const shown = orderIdeas(ideas);
   const rowPinned = (shelf.pinnedIdeaIds ?? []).flatMap((id) => shown.filter((s) => s.id === id && (ctx.chips.length === 0 || ctx.chips.some((k) => taxonomyOf(s).people.includes(k)))));
   const fitting = shown.filter((s) => !rowPinned.includes(s) && upcoming(s) && fits(s, shelf.filter, ctx, city, true));
   return [...own, ...rowPinned, ...fitting];
+}
+
+/** A row's first SHELF_MAX cards (the rest behind "See all N →"). */
+export function shelfCards(all: readonly Stay[]): Stay[] {
+  return all.slice(0, SHELF_MAX);
 }
 
 /** The seasonal row's title value: its city. */

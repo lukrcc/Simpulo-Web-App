@@ -37,7 +37,7 @@ const WORD = "inline-flex flex-col after:invisible after:block after:h-0 after:o
 
 export function NavItem({ href, label, icon, active, accent = false, badge = 0 }: { href: string; label: string; icon: ReactNode; active: boolean; /** Find my people / Open a House: the icon in the accent */ accent?: boolean; /** A count on the icon (You: the open tasks) */ badge?: number }) {
   return (
-    <Link href={href} aria-current={active ? "page" : undefined} data-on={active || undefined} data-nav-item className={NAV_ITEM}>
+    <Link href={href} aria-label={label} aria-current={active ? "page" : undefined} data-on={active || undefined} data-nav-item className={NAV_ITEM}>
       <span className={cn("relative flex", accent && "text-(--accent)")}>
         {icon}
         <CountBadge count={badge} />
@@ -66,7 +66,6 @@ export function DesktopNav() {
       <NavItem href="/" label={t("explore")} icon={<CompassTab aria-hidden active={false} strokeWidth={1.75} />} active={EXPLORE_RE.test(pathname)} />
       {/* You (CLAUDE.md "You-Tab"): Manage and Network in one; its badge the open tasks (the round Manage button is gone). */}
       <NavItem href="/you" label={t("you")} icon={<KeyRound aria-hidden strokeWidth={1.75} />} active={on("/you") || on("/manage") || /^\/houses\/[^/]+/.test(pathname)} badge={signedIn ? badges.manage : 0} />
-      <span aria-hidden data-nav-divider className="mx-1 h-5 w-px shrink-0 bg-line" />
       <NavItem href="/go" label={tc("findPeople")} icon={<PeopleAccent aria-hidden />} active={on("/go")} accent />
       <NavItem href={openEntry.href} label={tc("openHouse")} icon={<HousePlusAccent aria-hidden />} active={on("/create")} accent />
     </nav>
@@ -98,14 +97,15 @@ export function DesktopRound() {
     </Link>
   );
   return (
-    <div data-round-zone className="pointer-events-auto flex shrink-0 items-center gap-3 max-lg:hidden">
+    <div data-round-zone className="pointer-events-auto flex shrink-0 items-center gap-2 max-lg:hidden">
       {round(
         "messages",
         "/messages",
         t("messages"),
         <MessageCircle aria-hidden className="size-[18px]" strokeWidth={1.75} />,
         pathname === "/messages" || pathname.startsWith("/messages/"),
-        <CountBadge count={badges.messages} />,
+        // The unread badge top LEFT on the button (CLAUDE.md "Top-Navigation als eine Gruppe").
+        <CountBadge count={badges.messages} side="left" />,
       )}
     </div>
   );
@@ -119,7 +119,7 @@ export function DesktopAccount() {
   const requireAuth = useRequireAuth();
   if (!me)
     return (
-      <div data-account-zone className="pointer-events-auto flex shrink-0 items-center gap-3 max-lg:hidden">
+      <div data-account-zone className="pointer-events-auto flex shrink-0 items-center gap-2 max-lg:hidden">
         <ThemeButton />
         <button type="button" data-account-capsule onClick={() => requireAuth(undefined, { reason: "login" })} className="material float-press flex h-(--float-height) items-center rounded-full px-4 text-nav font-medium text-ink">
           {t("logIn")}
@@ -130,7 +130,7 @@ export function DesktopAccount() {
       </div>
     );
   return (
-    <div data-account-zone className="pointer-events-auto flex shrink-0 items-center gap-3 max-lg:hidden">
+    <div data-account-zone className="pointer-events-auto flex shrink-0 items-center gap-2 max-lg:hidden">
       {/* The theme always stays its own button in the bar, between Saved and the avatar (CLAUDE.md "Theme-Toggle bleibt"). */}
       <ThemeButton />
       <AvatarMenu />

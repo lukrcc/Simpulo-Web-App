@@ -1,18 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Vibe } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/ActionButton";
-import { MatchFaces } from "./MatchFaces";
-import { useMatching } from "@/lib/intents/crowd";
-import { useIntentState } from "@/lib/intents/store";
-import { useStore } from "@/lib/store";
 
-/** Nothing answered: everyone counts. */
-const ALL_ANSWERS = { where: null, months: null, weeks: null, vibes: null } as const;
 
 interface GreetingProps {
   /** Signed in: "Where to next, {name}?"; null (visitors): "Where to next?" */
@@ -48,13 +41,14 @@ const FADE_MS = 250;
  * "8 Creator Houses →" (without a theme sentence "8 Houses open →"), its baseline on the sentence's – one grid row, items-baseline, no
  * measuring. Sentence and link change together (one clock, one fade). Only the link takes the pointer.
  */
-export function SpotlightGreeting({ name, launch, aside }: GreetingProps) {
+export function SpotlightGreeting({ name, launch }: GreetingProps) {
   const t = useTranslations("explore.spotlightGreeting");
   const tIntro = useTranslations("explore.spotlightIntro");
   const tPlatform = useTranslations("platform");
   const title = launch ? tIntro("second") : name ? t("whereNextName", { name }) : t("guestTitle");
   // Signed in or out after the launch (CLAUDE.md "Explore-Kopf – Kapseln über der ersten Reihe"): no big headline – one line over the cards.
-  if (!launch) return <ExploreHeadRow name={name} chips={aside} />;
+  // After the launch no greeting and no "N planning" (CLAUDE.md "Explore-Kopf aufgeräumt ohne Kapseln"): "Spotlight ✨" is the first heading.
+  if (!launch) return null;
   return (
     // One row from 1024px (CLAUDE.md "Explore-Kopf aufgeräumt"): the headline left, the people chips right on its vertical middle; the line
     // under the headline. Narrower: headline, line, then the chips (sideways scrolling).
@@ -75,52 +69,6 @@ export function SpotlightGreeting({ name, launch, aside }: GreetingProps) {
           </div>
         </>
       ) : null}
-    </div>
-  );
-}
-
-/**
- * The small greeting (CLAUDE.md "Explore-Kopf – Kapseln über der ersten Reihe"): "Where to next, {Name}?" (20px, bold) and under it the
- * faces + "N planning · Find yours →" (a link to /go). Right-aligned beside the chips from 1024px (`align="end"`), on top on phones.
- */
-export function HeroGreeting({ name, align = "start", className }: { name: string | null; align?: "start" | "end"; className?: string }) {
-  const t = useTranslations("explore.spotlightGreeting");
-  const { intents } = useIntentState();
-  const store = useStore();
-  const crowd = useMatching(ALL_ANSWERS, intents, store.currentUserId);
-  return (
-    <div data-spotlight-greeting className={cn("flex min-w-0 flex-col gap-1", align === "end" ? "items-start lg:items-end lg:text-right" : "items-start", className)}>
-      <h2 data-spot-title className="max-w-full truncate text-h3 font-bold text-ink">
-        {name ? t("whereNextName", { name }) : t("guestTitle")}
-      </h2>
-      {/* Nobody counted (CLAUDE.md "Daten: Test / Launch"): no line, never "0 people"; until the count is known a placeholder of its height. */}
-      {crowd === null ? (
-        <span aria-hidden data-hero-people-placeholder className="block h-6" />
-      ) : crowd.count > 0 ? (
-        <Link href="/go" data-hero-people className="group w-fit">
-          <MatchFaces
-            count={crowd.count}
-            userIds={crowd.userIds}
-            size={24}
-            ring="var(--bg)"
-            label={(n) => `${t("planningShort", { count: n })} · ${t("findYours")}`}
-            className="text-small text-muted transition-colors duration-150 group-hover:text-ink [&>span:last-child]:underline-offset-4 group-hover:[&>span:last-child]:underline"
-          />
-        </Link>
-      ) : null}
-    </div>
-  );
-}
-
-/**
- * The line right over the first row of cards (CLAUDE.md "Explore-Kopf – Kapseln über der ersten Reihe"): the people chips left (they filter
- * the row), the small greeting right-aligned – both on one vertical middle. Phones: the greeting on top, the chips under it (sideways).
- */
-export function ExploreHeadRow({ name, chips }: { name: string | null; chips: ReactNode }) {
-  return (
-    <div data-explore-head-row className="flex flex-col gap-3 lg:flex-row-reverse lg:items-center lg:justify-between lg:gap-6">
-      <HeroGreeting name={name} align="end" className="shrink-0" />
-      <div className="min-w-0">{chips}</div>
     </div>
   );
 }

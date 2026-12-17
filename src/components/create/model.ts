@@ -1,5 +1,5 @@
 import { hasCreatorTheme, type CreatorInfo, type Filming } from "@/lib/creator";
-import { legacyVibesOf, migrateThemes, taxonomyOf, isActivity, isPeople, ACTIVITIES_MAX, PEOPLE_MAX, type ActivityKey, type PeopleKey } from "@/lib/data/taxonomy";
+import { legacyVibesOf, migrateThemes, normalizeLayers, taxonomyOf, isActivity, isPeople, ACTIVITIES_MAX, PEOPLE_MAX, type ActivityKey, type PeopleKey } from "@/lib/data/taxonomy";
 import { SUGGESTED_HOUSES } from "@/lib/data/suggestedHouses";
 import { checkPlaceLink, sourceIdOfUrl, type PlaceChoice } from "@/lib/data/placeSearchSources";
 import type { HouseCover } from "@/lib/data/coverFallbacks";
@@ -1190,7 +1190,10 @@ function cleanForm(input: object): FormState {
   // Older drafts: "month" is now "flexible"; how long came as a word + days – now a step.
   const old = input as { datesMode?: unknown; durationStep?: unknown; durationDays?: unknown; customVibe?: unknown; ownThemeFirst?: unknown; people?: unknown; activities?: unknown; vibe?: unknown; moreVibes?: unknown };
   // Older drafts: their themes into the three layers (CLAUDE.md "Themes in drei Ebenen").
-  const layers = Array.isArray(old.people) || Array.isArray(old.activities) ? null : migrateThemes([typeof old.vibe === "string" ? old.vibe : null, ...(Array.isArray(old.moreVibes) ? old.moreVibes : [])]);
+  // Stored layers into today's categories (CLAUDE.md "Find my people – 8 Kategorien": travelers → adventurers, surf/fitness → active …).
+  const layers = Array.isArray(old.people) || Array.isArray(old.activities)
+    ? normalizeLayers((Array.isArray(old.people) ? old.people : []) as string[], (Array.isArray(old.activities) ? old.activities : []) as string[])
+    : normalizeLayers(...((l) => [l.people, l.activities] as const)(migrateThemes([typeof old.vibe === "string" ? old.vibe : null, ...(Array.isArray(old.moreVibes) ? old.moreVibes : [])])));
   const raw: object = {
     ...input,
     ...(layers && { people: layers.people, activities: layers.activities }),
@@ -1494,9 +1497,9 @@ export function prefillOf(search: string, today: string, places: readonly Place[
   const themes = (params.get("themes") ?? "").split(",").flatMap((k) => VIBES.find((v) => v.key === k)?.key ?? []).slice(0, 3);
   const vibe = VIBES.find((v) => v.key === (params.get("category") ?? params.get("vibe")))?.key ?? themes[0];
   // The three layers (CLAUDE.md "Themes in drei Ebenen"): ?people=&acts= (Find my people), else from an old theme in the link.
-  const linkedPeople = (params.get("people") ?? "").split(",").filter(isPeople);
-  const linkedActs = (params.get("acts") ?? "").split(",").filter(isActivity);
-  const layers = linkedPeople.length || linkedActs.length ? { people: linkedPeople, activities: linkedActs } : vibe ? migrateThemes([vibe, ...themes]) : null;
+  const linked = normalizeLayers((params.get("people") ?? "").split(",").filter(Boolean), (params.get("acts") ?? "").split(",").filter(Boolean));
+  const old = vibe ? migrateThemes([vibe, ...themes]) : null;
+  const layers = linked.people.length || linked.activities.length ? linked : old ? normalizeLayers(old.people, old.activities) : null;
   const durIndex = DURATION_STEPS.findIndex((d) => d.key === params.get("dur"));
   const hvParam = params.get("hv");
   const houseVibe = hvParam === "own" || hvParam === "balanced" || hvParam === "together" ? hvParam : undefined;

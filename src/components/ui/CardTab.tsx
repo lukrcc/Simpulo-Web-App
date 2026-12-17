@@ -49,7 +49,7 @@ export function CardTab({ host, label, suffix, className, contentClassName, link
     </span>
   ) : !host ? null : (
     <span className={cn("flex min-w-0 items-center gap-2", contentClassName)}>
-      {!anonymous && <PersonPhoto src={host.photos[0]} alt={host.name} size={26} className="size-[26px] shrink-0" />}
+      {!anonymous && <PersonPhoto src={host.photos[0]} alt={host.name} size={26} className="size-(--card-avatar) shrink-0" />}
       <span className="flex min-w-0 items-center gap-1 whitespace-nowrap text-nav text-ink">
         <span className="min-w-0 truncate">{label ?? firstName(host)}</span>
         {host.verified && !label && !anonymous && <VerifiedBadge size={14} className="shrink-0" />}
@@ -68,7 +68,7 @@ export function CardTab({ host, label, suffix, className, contentClassName, link
       className={cn(
         // No ground and no corner pieces (CLAUDE.md "Aussparung der House-Karten ist eine echte Maske"): the card's mask makes the notch, the
         // tab lies straight on the page.
-        "card-tab pointer-events-none absolute left-0 top-0 z-10 flex h-10 items-center py-1.5 pl-4 pr-3.5",
+        "card-tab pointer-events-none absolute left-0 top-0 z-10 flex h-(--card-tab-h) items-center py-1.5 pl-(--card-tab-pad) pr-3",
         // Clear of the share + save buttons top-right (and the concave corner beside the tab).
         "max-w-[calc(100%-7rem)]",
         className,

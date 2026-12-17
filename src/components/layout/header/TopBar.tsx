@@ -10,7 +10,7 @@
 //
 // The pieces that depend on the page come in through slots: a page's bar (its search capsule and panels, ExploreBar) into the search slot,
 // its two actions into the action slot inside the capsule (lib/headerSlot.ts). Pages without a bar of their own get GlobalBar's.
-import { Suspense, type ReactNode } from "react";
+import { Suspense, useLayoutEffect, useRef, type ReactNode } from "react";
 import { DesktopAccount, DesktopNav, DesktopRound } from "./DesktopNav";
 import { SavedToggle } from "./SavedToggle";
 import { GlobalBar } from "@/components/explore/ExploreSearch";
@@ -18,9 +18,48 @@ import { HeaderBack } from "@/components/layout/HeaderBack";
 import { setActionZoneSlot, setHeaderSlot } from "@/lib/headerSlot";
 import { cn } from "@/lib/utils";
 
+/** Too narrow (CLAUDE.md "Top-Navigation als eine Gruppe"): first the pill's word "search" goes (data-compact 1), then the capsule's words
+ *  (2, icons only) – measured, never guessed from the window: the group's natural width against the window minus its margin. */
+function useCompactBar() {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const desk = window.matchMedia("(min-width: 64rem)");
+    let busy = false;
+    const fit = () => {
+      if (busy) return;
+      busy = true;
+      if (!desk.matches) el.dataset.compact = "0";
+      else {
+        const room = window.innerWidth - 32;
+        for (const level of ["0", "1", "2"]) {
+          el.dataset.compact = level;
+          if (el.offsetWidth <= room) break;
+        }
+      }
+      busy = false;
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    const mo = new MutationObserver(fit);
+    mo.observe(el, { childList: true, subtree: true });
+    window.addEventListener("resize", fit);
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, []);
+  return ref;
+}
+
 export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: ReactNode }) {
+  const barRef = useCompactBar();
   return (
     <div
+      ref={barRef}
       data-top-bar
       // From 1024px a centred container of at most 1400px (CLAUDE.md "Explore – schlankere Karten": on wide windows the three groups stand closer;
       // no bar, no ground – the capsules float) – the search pill's
@@ -28,10 +67,12 @@ export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: 
       // Container"). Below 1024px one centred row (tablets: the tab bar carries the areas); from 1024px a grid 1fr | auto | 1fr – the capsule exactly in the
       // window's middle at the same place on every page (strictly equal sides, minmax(0, 1fr)), the search flush left, the round buttons flush
       // right; nothing wraps.
-      className="pointer-events-none relative mx-auto flex w-fit max-w-[calc(100vw-32px)] flex-nowrap items-center gap-2 lg:grid lg:w-[min(100%_-_2*var(--page-margin),1400px)] lg:max-w-none lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-x-6 lg:px-0"
+      // From 1024px ONE compact group centred in the window (CLAUDE.md "Top-Navigation als eine Gruppe"): pill · capsule · round buttons,
+      // 12px apart; the buttons 8px among themselves.
+      className="pointer-events-none relative mx-auto flex w-fit max-w-[calc(100vw-32px)] flex-nowrap items-center gap-2 lg:max-w-none lg:gap-3 lg:px-0"
     >
       {/* Left: simpulo search. */}
-      <div data-top-start className="contents lg:flex lg:min-w-0 lg:flex-nowrap lg:items-center lg:justify-self-start lg:gap-3">
+      <div data-top-start className="contents lg:flex lg:min-w-0 lg:flex-nowrap lg:items-center lg:gap-3">
         {/* The installed app's back – only below 1024px: from there the bar is the same on every page. */}
         <HeaderBack className="material float-press pointer-events-auto size-(--float-height) rounded-full lg:hidden" />
         {/* The page's bar – the panels position against this box. */}
@@ -41,7 +82,7 @@ export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: 
         </Suspense>
       </div>
       {/* Middle: ONE capsule – Explore · Network │ Find my people · Open a House, four NavItems (DesktopNav). */}
-      <div data-top-center className="contents lg:flex lg:items-center lg:justify-self-center">
+      <div data-top-center className="contents lg:flex lg:items-center">
         <div data-nav-capsule className="material pointer-events-auto flex flex-nowrap items-center gap-1 rounded-full lg:h-(--float-top-h) lg:p-1">
           <Suspense fallback={null}>
             <DesktopNav />
@@ -52,7 +93,7 @@ export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: 
         </div>
       </div>
       {/* Right: Messages · Manage · Saved · Avatar (guests: Log in · Join). */}
-      <div data-top-end className="contents lg:flex lg:min-w-0 lg:flex-nowrap lg:items-center lg:justify-self-end lg:gap-3">
+      <div data-top-end className="contents lg:flex lg:min-w-0 lg:flex-nowrap lg:items-center lg:gap-2">
         <Suspense fallback={null}>
           <DesktopRound />
         </Suspense>

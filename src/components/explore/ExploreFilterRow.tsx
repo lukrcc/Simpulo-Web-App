@@ -27,7 +27,7 @@ const CHIP = "press inline-flex h-9 shrink-0 items-center justify-center gap-2 w
 const ON = "border-transparent bg-ink text-(--text-inverse)";
 const OFF = "border-(--line) bg-transparent text-ink hover:border-ink/30 [&>svg]:text-muted";
 
-export function ExploreFilterRow({ filters, update, chips, className, people = true }: { filters: ExploreFilters; update: (patch: Partial<ExploreFilters>) => void; /** The active filters as removable chips, under the people chips */ chips?: ReactNode; className?: string; /** false: the people chips stand elsewhere (beside the headline from 744px) */ people?: boolean }) {
+export function ExploreFilterRow({ filters, update, chips, className, people = false }: { filters: ExploreFilters; update: (patch: Partial<ExploreFilters>) => void; /** The active filters as removable chips, under the people chips */ chips?: ReactNode; className?: string; /** The people chips are off on Explore (CLAUDE.md "Explore-Kopf aufgeräumt ohne Kapseln"); true shows them */ people?: boolean }) {
   const t = useTranslations("explore.searchRow");
 
   return (

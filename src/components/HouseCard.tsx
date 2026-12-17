@@ -1,19 +1,15 @@
 "use client";
 import { useTaxonName } from "@/components/creator/TaxonomySteps";
-import { taxaOf } from "@/lib/data/taxonomy";
-import { useIntoName } from "@/components/profile/IntoSkills";
-import { crewInterests } from "@/lib/crewProfile";
+import { badgeTaxonOf } from "@/lib/data/taxonomy";
 import { FormatIcons } from "@/components/creator/CreatorSteps";
 
 import { startHref } from "@/lib/startSuggested";
 import { IdeaTabContent } from "@/components/ui/SuggestedTab";
-import { useRoomHint } from "@/lib/houses/useRooms";
 import { hostLivesHere } from "@/lib/ownPlaces";
 import { DEPTH_CAPSULE, depthOf } from "@/config/depth";
-import { usePeopleSignal, useYourPeople } from "@/lib/useYourPeople";
-import { useTodayIso } from "@/lib/birthDate";
+import { useYourPeople } from "@/lib/useYourPeople";
 import { canPay, useDepthChoice, usePlatformPhase } from "@/config/platform";
-import { Camera, ChevronLeft, ChevronRight, MessageCircle, UserRound, Info } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, UserRound, Info } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -36,9 +32,6 @@ import type { Stay, User } from "@/lib/types";
 import { usePhotoDrag } from "@/lib/usePhotoDrag";
 import { useSnapCarousel } from "@/lib/useSnapCarousel";
 import { placeShortOf } from "@/lib/shortName";
-import { useFeatureFlag } from "@/lib/featureFlags";
-import { lifestyleOf, livingOf, offerOf } from "@/lib/houseModel";
-import { DURATION_STEPS, nearestDurationStep } from "@/config/durations";
 import { coverIsArea, coverListing } from "@/lib/housePhotos";
 import { cn, firstName, housePhotos, openSpots } from "@/lib/utils";
 import { MEDIA } from "@/config/breakpoints";
@@ -133,7 +126,6 @@ export function shadeOf(src: string): string {
 }
 
 export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", footer = "explore", status, live, liveDot = false, menu, href, eager = false, gallery = false, photos: photosProp, tabLinked = false, preview = false, badge, placeLabel, dateLine, noSave = false, photoPlaceholder, variant = "grid", wide = false, highlight, context: contextProp, className }: HouseCardProps) {
-  const tCreator = useTranslations("creator");
   const tLightbox = useTranslations("house.lightbox");
   // Your own cards (footer="status", Your houses): calm – no heart, no photo arrows or dots, no hover zoom.
   const calm = footer !== "explore";
@@ -143,23 +135,13 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
   const me = getCurrentUser(store);
   const invited = isInvitedTo(store, stay.id);
   const format = useFormat();
-  // Your people in this House (not in the Spotlight, which shows every card the same).
-  const peopleHint = usePeopleSignal(stay);
-  const signal = preview || stay.isExample ? null : peopleHint;
-  const tCrew = useTranslations("common.ui.crewLine");
-  const tMix = useTranslations("crewMix");
   const tIdeas = useTranslations("houseIdeas");
   const tModel = useTranslations("house.model");
-  // "Host offers …" only behind the flag (CLAUDE.md "Interessen, Skills, Crew-Art": offerSomething off – no paid offers on cards).
-  const offerOn = useFeatureFlag("offerSomething");
-  const offer = offerOn ? offerOf(stay) : null;
   // The cover first, then the rest of the House's world (the host's portrait belongs in the tab). The Spotlight shows one photo.
   // In a shelf (variant "shelf") only the first photo: no photo arrows, no dots – a sideways swipe moves the row, never the photos.
   const single = variant === "shelf";
   const context = contextProp ?? (variant === "shelf" ? "shelf" : "grid");
-  const today = useTodayIso();
   const tHighlight = useTranslations("explore.cards.highlight");
-  const startsIn = today ? Math.round((Date.parse(`${stay.startDate.slice(0, 10)}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : null;
   // Before the launch and in the beta nothing is paid, so nothing is urgent either (config/platform.ts): no "Last spot", "Starts in 5 days",
   // "1 spot left" or pay hints on cards.
   const phase = usePlatformPhase();
@@ -225,7 +207,7 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
       data-house-card={stay.id}
       className={cn(
         "notch-frame group relative isolate",
-        gallery ? "aspect-4/5" : calm ? "aspect-4/5" : wide ? "card-hover h-full" : "card-hover aspect-4/5",
+        gallery ? "aspect-4/5" : calm ? "aspect-4/5" : wide ? "h-full" : "aspect-4/5",
         // Mobile only: fade/slide in once when scrolled into view.
         !revealed && "max-md:motion-safe:translate-y-3 max-md:motion-safe:opacity-0",
         className,
@@ -235,7 +217,7 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
       {/* Depth: a wrapper with the shadow (filter: drop-shadow follows the notch; on the clipped layer itself the clip would cut it off) – only
           the Spotlight's cards have one (globals.css .card-depth). Same box as the card: no size or place changes. */}
       <div className="card-depth h-full w-full">
-      <div ref={clipRef} data-notch-clip data-surface="dark" className={cn("relative h-full w-full overflow-hidden rounded-3xl bg-surface", (tabPerson || (example && notch !== "none")) && "rounded-tl-none")}>
+      <div ref={clipRef} data-notch-clip data-surface="dark" className={cn("relative h-full w-full overflow-hidden rounded-(--card-r) bg-surface", (tabPerson || (example && notch !== "none")) && "rounded-tl-none")}>
         {/* Photo track – each slide is the card link, so swiping and tapping both work. The Spotlight has no scroller (its carousel swipes). */}
         <div ref={ref} onScroll={onScroll} {...drag.props} className={cn("flex h-full", single ? "overflow-hidden" : "no-scrollbar snap-x snap-mandatory overflow-x-auto", drag.className)}>
           {photos.length === 0 &&
@@ -308,7 +290,8 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
         {/* Readability, on every card (grid, bands, the Spotlight): in each slide the stepped blur of the lower ~40 % and the darkening in the
             photo's own colour (above). The same on hover. */}
 
-        {capsule && <span className="absolute left-4 top-14 z-10 [text-shadow:none]"><CardStatusChip attention={capsuleDot} calm={capsuleCalm}>{capsule}</CardStatusChip></span>}
+        {/* No capsule on Explore's cards (CLAUDE.md "Karten radikal vereinfacht": no Last spot, no Host lives here). */}
+        {capsule && footer !== "explore" && <span className="absolute left-4 top-14 z-10 [text-shadow:none]"><CardStatusChip attention={capsuleDot} calm={capsuleCalm}>{capsule}</CardStatusChip></span>}
 
         {/* The Spotlight: black over the whole card, the further from the centre the more (set per frame). */}
 
@@ -329,20 +312,19 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
           {placeLabel && <span className={cn(PHOTO_BADGE, "mb-2 flex w-fit max-w-full items-center gap-1.5 truncate")}>{placeLabel}</span>}
           {invited && footer === "explore" && <Badge className="mb-2 [text-shadow:none]">{t("cards.invited")}</Badge>}
           {/* A Stream House (CLAUDE.md "Creator-Unterschritte"): said on the card, so nobody who wants quiet lands in one. */}
-          {stay.filming === "stream" && <span data-stream-badge className={cn(PHOTO_BADGE, "mb-2 w-fit")}>{tCreator("streamHouse")}</span>}
           {/* "What kind of crew?" (CLAUDE.md "Interessen, Skills, Crew-Art"): a small label, only when the host chose. */}
           {/* An idea (CLAUDE.md "Mock auf ~250 Karten"): "Idea" where a real House shows its kind of crew. */}
           {example && !preview && <span data-idea-badge className={cn(PHOTO_BADGE, "mb-2 w-fit")}>{tIdeas("badge")}</span>}
-          {stay.crewMix && !example && <span data-crew-mix={stay.crewMix} className={cn(PHOTO_BADGE, "mb-2 w-fit")}>{tMix(`${stay.crewMix}.card`)}</span>}
-          <h3 className={cn(footer === "explore" ? "line-clamp-1" : "line-clamp-2", context === "shelf" && "max-md:line-clamp-1", "text-card-title", cardTitle)}>{stay.title || t("untitledHouse")}</h3>
+          <h3 className={cn("line-clamp-2", "text-card-title", cardTitle)}>{stay.title || t("untitledHouse")}</h3>
           {/* What the creator host makes: small icons under the title. */}
           {footer !== "explore" && stay.creator?.formats.length ? <FormatIcons formats={stay.creator.formats} className="mt-1 text-on-image/85" /> : null}
           {/* The House model (CLAUDE.md "House-Modell für Nutzer"): the lifestyle as a small capsule · how long · which room. No label for a
               Crew House – a Hosted House says what the host offers further down. */}
-          {footer === "explore" && <ModelLine stay={stay} badge={badge} />}
+          {/* Explore's card (CLAUDE.md "Karten radikal vereinfacht"): the place on its own line, ONE theme badge, "Month · length" – the price
+              and the crew in the footer below. */}
+          {footer === "explore" && <SimpleLines stay={stay} badge={badge} />}
           {/* Date · Place.short – the city or region, never the country. */}
-          {/* Date · Place.short – the city or region, never the country. A Suggested House: "Month Year · City" (an idea, its dates move). */}
-          <p className="mt-1 truncate text-small text-on-image/85">
+          <p hidden={footer === "explore"} className="mt-1 truncate text-small text-on-image/85">
             {dateLine ?? (example ? (stay.datesOpen ? tIdeas("anyMonth") : monthYear) : format.stayDates(stay))}
             {placeShortOf(stay) && ` · ${placeShortOf(stay)}`}
           </p>
@@ -363,60 +345,18 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
             </div>
           ) : (
             <>
-              {/* After the title the most important line. Every card has it: without a price, "Price set with crew". */}
-              {/* The price and "1 of 6 in" wrap rather than cut: the count drops to the next line when the price is long. */}
-              <p className="mt-1 flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-body text-on-image">
-                <CardPrice as="span" stay={stay} approx={example} className="max-w-full shrink-0 truncate font-semibold" />
-                {!example && <span className="shrink-0 whitespace-nowrap text-small text-on-image/85">· {tModel("inLine", { in: crewInOf(store, stay), total: stay.spotsTotal })}</span>}
-              </p>
-              {offer && (
-                <p className="mt-1 truncate text-small text-on-image/85">{tModel("hostOffers", { offer: offer.text })}</p>
-              )}
-              {/* The note line. Grid: "Anna is in" before the host's note. Shelf: with a personal link the note gives way to it in the footer
-                  (a last spot is the "Last spot" label on the photo, no orange line). Spotlight: the host's note only. */}
-              {/* The social line (CLAUDE.md "Explore – schlankere Karten"): "Anna is in" / "Hosted by … from your people" – at most 5 lines in all. */}
-              {context === "grid" && signal ? <SignalLine signal={signal} size={16} className="mt-1" /> : null}
-              {/* On hover (desktop) one more soft line: the crew's interests, the work setup, the host's note, the creator's formats. */}
-              {!preview && (stay.workSetup || stay.hostNote || crew.length > 0 || stay.creator?.formats.length) ? (
-                <div data-card-extra className="card-extra">
-                  <div className="min-h-0 overflow-hidden">
-                    {stay.creator?.formats.length ? <FormatIcons formats={stay.creator.formats} className="mt-1 text-on-image/85" /> : null}
-                    <CrewIntoLine crew={crew} />
-                    {stay.workSetup ? (
-                      <p className="mt-1 flex items-center gap-1.5 text-small text-on-image/75">
-                        <span aria-hidden className="shrink-0">💻</span>
-                        <span className="truncate">{stay.workSetup}</span>
-                      </p>
-                    ) : (
-                      stay.hostNote && (
-                        <p className="mt-1 flex items-center gap-1.5 text-small text-on-image/75">
-                          <MessageCircle className="size-3.5 shrink-0" aria-hidden />
-                          <span className="truncate">{stay.hostNote}</span>
-                        </p>
-                      )
-                    )}
-                  </div>
-                </div>
-              ) : null}
-              {/* Grid: the compact crew, 12px under the note. Shelf: a footer only for a personal link (or an action like "Join them").
-                  Spotlight: no footer, no socials. */}
-              {/* An example: no faces – quietly how many it's for. */}
-              {/* A Suggested House: nobody in it yet – "Be the first", or how many want to go once someone does. */}
-              {/* A Suggested House: two ways in – start it yourself (the review of Start a House) or find people for it. */}
-              {/* An idea (CLAUDE.md "Explore – Ideas for you"): no buttons – the whole card opens it; nobody hosts it yet. */}
-              {example && !preview && <p data-start-idea className="mt-2 truncate text-small font-semibold text-on-image">{tIdeas("startIt")}</p>}
-              {context === "grid" && host && !example && (
-                <div className="mt-3 flex items-center justify-between gap-3">
-                  <CompactCrew stay={stay} crew={crew} urgent={urgent} facesOnly />
-                  {status && <span className="pointer-events-auto flex shrink-0 items-center [text-shadow:none]">{status}</span>}
-                </div>
-              )}
-              {context === "shelf" && (signal || status) && (
-                <div className="mt-3 flex items-center justify-between gap-3">
-                  {signal ? <SignalLine signal={signal} size={22} /> : <span />}
-                  {status && <span className="pointer-events-auto flex shrink-0 items-center [text-shadow:none]">{status}</span>}
-                </div>
-              )}
+              {/* The footer: the price left, the crew right (at most 3 faces + "N of M"); an idea "~€X pp" and "Start this House →". */}
+              <div className="mt-2 flex min-w-0 items-center justify-between gap-3">
+                <CardPrice as="span" stay={stay} approx={example} className="min-w-0 truncate text-body font-semibold" />
+                {!example && (
+                  <span className="flex shrink-0 items-center gap-2">
+                    <CrewFaces stay={stay} crew={crew} />
+                    <span className="whitespace-nowrap text-small text-on-image/85">{tModel("ofTotal", { in: crewInOf(store, stay), total: stay.spotsTotal })}</span>
+                  </span>
+                )}
+              </div>
+              {example && !preview && <p data-start-idea className="mt-1.5 truncate text-small font-semibold text-on-image">{tIdeas("startIt")}</p>}
+              {status && <div className="pointer-events-auto mt-3 flex [text-shadow:none]">{status}</div>}
             </>
           )}
         </div>
@@ -539,16 +479,6 @@ function useRevealOnce<T extends Element>() {
   return [ref, visible] as const;
 }
 
-/** "Anna is in" / "Hosted by Tom from your people": the one personal link, with that person's face. */
-function SignalLine({ signal, size, className }: { signal: NonNullable<ReturnType<typeof usePeopleSignal>>; size: 16 | 22; className?: string }) {
-  const tPeople = useTranslations("people.signal");
-  return (
-    <p className={cn("flex min-w-0 items-center gap-1.5 text-small font-semibold text-on-image", className)}>
-      <PersonPhoto src={signal.user.photos[0]} alt="" name={signal.user.name} size={size} className={cn("shrink-0 border border-on-image/60", size === 22 ? "size-5.5" : "size-4")} />
-      <span className="truncate">{signal.role === "host" ? tPeople("hostedBy", { name: firstName(signal.user) }) : tPeople("isIn", { name: firstName(signal.user), others: signal.count - 1, count: signal.count })}</span>
-    </p>
-  );
-}
 
 /** At most three faces, 26px, overlapping 8px, a 2px dark ring – your people first, then in the order they joined (the host isn't special);
  *  never an empty circle, a host dot or a "+n" bubble. Faces as the viewer may see them (config/privacy.ts). */
@@ -571,61 +501,42 @@ function CrewFaces({ stay, crew }: { stay: Stay; crew: User[] }) {
   );
 }
 
-/** The grid's crew line: the faces, then 15px "2 of 4 in" · "1 spot left" (orange, semibold) · "Just opened · 3 spots" · "Crew complete". */
-function CompactCrew({ stay, crew, urgent, facesOnly = false }: { stay: Stay; crew: User[]; /** false before the launch and in the beta: no orange "1 spot left" */ urgent: boolean; /** "x of y in" stands in the price line already – only what's special here */ facesOnly?: boolean }) {
-  const t = useTranslations("common.ui.crewLine");
-  const store = useStore();
-  const filled = Math.max(crewInOf(store, stay), 1);
-  const open = openSpots(stay);
-  // One hint, not two (CLAUDE.md "Explore – breite Karte nur für echten letzten Platz"): a last spot shows "Last spot" on the photo and the
-  // usual "3 of 4 in" here; two spots left say so ("2 spots left") – both in the line's normal colour, never orange.
-  // The flowing House (CLAUDE.md "Fließendes House"): no whole room from the start, but a room later – "1 room from Feb 10".
-  const roomHint = useRoomHint(stay);
-  const f = useFormat();
-  const text = roomHint ? t("roomFrom", { count: roomHint.count, date: f.day(roomHint.from) }) : filled >= stay.spotsTotal ? t("complete") : open === 2 && urgent && filled > 1 ? t("left", { count: open }) : filled <= 1 ? t("justOpened", { count: open }) : t("partial", { filled, total: stay.spotsTotal });
-  return (
-    <span className="flex min-w-0 items-center gap-2">
-      <CrewFaces stay={stay} crew={crew} />
-      {(!facesOnly || roomHint || filled >= stay.spotsTotal || (open === 2 && urgent && filled > 1)) && <span className="whitespace-nowrap text-body text-on-image/90">{text}</span>}
-    </span>
-  );
+
+
+/** A House's length, rounded for a card (CLAUDE.md "Karten radikal vereinfacht"): 2–4 days "Weekend", to 3 weeks "2 weeks", 3–6 weeks "1 month",
+ *  6–10 weeks "2 months", longer "3+ months". */
+export function roundedLengthKey(nights: number): "weekend" | "twoWeeks" | "oneMonth" | "twoMonths" | "threePlus" {
+  if (nights <= 4) return "weekend";
+  if (nights <= 21) return "twoWeeks";
+  if (nights <= 42) return "oneMonth";
+  if (nights <= 70) return "twoMonths";
+  return "threePlus";
 }
 
-/** "Focus · 1 month · own room": the lifestyle as a small capsule on the photo, then how long and which room. */
-/** "Into: Surf ×3 · Outdoor ×2" – the top 3 interests of the crew (lib/crewProfile); nothing when nobody said. */
-function CrewIntoLine({ crew }: { crew: readonly User[] }) {
-  const t = useTranslations("crewProfile");
-  const name = useIntoName();
-  const top = crewInterests(crew, 3);
-  if (top.length === 0) return null;
-  return (
-    <p data-crew-into className="mt-1 truncate text-small text-on-image/85">
-      {t("cardLine", { list: top.map((c) => (c.count > 1 ? t("times", { name: name(c.key), count: c.count }) : name(c.key))).join(" · ") })}
-    </p>
-  );
-}
-
-function ModelLine({ stay, badge }: { stay: Stay; badge?: string }) {
+/** Explore's card lines: the place (own line), one theme badge (who, else the main activity, else the theme), "Start month · rounded length". */
+function SimpleLines({ stay, badge }: { stay: Stay; badge?: string }) {
   const t = useTranslations("house.model");
-  const tCommon = useTranslations("common");
-  const living = livingOf(stay);
-  // The badge: who + what (CLAUDE.md "Themes in drei Ebenen") – at most two words; without either the lifestyle.
+  const tIdeas = useTranslations("houseIdeas");
+  const formatter = useFormatter();
   const taxonName = useTaxonName();
-  const taxa = taxaOf(stay).slice(0, 2).map(taxonName).join(" · ");
-  // How long: the House's own length in words (the nearest step – "2 months", "3 weeks"); without dates the living form's word.
+  // ONE theme badge, current taxonomy only (CLAUDE.md "Explore-Kopf aufgeräumt ohne Kapseln").
+  const taxon = badgeTaxonOf(stay);
+  const theme = badge ?? (taxon ? taxonName(taxon) : null);
   const nights = Math.round((Date.parse(stay.endDate) - Date.parse(stay.startDate)) / 86_400_000);
-  const length = nights > 0 ? tCommon(`durationSteps.${DURATION_STEPS[nearestDurationStep(nights)].key}`) : t(`duration.${living.duration}`);
+  const month = stay.isExample && stay.datesOpen ? tIdeas("anyMonth") : /^\d{4}-\d{2}/.test(stay.startDate) ? formatter.dateTime(new Date(`${stay.startDate.slice(0, 7)}-01T00:00:00Z`), { month: "short", timeZone: "UTC" }) : "";
+  const length = nights > 0 ? t(`length.${roundedLengthKey(nights)}`) : "";
+  const place = placeShortOf(stay);
   return (
-    <p className="mt-1.5 flex min-w-0 items-center gap-1.5 text-small text-on-image/85">
-      <span className="shrink-0 rounded-full bg-on-image/18 px-2 py-0.5 font-semibold text-on-image [text-shadow:none]">{badge ?? (taxa || t(`lifestyles.${lifestyleOf(stay)}.name`))}</span>
-      <span className="truncate">
-        · {length}
-        {/* Only "shared room" is said (CLAUDE.md "Explore – schlankere Karten"): an own room is the normal case. */}
-        {living.room === "shared" && <> · {t("room.shared")}</>}
-      </span>
-    </p>
+    <>
+      {place && <p className="mt-0.5 truncate text-body text-on-image/90">{place}</p>}
+      <p className="mt-2 flex min-w-0 items-center gap-2 text-small text-on-image/85">
+        {theme && <span className="shrink-0 rounded-full bg-on-image/18 px-2 py-0.5 font-semibold text-on-image [text-shadow:none]">{theme}</span>}
+        <span className="truncate">{[month, length].filter(Boolean).join(" · ")}</span>
+      </p>
+    </>
   );
 }
+
 
 /** "Area photo": a small glass capsule on a photo from Simpulo's area library (own photos carry none). */
 export function AreaPhotoLabel({ className }: { className?: string }) {

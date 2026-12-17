@@ -21,7 +21,6 @@ import { MobileSheet } from "@/components/ui/MobileSheet";
 import { lockScroll } from "@/components/ui/ModalOverlay";
 import { useFormat } from "@/i18n/format";
 import { useTodayIso } from "@/lib/birthDate";
-import { FILMING, type Filming } from "@/lib/creator";
 import { ACTIVITIES, TAXON_ICON, isPeople, type ActivityKey, type HouseVibeKey } from "@/lib/data/taxonomy";
 import { ALL_PLACES, placeById } from "@/lib/data/places";
 import { activeCount, LENGTH_KEYS, type ExploreFilters, type LengthKey } from "@/lib/exploreFilters";
@@ -487,7 +486,6 @@ function useSearchSections({ draft, set, filters, q, query, items, active, setAc
   const tp = useTranslations("explore.searchRow.panel");
   const tTax = useTranslations("taxonomy");
   const tVibe = useTranslations("create.newFlow.vibes");
-  const tCreator = useTranslations("creator");
   const tPrice = useTranslations("explore.searchBar.detail");
   const taxonName = useTaxonName();
   const monthName = useMonthName();
@@ -635,27 +633,6 @@ function useSearchSections({ draft, set, filters, q, query, items, active, setAc
       value: priceText,
       body: <BudgetRange value={draft.budget} onChange={(budget) => set({ budget })} label={tp("price")} />,
     },
-    ...(draft.taxa.includes("creators")
-      ? [
-          {
-            key: "filming" as const,
-            title: tp("filming"),
-            value: draft.filming.length === 0 ? any : draft.filming.map((k) => tCreator(`filming.${k}.name`)).join(", "),
-            body: (
-              <div className="grid grid-cols-3 gap-2">
-                {FILMING.map((k: Filming) => {
-                  const on = draft.filming.includes(k);
-                  return (
-                    <button key={k} type="button" aria-pressed={on} onClick={() => set({ filming: toggle(draft.filming, k) })} className={cn(OPT, "h-11 px-2", on ? OPT_ON : OPT_OFF)}>
-                      {tCreator(`filming.${k}.name`)}
-                    </button>
-                  );
-                })}
-              </div>
-            ),
-          },
-        ]
-      : []),
   ];
 }
 

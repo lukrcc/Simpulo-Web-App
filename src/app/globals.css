@@ -827,7 +827,7 @@ html.sim-standalone {
      --explore-w is the content's width, so a shelf's card is exactly one grid column wide (.explore-slide). */
   --explore-max: 1440px;
   --explore-cols: 1;
-  /* Explore's cards (CLAUDE.md "Explore – schlankere Karten"): slimmer than a feed column – 4 a row from 1100px, 5 from 1440px. */
+  /* Explore's cards (CLAUDE.md "Explore – sauberes Karussell"): one feed column again – 3 a row from 1100px, 4 from 1440px. */
   --explore-card-cols: 1;
   --explore-gap: 16px;
   --explore-w: min(100vw - var(--scrollbar-w, 0px) - 2 * var(--page-margin), var(--explore-max));
@@ -893,6 +893,12 @@ html.sim-standalone {
 @media (min-width: 68.75rem) {
   :root {
     --explore-cols: 3;
+    --explore-card-cols: 3;
+  }
+}
+/* Four cards a row from 1280px (CLAUDE.md "Explore – Karten proportional"). */
+@media (min-width: 80rem) {
+  :root {
     --explore-card-cols: 4;
   }
 }
@@ -911,7 +917,7 @@ html.sim-standalone {
   :root {
     --my-cols: 4;
     --explore-cols: 4;
-    --explore-card-cols: 5;
+    --explore-card-cols: 4;
   }
 }
 @layer base {
@@ -992,13 +998,13 @@ html.sim-standalone {
      (4:5) leaves the shelf's title and the card on one screen. */
   @media (max-width: 743.98px) {
     :root {
-      --explore-card-w: calc(var(--explore-w) * 0.85);
+      --explore-card-w: var(--explore-w);
     }
   }
   /* Tablet (744–1099px): a shelf shows two cards and the edge of the third (2.3 in the row's width), so it's clear the row swipes. */
   @media (min-width: 46.5rem) and (max-width: 68.74rem) {
     :root {
-      --explore-card-w: calc((var(--explore-w) - 2 * var(--explore-gap)) / 2.3);
+      --explore-card-w: calc((var(--explore-w) - var(--explore-gap)) / 2);
     }
   }
   /* "All Houses": the carousel's cards, as many columns as fit the content (auto-fill with the fixed card width), the carousel's gap. */
@@ -1930,7 +1936,28 @@ input[type="number"]::-webkit-inner-spin-button {
   background: transparent;
 }
 [data-notch="pending"] [data-notch-clip] {
-  clip-path: inset(40px 0 0 0 round 24px);
+  clip-path: inset(var(--card-tab-h, 40px) 0 0 0 round var(--card-r, 24px));
+}
+/* Proportional to the card (CLAUDE.md "Explore – Karten proportional"): the card is its own size container; its corner, the host tab (height,
+   inset, avatar – the notch's curve follows the tab's measured height), the badges' and words' sizes are shares of its width with limits.
+   Custom properties resolve where they're used, so a descendant measures cqi against this card. */
+/* Outside a card (a CardTab alone): the full sizes. */
+:root {
+  --card-r: 24px;
+  --card-tab-h: 40px;
+  --card-tab-pad: 16px;
+  --card-avatar: 26px;
+}
+.notch-frame {
+  container-type: inline-size;
+  --card-r: clamp(14px, 6cqi, 22px);
+  --card-tab-h: clamp(32px, 11cqi, 38px);
+  --card-tab-pad: clamp(10px, 4cqi, 16px);
+  --card-avatar: clamp(20px, 7.4cqi, 26px);
+  --text-card-title: clamp(16px, 5.6cqi, 19px);
+  --text-body: clamp(13.5px, 4.5cqi, 15px);
+  --text-small: clamp(12px, 3.9cqi, 13px);
+  --text-nav: clamp(12.5px, 4.2cqi, 14px);
 }
 /* The frame moves as one layer (card + tab together), on whole pixels where the browser can. */
 .notch-frame {
@@ -4222,5 +4249,48 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 @media (prefers-reduced-motion: reduce) {
   .card-extra {
     transition: none;
+  }
+}
+
+
+/* The top navigation as ONE group (CLAUDE.md "Top-Navigation als eine Gruppe – Rahmen statt Schatten", experiment), from 1024px: the logo
+   pill, the nav capsule and the round buttons keep their glass but lose every shadow – a fine dark frame instead (1px, light black 18 %,
+   dark white 18 %, as the cards' edge). One height for all: --float-top-h (the round buttons as wide as tall). Too narrow: the pill's word
+   "search" goes first (data-compact 1), then the capsule's words (2, icons only) – measured in TopBar. */
+@media (min-width: 64rem) {
+  :root [data-floating-header] [data-top-bar] {
+    --topbar-frame: rgb(0 0 0 / 0.18);
+    --topbar-ring: var(--topbar-frame);
+    --float-shadow: 0 0 #0000;
+    --float-ring: inset 0 0 0 1px var(--topbar-frame);
+  }
+  :root[data-theme="dark"] [data-floating-header] [data-top-bar] {
+    --topbar-frame: rgb(255 255 255 / 0.18);
+  }
+  :root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-logo-home], [data-saved-toggle]):not([data-avatar-button]),
+  :root[data-theme="dark"] [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-logo-home], [data-saved-toggle]):not([data-avatar-button]),
+  :root:not([data-theme="dark"]) [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-logo-home], [data-saved-toggle]):not([data-avatar-button], [aria-expanded="true"], [aria-pressed="true"]) {
+    box-shadow: inset 0 0 0 1px var(--topbar-frame) !important;
+    filter: none !important;
+  }
+  :root [data-floating-header] [data-top-bar] [data-avatar-button] {
+    box-shadow: inset 0 0 0 1px var(--topbar-frame) !important;
+    position: relative;
+  }
+  :root [data-floating-header] [data-top-bar] [data-avatar-button]::after {
+    content: "" !important;
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    box-shadow: inset 0 0 0 1px var(--topbar-frame) !important;
+    pointer-events: none;
+  }
+  :root [data-floating-header] [data-top-bar] :is([data-logo-home], [data-nav-capsule]) {
+    height: var(--float-top-h);
+  }
+  :root [data-floating-header] [data-top-bar][data-compact="1"] [data-pill-search-word],
+  :root [data-floating-header] [data-top-bar][data-compact="2"] [data-pill-search-word],
+  :root [data-floating-header] [data-top-bar][data-compact="2"] [data-nav-item] [data-nav-word] {
+    display: none;
   }
 }

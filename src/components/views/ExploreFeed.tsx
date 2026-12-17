@@ -73,7 +73,7 @@ import { stayInPlace } from "@/lib/savedSearches";
 import { hasHeadStart, isListedStay, isPreLaunch } from "@/lib/launch";
 import { findUser, getCrew, getCurrentUser, settingsOf, useStore } from "@/lib/store";
 import type { Place, Stay, Vibe } from "@/lib/types";
-import { cn, firstName, housePhotos, openSpots } from "@/lib/utils";
+import { cn, housePhotos, openSpots } from "@/lib/utils";
 import { houseImagesFor } from "@/lib/data/houseImages";
 import { answersSlowly, responseRate } from "@/lib/requests";
 import { useNow } from "@/lib/useNow";
@@ -81,8 +81,7 @@ import { useGridColumns } from "@/lib/useGridColumns";
 import { useExploreCuration } from "@/lib/admin/exploreCurationStore";
 import { buildRow, buildSpotlight, type CuratedRow } from "@/lib/data/exploreCuration";
 import { CuratedRowView } from "@/components/explore/CuratedRowView";
-import { ExploreFilterRow, PeopleChips, type ShowKind } from "@/components/explore/ExploreFilterRow";
-import { HeroGreeting } from "@/components/explore/SpotlightIntro";
+import { ExploreFilterRow, type ShowKind } from "@/components/explore/ExploreFilterRow";
 
 /** The Spotlight loops over at most this many Houses. */
 const MAX_SPOTLIGHT = 16;
@@ -280,7 +279,8 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   }, [base, me, people, store.stays, store.joinRequests, store.inFor, today, shiftDaysOf]);
   const scoreOf = (s: Stay) => forYou.get(s.id) ?? 0;
   const order: SortKey = !scope && activeCount(filters) === 0 ? "forYou" : filters.sort;
-  const results = base
+  // "Ideas to start"'s "See all" (?shelf=ideasStart): the ideas only – no real House.
+  const results = (filters.shelf === "ideasStart" ? [] : base)
     .filter((s) => matchesFilters(s, filters, undefined, verifiedHosts, friendHouses, savedHouses) && (!text || matchesText(s, text, format.vibe(s.vibe), findUser(store, s.hostId)?.name)))
     .toSorted(
       (a, b) =>
@@ -426,6 +426,9 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   const tSearchRow = useTranslations("explore.searchRow");
   const tCreatorWords = useTranslations("creator");
   const taxonName = useTaxonName();
+  // A row's "See all" (CLAUDE.md "Explore nur aus Reihen"): the results page under the row's name.
+  const tShelves = useTranslations("explore.shelves");
+  const shelfTitle = (id: string) => (id === "all" ? tShelves("allHousesIdeas") : tShelves.has(id as "creators") ? tShelves(id as "creators") : id);
   const activeChips: { key: string; label: string; patch: Partial<ExploreFilters> }[] = [
     ...(filters.place ? [{ key: "place", label: placeById(filters.place)?.name.split(",")[0] ?? filters.place, patch: { place: null } }] : []),
     ...(filters.month ? [{ key: "month", label: monthName(filters.month, true), patch: { month: null } }] : []),
@@ -459,6 +462,7 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
     ...filters.work.map((w) => ({ key: `work-${w}`, label: tSearch(`detail.work.${w}`), patch: { work: filters.work.filter((x) => x !== w) } })),
     ...filters.free.map((f) => ({ key: `free-${f}`, label: tSearch(`detail.free.${f}`), patch: { free: filters.free.filter((x) => x !== f) } })),
     ...(filters.text ? [{ key: "q", label: tSearch("textChip", { text: filters.text }), patch: { text: null } }] : []),
+    ...(filters.shelf ? [{ key: "shelf", label: shelfTitle(filters.shelf), patch: { shelf: null } }] : []),
     ...(filters.host ? [{ key: "host", label: findUser(store, filters.host)?.name.split(" ")[0] ?? filters.host, patch: { host: null } }] : []),
   ];
   // The search's picks stand as chips in the header's field (CLAUDE.md "Explore – Houses | Places"); the results' head shows only the rest.
@@ -549,9 +553,6 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
         <>
           {/* Phones: the small greeting stays on top (the band's light corner is too narrow there); from 744px it stands right over the
               Spotlight band (CLAUDE.md "Explore – Bänder mit Reiter"), the people chips beside "All Houses". */}
-          <Container className="explore-width pt-3 md:hidden">
-            <HeroGreeting name={me ? firstName(me) : null} />
-          </Container>
           {filterRow && <Container className="explore-width pt-2 md:hidden">{filterRow}</Container>}
           {barChips && <Container className="explore-width hidden pt-4 md:block">{barChips}</Container>}
         </>
@@ -562,11 +563,6 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
           {/* Before the launch and in the beta: the launch hero ("Opening May 2027", "Find your people.", the waitlist and the founding host). */}
           {launchHero && <LaunchIntro launch={launchHero} className="md:hidden" />}
           {/* Phones (CLAUDE.md "Explore-Kopf – Kapseln über der ersten Reihe"): the small greeting on top, then the chips (sideways), then the cards. */}
-          {!launchHero && (
-            <Container className="pt-3 md:hidden">
-              <HeroGreeting name={me ? firstName(me) : null} />
-            </Container>
-          )}
           {filterRow && <Container className="pt-2 md:hidden">{filterRow}</Container>}
           <SpotlightHero stays={spotlightStays} />
           {/* From 744px (CLAUDE.md "Explore-Kopf aufgeräumt"): the people chips beside the headline; under it only the active filters' chips. */}
@@ -575,7 +571,6 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
             countOf={openOfVibe}
             onPickVibe={(vibe) => update({ vibes: vibe ? [vibe as Vibe] : [] })}
             launchHero={launchHero}
-            chips={filterRow && !launchHero ? <PeopleChips filters={filters} update={update} /> : undefined}
             toolbar={filterRow && (launchHero || barChips) ? <ExploreFilterRow filters={filters} update={update} chips={barChips} people={Boolean(launchHero)} /> : undefined}
           />
         </>
@@ -590,9 +585,6 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
           real={base.filter((s) => !s.isExample)}
           ideas={ideas}
           chips={peopleChips}
-          cols={cols}
-          greeting={carouselMode ? <HeroGreeting name={me ? firstName(me) : null} align="end" className="max-md:hidden" /> : undefined}
-          headChips={carouselMode ? <div className="max-md:hidden"><PeopleChips filters={filters} update={update} /></div> : undefined}
         />
       ) : (
       <Wrap>
@@ -622,6 +614,7 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
                       sort menu, the order is "For you". Results and "See all" pages: title, "N houses · M countries" and the sort. */}
                   {searchView ? (
                     <SearchResultsHead
+                      title={filters.shelf ? shelfTitle(filters.shelf) : undefined}
                       place={draft.place}
                       count={results.length}
                       ideas={ideaResults.length}
@@ -791,7 +784,7 @@ function FeedGrid({ items, fresh, onOpenIdea }: { items: readonly GridItem[]; /*
  * "Results") and "N Houses"; right in the same line the sort ("For you") and "♡ Save search". Under it the active filters as chips + "Clear
  * all". No countries (one place is one country – and the count is the title's job).
  */
-function SearchResultsHead({ place, count, ideas = 0, month, vibes, sort, chips }: { place: ReturnType<typeof placeById>; count: number; /** The ideas among the results ("N Houses · M ideas") */ ideas?: number; month: string | null; vibes: readonly Vibe[]; sort: ReactNode; chips?: ReactNode }) {
+function SearchResultsHead({ title, place, count, ideas = 0, month, vibes, sort, chips }: { /** Instead of the place / "Results": a row's name ("See all") */ title?: string; place: ReturnType<typeof placeById>; count: number; /** The ideas among the results ("N Houses · M ideas") */ ideas?: number; month: string | null; vibes: readonly Vibe[]; sort: ReactNode; chips?: ReactNode }) {
   const t = useTranslations("explore.resultsPage");
   const { save, saved } = useSaveTrip(place, month, vibes);
   return (
@@ -801,7 +794,7 @@ function SearchResultsHead({ place, count, ideas = 0, month, vibes, sort, chips 
           <Link href="/" aria-label={t("back")} data-no-tooltip className="press grid size-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-ink/5">
             <ArrowLeft aria-hidden className="size-5" strokeWidth={2} />
           </Link>
-          <h1 className="min-w-0 truncate text-section text-ink">{place ? place.name.split(",")[0] : t("title")}</h1>
+          <h1 className="min-w-0 truncate text-section text-ink">{title ?? (place ? place.name.split(",")[0] : t("title"))}</h1>
           <p className="shrink-0 text-body text-muted">{ideas > 0 ? t("countBoth", { count, ideas }) : t("count", { count })}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">

@@ -5,25 +5,32 @@
 // The old single theme list (config/themes.ts, `Stay.vibe` / `moreVibes`, a search's `themes`) is migrated on read: Social → vibe together
 // (when no vibe is set), Holiday → gone, Party → nightlife, Creator / Founder / Remote work / Students → people, the rest → activities.
 // The old theme stays stored next to it (derived from the new layers – `legacyVibesOf`) so older parts keep working.
-import { Camera, GraduationCap, Landmark, Laptop, Leaf, Luggage, Moon, Mountain, Rocket, Utensils, WavesHorizontal, Dumbbell, type LucideIcon } from "lucide-react";
+import { Camera, Compass, GraduationCap, Landmark, Laptop, Leaf, Moon, Mountain, Rocket, Sparkles, Utensils, WavesHorizontal, Dumbbell, type LucideIcon } from "lucide-react";
 import type { Vibe } from "@/lib/mock";
 
-export const PEOPLE = ["creators", "founders", "remote", "students", "travelers"] as const;
+// The categories (CLAUDE.md "Find my people – 8 Kategorien"): WHO the House is for, ONE list for Find my people, Start a House, the cards'
+// badge and Explore's rows. "open" (Open to all) is exclusive and fits everyone. Kept extendable – later perhaps: families, 50+, artists,
+// language exchange (add a key here, its words in en.ts `taxonomy.people` / `taxonomy.peopleSub`, an icon below).
+export const PEOPLE = ["open", "remote", "creators", "founders", "students", "wellness", "active", "adventurers"] as const;
 export type PeopleKey = (typeof PEOPLE)[number];
 export const ACTIVITIES = ["surf", "fitness", "wellness", "adventure", "culture", "nightlife", "food"] as const;
 export type ActivityKey = (typeof ACTIVITIES)[number];
 export type TaxonKey = PeopleKey | ActivityKey;
 export type HouseVibeKey = "own" | "balanced" | "together";
 
-export const PEOPLE_MAX = 2;
+export const PEOPLE_MAX = 3;
+/** The activities still offered as their own step – the others are categories now (wellness, surf/fitness → active, adventure → adventurers). */
+export const OFFERED_ACTIVITIES = ["culture", "nightlife", "food"] as const satisfies readonly ActivityKey[];
 export const ACTIVITIES_MAX = 3;
 
 export const TAXON_ICON: Record<TaxonKey, LucideIcon> = {
+  open: Sparkles,
+  active: Dumbbell,
+  adventurers: Compass,
   creators: Camera,
   founders: Rocket,
   remote: Laptop,
   students: GraduationCap,
-  travelers: Luggage,
   surf: WavesHorizontal,
   fitness: Dumbbell,
   wellness: Leaf,
@@ -42,14 +49,14 @@ const FROM_VIBE: Partial<Record<Vibe, { people?: PeopleKey; activity?: ActivityK
   founder: { people: "founders" },
   "remote-work": { people: "remote" },
   students: { people: "students" },
-  "surf-water": { activity: "surf" },
-  fitness: { activity: "fitness" },
-  wellness: { activity: "wellness" },
-  adventure: { activity: "adventure" },
+  "surf-water": { people: "active" },
+  fitness: { people: "active" },
+  wellness: { people: "wellness" },
+  adventure: { people: "adventurers" },
   culture: { activity: "culture" },
   party: { activity: "nightlife" },
-  social: { vibe: "together" },
-  // holiday: gone
+  social: { people: "open" },
+  holiday: { people: "open" },
 };
 
 /** New layer → the old theme stored beside it (for the older parts: images, titles, Explore's sub themes). */
@@ -58,7 +65,9 @@ const TO_VIBE: Record<TaxonKey, Vibe> = {
   founders: "founder",
   remote: "remote-work",
   students: "students",
-  travelers: "holiday",
+  open: "social",
+  active: "fitness",
+  adventurers: "adventure",
   surf: "surf-water",
   fitness: "fitness",
   wellness: "wellness",
@@ -87,12 +96,30 @@ export function migrateThemes(themes: readonly (string | null | undefined)[], vi
   return out;
 }
 
+/** Stored layers in today's categories (CLAUDE.md "Find my people – 8 Kategorien"): travelers → adventurers; the activities that are
+ *  categories now move there (surf/fitness → active, wellness → wellness, adventure → adventurers); "open" stays alone; at most 3. */
+const PEOPLE_RENAMED: Record<string, PeopleKey> = { travelers: "adventurers", easygoing: "open", social: "open", holiday: "open", calm: "wellness" };
+const ACTIVITY_TO_PEOPLE: Partial<Record<string, PeopleKey>> = { surf: "active", fitness: "active", wellness: "wellness", adventure: "adventurers" };
+export function normalizeLayers(people: readonly string[], activities: readonly string[]): { people: PeopleKey[]; activities: ActivityKey[] } {
+  const out: PeopleKey[] = [];
+  const add = (k: PeopleKey | undefined) => {
+    if (k && !out.includes(k)) out.push(k);
+  };
+  for (const k of people) add(isPeople(k) ? k : PEOPLE_RENAMED[k]);
+  for (const k of activities) add(ACTIVITY_TO_PEOPLE[k]);
+  const rest = out.filter((k) => k !== "open");
+  const cats = rest.length > 0 ? rest.slice(0, PEOPLE_MAX) : out.includes("open") ? (["open"] as PeopleKey[]) : [];
+  const acts = activities.filter((k): k is ActivityKey => isActivity(k) && !ACTIVITY_TO_PEOPLE[k]);
+  return { people: cats, activities: [...new Set(acts)].slice(0, ACTIVITIES_MAX) };
+}
+
 /** The three layers of anything that has them – or, for older data, migrated from its themes. */
 export function taxonomyOf(x: { people?: readonly PeopleKey[]; activities?: readonly ActivityKey[]; houseVibe?: HouseVibeKey | null; vibe?: unknown; moreVibes?: readonly unknown[]; themes?: readonly unknown[] }): Taxonomy {
   const hv = x.houseVibe ?? (typeof x.vibe === "string" && (x.vibe === "own" || x.vibe === "balanced" || x.vibe === "together") ? (x.vibe as HouseVibeKey) : null);
-  if (x.people || x.activities) return { people: [...(x.people ?? [])], activities: [...(x.activities ?? [])], vibe: hv };
+  if (x.people || x.activities) return { ...normalizeLayers(x.people ?? [], x.activities ?? []), vibe: hv };
   const themes = [...(typeof x.vibe === "string" ? [x.vibe] : []), ...(x.moreVibes ?? []), ...(x.themes ?? [])].filter((t): t is string => typeof t === "string");
-  return migrateThemes(themes, hv);
+  const m = migrateThemes(themes, hv);
+  return { ...normalizeLayers(m.people, m.activities), vibe: m.vibe };
 }
 
 /** The old themes stored beside the new layers: people first, then activities (the first is the House's main theme). */
@@ -106,9 +133,25 @@ export const taxaOf = (x: Parameters<typeof taxonomyOf>[0]): TaxonKey[] => {
   return [...t.people, ...t.activities];
 };
 
+/** Old values without a place in the taxonomy → the closest new term (CLAUDE.md "Explore-Kopf aufgeräumt ohne Kapseln"). */
+const LEGACY_BADGE: Record<string, TaxonKey> = { holiday: "open", social: "open", easygoing: "open", calm: "wellness", together: "open", travelers: "adventurers" };
+
+/** The card's ONE theme badge: the first people key, else the main activity, else an old value mapped (Holiday/Social → Open to all,
+ *  Calm → Wellness); null when there is nothing. Only words of the current taxonomy ever show. */
+export function badgeTaxonOf(x: Parameters<typeof taxonomyOf>[0] & { lifestyle?: string | null }): TaxonKey | null {
+  const t = taxonomyOf(x);
+  if (t.people[0]) return t.people[0];
+  if (t.activities[0]) return t.activities[0];
+  const old = [...(typeof x.vibe === "string" ? [x.vibe] : []), ...(x.moreVibes ?? []), ...(typeof x.lifestyle === "string" ? [x.lifestyle] : [])];
+  for (const v of old) if (typeof v === "string" && LEGACY_BADGE[v]) return LEGACY_BADGE[v];
+  return null;
+}
+
 const overlapCount = <T,>(a: readonly T[], b: readonly T[]) => a.filter((x) => b.includes(x)).length;
 
 /** How well two sides fit (Find my people): people weigh most, then the vibe, then activities – 0 when nothing at all is shared. */
 export function taxonomyScore(a: Taxonomy, b: Taxonomy): number {
-  return 3 * overlapCount(a.people, b.people) + (a.vibe && b.vibe && a.vibe === b.vibe ? 2 : 0) + overlapCount(a.activities, b.activities);
+  // "Open to all" fits everything (CLAUDE.md "Find my people – 8 Kategorien"): a search or a House with "open" matches every other side.
+  const open = a.people.includes("open") || b.people.includes("open") ? 1 : 0;
+  return open + 3 * overlapCount(a.people, b.people) + (a.vibe && b.vibe && a.vibe === b.vibe ? 2 : 0) + overlapCount(a.activities, b.activities);
 }

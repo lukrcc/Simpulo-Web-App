@@ -1630,7 +1630,8 @@ const en = {
     }
   },
   "taxonomy": {
-    "people": { "creators": "Creators", "founders": "Founders", "remote": "Remote workers", "students": "Students", "travelers": "Travelers" },
+    "people": { "open": "Open to all", "remote": "Remote workers", "creators": "Creators", "founders": "Founders", "students": "Students", "wellness": "Wellness", "active": "Active", "adventurers": "Adventurers" },
+    "peopleSub": { "open": "any mix, good company", "remote": "", "creators": "", "founders": "", "students": "", "wellness": "& slow life", "active": "sport, surf, gym", "adventurers": "explore & travel" },
     "activities": { "surf": "Surf", "fitness": "Fitness", "wellness": "Wellness", "adventure": "Adventure", "culture": "Culture", "nightlife": "Nightlife", "food": "Food" },
     "vibes": { "own": "Own thing", "balanced": "Balanced", "together": "Together" },
     "peopleLabel": "Your people",
@@ -1990,7 +1991,7 @@ const en = {
       "find": {
         "steps": {
           "start": { "title": "Find your people", "sub": "Pick up a search or start a new one." },
-          "people": { "title": "Who do you want to live with?", "sub": "Pick up to 2." },
+          "people": { "title": "Who do you want to live with?", "sub": "" },
           "activities": { "title": "What do you love doing?", "sub": "What you'd do together – optional." },
           "where": { "title": "Any place in mind?", "sub": "Pick up to 3 – or go anywhere." },
           "when": { "title": "When are you free?", "sub": "Pick the months that work for you." },
@@ -2327,10 +2328,14 @@ const en = {
       "visitorNote": "Free to ask. Pay only after the host says yes."
     },
     "shelves": {
-      "forYou": "Spotlight",
+      "forYou": "Where to next?",
+      "forYouName": "Where to next, {name}?",
       "forYouEnd": "Not your vibe? Tell us what you want →",
       "seeAllCount": "See all {count} →",
       "allHouses": "All Houses",
+      "allHousesIdeas": "All Houses & ideas",
+      "ideasStart": "Ideas to start",
+      "open": "Good company",
       "creators": "Creator Houses",
       "creatorsSub": "IRL · Stream · Video",
       "founders": "Founder & Focus Houses",
@@ -2458,6 +2463,8 @@ const en = {
       "included": "Included",
       "extra": "Optional · {amount} pp",
       "inLine": "{in} of {total} in",
+      "ofTotal": "{in} of {total}",
+      "length": { "weekend": "Weekend", "twoWeeks": "2 weeks", "oneMonth": "1 month", "twoMonths": "2 months", "threePlus": "3+ months" },
       "summaryLabel": "About this House",
       "areaPhoto": "Area photo",
       "thePlace": "The place",
@@ -4047,7 +4054,7 @@ const en = {
       "lengthExact": "Tap the first day, then the last.",
       "whichMonth": "The month you'd like to start.",
       "themes": "Pick up to 3 or create your own.",
-      "whoFor": "Who you'd love to live with – up to 2.",
+      "whoFor": "Who you'd love to live with.",
       "activities": "What you'll do together – optional, up to 3.",
       "houseVibe": "How much you'll do together.",
       "creatorFormats": "Pick everything you make.",

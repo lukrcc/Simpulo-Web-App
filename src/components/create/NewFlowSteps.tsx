@@ -1,5 +1,4 @@
 "use client";
-import { CREW_MIX } from "@/lib/crewProfile";
 import { ThemeIcon } from "@/components/creator/ThemeIcon";
 
 // Start a House – the new flow's own steps (CLAUDE.md "Start a House – vier Schritte"): Start (from scratch), "Where & when?" (place, month,
@@ -322,7 +321,6 @@ export function ThemesStep({ form, patch, errorOf }: StepProps) {
 /** 2.2 "What's the vibe?": three big cards, each with one line of what it looks like (Balanced by default). */
 export function HouseVibeStep({ form, patch }: StepProps) {
   const t = useTranslations("create.newFlow");
-  const tMix = useTranslations("crewMix");
   return (
     <div className="flex max-w-4xl flex-col gap-6">
       <div role="radiogroup" aria-label={t("vibeLabel")} className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -330,15 +328,7 @@ export function HouseVibeStep({ form, patch }: StepProps) {
           <ChoiceCard key={v} on={form.houseVibe === v} title={t(`vibes.${v}.name`)} text={t(`vibes.${v}.example`)} onClick={() => patch({ houseVibe: v })} />
         ))}
       </div>
-      {/* "What kind of crew?" (CLAUDE.md "Interessen, Skills, Crew-Art") – optional, a second tap takes it back. */}
-      <div>
-        <p className="mb-2.5 text-body font-semibold text-ink">{tMix("label")}</p>
-        <div role="radiogroup" aria-label={tMix("label")} className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {CREW_MIX.map((m) => (
-            <ChoiceCard key={m} on={form.crewMix === m} title={tMix(`${m}.name`)} text={tMix(`${m}.line`)} onClick={() => patch({ crewMix: form.crewMix === m ? null : m })} />
-          ))}
-        </div>
-      </div>
+      {/* "What kind of crew?" is hidden (CLAUDE.md "Karten radikal vereinfacht"); `crewMix` stays in the data model. */}
     </div>
   );
 }

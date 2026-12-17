@@ -2,7 +2,7 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { EXPLORE_SPACING } from "@/config/explore";
 import { IconButton } from "@/components/ui/IconButton";
 import { reducedMotion } from "@/lib/shelves";
@@ -68,6 +68,11 @@ export function Shelf({
   useEffect(() => {
     onRestRef.current = onRest;
   });
+
+  // A row starts on the page edge (CLAUDE.md "Explore – Karten proportional"): scroll position 0 on load – no position the browser kept.
+  useLayoutEffect(() => {
+    if (!endless && viewportRef.current) viewportRef.current.scrollLeft = 0;
+  }, [endless]);
 
   useEffect(() => {
     const root = viewportRef.current;

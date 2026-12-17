@@ -8,34 +8,33 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { HouseCard } from "@/components/HouseCard";
 import { IdeaPanel } from "@/components/explore/IdeasRows";
 import { PlaceCard } from "@/components/places/PlaceCard";
 import { Shelf } from "@/components/ui/Shelf";
-import { TabBand } from "@/components/explore/TabBand";
-import { ALL_HOUSES_BATCH } from "@/config/explore";
 import { realThenIdeas } from "@/lib/exploreMix";
 import { houseImagesFor } from "@/lib/data/houseImages";
-import { EXPLORE_SHELVES, fillShelf, SHELF_MIN_SHOWN, type ExploreShelf } from "@/lib/data/exploreShelves";
+import { EXPLORE_SHELVES, fillShelf, SHELF_MAX, SHELF_MIN_SHOWN, type ExploreShelf } from "@/lib/data/exploreShelves";
 import { taxonomyOf, type PeopleKey } from "@/lib/data/taxonomy";
 import { publicPlaces } from "@/lib/simpuloPlaces";
-import { findUser, getCrew, useStore } from "@/lib/store";
+import { findUser, getCrew, getCurrentUser, useStore } from "@/lib/store";
 import type { Stay } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 import { useYourPeople } from "@/lib/useYourPeople";
-import { cn, housePhotos, openSpots } from "@/lib/utils";
+import { cn, firstName, housePhotos, openSpots } from "@/lib/utils";
 import { peopleSignal } from "@/lib/yourPeople";
 
-/** Grid rows between two inserts. */
-const ROWS_PER_INSERT = 3;
 
 /** Where "See all →" leads: the filtered view of the row. */
 function seeAllOf(shelf: ExploreShelf): string {
+  // The results page with its grid (CLAUDE.md "Explore nur aus Reihen"), titled with the row's name (?shelf=).
   if (shelf.id === "places") return "/places";
-  if (shelf.id === "network") return "/houses?friends=1";
-  if (shelf.filter.people?.length) return `/houses?t=${shelf.filter.people.join(",")}`;
-  return "/houses";
+  if (shelf.id === "forYou") return "/houses?shelf=all";
+  if (shelf.id === "network") return "/houses?shelf=network&friends=1";
+  if (shelf.filter.ideasOnly) return `/houses?shelf=${shelf.id}`;
+  if (shelf.filter.people?.length) return `/houses?shelf=${shelf.id}&t=${shelf.filter.people.join(",")}`;
+  return `/houses?shelf=${shelf.id}`;
 }
 
 /** The covers of a row without repeats: a cover already in the row takes the House's next own photo, else one of its place's pictures. */
@@ -53,16 +52,17 @@ function rowCovers(stays: readonly Stay[], photosOf: (s: Stay) => string[]): Map
 }
 
 /** A section head (CLAUDE.md "Explore – Karussell, All Houses mit Einschüben"): the title, its icon right beside it, a grey subtitle, "See all →" right. */
-export function ExploreSectionHead({ id, title, icon, sub, href }: { id: string; title: string; icon?: string; sub?: string; href?: string }) {
+export function ExploreSectionHead({ id, title, icon, sub, href, aside }: { id: string; title: string; icon?: string; sub?: string; href?: string; /** Right on the title's height instead of "See all →" (the Spotlight's greeting) */ aside?: ReactNode }) {
   const tRows = useTranslations("common.ui.rows");
   return (
-    <div className="flex items-baseline justify-between gap-4">
+    <div className="flex items-end justify-between gap-4">
       <h2 id={id} className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-row text-ink">
         <span>{title}</span>
         {icon && <span aria-hidden>{icon}</span>}
         {sub && <span className="text-body font-normal text-muted">{sub}</span>}
       </h2>
-      {href && (
+      {aside && <div className="min-w-0 shrink-0">{aside}</div>}
+      {href && !aside && (
         <Link href={href} className="group inline-flex shrink-0 items-center gap-1.5 text-body font-semibold text-ink transition-colors duration-150 hover:text-ink/70">
           {tRows("seeAll")}
           <ArrowRight aria-hidden className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" />
@@ -72,34 +72,27 @@ export function ExploreSectionHead({ id, title, icon, sub, href }: { id: string;
   );
 }
 
-/** "For you" shows at most this many cards, then its end card (no loop, no repeat). */
-const FOR_YOU_MAX = 24;
-
-/**
- * The end of a sideways row (CLAUDE.md "Explore – Abschlusskarten"): a card of the cards' size, dark with the logo's orange ring cut off top right
- * and an orange arrow – "For you": "Not your vibe? Tell us what you want →" (Find people); the other bands: "See all N →".
- */
-function EndCard({ href, title, text }: { href: string; title: string; text?: string }) {
+/** A row's last card "See all N →" (CLAUDE.md "Explore nur aus Reihen"): the cards' size, calm – a light field, the words and an arrow. */
+function SeeAllCard({ href, label }: { href: string; label: string }) {
   return (
     <div className="explore-slide shrink-0">
-      <Link href={href} data-row-end className="ground-dark press relative flex aspect-4/5 w-full flex-col justify-end gap-2 overflow-hidden rounded-(--card-radius) p-6 pr-20 text-ink ring-1 ring-inset ring-white/10 transition-[filter] duration-150 hover:brightness-110">
-        <svg aria-hidden viewBox="0 0 100 100" className="pointer-events-none absolute -right-[22%] -top-[18%] w-[78%] opacity-45">
-          <circle cx="50" cy="50" r="38" fill="none" stroke="var(--accent)" strokeWidth="14" />
-        </svg>
-        <span className="relative text-h3">{title}</span>
-        {text && <span className="relative text-small text-muted">{text}</span>}
-        <span aria-hidden className="absolute bottom-6 right-6 grid size-11 place-items-center rounded-full bg-(--accent) text-on-image">
-          <ArrowRight className="size-5" />
+      <Link href={href} data-row-end className="press group flex aspect-4/5 w-full flex-col items-center justify-center gap-3 rounded-(--card-radius) bg-(--fill) text-center text-ink transition-colors duration-150 hover:bg-ink/10">
+        <span className="grid size-12 place-items-center rounded-full bg-(--surface) shadow-(--shadow-sm)">
+          <ArrowRight aria-hidden className="size-5 transition-transform duration-150 group-hover:translate-x-0.5" />
         </span>
+        <span className="px-6 text-h3">{label}</span>
       </Link>
     </div>
   );
 }
 
-export function ExploreShelves({ forYou, real, ideas, chips, cols, greeting, headChips }: { forYou: readonly Stay[]; real: readonly Stay[]; ideas: readonly Stay[]; chips: readonly PeopleKey[]; /** The grid's measured columns */ cols: number; /** Right over the Spotlight band: "Where to next, {Name}?" */ greeting?: ReactNode; /** The people chips beside "All Houses" */ headChips?: ReactNode }) {
+/** "For you" shows at most this many cards, then its end card (no loop, no repeat). */
+const FOR_YOU_MAX = SHELF_MAX;
+
+export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonly Stay[]; real: readonly Stay[]; ideas: readonly Stay[]; chips: readonly PeopleKey[]; }) {
   const t = useTranslations("explore.shelves");
-  const tRows = useTranslations("common.ui.rows");
   const store = useStore();
+  const me = getCurrentUser(store);
   const people = useYourPeople();
   const now = useNow();
   const [openIdea, setOpenIdea] = useState<Stay | null>(null);
@@ -126,40 +119,12 @@ export function ExploreShelves({ forYou, real, ideas, chips, cols, greeting, hea
     return realThenIdeas(forYou.filter((s) => !s.isExample), [...forYou.filter((s) => s.isExample), ...ideas.filter((s) => s.endDate >= today && byChips(s))]).slice(0, FOR_YOU_MAX);
   }, [forYou, ideas, today, byChips]);
 
-  // "All Houses": the upcoming real Houses (soonest first) with the ideas mixed in, the chips applied.
-  const all = useMemo(() => {
+  // Every House and idea that fits the chips (the Spotlight's "See all N").
+  const everything = useMemo(() => {
     if (today === null) return [];
     const upcoming = (s: Stay) => s.endDate >= today;
-    // All fitting real Houses (soonest first), then all fitting ideas (pinned first) – no share, no limit.
-    return realThenIdeas(
-      real.filter((s) => upcoming(s) && byChips(s)).toSorted((a, b) => a.startDate.localeCompare(b.startDate)),
-      ideas.filter((s) => upcoming(s) && byChips(s)),
-    );
+    return realThenIdeas(real.filter((s) => upcoming(s) && byChips(s)), ideas.filter((s) => upcoming(s) && byChips(s)));
   }, [today, real, ideas, byChips]);
-
-  // Endless: ALL_HOUSES_BATCH cards at a time (rounded up to full rows), the next ~600px before the end.
-  // The columns come from the grid itself (auto-fill with the fixed card width); until it is measured, the feed's count.
-  const gridRef = useRef<HTMLDivElement>(null);
-  const [measured, setMeasured] = useState(0);
-  useEffect(() => {
-    const el = gridRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setMeasured(getComputedStyle(el).gridTemplateColumns.split(" ").filter(Boolean).length));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [today]);
-  const perRow = Math.max(1, measured || cols || 4);
-  const [pages, setPages] = useState(1);
-  const shown = all.slice(0, Math.ceil((pages * ALL_HOUSES_BATCH) / perRow) * perRow);
-  const sentinel = useRef<HTMLDivElement>(null);
-  const more = shown.length < all.length;
-  useEffect(() => {
-    const el = sentinel.current;
-    if (!el || !more) return;
-    const io = new IntersectionObserver(([e]) => e.isIntersecting && setPages((p) => p + 1), { rootMargin: "600px 0px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [more, shown.length]);
 
   if (today === null) return null;
 
@@ -178,88 +143,39 @@ export function ExploreShelves({ forYou, real, ideas, chips, cols, greeting, hea
     const covers = rowCovers(stays, photosOf);
     return stays.map((s) => card(s, slide, covers));
   };
-  // An insert (CLAUDE.md "Explore – Raster gleich Karussell"): on a dark band across the full window, the head in light type, the row on the
-  // page edge, running out to the right.
-  // A sideways row (CLAUDE.md "Explore – jede Reihe auf dunklem Band"): always on the dark band across the full window, with its head (title,
-  // icon right beside it, grey subtitle, "See all →"); the row on the page edge, running out to the right. "For you" and every insert alike.
-  const bandRow = (id: string, head: { title: string; icon?: string; href?: string; aside?: ReactNode }, cards: ReactNode): ReactNode => (
-    <TabBand
-      key={id}
-      id={id}
-      title={head.title}
-      icon={head.icon}
-      className="my-8 md:my-10"
-      aside={
-        head.aside ??
-        (head.href && (
-          <Link href={head.href} className="group inline-flex shrink-0 items-center gap-1.5 text-body font-semibold text-ink transition-colors duration-150 hover:text-ink/70">
-            {tRows("seeAll")}
-            <ArrowRight aria-hidden className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" />
-          </Link>
-        ))
-      }
-    >
-      <Shelf variant="flat" top="mt-0">
+  // A sideways row (CLAUDE.md "Explore – sauberes Karussell"): the normal House cards on the light page, on the page edge, running out to the
+  // right, arrows and swipe; a small head (title, icon right beside it, "See all →" or the greeting right on its height).
+  const carouselRow = (id: string, head: { title: string; icon?: string; href: string }, cards: ReactNode, total: ReactNode): ReactNode => (
+    <section key={id} data-shelf={id} aria-labelledby={`shelf-${id}`} className="py-6 md:py-7">
+      <ExploreSectionHead id={`shelf-${id}`} title={head.title} icon={head.icon} href={head.href} />
+      <Shelf variant="flat" top="mt-4">
         {cards}
+        {total}
       </Shelf>
-    </TabBand>
+    </section>
   );
-  // An insert keeps "See all →" in its head and ends with "See all N →" (the filtered results).
   const insertRow = ({ shelf, stays }: (typeof inserts)[number]): ReactNode =>
-    bandRow(
+    carouselRow(
       shelf.id,
       { title: t(shelf.id as "creators"), icon: shelf.icon, href: seeAllOf(shelf) },
-      <>
-        {shelf.filter.places
-          ? places.map((place) => (
-              <div key={place.id} className="explore-slide shrink-0">
-                <PlaceCard place={place} />
-              </div>
-            ))
-          : row(stays, true)}
-        <EndCard key="end" href={seeAllOf(shelf)} title={t("seeAllCount", { count: shelf.filter.places ? places.length : stays.length })} />
-      </>,
+      shelf.filter.places
+        ? places.slice(0, SHELF_MAX).map((place) => (
+            <div key={place.id} className="explore-slide shrink-0">
+              <PlaceCard place={place} />
+            </div>
+          ))
+        : row(stays.slice(0, SHELF_MAX), true),
+      <SeeAllCard key="see-all" href={seeAllOf(shelf)} label={t("seeAllCount", { count: shelf.filter.places ? places.length : stays.length })} />,
     );
-  // The grid cut into blocks of ROWS_PER_INSERT rows, an insert after each (as long as there are inserts).
-  const block = ROWS_PER_INSERT * perRow;
-  const blocks: Stay[][] = [];
-  for (let i = 0; i < shown.length; i += block) blocks.push(shown.slice(i, i + block));
 
   return (
     <div data-explore-shelves className="page-container explore-width pb-16">
-      {/* The first row – "For you ✨" – on its dark band like every sideways row: no "See all", at most FOR_YOU_MAX cards, then the end card
-          "Not your vibe? Tell us what you want →" (Find people). */}
-      {carousel.length > 0 &&
-        bandRow(
-          "forYou",
-          { title: t("forYou"), icon: forYouShelf?.icon, aside: greeting },
-          <>
-            {row(carousel, true)}
-            <EndCard key="end" href="/go" title={t("forYouEnd")} />
-          </>,
-        )}
-      {/* "All Houses": the vertical grid on the light page – after a band its margin is the gap, without one the same 32 / 40px. */}
-      <section data-explore-all aria-labelledby="explore-all" className={cn(carousel.length === 0 && "pt-8 md:pt-10")}>
-        {/* The people chips right beside the title (CLAUDE.md "Explore – Bänder mit Reiter") – they filter the Spotlight, the grid and the bands. */}
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <ExploreSectionHead id="explore-all" title={t("allHouses")} />
-          {headChips && <div className="min-w-0">{headChips}</div>}
-        </div>
-        <div className="mt-4">
-          {blocks.map((part, i) => (
-            <Fragment key={part[0]?.id ?? i}>
-              <div ref={i === 0 ? gridRef : undefined} className={cn("explore-card-grid", i > 0 && "mt-6")}>
-                {/* No cover twice in a grid row. */}
-                {Array.from({ length: Math.ceil(part.length / perRow) }, (_, r) => row(part.slice(r * perRow, (r + 1) * perRow), false))}
-              </div>
-              {part.length === block && inserts[i] && insertRow(inserts[i])}
-            </Fragment>
-          ))}
-          {/* Fewer Houses than a block: the inserts still come, after the grid. */}
-          {!more && inserts.slice(blocks.filter((b) => b.length === block).length).map(insertRow)}
-          <div ref={sentinel} aria-hidden className="h-px" />
-        </div>
-      </section>
+      {/* No head row any more (CLAUDE.md "Explore-Kopf aufgeräumt ohne Kapseln"): "Spotlight ✨" is the first heading under the navigation. */}
+      {/* Then only rows, in EXPLORE_SHELVES' order; empty ones are gone. */}
+      {carousel.length > 0 && forYouShelf &&
+        // The first row's title is personal (CLAUDE.md "Erste Explore-Reihe – Titel personalisiert"): "Where to next, {Name}?" / "Where to next?".
+        carouselRow("forYou", { title: me ? t("forYouName", { name: firstName(me) }) : t("forYou"), icon: forYouShelf.icon, href: seeAllOf(forYouShelf) }, row(carousel, true), <SeeAllCard key="see-all" href={seeAllOf(forYouShelf)} label={t("seeAllCount", { count: everything.length })} />)}
+      {inserts.map(insertRow)}
       <IdeaPanel idea={openIdea} onClose={() => setOpenIdea(null)} />
     </div>
   );

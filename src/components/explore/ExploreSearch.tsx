@@ -38,7 +38,7 @@ import { getVisibleHouses } from "@/lib/data/visibleHouses";
 import { registerFeed } from "@/lib/exploreBridge";
 import { themeColor } from "@/config/theme-colors";
 import { themeOptionsOf } from "@/lib/themeOptions";
-import { activeCount, DURATION_KEYS, eurRange, EMPTY_FILTERS, matchesFilters, FREE_KEYS, HOUSE_TYPE_KEYS, regionOfStay, SEARCH_LENGTH_KEYS, WORK_KEYS, withFilters, type ExploreFilters, type LengthKey } from "@/lib/exploreFilters";
+import { activeCount, DURATION_KEYS, eurRange, EMPTY_FILTERS, matchesFilters, FREE_KEYS, HOUSE_TYPE_KEYS, regionOfStay, SEARCH_LENGTH_KEYS, withFilters, type ExploreFilters, type LengthKey } from "@/lib/exploreFilters";
 import { useActionZoneSlot, useHeaderSlot } from "@/lib/headerSlot";
 import { FLOAT_CAPSULE } from "@/components/ui/floatCapsule";
 import { PanelSearch, rememberSearch, useSearchLabel } from "@/components/explore/PanelSearch";
@@ -249,7 +249,6 @@ function useDetailSections(view: SearchView, state: SearchState): Section[] {
           return { key: o.id, label: o.lifestyle ? tModel(`lifestyles.${o.lifestyle}.name`) : format.vibe(o.vibe!), on, patch };
         }),
       },
-      pick("work", t("workSetup"), WORK_KEYS, (w) => e.work.includes(w), (w) => t(`work.${w}`), (w) => ex({ work: toggle(e.work, w) })),
       pick("crew", t("crewSection"), FREE_KEYS, (f) => e.free.includes(f), (f) => t(`free.${f}`), (f) => ex({ free: toggle(e.free, f) })),
       {
         key: "people",
@@ -1078,7 +1077,7 @@ function LogoPill({ active, searchOpen, onClick }: { active: boolean; searchOpen
           simpul
           <span className="text-(--accent)">o</span>
         </span>
-        <span className="text-nav font-normal text-(--text-muted)">{tRow("pillSearch")}</span>
+        <span data-pill-search-word className="text-nav font-normal text-(--text-muted)">{tRow("pillSearch")}</span>
         <span className="relative grid size-4 shrink-0 place-items-center">
           <Search aria-hidden className="size-4 text-(--text-muted)" strokeWidth={2} />
           {active && <span aria-hidden data-logo-search-dot className="absolute -right-1 -top-1 size-2 rounded-full bg-(--accent)" />}

@@ -33,6 +33,8 @@ export const GO_STEPS = ["start", "people", "creatorFormats", "creatorSize", "ac
 /** The live counter shows a number only from this many matches – below, "We'll find them for you". */
 export const FIND_COUNTER_MIN = 10;
 export const GO_CREATOR_STEPS = ["creatorFormats", "creatorSize", "creatorFilming"] as const;
+/** Hidden for now (CLAUDE.md "Karten radikal vereinfacht"): "What kind of crew?" and "Filming" – the fields stay in the data with their defaults. */
+export const GO_HIDDEN_STEPS: readonly string[] = ["crewMix", "creatorFilming"];
 /** At most this many places, and themes. */
 export const GO_MAX_PLACES = 3;
 export const GO_MAX_THEMES = 3;

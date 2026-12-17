@@ -56,13 +56,13 @@ const COMBOS: readonly Combo[] = [
   { title: "IRL Stream House {place}", line: "A set-up corner, late-night food runs, streams from the street.", vibe: "creator", people: ["creators"], activities: ["nightlife"], houseVibe: "together", crewMix: "focus", filming: "stream", formats: ["irl", "short"] },
   { title: "Surf & Work {place}", line: "Morning waves, focused afternoons, sunsets on the beach.", vibe: "surf-water", people: ["remote"], activities: ["surf"], houseVibe: "balanced", crewMix: "mix" },
   { title: "Founder Sprint {place}", line: "Ship by day, demo night on Fridays.", vibe: "founder", people: ["founders"], activities: [], houseVibe: "together", crewMix: "focus" },
-  { title: "Slow Weeks in {place}", line: "Slow mornings, early nights, a few good people.", vibe: "wellness", people: ["travelers"], activities: ["wellness"], houseVibe: "own", crewMix: "mix" },
+  { title: "Slow Weeks in {place}", line: "Slow mornings, early nights, a few good people.", vibe: "wellness", people: ["adventurers"], activities: ["wellness"], houseVibe: "own", crewMix: "mix" },
   { title: "Video Creator House {place}", line: "Shoot, edit, post – and honest feedback over dinner.", vibe: "creator", people: ["creators"], activities: ["culture"], houseVibe: "balanced", crewMix: "focus", filming: "some", formats: ["video", "photo"] },
   { title: "Podcast Month {place}", line: "Record together, a quiet room for the mic.", vibe: "creator", people: ["creators"], activities: [], houseVibe: "balanced", crewMix: "mix", filming: "some", formats: ["podcast"] },
   { title: "Study Abroad House {place}", line: "Classes, cheap food and a city to explore together.", vibe: "social", people: ["students"], activities: ["culture", "nightlife"], houseVibe: "together", crewMix: "mix" },
-  { title: "Train Together {place}", line: "Two sessions a day, recovery and good food.", vibe: "fitness", people: ["travelers", "remote"], activities: ["fitness"], houseVibe: "together", crewMix: "focus" },
-  { title: "Food & Friends {place}", line: "Markets in the morning, a long table at night.", vibe: "social", people: ["travelers"], activities: ["food"], houseVibe: "together", crewMix: "mix" },
-  { title: "Adventure Base {place}", line: "Hikes, trips and a home to come back to.", vibe: "adventure", people: ["travelers"], activities: ["adventure"], houseVibe: "balanced", crewMix: "mix" },
+  { title: "Train Together {place}", line: "Two sessions a day, recovery and good food.", vibe: "fitness", people: ["adventurers", "remote"], activities: ["fitness"], houseVibe: "together", crewMix: "focus" },
+  { title: "Food & Friends {place}", line: "Markets in the morning, a long table at night.", vibe: "social", people: ["adventurers"], activities: ["food"], houseVibe: "together", crewMix: "mix" },
+  { title: "Adventure Base {place}", line: "Hikes, trips and a home to come back to.", vibe: "adventure", people: ["adventurers"], activities: ["adventure"], houseVibe: "balanced", crewMix: "mix" },
   { title: "Builders & Creators {place}", line: "Founders and creators under one roof – learn from each other.", vibe: "founder", people: ["founders", "creators"], activities: [], houseVibe: "balanced", crewMix: "mix", formats: ["short"] },
 ];
 

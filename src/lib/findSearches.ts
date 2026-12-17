@@ -5,7 +5,7 @@
 // themes, vibe) so "Start it together" fills a House with it. In this browser while it's a mock (localStorage, try/catch); later the account.
 // Never read in the first render: useFindSearches is empty until after the mount.
 import type { CreatorInfo, Filming } from "@/lib/creator";
-import { taxonomyOf, type ActivityKey, type PeopleKey } from "@/lib/data/taxonomy";
+import { normalizeLayers, taxonomyOf, type ActivityKey, type PeopleKey } from "@/lib/data/taxonomy";
 import { useSyncExternalStore } from "react";
 import type { DurationStepKey } from "@/config/durations";
 import type { Vibe } from "@/lib/mock";
@@ -62,7 +62,7 @@ function load(): FindSearch[] {
     // Older searches: their themes into the three layers (Social → vibe together, Holiday gone, Party → nightlife).
     cache = Array.isArray(raw)
       ? (raw.filter((s) => s && typeof s.id === "string") as FindSearch[]).map((s) => {
-          if (s.people || s.activities) return s;
+          if (s.people || s.activities) return { ...s, ...normalizeLayers(s.people ?? [], s.activities ?? []) };
           const t = taxonomyOf({ themes: s.themes, houseVibe: s.vibe === "balanced" ? null : s.vibe });
           return { ...s, people: t.people, activities: t.activities, vibe: t.vibe ?? s.vibe };
         })

@@ -343,7 +343,6 @@
    night's question cards (full screen, [data-question-deck]) ── */
 .ember,
 .band-dark,
-.on-dark-band,
 .ground-dark,
 .bubble-own,
 [data-site-header]:not([data-floating-header]),
@@ -575,7 +574,6 @@
 :root,
 .ember,
 .band-dark,
-.on-dark-band,
 .ground-dark,
 .bubble-own,
 [data-site-header]:not([data-floating-header]),
@@ -1163,21 +1161,6 @@
 :root[data-theme="dark"] {
   --band-dark-floor: #2a2522;
 }
-/* Explore's tab bands (components/explore/TabBand, CLAUDE.md "Explore – Bänder mit Reiter"): the fill of the shape – light the warm anthracite
-   of the dark strips, dark one step lighter than the page. .on-dark-band gives its words the dark grounds' tokens without painting anything. */
-:root {
-  --tab-band-bg: var(--surface-dark);
-}
-:root[data-theme="dark"] {
-  --tab-band-bg: var(--band-dark-floor);
-}
-.on-dark-band [data-shelf-arrow] {
-  background-color: rgba(244, 238, 231, 0.12);
-  color: var(--stage-text);
-}
-.on-dark-band [data-shelf-arrow]:hover {
-  background-color: rgba(244, 238, 231, 0.2);
-}
 
 /* ── The header below 1100px (phones, tablets upright – CLAUDE.md "Glas nur auf Desktop, darunter feste Fläche"): no glass. A fixed graphite
    surface – the graphite 96 % over the page's own ground, opaque, so no photo shows through while scrolling; no blur, no text shadow; a 1px
@@ -1232,7 +1215,6 @@
 }
 .ember,
 .band-dark,
-.on-dark-band,
 .ground-dark,
 [data-site-header]:not([data-floating-header]),
 .themes-menu,
@@ -1492,4 +1474,17 @@
 }
 :root[data-theme="dark"] {
   --split-line: rgb(255 255 255 / 0.15);
+}
+
+/* The category tiles of Find my people and Start a House (CLAUDE.md "Find my people – 8 Kategorien"): warm anthracite with white words and a
+   grey line in both modes (dark: a step lighter than the page); picked a touch lighter. "Open to all" uses --brand-action-fill. */
+:root {
+  --category-tile: #1e1c1b;
+  --category-tile-hover: #2b2826;
+  --category-tile-ink: #ffffff;
+  --category-tile-muted: rgb(255 255 255 / 0.65);
+}
+:root[data-theme="dark"] {
+  --category-tile: #2a2826;
+  --category-tile-hover: #36332f;
 }

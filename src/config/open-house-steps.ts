@@ -18,7 +18,7 @@ export interface OpenHouseStep {
   component: string;
   /** Only sometimes: depth – while the depth choice is on · hasPlace – after "I have a place" · linkPlace – "Bring my own link" ·
    *  flexible – flexible dates only · creator – only with the theme Creator (CLAUDE.md "Creator-Unterschritte") */
-  when?: "depth" | "hasPlace" | "linkPlace" | "flexible" | "creator" | "offer";
+  when?: "depth" | "hasPlace" | "linkPlace" | "flexible" | "creator" | "offer" | "hidden";
   /** A single choice: picking it moves on by itself (~300ms) */
   autoAdvance?: boolean;
 }
@@ -39,8 +39,10 @@ export const OPEN_HOUSE_STEPS: readonly OpenHouseStep[] = [
   { id: "creatorSize", part: "about", title: "creatorSize", required: true, component: "CreatorSizeStep", when: "creator", autoAdvance: true },
   { id: "activities", part: "about", title: "activities", required: false, component: "ActivitiesStep" },
   // The vibe block also asks "What kind of crew?" (CLAUDE.md "Interessen, Skills, Crew-Art") – two choices on one screen, so Next stays.
-  { id: "houseVibe", part: "about", title: "houseVibe", required: true, component: "HouseVibeStep" },
-  { id: "creatorFilming", part: "about", title: "creatorFilming", required: true, component: "CreatorFilmingStep", when: "creator", autoAdvance: true },
+  // Optional with "Skip" (CLAUDE.md "Karten radikal vereinfacht"); "What kind of crew?" under it is hidden.
+  { id: "houseVibe", part: "about", title: "houseVibe", required: false, component: "HouseVibeStep" },
+  // Hidden for now (the field `filming` stays, default unset = "none").
+  { id: "creatorFilming", part: "about", title: "creatorFilming", required: true, component: "CreatorFilmingStep", when: "hidden", autoAdvance: true },
   { id: "crew", part: "crew", title: "howMany", required: true, component: "YourCrewStep" },
   { id: "placeChoice", part: "crew", title: "thePlace", required: true, component: "PlaceChoiceStep", autoAdvance: true },
   // 3.3 Simpulo Places in exactly this place + "Bring my own link" · 3.4 the link (open a site, copy, paste) · 3.5 price & rooms – only with a place.
@@ -66,5 +68,5 @@ export const NEW_CREW_MAX = 12;
 
 /** The steps that apply: all seven (the depth only while its choice is on). */
 export function openHouseSteps({ depthOn, hasPlace = false, linkPlace = false, flexible = true, creator = false, offer = false }: { /** The theme Creator is picked */ creator?: boolean; /** "Offer something" – only behind the flag `offerSomething` (off) */ offer?: boolean; placeMode?: string; ownPlace?: boolean; simpuloPlace?: boolean; depthOn: boolean; /** "I have a place" (a link or a Simpulo Place to find) */ hasPlace?: boolean; /** "Bring my own link" */ linkPlace?: boolean; /** Flexible dates (a month to pick) */ flexible?: boolean }): OpenHouseStep[] {
-  return OPEN_HOUSE_STEPS.filter((s) => (s.when === "depth" ? depthOn : s.when === "hasPlace" ? hasPlace : s.when === "linkPlace" ? linkPlace : s.when === "flexible" ? flexible : s.when === "creator" ? creator : s.when === "offer" ? offer : true));
+  return OPEN_HOUSE_STEPS.filter((s) => (s.when === "depth" ? depthOn : s.when === "hasPlace" ? hasPlace : s.when === "linkPlace" ? linkPlace : s.when === "flexible" ? flexible : s.when === "creator" ? creator : s.when === "offer" ? offer : s.when === "hidden" ? false : true));
 }
