@@ -72,6 +72,8 @@ function DevSwitcherInner() {
     if (barMaterial === "glass") document.documentElement.dataset.barMaterial = "glass";
     else delete document.documentElement.dataset.barMaterial;
   }, [barMaterial]);
+  const navStyle = useDevSetting("navStyle");
+  // data-nav-style on <html> is set by TopBar (always mounted) – this menu only switches it.
   const dataMode = useDevSetting("dataMode");
   const reminders = currentUserId ? computeReminders(store, currentUserId) : [];
   const outboxCount = useOutbox().length;
@@ -98,6 +100,8 @@ function DevSwitcherInner() {
             <div className="flex shrink-0 items-center justify-between px-5 pb-3 pt-4">
               <span className="text-eyebrow uppercase text-(--dev-muted)">{t("devLabel")}</span>
               <WindowSize />
+              {/* The top navigation's current style – a small test mark (CLAUDE.md "Top-Navigation als hängende Leiste – Experiment"). */}
+              <span data-dev-nav-mark className="text-small text-(--dev-muted)">{t("navMark", { style: navStyle })}</span>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
               {panel ? (
@@ -216,6 +220,9 @@ function DevSwitcherInner() {
                   <DevSection title={t("sectionDesign")}>
                     <DevRow label={t("barMaterial")}>
                       <DevCapsules label={t("barMaterial")} value={barMaterial} onChange={(value) => setDevSetting("barMaterial", value)} options={(["solid", "glass"] as const).map((value) => ({ value, content: t(`barMaterials.${value}`) }))} />
+                    </DevRow>
+                    <DevRow label={t("navStyle")}>
+                      <DevCapsules label={t("navStyle")} value={navStyle} onChange={(value) => setDevSetting("navStyle", value)} options={(["capsules", "notch"] as const).map((value) => ({ value, content: t(`navStyles.${value}`) }))} />
                     </DevRow>
                   </DevSection>
                 </>

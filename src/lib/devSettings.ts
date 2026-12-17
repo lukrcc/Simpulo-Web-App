@@ -40,9 +40,15 @@ export interface DevSettings {
   searchLabel: "none" | "sans" | "script";
   /** The floating bars' material (CLAUDE.md "Material der schwebenden Leisten"): solid (default) · glass – top bar and tab bar alike */
   barMaterial: "solid" | "glass";
+  /** The top navigation (CLAUDE.md "Top-Navigation als hängende Leiste – Experiment"): the capsules, or one hanging bar with a notch –
+   *  for now "notch" by default (light or dark by the theme; also outside dev, where the defaults always apply) */
+  navStyle: "capsules" | "notch";
+  /** The nav style was picked by hand in the menu – only then a stored navStyle counts (an older default "capsules" was saved along with
+   *  every other setting and would hide the new default) */
+  navStylePicked: boolean;
 }
 
-const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, viewAs: null, nowTile: "auto", findResult: "auto", findFound: false, dataMode: "test", searchLabel: "sans", barMaterial: "solid" };
+const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, viewAs: null, nowTile: "auto", findResult: "auto", findFound: false, dataMode: "test", searchLabel: "sans", barMaterial: "solid", navStyle: "notch", navStylePicked: false };
 export const DEV_SETTINGS_KEY = "simpulo:dev";
 const DEV = APP_MODE === "dev";
 
@@ -52,7 +58,12 @@ let current: DevSettings | null = null;
 function read(): DevSettings {
   if (current) return current;
   try {
-    current = { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(DEV_SETTINGS_KEY) ?? "{}") as Partial<DevSettings>) };
+    const stored = JSON.parse(localStorage.getItem(DEV_SETTINGS_KEY) ?? "{}") as Partial<DevSettings>;
+    // A navStyle saved before it was picked by hand (the old default "capsules", saved with every other setting) is ignored once.
+    if (stored.navStylePicked !== true) delete stored.navStyle;
+    // The theme picks light or dark now (one "notch"): an older "notch-light" / "notch-dark" is "notch".
+    if (typeof stored.navStyle === "string" && stored.navStyle.startsWith("notch")) stored.navStyle = "notch";
+    current = { ...DEFAULTS, ...stored };
   } catch {
     current = DEFAULTS;
   }
@@ -73,7 +84,7 @@ function applyInstalledApp(on: boolean) {
 }
 
 export function setDevSetting<K extends keyof DevSettings>(key: K, value: DevSettings[K]) {
-  current = { ...read(), [key]: value };
+  current = { ...read(), [key]: value, ...(key === "navStyle" && { navStylePicked: true }) };
   try {
     localStorage.setItem(DEV_SETTINGS_KEY, JSON.stringify(current));
   } catch {

@@ -655,7 +655,10 @@ const en = {
       "searchLabel": "Search label",
       "searchLabels": { "none": "none", "sans": "sans", "script": "script" },
       "barMaterial": "Bar material",
-      "barMaterials": { "solid": "Solid", "glass": "Glass" }
+      "barMaterials": { "solid": "Solid", "glass": "Glass" },
+      "navStyle": "Top navigation",
+      "navMark": "Nav: {style}",
+      "navStyles": { "capsules": "Capsules", "notch": "Notch" }
     },
     "welcome": {
       "title": "Welcome back.",

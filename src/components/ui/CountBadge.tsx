@@ -12,9 +12,8 @@ export function CountBadge({ count, className, side = "right" }: { count?: numbe
       aria-hidden
       data-count-badge
       className={cn(
-        "pointer-events-none absolute -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-(--accent) px-1 text-badge font-semibold leading-none tabular-nums text-on-signal",
-        side === "left" ? "-left-1.5" : "-right-1.5",
-        className,
+        "pointer-events-none absolute inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-(--accent) px-1 text-badge font-bold leading-none tabular-nums text-on-signal",
+        className ?? (side === "left" ? "-left-1.5 -top-1.5" : "-right-1.5 -top-1.5"),
       )}
     >
       {count > 9 ? "9+" : count}

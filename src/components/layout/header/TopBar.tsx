@@ -10,13 +10,15 @@
 //
 // The pieces that depend on the page come in through slots: a page's bar (its search capsule and panels, ExploreBar) into the search slot,
 // its two actions into the action slot inside the capsule (lib/headerSlot.ts). Pages without a bar of their own get GlobalBar's.
-import { Suspense, useLayoutEffect, useRef, type ReactNode } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { DesktopAccount, DesktopNav, DesktopRound } from "./DesktopNav";
 import { SavedToggle } from "./SavedToggle";
 import { GlobalBar } from "@/components/explore/ExploreSearch";
 import { HeaderBack } from "@/components/layout/HeaderBack";
 import { setActionZoneSlot, setHeaderSlot } from "@/lib/headerSlot";
 import { cn } from "@/lib/utils";
+import { useDevSetting } from "@/lib/devSettings";
+import { useResolvedTheme } from "@/lib/theme";
 
 /** Too narrow (CLAUDE.md "Top-Navigation als eine Gruppe"): first the pill's word "search" goes (data-compact 1), then the capsule's words
  *  (2, icons only) – measured, never guessed from the window: the group's natural width against the window minus its margin. */
@@ -55,8 +57,70 @@ function useCompactBar() {
   return ref;
 }
 
+/** The hanging bar (CLAUDE.md "Helle Notch – dunkle Umsetzung wiederverwendet"): 52px high, 24px inside left and right, flares and bottom
+ *  corners 18px. */
+const NOTCH_H = 52;
+const NOTCH_PAD = 24;
+const NOTCH_F = 18;
+const NOTCH_R = 18;
+/** Its look by theme – set right on the elements, never only through a variable that might not have loaded. Light: white (the surface
+ *  AND its flares), dark words, the outline a drop-shadow that follows the whole shape; dark: a step lighter than the page, light words. */
+const NOTCH_LOOK = {
+  light: { fill: "#ffffff", outline: "drop-shadow(0 1px 0 rgba(0, 0, 0, 0.25)) drop-shadow(1px 0 0 rgba(0, 0, 0, 0.25)) drop-shadow(-1px 0 0 rgba(0, 0, 0, 0.25))", text: "#1e1c1b", muted: "#6b6662", inverse: "#ffffff" },
+  dark: { fill: "#242220", outline: "none", text: "#ffffff", muted: "#c9c4bf", inverse: "#1e1c1b" },
+} as const;
+
+/** The surface behind the bar's content (the way the dark notch worked): opaque, square on top (flush with the window's edge), rounded
+ *  below; its ::before / ::after are the outward flares into the window's top edge (tokens.css [data-notch-surface], radial-gradient in
+ *  --notch-bg, set here on the element). The light outline is a filter on it, so it runs along the flares too. */
+function NotchSurface({ look }: { look: (typeof NOTCH_LOOK)[keyof typeof NOTCH_LOOK] }) {
+  return (
+    <div
+      aria-hidden
+      data-notch-surface
+      className="pointer-events-auto absolute inset-0 hidden lg:block"
+      style={{
+        backgroundColor: look.fill,
+        ["--notch-bg" as string]: look.fill,
+        ["--notch-flare" as string]: `${NOTCH_F}px`,
+        borderBottomLeftRadius: NOTCH_R,
+        borderBottomRightRadius: NOTCH_R,
+        filter: look.outline,
+      }}
+    />
+  );
+}
+
 export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: ReactNode }) {
   const barRef = useCompactBar();
+  // The top navigation's style (CLAUDE.md "Top-Navigation als hängende Leiste – Experiment"): read after the mount (the server snapshot is
+  // the default), on <html> as data-nav-style – capsules = none. The Dev menu's switch changes it at once (useSyncExternalStore).
+  const navStyle = useDevSetting("navStyle");
+  useEffect(() => {
+    if (navStyle === "capsules") delete document.documentElement.dataset.navStyle;
+    else document.documentElement.dataset.navStyle = navStyle;
+  }, [navStyle]);
+  const theme = useResolvedTheme();
+  const look = navStyle === "notch" ? NOTCH_LOOK[theme] : null;
+  // The hanging bar itself (from 1024px): fixed at the window's top edge, centred, as wide as its content (24px each side), 52px high – set
+  // right on the element with priority (globals.css' "no band behind the top bar" would otherwise clear it).
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    const props: Record<string, string> = look
+      ? { position: "fixed", top: "0px", left: "50%", transform: "translateX(-50%)", "z-index": "40", height: `${NOTCH_H}px`, "padding-inline": `${NOTCH_PAD}px`, margin: "0" }
+      : {};
+    const keys = ["position", "top", "left", "transform", "z-index", "height", "padding-inline", "margin"];
+    const ink = look;
+    for (const k of keys) {
+      if (props[k]) el.style.setProperty(k, props[k], "important");
+      else el.style.removeProperty(k);
+    }
+    for (const [k, v] of [["--text", ink?.text], ["--text-muted", ink?.muted], ["--text-inverse", ink?.inverse], ["color", ink?.text]] as const) {
+      if (v) el.style.setProperty(k, v);
+      else el.style.removeProperty(k);
+    }
+  }, [look, barRef]);
   return (
     <div
       ref={barRef}
@@ -71,8 +135,9 @@ export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: 
       // 12px apart; the buttons 8px among themselves.
       className="pointer-events-none relative mx-auto flex w-fit max-w-[calc(100vw-32px)] flex-nowrap items-center gap-2 lg:max-w-none lg:gap-3 lg:px-0"
     >
+      {look && <NotchSurface look={look} />}
       {/* Left: simpulo search. */}
-      <div data-top-start className="contents lg:flex lg:min-w-0 lg:flex-nowrap lg:items-center lg:gap-3">
+      <div data-top-start className="contents lg:relative lg:flex lg:min-w-0 lg:flex-nowrap lg:items-center lg:gap-3">
         {/* The installed app's back – only below 1024px: from there the bar is the same on every page. */}
         <HeaderBack className="material float-press pointer-events-auto size-(--float-height) rounded-full lg:hidden" />
         {/* The page's bar – the panels position against this box. */}
@@ -82,7 +147,7 @@ export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: 
         </Suspense>
       </div>
       {/* Middle: ONE capsule – Explore · Network │ Find my people · Open a House, four NavItems (DesktopNav). */}
-      <div data-top-center className="contents lg:flex lg:items-center">
+      <div data-top-center className="contents lg:relative lg:flex lg:items-center">
         <div data-nav-capsule className="material pointer-events-auto flex flex-nowrap items-center gap-1 rounded-full lg:h-(--float-top-h) lg:p-1">
           <Suspense fallback={null}>
             <DesktopNav />
@@ -93,7 +158,7 @@ export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: 
         </div>
       </div>
       {/* Right: Messages · Manage · Saved · Avatar (guests: Log in · Join). */}
-      <div data-top-end className="contents lg:flex lg:min-w-0 lg:flex-nowrap lg:items-center lg:gap-2">
+      <div data-top-end className="contents lg:relative lg:flex lg:min-w-0 lg:flex-nowrap lg:items-center lg:gap-2">
         <Suspense fallback={null}>
           <DesktopRound />
         </Suspense>

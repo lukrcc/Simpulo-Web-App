@@ -40,7 +40,8 @@ export function NavItem({ href, label, icon, active, accent = false, badge = 0 }
     <Link href={href} aria-label={label} aria-current={active ? "page" : undefined} data-on={active || undefined} data-nav-item className={NAV_ITEM}>
       <span className={cn("relative flex", accent && "text-(--accent)")}>
         {icon}
-        <CountBadge count={badge} />
+        {/* Top left on the icon, slightly overlapping – like Messages (CLAUDE.md "Notch im Light Mode sichtbar"). */}
+        <CountBadge count={badge} side="left" className="-left-2.5 -top-2" />
       </span>
       <span data-nav-word data-text={label} className={WORD}>
         {label}
@@ -92,8 +93,11 @@ export function DesktopRound() {
       data-account-capsule
       className={cn("material float-press pointer-events-auto relative grid size-(--float-height) shrink-0 place-items-center rounded-full", active ? "text-ink" : "text-muted hover:text-ink")}
     >
-      {icon}
-      {badge}
+      {/* The badge right on the icon (top left, slightly overlapping), not off at the button's edge. */}
+      <span className="relative grid place-items-center">
+        {icon}
+        {badge}
+      </span>
     </Link>
   );
   return (
@@ -105,7 +109,7 @@ export function DesktopRound() {
         <MessageCircle aria-hidden className="size-[18px]" strokeWidth={1.75} />,
         pathname === "/messages" || pathname.startsWith("/messages/"),
         // The unread badge top LEFT on the button (CLAUDE.md "Top-Navigation als eine Gruppe").
-        <CountBadge count={badges.messages} side="left" />,
+        <CountBadge count={badges.messages} side="left" className="-left-2.5 -top-2" />,
       )}
     </div>
   );

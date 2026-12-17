@@ -4294,3 +4294,28 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
     display: none;
   }
 }
+
+/* Experiment – the top navigation as ONE hanging bar with a notch (CLAUDE.md "Top-Navigation als hängende Leiste – Experiment"), from
+   1024px, html[data-nav-style="notch"] (light or dark by the theme) (Dev menu › Design › Top navigation; capsules = no attribute, unchanged).
+   TopBar fixes the bar at the window's top edge and draws its surface ([data-notch-surface], flares in tokens.css); the pill, the nav
+   capsule and the round buttons lose their own glass, frame and shadow – the groups apart only by room. */
+@media (min-width: 64rem) {
+  :root[data-nav-style^="notch"] [data-floating-header] [data-top-bar] {
+    --topbar-frame: transparent;
+  }
+  :root[data-nav-style^="notch"] [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-logo-home], [data-saved-toggle], [data-nav-capsule], [data-chat-top-pill]):not([data-avatar-button]),
+  :root[data-nav-style^="notch"][data-theme="dark"] [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-logo-home], [data-saved-toggle], [data-nav-capsule], [data-chat-top-pill]):not([data-avatar-button]) {
+    background: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    filter: none !important;
+  }
+  :root[data-nav-style^="notch"] [data-floating-header] [data-top-bar] [data-avatar-button],
+  :root[data-nav-style^="notch"] [data-floating-header] [data-top-bar] [data-avatar-button]::after {
+    box-shadow: none !important;
+  }
+  :root[data-nav-style^="notch"] [data-floating-header] [data-nav-item][data-on] {
+    font-weight: 700;
+  }
+}

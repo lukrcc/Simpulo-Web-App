@@ -335,9 +335,11 @@ function MorphPanel({ open, onClose, closeLabel, field, foot, children }: { open
       const width = Math.max(head, Math.min(Math.max(880, Math.min(1100, vw * 0.64)), room));
       // The head as high as the nav capsule and on its line (both centred on the same axis – symmetric); the pill sits inside it.
       const headH = Math.round(nav?.height ?? pill.height);
-      const top = Math.round(nav ? nav.top + nav.height / 2 - headH / 2 : pill.top);
-      const bodyTop = Math.round(Math.max(pill.bottom, nav?.bottom ?? 0) + 16 - top);
-      pillSize.current = { w: pill.width, h: pill.height, y: pill.top - top };
+      // The hanging bar (CLAUDE.md "Top-Navigation als hängende Leiste – Experiment"): the panel's head starts under it, not on the pill.
+      const notchBar = document.documentElement.dataset.navStyle?.startsWith("notch") ? visibleRect("[data-notch-shape]") : null;
+      const top = Math.round(notchBar ? notchBar.bottom + 8 : nav ? nav.top + nav.height / 2 - headH / 2 : pill.top);
+      const bodyTop = Math.round(notchBar ? headH + 16 : Math.max(pill.bottom, nav?.bottom ?? 0) + 16 - top);
+      pillSize.current = { w: pill.width, h: pill.height, y: notchBar ? 0 : pill.top - top };
       setBox({ top, left: pill.left, width, head, headH, bodyTop, maxH: vh - top - 24 });
     };
     const id = requestAnimationFrame(measure);

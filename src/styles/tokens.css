@@ -107,8 +107,9 @@
 /* ONE page ground in light mode (CLAUDE.md "Ein einheitlicher Seitenhintergrund", "Farb-Token neutral"): --surface-page, fixed. Every product page, the stages beside the photos, Messages, the header's glass and its panels take it; raised
    surfaces (menus, popovers, dropdowns) are pure white with a soft shadow. Dark mode sets its own --bg and never reads this. */
 :root {
-  /* CLAUDE.md "Seitenhintergrund heller": the page #F8F8F9 (light only) – white surfaces carry a fine 1px edge in their shadow tokens instead. */
-  --surface-page: #f8f8f9;
+  /* CLAUDE.md "Helle Notch – dunkle Umsetzung wiederverwendet": the page #EFECE8 (light only), visibly apart from the white notch; cards and
+     other white surfaces stay white and keep their fine 1px edge in their shadow tokens. */
+  --surface-page: #efece8;
 }
 /* Your houses' next-step cards (CLAUDE.md "Simpulo-Karten ruhig"): a warm off-white (dark #2A2622), a fine 1px edge (black 6 % / white 8 %),
    no gradient, no shadow; the symbol's circle the accent at about 10 % (hover 16 %). */
@@ -1487,4 +1488,30 @@
 :root[data-theme="dark"] {
   --category-tile: #2a2826;
   --category-tile-hover: #36332f;
+}
+
+/* The hanging top bar (CLAUDE.md "Helle Notch – dunkle Umsetzung wiederverwendet"), from 1024px: 52px high – the page starts 16px under
+   it. The surface's two flares (--notch-flare, 18px): left and right at the top, a quarter round cut out in --notch-bg, so the surface runs
+   softly into the window's top edge. --notch-bg and --notch-flare are set on the element itself (TopBar). */
+@media (min-width: 64rem) {
+  [data-notch-surface]::before,
+  [data-notch-surface]::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: var(--notch-flare, 18px);
+    height: var(--notch-flare, 18px);
+    pointer-events: none;
+  }
+  [data-notch-surface]::before {
+    left: calc(-1 * var(--notch-flare, 18px));
+    background: radial-gradient(circle at 0 100%, transparent var(--notch-flare, 18px), var(--notch-bg) calc(var(--notch-flare, 18px) + 0.5px));
+  }
+  [data-notch-surface]::after {
+    right: calc(-1 * var(--notch-flare, 18px));
+    background: radial-gradient(circle at 100% 100%, transparent var(--notch-flare, 18px), var(--notch-bg) calc(var(--notch-flare, 18px) + 0.5px));
+  }
+  :root[data-nav-style^="notch"] {
+    --header-float-h: 68px;
+  }
 }
