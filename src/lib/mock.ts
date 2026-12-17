@@ -583,6 +583,10 @@ export interface Stay {
   interested?: number;
   /** A Suggested House ("Ideas for you", CLAUDE.md "Explore – Ideas for you"): who said "I'm in" – the faces in its notch; the count is its length */
   interestedIds?: string[];
+  /** A Suggested House (CLAUDE.md "Ideen: Reihenfolge, active, pinned"): false – hidden everywhere (unset = true). Later Admin › Explore. */
+  active?: boolean;
+  /** A Suggested House: pinned – right after the real Houses, the first of the ideas, in every section */
+  pinned?: boolean;
   /** The cover photo's colour (hex) – the stage takes a breath of it (lib/stageTint.ts). Computed on upload (TODO backend); the mock reads it
    *  from data/image-meta.json. */
   accentColor?: string;

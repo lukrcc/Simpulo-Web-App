@@ -34,7 +34,8 @@ function useChatHead({ thread, stay, other, size }: { thread?: Thread; stay?: St
   const box = cn("relative shrink-0 overflow-hidden bg-line", dim);
   const square = size === 28 ? "rounded-[8px]" : "rounded-[10px]";
   const mark = (
-    <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-(--fill)", dim)}>
+    // The one Simpulo chat: a black circle with an orange ring (CLAUDE.md "Messages – Seitenleiste klappt auf").
+    <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-(--surface-dark) ring-2 ring-(--accent) ring-inset", dim)}>
       <SimpuloO size={size === 28 ? 14 : 18} />
     </span>
   );
@@ -67,7 +68,7 @@ function useChatHead({ thread, stay, other, size }: { thread?: Thread; stay?: St
     person = other;
     picture = <PersonPhoto src={other.photos[0]} alt="" name={other.name} size={size} className={dim} />;
   } else if (!thread) {
-    name = tSupport("title");
+    name = tSupport("simpulo");
     picture = mark;
   } else {
     name = t("unknown");

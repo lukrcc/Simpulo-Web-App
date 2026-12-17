@@ -38,7 +38,7 @@ export function IdeaTabContent({ ids, count }: { ids: readonly string[]; count: 
           ))}
         </span>
       ) : (
-        <SimpuloO size={22} className="size-[22px]" />
+        <span aria-hidden className="shrink-0 text-nav text-(--accent)">✦</span>
       )}
       <span className="min-w-0 truncate whitespace-nowrap text-nav text-ink">{count > 0 ? t("interested", { count }) : t("beFirst")}</span>
     </>

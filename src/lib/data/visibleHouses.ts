@@ -14,7 +14,8 @@ const isDatasetSuggestion = (s: Pick<Stay, "id">) => s.id.startsWith("sg-");
  */
 export function getVisibleHouses<T extends Pick<Stay, "id" | "isExample" | "vibe" | "status" | "startDate" | "endDate" | "templateId">>(stays: readonly T[], phase: PlatformPhase): T[] {
   // A proposal someone started for an overlapping time (CLAUDE.md "Suggested → Start this House"): the real House shows instead.
-  const suggested = stays.filter((s) => isDatasetSuggestion(s) && !startedFor(stays, s));
+  // A hidden idea (active: false, CLAUDE.md "Ideen: Reihenfolge, active, pinned") shows nowhere.
+  const suggested = stays.filter((s) => isDatasetSuggestion(s) && (s as { active?: boolean }).active !== false && !startedFor(stays, s));
   const rest = stays.filter((s) => !isDatasetSuggestion(s));
   const real = rest.filter((s) => !s.isExample);
   if (!showsExamples(phase)) return [...real, ...suggested];

@@ -1,7 +1,7 @@
 "use client";
 
 import { CrewPlaceCard } from "@/components/chat/CrewPlaceCard";
-import { isSimpuloThread } from "@/lib/store";
+import { isSimpuloThread, SIMPULO_THREAD_ID } from "@/lib/store";
 import { messageRequestOf, requestsSentToday, wouldBeRequest } from "@/lib/messageRequest";
 import { DIRECT_MESSAGE_POLICY } from "@/config/policies";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
@@ -27,14 +27,16 @@ import { useOfferInstall } from "@/components/installPromptContext";
 import { Container } from "@/components/layout/Container";
 import { Button } from "@/components/ui/ActionButton";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { crewThreadId, findUser, isBlocked, isCrewMember, useStore } from "@/lib/store";
+import { crewThreadId, findUser, getCurrentUser, isBlocked, isCrewMember, useStore } from "@/lib/store";
 import Link from "next/link";
 import type { Stay, Thread } from "@/lib/types";
 import { CrewVotes } from "@/components/stay/CrewVotes";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { InboxList } from "@/components/views/InboxList";
 import { MEDIA } from "@/config/breakpoints";
-import { addTicketFollowUp } from "@/lib/admin/store";
+import { addSupportTicket, addTicketFollowUp } from "@/lib/admin/store";
+import { usePlatformPhase } from "@/config/platform";
+import { ticketContext } from "@/lib/support/feedback";
 import { SUPPORT_THREAD_ID, useSupportThread } from "@/lib/support/conversation";
 import { useVisualViewport } from "@/lib/useVisualViewport";
 
@@ -61,7 +63,8 @@ export function ThreadPanel({ threadId, inline = false }: { threadId: string; in
 }
 
 function ThreadGate({ threadId, embedded, inline = false }: { threadId: string; embedded: boolean; inline?: boolean }) {
-  if (threadId === SUPPORT_THREAD_ID) return <SupportContent embedded={embedded} />;
+  // The one Simpulo chat: support and the notices (an old link to /messages/simpulo-… lands there too).
+  if (threadId === SUPPORT_THREAD_ID || threadId.startsWith(`${SIMPULO_THREAD_ID}-`)) return <SupportContent embedded={embedded} />;
   return <ChatGate threadId={threadId} embedded={embedded} inline={inline} />;
 }
 
@@ -72,12 +75,17 @@ function ThreadGate({ threadId, embedded, inline = false }: { threadId: string; 
 function SupportContent({ embedded }: { embedded: boolean }) {
   const t = useTranslations("help.conversation");
   const { markThreadRead } = useStore();
-  const { thread, latestTicketId } = useSupportThread();
+  const { thread, latestTicketId, noticesThreadId } = useSupportThread();
+  const me = getCurrentUser(useStore());
+  const phase = usePlatformPhase();
   const [replyTo, setReplyTo] = useState<ReplyDraft | null>(null);
   const last = thread?.messages.at(-1)?.createdAt;
+  // Read both: the conversation and the notices inside it (their badge on Houses and Manage goes with it).
   useEffect(() => {
-    if (last) markThreadRead(SUPPORT_THREAD_ID, last);
-  }, [last, markThreadRead]);
+    if (!last) return;
+    markThreadRead(SUPPORT_THREAD_ID, last);
+    if (noticesThreadId) markThreadRead(noticesThreadId, last);
+  }, [last, noticesThreadId, markThreadRead]);
   if (!thread) return <ThreadNotFound embedded={embedded} />;
   return (
     <ThreadFrame
@@ -89,7 +97,8 @@ function SupportContent({ embedded }: { embedded: boolean }) {
           placeholder={t("composer")}
           replyTo={replyTo}
           onCancelReply={() => setReplyTo(null)}
-          onSend={(text) => latestTicketId && addTicketFollowUp(latestTicketId, text)}
+          // A follow-up on the latest request – with only notices so far, the message opens a new one.
+          onSend={(text) => (latestTicketId ? addTicketFollowUp(latestTicketId, text) : me && addSupportTicket({ userId: me.id, email: me.email ?? "", category: "question", message: text, context: ticketContext(phase), attachments: [] }))}
         />
       }
     >

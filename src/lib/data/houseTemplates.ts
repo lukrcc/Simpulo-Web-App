@@ -31,7 +31,8 @@ export const HOUSE_TEMPLATES: readonly TemplateEntry[] = [
 
 /** The templates as Houses, in the list's order (an entry whose Suggested House isn't there is left out). */
 export function houseTemplates(): Stay[] {
-  const byId = new Map(SUGGESTED_HOUSES.map((h) => [h.id, h]));
+  // A hidden idea (active: false) is no template either.
+  const byId = new Map(SUGGESTED_HOUSES.filter((h) => h.active !== false).map((h) => [h.id, h]));
   return HOUSE_TEMPLATES.flatMap((entry) => {
     if ("suggested" in entry) {
       const house = byId.get(entry.suggested);

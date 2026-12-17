@@ -827,6 +827,8 @@ html.sim-standalone {
      --explore-w is the content's width, so a shelf's card is exactly one grid column wide (.explore-slide). */
   --explore-max: 1440px;
   --explore-cols: 1;
+  /* Explore's cards (CLAUDE.md "Explore – schlankere Karten"): slimmer than a feed column – 4 a row from 1100px, 5 from 1440px. */
+  --explore-card-cols: 1;
   --explore-gap: 16px;
   --explore-w: min(100vw - var(--scrollbar-w, 0px) - 2 * var(--page-margin), var(--explore-max));
   --my-cols: 2;
@@ -883,6 +885,7 @@ html.sim-standalone {
 @media (min-width: 40rem) {
   :root {
     --explore-cols: 2;
+    --explore-card-cols: 2;
     --explore-gap: 24px;
   }
 }
@@ -890,6 +893,7 @@ html.sim-standalone {
 @media (min-width: 68.75rem) {
   :root {
     --explore-cols: 3;
+    --explore-card-cols: 4;
   }
 }
 /* Your houses' tiles: two on a tablet ("See all"), 4 from 1100 – the rows on a tablet show two and the third's edge (.my-slide below). */
@@ -907,6 +911,7 @@ html.sim-standalone {
   :root {
     --my-cols: 4;
     --explore-cols: 4;
+    --explore-card-cols: 5;
   }
 }
 @layer base {
@@ -969,27 +974,43 @@ html.sim-standalone {
   .explore-grid {
     display: grid;
     gap: var(--explore-gap);
-    grid-template-columns: repeat(var(--explore-cols), minmax(0, 1fr));
+    grid-template-columns: repeat(var(--explore-card-cols), minmax(0, 1fr));
   }
   .explore-grid [data-house-card],
   .explore-slide [data-house-card] {
     width: 100%;
   }
+  /* THE card width of Explore (CLAUDE.md "Explore – Raster gleich Karussell"): the carousel, the inserts and the "All Houses" grid all take it –
+     one column of --explore-cols; phones 85 % of the content, tablets 2.3 in the row. */
+  :root {
+    --explore-card-w: calc((var(--explore-w) - (var(--explore-card-cols) - 1) * var(--explore-gap)) / var(--explore-card-cols));
+  }
   .explore-slide {
-    width: calc((var(--explore-w) - (var(--explore-cols) - 1) * var(--explore-gap)) / var(--explore-cols));
+    width: var(--explore-card-w);
   }
   /* Phones: a shelf's card is 85 % of the content's width – the next one peeks in at the right, so it's clear the row swipes. Its height
      (4:5) leaves the shelf's title and the card on one screen. */
   @media (max-width: 743.98px) {
-    .explore-slide {
-      width: calc(var(--explore-w) * 0.85);
+    :root {
+      --explore-card-w: calc(var(--explore-w) * 0.85);
     }
   }
   /* Tablet (744–1099px): a shelf shows two cards and the edge of the third (2.3 in the row's width), so it's clear the row swipes. */
   @media (min-width: 46.5rem) and (max-width: 68.74rem) {
-    .explore-slide {
-      width: calc((var(--explore-w) - 2 * var(--explore-gap)) / 2.3);
+    :root {
+      --explore-card-w: calc((var(--explore-w) - 2 * var(--explore-gap)) / 2.3);
     }
+  }
+  /* "All Houses": the carousel's cards, as many columns as fit the content (auto-fill with the fixed card width), the carousel's gap. */
+  .explore-card-grid {
+    display: grid;
+    gap: var(--explore-gap);
+    /* Half a pixel less per track: four cards and three gaps fill the content exactly – rounding must not drop a column. */
+    grid-template-columns: repeat(auto-fill, calc(var(--explore-card-w) - 0.5px));
+    justify-content: start;
+  }
+  .explore-card-grid [data-house-card] {
+    width: 100%;
   }
   /* Your houses' own Houses (components/MyHouseTile, no notch): 5 a row from 1440px, 4 from 1100, 3 from 744, 2 below.
      Lived in: smaller, two more a row (.my-slide-small). Same gap as Explore. */
@@ -4102,12 +4123,6 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   color: var(--text-inverse);
 }
 
-/* Content fades out under the floating capsules (CLAUDE.md "Inhalt blendet unter den Kapseln aus"), from 744px: one gradient in exactly the
-   page's ground (light and dark follow --bg), solid at the window's top, gone 16px under the capsules – no blur, no bar, no pointer. Not
-   covered by "No band behind the top bar" (it is a child, not the header's own ground). */
-.top-fade {
-  background: linear-gradient(to bottom, var(--top-fade-ground, var(--page-ground)) 0%, var(--top-fade-ground, var(--page-ground)) 45%, color-mix(in srgb, var(--top-fade-ground, var(--page-ground)) 60%, transparent) 75%, transparent 100%);
-}
 
 /* The search panel's one shape (CLAUDE.md "Suche – Panel folgt dem Theme"): it follows the page's theme. Light: a warm off-white, dark
    words, grey titles, icons orange, chosen = a light orange with dark words and an orange edge, "Show N Houses" orange. Dark: the warm
@@ -4178,13 +4193,6 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   }
 }
 
-/* Explore's shelves (CLAUDE.md "Explore als thematische Reihen"): a "large" row ~3 cards a screen instead of 4 (one column fewer than the
-   grid), from 1100px; narrower windows the usual shelf card. */
-@media (min-width: 68.75rem) {
-  .explore-slide.explore-slide-lg {
-    width: calc((var(--explore-w) - (var(--explore-cols) - 2) * var(--explore-gap)) / (var(--explore-cols) - 1));
-  }
-}
 
 /* Headings never cut their descenders (CLAUDE.md "Suche – Ergebnisseite"): a truncated or clamped heading clips at its line box, and the
    display sizes' tight line-height (1.05–1.1) leaves g, y, p outside it. The paint box grows below by 0.15em, the layout doesn't. */
@@ -4192,4 +4200,27 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 :where(h1, h2, h3, h4) :is(.truncate, [class*="line-clamp"]) {
   padding-block-end: 0.15em;
   margin-block-end: -0.15em;
+}
+
+/* A card's extra line (CLAUDE.md "Explore – schlankere Karten"): the crew's interests, the work setup, the host's note – hidden at rest, softly
+   in on hover (desktop pointers only; touch never sees it, the House page keeps them). */
+.card-extra {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 200ms ease-out,
+    opacity 200ms ease-out;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-house-card]:hover .card-extra,
+  [data-house-card]:focus-within .card-extra {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-extra {
+    transition: none;
+  }
 }

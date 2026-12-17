@@ -44,7 +44,24 @@ const SETS: { places: string[]; alt: string; srcs: string[]; tags?: Record<strin
   { places: ["krabi"], alt: "Krabi", srcs: ["/destinations/krabi.jpg"] },
   { places: ["mallorca", "palma"], alt: "Mallorca", srcs: ["/destinations/palma-mallorca.jpg"] },
   { places: ["da nang"], alt: "Da Nang", srcs: ["/mock/homes/villa-1.webp", "/mock/homes/rooftop-2.webp", "/mock/homes/desk-5.webp"] },
+  { places: ["bali", "uluwatu"], alt: "Uluwatu, Bali", srcs: ["/mock/homes/villa-4.webp", "/mock/homes/villa-8.webp"] },
+  { places: ["koh phangan"], alt: "Koh Phangan", srcs: ["/destinations/krabi.jpg", "/mock/homes/villa-5.webp"] },
+  { places: ["phuket"], alt: "Phuket", srcs: ["/destinations/krabi.jpg", "/mock/homes/villa-2.webp"] },
+  { places: ["berlin"], alt: "Berlin", srcs: ["/mock/homes/rooftop-7.webp", "/mock/homes/desk-8.webp"] },
+  { places: ["barcelona"], alt: "Barcelona", srcs: ["/destinations/palma-mallorca.jpg", "/mock/homes/rooftop-6.webp"] },
+  { places: ["tenerife", "canary islands"], alt: "Tenerife", srcs: ["/destinations/funchal-madeira.jpg", "/mock/homes/villa-8.webp"] },
 ];
+
+/** Shared-home moods without a city or people (no table shots) – every place's set is filled up with them, rotated per place, to SET_MIN. */
+const SET_FILL = ["villa-1", "villa-2", "villa-4", "villa-5", "villa-8", "kitchen-2", "kitchen-4", "kitchen-5", "kitchen-7", "desk-1", "desk-2", "desk-3", "desk-4", "rooftop-1", "rooftop-6", "rooftop-8"].map((n) => `/mock/homes/${n}.webp`);
+/** At least this many pictures per place (CLAUDE.md "Mock auf ~250 Karten"). */
+export const SET_MIN = 10;
+SETS.forEach((set, i) => {
+  for (let k = 0; set.srcs.length < SET_MIN && k < SET_FILL.length; k++) {
+    const src = SET_FILL[(i * 5 + k) % SET_FILL.length];
+    if (!set.srcs.includes(src)) set.srcs.push(src);
+  }
+});
 
 /** A calm neutral one for a place without pictures, even in its country – a bright kitchen, no city in it (the rooftop it was showed a European
  *  skyline: a draft in Phuket looked like Berlin). */
@@ -66,7 +83,8 @@ const COUNTRY_KEYS: Record<string, readonly string[]> = {
   Thailand: ["krabi", "chiang mai", "bangkok"],
   Indonesia: ["canggu", "ubud"],
   Portugal: ["lisbon", "ericeira", "madeira"],
-  Spain: ["tarifa", "mallorca"],
+  Spain: ["barcelona", "tarifa", "mallorca"],
+  Germany: ["berlin"],
   Mexico: ["mexico city"],
   Colombia: ["medellin"],
   Georgia: ["tbilisi"],
@@ -82,7 +100,7 @@ export const HOUSE_IMAGES: readonly HouseImage[] = (() => {
     set.srcs.forEach((src, i) => {
       const prev = bySrc.get(src);
       const tags = set.tags?.[src] ?? [];
-      bySrc.set(src, prev ? { ...prev, places: [...new Set([...prev.places, ...set.places])], tags: [...new Set([...prev.tags, ...tags])] } : { id: `img-${set.places[set.places.length - 1].replace(/\s/g, "")}-${i + 1}`, src, alt: set.alt, places: set.places, tags, source: "library" });
+      bySrc.set(src, prev ? { ...prev, places: [...new Set([...prev.places, ...set.places])], tags: [...new Set([...prev.tags, ...tags])] } : { id: `img-${set.places[set.places.length - 1].replace(/\s/g, "")}-${i + 1}`, src, alt: src.startsWith("/mock/homes/") ? "A shared home" : set.alt, places: set.places, tags, source: "library" });
     }),
   );
   // A Suggested House whose picture is its place's (not a mood picture): that picture also fits its theme.

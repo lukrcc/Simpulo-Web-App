@@ -22,12 +22,13 @@ export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: 
   return (
     <div
       data-top-bar
-      // From 1024px the page content's own container (.page-container: min(100% − 2 × --page-margin, 1680px), centred – the search pill's
+      // From 1024px a centred container of at most 1400px (CLAUDE.md "Explore – schlankere Karten": on wide windows the three groups stand closer;
+      // no bar, no ground – the capsules float) – the search pill's
       // left edge on "Where to next"'s and the "All" chip's, the avatar's right edge on the Filters button's; CLAUDE.md "Top-Bar nutzt denselben
       // Container"). Below 1024px one centred row (tablets: the tab bar carries the areas); from 1024px a grid 1fr | auto | 1fr – the capsule exactly in the
       // window's middle at the same place on every page (strictly equal sides, minmax(0, 1fr)), the search flush left, the round buttons flush
       // right; nothing wraps.
-      className="pointer-events-none relative mx-auto flex w-fit max-w-[calc(100vw-32px)] flex-nowrap items-center gap-2 lg:grid lg:w-[min(100%_-_2*var(--page-margin),1680px)] lg:max-w-none lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-x-6 lg:px-0"
+      className="pointer-events-none relative mx-auto flex w-fit max-w-[calc(100vw-32px)] flex-nowrap items-center gap-2 lg:grid lg:w-[min(100%_-_2*var(--page-margin),1400px)] lg:max-w-none lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-x-6 lg:px-0"
     >
       {/* Left: simpulo search. */}
       <div data-top-start className="contents lg:flex lg:min-w-0 lg:flex-nowrap lg:items-center lg:justify-self-start lg:gap-3">

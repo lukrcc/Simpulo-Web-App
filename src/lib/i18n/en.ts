@@ -1797,7 +1797,8 @@ const en = {
         "filming": "Filming",
         "clearAll": "Clear all",
         "activeFilters": "{count, plural, one {# filter on} other {# filters on}}",
-        "show": "{count, plural, =0 {No Houses – adjust filters} one {Show # House} other {Show # Houses}}"
+        "show": "{count, plural, =0 {No Houses – adjust filters} one {Show # House} other {Show # Houses}}",
+        "showBoth": "{count, plural, one {Show # House & idea} other {Show # Houses & ideas}}"
       },
       "chipFilming": "Filming: {value}"
     },
@@ -1805,6 +1806,7 @@ const en = {
       "back": "Back to Explore",
       "title": "Results",
       "count": "{count, plural, one {# House} other {# Houses}}",
+      "countBoth": "{count, plural, one {# House} other {# Houses}} · {ideas, plural, one {# idea} other {# ideas}}",
       "saveSearch": "Save search",
       "saved": "Search saved"
     },
@@ -1902,6 +1904,7 @@ const en = {
       "invited": "You're invited",
       "highlight": {
         "lastSpot": "Last spot",
+        "lastSpots": "Last {count} spots",
         "startsIn": "{days, plural, =0 {Starts today} =1 {Starts tomorrow} other {Starts in # days}}",
         "justOpened": "Just opened"
       }
@@ -2324,12 +2327,14 @@ const en = {
       "visitorNote": "Free to ask. Pay only after the host says yes."
     },
     "shelves": {
-      "lastSpots": "Last spots",
+      "forYou": "Spotlight",
+      "forYouEnd": "Not your vibe? Tell us what you want →",
+      "seeAllCount": "See all {count} →",
+      "allHouses": "All Houses",
       "creators": "Creator Houses",
       "creatorsSub": "IRL · Stream · Video",
       "founders": "Founder & Focus Houses",
       "network": "Your people are in",
-      "seasonal": "This month in {city}",
       "places": "Places waiting for a crew",
       "idea": "Idea"
     },
@@ -5947,6 +5952,9 @@ const en = {
       "emptyTitle": "No chats yet",
       "emptyDescription": "Once you host a House or get accepted, your House chat shows up here.",
       "explore": "Explore Houses",
+      "sectionHouses": "Houses",
+      "sectionPeople": "People",
+      "collapse": "Close the list",
       "searchPlaceholder": "Search chats",
       "segmentLabel": "Show",
       "segmentChats": "Chats",
@@ -9158,6 +9166,9 @@ const en = {
     "placesRowTitle": "Places for a crew",
     "interested": "{count, plural, one {# interested} other {# interested}}",
     "beFirst": "Be the first",
+    "badge": "Idea",
+    "anyMonth": "Any month",
+    "startIt": "Start this House →",
     "panelEyebrow": "Idea",
     "panelTitle": "This House doesn't exist yet",
     "panelText": "Say you're in – once enough people are, one of you hosts it and it becomes a real House.",

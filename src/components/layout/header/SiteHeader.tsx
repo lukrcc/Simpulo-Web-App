@@ -124,10 +124,6 @@ function SiteHeaderView({ pathname }: { pathname: string | null }) {
   if (!adminPage)
     return (
       <header data-site-header data-floating-header className="pointer-events-none fixed inset-x-0 top-[calc(var(--band-h)+12px)] z-40 hidden [text-shadow:none] md:block">
-        {/* Content fades out under the capsules (CLAUDE.md "Inhalt blendet unter den Kapseln aus"): from the window's top to 16px under the
-            capsules, a gradient in exactly the page's ground – no blur, no other colour, no visible bar. Behind the capsules (their glass
-            stays), never catching the pointer; it hides with the header. */}
-        <div aria-hidden data-top-fade className="top-fade pointer-events-none absolute inset-x-0 top-[calc(-12px-var(--band-h))] -z-10 h-(--header-total)" />
         {/* The top bar (CLAUDE.md "Obere Leiste – eine Zeile"): only on Houses and Places (hidden by CSS without the page's mark,
             layout/SearchPageMark – no route check in JS). ONE row, no wrap, centred on the window, 8px between everything:
             [simpulo. 🔍] [Find my people · Open a House] (♡) – all --float-height high, the same surface and shadow (CLAUDE.md "Obere

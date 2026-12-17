@@ -1,3 +1,4 @@
+import { USES_MOCK_DATA } from "@/lib/appMode";
 import { BadgeCheck, Armchair, CalendarDays, Camera, Dumbbell, GraduationCap, House, Landmark, Laptop, Leaf, MessageCircle, Mountain, PartyPopper, Rocket, Star, Sun, User, Users, WavesHorizontal, type LucideIcon, Layers } from "lucide-react";
 import type { Vibe } from "@/lib/types";
 
@@ -168,3 +169,11 @@ export const QUICK_FILTERS: readonly QuickFilter[] = [
   { key: "bali", kind: "place", place: "Bali" },
   { key: "bangkok", kind: "place", place: "Bangkok" },
 ];
+
+/** Cards per batch of the endless "All Houses" grid. */
+export const ALL_HOUSES_BATCH = 24;
+/**
+ * An idea's interest: the mock's made-up count (`Stay.interested`) only while this is on (on with mock data); off – in production – an idea
+ * shows only the people who really said "I'm in" (`interestedIds`), else "Be the first".
+ */
+export const SHOW_MOCK_INTEREST = USES_MOCK_DATA;

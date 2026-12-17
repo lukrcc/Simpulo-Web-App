@@ -8,6 +8,18 @@ import { useLayoutEffect, type RefObject } from "react";
  * are tabH / 2 round (20px for the 40px tab). No tab (tabW 0): a plain rounded rectangle; a tab too wide for the card:
  * the notch spans the whole top edge.
  */
+/**
+ * The tab's S-curve (CLAUDE.md "Explore – Bänder mit Reiter"): from (x − c, yFrom) a quarter round to (x, middle), then the opposite quarter to
+ * (x + c, yTo), c = half the step – convex at the tab's corner, concave into the lower edge (or the other way round going up). The House cards'
+ * notch and Explore's tab bands both draw it, only scaled.
+ */
+export function tabSCurve(x: number, yFrom: number, yTo: number): string {
+  const n = (v: number) => Math.round(v * 100) / 100;
+  const c = Math.abs(yTo - yFrom) / 2;
+  const down = yTo > yFrom;
+  return `A${n(c)},${n(c)} 0 0 ${down ? 1 : 0} ${n(x)},${n((yFrom + yTo) / 2)} A${n(c)},${n(c)} 0 0 ${down ? 0 : 1} ${n(x + c)},${n(yTo)}`;
+}
+
 export function notchPath(w: number, h: number, tabW: number, tabH: number, r: number): string {
   const n = (v: number) => Math.round(v * 100) / 100;
   if (tabW <= 0 || tabH <= 0) {
@@ -31,9 +43,8 @@ export function notchPath(w: number, h: number, tabW: number, tabH: number, r: n
     `A${n(c)},${n(c)} 0 0 1 ${n(c)},${n(tabH)}`,
     // … along the tab's bottom and around its bottom-right corner (concave for the card) …
     `H${n(tabW - c)}`,
-    `A${n(c)},${n(c)} 0 0 0 ${n(tabW)},${n(c)}`,
-    // … and round the card's corner right of the tab into the top edge.
-    `A${n(c)},${n(c)} 0 0 1 ${n(tabW + c)},0`,
+    // … and round the card's corner right of the tab into the top edge – the S-curve.
+    tabSCurve(tabW, tabH, 0),
     "Z",
   ].join(" ");
 }

@@ -60,7 +60,7 @@ const OPT = "press inline-flex items-center justify-center gap-2 rounded-full bo
 const OPT_OFF = "border-(--line) bg-transparent text-ink hover:border-ink/30";
 const OPT_ON = "border-(--opt-on-edge,transparent) bg-(--opt-on-bg,var(--text)) text-(--opt-on-text,var(--text-inverse))";
 
-export function ExploreSearchPanel({ filters, update, count, stays }: { filters: ExploreFilters; update: (patch: Partial<ExploreFilters>) => void; count: (f: ExploreFilters) => number; stays: readonly Stay[] }) {
+export function ExploreSearchPanel({ filters, update, count, stays }: { filters: ExploreFilters; update: (patch: Partial<ExploreFilters>) => void; count: (f: ExploreFilters) => { houses: number; ideas: number }; stays: readonly Stay[] }) {
   const t = useTranslations("explore.searchRow");
   const tp = useTranslations("explore.searchRow.panel");
   const router = useRouter();
@@ -262,8 +262,8 @@ export function ExploreSearchPanel({ filters, update, count, stays }: { filters:
         </button>
         {activeN > 0 && <span data-search-panel-count className="text-small text-muted">{tp("activeFilters", { count: activeN })}</span>}
       </span>
-      <button type="button" data-filters-show disabled={n === 0} onClick={show} className="press inline-flex h-11 shrink-0 items-center rounded-full bg-ink px-5 text-body font-semibold text-(--text-inverse) disabled:opacity-40 md:bg-(--brand-action-fill) md:text-white">
-        {tp("show", { count: n })}
+      <button type="button" data-filters-show disabled={n.houses + n.ideas === 0} onClick={show} className="press inline-flex h-11 shrink-0 items-center rounded-full bg-ink px-5 text-body font-semibold text-(--text-inverse) disabled:opacity-40 md:bg-(--brand-action-fill) md:text-white">
+        {n.ideas > 0 ? tp("showBoth", { count: n.houses + n.ideas }) : tp("show", { count: n.houses })}
       </button>
     </div>
   );

@@ -25,11 +25,13 @@ export function useViewerPrice(stay: PricedStay & Partial<Pick<Stay, "priceCap">
 }
 
 /** One price on a photo card: "€560 pp" and a small grey "est." after it for a variable price. */
-export function CardPrice({ stay, className, as: Tag = "p" }: { stay: PricedStay & Partial<Pick<Stay, "priceCap">>; className?: string; /** "span" inside a line of its own */ as?: "p" | "span" }) {
+export function CardPrice({ stay, className, as: Tag = "p", approx = false }: { stay: PricedStay & Partial<Pick<Stay, "priceCap">>; className?: string; /** "span" inside a line of its own */ as?: "p" | "span"; /** An idea (CLAUDE.md "Mock auf ~250 Karten"): "~€X pp est." – the middle of its budget */ approx?: boolean }) {
   const t = useTranslations("common");
-  const price = useViewerPrice(stay);
+  const mid = approx && stay.budgetPerPerson ? Math.round((stay.budgetPerPerson.min + stay.budgetPerPerson.max) / 2) : null;
+  const price = useViewerPrice(mid === null ? stay : { ...stay, budgetPerPerson: { min: mid, max: mid } });
   return (
     <Tag className={className}>
+      {approx && "~"}
       {price.label}
       {price.estimated && <span className="ml-1 text-small font-medium opacity-70">{t("estimated")}</span>}
     </Tag>

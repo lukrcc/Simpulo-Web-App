@@ -354,8 +354,10 @@ export function matchesFilters(stay: Stay, filters: ExploreFilters, except?: Fil
     const place = placeById(filters.place);
     if (place && !stayInPlace(stay, place)) return false;
   }
-  if (except !== "month" && filters.month && !runsIn(stay, filters.month)) return false;
-  if (except !== "month" && filters.months.length > 0 && !filters.months.some((m) => runsIn(stay, m))) return false;
+  // An idea for "any month" (CLAUDE.md "Suggestions sichtbar machen") fits every month.
+  const anyMonth = Boolean(stay.isExample && stay.datesOpen);
+  if (except !== "month" && filters.month && !anyMonth && !runsIn(stay, filters.month)) return false;
+  if (except !== "month" && filters.months.length > 0 && !anyMonth && !filters.months.some((m) => runsIn(stay, m))) return false;
   if (except !== "languages" && filters.languages.length > 0 && ![stay.language, ...(stay.languages ?? [])].some((code) => filters.languages.includes(code))) return false;
   if (except !== "budget" && filters.budget) {
     const range = eurRange(stay);
@@ -379,7 +381,7 @@ export function matchesFilters(stay: Stay, filters: ExploreFilters, except?: Fil
   if (except !== "houseTypes" && filters.houseTypes.length > 0 && !filters.houseTypes.includes(houseTypeOf(stay))) return false;
   if (except !== "regions" && filters.regions.length > 0 && !filters.regions.includes(regionOfStay(stay))) return false;
   // When: the House's dates overlap the months (first day of `from` … last day of `to`).
-  if (except !== "when" && filters.when && !(stay.startDate && stay.endDate && stay.startDate <= `${filters.when.to}-31` && stay.endDate >= `${filters.when.from}-01`)) return false;
+  if (except !== "when" && filters.when && !anyMonth && !(stay.startDate && stay.endDate && stay.startDate <= `${filters.when.to}-31` && stay.endDate >= `${filters.when.from}-01`)) return false;
   if (except !== "durations" && filters.durations.length > 0 && !filters.durations.some((d) => hasDuration(stay, d))) return false;
   if (except !== "work" && filters.work.length > 0 && !filters.work.some((w) => hasWork(stay, w))) return false;
   if (except !== "free" && filters.free.length > 0 && !filters.free.some((f) => hasFree(stay, f))) return false;

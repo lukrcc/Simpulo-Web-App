@@ -5,8 +5,10 @@ import type { Filming } from "@/lib/creator";
 import { suggestedIdOf } from "@/lib/data/suggestedHouses";
 import { taxonomyOf, type ActivityKey, type PeopleKey } from "@/lib/data/taxonomy";
 import type { Stay } from "@/lib/types";
+import { orderIdeas } from "@/lib/exploreMix";
 
-export type ShelfSize = "normal" | "large" | "compact";
+/** Every row the normal Explore card size (CLAUDE.md "Explore – Karussell, All Houses mit Einschüben"). */
+export type ShelfSize = "normal";
 
 /** What a row shows – several keys are AND, a list inside one key is OR; `people` and `filming` together are OR (Creators: people or a stream). */
 export interface ShelfFilter {
@@ -40,19 +42,19 @@ export interface ExploreShelf {
 
 const ids = (...keys: string[]) => keys.flatMap((k) => suggestedIdOf(k) ?? []);
 
+// The order of the inserts in "All Houses" (CLAUDE.md "Explore – Karussell, All Houses mit Einschüben"): after every 3 grid rows the next one;
+// empty ones are skipped. All cards the normal Explore size – no "large" rows, no own "Last spots" row (a last spot is a badge on its card).
 export const EXPLORE_SHELVES: readonly ExploreShelf[] = [
-  { id: "forYou", titled: false, size: "normal", filter: {}, minCards: 6 },
-  { id: "lastSpots", titled: true, icon: "🔥", size: "large", filter: { lastSpots: true }, pinnedIdeaIds: ids("bangkok-0", "canggu-1"), minCards: 6 },
+  { id: "forYou", titled: true, icon: "✨", size: "normal", filter: {}, minCards: 6 },
   { id: "creators", titled: true, icon: "🎥", subtitle: true, size: "normal", filter: { people: ["creators"], filming: ["stream"] }, pinnedIdeaIds: ids("bangkok-5", "lisbon-3"), minCards: 6 },
   { id: "founders", titled: true, icon: "🚀", size: "normal", filter: { people: ["founders"] }, pinnedIdeaIds: ids("chiangmai-1", "canggu-11"), minCards: 6 },
   { id: "network", titled: true, icon: "👥", size: "normal", filter: { network: true }, minCards: 6 },
-  { id: "seasonal", titled: true, icon: "📍", size: "normal", filter: { location: "top", month: "now" }, minCards: 6 },
-  { id: "places", titled: true, icon: "🏡", size: "compact", filter: { places: true }, minCards: 3 },
+  { id: "places", titled: true, icon: "🏡", size: "normal", filter: { places: true }, minCards: 3 },
 ];
 
 /** A row needs at least this many cards to show. */
 export const SHELF_MIN_SHOWN = 3;
-/** At most this many cards in a row. */
+/** At most this many real Houses in a row (the ideas after them are not limited). */
 export const SHELF_MAX = 14;
 /** "Starting soon" for Last spots: within this many days. */
 const SOON_DAYS = 45;
@@ -113,29 +115,18 @@ function fits(stay: Stay, filter: ShelfFilter, ctx: ShelfContext, city: string |
   return true;
 }
 
-/** One row's cards: real Houses first (by start date), then its pinned ideas, then further fitting ideas until `minCards`. */
+/**
+ * One row's cards (CLAUDE.md "Ideen: Reihenfolge, active, pinned"): all its fitting real Houses (by start date), then all its fitting ideas –
+ * the row's own pinned ones (`pinnedIdeaIds`) first, then the globally pinned, then the rest. No limit on the ideas.
+ */
 export function fillShelf(shelf: ExploreShelf, real: readonly Stay[], ideas: readonly Stay[], ctx: ShelfContext): Stay[] {
   const city = shelf.filter.location === "top" ? topCityNow(real, ctx.today) : null;
   const upcoming = (s: Stay) => s.endDate >= ctx.today;
-  const own = real.filter((s) => upcoming(s) && fits(s, shelf.filter, ctx, city, false)).toSorted((a, b) => a.startDate.localeCompare(b.startDate));
-  const out = own.slice(0, SHELF_MAX);
-  const taken = new Set(out.map((s) => s.id));
-  // Pinned ideas still answer the chips.
-  for (const id of shelf.pinnedIdeaIds ?? []) {
-    if (out.length >= Math.max(shelf.minCards, own.length) || out.length >= SHELF_MAX) break;
-    const idea = ideas.find((s) => s.id === id);
-    if (idea && !taken.has(idea.id) && (ctx.chips.length === 0 || ctx.chips.some((k) => taxonomyOf(idea).people.includes(k)))) {
-      out.push(idea);
-      taken.add(idea.id);
-    }
-  }
-  for (const idea of ideas) {
-    if (out.length >= shelf.minCards) break;
-    if (taken.has(idea.id) || !upcoming(idea) || !fits(idea, shelf.filter, ctx, city, true)) continue;
-    out.push(idea);
-    taken.add(idea.id);
-  }
-  return out;
+  const own = real.filter((s) => upcoming(s) && fits(s, shelf.filter, ctx, city, false)).toSorted((a, b) => a.startDate.localeCompare(b.startDate)).slice(0, SHELF_MAX);
+  const shown = orderIdeas(ideas);
+  const rowPinned = (shelf.pinnedIdeaIds ?? []).flatMap((id) => shown.filter((s) => s.id === id && (ctx.chips.length === 0 || ctx.chips.some((k) => taxonomyOf(s).people.includes(k)))));
+  const fitting = shown.filter((s) => !rowPinned.includes(s) && upcoming(s) && fits(s, shelf.filter, ctx, city, true));
+  return [...own, ...rowPinned, ...fitting];
 }
 
 /** The seasonal row's title value: its city. */
