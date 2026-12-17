@@ -1013,10 +1013,12 @@ export function GlobalBar() {
   const [own, setOwn] = useState(false);
   useEffect(() => {
     if (!headerSlot) return;
-    const check = () => setOwn(headerSlot.querySelector('[role="search"]:not([data-global-bar])') !== null);
+    // Only a SHOWN bar counts (CLAUDE.md "Profil → Einstellungen im macOS-Stil", 5): Next keeps a page it left mounted but hidden
+    // (display: none) – Explore's portalled bar stayed in the slot invisibly and this one stepped back, so /settings had no "simpulo" + magnifier.
+    const check = () => setOwn([...headerSlot.querySelectorAll<HTMLElement>('[role="search"]:not([data-global-bar])')].some((el) => el.getClientRects().length > 0));
     check();
     const observer = new MutationObserver(check);
-    observer.observe(headerSlot, { childList: true });
+    observer.observe(headerSlot, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "hidden"] });
     return () => observer.disconnect();
   }, [headerSlot]);
   if (!headerSlot || own) return null;

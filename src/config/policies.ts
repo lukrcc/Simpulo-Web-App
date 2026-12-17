@@ -379,7 +379,12 @@ export const VALUE_CHECK = {
 export const STAY_POLICY = { minNights: 1 } as const;
 
 /** Start a House's draft (CLAUDE.md "Start a House – Draft automatisch"): saved by itself, gone after publishing or this many days without a change. */
-export const DRAFT_POLICY = { keepDays: 14 } as const;
+/** Start a House's drafts (CLAUDE.md "Start a House – Einstieg aufgeräumt"): untouched for DRAFT_EXPIRY_DAYS they're gone; DRAFT_EXPIRY_WARN_DAYS
+ *  before, Needs you says so; at most MAX_DRAFTS at a time. */
+export const DRAFT_EXPIRY_DAYS = 30;
+export const DRAFT_EXPIRY_WARN_DAYS = 3;
+export const MAX_DRAFTS = 3;
+export const DRAFT_POLICY = { keepDays: DRAFT_EXPIRY_DAYS } as const;
 
 /**
  * Lived with (CLAUDE.md "Profile luftiger"): comes by itself after at least this many days together in the same House (overlapping stays in

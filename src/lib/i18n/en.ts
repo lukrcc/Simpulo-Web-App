@@ -658,6 +658,8 @@ const en = {
       "barMaterials": { "solid": "Solid", "glass": "Glass" },
       "navStyle": "Top navigation",
       "navMark": "Nav: {style}",
+      "lightTheme": "Light theme: {value}",
+      "lightThemes": { "current": "Current", "swap": "Swap", "island": "Island" },
       "navStyles": { "capsules": "Capsules", "notch": "Notch" }
     },
     "welcome": {
@@ -1633,8 +1635,8 @@ const en = {
     }
   },
   "taxonomy": {
-    "people": { "open": "Open to all", "remote": "Remote workers", "creators": "Creators", "founders": "Founders", "students": "Students", "wellness": "Wellness", "active": "Active", "adventurers": "Adventurers" },
-    "peopleSub": { "open": "any mix, good company", "remote": "", "creators": "", "founders": "", "students": "", "wellness": "& slow life", "active": "sport, surf, gym", "adventurers": "explore & travel" },
+    "people": { "open": "Anyone", "remote": "Remote workers", "creators": "Creators", "founders": "Founders", "students": "Students", "wellness": "Wellness", "active": "Active", "adventurers": "Adventurers" },
+    "peopleSub": { "open": "just good people", "remote": "laptop & routine", "creators": "film, stream & post", "founders": "build & ship", "students": "study & semester abroad", "wellness": "& slow life", "active": "sport, surf, gym", "adventurers": "explore & travel" },
     "activities": { "surf": "Surf", "fitness": "Fitness", "wellness": "Wellness", "adventure": "Adventure", "culture": "Culture", "nightlife": "Nightlife", "food": "Food" },
     "vibes": { "own": "Own thing", "balanced": "Balanced", "together": "Together" },
     "peopleLabel": "Your people",
@@ -1671,6 +1673,7 @@ const en = {
       "newHousesFor": "{count, plural, one {# new House} other {# new Houses}} for {summary}",
       "needsYou": "Needs you",
       "needsEmpty": "You're all caught up – nothing needs you right now.",
+      "draftExpires": "{count, plural, one {Your draft goes in # day} other {Your draft goes in # days}}",
       "allMessages": "All messages",
       "overdue": "Overdue",
       "dueToday": "Due today",
@@ -1783,6 +1786,7 @@ const en = {
       "openSearchActive": "Search places and Houses, filters active",
       "closeSearch": "Close search",
       "panel": {
+        "whereTo": "Where to?",
         "yourSearches": "Your searches",
         "peopleGoing": "Your people are going",
         "removeChip": "Remove this place",
@@ -1994,7 +1998,7 @@ const en = {
       "find": {
         "steps": {
           "start": { "title": "Find your people", "sub": "Pick up a search or start a new one." },
-          "people": { "title": "Who do you want to live with?", "sub": "" },
+          "people": { "title": "Who do you want to live with?", "sub": "Pick up to 3" },
           "activities": { "title": "What do you love doing?", "sub": "What you'd do together – optional." },
           "where": { "title": "Any place in mind?", "sub": "Pick up to 3 – or go anywhere." },
           "when": { "title": "When are you free?", "sub": "Pick the months that work for you." },
@@ -4256,7 +4260,10 @@ const en = {
         "title": "Open a House",
         "subtitle": "Start from scratch or pick an idea – you can change everything.",
         "scratch": "From scratch",
-        "scratchText": "Pick a place, a month and a theme – it takes a minute.",
+        "scratchText": "Place, month, theme – takes a minute.",
+        "heading": "What House do you want to open?",
+        "draftsFull": "You have {count} drafts – finish or delete one first.",
+        "seeDrafts": "Your drafts",
         "useTemplate": "Start from “{title}”",
         "continue": "Continue",
         "draft": "Draft",
@@ -7052,13 +7059,19 @@ const en = {
       "profileLinkCopied": "Profile link copied",
       "accountCardSub": "Profile, sign-in & security",
       "contactSimpulo": "Contact Simpulo",
+      "viewPublicProfile": "View public profile",
+      "paymentMethods": "Payment methods",
+      "paymentHistory": "Payment history",
+      "payouts": "Payouts",
       "back": "Settings",
       "backProfile": "Profile",
       "saved": "Saved",
       "nav": {
-        "account": "Account",
-        "payments": "Payments & payouts",
+        "account": "Profile & sign-in",
+        "payments": "Payments",
         "verification": "Verification",
+        "getApp": "Get the app",
+        "helpContact": "Help & contact",
         "notifications": "Notifications",
         "privacy": "Privacy & safety",
         "general": "General",

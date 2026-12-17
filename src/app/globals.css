@@ -4079,18 +4079,6 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06);
 }
 
-/* The search panel the pill grows into (CLAUDE.md "Such-Panel als Morph"): the pill's glass – white 75 % / dark 70 %, blurred and saturated –,
-   its fine inner edge and the floating shadow; without backdrop-filter nearly solid. The wordmark as in the pill (light semibold). */
-.search-morph {
-  background: var(--topbar-bg, rgb(255 255 255 / 0.92));
-  -webkit-backdrop-filter: var(--topbar-glass-filter, blur(20px) saturate(180%));
-  backdrop-filter: var(--topbar-glass-filter, blur(20px) saturate(180%));
-  box-shadow: inset 0 0 0 1px var(--topbar-ring, rgb(0 0 0 / 0.08)), var(--float-shadow, var(--shadow-float));
-}
-:root:not([data-theme="dark"]) .search-morph [data-logo-text] {
-  font-weight: 600;
-}
-
 /* Explore's head (CLAUDE.md "Explore-Kopf aufgeräumt"): the headline a step smaller (38 → 32px) – it shares its row with the people chips. */
 [data-spotlight-greeting] .spot-title {
   font-size: 32px;
@@ -4165,10 +4153,6 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   --search-panel-ink: #ffffff;
   --search-panel-shadow: drop-shadow(0 1px 2px rgb(0 0 0 / 0.18)) drop-shadow(0 18px 44px rgb(0 0 0 / 0.32));
 }
-.search-shape path {
-  fill: var(--search-panel-ground);
-  filter: var(--search-panel-shadow);
-}
 .search-panel {
   --line: rgb(0 0 0 / 0.12);
   --search-divider: rgb(0 0 0 / 0.08);
@@ -4177,7 +4161,8 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   --opt-on-edge: var(--accent);
   color: var(--search-panel-ink);
 }
-:root[data-theme="dark"] .search-panel {
+:root[data-theme="dark"] .search-panel,
+[data-tone="dark"] .search-panel {
   --text: #ffffff;
   --text-muted: rgb(255 255 255 / 0.6);
   --line: rgb(255 255 255 / 0.18);
@@ -4187,6 +4172,10 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   --opt-on-text: #1e1c1b;
   --opt-on-edge: transparent;
   --focus-ring: rgb(255 255 255 / 0.5);
+}
+/* Inside the notch the panel takes the notch's ink (CLAUDE.md "Filter-Panel in der Notch") – identical to the closed bar. */
+[data-notch-panel].search-panel {
+  color: var(--text);
 }
 .search-panel [data-search-columns] svg:not(.search-keep),
 .search-panel [data-search-section] button svg {
@@ -4199,25 +4188,16 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 .search-panel [data-search-field]:focus-within {
   border-color: rgb(0 0 0 / 0.2);
 }
-:root[data-theme="dark"] .search-panel [data-search-field] {
+:root[data-theme="dark"] .search-panel [data-search-field],
+[data-tone="dark"] .search-panel [data-search-field] {
   background: rgb(255 255 255 / 0.08);
 }
 :root[data-theme="dark"] .search-panel [data-search-field]:focus-within {
   border-color: rgb(255 255 255 / 0.3);
 }
-:root[data-theme="dark"] .search-panel :is(.hover\:bg-ink\/5:hover, .bg-ink\/5) {
+:root[data-theme="dark"] .search-panel :is(.hover\:bg-ink\/5:hover, .bg-ink\/5),
+[data-tone="dark"] .search-panel :is(.hover\:bg-ink\/5:hover, .bg-ink\/5) {
   background-color: rgb(255 255 255 / 0.08);
-}
-@media (min-width: 46.5rem) {
-  :root [data-floating-header] [data-logo-home] {
-    transition: background-color 200ms ease, color 200ms ease, scale 100ms;
-  }
-  :root[data-search-panel-open] [data-floating-header] [data-logo-home] {
-    background-color: var(--search-panel-ground) !important;
-    color: var(--search-panel-ink) !important;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-  }
 }
 
 

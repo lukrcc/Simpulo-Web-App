@@ -15,7 +15,8 @@ import { DesktopAccount, DesktopNav, DesktopRound } from "./DesktopNav";
 import { SavedToggle } from "./SavedToggle";
 import { GlobalBar } from "@/components/explore/ExploreSearch";
 import { HeaderBack } from "@/components/layout/HeaderBack";
-import { setActionZoneSlot, setHeaderSlot } from "@/lib/headerSlot";
+import { setActionZoneSlot, setHeaderSlot, setNotchPanelSlot, useNotchPanelMounted } from "@/lib/headerSlot";
+import { useExploreSearchOpen } from "@/lib/exploreSearchPanel";
 import { cn } from "@/lib/utils";
 import { useDevSetting } from "@/lib/devSettings";
 import { useResolvedTheme } from "@/lib/theme";
@@ -63,11 +64,19 @@ const NOTCH_H = 52;
 const NOTCH_PAD = 24;
 const NOTCH_F = 18;
 const NOTCH_R = 18;
+/** Open as Explore's search panel (CLAUDE.md "Filter-Panel in der Notch"): the same surface grows down to at most 85 % of the window – its
+ *  height animated on a soft spring-like curve (reduced motion: no growing, the content only fades in). */
+const NOTCH_OPEN_H = "85dvh";
+const NOTCH_GROW = "height 300ms cubic-bezier(0.32, 0.72, 0, 1)";
 /** Its look by theme – set right on the elements, never only through a variable that might not have loaded. Light: white (the surface
  *  AND its flares), dark words, the outline a drop-shadow that follows the whole shape; dark: a step lighter than the page, light words. */
 const NOTCH_LOOK = {
   light: { fill: "#ffffff", outline: "drop-shadow(0 1px 0 rgba(0, 0, 0, 0.25)) drop-shadow(1px 0 0 rgba(0, 0, 0, 0.25)) drop-shadow(-1px 0 0 rgba(0, 0, 0, 0.25))", text: "#1e1c1b", muted: "#6b6662", inverse: "#ffffff" },
   dark: { fill: "#242220", outline: "none", text: "#ffffff", muted: "#c9c4bf", inverse: "#1e1c1b" },
+  // The light-mode variants to test (CLAUDE.md "Light-Mode-Varianten testen"): swap a warm light grey without outline on a white page,
+  // island the near-black of the dark mode with light words on a white page.
+  swap: { fill: "#f3f0ec", outline: "none", text: "#1e1c1b", muted: "#6b6662", inverse: "#ffffff" },
+  island: { fill: "#111111", outline: "none", text: "#ffffff", muted: "#c9c4bf", inverse: "#1e1c1b" },
 } as const;
 
 /** The surface behind the bar's content (the way the dark notch worked): opaque, square on top (flush with the window's edge), rounded
@@ -101,16 +110,36 @@ export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: 
     else document.documentElement.dataset.navStyle = navStyle;
   }, [navStyle]);
   const theme = useResolvedTheme();
-  const look = navStyle === "notch" ? NOTCH_LOOK[theme] : null;
+  const lightTheme = useDevSetting("lightTheme");
+  // The light theme variant on <html> (tokens.css reads data-light-theme – the page's colour; "current" = none). Read after the mount.
+  useEffect(() => {
+    if (lightTheme === "current") delete document.documentElement.dataset.lightTheme;
+    else document.documentElement.dataset.lightTheme = lightTheme;
+  }, [lightTheme]);
+  const look = navStyle === "notch" ? NOTCH_LOOK[theme === "dark" ? "dark" : lightTheme === "current" ? "light" : lightTheme] : null;
+  // The notch is the panel: open while Explore's search is open and its panel sits in the notch's slot (Explore, from 1024px).
+  const searchOpen = useExploreSearchOpen();
+  const panelMounted = useNotchPanelMounted();
+  const grown = Boolean(look) && searchOpen && panelMounted;
   // The hanging bar itself (from 1024px): fixed at the window's top edge, centred, as wide as its content (24px each side), 52px high – set
   // right on the element with priority (globals.css' "no band behind the top bar" would otherwise clear it).
   useEffect(() => {
     const el = barRef.current;
     if (!el) return;
     const props: Record<string, string> = look
-      ? { position: "fixed", top: "0px", left: "50%", transform: "translateX(-50%)", "z-index": "40", height: `${NOTCH_H}px`, "padding-inline": `${NOTCH_PAD}px`, margin: "0" }
+      ? {
+          position: "fixed",
+          top: "0px",
+          left: "50%",
+          transform: "translateX(-50%)",
+          "z-index": "40",
+          height: grown ? NOTCH_OPEN_H : `${NOTCH_H}px`,
+          "padding-inline": `${NOTCH_PAD}px`,
+          margin: "0",
+          transition: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "none" : NOTCH_GROW,
+        }
       : {};
-    const keys = ["position", "top", "left", "transform", "z-index", "height", "padding-inline", "margin"];
+    const keys = ["position", "top", "left", "transform", "z-index", "height", "padding-inline", "margin", "transition"];
     const ink = look;
     for (const k of keys) {
       if (props[k]) el.style.setProperty(k, props[k], "important");
@@ -120,7 +149,9 @@ export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: 
       if (v) el.style.setProperty(k, v);
       else el.style.removeProperty(k);
     }
-  }, [look, barRef]);
+    if (grown) el.dataset.notchOpen = "";
+    else delete el.dataset.notchOpen;
+  }, [look, barRef, grown]);
   return (
     <div
       ref={barRef}
@@ -136,6 +167,17 @@ export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: 
       className="pointer-events-none relative mx-auto flex w-fit max-w-[calc(100vw-32px)] flex-nowrap items-center gap-2 lg:max-w-none lg:gap-3 lg:px-0"
     >
       {look && <NotchSurface look={look} />}
+      {/* The panel's room in the notch (CLAUDE.md "Filter-Panel in der Notch"): under the navigation row, the notch's full width, clipped by
+          its height – Explore's search panel portals its columns and foot in here. Dark words on a dark notch: data-tone. */}
+      {look && (
+        <div
+          ref={setNotchPanelSlot}
+          data-notch-panel-slot
+          data-tone={look.fill === NOTCH_LOOK.light.fill || look.fill === NOTCH_LOOK.swap.fill ? "light" : "dark"}
+          className="pointer-events-auto absolute inset-x-0 bottom-0 hidden overflow-hidden lg:flex lg:flex-col"
+          style={{ top: NOTCH_H, ["--notch-panel-ground" as string]: look.fill }}
+        />
+      )}
       {/* Left: simpulo search. */}
       <div data-top-start className="contents lg:relative lg:flex lg:min-w-0 lg:flex-nowrap lg:items-center lg:gap-3">
         {/* The installed app's back – only below 1024px: from there the bar is the same on every page. */}

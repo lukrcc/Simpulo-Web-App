@@ -1477,17 +1477,26 @@
   --split-line: rgb(255 255 255 / 0.15);
 }
 
-/* The category tiles of Find my people and Start a House (CLAUDE.md "Find my people – 8 Kategorien"): warm anthracite with white words and a
-   grey line in both modes (dark: a step lighter than the page); picked a touch lighter. "Open to all" uses --brand-action-fill. */
+/* The category tiles of Find my people and Start a House (CLAUDE.md "Find people – Schritt 1 leichter"): light – white with a fine dark
+   edge; dark #1C1C1E with a light edge; picked a breath of orange (#FFF4EE, dark orange 12 %). The pastel circle behind each icon: its
+   category's colour (lib/data/taxonomy.ts CATEGORY_COLOR, set on the element); dark mode tints it from the icon colour instead. */
 :root {
-  --category-tile: #1e1c1b;
-  --category-tile-hover: #2b2826;
-  --category-tile-ink: #ffffff;
-  --category-tile-muted: rgb(255 255 255 / 0.65);
+  --category-tile: #ffffff;
+  --category-tile-edge: rgb(0 0 0 / 0.08);
+  --category-tile-on: #fff4ee;
 }
 :root[data-theme="dark"] {
-  --category-tile: #2a2826;
-  --category-tile-hover: #36332f;
+  --category-tile: #1c1c1e;
+  --category-tile-edge: rgb(255 255 255 / 0.12);
+  --category-tile-on: color-mix(in srgb, var(--brand-action) 12%, #1c1c1e);
+}
+.category-dot {
+  background: var(--cat-soft);
+  color: var(--cat-ink);
+}
+:root[data-theme="dark"] .category-dot {
+  background: color-mix(in srgb, var(--cat-ink) 30%, transparent);
+  color: color-mix(in srgb, var(--cat-soft) 85%, white);
 }
 
 /* The hanging top bar (CLAUDE.md "Helle Notch – dunkle Umsetzung wiederverwendet"), from 1024px: 52px high – the page starts 16px under
@@ -1513,5 +1522,86 @@
   }
   :root[data-nav-style^="notch"] {
     --header-float-h: 68px;
+  }
+  /* The notch as the panel (CLAUDE.md "Filter-Panel in der Notch"): when it grows, its navigation row stays where it was – the three groups
+     keep the closed bar's 52px at the top (they'd otherwise centre in the taller surface). */
+  :root[data-nav-style^="notch"] [data-top-bar] > :is([data-top-start], [data-top-center], [data-top-end]) {
+    align-self: flex-start;
+    height: 52px;
+  }
+  :root[data-nav-style^="notch"] [data-top-bar] {
+    align-items: flex-start !important;
+  }
+  /* The magnifier pill's active state while the panel is open: a soft fill in the notch's ink. */
+  :root[data-nav-style^="notch"] [data-top-bar] [data-logo-home][aria-expanded="true"] {
+    background-color: color-mix(in srgb, currentColor 10%, transparent) !important;
+  }
+  /* The panel's content inside the notch: hidden while closed (the height clips it anyway), in after the growing. */
+  [data-notch-panel] {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 120ms ease-in,
+      visibility 0s linear 300ms;
+  }
+  [data-notch-open] [data-notch-panel] {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 200ms ease-out 120ms;
+  }
+}
+
+/* Light-mode variants to test (CLAUDE.md "Light-Mode-Varianten testen", Dev menu › Design › Light theme; light only, dark untouched):
+   "swap" and "island" put the page on white. Everything reading the page's colour follows – the cards' host tabs (their notch shows the
+   page), the stages, the notch's flares (they take the notch's own fill from TopBar). "current" = no attribute (#EFECE8). */
+:root[data-light-theme="swap"]:not([data-theme="dark"]),
+:root[data-light-theme="island"]:not([data-theme="dark"]) {
+  --surface-page: #ffffff;
+}
+
+/* Explore's row icons (CLAUDE.md "Explore-Reihen mit Linien-Icons"): hidden lines until their row first scrolls into view, then drawn once
+   (stroke-dashoffset 100 → 0, ~600ms – every line of the navigation's icons is shorter than 100 units). Where to next's sparkles then
+   twinkle softly every few seconds. Reduced motion: drawn and still. */
+.shelf-icon :is(path, line, circle, rect, polyline, polygon, ellipse) {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+.shelf-icon[data-drawn] :is(path, line, circle, rect, polyline, polygon, ellipse) {
+  animation: shelf-icon-draw 600ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+.shelf-icon[data-drawn][data-sparkle] {
+  transform-origin: center;
+  animation: shelf-icon-sparkle 4.5s ease-in-out 900ms infinite;
+}
+@keyframes shelf-icon-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes shelf-icon-sparkle {
+  0%,
+  84%,
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  90% {
+    opacity: 0.55;
+    transform: scale(0.86) rotate(-8deg);
+  }
+  95% {
+    opacity: 1;
+    transform: scale(1.12) rotate(6deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shelf-icon :is(path, line, circle, rect, polyline, polygon, ellipse),
+  .shelf-icon[data-drawn] :is(path, line, circle, rect, polyline, polygon, ellipse) {
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+  .shelf-icon[data-drawn][data-sparkle] {
+    animation: none;
   }
 }

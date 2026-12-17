@@ -1,17 +1,15 @@
 "use client";
 
-// Explore's one search panel (CLAUDE.md "Such-Panel – Form mit Aussparung"): from 744px the logo pill grows into ONE shape – a narrow head
-// (the pill's height: "simpulo", the search field, ✕; ending 24px before the nav capsule) and a wider body under it (from the pill's left
-// edge to ~64 % of the window, 880–1100px), joined on the right by a concave corner (the House cards' notch, mirrored). The shape is one SVG
-// in one warm off-white (dark: slate), its shadow on the whole outline. The morph: first the head grows out of the pill, then the body
-// (Web Animations API, clip-path; reduced motion: fading only). Body: two columns, no accordion – left WHERE (3 popular places + 3 Houses,
-// typing: live hits up to 6 per group), right WHEN · FOR HOW LONG · VIBE · ACTIVITIES · PRICE · FILMING (only with Creators); only the right
-// column scrolls if the window is too low. A fixed foot: "Clear all" left, "Show N Houses" right (live). Phones: a sheet from below with the
-// accordion (a whole row toggles, a second tap closes it). Closing: the veil, Esc, the pill, ✕, a pick, "Show N Houses", leaving Explore.
+// Explore's one search panel (CLAUDE.md "Filter-Panel in der Notch"): from 1024px with the hanging bar, the notch itself is the panel – the
+// same surface (TopBar) grows down, its navigation row stays on top, then a fine line, two columns and a fixed foot. Left WHERE: a full
+// rounded field "Where to?" (autofocus), under it Your searches · Popular places · Your people are going · Houses, filtered live while typing;
+// right WHEN · FOR HOW LONG · VIBE · ACTIVITIES · PRICE (· FILMING with Creators) – only the columns scroll. Foot "Clear all" · "Show N Houses
+// & ideas". A veil UNDER the notch (never over it), a click on it closes. Phones (and without a notch) a sheet from below with the accordion.
+// Closing: ✕, Esc, the veil, the magnifier pill again, a House picked, "Show N", leaving Explore.
 import { Check, ChevronDown, MapPin, Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTaxonName } from "@/components/creator/TaxonomySteps";
 import { BUDGET, BudgetRange } from "@/components/explore/ExploreSearch";
@@ -31,7 +29,10 @@ import { activeInForOf, inForPlaceName } from "@/lib/inFor";
 import { useFindSearches } from "@/lib/findSearches";
 import { useYourPeople } from "@/lib/useYourPeople";
 import type { Stay } from "@/lib/types";
-import { useIsPhone } from "@/lib/useMediaQuery";
+import { useMediaQuery } from "@/lib/useMediaQuery";
+import { MEDIA } from "@/config/breakpoints";
+import { useDevSetting } from "@/lib/devSettings";
+import { registerNotchPanel, useNotchPanelSlot } from "@/lib/headerSlot";
 import { cn, firstName, housePhotos } from "@/lib/utils";
 
 /** Typing: up to 6 per group; without typing 3 popular places and 3 Houses. */
@@ -39,15 +40,6 @@ const PER_GROUP = 6;
 const IDLE = 3;
 const HOUSE_VIBES: readonly HouseVibeKey[] = ["own", "balanced", "together"];
 const MONTHS = 12;
-/** The morph: ~350ms on a soft spring-like curve; the content fades in after the growing. */
-const MORPH_MS = 350;
-const SPRING = "cubic-bezier(0.32, 0.72, 0, 1)";
-const RADIUS_OPEN = 28;
-/** The concave corner between head and body. */
-const NOTCH_R = 16;
-/** The shadow's room around the shape (the clip must not cut it). */
-const SHADOW_ROOM = 48;
-
 type Section = "where" | "when" | "length" | "vibe" | "activities" | "price" | "filming";
 type Item = { key: string; group: "searches" | "places" | "people" | "houses"; label: string; sub?: string; photo?: string; placeId?: string; /** A person: the photo round (a House's photo too, but a person is never a pin) */ round?: boolean; pick: () => void };
 
@@ -65,7 +57,12 @@ export function ExploreSearchPanel({ filters, update, count, stays }: { filters:
   const router = useRouter();
   const store = useStore();
   const open = useExploreSearchOpen();
-  const phone = useIsPhone();
+  // The notch's panel (from 1024px with the hanging bar); everywhere else the sheet from below.
+  const slot = useNotchPanelSlot();
+  const belowLg = useMediaQuery(MEDIA.belowLg);
+  const notch = useDevSetting("navStyle") === "notch" && !belowLg && slot !== null;
+  const phone = !notch;
+  const whereRef = useRef<HTMLInputElement>(null);
   const monthName = useMonthName();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -89,12 +86,16 @@ export function ExploreSearchPanel({ filters, update, count, stays }: { filters:
     closeExploreSearch();
     requestAnimationFrame(() => document.querySelector<HTMLElement>(phone ? "[data-explore-search-line]" : "[data-logo-home]")?.focus());
   };
+  // The notch's field takes the focus once the panel is open (it is always mounted there – autoFocus would fire only once).
+  useEffect(() => {
+    if (!open || !notch) return;
+    const id = window.setTimeout(() => whereRef.current?.focus(), 120);
+    return () => window.clearTimeout(id);
+  }, [open, notch]);
   // While open: Esc closes (from the field too), the page doesn't scroll.
   useEffect(() => {
     if (!open) return;
     const unlock = lockScroll();
-    // The pill turns dark softly while its panel is open (CLAUDE.md "Such-Panel – dunkel, fest am Fenster").
-    document.documentElement.setAttribute("data-search-panel-open", "");
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.preventDefault();
@@ -104,7 +105,6 @@ export function ExploreSearchPanel({ filters, update, count, stays }: { filters:
     window.addEventListener("keydown", onKey);
     return () => {
       unlock();
-      document.documentElement.removeAttribute("data-search-panel-open");
       window.removeEventListener("keydown", onKey);
     };
   }, [open]);
@@ -205,9 +205,10 @@ export function ExploreSearchPanel({ filters, update, count, stays }: { filters:
     close();
   };
 
-  const field = (
-    <label data-search-field className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-(--line) bg-transparent px-3.5 focus-within:border-ink/40 md:h-full md:self-stretch">
-      <Search aria-hidden className="size-4 shrink-0 text-muted" strokeWidth={2} />
+  // The field: in the sheet a 40px line; in the notch's WHERE column the full rounded field "Where to?", as high as the notch's pieces.
+  const fieldOf = (big: boolean) => (
+    <label data-search-field className={cn("flex min-w-0 items-center gap-2 rounded-full border border-(--line) bg-transparent focus-within:border-ink/40", big ? "h-14 w-full pl-5 pr-4" : "h-10 flex-1 px-3.5")}>
+      <Search aria-hidden className={cn("shrink-0 text-muted", big ? "size-5" : "size-4")} strokeWidth={2} />
       {/* The chosen place (or text) as a chip in the field, ✕ takes it out. */}
       {(chosenPlace || draft.text) && (
         <span data-search-chip className="inline-flex h-7 max-w-[50%] shrink-0 items-center gap-1 rounded-full border border-(--opt-on-edge,transparent) bg-(--opt-on-bg,var(--fill)) pl-3 pr-1 text-small font-semibold text-(--opt-on-text,var(--text))">
@@ -218,7 +219,8 @@ export function ExploreSearchPanel({ filters, update, count, stays }: { filters:
         </span>
       )}
       <input
-        autoFocus
+        ref={big ? whereRef : undefined}
+        autoFocus={!big}
         type="search"
         value={query}
         onChange={(e) => {
@@ -242,16 +244,17 @@ export function ExploreSearchPanel({ filters, update, count, stays }: { filters:
             else if (q) searchText(query);
           }
         }}
-        placeholder={chosenPlace || draft.text ? "" : t("placeholder")}
-        aria-label={t("placeholder")}
+        placeholder={chosenPlace || draft.text ? "" : big ? tp("whereTo") : t("placeholder")}
+        aria-label={big ? tp("whereTo") : t("placeholder")}
         role="combobox"
         aria-controls="explore-search-list"
         aria-expanded
         aria-autocomplete="list"
-        className="h-full min-w-0 flex-1 bg-transparent text-body text-ink outline-none placeholder:text-muted"
+        className={cn("h-full min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-muted", big ? "text-body-lg" : "text-body")}
       />
     </label>
   );
+  const field = fieldOf(false);
   const sectionProps = { draft, set, filters: draft, q, query, items, active, setActive, searchText };
   const foot = (
     <div data-explore-search-foot className="flex shrink-0 items-center justify-between gap-3 px-5 py-3 max-md:sticky max-md:bottom-0 max-md:bg-(--surface) md:border-t md:border-(--search-divider,var(--line))">
@@ -267,7 +270,7 @@ export function ExploreSearchPanel({ filters, update, count, stays }: { filters:
     </div>
   );
 
-  if (phone)
+  if (!notch)
     return (
       <MobileSheet open={open} onClose={close} label={t("searchTitle")} tone="light">
         <div data-explore-search-panel className="flex flex-col">
@@ -280,166 +283,35 @@ export function ExploreSearchPanel({ filters, update, count, stays }: { filters:
       </MobileSheet>
     );
   return (
-    <MorphPanel open={open} onClose={close} closeLabel={t("closeSearch")} field={field} foot={foot}>
-      <Columns {...sectionProps} />
-    </MorphPanel>
+    <NotchPanel slot={slot} open={open} onClose={close} closeLabel={t("closeSearch")} foot={foot}>
+      <Columns {...sectionProps} whereTop={fieldOf(true)} />
+    </NotchPanel>
   );
 }
 
-const prefersReduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** The outline: a narrow head (hw × hh) over a wider body (w × h), joined by a concave corner on the right. Without room: a rounded box. */
-function shapePath(w: number, h: number, hw: number, hh: number, headR = RADIUS_OPEN): string {
-  const rt = Math.min(RADIUS_OPEN, hh / 2, headR);
-  const R = Math.min(RADIUS_OPEN, (h - hh) / 2);
-  const r = Math.min(NOTCH_R, hh - rt);
-  if (w - hw < r + R + 4) return `M${rt},0 H${w - rt} A${rt},${rt} 0 0 1 ${w},${rt} V${h - R} A${R},${R} 0 0 1 ${w - R},${h} H${R} A${R},${R} 0 0 1 0,${h - R} V${rt} A${rt},${rt} 0 0 1 ${rt},0 Z`;
-  return [
-    `M${rt},0 H${hw - rt} A${rt},${rt} 0 0 1 ${hw},${rt} V${hh - r}`,
-    // The concave corner (the notch of the House cards, mirrored): curving inward into the body's top edge.
-    `A${r},${r} 0 0 0 ${hw + r},${hh} H${w - R} A${R},${R} 0 0 1 ${w},${hh + R}`,
-    `V${h - R} A${R},${R} 0 0 1 ${w - R},${h} H${R} A${R},${R} 0 0 1 0,${h - R} V${rt} A${rt},${rt} 0 0 1 ${rt},0 Z`,
-  ].join(" ");
-}
-
-type Box = { top: number; left: number; width: number; head: number; headH: number; bodyTop: number; maxH: number };
-
-/** The first element of a selector that is actually shown (a hidden duplicate – e.g. the global bar stepping aside – measures 0 × 0). */
-const visibleRect = (selector: string) =>
-  [...document.querySelectorAll<HTMLElement>(selector)].map((el) => el.getBoundingClientRect()).find((r) => r.width > 0 && r.height > 0);
-
-/** From 744px: the pill grows into the panel – first the head, then the body (and back). */
-function MorphPanel({ open, onClose, closeLabel, field, foot, children }: { open: boolean; onClose: () => void; closeLabel: string; field: ReactNode; foot: ReactNode; children: ReactNode }) {
-  const [shown, setShown] = useState(open);
-  const [box, setBox] = useState<Box | null>(null);
-  const [height, setHeight] = useState(0);
-  const panel = useRef<HTMLDivElement>(null);
-  const content = useRef<HTMLDivElement>(null);
-  const pillSize = useRef({ w: 0, h: 0, y: 0 });
-  if (open && !shown) setShown(true);
-
-  // Where it opens: on the pill – fixed to the window, the same place at any scroll position. The head to 24px before the nav capsule (never
-  // over it); the body 16px under the nav capsule's bottom, from the pill's left edge to ~64 % of the window (880–1100px). Measured after
-  // the page is locked (next frame) and on resize; only shown elements count.
-  useLayoutEffect(() => {
-    if (!open) return;
-    const measure = () => {
-      const pill = visibleRect("[data-logo-home]");
-      if (!pill) return;
-      const vw = document.documentElement.clientWidth;
-      const vh = window.innerHeight;
-      const nav = visibleRect("[data-nav-capsule]");
-      const room = vw - pill.left - 16;
-      const toNav = nav && nav.left > pill.right ? nav.left - 24 - pill.left : 560;
-      const head = Math.max(pill.width, Math.min(toNav, 760, room));
-      const width = Math.max(head, Math.min(Math.max(880, Math.min(1100, vw * 0.64)), room));
-      // The head as high as the nav capsule and on its line (both centred on the same axis – symmetric); the pill sits inside it.
-      const headH = Math.round(nav?.height ?? pill.height);
-      // The hanging bar (CLAUDE.md "Top-Navigation als hängende Leiste – Experiment"): the panel's head starts under it, not on the pill.
-      const notchBar = document.documentElement.dataset.navStyle?.startsWith("notch") ? visibleRect("[data-notch-shape]") : null;
-      const top = Math.round(notchBar ? notchBar.bottom + 8 : nav ? nav.top + nav.height / 2 - headH / 2 : pill.top);
-      const bodyTop = Math.round(notchBar ? headH + 16 : Math.max(pill.bottom, nav?.bottom ?? 0) + 16 - top);
-      pillSize.current = { w: pill.width, h: pill.height, y: notchBar ? 0 : pill.top - top };
-      setBox({ top, left: pill.left, width, head, headH, bodyTop, maxH: vh - top - 24 });
-    };
-    const id = requestAnimationFrame(measure);
-    window.addEventListener("resize", measure);
-    return () => {
-      cancelAnimationFrame(id);
-      window.removeEventListener("resize", measure);
-    };
-  }, [open]);
-
-  // The shape follows the content's height.
-  useLayoutEffect(() => {
-    const el = panel.current;
-    if (!el || !box) return;
-    const ro = new ResizeObserver(() => setHeight(el.offsetHeight));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [box]);
-
-  // The clip in three stages: the pill, the head, the whole shape (with room for its shadow).
-  const clips = (w: number, h: number) => {
-    const { w: pw, h: ph, y: py } = pillSize.current;
-    const hw = box?.head ?? pw;
-    const hh = box?.headH ?? ph;
-    return {
-      pill: `inset(${Math.max(0, py)}px ${Math.max(0, w - pw)}px ${Math.max(0, h - ph - py)}px 0px round ${ph / 2}px)`,
-      head: `inset(0px ${Math.max(0, w - hw)}px ${Math.max(0, h - (box?.bodyTop ?? hh))}px 0px round ${hh / 2}px)`,
-      full: `inset(-${SHADOW_ROOM}px -${SHADOW_ROOM}px -${SHADOW_ROOM}px -${SHADOW_ROOM}px round ${RADIUS_OPEN}px)`,
-    };
-  };
-  // Opening: the head grows out of the pill, then the body; the content after.
-  useLayoutEffect(() => {
-    if (!open || !box || !panel.current || !content.current) return;
-    const el = panel.current;
-    if (prefersReduced()) {
-      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: "ease-out" });
-      return;
-    }
-    const r = el.getBoundingClientRect();
-    const c = clips(r.width, r.height);
-    el.animate([{ clipPath: c.pill }, { clipPath: c.head, offset: 0.45 }, { clipPath: c.full }], { duration: MORPH_MS + 100, easing: SPRING });
-    content.current.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: MORPH_MS - 60, easing: "ease-out", fill: "backwards" });
-  }, [open, box]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Closing: back the same way, then gone.
-  useEffect(() => {
-    if (open || !shown) return;
-    const el = panel.current;
-    if (!el || prefersReduced()) {
-      const id = requestAnimationFrame(() => {
-        setShown(false);
-        setBox(null);
-      });
-      return () => cancelAnimationFrame(id);
-    }
-    const r = el.getBoundingClientRect();
-    const c = clips(r.width, r.height);
-    content.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 100, easing: "ease-in", fill: "forwards" });
-    const a = el.animate([{ clipPath: c.full }, { clipPath: c.head, offset: 0.55 }, { clipPath: c.pill }], { duration: MORPH_MS, easing: SPRING, fill: "forwards" });
-    a.onfinish = () => {
-      setShown(false);
-      setBox(null);
-    };
-    return () => {
-      a.onfinish = null;
-    };
-  }, [open, shown]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  if (!shown || !box) return null;
-  const h = Math.max(height, box.bodyTop + 2 * RADIUS_OPEN);
-  return createPortal(
+/**
+ * The panel inside the notch (CLAUDE.md "Filter-Panel in der Notch"): ONE element – TopBar's notch grows, this only fills its slot under the
+ * navigation row: a fine line, the two columns, the fixed foot. Always mounted there (the notch's height clips it; CSS fades it in after the
+ * growing and out before the shrinking), inert while closed. The veil lies UNDER the notch (the header's z 40 is above it): a click closes.
+ */
+function NotchPanel({ slot, open, onClose, closeLabel, foot, children }: { slot: HTMLElement; open: boolean; onClose: () => void; closeLabel: string; foot: ReactNode; children: ReactNode }) {
+  // The notch grows only while a panel sits in it.
+  useEffect(() => registerNotchPanel(), []);
+  return (
     <>
-      {/* A light veil behind the panel – a click on it closes. */}
-      <div aria-hidden data-explore-search-scrim onClick={onClose} className={cn("fixed inset-0 z-[71] bg-black/20 transition-opacity duration-200", open ? "opacity-100" : "opacity-0")} />
-      <div ref={panel} role="dialog" aria-modal aria-label={closeLabel} data-search-morph style={{ position: "fixed", top: box.top, left: box.left, width: box.width, maxHeight: box.maxH }} className="search-panel z-[72] flex flex-col">
-        {/* The one shape: head + body + the concave corner, one fill, the shadow on its outline. */}
-        <svg aria-hidden data-search-shape className="search-shape pointer-events-none absolute inset-0 -z-10 overflow-visible" width={box.width} height={h} viewBox={`0 0 ${box.width} ${h}`}>
-          <path d={shapePath(box.width, h, box.head, box.bodyTop, box.headH / 2)} />
-        </svg>
-        <div ref={content} className="flex min-h-0 flex-1 flex-col">
-          {/* Head: "simpulo" where it stands in the pill, then the field to the head's end (the same inset right as left). The head is as
-              high as the nav capsule, the field fills that height – head and navigation on one line. */}
-          <div data-search-head className="flex shrink-0 items-center gap-3 px-5" style={{ width: box.head, height: box.headH }}>
-            <span data-logo-text className="text-ink text-logo-xs">
-              simpul
-              <span className="text-(--accent)">o</span>
-            </span>
-            {field}
-          </div>
-          {/* The neck down to the body (16px under the nav capsule), then the body – ✕ in its top right corner, the content's inset. */}
-          <div className="relative flex min-h-0 flex-1 flex-col pt-4" style={{ marginTop: box.bodyTop - box.headH }}>
-            <button type="button" data-explore-search-close data-no-tooltip onClick={onClose} aria-label={closeLabel} className="absolute right-5 top-5 z-10 grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink">
-              <X aria-hidden className="size-4" strokeWidth={2} />
-            </button>
-            {children}
-          </div>
+      {createPortal(
+        <div role="dialog" aria-modal={open} aria-label={closeLabel} aria-hidden={!open} inert={!open} data-notch-panel data-explore-search-panel className="search-panel relative flex min-h-0 flex-1 flex-col border-t border-(--search-divider,var(--line)) text-ink">
+          <button type="button" data-explore-search-close data-no-tooltip onClick={onClose} aria-label={closeLabel} className="absolute right-4 top-3 z-10 grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink">
+            <X aria-hidden className="size-4" strokeWidth={2} />
+          </button>
+          {children}
           {foot}
-        </div>
-      </div>
-    </>,
-    document.body,
+        </div>,
+        slot,
+      )}
+      {createPortal(<div aria-hidden data-explore-search-scrim onClick={onClose} className={cn("fixed inset-0 z-39 bg-black/25 transition-opacity duration-200", open ? "opacity-100" : "pointer-events-none opacity-0")} />, document.body)}
+    </>
   );
 }
 
@@ -456,24 +328,53 @@ type SectionProps = {
 };
 
 /** From 744px: two columns, no accordion – WHERE left, everything else right (only the right column scrolls if the window is too low). */
-function Columns(props: SectionProps) {
+function Columns({ whereTop, ...props }: SectionProps & { /** The notch's full field at the WHERE column's top */ whereTop?: ReactNode }) {
   const sections = useSearchSections(props);
   const where = sections.find((s) => s.key === "where");
   const rest = sections.filter((s) => s.key !== "where");
   return (
     <div data-search-columns className="grid min-h-0 flex-1 grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <div className="min-h-0 overflow-y-auto overscroll-contain border-r border-(--search-divider,var(--line)) px-4 pb-4">
-        <ColumnTitle>{where?.title}</ColumnTitle>
+      <FadeScroll className="border-r border-(--search-divider,var(--line))" innerClassName="px-4 pb-4">
+        {/* The field replaces the WHERE title (CLAUDE.md "Feinschliff Filter-Panel in der Notch"): its top on the WHEN label's line. */}
+        {whereTop ? <div className="sticky top-0 z-[1] -mx-4 mb-3 bg-(--notch-panel-ground,transparent) px-4 pb-1 pt-4">{whereTop}</div> : <ColumnTitle>{where?.title}</ColumnTitle>}
         {where?.body}
-      </div>
-      <div className="flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain px-5 pb-5">
+      </FadeScroll>
+      <FadeScroll innerClassName="flex flex-col gap-5 px-5 pb-5 pt-4">
         {rest.map((s) => (
           <section key={s.key} data-search-section={s.key}>
             <ColumnTitle>{s.title}</ColumnTitle>
             {s.body}
           </section>
         ))}
+      </FadeScroll>
+    </div>
+  );
+}
+
+/** A column that scrolls on its own: a soft 32px fade at its foot while more content lies below, gone once scrolled to the end. */
+function FadeScroll({ className, innerClassName, children }: { className?: string; innerClassName?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 2);
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    for (const child of el.children) ro.observe(child);
+    return () => {
+      el.removeEventListener("scroll", check);
+      ro.disconnect();
+    };
+  }, []);
+  return (
+    <div className={cn("relative min-h-0", className)}>
+      <div ref={ref} className="h-full overflow-y-auto overscroll-contain">
+        <div className={innerClassName}>{children}</div>
       </div>
+      <div aria-hidden data-column-fade className={cn("pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-(--notch-panel-ground,var(--surface)) to-transparent transition-opacity duration-150", more ? "opacity-100" : "opacity-0")} />
     </div>
   );
 }

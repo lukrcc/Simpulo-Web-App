@@ -73,6 +73,7 @@ function DevSwitcherInner() {
     else delete document.documentElement.dataset.barMaterial;
   }, [barMaterial]);
   const navStyle = useDevSetting("navStyle");
+  const lightTheme = useDevSetting("lightTheme");
   // data-nav-style on <html> is set by TopBar (always mounted) – this menu only switches it.
   const dataMode = useDevSetting("dataMode");
   const reminders = currentUserId ? computeReminders(store, currentUserId) : [];
@@ -220,6 +221,9 @@ function DevSwitcherInner() {
                   <DevSection title={t("sectionDesign")}>
                     <DevRow label={t("barMaterial")}>
                       <DevCapsules label={t("barMaterial")} value={barMaterial} onChange={(value) => setDevSetting("barMaterial", value)} options={(["solid", "glass"] as const).map((value) => ({ value, content: t(`barMaterials.${value}`) }))} />
+                    </DevRow>
+                    <DevRow label={t("lightTheme", { value: t(`lightThemes.${lightTheme}`) })}>
+                      <DevCapsules label={t("lightTheme", { value: t(`lightThemes.${lightTheme}`) })} value={lightTheme} onChange={(value) => setDevSetting("lightTheme", value)} options={(["current", "swap", "island"] as const).map((value) => ({ value, content: t(`lightThemes.${value}`) }))} />
                     </DevRow>
                     <DevRow label={t("navStyle")}>
                       <DevCapsules label={t("navStyle")} value={navStyle} onChange={(value) => setDevSetting("navStyle", value)} options={(["capsules", "notch"] as const).map((value) => ({ value, content: t(`navStyles.${value}`) }))} />

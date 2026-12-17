@@ -100,6 +100,9 @@ interface HouseCardProps {
   noSave?: boolean;
   /** preview: without photos, a neutral avatar placeholder with this text */
   photoPlaceholder?: string;
+  /** Start a House's ideas (CLAUDE.md "Start a House – Einstieg-Fixes"): no "Idea" badge, no "Start this House →" (the whole card opens it);
+   *  the title always takes two lines' room, so badge, date and price stand at the same height on every card. */
+  plain?: boolean;
   className?: string;
 }
 
@@ -125,7 +128,7 @@ export function shadeOf(src: string): string {
   return `linear-gradient(to bottom, transparent ${SHADE_FROM}%, rgb(${rgb} / ${(0.35 + lum * 0.25).toFixed(3)}) ${SHADE_MID}%, rgb(${rgb} / ${(0.7 + lum * 0.2).toFixed(3)}) 100%)`;
 }
 
-export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", footer = "explore", status, live, liveDot = false, menu, href, eager = false, gallery = false, photos: photosProp, tabLinked = false, preview = false, badge, placeLabel, dateLine, noSave = false, photoPlaceholder, variant = "grid", wide = false, highlight, context: contextProp, className }: HouseCardProps) {
+export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", footer = "explore", status, live, liveDot = false, menu, href, eager = false, gallery = false, photos: photosProp, tabLinked = false, preview = false, badge, placeLabel, dateLine, noSave = false, photoPlaceholder, variant = "grid", wide = false, highlight, context: contextProp, plain = false, className }: HouseCardProps) {
   const tLightbox = useTranslations("house.lightbox");
   // Your own cards (footer="status", Your houses): calm – no heart, no photo arrows or dots, no hover zoom.
   const calm = footer !== "explore";
@@ -314,8 +317,14 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
           {/* A Stream House (CLAUDE.md "Creator-Unterschritte"): said on the card, so nobody who wants quiet lands in one. */}
           {/* "What kind of crew?" (CLAUDE.md "Interessen, Skills, Crew-Art"): a small label, only when the host chose. */}
           {/* An idea (CLAUDE.md "Mock auf ~250 Karten"): "Idea" where a real House shows its kind of crew. */}
-          {example && !preview && <span data-idea-badge className={cn(PHOTO_BADGE, "mb-2 w-fit")}>{tIdeas("badge")}</span>}
-          <h3 className={cn("line-clamp-2", "text-card-title", cardTitle)}>{stay.title || t("untitledHouse")}</h3>
+          {example && !preview && !plain && <span data-idea-badge className={cn(PHOTO_BADGE, "mb-2 w-fit")}>{tIdeas("badge")}</span>}
+          {plain ? (
+            <div className={cn("flex min-h-[2lh] items-end", "text-card-title", cardTitle)}>
+              <h3 className="line-clamp-2">{stay.title || t("untitledHouse")}</h3>
+            </div>
+          ) : (
+            <h3 className={cn("line-clamp-2", "text-card-title", cardTitle)}>{stay.title || t("untitledHouse")}</h3>
+          )}
           {/* What the creator host makes: small icons under the title. */}
           {footer !== "explore" && stay.creator?.formats.length ? <FormatIcons formats={stay.creator.formats} className="mt-1 text-on-image/85" /> : null}
           {/* The House model (CLAUDE.md "House-Modell für Nutzer"): the lifestyle as a small capsule · how long · which room. No label for a
@@ -355,7 +364,7 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
                   </span>
                 )}
               </div>
-              {example && !preview && <p data-start-idea className="mt-1.5 truncate text-small font-semibold text-on-image">{tIdeas("startIt")}</p>}
+              {example && !preview && !plain && <p data-start-idea className="mt-1.5 truncate text-small font-semibold text-on-image">{tIdeas("startIt")}</p>}
               {status && <div className="pointer-events-auto mt-3 flex [text-shadow:none]">{status}</div>}
             </>
           )}

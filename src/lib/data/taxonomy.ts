@@ -19,6 +19,19 @@ export type TaxonKey = PeopleKey | ActivityKey;
 export type HouseVibeKey = "own" | "balanced" | "together";
 
 export const PEOPLE_MAX = 3;
+
+/** Each category's colour (CLAUDE.md "Find people – Schritt 1 leichter"): a soft pastel circle behind the icon, the icon in a darker shade of
+ *  the same colour (≥ 4.5 : 1 on the pastel). Dark mode tints the circle from `ink` (tokens.css .category-dot). */
+export const CATEGORY_COLOR: Record<PeopleKey, { soft: string; ink: string }> = {
+  open: { soft: "#fde3d3", ink: "#a8441c" },
+  remote: { soft: "#d9ecfb", ink: "#1f5f92" },
+  creators: { soft: "#fde0d0", ink: "#a14a24" },
+  founders: { soft: "#e6e0fa", ink: "#5a46a8" },
+  students: { soft: "#fbf0c7", ink: "#7d6210" },
+  wellness: { soft: "#dfeedd", ink: "#3d6b3a" },
+  active: { soft: "#d3f2e6", ink: "#1d6a50" },
+  adventurers: { soft: "#f1e6d4", ink: "#7a5a2c" },
+};
 /** The activities still offered as their own step – the others are categories now (wellness, surf/fitness → active, adventure → adventurers). */
 export const OFFERED_ACTIVITIES = ["culture", "nightlife", "food"] as const satisfies readonly ActivityKey[];
 export const ACTIVITIES_MAX = 3;

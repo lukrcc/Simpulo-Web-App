@@ -8,13 +8,14 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { houseTemplates } from "@/lib/data/houseTemplates";
 import { Img } from "@/components/ui/Img";
-import { autoHouseImage, photoChoicesFor } from "@/lib/data/houseImages";
+import { autoHouseImage, houseImagesFor, photoChoicesFor } from "@/lib/data/houseImages";
 import { HouseCard } from "@/components/HouseCard";
 import { upcomingMonths } from "@/components/form/MonthChips";
 import { MonthCapsules } from "@/components/form/MonthCapsules";
 import { formInput } from "@/components/form/FormLayout";
 import { NEW_CREW_MAX, PEOPLE_MAX, PEOPLE_MIN } from "@/config/open-house-steps";
 import { DURATION_STEPS, nearestDurationStep } from "@/config/durations";
+import { MAX_DRAFTS } from "@/config/policies";
 import { useFormat } from "@/i18n/format";
 import type { Currency, Stay } from "@/lib/types";
 import { addDays, cn, VIBES } from "@/lib/utils";
@@ -63,7 +64,7 @@ export interface StartHostAgain {
 }
 
 /** One sideways row with round arrows (right from the start, left after the first scroll; each hides at its end). */
-function StartRow({ label, children, cardSelector }: { label: string; children: ReactNode; cardSelector: string }) {
+function StartRow({ label, children, cardSelector, id }: { label: string; children: ReactNode; cardSelector: string; id?: string }) {
   const tShelf = useTranslations("explore.collections");
   const rowRef = useRef<HTMLDivElement>(null);
   const [ends, setEnds] = useState({ prev: false, next: true });
@@ -87,60 +88,102 @@ function StartRow({ label, children, cardSelector }: { label: string; children: 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     row.scrollBy({ left: dir * ((card?.offsetWidth ?? 300) + parseFloat(getComputedStyle(row).columnGap || "16")), behavior: reduce ? "auto" : "smooth" });
   };
-  const arrow = "absolute top-1/2 z-20 hidden size-11 -translate-y-1/2 place-items-center rounded-full bg-(--surface) text-ink shadow-(--shadow-sm) transition-[opacity,filter] duration-150 hover:brightness-95 md:grid";
+  // The arrows stand in the margin beside the row (CLAUDE.md "Start a House – Einstieg-Fixes"), centred in it – never over a card. Phones and
+  // tablets swipe (the margin is too narrow there).
+  const arrow = "absolute top-1/2 z-20 hidden size-9 -translate-y-1/2 place-items-center rounded-full bg-(--surface) text-ink shadow-(--shadow-sm) transition-[opacity,filter] duration-150 hover:brightness-95 split:grid";
+  const side = "calc((100vw - var(--scrollbar-w, 0px) - var(--explore-w)) / 4 - 18px)";
   return (
-    <section aria-label={label} className="flex flex-col gap-3">
-      <h2 className="text-small font-semibold text-muted">{label}</h2>
-      <div className="relative -mr-(--page-gutter)">
-        <div ref={rowRef} onScroll={measure} className="flex snap-x snap-mandatory scroll-pl-0 gap-(--card-gap) overflow-x-auto pr-(--page-gutter) [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {children}
-        </div>
-        <button type="button" tabIndex={ends.prev ? undefined : -1} aria-hidden={!ends.prev} aria-label={tShelf("scrollBack")} onClick={() => page(-1)} className={cn(arrow, "left-0 -translate-x-1/2", !ends.prev && "pointer-events-none opacity-0")}>
-          <ChevronLeft className="size-5" aria-hidden />
-        </button>
-        <button type="button" tabIndex={ends.next ? undefined : -1} aria-hidden={!ends.next} aria-label={tShelf("scrollOn")} onClick={() => page(1)} className={cn(arrow, "right-(--page-gutter) translate-x-1/2", !ends.next && "pointer-events-none opacity-0")}>
-          <ChevronRight className="size-5" aria-hidden />
-        </button>
+    // No small label (CLAUDE.md "Start a House – Einstieg aufgeräumt") – the row keeps its name for screen readers.
+    <section id={id} aria-label={label} className="relative">
+      {/* The row's own frame: the content's edges (no bleed) – the cards start flush left, the last fully seen one ends at the right edge. */}
+      <div ref={rowRef} onScroll={measure} className="flex snap-x snap-mandatory gap-(--explore-gap) overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {children}
       </div>
+      <button type="button" tabIndex={ends.prev ? undefined : -1} aria-hidden={!ends.prev} aria-label={tShelf("scrollBack")} onClick={() => page(-1)} style={{ right: `calc(100% + ${side})` }} className={cn(arrow, !ends.prev && "pointer-events-none opacity-0")}>
+        <ChevronLeft className="size-5" aria-hidden />
+      </button>
+      <button type="button" tabIndex={ends.next ? undefined : -1} aria-hidden={!ends.next} aria-label={tShelf("scrollOn")} onClick={() => page(1)} style={{ left: `calc(100% + ${side})` }} className={cn(arrow, !ends.next && "pointer-events-none opacity-0")}>
+        <ChevronRight className="size-5" aria-hidden />
+      </button>
     </section>
   );
 }
 
-export function StartStep({ onScratch, onTemplate, drafts = [], hostAgain = [] }: { onScratch: () => void; onTemplate: (template: Stay) => void; drafts?: StartDraft[]; hostAgain?: StartHostAgain[] }) {
+export function StartStep({ onScratch, onTemplate, drafts = [], hostAgain = [], full = false }: { onScratch: () => void; onTemplate: (template: Stay) => void; drafts?: StartDraft[]; hostAgain?: StartHostAgain[]; /** A 4th draft was tried: "You have 3 drafts – finish or delete one first" */ full?: boolean }) {
   const t = useTranslations("create.newFlow.start");
   // At most START_TEMPLATES, in the list's order.
   const templates = useMemo(() => houseTemplates().slice(0, START_TEMPLATES), []);
+  // No cover twice in the row (CLAUDE.md "Start a House – Einstieg aufgeräumt"): a cover already shown takes the idea's next own photo,
+  // else one of its place's pictures.
+  const covers = useMemo(() => {
+    const used = new Set<string>();
+    const out = new Map<string, string[]>();
+    for (const s of templates) {
+      const own = s.photos ?? [];
+      const cover = own.find((p) => !used.has(p)) ?? houseImagesFor(`${s.location.city}, ${s.region}`, Infinity).map((i) => i.src).find((p) => !used.has(p)) ?? own[0];
+      if (!cover) continue;
+      used.add(cover);
+      out.set(s.id, [cover, ...own.filter((p) => p !== cover)]);
+    }
+    return out;
+  }, [templates]);
+  // The drafts' and "Host again" pictures, none twice in their row either (CLAUDE.md "Start a House – Einstieg-Fixes").
+  const continuePhotos = useMemo(() => {
+    const used = new Set<string>();
+    const pick = (wanted: string, place: string) => {
+      const photo = [wanted, ...photoChoicesFor(place, 12).map((i) => i.src)].find((p) => p && !used.has(p)) ?? wanted;
+      used.add(photo);
+      return photo;
+    };
+    const out = new Map<string, string>();
+    for (const d of drafts) out.set(d.id, pick(draftPhotoOf(d.form), d.form.city.trim() || d.form.region.trim()));
+    for (const h of hostAgain) out.set(h.stay.id, pick(h.stay.photos?.[0] ?? "", h.stay.location?.city || h.stay.city || ""));
+    return out;
+  }, [drafts, hostAgain]);
   const hasContinue = drafts.length > 0 || hostAgain.length > 0;
+  // The ideas' cards exactly Explore's (CLAUDE.md "Start a House – Einstieg-Fixes"): its width (4 a row from 1280px, "From scratch" counted),
+  // 4:5; only on a very short window smaller, so nothing is ever cut off below.
+  const slide = { width: `min(var(--explore-card-w), calc((100dvh - var(--header-total) - ${hasContinue ? 380 : 220}px) * 0.8))` };
   return (
-    // Centred in the height between the line and the bottom edge (the step's body is a flex column).
-    <div className="my-auto flex flex-col gap-[clamp(16px,3dvh,32px)]">
+    // One block, centred in the height; the rows in Explore's frame (its width, its left edge), the heading centred over them.
+    <div className="mx-auto my-auto flex w-(--explore-w) max-w-full flex-col gap-[clamp(20px,4dvh,40px)] py-[clamp(12px,3dvh,40px)]">
+      <h1 className="text-center text-h1 text-ink">{t("heading")}</h1>
+      {full && (
+        <p role="status" className="text-center text-body text-ink">
+          {t("draftsFull", { count: MAX_DRAFTS })}{" "}
+          <a href="#start-drafts" className="font-semibold underline underline-offset-4">
+            {t("seeDrafts")}
+          </a>
+        </p>
+      )}
       {hasContinue && (
-        <StartRow label={t("continueRow")} cardSelector="[data-continue-card]">
+        <StartRow id="start-drafts" label={t("continueRow")} cardSelector="[data-continue-card]">
           {drafts.map((d) => (
-            <DraftStartCard key={d.id} draft={d} />
+            <DraftStartCard key={d.id} draft={d} photo={continuePhotos.get(d.id)} />
           ))}
           {hostAgain.map((h) => (
-            <HostAgainCard key={h.stay.id} item={h} />
+            <HostAgainCard key={h.stay.id} item={h} photo={continuePhotos.get(h.stay.id)} />
           ))}
         </StartRow>
       )}
       <StartRow label={t("newRow")} cardSelector="[data-template-row-card]">
-        {/* From scratch: always the first card – black (dark mode: the graphite a step above the page), the logo's orange "o" as a big ring cut
-            off top right, the arrow orange with a white arrow. */}
-        <button type="button" onClick={onScratch} data-template-row-card data-scratch-card className="ground-dark explore-slide press relative flex aspect-4/5 max-h-[52dvh] shrink-0 snap-start flex-col justify-end gap-2 overflow-hidden rounded-(--card-radius) p-6 pr-20 text-left text-ink transition-[filter] duration-150 hover:brightness-110">
-          <svg aria-hidden viewBox="0 0 100 100" className="pointer-events-none absolute -right-[22%] -top-[18%] w-[78%] opacity-45">
-            <circle cx="50" cy="50" r="38" fill="none" stroke="var(--accent)" strokeWidth="14" />
-          </svg>
-          <span className="relative text-h3">{t("scratch")}</span>
-          <span className="relative text-small text-muted">{t("scratchText")}</span>
-          <span aria-hidden className="absolute bottom-6 right-6 grid size-11 place-items-center rounded-full bg-(--accent) text-on-image">
-            <ArrowRight className="size-5" />
-          </span>
-        </button>
-        {templates.map((template) => (
-          <button key={template.id} data-template data-template-row-card type="button" onClick={() => onTemplate(template)} aria-label={t("useTemplate", { title: template.title })} className="explore-slide press block shrink-0 snap-start text-left">
-            <HouseCard stay={template} preview variant="shelf" notch="none" />
+        {/* From scratch: a card frame like the ideas' (4:5, the same proportional corner), its body starting under the tab's height – level
+            with the ideas' bodies; light (white with a fine edge; dark #1C1C1E), the big orange ＋ in a soft circle, centred with its words. */}
+        <div data-template-row-card style={slide} className="notch-frame relative aspect-4/5 shrink-0 snap-start">
+          <button type="button" onClick={onScratch} data-scratch-card className="press absolute inset-x-0 bottom-0 top-(--card-tab-h) flex flex-col items-center justify-center gap-4 rounded-(--card-r) border border-(--category-tile-edge) bg-(--category-tile) p-6 text-center text-ink transition-shadow duration-150 hover:shadow-(--shadow-md)">
+            <span aria-hidden className="grid size-20 place-items-center rounded-full bg-(--next-step-circle) text-(--brand-action)">
+              <Plus className="size-10" strokeWidth={2} />
+            </span>
+            <span className="flex flex-col gap-1">
+              <span className="text-h3">{t("scratch")}</span>
+              <span className="text-small text-muted">{t("scratchText")}</span>
+            </span>
           </button>
+        </div>
+        {templates.map((template) => (
+          <div key={template.id} data-template data-template-row-card style={slide} className="shrink-0 snap-start">
+            <HouseCard stay={template} variant="shelf" photos={covers.get(template.id)} onOpen={() => onTemplate(template)} plain />
+          </div>
         ))}
       </StartRow>
     </div>
@@ -821,7 +864,13 @@ export function ReviewStep({ rows, after }: { /** Under the rows: the verify hin
 }
 
 /** One draft in the Continue row: a small picture left, the title, the place, a progress bar; ✕ deletes ("Draft deleted · Undo"). */
-function DraftStartCard({ draft }: { draft: StartDraft }) {
+/** A draft's own picture: picked by hand or a place's, else the place's own from the collection (no place: the calm neutral one). */
+function draftPhotoOf(form: FormState): string {
+  const place = form.city.trim() || form.region.trim();
+  return (form.photoPicked || form.simpuloPlaceId || form.placeId) && form.photos[0] ? form.photos[0] : autoHouseImage(place, customIsMain(form) ? "" : form.vibe).src;
+}
+
+function DraftStartCard({ draft, photo: photoProp }: { draft: StartDraft; /** Unique in the row (StartStep) */ photo?: string }) {
   const t = useTranslations("create.newFlow.start");
   const { form } = draft;
   const auto = useAutoTitle(form);
@@ -832,8 +881,7 @@ function DraftStartCard({ draft }: { draft: StartDraft }) {
   // Its title: typed, else the one made from theme + place + length – with only one of them "House in Phuket" / "Surf House"; only with nothing
   // picked yet "Untitled House".
   const title = form.title.trim() || auto || (place ? t("houseIn", { place: place.split(",")[0] }) : theme ? t("themeHouse", { theme }) : t("untitled"));
-  // Its picture: picked by hand or a place's, else the place's own from the collection (no place: the calm neutral one).
-  const photo = (form.photoPicked || form.simpuloPlaceId || form.placeId) && form.photos[0] ? form.photos[0] : autoHouseImage(place, customIsMain(form) ? "" : form.vibe).src;
+  const photo = photoProp || draftPhotoOf(form);
   const percent = Math.round(Math.min(1, Math.max(0, draft.progress)) * 100);
   return (
     <div data-continue-card data-draft-card={draft.id} className={CONTINUE_CARD}>
@@ -857,7 +905,7 @@ function DraftStartCard({ draft }: { draft: StartDraft }) {
 }
 
 /** "Host again": a House the person hosted that is over – a click copies it as a new draft (dates and crew empty) and opens the review. */
-function HostAgainCard({ item }: { item: StartHostAgain }) {
+function HostAgainCard({ item, photo }: { item: StartHostAgain; /** Unique in the row (StartStep) */ photo?: string }) {
   const t = useTranslations("create.newFlow.start");
   const format = useFormat();
   const { stay } = item;
@@ -866,7 +914,7 @@ function HostAgainCard({ item }: { item: StartHostAgain }) {
     <div data-continue-card data-host-again={stay.id} className={CONTINUE_CARD}>
       <button type="button" onClick={item.open} aria-label={t("hostAgainLabel", { title: stay.title })} className="press flex size-full items-stretch gap-3 overflow-hidden rounded-(--card-radius) bg-(--surface) p-2 text-left shadow-(--shadow-card)">
         <span className="relative aspect-square h-full shrink-0 overflow-hidden rounded-[calc(var(--card-radius)-8px)] bg-(--fill)">
-          {stay.photos?.[0] && <Img src={stay.photos[0]} alt="" fill sizes="128px" className="object-cover" />}
+          {(photo || stay.photos?.[0]) && <Img src={photo || stay.photos![0]} alt="" fill sizes="128px" className="object-cover" />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col justify-center gap-1">
           <span className="text-small font-semibold text-muted">{t("hostAgain")}</span>

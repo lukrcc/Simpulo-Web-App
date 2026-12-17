@@ -24,6 +24,7 @@ export function FlowShell({
   onBack,
   backLabel,
   side,
+  above,
   actions,
   aside,
   children,
@@ -70,6 +71,8 @@ export function FlowShell({
   backLabel: string;
   /** Beside Next, left of it (a counter, Skip) */
   side?: ReactNode;
+  /** Centred right above Back + Next (Find my people's live counter, CLAUDE.md "Find people – Schritt 1 leichter") */
+  above?: ReactNode;
   /** Next (and what belongs to it) – the caller's own buttons */
   actions: ReactNode;
   /** A column on the right from 1100px (Start a House's preview card) */
@@ -169,6 +172,7 @@ export function FlowShell({
             )}
           </div>
           {/* Back + Next in the middle; a counter (Find my people) bottom left – the buttons never move. */}
+          {above && <div data-flow-above className="hidden shrink-0 justify-center pt-(--flow-gap-s) md:flex">{above}</div>}
           <div data-flow-bar className="hidden shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 pt-(--flow-gap-s) md:grid">
             <div className="min-w-0">{side}</div>
             {buttons}

@@ -8,7 +8,8 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import { HouseCard } from "@/components/HouseCard";
 import { IdeaPanel } from "@/components/explore/IdeasRows";
 import { PlaceCard } from "@/components/places/PlaceCard";
@@ -51,14 +52,35 @@ function rowCovers(stays: readonly Stay[], photosOf: (s: Stay) => string[]): Map
   return out;
 }
 
+/** A row's line icon (CLAUDE.md "Explore-Reihen mit Linien-Icons"): the navigation's set and stroke, orange, about 0.8 × the title's cap
+ *  height. The first time its row scrolls into view it draws itself once (stroke-dashoffset, ~600ms); `sparkle` (Where to next) then
+ *  twinkles softly every few seconds. Reduced motion: still (tokens.css .shelf-icon). */
+function ShelfIcon({ icon: Icon, sparkle }: { icon: LucideIcon; sparkle?: boolean }) {
+  const ref = useRef<SVGSVGElement>(null);
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || drawn) return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        setDrawn(true);
+        io.disconnect();
+      }
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [drawn]);
+  return <Icon ref={ref} aria-hidden strokeWidth={1.75} data-drawn={drawn || undefined} data-sparkle={sparkle || undefined} className="shelf-icon size-[0.56em] shrink-0 self-center text-(--brand-action)" />;
+}
+
 /** A section head (CLAUDE.md "Explore – Karussell, All Houses mit Einschüben"): the title, its icon right beside it, a grey subtitle, "See all →" right. */
-export function ExploreSectionHead({ id, title, icon, sub, href, aside }: { id: string; title: string; icon?: string; sub?: string; href?: string; /** Right on the title's height instead of "See all →" (the Spotlight's greeting) */ aside?: ReactNode }) {
+export function ExploreSectionHead({ id, title, icon, sub, href, aside }: { id: string; title: string; icon?: LucideIcon; sub?: string; href?: string; /** Right on the title's height instead of "See all →" (the Spotlight's greeting) */ aside?: ReactNode }) {
   const tRows = useTranslations("common.ui.rows");
   return (
     <div className="flex items-end justify-between gap-4">
       <h2 id={id} className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-row text-ink">
         <span>{title}</span>
-        {icon && <span aria-hidden>{icon}</span>}
+        {icon && <ShelfIcon icon={icon} sparkle={id === "shelf-forYou"} />}
         {sub && <span className="text-body font-normal text-muted">{sub}</span>}
       </h2>
       {aside && <div className="min-w-0 shrink-0">{aside}</div>}
@@ -145,7 +167,7 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
   };
   // A sideways row (CLAUDE.md "Explore – sauberes Karussell"): the normal House cards on the light page, on the page edge, running out to the
   // right, arrows and swipe; a small head (title, icon right beside it, "See all →" or the greeting right on its height).
-  const carouselRow = (id: string, head: { title: string; icon?: string; href: string }, cards: ReactNode, total: ReactNode): ReactNode => (
+  const carouselRow = (id: string, head: { title: string; icon?: LucideIcon; href: string }, cards: ReactNode, total: ReactNode): ReactNode => (
     <section key={id} data-shelf={id} aria-labelledby={`shelf-${id}`} className="py-6 md:py-7">
       <ExploreSectionHead id={`shelf-${id}`} title={head.title} icon={head.icon} href={head.href} />
       <Shelf variant="flat" top="mt-4">

@@ -5,15 +5,12 @@
 // under it; in the flows none.
 // Right of ♡ the theme button (☾/☀) and the account: signed in the avatar (its menu), as a guest "Log in" and "Join" (the one filled capsule). Phones and tablets
 // below 1024px: nothing of this – they keep the tab bar.
-import { ProfileTrigger } from "@/components/profile/ProfileModal";
-import { KeyRound, LogOut, MessageCircle, Moon, Settings as SettingsIcon, Smartphone, Sun, UserRound, ArrowLeftRight, CircleHelp } from "lucide-react";
-import { openGetApp } from "@/components/GetAppDialog";
-import { useIsStandalone } from "@/lib/install";
+import { KeyRound, MessageCircle, Moon, Sun, UserRound } from "lucide-react";
 import { useThemeToggle } from "@/components/settings/ThemeSwitch";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { useRequireAuth } from "@/components/auth/AuthProvider";
 import { CompassTab, HousePlusAccent, PeopleAccent } from "@/components/ui/AccentIcons";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
@@ -22,8 +19,6 @@ import { CountBadge } from "@/components/ui/CountBadge";
 import { getCurrentUser, useStore } from "@/lib/store";
 import { useNavBadges } from "@/lib/useNavBadges";
 import { cn } from "@/lib/utils";
-import { useSwitchView } from "@/lib/viewMode";
-import { useIsAdmin } from "@/lib/admin/access";
 
 // The capsule's four entries (CLAUDE.md "Nav-Kapsel: alle Einträge gleiches Verhalten"): ONE NavItem – Explore · Network │ Find my people ·
 // Open a House. Plain links: regular in the secondary grey, hover only the words a little darker (150ms), active (its page or its flow)
@@ -156,135 +151,29 @@ function ThemeButton() {
   );
 }
 
-/** The avatar's menu (CLAUDE.md "Top-Bar final"): Profile · Theme (Light · Dark · System) · Settings · (Owner view with a place) · Log out. */
+/**
+ * The avatar (CLAUDE.md "Profil → Einstellungen im macOS-Stil"): no menu any more – a click opens Settings (Profile & sign-in, Log out and the
+ * legal links live there). Active while you're in Settings: a fine ring in the ink. Under SiteHeader's Suspense (usePathname).
+ */
 function AvatarMenu() {
   const t = useTranslations("nav.desktop");
-  const store = useStore();
-  const me = getCurrentUser(store);
-  const router = useRouter();
-  const switchView = useSwitchView(router.push);
-  // The owner view only for admins (CLAUDE.md "Avatar-Menü schlank"): null while the sign-in is being looked up – then nothing.
-  const isAdmin = useIsAdmin() === true;
-  // "Get the app" – not in the installed app.
-  const standalone = useIsStandalone();
-  const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  const menuId = useId();
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => !wrap.current?.contains(e.target as Node) && setOpen(false);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  const me = getCurrentUser(useStore());
+  const pathname = usePathname();
   if (!me) return null;
-  const row = "flex h-10 w-full items-center gap-3 rounded-xl px-3 text-body text-ink transition-colors duration-150 hover:bg-(--chip-bg) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)";
-  const rule = <div role="separator" aria-hidden className="mx-3 my-1.5 h-px bg-(--line)" />;
-  const legal = "rounded text-small text-muted underline-offset-4 hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-(--focus-ring)";
-  const close = () => setOpen(false);
+  const active = pathname === "/settings" || pathname.startsWith("/settings/");
   return (
-    <div ref={wrap} className="pointer-events-auto relative shrink-0">
-      <button
-        type="button"
-        data-account-capsule
-        aria-label={t("account")}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen((v) => !v)}
-        data-avatar-button
-        className="float-press grid size-(--float-height) place-items-center overflow-hidden rounded-full bg-(--fill) shadow-(--float-shadow)"
-      >
-        {/* The photo fills the circle (object-cover), no ring; no photo: a neutral circle with the person's silhouette. */}
-        {me.photos[0] ? (
-          <Img src={me.photos[0]} alt="" width={40} height={40} className="size-full object-cover" />
-        ) : (
-          <UserRound aria-hidden className="size-[18px] text-muted" strokeWidth={1.75} />
-        )}
-      </button>
-      {/* A solid surface (light white 98 %, dark the raised surface 98 %), never glass – readable over the bar's dark scroll state too. */}
-      {open && (
-        <div id={menuId} role="menu" aria-label={t("account")} data-avatar-menu className="absolute right-0 top-[calc(100%+8px)] w-72 rounded-(--card-radius) bg-(--avatar-menu-bg) p-1.5 text-ink shadow-(--shadow-md)">
-          <ProfileTrigger role="menuitem" userId={me.id} onOpen={close} className={cn(row, "h-auto py-2")}>
-            <span className="size-10 shrink-0 overflow-hidden rounded-full bg-(--fill)">{me.photos[0] ? <Img src={me.photos[0]} alt="" width={40} height={40} className="size-full object-cover" /> : <UserRound aria-hidden className="m-2.5 size-5 text-muted" strokeWidth={1.75} />}</span>
-            <span className="flex min-w-0 flex-col items-start text-left">
-              <span className="truncate font-semibold text-ink">{me.name}</span>
-              <span className="text-small text-muted">{t("viewProfileCard")}</span>
-            </span>
-          </ProfileTrigger>
-          {rule}
-          <Link role="menuitem" href="/settings" onClick={close} className={row}>
-            <SettingsIcon aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
-            {t("settings")}
-          </Link>
-          <Link role="menuitem" href="/help" onClick={close} className={row}>
-            <CircleHelp aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
-            {t("help")}
-          </Link>
-          {!standalone && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                close();
-                openGetApp();
-              }}
-              className={row}
-            >
-              <Smartphone aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
-              {t("getApp")}
-            </button>
-          )}
-          {isAdmin && (
-            <>
-              {rule}
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  close();
-                  switchView("owner");
-                }}
-                className={row}
-              >
-                <ArrowLeftRight aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
-                {t("ownerView")}
-              </button>
-            </>
-          )}
-          {rule}
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              close();
-              store.logout();
-              router.push("/");
-            }}
-            className={row}
-          >
-            <LogOut aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
-            {t("logOut")}
-          </button>
-          <p className="flex flex-wrap items-center gap-x-1.5 px-3 pb-1.5 pt-2.5 text-small text-muted">
-            <Link href="/impressum" onClick={close} className={legal}>
-              {t("impressum")}
-            </Link>
-            <span aria-hidden>·</span>
-            <Link href="/privacy" onClick={close} className={legal}>
-              {t("privacy")}
-            </Link>
-            <span aria-hidden>·</span>
-            <Link href="/terms" onClick={close} className={legal}>
-              {t("terms")}
-            </Link>
-          </p>
-        </div>
-      )}
-    </div>
+    <Link
+      href="/settings"
+      data-account-capsule
+      data-avatar-button
+      aria-label={t("settings")}
+      data-tooltip={t("settings")}
+      aria-current={active ? "page" : undefined}
+      data-active={active || undefined}
+      className={cn("pointer-events-auto float-press grid size-(--float-height) shrink-0 place-items-center overflow-hidden rounded-full bg-(--fill) shadow-(--float-shadow)", active && "outline-2 outline-offset-2 outline-(--text)")}
+    >
+      {/* The photo fills the circle (object-cover); no photo: a neutral circle with the person's silhouette. */}
+      {me.photos[0] ? <Img src={me.photos[0]} alt="" width={40} height={40} className="size-full object-cover" /> : <UserRound aria-hidden className="size-[18px] text-muted" strokeWidth={1.75} />}
+    </Link>
   );
 }

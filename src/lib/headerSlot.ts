@@ -129,3 +129,38 @@ export const setActionZoneSlot = actionZone.set;
 export function useActionZoneSlot(): HTMLElement | null {
   return useSyncExternalStore(actionZone.subscribe, actionZone.get, () => null);
 }
+
+// The notch's own panel (CLAUDE.md "Filter-Panel in der Notch"): the hanging bar grows into Explore's search panel – TopBar renders this
+// slot inside the notch, ExploreSearchPanel portals its columns and foot into it and says it's there (`registerNotchPanel`), so the notch
+// only grows where a panel exists. One element and one flag, outside React.
+let notchSlot: HTMLElement | null = null;
+let notchPanels = 0;
+const notchListeners = new Set<() => void>();
+const emitNotch = () => notchListeners.forEach((l) => l());
+
+export function setNotchPanelSlot(element: HTMLElement | null) {
+  if (element === notchSlot) return;
+  notchSlot = element;
+  emitNotch();
+}
+function subscribeNotch(listener: () => void) {
+  notchListeners.add(listener);
+  return () => notchListeners.delete(listener);
+}
+/** The notch's panel slot (null without a notch, below 1024px and on the server). */
+export function useNotchPanelSlot(): HTMLElement | null {
+  return useSyncExternalStore(subscribeNotch, () => notchSlot, () => null);
+}
+/** A panel is mounted in the notch (until the returned function runs). */
+export function registerNotchPanel(): () => void {
+  notchPanels += 1;
+  emitNotch();
+  return () => {
+    notchPanels -= 1;
+    emitNotch();
+  };
+}
+/** Whether a panel sits in the notch – it grows only then. */
+export function useNotchPanelMounted(): boolean {
+  return useSyncExternalStore(subscribeNotch, () => notchPanels > 0, () => false);
+}

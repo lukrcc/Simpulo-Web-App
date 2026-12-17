@@ -1,6 +1,7 @@
 // Explore's thematic rows (CLAUDE.md "Explore als thematische Reihen"): ONE array, its order = the order on the page. Each row mixes real
 // Houses and ideas (Suggested Houses): the fitting real ones first (by start date), then its pinned ideas, then further fitting ideas, until
 // `minCards`; a row with fewer than 3 cards is left out. The people chips over the first row filter every row (empty ones go).
+import { Coffee, House, Lightbulb, Rocket, Sparkles, Users, Video, type LucideIcon } from "lucide-react";
 import type { Filming } from "@/lib/creator";
 import { suggestedIdOf } from "@/lib/data/suggestedHouses";
 import { taxonomyOf, type ActivityKey, type PeopleKey } from "@/lib/data/taxonomy";
@@ -33,7 +34,8 @@ export interface ExploreShelf {
   id: string;
   /** The title's key in en.ts `explore.shelves.<id>` (none: the row under the chips, without a head) */
   titled: boolean;
-  icon?: string;
+  /** A line icon right beside the title (CLAUDE.md "Explore-Reihen mit Linien-Icons"): the navigation's set, orange, drawn in once */
+  icon?: LucideIcon;
   /** A grey line beside the title (`explore.shelves.<id>Sub`) */
   subtitle?: boolean;
   size: ShelfSize;
@@ -47,14 +49,14 @@ const ids = (...keys: string[]) => keys.flatMap((k) => suggestedIdOf(k) ?? []);
 // The order of the inserts in "All Houses" (CLAUDE.md "Explore – Karussell, All Houses mit Einschüben"): after every 3 grid rows the next one;
 // empty ones are skipped. All cards the normal Explore size – no "large" rows, no own "Last spots" row (a last spot is a badge on its card).
 export const EXPLORE_SHELVES: readonly ExploreShelf[] = [
-  { id: "forYou", titled: true, icon: "✨", size: "normal", filter: {}, minCards: 6 },
-  { id: "creators", titled: true, icon: "🎥", subtitle: true, size: "normal", filter: { people: ["creators"], filming: ["stream"] }, pinnedIdeaIds: ids("bangkok-5", "lisbon-3"), minCards: 6 },
-  { id: "founders", titled: true, icon: "🚀", size: "normal", filter: { people: ["founders"] }, pinnedIdeaIds: ids("chiangmai-1", "canggu-11"), minCards: 6 },
+  { id: "forYou", titled: true, icon: Sparkles, size: "normal", filter: {}, minCards: 6 },
+  { id: "creators", titled: true, icon: Video, subtitle: true, size: "normal", filter: { people: ["creators"], filming: ["stream"] }, pinnedIdeaIds: ids("bangkok-5", "lisbon-3"), minCards: 6 },
+  { id: "founders", titled: true, icon: Rocket, size: "normal", filter: { people: ["founders"] }, pinnedIdeaIds: ids("chiangmai-1", "canggu-11"), minCards: 6 },
   // Houses "Open to all" (CLAUDE.md "Find my people – 8 Kategorien"): any mix, good company.
-  { id: "open", titled: true, icon: "☕", size: "normal", filter: { people: ["open"] }, minCards: 6 },
-  { id: "network", titled: true, icon: "👥", size: "normal", filter: { network: true }, minCards: 6 },
-  { id: "ideasStart", titled: true, icon: "✦", size: "normal", filter: { ideasOnly: true }, minCards: 3 },
-  { id: "places", titled: true, icon: "🏡", size: "normal", filter: { places: true }, minCards: 3 },
+  { id: "open", titled: true, icon: Coffee, size: "normal", filter: { people: ["open"] }, minCards: 6 },
+  { id: "network", titled: true, icon: Users, size: "normal", filter: { network: true }, minCards: 6 },
+  { id: "ideasStart", titled: true, icon: Lightbulb, size: "normal", filter: { ideasOnly: true }, minCards: 3 },
+  { id: "places", titled: true, icon: House, size: "normal", filter: { places: true }, minCards: 3 },
 ];
 
 /** A row needs at least this many cards to show. */

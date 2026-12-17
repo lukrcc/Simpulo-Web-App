@@ -46,9 +46,12 @@ export interface DevSettings {
   /** The nav style was picked by hand in the menu – only then a stored navStyle counts (an older default "capsules" was saved along with
    *  every other setting and would hide the new default) */
   navStylePicked: boolean;
+  /** Light mode only (CLAUDE.md "Light-Mode-Varianten testen"): current (white notch with outline, page #EFECE8) · swap (white page, warm
+   *  light-grey notch, no outline) · island (white page, a near-black notch with light words) */
+  lightTheme: "current" | "swap" | "island";
 }
 
-const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, viewAs: null, nowTile: "auto", findResult: "auto", findFound: false, dataMode: "test", searchLabel: "sans", barMaterial: "solid", navStyle: "notch", navStylePicked: false };
+const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, viewAs: null, nowTile: "auto", findResult: "auto", findFound: false, dataMode: "test", searchLabel: "sans", barMaterial: "solid", navStyle: "notch", navStylePicked: false, lightTheme: "current" };
 export const DEV_SETTINGS_KEY = "simpulo:dev";
 const DEV = APP_MODE === "dev";
 

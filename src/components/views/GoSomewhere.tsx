@@ -398,18 +398,16 @@ export function GoSomewhere() {
   const head = step === "result" ? null : (
     <div data-find-head className="mb-(--flow-gap) text-center">
       <h1 className="text-h1 text-ink">{tf(`steps.${step}.title`)}</h1>
-      {tf(`steps.${step}.sub`) && <p className="mx-auto mt-2 max-w-[60ch] text-body text-muted">{tf(`steps.${step}.sub`)}</p>}
+      {tf(`steps.${step}.sub`) && <p className={cn("mx-auto mt-2 max-w-[60ch] text-muted", step === "people" ? "text-small" : "text-body")}>{tf(`steps.${step}.sub`)}</p>}
     </div>
   );
 
   // Never a total of everyone searching (CLAUDE.md "Explore-Kopf aufgeräumt ohne Kapseln"): a number only once an answer narrows it.
   const narrowed = (places?.length ?? 0) > 0 || (months?.length ?? 0) > 0 || themes.length > 0 || peopleSel.length > 0 || acts.length > 0 || dur !== undefined;
   const counter =
-    step === "result" || step === "start" ? null : match === null ? (
+    // Only from 10 matches, centred over Next; below that nothing (no "We'll find them for you" any more) – its room stays, nothing jumps.
+    step === "result" || step === "start" ? null : match === null || match.count < FIND_COUNTER_MIN || !narrowed ? (
       <span aria-hidden className="block h-6" />
-    ) : match.count < FIND_COUNTER_MIN || !narrowed ? (
-      // Few matches: no number – a promise (CLAUDE.md "Find my people – emotionaler Ablauf").
-      <span className="text-small font-semibold text-ink">{tf("findThem")}</span>
     ) : (
       <MatchFaces count={match.count} userIds={match.userIds} ring="var(--bg)" label={(n) => t("matches", { count: n })} className="min-w-0 text-small font-semibold text-ink" />
     );
@@ -437,7 +435,7 @@ export function GoSomewhere() {
       progressLabel={t("progress", { step: Math.max(1, barSteps.indexOf(step) + 1), total: barSteps.length })}
       onBack={canBack ? goBack : null}
       backLabel={t("back")}
-      side={counter}
+      above={counter}
       // The heading centred right over the content (CLAUDE.md "Find my people – direkter Einstieg") – inside it, so it never jumps.
       noBack={step === "result"}
       hideProgress={step === "result"}

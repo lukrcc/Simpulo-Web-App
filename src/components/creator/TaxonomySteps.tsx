@@ -5,16 +5,17 @@
 // doing?" (the activities that aren't categories, optional). Full: the rest is greyed out.
 import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { ACTIVITIES_MAX, OFFERED_ACTIVITIES, PEOPLE, PEOPLE_MAX, TAXON_ICON, type ActivityKey, type PeopleKey, type TaxonKey } from "@/lib/data/taxonomy";
+import { ACTIVITIES_MAX, CATEGORY_COLOR, OFFERED_ACTIVITIES, PEOPLE, PEOPLE_MAX, TAXON_ICON, type ActivityKey, type PeopleKey, type TaxonKey } from "@/lib/data/taxonomy";
 import { cn } from "@/lib/utils";
 
 const CARD = "press flex min-h-[clamp(88px,14dvh,128px)] flex-col items-start justify-between gap-2 rounded-3xl p-5 text-left transition-colors duration-150 disabled:opacity-40";
 const OFF = "bg-(--create-option) text-ink hover:bg-(--create-option-hover)";
 const ON = "bg-ink text-(--text-inverse)";
 
-/** The category tiles (CLAUDE.md "Find my people – 8 Kategorien"): warm anthracite (`--category-tile`), white title, grey line, the icon
- *  orange; "Open to all" filled orange with white words and ✦. Picked: an orange edge (Open to all: white) + a check top right, a touch lighter. */
-const TILE = "press relative flex h-full min-h-[clamp(96px,15dvh,136px)] flex-col items-start justify-between gap-3 rounded-3xl p-5 text-left ring-inset transition-[background-color,box-shadow] duration-150 disabled:opacity-40";
+/** The category tiles (CLAUDE.md "Find people – Schritt 1 leichter"): light – white with a fine edge (dark #1C1C1E, a light edge), a soft
+ *  shadow only on hover; a pastel circle (48px) behind the icon in the category's colour, the icon its darker shade; title 20px semibold, the
+ *  line 14px grey. Picked: an orange edge 2px, a ✓ badge top right, a breath of orange behind. "Anyone" has no colour of its own any more. */
+const TILE = "press relative flex h-full min-h-[clamp(120px,19dvh,170px)] flex-col items-start justify-between gap-4 rounded-3xl border p-6 text-left transition-[background-color,box-shadow,border-color] duration-150 disabled:opacity-40";
 
 /** Picking (CLAUDE.md "Find my people – 8 Kategorien"): "Open to all" alone clears every other; any other clears "open" – 1 to 3. */
 export function pickCategory(value: readonly PeopleKey[], k: PeopleKey): PeopleKey[] {
@@ -27,35 +28,33 @@ export function PeopleStep({ value, onChange }: { value: readonly PeopleKey[]; o
   const t = useTranslations("taxonomy");
   const full = value.filter((x) => x !== "open").length >= PEOPLE_MAX;
   return (
-    <div role="group" aria-label={t("peopleLabel")} className="grid w-full auto-rows-fr grid-cols-2 gap-3 md:grid-cols-4">
+    <div role="group" aria-label={t("peopleLabel")} className="mx-auto grid w-full max-w-[min(100%,1120px)] auto-rows-fr grid-cols-2 gap-4 md:grid-cols-4">
       {PEOPLE.map((k) => {
         const on = value.includes(k);
-        const open = k === "open";
         const Icon = TAXON_ICON[k];
         const sub = t(`peopleSub.${k}`);
+        const color = CATEGORY_COLOR[k];
         return (
           <button
             key={k}
             type="button"
             aria-pressed={on}
-            disabled={!on && !open && full}
+            disabled={!on && k !== "open" && full}
             data-people={k}
             onClick={() => onChange(pickCategory(value, k))}
-            className={cn(
-              TILE,
-              open ? "bg-(--brand-action-fill) text-on-signal hover:bg-(--brand-action-fill-hover)" : "bg-(--category-tile) text-(--category-tile-ink) hover:bg-(--category-tile-hover)",
-              on && (open ? "ring-2 ring-on-signal" : "bg-(--category-tile-hover) ring-2 ring-(--brand-action)"),
-            )}
+            className={cn(TILE, on ? "border-2 border-(--brand-action) bg-(--category-tile-on)" : "border-(--category-tile-edge) bg-(--category-tile) hover:shadow-(--shadow-md)")}
           >
             {on && (
-              <span aria-hidden className={cn("absolute right-3 top-3 grid size-6 place-items-center rounded-full", open ? "bg-on-signal text-(--brand-action-fill)" : "bg-(--brand-action) text-on-signal")}>
+              <span aria-hidden className="absolute right-3 top-3 grid size-6 place-items-center rounded-full bg-(--brand-action) text-on-signal">
                 <Check className="size-3.5" strokeWidth={3} />
               </span>
             )}
-            {open ? <span aria-hidden className="text-h3 leading-none">✦</span> : <Icon aria-hidden className="size-6 text-(--brand-action)" strokeWidth={1.75} />}
-            <span className="flex flex-col">
-              <span className="text-body-lg font-semibold">{t(`people.${k}`)}</span>
-              {sub && <span className={cn("text-small", open ? "text-on-signal/85" : "text-(--category-tile-muted)")}>{sub}</span>}
+            <span aria-hidden className="category-dot grid size-12 place-items-center rounded-full" style={{ ["--cat-soft" as string]: color.soft, ["--cat-ink" as string]: color.ink }}>
+              <Icon className="size-6" strokeWidth={1.75} />
+            </span>
+            <span className="flex flex-col gap-0.5">
+              <span className="text-h3 leading-tight text-ink">{t(`people.${k}`)}</span>
+              {sub && <span className="text-nav font-normal text-muted">{sub}</span>}
             </span>
           </button>
         );

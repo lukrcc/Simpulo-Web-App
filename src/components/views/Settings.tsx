@@ -4,14 +4,15 @@ import { useProfileModal } from "@/components/profile/ProfileModal";
 import { hidesPhotoUntilAccepted, hostPageInSearch, hostsPublicly, profileHref } from "@/lib/privacy";
 import { copyText } from "@/lib/clipboard";
 import { useMyApplication } from "@/components/platform/HostApply";
-import { BadgeCheck, Bell, HousePlus, Check, HelpCircle, Info, LifeBuoy, Languages, Moon, LayoutDashboard, CreditCard, Lock, Search, Settings2, ShieldCheck, type LucideIcon } from "lucide-react";
-import { BackText } from "@/components/ui/BackButton";
+import { ArrowUpRight, BadgeCheck, Bell, Check, ChevronLeft, HelpCircle, LifeBuoy, LayoutDashboard, CreditCard, Lock, Search, Settings2, ShieldCheck, Smartphone, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { useFeatureFlag } from "@/lib/featureFlags";
+import { Img } from "@/components/ui/Img";
 import { useFormatter, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { Input } from "@/components/ui/Input";
-import { Container } from "@/components/layout/Container";
 import { currencyLabel, useSetViewerCurrency } from "@/components/layout/CurrencyPicker";
 import { IconTile, RowSelect, SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import { Button } from "@/components/ui/ActionButton";
@@ -41,21 +42,20 @@ import { VerificationArea } from "@/components/settings/VerificationArea";
 import { openToNewCrews } from "@/lib/suggestions";
 import { findUser, getCurrentUser, settingsOf, useStore } from "@/lib/store";
 import type { User } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { ThemeSwitch } from "@/components/settings/ThemeSwitch";
 import { SETTINGS_ALIASES, SETTINGS_ENTRIES, SETTINGS_SECTIONS, SETTINGS_SUBPAGES, type SettingsIcon, type SettingsSection, type SettingsSubpage } from "@/config/settings";
 
-/** The rows' small symbols (config/settings.ts names them). */
+/** The sidebar's symbols (config/settings.ts names them). */
 const ENTRY_ICONS: Record<SettingsIcon, LucideIcon> = {
   bell: Bell,
   shield: ShieldCheck,
-  languages: Languages,
   card: CreditCard,
   settings: Settings2,
   help: HelpCircle,
   admin: LayoutDashboard,
-  info: Info,
   badge: BadgeCheck,
-  place: HousePlus,
+  phone: Smartphone,
 };
 
 /** /settings (the list) and /settings/<area>[/<page>] (`path`, checked by the route). */
@@ -81,18 +81,22 @@ function useSaved() {
 }
 
 /**
- * /settings like the iPhone's Settings (CLAUDE.md "Settings wie iOS-Einstellungen"): one narrow column (680px) on the page's ground, a big
- * title, grouped lists in rounded white surfaces (graphite in dark mode) – the account card, then the rows of config/settings.ts, then Log out
- * in red on its own. Each area is its own page (/settings/account …) with "‹ Settings" and a big title; a page behind one goes back to it.
- * Old #hash links are taken over. No Save: every change is saved right away ("Saved ✓").
+ * Settings like the Mac's System Settings (CLAUDE.md "Profil → Einstellungen im macOS-Stil"). From 1024px two columns in Explore's frame: the
+ * sidebar (~280px: the account card "Profile & sign-in", the rows of config/settings.ts, Log out and the legal links at its foot) and the
+ * chosen area beside it – no Back, no big "Settings" title; /settings opens "Profile & sign-in". Phones and tablets like iOS: /settings is the
+ * list, an area its own page with "‹ Settings". Every area has its URL (/settings/<area>); old #hash links are taken over. No Save: every
+ * change is saved right away ("Saved ✓").
  */
 function SettingsContent({ me, path }: { me: User; path: string }) {
   const router = useRouter();
+  const tu = useTranslations("settings.ui");
   const isAdmin = useIsAdmin() === true;
   const subpage = (SETTINGS_SUBPAGES as readonly string[]).includes(path) ? (path as SettingsSubpage) : null;
-  const section = (SETTINGS_SECTIONS as readonly string[]).find((s) => s === path.split("/")[0]) as SettingsSection | undefined;
+  const picked = (SETTINGS_SECTIONS as readonly string[]).find((s) => s === path.split("/")[0]) as SettingsSection | undefined;
+  // /settings: the list on phones, "Profile & sign-in" beside it from 1024px.
+  const section: SettingsSection = picked ?? "account";
 
-  // Links from before the pages (/settings#privacy, #payments/history): onto the page itself.
+  // Links from before the pages (/settings#privacy): onto the page itself.
   useEffect(() => {
     if (path) return;
     const follow = () => {
@@ -109,115 +113,88 @@ function SettingsContent({ me, path }: { me: User; path: string }) {
   }, [path, router]);
 
   return (
-    <Container className="settings-page pb-10 pt-6 md:pt-10">
-      <div className="mx-auto max-w-[680px]">
-        {!section ? (
-          <>
-            {/* Settings belongs to the Profile tab: "‹ Profile" left in the content (CLAUDE.md "Kopfleiste als Seitenwerkzeug" – the bar's middle stays empty here). */}
-            {/* "‹ Back" (CLAUDE.md "Zurück-Navigation einheitlich"): from outside to Profile. */}
-            <BackText fallback="/profile" className="mb-2" />
-            <SettingsHome me={me} isAdmin={isAdmin} />
-          </>
-        ) : (
-          <div className="min-w-0">
-            {/* Back one level, like iOS – from a page behind an area to the area, from an area to the list. */}
-            {/* "‹ Back": history.back(), from outside one level up (a page behind an area → the area, an area → Settings). */}
-            <BackText fallback={subpage ? `/settings/${section}` : "/settings"} className="mb-2" />
-            {section === "account" && <AccountArea me={me} />}
-            {section === "verification" && <VerificationArea me={me} />}
-            {section === "payments" && <PaymentsLink />}
-            {section === "notifications" && <NotificationsArea me={me} />}
-            {section === "language" && <LanguageArea />}
-            {section === "privacy" && <PrivacyArea me={me} />}
-            {section === "about" && <AboutArea />}
-            {section === "general" && (subpage === "general/currency" ? <CurrencyPage me={me} /> : subpage === "general/language" && SHOW_LANGUAGE_SETTING ? <LanguagePage /> : <GeneralArea me={me} />)}
-          </div>
-        )}
+    <div className="settings-page mx-auto w-(--explore-w) max-w-full pb-10 pt-6 md:pt-10 lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start lg:gap-12">
+      {/* The sidebar: on phones only on /settings (the list), from 1024px always. */}
+      <div className={cn(picked ? "max-lg:hidden" : "", "lg:sticky lg:top-[calc(var(--header-total)+24px)]")}>
+        <SettingsSidebar me={me} isAdmin={isAdmin} active={picked ? section : path ? null : "account"} />
       </div>
-    </Container>
+      {/* The area: on phones only as its own page, from 1024px always (on /settings "Profile & sign-in"). */}
+      <div className={cn("min-w-0 max-w-[720px]", !picked && "max-lg:hidden")}>
+        {/* Phones: back one level, like iOS – from a page behind an area to the area, from an area to the list. Not from 1024px (the sidebar). */}
+        <Link href={subpage ? `/settings/${section}` : "/settings"} className="mb-3 inline-flex items-center gap-1 text-body text-muted transition-colors hover:text-ink lg:hidden">
+          <ChevronLeft aria-hidden className="size-4" strokeWidth={2} />
+          {subpage ? tu(`nav.${section}` as Parameters<typeof tu>[0]) : tu("back")}
+        </Link>
+        {section === "account" && <AccountArea me={me} />}
+        {section === "verification" && <VerificationArea me={me} />}
+        {section === "payments" && <PaymentsArea />}
+        {section === "notifications" && <NotificationsArea me={me} />}
+        {section === "privacy" && <PrivacyArea me={me} />}
+        {section === "app" && <AppArea />}
+        {section === "help" && <HelpArea me={me} />}
+        {section === "general" && (subpage === "general/currency" ? <CurrencyPage me={me} /> : subpage === "general/language" && SHOW_LANGUAGE_SETTING ? <LanguagePage /> : <GeneralArea me={me} />)}
+      </div>
+    </div>
   );
 }
 
-/** The list: the account card, the groups of config/settings.ts (Admin only for admins), Log out in red on its own – it asks first. */
-function SettingsHome({ me, isAdmin }: { me: User; isAdmin: boolean }) {
+/**
+ * The sidebar: the account card (photo, name, "Profile & sign-in"), the rows of config/settings.ts with their symbols (Admin only for admins,
+ * Get the app not in the installed app), the chosen one on a soft fill like the Mac's; at its foot "Log out" (red, quiet – it asks first) and
+ * small Impressum · Privacy · Terms.
+ */
+function SettingsSidebar({ me, isAdmin, active }: { me: User; isAdmin: boolean; active: SettingsSection | null }) {
   const tu = useTranslations("settings.ui");
   const tm = useTranslations("nav.menu");
+  const tFooter = useTranslations("footer");
   const store = useStore();
   const router = useRouter();
   const showToast = useToast();
+  const standalone = useIsStandalone();
   const [confirming, setConfirming] = useState(false);
-  // "Contact Simpulo" for everyone (CLAUDE.md "Admin-Postfach"): the role from the view – owner (only behind its switch), host, else crew.
-  const viewMode = useViewMode();
-  const ownPlaces = placesOf(store, me.id);
-  const contactRole = viewMode === "owner" && ownerPartsAny(ownPlaces) ? "owner" : store.stays.some((s) => s.hostId === me.id && !s.isExample) ? "host" : "crew";
-  const groups = ([2, 3, 4, 5] as const)
-    .map((g) => SETTINGS_ENTRIES.filter((e) => e.group === g && (!e.adminOnly || isAdmin)))
-    .filter((rows) => rows.length > 0);
+  const rows = SETTINGS_ENTRIES.filter((e) => (!e.adminOnly || isAdmin) && (!e.browserOnly || !standalone));
+  const row = (on: boolean) =>
+    cn(
+      "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-body text-ink transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)",
+      on ? "bg-ink/8 font-semibold" : "hover:bg-ink/4",
+    );
+  const legal = "rounded underline-offset-4 hover:text-ink hover:underline";
   return (
-    <nav aria-label={tu("sidebarTitle")}>
-      <h1 className="mb-6 text-h1 text-ink">{tu("sidebarTitle")}</h1>
-      <div className="space-y-7">
-        <SettingsGroup>
-          <SettingsRow
-            href="/settings/account"
-            icon={<Avatar user={me} size="lg" />}
-            inset={84}
-            title={<span className="text-h3 text-ink">{me.name.split(" ")[0]}</span>}
-            subtitle={tu("accountCardSub")}
-            chevron
-          />
-        </SettingsGroup>
-        {/* Light and dark (CLAUDE.md "Navigation neu – Houses & Places in der Tab-Leiste"): signed in the switch lives here, not in the tab bar. */}
-        <SettingsGroup>
-          <SettingsRow
-            icon={
-              <IconTile>
-                <Moon aria-hidden strokeWidth={1.75} />
-              </IconTile>
-            }
-            title={tu("nav.appearance")}
-            control={<ThemeSwitch />}
-          />
-        </SettingsGroup>
-        {groups.map((rows) => (
-          <SettingsGroup key={rows[0].id}>
-            {rows.map((e) => {
-              const Icon = ENTRY_ICONS[e.icon];
-              return (
-                <SettingsRow
-                  key={e.id}
-                  href={e.href}
-                  icon={
-                    <IconTile>
-                      <Icon aria-hidden strokeWidth={1.75} />
-                    </IconTile>
-                  }
-                  title={tu(e.title as Parameters<typeof tu>[0])}
-                  value={e.value ? tu(e.value as Parameters<typeof tu>[0]) : undefined}
-                  chevron
-                />
-              );
-            })}
-          </SettingsGroup>
-        ))}
-        <SettingsGroup>
-          <SettingsRow
-            icon={
-              <IconTile>
-                <LifeBuoy aria-hidden strokeWidth={1.75} />
-              </IconTile>
-            }
-            title={tu("contactSimpulo")}
-            chevron
-            onClick={() => openContactSimpulo({ role: contactRole })}
-          />
-        </SettingsGroup>
-        {/* Log out: its own group, centred, the system's red, no symbol, no chevron – it asks first. */}
-        <SettingsGroup>
-          <button type="button" onClick={() => setConfirming(true)} className="flex min-h-13 w-full items-center justify-center px-4 text-body text-(--settings-danger) transition-colors duration-150 hover:bg-ink/4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--focus-ring)">
-            {tm("logOut")}
-          </button>
-        </SettingsGroup>
+    <nav aria-label={tu("sidebarTitle")} className="flex flex-col gap-4">
+      <Link href="/settings/account" aria-current={active === "account" ? "page" : undefined} className={cn(row(active === "account"), "gap-3 py-2.5")}>
+        <span className="size-12 shrink-0 overflow-hidden rounded-full bg-(--fill)">{me.photos[0] && <Img src={me.photos[0]} alt="" width={48} height={48} className="size-full object-cover" />}</span>
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-h3 font-semibold text-ink">{me.name.split(" ")[0]}</span>
+          <span className="truncate text-small font-normal text-muted">{tu("nav.account")}</span>
+        </span>
+      </Link>
+      <ul className="flex flex-col gap-0.5">
+        {rows.map((e) => {
+          const Icon = ENTRY_ICONS[e.icon];
+          const on = active !== null && e.href === `/settings/${active}`;
+          return (
+            <li key={e.id}>
+              <Link href={e.href} aria-current={on ? "page" : undefined} className={row(on)}>
+                <IconTile>
+                  <Icon aria-hidden strokeWidth={1.75} />
+                </IconTile>
+                <span className="min-w-0 flex-1 truncate">{tu(e.title as Parameters<typeof tu>[0])}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="mt-4 flex flex-col gap-2 px-3">
+        <button type="button" onClick={() => setConfirming(true)} className="w-fit rounded text-body text-(--settings-danger) opacity-85 transition-opacity hover:opacity-100 focus-visible:outline-2 focus-visible:outline-(--focus-ring)">
+          {tm("logOut")}
+        </button>
+        <p className="flex flex-wrap items-center gap-x-1.5 text-small text-muted">
+          <Link href="/impressum" className={legal}>{tFooter("links.impressum")}</Link>
+          <span aria-hidden>·</span>
+          <Link href="/privacy" className={legal}>{tFooter("links.privacy")}</Link>
+          <span aria-hidden>·</span>
+          <Link href="/terms" className={legal}>{tFooter("links.terms")}</Link>
+        </p>
       </div>
       <ConfirmSheet
         open={confirming}
@@ -271,9 +248,10 @@ function AccountArea({ me }: { me: User }) {
   return (
     <div className="space-y-7">
       <AreaTitle title={tu("nav.account")} />
-      {/* Profile first – the account card on the list promises "Profile, sign-in & security". */}
+      {/* Profile first – the account card promises "Profile & sign-in". */}
       <SettingsGroup>
         <SettingsRow icon={<Avatar user={me} size="sm" />} inset={60} title={tu("profileSub")} chevron onClick={() => openProfile(me.id, { edit: true })} />
+        <SettingsRow title={tu("viewPublicProfile")} control={<ArrowUpRight aria-hidden className="size-4 text-muted" />} href={profileHref(me.id)} />
         {/* The profile's link (CLAUDE.md "Profil final", 1 – there's no share button beside the name any more). */}
         <SettingsRow
           title={tu("copyProfileLink")}
@@ -322,16 +300,23 @@ function AccountArea({ me }: { me: User }) {
   );
 }
 
-// ─── Payments & payouts ────────────────────────────────────────────────────────
+// ─── Payments ──────────────────────────────────────────────────────────────────
 
-/** Money lives on /money (CLAUDE.md "/money ohne Doppelungen") – Settings only points there, to its accounts. */
-function PaymentsLink() {
+/**
+ * Payments (CLAUDE.md "Profil → Einstellungen im macOS-Stil"): money lives on /money – Settings points to its accounts. Hosts earn nothing
+ * ("Costs statt Money"): the payout parts only behind the feature flag `payouts`.
+ */
+function PaymentsArea() {
   const tNav = useTranslations("settings.ui.nav");
+  const tu = useTranslations("settings.ui");
+  const payouts = useFeatureFlag("payouts");
   return (
     <div className="space-y-7">
       <AreaTitle title={tNav("payments")} />
       <SettingsGroup>
-        <SettingsRow icon={<IconTile><CreditCard aria-hidden /></IconTile>} title={tNav("payments")} chevron href="/money#accounts" />
+        <SettingsRow icon={<IconTile><CreditCard aria-hidden /></IconTile>} title={tu("paymentMethods")} chevron href="/money#accounts" />
+        <SettingsRow title={tu("paymentHistory")} chevron href="/money#history" />
+        {payouts && <SettingsRow title={tu("payouts")} chevron href="/money#accounts" />}
       </SettingsGroup>
     </div>
   );
@@ -671,21 +656,6 @@ function PrivacyArea({ me }: { me: User }) {
   );
 }
 
-// ─── Appearance ───────────────────────────────────────────────────────────────
-
-/** Language: English only for now (the account field is ready, i18n/config.ts). */
-function LanguageArea() {
-  const tu = useTranslations("settings.ui");
-  return (
-    <div className="space-y-7">
-      <AreaTitle title={tu("nav.language")} />
-      <SettingsGroup footer={tu("general.languageSoon")}>
-        <SettingsRow title={tu("general.english")} control={<Check aria-hidden className="size-4 text-ink" strokeWidth={2.5} />} />
-      </SettingsGroup>
-    </div>
-  );
-}
-
 // ─── General ───────────────────────────────────────────────────────────────────
 
 /** The viewer's currency state: their own pick, the profile's, what's detected – and whether it's automatic (neither picked). */
@@ -698,37 +668,21 @@ function useCurrencyState(me: User) {
 function GeneralArea({ me }: { me: User }) {
   const tu = useTranslations("settings.ui");
   const { automatic, current } = useCurrencyState(me);
-  const standalone = useIsStandalone();
-  const saved = useSaved();
-  const hintsOff = useInstallHintsOff();
   return (
     <div className="space-y-7">
       <AreaTitle title={tu("nav.general")} />
+      {/* Appearance: Light · Dark · System, the same choice as the bar's ☾/☀ (lib/theme). */}
+      <SettingsGroup>
+        <SettingsRow title={tu("nav.appearance")} control={<ThemeSwitch />} />
+      </SettingsGroup>
+      {/* Language: English only for now (the account field is ready, i18n/config.ts). */}
+      <SettingsGroup footer={tu("general.languageSoon")}>
+        <SettingsRow title={tu("nav.language")} value={tu("general.english")} />
+      </SettingsGroup>
       <SettingsGroup>
         <SettingsRow title={tu("general.currency")} value={automatic ? tu("general.automaticValue", { label: currencyLabel(current) }) : currencyLabel(current)} chevron href="/settings/general/currency" />
         {/* Hidden until a second language exists (i18n/config.ts SHOW_LANGUAGE_SETTING); the account field is ready. */}
         {SHOW_LANGUAGE_SETTING && <SettingsRow title={tu("general.language")} value={tu("general.english")} chevron href="/settings/general/language" />}
-      </SettingsGroup>
-      {/* Your people and – not in the installed app – Get the app, as in the avatar menu (Log out also sits in Account › Devices). */}
-      <SettingsGroup>
-        {!standalone && <SettingsRow title={tu("general.getApp")} chevron href="/app" />}
-        {/* The install hint after paying, joining a crew or opening the group chat – at most once a week, off here (lib/install.ts). */}
-        {!standalone && (
-          <SettingsRow
-            title={tu("general.installHints")}
-            subtitle={tu("general.installHintsText")}
-            control={
-              <Switch
-                on={!hintsOff}
-                label={tu("general.installHints")}
-                onChange={(on) => {
-                  setInstallHintsOff(!on);
-                  saved();
-                }}
-              />
-            }
-          />
-        )}
       </SettingsGroup>
     </div>
   );
@@ -738,12 +692,20 @@ function GeneralArea({ me }: { me: User }) {
  * About (Settings, CLAUDE.md "Öffentliche House-Seite im Karten-Stil" › Footer): signed in, no page has a footer – Get help, Share an idea,
  * Report content and the legal pages (Impressum, Privacy, Terms, Cookies, Cancellation, Community guidelines) are here and in the profile's "···".
  */
-function AboutArea() {
+function HelpArea({ me }: { me: User }) {
   const tu = useTranslations("settings.ui");
   const tFooter = useTranslations("footer");
+  const store = useStore();
+  // "Contact Simpulo" (CLAUDE.md "Admin-Postfach"): the role from the view – owner (only behind its switch), host, else crew.
+  const viewMode = useViewMode();
+  const contactRole = viewMode === "owner" && ownerPartsAny(placesOf(store, me.id)) ? "owner" : store.stays.some((s) => s.hostId === me.id && !s.isExample) ? "host" : "crew";
   return (
     <div className="space-y-7">
-      <AreaTitle title={tu("nav.about")} />
+      <AreaTitle title={tu("nav.helpContact")} />
+      <SettingsGroup>
+        <SettingsRow icon={<IconTile><HelpCircle aria-hidden strokeWidth={1.75} /></IconTile>} title={tu("nav.help")} chevron href="/help" />
+        <SettingsRow icon={<IconTile><LifeBuoy aria-hidden strokeWidth={1.75} /></IconTile>} title={tu("contactSimpulo")} chevron onClick={() => openContactSimpulo({ role: contactRole })} />
+      </SettingsGroup>
       {/* Support in two ways – "Get help" (question, something's broken, safety) and "Share an idea" → Admin › Support. */}
       <SettingsGroup>
         <SettingsRow title={tu("general.help")} chevron onClick={openGetHelp} />
@@ -764,6 +726,36 @@ function AboutArea() {
 }
 
 /** The currency, with a search: Automatic first, then every currency; the chosen one checked. A pick saves and goes back. */
+/** Get the app (not in the installed app): the install page and the install hint after paying, joining a crew or opening the group chat –
+ *  at most once a week, off here (lib/install.ts). */
+function AppArea() {
+  const tu = useTranslations("settings.ui");
+  const saved = useSaved();
+  const hintsOff = useInstallHintsOff();
+  return (
+    <div className="space-y-7">
+      <AreaTitle title={tu("nav.getApp")} />
+      <SettingsGroup>
+        <SettingsRow title={tu("general.getApp")} chevron href="/app" />
+        <SettingsRow
+          title={tu("general.installHints")}
+          subtitle={tu("general.installHintsText")}
+          control={
+            <Switch
+              on={!hintsOff}
+              label={tu("general.installHints")}
+              onChange={(on) => {
+                setInstallHintsOff(!on);
+                saved();
+              }}
+            />
+          }
+        />
+      </SettingsGroup>
+    </div>
+  );
+}
+
 function CurrencyPage({ me }: { me: User }) {
   const tu = useTranslations("settings.ui.general");
   const store = useStore();

@@ -2,6 +2,7 @@
 
 
 import { TemplatePublished } from "@/components/create/TemplatePublished";
+import { MAX_DRAFTS } from "@/config/policies";
 import { autoHouseImage } from "@/lib/data/houseImages";
 import { setFlowBack, useStepHistory } from "@/lib/flowSteps";
 import { FlowShell } from "@/components/flow/FlowShell";
@@ -95,6 +96,7 @@ import {
   toInput,
   todayString,
   writeDraft,
+  findPlaceDraft,
   type FieldError,
   type FieldErrors,
   type FieldKey,
@@ -399,8 +401,16 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const ownerId = me?.id ?? null;
   useEffect(() => {
     if (!restore || editing || openedId || !draftId || !answered || !hasContent(form)) return;
+    // A new draft with a place an open one already has (CLAUDE.md "Start a House – Einstieg-Fixes"): this one takes its place –
+    // the same place is never two drafts, and it doesn't count against the limit.
+    const known = readDrafts().some((d) => d.id === draftId);
+    const same = known ? null : findPlaceDraft(form, ownerId);
+    if (same && same.id !== draftId) clearDraft(same.id);
     writeDraft({ id: draftId, form, step, savedAt: new Date().toISOString(), ownerId });
   }, [form, step, restore, editing, openedId, ownerId, draftId, answered]);
+  // At most MAX_DRAFTS (CLAUDE.md "Start a House – Einstieg aufgeräumt"): a 4th can't be started – step 0 says so instead.
+  const [draftsFull, setDraftsFull] = useState(false);
+  const fullNow = () => readDrafts().filter((d) => !d.ownerId || d.ownerId === ownerId).length >= MAX_DRAFTS;
 
   /** A fresh form under a new draft id (the open draft stays saved as it is). */
   function freshDraft(filled: FormState) {
@@ -664,6 +674,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   /** A template from step 0 (a Suggested House): place, month, how long, theme, vibe, crew, picture filled in – straight to the Review; Back goes
    *  through every step before it (all answered, all changeable). */
   function applyTemplate(template: Stay) {
+    if (fullNow()) return setDraftsFull(true);
     // Always a new draft (the template brings everything).
     freshDraft({ ...initialForm, ...templateForm(template, todayString()) });
     open("ready");
@@ -671,6 +682,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
 
   /** "From scratch": always a new draft, no question – the one left behind stays as it was. */
   function fromScratch() {
+    if (fullNow()) return setDraftsFull(true);
     if (hasContent(form)) freshDraft(initialForm);
     goOn("start");
   }
@@ -850,6 +862,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     .filter((s) => s.hostId === me.id && s.endDate < today && !s.isExample && !s.cancelledAt && !s.takenDownAt)
     .toSorted((a, b) => b.endDate.localeCompare(a.endDate))
     .map((stay) => ({ stay, open: () => {
+      if (fullNow()) return setDraftsFull(true);
       freshDraft(hostAgainForm(stay));
       open("ready");
     } }));
@@ -857,6 +870,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   function removeDraft(d: Draft) {
     clearDraft(d.id);
     setDrafts((all) => all.filter((x) => x.id !== d.id));
+    setDraftsFull(false);
     showToast(tStart("deleted"), "done", undefined, {
       placement: "bottom",
       ms: 5000,
@@ -914,7 +928,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const body = (
     <>
       {step === SOURCE_STEP && <SourceStep {...stepProps} places={myPlaces} windows={windowCounts} />}
-      {step === "start" && <StartStep onScratch={fromScratch} onTemplate={applyTemplate} drafts={resume} hostAgain={hostAgain} />}
+      {step === "start" && <StartStep onScratch={fromScratch} onTemplate={applyTemplate} drafts={resume} hostAgain={hostAgain} full={draftsFull} />}
       {step === "vibe" && (editing ? <VibeStep {...stepProps} editing /> : (
         <div id={fieldId("vibe")} tabIndex={-1} className="w-full space-y-3 outline-none">
           <PeopleStep
@@ -1210,14 +1224,8 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
             stepHead={stepHeadNode}
             aside={step === "start" ? undefined : aside}
             noBar={step === "start"}
-            head={
-              step === "start" ? (
-                <>
-                  <h1 className="text-h1 text-ink">{t("newFlow.start.title")}</h1>
-                  <p className="mt-1 max-w-[80ch] text-body text-muted">{t("newFlow.start.subtitle")}</p>
-                </>
-              ) : undefined
-            }
+            // Step 0's heading stands centred in its block (StartStep) – no head row (CLAUDE.md "Start a House – Einstieg aufgeräumt").
+            head={undefined}
             // Step 0 only (CLAUDE.md "Start a House – Schritt 0"): the left margin of heading, line and card row = the gap between the cards.
             className={cn("create-flow animate-[fade-in_150ms_ease-out] motion-reduce:animate-none", step === "start" && "[--page-gutter:var(--card-gap)]")}
           >

@@ -12,7 +12,7 @@ import type { RoomTier } from "@/config/houses";
 import { fitPlan, type RoomPlanEntry } from "@/lib/houses/rules";
 import { normalizeListing } from "@/lib/listings";
 import { WAITLIST_MAX_DEFAULT, waitlistMaxOf } from "@/lib/waitlist";
-import { DRAFT_POLICY, INVITE_POLICY, STAY_POLICY } from "@/config/policies";
+import { DRAFT_POLICY, INVITE_POLICY, MAX_DRAFTS, STAY_POLICY } from "@/config/policies";
 import { DEFAULT_DURATION_STEP, DURATION_STEPS, nearestDurationStep } from "@/config/durations";
 import { TEXT_LIMITS, textProblem, validateUserText, type TextProblem, type UserTextKind } from "@/lib/moderation";
 import { ACCOMMODATION_CATEGORIES, PRICE_BUDGET_EUR, accommodationOf } from "@/config/accommodation";
@@ -1269,6 +1269,18 @@ function contentKeyOf(d: Draft): string {
   });
 }
 
+/** One draft per place and owner (CLAUDE.md "Start a House – Einstieg-Fixes"): whatever else it says, the same place is the same draft. */
+export function placeKeyOf(d: Pick<Draft, "form" | "ownerId">): string | null {
+  const place = (d.form.city || d.form.region).split(",")[0].trim().toLowerCase();
+  return place ? `${d.ownerId ?? ""}|${place}` : null;
+}
+
+/** The owner's draft already open with that place – replaced by the newer one instead of making a second. */
+export function findPlaceDraft(form: FormState, ownerId: string | null): Draft | null {
+  const key = placeKeyOf({ form, ownerId });
+  return key ? (readDrafts().find((d) => placeKeyOf(d) === key) ?? null) : null;
+}
+
 /** Untouched for DRAFT_POLICY.keepDays: gone (read in the browser only, after the mount). */
 const stale = (draft: Draft) => {
   const savedAt = Date.parse(draft.savedAt);
@@ -1302,6 +1314,7 @@ export function readDrafts(): Draft[] {
     if (!localStorage.getItem(DRAFTS_MIGRATED_KEY)) localStorage.setItem(DRAFTS_MIGRATED_KEY, "1");
     const all = (Array.isArray(list) ? list : []).map((d) => cleanDraft(d, "")).filter((d): d is Draft => d !== null);
     const byKey = new Map<string, Draft>();
+    const perOwner = new Map<string, number>();
     const ids = new Set<string>();
     for (const d of all.toSorted((a, b) => b.savedAt.localeCompare(a.savedAt))) {
       if (stale(d)) {
@@ -1310,11 +1323,15 @@ export function readDrafts(): Draft[] {
       }
       // The same content twice (an older build's repeated migration, the same link opened twice): one of them – what a draft makes by
       // itself (the auto title, the place's picture, the price from a rent) doesn't count as different content.
-      const content = contentKeyOf(d);
-      if (byKey.has(content)) {
+      // Place-only drafts with the same place count as one too (the newest stays).
+      // One draft per place too (the newest kept) – the old "House in Bangkok" ×2 – and at most MAX_DRAFTS per owner (the newest).
+      const content = placeKeyOf(d) ?? contentKeyOf(d);
+      const owner = d.ownerId ?? "";
+      if (byKey.has(content) || (perOwner.get(owner) ?? 0) >= MAX_DRAFTS) {
         changed = true;
         continue;
       }
+      perOwner.set(owner, (perOwner.get(owner) ?? 0) + 1);
       // No id, an old "d-legacy-…" one or an id seen already: a new, unique one.
       let { id } = d;
       if (!id || id.startsWith("d-legacy-") || ids.has(id)) {
@@ -1344,8 +1361,13 @@ export function draftById(id: string): Draft | null {
 }
 
 /** Saves a draft (a new one, or over the one with its id). */
-export function writeDraft(draft: Draft) {
-  storeDrafts([draft, ...readDrafts().filter((d) => d.id !== draft.id)]);
+/** Saves a draft – a new one only while the owner has fewer than MAX_DRAFTS (false: not saved, the list is full). */
+export function writeDraft(draft: Draft): boolean {
+  const all = readDrafts();
+  const mine = all.filter((d) => d.id !== draft.id && (!d.ownerId || d.ownerId === draft.ownerId));
+  if (!all.some((d) => d.id === draft.id) && mine.length >= MAX_DRAFTS) return false;
+  storeDrafts([draft, ...all.filter((d) => d.id !== draft.id)]);
+  return true;
 }
 
 /** Deletes one draft (opened, started over, deleted in Manage). */

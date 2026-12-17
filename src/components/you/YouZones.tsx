@@ -7,7 +7,10 @@
 //   right edge, a last "+ New" card; "€ Money →" with a short line beside the tabs. Payments stand only under Needs you, never on a card.
 import { IDEA_HOST_THRESHOLD, interestedOf } from "@/lib/ideas";
 import { startHref } from "@/lib/startSuggested";
-import { Lightbulb } from "lucide-react";
+import { Clock, Lightbulb } from "lucide-react";
+import { readDrafts } from "@/components/create/model";
+import { DRAFT_EXPIRY_DAYS, DRAFT_EXPIRY_WARN_DAYS } from "@/config/policies";
+import { useHydrated } from "@/lib/useHydrated";
 import { CalendarDays, ChevronRight, Compass, CreditCard, House, MessageCircle, Plus, ShieldCheck, UserPlus, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -577,9 +580,22 @@ export function YouZones({
       icon: Compass,
       photo: fresh[0].photos?.[0],
     }));
+  // A draft about to go (CLAUDE.md "Start a House – Einstieg aufgeräumt"): DRAFT_EXPIRY_WARN_DAYS before it's removed after
+  // DRAFT_EXPIRY_DAYS untouched – "Your draft goes in 3 days" → continue it. Read after the mount (the drafts live in this browser).
+  const hydrated = useHydrated();
+  const draftLines: NeedLine[] = hydrated
+    ? readDrafts()
+        .filter((d) => !d.ownerId || d.ownerId === store.currentUserId)
+        .flatMap((d) => {
+          const goes = Date.parse(d.savedAt) + DRAFT_EXPIRY_DAYS * 86_400_000;
+          const left = Math.ceil((goes - Date.parse(now)) / 86_400_000);
+          if (!Number.isFinite(left) || left < 0 || left > DRAFT_EXPIRY_WARN_DAYS) return [];
+          return [{ key: `draft-${d.id}`, title: t("draftExpires", { count: left }), house: d.form.title || d.form.city || d.form.region.split(",")[0] || undefined, due: new Date(goes).toISOString(), href: `/create?draft=${encodeURIComponent(d.id)}`, icon: Clock }];
+        })
+    : [];
   const soon = (l: NeedLine) => Boolean(l.due) && Date.parse(l.due!) - Date.parse(now) < SOON_MS;
   const byDue = (a: NeedLine, b: NeedLine) => (a.due ?? "9999").localeCompare(b.due ?? "9999");
-  const needs = [...tasks.filter(soon).toSorted(byDue), ...chats, ...searchLines, ...ideaLines, ...tasks.filter((l) => !soon(l)).toSorted(byDue)].slice(0, NEEDS_MAX);
+  const needs = [...tasks.filter(soon).toSorted(byDue), ...draftLines, ...chats, ...searchLines, ...ideaLines, ...tasks.filter((l) => !soon(l)).toSorted(byDue)].slice(0, NEEDS_MAX);
   // Next up: everything else, by date – nothing twice.
   const nextUp = lines.filter((l) => !needKeys.has(l.key));
   return (
