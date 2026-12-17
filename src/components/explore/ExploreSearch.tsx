@@ -10,13 +10,14 @@
 // · Phones (< 744px): the capsule shows only "🔍 Search" and the count; it opens a full-screen search (Back, the fields, the filters as
 //   sections that fold open, a fixed "Show n") – a draft until then.
 import { closeExploreSearch, openExploreSearch, useExploreSearchOpen } from "@/lib/exploreSearchPanel";
+import { isExploreSearchRoute } from "@/lib/exploreRoute";
 import { isPeople } from "@/lib/data/taxonomy";
 import { ArrowLeft, CirclePlus, MapPin, Search, SlidersHorizontal, Users, X } from "lucide-react";
 import { HousePlusAccent, PeopleAccent } from "@/components/ui/AccentIcons";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMonthName } from "@/components/explore/SearchFields";
 import { SavedToggle } from "@/components/layout/header/SavedToggle";
@@ -401,7 +402,6 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
   const t = useTranslations("explore.searchBar");
   const router = useRouter();
   const tc = useTranslations("explore.capsule");
-  const tLogo = useTranslations("nav");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<FieldKey | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -422,9 +422,6 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
   // The search is global (CLAUDE.md "Obere Leiste final"): on the Houses feed it applies in place, everywhere else it opens Houses with it.
   const houseCount = useHouseCount();
   const onFeed = view === "houses" && !flow;
-  // Explore itself (its own bar, not the fallback of other pages): the pill searches.
-  const exploreHere = onFeed && !global;
-  const tRow = useTranslations("explore.searchRow");
   const searchOpen = useExploreSearchOpen();
   const pillCount = activeCount({ ...state.ex, text: null, place: null, taxa: state.ex.taxa.filter((k) => !isPeople(k)) });
   const applySearch = (s: SearchState) => (onFeed ? onApply(s) : router.push(`/houses${searchQuery(new URLSearchParams(), s)}`));
@@ -461,55 +458,20 @@ export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailO
   );
   /** The open Houses panel's animated close (set by it) – the logo capsule closes through it. */
   const closePanel = useRef<(() => void) | null>(null);
+  const onHome = () => {
+    setOpen(null);
+    if (detailOpen) setDetailOpen(false);
+  };
   return (
     // The top bar's own part (CLAUDE.md "Suche nur in Explore"): the plain Simpulo wordmark (→ Explore) – the search lives in Explore only.
     // The capsules Find my people · Open a House follow in the slot; Explore's "Filters" still opens its panel from here.
     <div ref={rootRef} data-global-bar={global || undefined} role={global ? undefined : "search"} className="pointer-events-auto flex min-w-0 flex-nowrap items-center gap-2 lg:gap-3">
       {/* The logo pill (CLAUDE.md "Suche in der Logo-Pille"): on Explore "simpulo search" + magnifier (+ the active filters' badge) – it opens
           the search panel (⌘K and "/" too); everywhere else only "simpulo" → Explore. The "search" part grows in (@starting-style). */}
-      {exploreHere ? (
-        <button
-          type="button"
-          data-logo-home
-          data-logo-search
-          aria-label={pillCount > 0 ? tRow("openSearchCount", { count: pillCount }) : tRow("openSearch")}
-          aria-haspopup="dialog"
-          aria-expanded={searchOpen}
-          onClick={() => (searchOpen ? closeExploreSearch() : openExploreSearch())}
-          className={cn("group relative inline-flex items-center", FLOAT_CAPSULE, "shrink-0 text-(--text)! focus-visible:outline-2 focus-visible:outline-(--focus-ring)")}
-        >
-          <span className="flex h-8 items-center gap-1.5 px-3.5">
-            <span data-logo-text className="text-ink text-logo-xs">
-              simpul
-              <span className="text-(--accent)">o</span>
-            </span>
-            <span data-logo-search-word className="logo-search-word flex items-center gap-1.5 overflow-hidden whitespace-nowrap">
-              <span className="text-nav font-normal text-(--text-muted)">{tRow("pillSearch")}</span>
-              <Search aria-hidden className="size-4 shrink-0 text-(--text-muted)" strokeWidth={2} />
-              {pillCount > 0 && <span data-logo-search-badge className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ink px-1 text-badge font-semibold tabular-nums text-(--text-inverse)">{pillCount}</span>}
-            </span>
-          </span>
-        </button>
-      ) : (
-        <Link
-          href="/"
-          data-logo-home
-          data-filter-toggle
-          aria-label={tLogo("logoHome")}
-          onClick={() => {
-            setOpen(null);
-            if (detailOpen) setDetailOpen(false);
-          }}
-          className={cn("group relative inline-flex items-center", FLOAT_CAPSULE, "shrink-0 text-(--text)! focus-visible:outline-2 focus-visible:outline-(--focus-ring)")}
-        >
-          <span className="flex h-8 items-center px-3.5">
-            <span data-logo-text className="text-ink text-logo-xs">
-              simpul
-              <span className="text-(--accent)">o</span>
-            </span>
-          </span>
-        </Link>
-      )}
+      {/* Route-dependent (usePathname) – under its own Suspense boundary; the fallback is the plain pill of the same size. */}
+      <Suspense fallback={<LogoPill search={false} pillCount={0} searchOpen={false} onHome={onHome} />}>
+        <LogoPillByRoute pillCount={pillCount} searchOpen={searchOpen} onHome={onHome} />
+      </Suspense>
       {/* Find my people · Open a House go to the top bar's first column, right after the search capsule (CLAUDE.md "Desktop-Top-Bar – eine
           Komponente") – the same box on every page and in both flows. Before the slot exists (the very first commit) they sit here. */}
       {actionSlot ? createPortal(actionsEl, actionSlot) : actionsEl}
@@ -1091,3 +1053,50 @@ export function FlowBar({ flow }: { flow: "go" | "create" }) {
 }
 
 
+
+/** The logo pill (CLAUDE.md "Logo-Pille einheitlich"): the route decides – lib/exploreRoute.ts isExploreSearchRoute, the one place. */
+function LogoPillByRoute(props: { pillCount: number; searchOpen: boolean; onHome: () => void }) {
+  const pathname = usePathname();
+  return <LogoPill search={isExploreSearchRoute(pathname)} {...props} />;
+}
+
+/** Explore: "simpulo search" + magnifier (+ the active filters' badge), it opens the search panel (⌘K and "/" too); everywhere else only
+ *  "simpulo" → Explore, no magnifier, no search. The nav capsule's height, radius and glass (globals.css [data-logo-home]). */
+function LogoPill({ search, pillCount, searchOpen, onHome }: { search: boolean; pillCount: number; searchOpen: boolean; onHome: () => void }) {
+  const tRow = useTranslations("explore.searchRow");
+  const tLogo = useTranslations("nav");
+  const word = (
+    <span data-logo-text className="text-ink text-logo-xs">
+      simpul
+      <span className="text-(--accent)">o</span>
+    </span>
+  );
+  const cls = cn("group relative inline-flex items-center", FLOAT_CAPSULE, "shrink-0 text-(--text)! focus-visible:outline-2 focus-visible:outline-(--focus-ring)");
+  if (search)
+    return (
+      <button
+        type="button"
+        data-logo-home
+        data-logo-search
+        aria-label={pillCount > 0 ? tRow("openSearchCount", { count: pillCount }) : tRow("openSearch")}
+        aria-haspopup="dialog"
+        aria-expanded={searchOpen}
+        onClick={() => (searchOpen ? closeExploreSearch() : openExploreSearch())}
+        className={cls}
+      >
+        <span className="flex h-8 items-center gap-1.5 px-3.5">
+          {word}
+          <span data-logo-search-word className="logo-search-word flex items-center gap-1.5 overflow-hidden whitespace-nowrap">
+            <span className="text-nav font-normal text-(--text-muted)">{tRow("pillSearch")}</span>
+            <Search aria-hidden className="size-4 shrink-0 text-(--text-muted)" strokeWidth={2} />
+            {pillCount > 0 && <span data-logo-search-badge className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ink px-1 text-badge font-semibold tabular-nums text-(--text-inverse)">{pillCount}</span>}
+          </span>
+        </span>
+      </button>
+    );
+  return (
+    <Link href="/" data-logo-home aria-label={tLogo("logoHome")} onClick={onHome} className={cls}>
+      <span className="flex h-8 items-center px-3.5">{word}</span>
+    </Link>
+  );
+}

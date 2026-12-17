@@ -107,8 +107,8 @@
 /* ONE page ground in light mode (CLAUDE.md "Ein einheitlicher Seitenhintergrund", "Farb-Token neutral"): --surface-page, fixed. Every product page, the stages beside the photos, Messages, the header's glass and its panels take it; raised
    surfaces (menus, popovers, dropdowns) are pure white with a soft shadow. Dark mode sets its own --bg and never reads this. */
 :root {
-  /* CLAUDE.md "Light Mode – mehr Kontrast": the page a step darker (#EFEFF2), so the white cards stand out. */
-  --surface-page: #efeff2;
+  /* CLAUDE.md "Seitenhintergrund heller": the page #F8F8F9 (light only) – white surfaces carry a fine 1px edge in their shadow tokens instead. */
+  --surface-page: #f8f8f9;
 }
 /* Your houses' next-step cards (CLAUDE.md "Simpulo-Karten ruhig"): a warm off-white (dark #2A2622), a fine 1px edge (black 6 % / white 8 %),
    no gradient, no shadow; the symbol's circle the accent at about 10 % (hover 16 %). */
@@ -150,7 +150,7 @@
      fields) #E9E9EB; a quote inside a bubble #DCDCE0 with a 3px bar in the secondary text colour. */
   --surface: #ffffff;
   --surface-2: #e9e9eb;
-  --fill: #e9e9eb;
+  --fill: #e7e7ea;
   --quote-bg: #dcdce0;
   /* Tinted bands across the page; the House page's crew tile a warmer tint. */
   --band: #eae4dd;
@@ -188,13 +188,13 @@
   --sel-edge: 100%;
   --select-bg: #fdfcfa;
   --select-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.06);
-  --chip-bg: #e6e6ea;
+  --chip-bg: #e3e3e8;
   /* An active filter on the page (Explore's results head and its bar, CLAUDE.md "Ergebnis-Kopf ruhig"): a neutral capsule – black 5 % on
      light ground (white 8 % on dark, below), the words dark, a small grey ×. No black, no orange edge. */
-  --filter-chip-bg: #e6e6ea;
-  --filter-chip-bg-hover: #dcdce1;
+  --filter-chip-bg: #e3e3e8;
+  --filter-chip-bg-hover: #d8d8de;
   /* The header's search capsule and its panels (CLAUDE.md "Such-Kapsel und Panels"): chips grey 6 %, hover a step darker; the active field. */
-  --search-chip: #e6e6ea;
+  --search-chip: #e3e3e8;
   --search-chip-hover: #dcdce1;
   --search-field-on: rgb(0 0 0 / 0.05);
   /* Words on a dark fill (CLAUDE.md "Schrift auf dunklen Flächen"): always light – a chosen chip, the primary button. */
@@ -215,7 +215,7 @@
   /* Explore's rows (.row-strip): near black → Simpulo's orange only faintly over black. */
   --row-strip-from: #141414;
   --row-strip-to: #2a1e18;
-  --chip-bg-hover: #dcdce1;
+  --chip-bg-hover: #d8d8de;
   --filters-capsule: rgba(255, 255, 255, 0.6);
   --panel-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), 0 8px 24px rgba(0, 0, 0, 0.06);
   /* Raised surfaces (popovers, menus, sheets, toasts): pure white, a soft shadow. */
@@ -223,7 +223,7 @@
   --glass-solid: #ffffff;
   --glass-blur: none;
   --glass-edge: inset 0 0 0 1px rgba(0, 0, 0, 0.04);
-  --glass-shadow: 0 2px 6px rgba(0, 0, 0, 0.04), 0 16px 40px rgba(0, 0, 0, 0.1);
+  --glass-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 2px 6px rgba(0, 0, 0, 0.05), 0 16px 40px rgba(0, 0, 0, 0.11);
   --card-soft: rgba(255, 253, 250, 0.7);
   --card-soft-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.7), 0 0 0 1px rgba(34, 30, 27, 0.06);
   --card-soft-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 12px 32px rgba(40, 32, 26, 0.06);
@@ -246,9 +246,9 @@
    (shadow-(--shadow-sm) …), never an rgba() of their own. ── */
 :root {
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.06);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.06);
+  --shadow-sm: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 10px 28px rgba(0, 0, 0, 0.09);
+  --shadow-card: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.05), 0 10px 28px rgba(0, 0, 0, 0.07);
   --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.12);
   --shadow-raised: 0 2px 10px rgba(34, 30, 27, 0.14);
   /* A button lifting on hover, a floating button. */

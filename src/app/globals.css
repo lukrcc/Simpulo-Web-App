@@ -4036,3 +4036,18 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
     pointer-events: auto;
   }
 }
+
+/* The logo pill = the nav capsule (CLAUDE.md "Logo-Pille einheitlich"), from 744px: the same height (--float-top-h), the same full radius and
+   the same glass (.material + "each capsule its own glass") – so both sit on one line. */
+@media (min-width: 46.5rem) {
+  :root [data-floating-header] [data-logo-home] {
+    height: var(--float-top-h);
+    border-radius: 9999px;
+  }
+}
+
+/* The lighter page (CLAUDE.md "Seitenhintergrund heller", light only): on #F8F8F9 the white surfaces without a shadow token of their own –
+   Settings' groups, the plain raised cards, the flows' option cards – get the same fine 1px edge the shadow tokens now carry. Dark untouched. */
+:root:not([data-theme="dark"]) :is([class*="bg-(--settings-group)"], [class*="bg-(--raised-plain)"], [class*="bg-(--create-option)"]) {
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06);
+}
