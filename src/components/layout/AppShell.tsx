@@ -1,4 +1,5 @@
 import { MoveInHost } from "@/components/checkout/MoveInHost";
+import { SearchShortcut } from "@/components/explore/SearchShortcut";
 import { VerifySheet } from "@/components/verification/VerifySheet";
 import { QuickIntroSheet } from "@/components/profile/QuickIntroSheet";
 import { HelpFeedbackSheet } from "@/components/help/HelpFeedback";
@@ -32,6 +33,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* "Help & feedback": one sheet for the whole app, opened from the footer and Settings (lib/support/feedback.ts). */}
       <Suspense fallback={null}>
         <HelpFeedbackSheet />
+      </Suspense>
+      {/* ⌘K / "/" → Explore's search, on every page (CLAUDE.md "Logo-Pille überall gleich"). */}
+      <Suspense fallback={null}>
+        <SearchShortcut />
       </Suspense>
       {/* The page before a House's detail page – its contextual back (lib/houseOrigin.ts). */}
       <Suspense fallback={null}>

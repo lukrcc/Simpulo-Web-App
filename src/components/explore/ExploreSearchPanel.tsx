@@ -13,7 +13,8 @@ import { Img } from "@/components/ui/Img";
 import { MenuLayer } from "@/components/ui/MenuLayer";
 import { clearedPanel, FilterFields } from "@/components/explore/ExploreFilterFields";
 import { ALL_PLACES, placeById } from "@/lib/data/places";
-import type { ExploreFilters } from "@/lib/exploreFilters";
+import { activeCount, type ExploreFilters } from "@/lib/exploreFilters";
+import { isPeople } from "@/lib/data/taxonomy";
 import { closeExploreSearch, readRecent, rememberSearch, useExploreSearchOpen, type RecentSearch } from "@/lib/exploreSearchPanel";
 import { startHref } from "@/lib/startSuggested";
 import { findUser, useStore } from "@/lib/store";
@@ -102,6 +103,7 @@ export function ExploreSearchPanel({ filters, update, count, stays }: { filters:
     { key: "houses", title: t("houses") },
   ];
   const n = count(draft);
+  const activeN = activeCount({ ...draft, text: null, place: null, taxa: draft.taxa.filter((k) => !isPeople(k)) });
   const place = placeById(filters.place);
 
   return (
@@ -180,9 +182,13 @@ export function ExploreSearchPanel({ filters, update, count, stays }: { filters:
           </div>
         </div>
         <div className="flex items-center justify-between gap-3 bg-(--surface) px-4 py-3 shadow-(--shadow-sm)">
-          <button type="button" data-filters-clear onClick={() => setDraft((d) => ({ ...d, ...clearedPanel(d) }))} className="text-body font-semibold text-ink underline underline-offset-4">
-            {tp("clearAll")}
-          </button>
+          <span className="flex min-w-0 items-baseline gap-3">
+            <button type="button" data-filters-clear onClick={() => setDraft((d) => ({ ...d, ...clearedPanel(d) }))} className="text-body font-semibold text-ink underline underline-offset-4">
+              {tp("clearAll")}
+            </button>
+            {/* The active filters' count lives here (the pill only shows a dot – CLAUDE.md "Logo-Pille überall gleich"). */}
+            {activeN > 0 && <span data-search-panel-count className="text-small text-muted">{tp("activeFilters", { count: activeN })}</span>}
+          </span>
           <Button
             data-filters-show
             disabled={n === 0}

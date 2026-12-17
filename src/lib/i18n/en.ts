@@ -1582,6 +1582,7 @@ const en = {
       "pillSearch": "search",
       "openSearch": "Search places and Houses",
       "openSearchCount": "Search places and Houses, {count} filters active",
+      "openSearchActive": "Search places and Houses, filters active",
       "panel": {
         "title": "Filters",
         "when": "When",
@@ -1594,6 +1595,7 @@ const en = {
         "upTo": "Up to {price}",
         "filming": "Filming",
         "clearAll": "Clear all",
+        "activeFilters": "{count, plural, one {# filter on} other {# filters on}}",
         "show": "{count, plural, =0 {No Houses – adjust filters} one {Show # House} other {Show # Houses}}"
       },
       "chipFilming": "Filming: {value}"

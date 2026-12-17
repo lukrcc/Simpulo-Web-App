@@ -31,7 +31,6 @@ import { BeFirstHere, NearbyShelf, NoHouseYet, NotifyLine } from "@/components/e
 import { IntentResults } from "@/components/explore/IntentResults";
 import { IdeasRow, PlacesCrewRow } from "@/components/explore/IdeasRows";
 import { ExploreSearchPanel } from "@/components/explore/ExploreSearchPanel";
-import { openExploreSearch } from "@/lib/exploreSearchPanel";
 import { getVisibleHouses } from "@/lib/data/visibleHouses";
 import { canPay, launch, showsExamples, useDepthChoice, usePlatformPhase } from "@/config/platform";
 import { HOST_APPLY_HREF, useJoinWaitlist } from "@/components/platform/useJoinWaitlist";
@@ -506,7 +505,6 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
     <div className="explore-root" onClickCapture={rememberFeed}>
       {/* The search panel under the logo pill (CLAUDE.md "Suche in der Logo-Pille"): one, opened by the pill, ⌘K / "/" and the phones' line. */}
       {filterRow && <ExploreSearchPanel filters={filters} update={update} count={(f) => countFor({ ex: f, pf: EMPTY_PLACE_FILTERS })} stays={listed} />}
-      {filterRow && <SearchShortcut />}
       {/* The header's search (CLAUDE.md "Explore – Houses | Places"): Houses | Places · the field · ⚙ in the bar from 744px; the round 🔍
           and the full-screen search on phones. No second bar, no search or filter buttons in the page. */}
       {quickSearch && <ExploreTools view="houses" state={searchState} onApply={applySearch} count={countFor} />}
@@ -748,18 +746,3 @@ function matchesText(s: Stay, text: string, vibeLabel: string, hostName: string 
   return text.split(/\s+/).every((word) => hay.includes(word));
 }
 
-/** ⌘K (Ctrl+K) and "/" open Explore's search panel – not while typing in a field. */
-function SearchShortcut() {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const typing = (e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]");
-      if ((e.key === "k" && (e.metaKey || e.ctrlKey)) || (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey)) {
-        e.preventDefault();
-        openExploreSearch();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-  return null;
-}

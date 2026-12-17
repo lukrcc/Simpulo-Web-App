@@ -18,6 +18,7 @@ export function closeExploreSearch() {
   open = false;
   emit();
 }
+export const isExploreSearchOpen = () => open;
 export function useExploreSearchOpen(): boolean {
   return useSyncExternalStore(
     (l) => {

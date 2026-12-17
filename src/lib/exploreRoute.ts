@@ -1,6 +1,5 @@
-// The one place that says where the logo pill searches (CLAUDE.md "Logo-Pille einheitlich"): only on Explore's own route ("/" and "/houses",
-// the feed without a scope). Everywhere else – You, Find people, Start a House, Messages, Profile, detail pages, Places, See-all pages – the
-// pill is the plain "simpulo" → Explore. No other component decides this.
+// The one place that says which route is Explore's own (CLAUDE.md "Logo-Pille überall gleich"): "/" and "/houses". There the pill, ⌘K and "/"
+// open the search panel in place; on every other route they go to Explore with the panel already open (components/explore/useOpenSearch.ts).
 export const EXPLORE_SEARCH_ROUTES: readonly string[] = ["/", "/houses"];
 
 export function isExploreSearchRoute(pathname: string | null): boolean {
