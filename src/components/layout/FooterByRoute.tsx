@@ -4,6 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { footerOf } from "@/config/footer";
 import { useStore } from "@/lib/store";
+import { useHydrated } from "@/lib/useHydrated";
 import { LegalLine } from "./LegalLine";
 import { FooterThemeToggle } from "./FooterThemeToggle";
 
@@ -12,8 +13,12 @@ import { FooterThemeToggle } from "./FooterThemeToggle";
  * html[data-footer="none"] main: --tabbar-safe) – a one-screen page like the profile then needs no scrolling.
  */
 export function FooterByRoute({ large, slim }: { large: ReactNode; slim: ReactNode }) {
-  // Signed in, the start page and Explore have none (the store's first render is the server's: logged out, so hydration matches).
-  const loggedIn = Boolean(useStore().currentUserId);
+  // Signed in: no footer. The login only after the mount (useHydrated): the footer sits in a Suspense boundary that hydrates late – by then
+  // the store has already restored this browser's session, so reading it in the first render gave "none" where the server drew the large
+  // footer (the hydration error). Server and first client render now agree: logged out; the real value follows right after.
+  const store = useStore();
+  const hydrated = useHydrated();
+  const loggedIn = hydrated && Boolean(store.currentUserId);
   const variant = footerOf(usePathname(), useSearchParams(), loggedIn);
   useEffect(() => {
     document.documentElement.dataset.footer = variant;

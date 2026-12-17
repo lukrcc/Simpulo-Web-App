@@ -8,13 +8,17 @@ import { useTranslations } from "next-intl";
 import { FOOTER_ALL } from "@/config/footer";
 import { usePlatformPhase } from "@/config/platform";
 import { footerPlaces, footerThemes } from "@/lib/footerLinks";
-import { useStore } from "@/lib/store";
+import { SERVER_STAYS, useStore } from "@/lib/store";
+import { useHydrated } from "@/lib/useHydrated";
 import { FooterColumn } from "./FooterColumn";
 
 export function FooterDiscover({ linkClass }: { linkClass: string }) {
   const t = useTranslations("footer.large");
   const tVibe = useTranslations("common.vibes");
-  const { stays } = useStore();
+  // Late hydration (the footer sits in a Suspense boundary): by then the store may already hold this browser's data – the first render
+  // must still be the server's (SERVER_STAYS), the browser's right after.
+  const store = useStore();
+  const stays = useHydrated() ? store.stays : SERVER_STAYS;
   const phase = usePlatformPhase();
   const places = footerPlaces(stays, phase);
   const themes = footerThemes(stays, phase);

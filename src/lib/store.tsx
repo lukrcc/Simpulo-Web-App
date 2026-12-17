@@ -1061,6 +1061,9 @@ const launchData = () => USES_MOCK_DATA && readDevSetting("dataMode") === "launc
 
 /** Server render and hydration always start from the full data; another preset is swapped in right after. */
 const initialState: StoreState = buildInitialState(getData("live"));
+/** The Houses the server renders with (the live data, logged out) – for parts that hydrate late inside a Suspense boundary, while the store
+ *  may already hold this browser's data: their first render reads this, then the store (CLAUDE.md "Hydration"). */
+export const SERVER_STAYS = initialState.stays;
 
 /** The growth bits kept in this browser across reloads (mock – no backend). Seeded events are left out. */
 interface PersistedGrowth {
