@@ -5,7 +5,7 @@ import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("install");
-  return pageMetadata({ title: t("getTitle"), description: t("getLead"), path: "/get" });
+  return pageMetadata({ title: t("getTitle"), description: t("getLead"), path: "/app" });
 }
 
 /**

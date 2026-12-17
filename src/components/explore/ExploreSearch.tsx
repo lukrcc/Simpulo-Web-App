@@ -623,7 +623,7 @@ const PANEL_GROUPS: Readonly<Record<PanelMode, readonly (string | readonly strin
 const MORPH_MS = 320;
 const CONTENT_DELAY_MS = 80;
 /** The budget's steps: €100 a bar from €300, the last "€1,500+". */
-const BUDGET = { min: 300, max: 1500, step: 50, bucket: 100 } as const;
+export const BUDGET = { min: 300, max: 1500, step: 50, bucket: 100 } as const;
 
 /**
  * The Houses' search and filter panel (CLAUDE.md "Such- und Filter-Panel", from 744px). It lies UNDER the top bar (12px below it; the
@@ -766,7 +766,7 @@ function HousesPanel({ mode, draft, setDraft, sections, n, onApply, onClose, anc
  * person – and under it a range slider with two thumbs over the chart's full width; right the range ("€400 – €900") or "Any". Bars inside
  * the range strong (the text colour – graphite, dark light), outside faint.
  */
-function BudgetRange({ value, onChange, label }: { value: { min: number; max: number } | null; onChange: (v: { min: number; max: number } | null) => void; label: string }) {
+export function BudgetRange({ value, onChange, label }: { value: { min: number; max: number } | null; onChange: (v: { min: number; max: number } | null) => void; label: string }) {
   const t = useTranslations("explore.searchBar.detail");
   const price = usePlacePrice();
   const store = useStore();

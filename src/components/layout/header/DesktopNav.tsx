@@ -6,7 +6,7 @@
 // Right of ♡ the theme button (☾/☀) and the account: signed in the avatar (its menu), as a guest "Log in" and "Join" (the one filled capsule). Phones and tablets
 // below 1024px: nothing of this – they keep the tab bar.
 import { ProfileTrigger } from "@/components/profile/ProfileModal";
-import { CircleUserRound, LogOut, MessageCircle, Moon, Settings as SettingsIcon, Smartphone, Sun, UserRound, ArrowLeftRight, CircleHelp } from "lucide-react";
+import { KeyRound, LogOut, MessageCircle, Moon, Settings as SettingsIcon, Smartphone, Sun, UserRound, ArrowLeftRight, CircleHelp } from "lucide-react";
 import { openGetApp } from "@/components/GetAppDialog";
 import { useIsStandalone } from "@/lib/install";
 import { useThemeToggle } from "@/components/settings/ThemeSwitch";
@@ -65,7 +65,7 @@ export function DesktopNav() {
     <nav data-desktop-nav aria-label={t("label")} className="flex h-full shrink-0 items-center gap-1 max-lg:hidden">
       <NavItem href="/" label={t("explore")} icon={<CompassTab aria-hidden active={false} strokeWidth={1.75} />} active={EXPLORE_RE.test(pathname)} />
       {/* You (CLAUDE.md "You-Tab"): Manage and Network in one; its badge the open tasks (the round Manage button is gone). */}
-      <NavItem href="/you" label={t("you")} icon={<CircleUserRound aria-hidden strokeWidth={1.75} />} active={on("/you") || on("/manage")} badge={signedIn ? badges.manage : 0} />
+      <NavItem href="/you" label={t("you")} icon={<KeyRound aria-hidden strokeWidth={1.75} />} active={on("/you") || on("/manage") || /^\/houses\/[^/]+/.test(pathname)} badge={signedIn ? badges.manage : 0} />
       <span aria-hidden data-nav-divider className="mx-1 h-5 w-px shrink-0 bg-line" />
       <NavItem href="/go" label={tc("findPeople")} icon={<PeopleAccent aria-hidden />} active={on("/go")} accent />
       <NavItem href={openEntry.href} label={tc("openHouse")} icon={<HousePlusAccent aria-hidden />} active={on("/create")} accent />

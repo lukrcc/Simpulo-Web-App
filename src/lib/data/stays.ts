@@ -51,7 +51,9 @@ export { isListedStay };
 
 export const citySlugOf = (stay: Pick<Stay, "city">) => slugify(stay.city);
 /** "Bali, Indonesia" → "Indonesia" */
-export const countryOf = (stay: Pick<Stay, "region">) => stay.region.split(",").at(-1)?.trim() ?? stay.region;
+/** A House's country: its location's country (the region's last part only as a fallback – "Bali" alone named an island, not a country:
+ *  one place counted as "2 countries"). */
+export const countryOf = (stay: Pick<Stay, "region"> & { location?: Pick<Stay["location"], "country"> }) => stay.location?.country || (stay.region.split(",").at(-1)?.trim() ?? stay.region);
 
 /** The order everywhere public: soonest start first. */
 const bySoonest = (a: Stay, b: Stay) => a.startDate.localeCompare(b.startDate);

@@ -16,6 +16,7 @@ import { useFormat } from "@/i18n/format";
 import { isVerified } from "@/lib/verification";
 import { Img } from "@/components/ui/Img";
 import { crewInOf, findUser, getCurrentUser, isSimpuloThread, settingsOf, useStore } from "@/lib/store";
+import { setChatInfoOpen, useChatInfoOpen } from "@/lib/messengerLayout";
 import { useToast } from "@/components/ui/Toast";
 import type { Stay, Thread, User } from "@/lib/types";
 import type { MoreMenuItem } from "@/components/ui/MoreMenu";
@@ -82,38 +83,38 @@ function useChatHead({ thread, stay, other, size }: { thread?: Thread; stay?: St
 }
 
 /**
- * The top bar's pill on /messages (CLAUDE.md "Messages – Chat-Info in der Top-Bar", from 744px): where the search pill stands, the open chat –
- * the picture (a House a rounded square, a person a circle), the title on one line (…), under it small "place · dates · N of M in" or a person's
- * context; the same height and style as the bar's other pills. A House chat leads to the House page, a person opens their card (openProfile).
+ * The chat capsule (CLAUDE.md "Messages – Chat-Kapsel mit House-Panel", from 744px, only with a chat open): where "simpulo search" stands, from
+ * the left edge to ~24px before the middle capsule; the same height, radius and glass. The round House photo (a person's avatar), the title, under
+ * it "place · dates · N of M in" (a person: their name and the House you share), a chevron right. A click opens and closes the panel beside the
+ * chat (ChatInfoPanel); Esc and its ✕ close it too.
  */
 export function ChatTopPill({ thread, stay, other }: { thread?: Thread; stay?: Stay; other?: User }) {
-  const { picture, name, context, href, person } = useChatHead({ thread, stay, other, size: 28 });
-  const pill = "material float-press pointer-events-auto flex h-(--float-height) max-w-[min(360px,32vw)] min-w-0 items-center gap-2.5 rounded-full pl-1.5 pr-4 text-left";
-  const inner = (
-    <>
-      {picture}
-      <span className="flex min-w-0 flex-col leading-tight">
-        <span className="truncate text-nav font-semibold text-ink">{name}</span>
-        {context && <span className="truncate text-caption text-muted">{context}</span>}
-      </span>
-    </>
-  );
-  if (person)
-    return (
-      <ProfileTrigger userId={person.id} data-chat-top-pill className={pill}>
-        {inner}
-      </ProfileTrigger>
-    );
-  if (href)
-    return (
-      <Link href={href} data-chat-top-pill className={pill}>
-        {inner}
-      </Link>
-    );
+  const t = useTranslations("messages.thread.info");
+  const store = useStore();
+  const open = useChatInfoOpen();
+  const { name } = useChatHead({ thread, stay, other, size: 28 });
+  // Round pictures always (a House's photo too). Only the name – no place, dates or head count (CLAUDE.md "House-Verwaltung als Kachel-Seite").
+  const cover = stay ? housePhotos(stay, findUser(store, stay.hostId))[0] : undefined;
   return (
-    <span data-chat-top-pill className={pill}>
-      {inner}
-    </span>
+    <button
+      type="button"
+      data-chat-top-pill
+      data-chat-capsule
+      aria-expanded={open}
+      aria-label={t(open ? "close" : "openFor", { name })}
+      onClick={() => setChatInfoOpen(!open)}
+      className="material float-press pointer-events-auto flex h-(--float-height) w-full min-w-0 max-w-[min(360px,40vw)] items-center gap-2.5 rounded-full pl-1.5 pr-3 text-left lg:max-w-none"
+    >
+      {other ? (
+        <PersonPhoto src={other.photos[0]} alt="" name={other.name} size={28} className="size-7 shrink-0" />
+      ) : (
+        <span className="relative size-7 shrink-0 overflow-hidden rounded-full bg-(--fill)">{cover && <Img src={cover} alt="" fill sizes="28px" className="object-cover" />}</span>
+      )}
+      <span className="flex min-w-0 flex-1 flex-col leading-tight">
+        <span className="truncate text-nav font-semibold text-ink">{name}</span>
+      </span>
+      <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted transition-transform duration-150", open && "rotate-90")} />
+    </button>
   );
 }
 

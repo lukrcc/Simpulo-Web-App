@@ -84,6 +84,7 @@ import {
   readDrafts,
   draftById,
   newDraftId,
+  hostAgainForm,
   stepsLeftOf,
   type Draft,
   readTemplates,
@@ -185,11 +186,12 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const format = useFormat();
   const monthName = useMonthName();
   const hostPremium = useFeatureFlag("hostPremium");
+  const offerOn = useFeatureFlag("offerSomething");
   const details = detailsFor(hostPremium);
   // Social depth (config/platform.ts): its step only while the choice is on; fixed after the first booking (lib/depth.ts).
   const depthOn = useDepthChoice();
   // A new House: one step, one question (config/open-house-steps.ts) – which steps apply follows the answers ("I have a place", one's own place).
-  const newFlowOf = (f: FormState) => openHouseSteps({ placeMode: f.placeMode, ownPlace: Boolean(f.placeId), simpuloPlace: Boolean(f.simpuloPlaceId), depthOn, hasPlace: f.placeSource === "link" || f.placeSource === "simpulo", linkPlace: f.placeSource === "link", flexible: f.datesMode !== "exact", creator: (editing ? hasCreatorTheme([f.vibe, ...f.moreVibes]) : f.people.includes("creators")) }).map((s) => s.id as StepKey);
+  const newFlowOf = (f: FormState) => openHouseSteps({ placeMode: f.placeMode, ownPlace: Boolean(f.placeId), simpuloPlace: Boolean(f.simpuloPlaceId), depthOn, hasPlace: f.placeSource === "link" || f.placeSource === "simpulo", linkPlace: f.placeSource === "link", flexible: f.datesMode !== "exact", offer: offerOn, creator: (editing ? hasCreatorTheme([f.vibe, ...f.moreVibes]) : f.people.includes("creators")) }).map((s) => s.id as StepKey);
   const depthIsLocked = editing ? depthLocked(editing, store) : false;
   /** Where an optional detail leads back to: the list when editing, "Ready to open?" for a new House. */
   const home: StepKey = editing ? "details" : "ready";
@@ -211,6 +213,9 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   });
   // Which draft this flow writes to – a new one unless a draft was opened; "From scratch", a template and the top bar start another.
   const [draftId, setDraftId] = useState(() => draft?.id ?? (restore ? newDraftId() : ""));
+  // A draft is saved only once a question was answered by hand (CLAUDE.md "Start a House – Schritt 0 in zwei Reihen"): opening /create, a
+  // link's prefill (?place=…), a template or "Host again" alone write nothing – an opened draft is answered already.
+  const [answered, setAnswered] = useState(() => Boolean(draft));
   // Step 0's "Continue" card: the last edited draft (not the one open now).
   // Step 0's draft cards: every draft of this person, the newest first (CLAUDE.md "Start a House – Schritt 0").
   const [drafts, setDrafts] = useState<Draft[]>(() => (restore && !editing && !draft ? readDrafts() : []));
@@ -391,13 +396,14 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   // Autosave: every change is the draft (not while it's still open which one it'll be, not once opened, and never when editing).
   const ownerId = me?.id ?? null;
   useEffect(() => {
-    if (!restore || editing || openedId || !draftId || !hasContent(form)) return;
+    if (!restore || editing || openedId || !draftId || !answered || !hasContent(form)) return;
     writeDraft({ id: draftId, form, step, savedAt: new Date().toISOString(), ownerId });
-  }, [form, step, restore, editing, openedId, ownerId, draftId]);
+  }, [form, step, restore, editing, openedId, ownerId, draftId, answered]);
 
   /** A fresh form under a new draft id (the open draft stays saved as it is). */
   function freshDraft(filled: FormState) {
     setDraftId(newDraftId());
+    setAnswered(false);
     setForm(filled);
     setSkip(new Set());
     setContinuing(null);
@@ -417,6 +423,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   /** "Continue" (step 0) or a draft's link: that draft, at the step it was left at (if that step is still in its flow). */
   function continueDraft(d: Draft) {
     setDraftId(d.id);
+    setAnswered(true);
     setForm(d.form);
     setSkip(new Set());
     setContinuing(d.savedAt);
@@ -430,6 +437,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   function startOver(filled: Partial<FormState> = {}) {
     clearDraft(draftId);
     setDraftId(newDraftId());
+    setAnswered(false);
     setJump(null);
     const fresh = { ...initialForm, ...filled };
     setForm(fresh);
@@ -457,7 +465,9 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   // A Simpulo Place's free months – the only ones "When?" offers.
   const simpuloPlace = form.simpuloPlaceId ? store.places.find((p) => p.id === form.simpuloPlaceId) : undefined;
   const simpuloMonths = simpuloPlace ? availableMonthsOf(simpuloPlace) : undefined;
-  const patch = (changes: Partial<FormState>) =>
+  const patch = (changes: Partial<FormState>) => {
+    // A question answered (by hand): from now on the draft saves itself.
+    setAnswered(true);
     setForm((f) => {
       let next = { ...f, ...changes };
       // The three layers (CLAUDE.md "Themes in drei Ebenen"): the old theme follows people + activities (a new House only).
@@ -478,6 +488,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       const simpulo = next.simpuloPlaceId ? store.places.find((p) => p.id === next.simpuloPlaceId) : undefined;
       return simpulo ? { ...next, totalPrice: simpuloRent(simpulo, next, todayString()) } : next;
     });
+  };
 
   function touch(key: FieldKey) {
     setTouched((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
@@ -774,6 +785,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const taxonName = useTaxonName();
   const tCreator = useTranslations("creator");
   const tReview = useTranslations("create.newFlow.review");
+  const tMix = useTranslations("crewMix");
   const cardStay: Stay = editing ? previewStay : { ...previewStay, title: previewStay.title || titleIdeas[0] || themeName };
   const placeLabelOf = () => {
     const rooms = Number(form.linkRooms) > 0 ? ` · ${tHouseVibe("crewPlace.cardRooms", { count: Math.round(Number(form.linkRooms)) })}` : "";
@@ -826,7 +838,20 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const tLength = useTranslations("common.durationSteps");
   const resume = drafts
     .filter((d) => !d.ownerId || d.ownerId === me?.id)
-    .map((d) => ({ id: d.id, form: d.form, stepsLeft: stepsLeftOf(d, newFlowOf(d.form)), open: () => continueDraft(d), remove: () => removeDraft(d) }));
+    .map((d) => {
+      const stepsLeft = stepsLeftOf(d, newFlowOf(d.form));
+      const total = newFlowOf(d.form).filter((k) => k !== "start").length;
+      return { id: d.id, form: d.form, stepsLeft, progress: total ? (total - stepsLeft) / total : 0, open: () => continueDraft(d), remove: () => removeDraft(d) };
+    });
+  // "Host again" (CLAUDE.md "Start a House – Schritt 0 in zwei Reihen"): Houses this person hosted that are over – never ones they were only a
+  // guest in. A click copies one as a new draft (dates and crew empty) and opens the review.
+  const hostAgain = step !== "start" || !me ? [] : store.stays
+    .filter((s) => s.hostId === me.id && s.endDate < today && !s.isExample && !s.cancelledAt && !s.takenDownAt)
+    .toSorted((a, b) => b.endDate.localeCompare(a.endDate))
+    .map((stay) => ({ stay, open: () => {
+      freshDraft(hostAgainForm(stay));
+      open("ready");
+    } }));
   /** ✕ on a draft card: gone at once, "Draft deleted · Undo" for 5s at the bottom – no question first. */
   function removeDraft(d: Draft) {
     clearDraft(d.id);
@@ -871,7 +896,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
         ...(flowSteps0.includes("creatorFormats")
           ? [{ key: "creator" as const, value: [(form.creator?.formats ?? []).map((f) => tCreator(`formats.${f}`)).join(", "), form.creator?.size ? tCreator(`sizes.${sizeKey(form.creator.size)}`) : "", form.filming ? tCreator(`filming.${form.filming}.name`) : ""].filter(Boolean).join(" · "), onOpen: jumpTo(["creatorFormats", "creatorSize", "creatorFilming"]) }]
           : []),
-        { key: "vibe", value: tHouseVibe(`vibes.${form.houseVibe}.name`), onOpen: jumpTo(["houseVibe"]) },
+        { key: "vibe", value: [tHouseVibe(`vibes.${form.houseVibe}.name`), form.crewMix ? tMix(`${form.crewMix}.name`) : ""].filter(Boolean).join(" · "), onOpen: jumpTo(["houseVibe"]) },
         { key: "crew", value: format.people(form.spotsTotal), onOpen: jumpTo(["crew"]) },
         {
           key: "place",
@@ -882,12 +907,13 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
         { key: "title", value: form.title.trim() || autoTitle, onOpen: jumpTo(["finishTitle"]) },
         { key: "photo", value: tReview(form.photoPicked ? "photoOwn" : "photoAuto"), onOpen: jumpTo(["finishPhoto"]) },
         { key: "join", value: tReview(form.joinMode === "instant" ? "anyone" : "request"), onOpen: jumpTo(["finishJoin"]) },
-        { key: "offer", value: form.houseType === "hosted" ? form.offerText.trim() || tReview("offerYes") : tReview("offerNo"), onOpen: jumpTo(["finishOffer"]) },
+        // "Offer something" only behind its flag (off): no row, no step (CLAUDE.md "Interessen, Skills, Crew-Art").
+        ...(offerOn ? [{ key: "offer" as const, value: form.houseType === "hosted" ? form.offerText.trim() || tReview("offerYes") : tReview("offerNo"), onOpen: jumpTo(["finishOffer"]) }] : []),
       ];
   const body = (
     <>
       {step === SOURCE_STEP && <SourceStep {...stepProps} places={myPlaces} windows={windowCounts} />}
-      {step === "start" && <StartStep onScratch={fromScratch} onTemplate={applyTemplate} drafts={resume} />}
+      {step === "start" && <StartStep onScratch={fromScratch} onTemplate={applyTemplate} drafts={resume} hostAgain={hostAgain} />}
       {step === "vibe" && (editing ? <VibeStep {...stepProps} editing /> : (
         <div id={fieldId("vibe")} tabIndex={-1} className="w-full space-y-3 outline-none">
           <PeopleStep value={form.people} onChange={(people) => patch({ people })} />
@@ -898,7 +924,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       {step === "creatorFormats" && !editing && <CreatorFormatsStep value={form.creator?.formats ?? []} onChange={(formats) => patch({ creator: { formats, size: form.creator?.size ?? null } })} />}
       {step === "creatorSize" && !editing && <CreatorSizeStep value={form.creator?.size ?? null} onPick={(size) => { patch({ creator: { formats: form.creator?.formats ?? [], size } }); advanceSoon(); }} />}
       {step === "creatorFilming" && !editing && <CreatorFilmingStep value={form.filming} onPick={(filming) => { patch({ filming }); advanceSoon(); }} />}
-      {step === "houseVibe" && !editing && <HouseVibeStep {...stepProps} onPicked={advanceSoon} />}
+      {step === "houseVibe" && !editing && <HouseVibeStep {...stepProps} />}
       {step === "dateMode" && !editing && <DateModeStep {...stepProps} today={today} onPicked={advanceSoon} />}
       {step === "length" && !editing && <LengthStep {...stepProps} today={today} />}
       {step === "whichMonth" && !editing && <MonthStep {...stepProps} today={today} allowedMonths={simpuloMonths} />}
@@ -1180,13 +1206,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
               step === "start" ? (
                 <>
                   <h1 className="text-h1 text-ink">{t("newFlow.start.title")}</h1>
-                  <p className="mt-1 flex max-w-[80ch] flex-wrap items-baseline gap-x-3 text-body text-muted">
-                    <span>{t("newFlow.start.subtitle")}</span>
-                    {/* Always in reach, however far the row is scrolled: the same as the "From scratch" card. */}
-                    <button type="button" data-scratch-link onClick={fromScratch} className="font-semibold text-ink underline-offset-4 hover:underline">
-                      {t("newFlow.start.scratchLink")}
-                    </button>
-                  </p>
+                  <p className="mt-1 max-w-[80ch] text-body text-muted">{t("newFlow.start.subtitle")}</p>
                 </>
               ) : undefined
             }

@@ -68,7 +68,7 @@ export function IdeasRow({ ideas, className }: { ideas: readonly Stay[]; classNa
 
 /** "This House doesn't exist yet": "I'm in" (a saved search filled from the idea – where, when, how long, people, activities, vibe – and
  *  one more interested) and "Host it instead" (Start a House filled from it). */
-function IdeaPanel({ idea, onClose }: { idea: Stay | null; onClose: () => void }) {
+export function IdeaPanel({ idea, onClose }: { idea: Stay | null; onClose: () => void }) {
   const t = useTranslations("houseIdeas");
   const store = useStore();
   const format = useFormat();

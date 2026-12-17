@@ -39,7 +39,12 @@ const CITIES: readonly City[] = [
 ];
 
 /** A theme as a pure vibe (no paid offer): the title, its line and the category – by city and the nth proposal there. */
-const THEMED: Record<string, { title: string; line: string; vibe: Vibe }> = {
+const THEMED: Record<string, { title: string; line: string; vibe: Vibe; filming?: "stream" | "some" }> = {
+  // Explore's shelves (CLAUDE.md "Explore als thematische Reihen"): ideas the Creator and Founder rows pin.
+  "bangkok-5": { title: "IRL House Bangkok", line: "Stream the city together – a set-up corner, late-night food runs.", vibe: "creator", filming: "stream" },
+  "chiangmai-1": { title: "Focus Month Chiang Mai", line: "Deep work in the mornings, mountain air in the evenings.", vibe: "founder" },
+  "lisbon-3": { title: "Creator Studio Lisbon", line: "Shoot, edit, post – golden-hour light on the terraces.", vibe: "creator", filming: "some" },
+  "canggu-11": { title: "Founder Focus Canggu", line: "Ship by day, surf at sunset, demo night on Fridays.", vibe: "founder" },
   "canggu-0": { title: "Surf month in Canggu", line: "Dawn patrol together, then work from the villa.", vibe: "surf-water" },
   "canggu-7": { title: "Creator house in Canggu", line: "Film, edit, post – and give each other honest feedback.", vibe: "creator" },
   "ubud-1": { title: "Writing retreat in Ubud", line: "Quiet mornings to write, rice-field walks in the afternoon.", vibe: "creator" },
@@ -61,6 +66,9 @@ const MOOD_IMAGES = ["/mock/homes/rooftop-1.webp", "/mock/homes/desk-2.webp", "/
 const DURATIONS = [1, 2, 1, 3, 1, 2] as const;
 const CREWS = [4, 5, 6, 5, 4, 6] as const;
 const addDays = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** "city-n" → the idea's id (the shelves pin ideas by it). */
+const KEY_IDS: Record<string, string> = {};
 
 function build(): Stay[] {
   const out: Stay[] = [];
@@ -116,7 +124,9 @@ function build(): Stay[] {
         featured: false,
         photos: [image],
         hostNote: themed?.line ?? MOOD_LINE[mood],
+        ...(themed?.filming && { filming: themed.filming }),
       } as unknown as Stay);
+      KEY_IDS[`${c.key}-${i}`] = id;
       n++;
     }
   }
@@ -127,3 +137,6 @@ export const SUGGESTED_HOUSES: readonly Stay[] = build();
 
 /** Is this a Suggested House (CLAUDE.md "Suggested Houses")? The old example Houses count as suggested too. */
 export const isSuggested = (stay: Pick<Stay, "kind" | "isExample">) => stay.kind === "suggested" || Boolean(stay.isExample);
+
+/** The id of the nth idea in a city ("bangkok-5" → "sg-…") – Explore's shelves pin ideas by it (lib/data/exploreShelves.ts). */
+export const suggestedIdOf = (key: string): string | undefined => KEY_IDS[key];

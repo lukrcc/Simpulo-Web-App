@@ -40,7 +40,8 @@ export function isNavActive(href: NavItem["href"], pathname: string | null): boo
   if (!pathname) return false;
   // Your houses: /your-houses and everything under it (one House, editing).
   // You (Manage and Network in one): /you and the Manage sub-pages (one House, editing, "See all").
-  if (href === "/you") return pathname === "/you" || pathname.startsWith("/manage/");
+  // Houses (/you): your Houses, money and people (/houses/costs, /houses/people) and one House's page (/houses/[id]).
+  if (href === "/you") return pathname === "/you" || pathname.startsWith("/manage/") || /^\/houses\/[^/]+/.test(pathname);
   // Explore covers the feed, House pages and the city landing pages.
   if (href === "/") return pathname === "/" || pathname === "/houses" || /^\/(house|co-living|collections)\//.test(pathname);
   // Places: the list and a place's page – not listing your own (/places/new).
@@ -77,5 +78,5 @@ export function hidesTabBar(pathname: string, loggedIn = false): boolean {
   const chat = /^\/(owner\/)?messages\/[^/]+/.test(pathname);
   // Open a House (CLAUDE.md "Tab-Leiste in den Abläufen"): the bar stays from 744px (the flow saves its draft itself); phones hide it by CSS
   // (globals.css, [data-search-page="create"]) – their focus head and Back/Next bar stay as they were.
-  return (hasOwnHead(pathname) && !chat && pathname !== "/create") || (pathname.startsWith("/house/") && !loggedIn) || pathname === "/get" || pathname === "/welcome" || pathname === "/preview" || (pathname === "/list-your-place" && !loggedIn);
+  return (hasOwnHead(pathname) && !chat && pathname !== "/create") || (pathname.startsWith("/house/") && !loggedIn) || pathname === "/app" || pathname === "/welcome" || pathname === "/preview" || (pathname === "/list-your-place" && !loggedIn);
 }

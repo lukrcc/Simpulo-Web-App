@@ -1,6 +1,8 @@
 "use client";
 import { useTaxonName } from "@/components/creator/TaxonomySteps";
 import { taxaOf } from "@/lib/data/taxonomy";
+import { useIntoName } from "@/components/profile/IntoSkills";
+import { crewInterests } from "@/lib/crewProfile";
 import { FormatIcons } from "@/components/creator/CreatorSteps";
 
 import { startHref } from "@/lib/startSuggested";
@@ -143,6 +145,7 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
   const peopleHint = usePeopleSignal(stay);
   const signal = preview || stay.isExample ? null : peopleHint;
   const tCrew = useTranslations("common.ui.crewLine");
+  const tMix = useTranslations("crewMix");
   const tModel = useTranslations("house.model");
   const offer = offerOf(stay);
   // The cover first, then the rest of the House's world (the host's portrait belongs in the tab). The Spotlight shows one photo.
@@ -321,6 +324,8 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
           {invited && footer === "explore" && <Badge className="mb-2 [text-shadow:none]">{t("cards.invited")}</Badge>}
           {/* A Stream House (CLAUDE.md "Creator-Unterschritte"): said on the card, so nobody who wants quiet lands in one. */}
           {stay.filming === "stream" && <span data-stream-badge className={cn(PHOTO_BADGE, "mb-2 w-fit")}>{tCreator("streamHouse")}</span>}
+          {/* "What kind of crew?" (CLAUDE.md "Interessen, Skills, Crew-Art"): a small label, only when the host chose. */}
+          {stay.crewMix && <span data-crew-mix={stay.crewMix} className={cn(PHOTO_BADGE, "mb-2 w-fit")}>{tMix(`${stay.crewMix}.card`)}</span>}
           <h3 className={cn("line-clamp-2", context === "shelf" && "max-md:line-clamp-1", "text-card-title", cardTitle)}>{stay.title || t("untitledHouse")}</h3>
           {/* What the creator host makes: small icons under the title. */}
           {stay.creator?.formats.length ? <FormatIcons formats={stay.creator.formats} className="mt-1 text-on-image/85" /> : null}
@@ -333,6 +338,8 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
             {dateLine ?? (example ? monthYear : format.stayDates(stay))}
             {placeShortOf(stay) && ` · ${placeShortOf(stay)}`}
           </p>
+          {/* The crew's interests, counted from its members' profiles: "Into: Surf ×3 · Outdoor ×2" (top 3). */}
+          {footer === "explore" && <CrewIntoLine crew={crew} />}
           {footer === "archive" ? (
             // A profile's Houses (CLAUDE.md "Fremdes Profil – Houses als Explore-Karten"): instead of price and spots one dark-glass badge.
             status && <div className="mt-3 flex [text-shadow:none]">{status}</div>
@@ -524,7 +531,7 @@ function SignalLine({ signal, size, className }: { signal: NonNullable<ReturnTyp
   return (
     <p className={cn("flex min-w-0 items-center gap-1.5 text-small font-semibold text-on-image", className)}>
       <PersonPhoto src={signal.user.photos[0]} alt="" name={signal.user.name} size={size} className={cn("shrink-0 border border-on-image/60", size === 22 ? "size-5.5" : "size-4")} />
-      <span className="truncate">{signal.role === "host" ? tPeople("hostedBy", { name: firstName(signal.user) }) : tPeople("isIn", { name: firstName(signal.user), others: signal.count - 1 })}</span>
+      <span className="truncate">{signal.role === "host" ? tPeople("hostedBy", { name: firstName(signal.user) }) : tPeople("isIn", { name: firstName(signal.user), others: signal.count - 1, count: signal.count })}</span>
     </p>
   );
 }
@@ -571,6 +578,19 @@ function CompactCrew({ stay, crew, urgent, facesOnly = false }: { stay: Stay; cr
 }
 
 /** "Focus · 1 month · own room": the lifestyle as a small capsule on the photo, then how long and which room. */
+/** "Into: Surf ×3 · Outdoor ×2" – the top 3 interests of the crew (lib/crewProfile); nothing when nobody said. */
+function CrewIntoLine({ crew }: { crew: readonly User[] }) {
+  const t = useTranslations("crewProfile");
+  const name = useIntoName();
+  const top = crewInterests(crew, 3);
+  if (top.length === 0) return null;
+  return (
+    <p data-crew-into className="mt-1 truncate text-small text-on-image/85">
+      {t("cardLine", { list: top.map((c) => (c.count > 1 ? t("times", { name: name(c.key), count: c.count }) : name(c.key))).join(" · ") })}
+    </p>
+  );
+}
+
 function ModelLine({ stay, badge }: { stay: Stay; badge?: string }) {
   const t = useTranslations("house.model");
   const tCommon = useTranslations("common");

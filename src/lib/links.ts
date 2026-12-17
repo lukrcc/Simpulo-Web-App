@@ -35,10 +35,10 @@ function withRef(path: string, ref?: string): string {
   return `${linkBase()}${path}${ref ? `?ref=${encodeURIComponent(ref)}` : ""}`;
 }
 
-/** /get – getting Simpulo on the phone. `ref` says where the link was found (footer, get, house-qr, …). */
-export const appLink = (ref?: string) => withRef("/get", ref);
-/** /get?src=qr – what every printed and on-screen QR code to the app leads to (the profile's "Get the app", the cards in Houses). */
-export const appQrLink = () => `${linkBase()}/get?src=qr`;
+/** /app – getting Simpulo on the phone. `ref` says where the link was found (footer, get, house-qr, …). */
+export const appLink = (ref?: string) => withRef("/app", ref);
+/** /app?src=qr – what every printed and on-screen QR code to the app leads to (the profile's "Get the app", the cards in Houses). */
+export const appQrLink = () => `${linkBase()}/app?src=qr`;
 /** /h/{slug} – a House (redirects to its page). */
 export const houseLink = (slug: string, ref?: string) => withRef(`/h/${encodeURIComponent(slug)}`, ref);
 /** /house/{slug} – the public House page: the one link shared outside, so every chat shows its own preview (lib/shareMeta.ts). */

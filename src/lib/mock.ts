@@ -87,6 +87,10 @@ export interface User extends Attribution {
   name: string;
   /** "Looking for" on the profile (CLAUDE.md "Profil – final"): short phrases, edited in Edit profile › About; the profile shows at most 3 */
   lookingFor?: string[];
+  /** Interests (CLAUDE.md "Interessen, Skills, Crew-Art"): optional, chips – the activities and a few more (lib/crewProfile.ts INTO) */
+  into?: import("@/lib/crewProfile").IntoKey[];
+  /** Skills they can share: free short chips (≤ 20 characters, validateUserText "skill") */
+  canShare?: string[];
   age: number;
   /** YYYY-MM-DD, private – Edit profile asks for it and derives `age` (the only thing shown) */
   birthDate?: string;
@@ -447,6 +451,17 @@ export interface ProgramItem {
 }
 
 /** What the host fills in before the House (Manage › Host tasks; Plan › Practical): check-in, what to bring, the Pro host's programme. */
+/** One of the crew's shared to-dos (Plan › Tasks, CLAUDE.md "Zentrale House-Seite"). */
+export interface HouseTodo {
+  id: string;
+  title: string;
+  /** Who took it on (unset: nobody yet) */
+  assigneeId?: string;
+  done: boolean;
+  createdBy: string;
+  createdAt: string;
+}
+
 export interface StayPractical {
   /** The exact address, when the host shared it (a check-in card in the chat) – else Plan › Practical shows the area */
   address?: string;
@@ -546,6 +561,10 @@ export interface Stay {
   typicalDay?: TypicalDayStop[];
   lookingForText: string;
   houseRules: string[];
+  /** Who may start a vote in the House's Plan (CLAUDE.md "Zentrale House-Seite"): the host only, or everyone in (unset: everyone) */
+  votesBy?: 'host' | 'all';
+  /** The crew's shared to-dos (Plan › Tasks): anyone in adds one, takes it on, ticks it off */
+  tasks?: HouseTodo[];
   interests: string[];
   status: StayStatus;
   acceptingRequests: boolean; // host's "Taking requests" switch – never flipped automatically
@@ -673,6 +692,8 @@ export interface Stay {
   moreVibes?: Vibe[];
   /** Open a House (CLAUDE.md "Open-a-House-Flow neu"): how the crew lives together – each their own thing · balanced · together */
   houseVibe?: "own" | "balanced" | "together";
+  /** "What kind of crew?" – the same focus or a mix (CLAUDE.md "Interessen, Skills, Crew-Art"); unset = no preference */
+  crewMix?: import("@/lib/crewProfile").CrewMix;
   /** A Creator House (CLAUDE.md "Creator-Unterschritte"): what the host makes and their (self-reported) size */
   creator?: CreatorInfo;
   /** Filming in the House: none · some · stream (a "Stream House") */
@@ -805,6 +826,8 @@ export interface Payment extends Attribution {
   paidAt?: string;
   /** The deadline steps already taken (lib/deadlines.ts, config/policies.ts DEADLINES): step id → when */
   deadlines?: Partial<Record<string, string>>;
+  /** "Mark as paid" (CLAUDE.md "House-Verwaltung als Kachel-Seite" › Costs): the guest says it's paid outside – the host confirms it */
+  claimedPaidAt?: string;
   /** "Remind" by hand – once: the host reminded this guest to pay */
   remindedAt?: string;
   /** Paid through the checkout with a deposit (CLAUDE.md "Bezahlen im Stripe-Testmodus") */
@@ -974,7 +997,9 @@ export type ChatCard =
   | { kind: 'notice'; notice: 'group' | 'house' | 'expired'; where: string; month: string; href: string; count?: number; size?: number }
   /** Someone asked you along on a group request (CLAUDE.md "Entscheidungen nur in Manage"): a status card in your Simpulo chat – "Review in
    *  Manage →" while it's open, the outcome after. Read live from the request. */
-  | { kind: 'joinRequest'; requestId: string };
+  | { kind: 'joinRequest'; requestId: string }
+  /** A crew to-do added in the House's Plan (CLAUDE.md "Zentrale House-Seite"): who took it on and done-or-not are read live from Stay.tasks. */
+  | { kind: 'task'; taskId: string; title: string };
 
 /**
  * App-generated line in a House thread: a translation key plus its values. Membership and the House's milestones only
@@ -2431,6 +2456,24 @@ for (const stay of coreStays.filter((s) => ['s5a', 's5b', 's5'].includes(s.id)))
   // The IRL House's payment window (48h) has 31h left.
   const irl = coreStays.find((s) => s.id === 's22');
   if (irl) irl.paymentDueAt = new Date(MOCK_HOUR + 31 * 3_600_000).toISOString();
+  // The House page's Plan › Tasks (CLAUDE.md "Zentrale House-Seite"): a few shared to-dos – host view (Fitness House Canggu, Lukas hosts) and
+  // guest view (IRL House Bangkok, Lukas is in).
+  const fit = coreStays.find((s) => s.id === 's1');
+  if (fit) {
+    fit.votesBy = 'all';
+    fit.tasks = [
+      { id: 'tk-s1-1', title: 'Book the airport pickup', assigneeId: 'u1', done: false, createdBy: 'u1', createdAt: new Date(MOCK_HOUR - 30 * 3_600_000).toISOString() },
+      { id: 'tk-s1-2', title: 'Buy groceries for the first night', done: false, createdBy: 'u4', createdAt: new Date(MOCK_HOUR - 20 * 3_600_000).toISOString() },
+      { id: 'tk-s1-3', title: 'Share the gym day passes', assigneeId: 'u4', done: true, createdBy: 'u1', createdAt: new Date(MOCK_HOUR - 50 * 3_600_000).toISOString() },
+    ];
+  }
+  if (irl) {
+    irl.votesBy = 'host';
+    irl.tasks = [
+      { id: 'tk-s22-1', title: 'Bring a ring light', done: false, createdBy: irl.hostId, createdAt: new Date(MOCK_HOUR - 10 * 3_600_000).toISOString() },
+      { id: 'tk-s22-2', title: 'Plan the first stream night', assigneeId: irl.hostId, done: false, createdBy: irl.hostId, createdAt: new Date(MOCK_HOUR - 8 * 3_600_000).toISOString() },
+    ];
+  }
   let i = 0;
   for (const request of joinRequests) {
     if (request.status !== 'pending') continue;
@@ -2573,6 +2616,13 @@ for (const user of users) {
   // Someone without any photo (u17, just signed up) stays that way – it's how the "no photo yet" states are tested.
   if (user.photos.length > 0) user.photos = [userFace(user.id), ...(house?.photos ?? [])];
 }
+/* "What kind of crew?" on some real Houses (CLAUDE.md "Interessen, Skills, Crew-Art"): about one in four focused, one in five mixed. */
+for (const stay of stays) {
+  if (stay.isExample || stay.crewMix) continue;
+  const n = [...stay.id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+  if (n % 5 === 0) stay.crewMix = "mix";
+  else if (n % 4 === 0) stay.crewMix = "focus";
+}
 /** A rough time zone per country for the mock's work hours. */
 const MOCK_TZ: Record<string, string> = { Germany: "CET", Austria: "CET", Switzerland: "CET", Netherlands: "CET", France: "CET", Spain: "CET", Italy: "CET", Portugal: "WET", Ireland: "GMT", "United Kingdom": "GMT", "United States": "EST", Canada: "EST", Brazil: "BRT", Mexico: "CST", Indonesia: "WITA", Thailand: "ICT", Vietnam: "ICT", Australia: "AEST", Japan: "JST", "South Africa": "SAST", India: "IST" };
 /* Interests: the categories of their own Houses, and two more per person. Reply times: a person's own pace with some spread. Both fixed per id. */
@@ -2580,6 +2630,12 @@ for (const user of users) {
   const seed = [...user.id].reduce((sum, ch, i) => sum + ch.charCodeAt(0) * (i + 7), 0);
   const own = stays.filter((s) => s.hostId === user.id).map((s) => s.vibe);
   user.interests ??= [...new Set([...own, VIBES[seed % VIBES.length].key, VIBES[(seed * 3 + 5) % VIBES.length].key])];
+  // Interests and skills (CLAUDE.md "Interessen, Skills, Crew-Art"): about five in six people tapped 2–4 interests, two in three a skill or
+  // two – fixed per id (the keys of lib/crewProfile INTO, the words of its suggestions).
+  const INTO_KEYS = ["surf", "fitness", "wellness", "adventure", "culture", "nightlife", "food", "outdoor", "gym", "cooking", "music", "reading", "gaming"] as const;
+  const SKILLS = ["Editing", "Photography", "Coding", "Design", "Languages", "Yoga", "Muay Thai", "Cooking", "Guitar", "Surf lessons"];
+  if (seed % 6 !== 0) user.into ??= [...new Set([0, 1, 2, 3].slice(0, 2 + (seed % 3)).map((i) => INTO_KEYS[(seed * (i + 3) + i * 5) % INTO_KEYS.length]))];
+  if (seed % 3 !== 0) user.canShare ??= [...new Set([SKILLS[seed % SKILLS.length], ...(seed % 2 === 0 ? [SKILLS[(seed * 7) % SKILLS.length]] : [])])];
   const pace = 20 + (seed % 12) * 15;
   user.replyMinutes ??= [1, 0.6, 1.4, 0.8, 2].map((factor) => Math.round(pace * factor));
   // How they live in a House (Profile › Vibe), fixed per id.

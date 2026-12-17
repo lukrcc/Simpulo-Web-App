@@ -17,7 +17,7 @@ import { useHydrated } from "@/lib/useHydrated";
 import { useHostSteps } from "./HostOnboarding";
 
 /** Pages where the card would be in the way (the onboarding itself, flows with their own header, admin, the password page). */
-const QUIET = ["/settings/profile", "/welcome", "/create", "/admin", "/preview", "/get", "/messages/"];
+const QUIET = ["/settings/profile", "/welcome", "/create", "/admin", "/preview", "/app", "/messages/"];
 /** Where the host checklist already stands (Earnings, a House's Manage) – no second reminder there. */
 const HOST_QUIET = ["/money", "/h/", "/apply"];
 

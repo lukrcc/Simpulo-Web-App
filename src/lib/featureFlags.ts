@@ -15,6 +15,12 @@ export interface FeatureFlags {
   simulateShareHost: boolean;
   /** Dev menu (payments mock): the current user hosts but has no payout account yet – "Set up payouts" in Needs you, "Payouts not set up" */
   simulateHostWithoutPayouts: boolean;
+  /** Host earnings and payouts in the product (CLAUDE.md "Costs statt Money": hosts earn nothing) – off: "Received as host", payouts and
+   *  "Earned" are hidden */
+  payouts: boolean;
+  /** Start a House › "Offer something?" (a Hosted House with a host fee) – off: the step and its review row are not shown (CLAUDE.md
+   *  "Interessen, Skills, Crew-Art") */
+  offerSomething: boolean;
 }
 
 export type FeatureFlag = keyof FeatureFlags;
@@ -25,6 +31,8 @@ export const DEFAULT_FLAGS: FeatureFlags = {
   simulateOnboardingActionRequired: false,
   simulateShareHost: false,
   simulateHostWithoutPayouts: false,
+  payouts: false,
+  offerSomething: false,
 };
 
 const FLAGS_KEY = "simpulo:flags";

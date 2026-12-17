@@ -15,6 +15,9 @@ import { Composer, type ReplyDraft } from "@/components/chat/Composer";
 import { MessageList } from "@/components/chat/MessageList";
 import { DEFAULT_CHAT_COLOR, OwnChatColorContext, useChatColor, type ChatColor } from "@/lib/chatColors";
 import { ChatTitleBar, ChatTopPill, CrewChatMenu } from "@/components/chat/ThreadHeader";
+import { ChatInfoPanel } from "@/components/chat/ChatInfoPanel";
+import { ChatPattern, chatPatternOf, type ChatPatternKind } from "@/components/chat/ChatPattern";
+import { setChatInfoOpen, useChatInfoOpen } from "@/lib/messengerLayout";
 import { createPortal } from "react-dom";
 import { useHeaderSlot } from "@/lib/headerSlot";
 import type { User } from "@/lib/types";
@@ -175,13 +178,14 @@ function UpdatesContent({ thread, embedded }: { thread: Thread; embedded: boolea
  * open vote, a crew's place card, a message request), the messages filling the rest (they scroll on their own, new ones scroll to the end),
  * the input fixed at the foot with the messages' 24px edge. From 744px the right column under the top bar; phones its own full screen.
  */
-function ThreadFrame({ embedded, head, tabs, composer, children, color, aside }: { embedded: boolean; /** Over the chat (unused for now) */ aside?: ReactNode; /** The chat colour (lib/chatColors.ts) – own bubbles, send */ color?: ChatColor; head?: ReactNode; /** Later: a row under the head */ tabs?: ReactNode; composer?: ReactNode; children: ReactNode }) {
+function ThreadFrame({ embedded, head, tabs, composer, children, color, aside, pattern = "dots" }: { embedded: boolean; /** The House theme's faint pattern behind the messages */ pattern?: ChatPatternKind; /** Over the chat (unused for now) */ aside?: ReactNode; /** The chat colour (lib/chatColors.ts) – own bubbles, send */ color?: ChatColor; head?: ReactNode; /** Later: a row under the head */ tabs?: ReactNode; composer?: ReactNode; children: ReactNode }) {
   // ONE calm background (CLAUDE.md "Messenger ruhig"): the "cream" tokens – light, and their dark variant in dark mode.
   const theme = "cream";
   // The mobile chat page follows the visual viewport (the keyboard); embedded (desktop column) it doesn't need to.
   useVisualViewport(!embedded);
   const stage = (
-    <div className="relative flex h-full min-h-0 flex-col overflow-hidden">
+    <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden">
+      <ChatPattern kind={pattern} />
       {(head || tabs) && (
         <div data-chat-head className="relative z-20 shrink-0">
           {head}
@@ -199,10 +203,8 @@ function ThreadFrame({ embedded, head, tabs, composer, children, color, aside }:
   if (embedded)
     return (
       <div data-chat-theme={theme} data-chat-color={color ?? DEFAULT_CHAT_COLOR} className="chat-dark flex h-full min-h-0 bg-(--chat-bg)">
-        <div className="relative h-full min-h-0 min-w-0 flex-1">
-          {stage}
-          {aside}
-        </div>
+        <div className="relative h-full min-h-0 min-w-0 flex-1">{stage}</div>
+        {aside}
       </div>
     );
 
@@ -227,6 +229,10 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
   const { markThreadRead } = store;
   const messageCount = thread.messages.length;
   const [replyTo, setReplyTo] = useState<ReplyDraft | null>(null);
+
+  // The chat capsule's panel (lib/messengerLayout.ts): closed again whenever another chat opens.
+  const infoOpen = useChatInfoOpen();
+  useEffect(() => () => setChatInfoOpen(false), [thread.id]);
 
   // Open = read; new messages while it's open too. (MessageList captured the old mark for its divider first.)
   useEffect(() => {
@@ -298,6 +304,8 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
     <ThreadFrame
       embedded={embedded}
       color={color}
+      pattern={chatPatternOf(thread.type === "house" || thread.type === "crew" ? stay : undefined)}
+      aside={embedded && infoOpen && !inline ? <ChatInfoPanel thread={thread} stay={stay} other={other} /> : undefined}
       // From 744px the House or person, the crew, settings and "…" are the info bar under list and chat (ChatInfoBar); phones keep the head.
       head={
         <>

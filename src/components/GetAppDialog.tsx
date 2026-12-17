@@ -64,7 +64,7 @@ export function GetAppSheet() {
     body = (
       <div className="flex flex-col items-center gap-3">
         {/* The QR code to this domain's install page (installs from it are counted: src=qr). */}
-        <SimpuloQR url={`${window.location.origin}/get?src=qr`} size={200} />
+        <SimpuloQR url={`${window.location.origin}/app?src=qr`} size={200} />
         <p className="text-body text-muted">{t("getScan")}</p>
         <Link href="/get/card" onClick={close} className="mt-1 inline-flex items-center gap-1.5 text-small font-semibold text-muted underline-offset-4 hover:text-ink hover:underline">
           <Printer aria-hidden className="size-4" />

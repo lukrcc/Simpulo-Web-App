@@ -47,6 +47,28 @@ function criteriaOf(place: SearchPlace | null, month: string | null, vibes: read
   return { where, months, durationWeeks: { min: 2, max: 8 }, vibes: [...vibes], budget: { min: 0, max: 1_000_000, currency: "EUR" } };
 }
 
+/** "♡ Save search" on the results page (CLAUDE.md "Suche – Ergebnisseite"): the search as an intent – the same save as "Save this trip". */
+export function useSaveTrip(place: SearchPlace | null, month: string | null, vibes: readonly Vibe[]) {
+  const t = useTranslations("explore.intent");
+  const store = useStore();
+  const now = useNow();
+  const requireAuth = useRequireAuth();
+  const [savedKey, setSavedKey] = useState<string | null>(null);
+  const key = `${place?.id ?? ""}|${month ?? ""}|${vibes.join(",")}`;
+  const save = () =>
+    requireAuth(
+      () => {
+        const user = getCurrentUser(store);
+        if (!user || now === null) return;
+        const criteria = criteriaOf(place, month, vibes, now, t("anywhere"));
+        saveIntent({ ...criteria, id: `int-${user.id}-${key}`, userId: user.id, createdAt: new Date(now).toISOString(), status: "active", visible: true });
+        setSavedKey(key);
+      },
+      { reason: "save" },
+    );
+  return { save, saved: savedKey === key };
+}
+
 export function IntentResults({ place, month, vibes, houses, empty, only }: {
   place: SearchPlace | null;
   month: string | null;

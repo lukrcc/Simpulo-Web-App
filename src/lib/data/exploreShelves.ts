@@ -1,0 +1,144 @@
+// Explore's thematic rows (CLAUDE.md "Explore als thematische Reihen"): ONE array, its order = the order on the page. Each row mixes real
+// Houses and ideas (Suggested Houses): the fitting real ones first (by start date), then its pinned ideas, then further fitting ideas, until
+// `minCards`; a row with fewer than 3 cards is left out. The people chips over the first row filter every row (empty ones go).
+import type { Filming } from "@/lib/creator";
+import { suggestedIdOf } from "@/lib/data/suggestedHouses";
+import { taxonomyOf, type ActivityKey, type PeopleKey } from "@/lib/data/taxonomy";
+import type { Stay } from "@/lib/types";
+
+export type ShelfSize = "normal" | "large" | "compact";
+
+/** What a row shows – several keys are AND, a list inside one key is OR; `people` and `filming` together are OR (Creators: people or a stream). */
+export interface ShelfFilter {
+  people?: readonly PeopleKey[];
+  activities?: readonly ActivityKey[];
+  filming?: readonly Filming[];
+  /** "top": the city with the most Houses starting this or next month */
+  location?: "top";
+  /** "now": starting this or next month */
+  month?: "now";
+  /** At most 2 free spots, starting soon */
+  lastSpots?: boolean;
+  /** Someone from your people is in (an idea: one of them is interested) */
+  network?: boolean;
+  /** Not Houses: Simpulo Places (the "places" row) */
+  places?: boolean;
+}
+
+export interface ExploreShelf {
+  id: string;
+  /** The title's key in en.ts `explore.shelves.<id>` (none: the row under the chips, without a head) */
+  titled: boolean;
+  icon?: string;
+  /** A grey line beside the title (`explore.shelves.<id>Sub`) */
+  subtitle?: boolean;
+  size: ShelfSize;
+  filter: ShelfFilter;
+  pinnedIdeaIds?: readonly string[];
+  minCards: number;
+}
+
+const ids = (...keys: string[]) => keys.flatMap((k) => suggestedIdOf(k) ?? []);
+
+export const EXPLORE_SHELVES: readonly ExploreShelf[] = [
+  { id: "forYou", titled: false, size: "normal", filter: {}, minCards: 6 },
+  { id: "lastSpots", titled: true, icon: "🔥", size: "large", filter: { lastSpots: true }, pinnedIdeaIds: ids("bangkok-0", "canggu-1"), minCards: 6 },
+  { id: "creators", titled: true, icon: "🎥", subtitle: true, size: "normal", filter: { people: ["creators"], filming: ["stream"] }, pinnedIdeaIds: ids("bangkok-5", "lisbon-3"), minCards: 6 },
+  { id: "founders", titled: true, icon: "🚀", size: "normal", filter: { people: ["founders"] }, pinnedIdeaIds: ids("chiangmai-1", "canggu-11"), minCards: 6 },
+  { id: "network", titled: true, icon: "👥", size: "normal", filter: { network: true }, minCards: 6 },
+  { id: "seasonal", titled: true, icon: "📍", size: "normal", filter: { location: "top", month: "now" }, minCards: 6 },
+  { id: "places", titled: true, icon: "🏡", size: "compact", filter: { places: true }, minCards: 3 },
+];
+
+/** A row needs at least this many cards to show. */
+export const SHELF_MIN_SHOWN = 3;
+/** At most this many cards in a row. */
+export const SHELF_MAX = 14;
+/** "Starting soon" for Last spots: within this many days. */
+const SOON_DAYS = 45;
+
+export interface ShelfContext {
+  /** The day (YYYY-MM-DD) */
+  today: string;
+  /** Someone from the viewer's people is in this House (or interested in this idea) */
+  inNetwork: (stay: Stay) => boolean;
+  /** Open spots of a real House */
+  openSpots: (stay: Stay) => number;
+  /** The people chips over the first row (empty: none) */
+  chips: readonly PeopleKey[];
+}
+
+const monthOf = (iso: string) => iso.slice(0, 7);
+const addMonths = (month: string, n: number) => {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
+};
+const daysUntil = (iso: string, today: string) => (Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000;
+
+/** This or next month. */
+function nowMonths(today: string): string[] {
+  const m = monthOf(today);
+  return [m, addMonths(m, 1)];
+}
+
+/** The seasonal row's city: the one with the most real Houses starting this or next month (null: none). */
+export function topCityNow(real: readonly Stay[], today: string): string | null {
+  const months = nowMonths(today);
+  const counts = new Map<string, number>();
+  for (const s of real) if (months.includes(monthOf(s.startDate))) counts.set(s.location.city, (counts.get(s.location.city) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
+function fits(stay: Stay, filter: ShelfFilter, ctx: ShelfContext, city: string | null, idea: boolean): boolean {
+  const people = taxonomyOf(stay).people;
+  const acts = taxonomyOf(stay).activities;
+  if (ctx.chips.length > 0 && !ctx.chips.some((k) => people.includes(k))) return false;
+  if (filter.people || filter.filming) {
+    const byPeople = (filter.people ?? []).some((k) => people.includes(k));
+    const byFilming = (filter.filming ?? []).some((f) => stay.filming === f);
+    if (!byPeople && !byFilming) return false;
+  }
+  if (filter.activities && !filter.activities.some((k) => acts.includes(k))) return false;
+  if (filter.month === "now" && !nowMonths(ctx.today).includes(monthOf(stay.startDate))) return false;
+  if (filter.location === "top" && (!city || stay.location.city !== city)) return false;
+  if (filter.network && !ctx.inNetwork(stay)) return false;
+  if (filter.lastSpots) {
+    const soon = daysUntil(stay.startDate, ctx.today);
+    if (soon < 0 || soon > SOON_DAYS) return false;
+    if (!idea) {
+      const open = ctx.openSpots(stay);
+      if (open < 1 || open > 2) return false;
+    }
+  }
+  return true;
+}
+
+/** One row's cards: real Houses first (by start date), then its pinned ideas, then further fitting ideas until `minCards`. */
+export function fillShelf(shelf: ExploreShelf, real: readonly Stay[], ideas: readonly Stay[], ctx: ShelfContext): Stay[] {
+  const city = shelf.filter.location === "top" ? topCityNow(real, ctx.today) : null;
+  const upcoming = (s: Stay) => s.endDate >= ctx.today;
+  const own = real.filter((s) => upcoming(s) && fits(s, shelf.filter, ctx, city, false)).toSorted((a, b) => a.startDate.localeCompare(b.startDate));
+  const out = own.slice(0, SHELF_MAX);
+  const taken = new Set(out.map((s) => s.id));
+  // Pinned ideas still answer the chips.
+  for (const id of shelf.pinnedIdeaIds ?? []) {
+    if (out.length >= Math.max(shelf.minCards, own.length) || out.length >= SHELF_MAX) break;
+    const idea = ideas.find((s) => s.id === id);
+    if (idea && !taken.has(idea.id) && (ctx.chips.length === 0 || ctx.chips.some((k) => taxonomyOf(idea).people.includes(k)))) {
+      out.push(idea);
+      taken.add(idea.id);
+    }
+  }
+  for (const idea of ideas) {
+    if (out.length >= shelf.minCards) break;
+    if (taken.has(idea.id) || !upcoming(idea) || !fits(idea, shelf.filter, ctx, city, true)) continue;
+    out.push(idea);
+    taken.add(idea.id);
+  }
+  return out;
+}
+
+/** The seasonal row's title value: its city. */
+export function shelfCity(shelf: ExploreShelf, real: readonly Stay[], today: string): string | null {
+  return shelf.filter.location === "top" ? topCityNow(real, today) : null;
+}

@@ -2,7 +2,8 @@
 
 import { PlacePreview } from "@/components/ui/PlacePreview";
 import { lifestyleOf } from "@/lib/houseModel";
-import { Check, ClipboardList, CreditCard, Home, HousePlus, Receipt, ShieldCheck, Sparkles, Vote, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, ClipboardList, CreditCard, Home, HousePlus, Receipt, ShieldCheck, Sparkles, Vote, type LucideIcon } from "lucide-react";
+import { hubHref, type HubTab } from "@/lib/houseTasks";
 import Link from "next/link";
 import { inviteHref } from "@/components/create/model";
 import { withEntry } from "@/config/open-house-entries";
@@ -14,7 +15,7 @@ import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { useFormat } from "@/i18n/format";
 import { findUser, useStore } from "@/lib/store";
-import type { ChatCard, Message, Thread } from "@/lib/types";
+import type { ChatCard, Message, Stay, Thread } from "@/lib/types";
 import { cn, firstName } from "@/lib/utils";
 import { ChatCardSheet } from "./ChatCardSheet";
 import { checkoutHref } from "@/lib/checkout";
@@ -36,7 +37,11 @@ export const KIND: Record<ChatCard["kind"], { icon: LucideIcon; tone: CardTone }
   plan: { icon: HousePlus, tone: "orange" },
   notice: { icon: Sparkles, tone: "orange" },
   joinRequest: { icon: Home, tone: "orange" },
+  task: { icon: ClipboardList, tone: "gray" },
 };
+
+/** The House page's tab a card belongs to (CLAUDE.md "Zentrale House-Seite"): "Open in House ›" under it in a House chat. */
+const HUB_TAB: Partial<Record<ChatCard["kind"], HubTab>> = { payment: "money", poll: "plan", task: "plan", checkin: "place", place: "place" };
 
 /** A few faces in a row – who agreed, voted, paid. */
 function Faces({ ids }: { ids: string[] }) {
@@ -94,11 +99,33 @@ function ActionCard({ thread, message, mine, nested = false }: { thread: Thread;
         {card.kind === "deposit" && <DepositBody card={card} />}
         {card.kind === "plan" && <PlanBody thread={thread} message={message} card={card} />}
         {card.kind === "notice" && <NoticeBody card={card} />}
+        {card.kind === "task" && stay && <TaskBody stay={stay} card={card} />}
+        {/* A House chat's payment, vote and task cards lead to their tab on the House page. */}
+        {stay && thread.type === "house" && HUB_TAB[card.kind] && !nested && (
+          <Link href={hubHref(stay, HUB_TAB[card.kind]!)} data-open-in-house className="inline-flex w-fit items-center gap-1 text-small font-semibold text-ink hover:underline">
+            {t("openInHouse")}
+            <ChevronRight aria-hidden className="size-4" />
+          </Link>
+        )}
         </div>
       </section>
       {counters.map((m) => (
         <ChatActionCard key={m.id} thread={thread} message={m} mine={m.senderId === store.currentUserId} nested />
       ))}
+    </div>
+  );
+}
+
+/** A crew to-do: its title and where it stands (read live from the House's tasks). */
+function TaskBody({ stay, card }: { stay: Stay; card: Extract<ChatCard, { kind: "task" }> }) {
+  const t = useTranslations("messages.thread.cards");
+  const store = useStore();
+  const task = (stay.tasks ?? []).find((x) => x.id === card.taskId);
+  const who = task?.assigneeId ? findUser(store, task.assigneeId) : undefined;
+  return (
+    <div className="flex flex-col gap-1">
+      <p className={cn("text-body text-ink", task?.done && "line-through opacity-70")}>{task?.title ?? card.title}</p>
+      <p className="text-small text-muted">{task?.done ? t("taskDone") : who ? t("taskTaken", { name: firstName(who) }) : t("taskOpen")}</p>
     </div>
   );
 }

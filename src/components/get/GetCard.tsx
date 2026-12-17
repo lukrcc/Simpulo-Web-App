@@ -12,7 +12,7 @@ import { useHydrated } from "@/lib/useHydrated";
 const CARDS_PER_PAGE = 4;
 
 /**
- * The print template for Houses: four A6 cards on an A4 page, each the wordmark, one line, the QR code to /get?src=qr (so installs from the
+ * The print template for Houses: four A6 cards on an A4 page, each the wordmark, one line, the QR code to /app?src=qr (so installs from the
  * cards are counted) and "Scan with your camera". On screen a short head with "Print"; printed only the cards (globals.css @media print).
  */
 export function GetCard() {

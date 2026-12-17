@@ -24,7 +24,8 @@ import { useMessageText } from "@/i18n/events";
 import { useFormat } from "@/i18n/format";
 import { crewInOf, findUser, isBlocked, isThreadUnread, lastMessageAtOf, useStore } from "@/lib/store";
 import type { Message, Thread, User } from "@/lib/types";
-import { useSupportThread } from "@/lib/support/conversation";
+import { SUPPORT_THREAD_ID, useSupportThread } from "@/lib/support/conversation";
+import { openGetHelp } from "@/lib/support/feedback";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { MEDIA } from "@/config/breakpoints";
 import { DIRECT_MESSAGE_POLICY } from "@/config/policies";
@@ -145,6 +146,11 @@ function InboxContent({ selected }: { selected?: string }) {
   const { thread: supportThread } = useSupportThread();
   const tSupport = useTranslations("help.conversation");
   if (supportThread) rows.push({ thread: supportThread, title: tSupport("title"), support: true, past: false });
+  // One row per chat (CLAUDE.md "Messages – Chat-Kapsel mit House-Panel"): a thread twice in the store (a merged mock, a support thread also
+  // stored) is listed once – the first wins.
+  const seenIds = new Set<string>();
+  const uniqueRows = rows.filter((r) => (seenIds.has(r.thread.id) ? false : (seenIds.add(r.thread.id), true)));
+  rows.splice(0, rows.length, ...uniqueRows);
 
 
   // The search lives in the window ("Search" in the bar; phones: the magnifier with many chats).
@@ -300,7 +306,7 @@ function useRowInfo(thread: Thread) {
 }
 
 /** The row's picture: Simpulo Support's mark, a person in a circle (with the House's badge), or the House in a rounded square – 48px. */
-function RowPicture({ row, size = 48, active = false, plain = false }: { row: ThreadRow; /** 44px in the list, 56px in the rail, 48 / 40 / 32 elsewhere */ size?: 32 | 40 | 44 | 48 | 52 | 56; /** The open chat: a 2px ring round the circle (dark: light) */ active?: boolean; /** No House badge on a person (CLAUDE.md "Messages neu") */ plain?: boolean }) {
+function RowPicture({ row, size = 48, active = false, plain = false, round = false }: { row: ThreadRow; /** The rail: every picture a circle (a House's photo too) */ round?: boolean; /** 44px in the list, 56px in the rail, 48 / 40 / 32 elsewhere */ size?: 32 | 40 | 44 | 48 | 52 | 56; /** The open chat: a 2px ring round the circle (dark: light) */ active?: boolean; /** No House badge on a person (CLAUDE.md "Messages neu") */ plain?: boolean }) {
   const { avatar, cover } = row;
   const box = cn(size === 32 ? "size-8" : size === 40 ? "size-10" : size === 44 ? "size-11" : size === 52 ? "size-13" : size === 56 ? "size-14" : "size-12", active && "rounded-full ring-[1.5px] ring-(--text)/45 ring-offset-2 ring-offset-(--chat-bg)");
   // Simpulo Support and your Simpulo chat: the Simpulo mark on a neutral circle (CLAUDE.md "Messages – linke Spalte ruhig").
@@ -326,14 +332,14 @@ function RowPicture({ row, size = 48, active = false, plain = false }: { row: Th
   if (cover)
     return (
       // House chats: the House's photo in a rounded square 48px (radius 12).
-      <span className={cn("relative shrink-0 overflow-hidden bg-line", size >= 52 ? "rounded-[14px]" : "rounded-[10px]", box)}>
+      <span className={cn("relative shrink-0 overflow-hidden bg-line", round ? "rounded-full" : size >= 52 ? "rounded-[14px]" : "rounded-[10px]", box)}>
         <Img src={cover} alt="" fill sizes={`${size}px`} className="object-cover" />
       </span>
     );
   // Every chat has a picture (CLAUDE.md "Chatliste als Kreis-Leiste"): without a cover the title's initials.
   const initials = row.title.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
   return (
-    <span aria-hidden className={cn("flex shrink-0 items-center justify-center bg-(--fill) text-small font-semibold text-ink", isSquare(row) ? (size >= 52 ? "rounded-[14px]" : "rounded-[10px]") : "rounded-full", box)}>
+    <span aria-hidden className={cn("flex shrink-0 items-center justify-center bg-(--fill) text-small font-semibold text-ink", isSquare(row) && !round ? (size >= 52 ? "rounded-[14px]" : "rounded-[10px]") : "rounded-full", box)}>
       {initials}
     </span>
   );
@@ -401,12 +407,17 @@ function ChatRail({ rows, activeId, panelOpen, setPanelOpen, onSearch, children 
       <button type="button" onClick={onSearch} aria-expanded={panelOpen} aria-label={t("searchLabel")} data-tooltip-side="right" className="mt-4 grid size-14 shrink-0 place-items-center rounded-full bg-(--fill) text-ink transition-colors hover:bg-ink/10">
         <Search aria-hidden className="size-[22px]" strokeWidth={1.75} />
       </button>
+      {/* Simpulo Support once, pinned under the magnifier (CLAUDE.md "Messages – Chat-Kapsel mit House-Panel"): a black circle with an orange
+          ring. Your "Simpulo" notices and the support conversation are one entry – it opens the one with something unread (support first). */}
+      <SupportPin rows={rows.filter((r) => r.support)} activeId={activeId} base={base} />
       <ul className="no-scrollbar mt-3 flex min-h-0 w-full flex-1 flex-col items-center gap-3 overflow-y-auto overscroll-contain px-2 pb-[calc(var(--tabbar-safe)+12px)] pt-2 lg:pb-4">
-        {rows.map((row) => (
-          <li key={row.thread.id}>
-            <RailCircle row={row} active={row.thread.id === activeId} href={`${base}/${row.thread.id}`} />
-          </li>
-        ))}
+        {rows
+          .filter((r) => !r.support)
+          .map((row) => (
+            <li key={row.thread.id}>
+              <RailCircle row={row} active={row.thread.id === activeId} href={`${base}/${row.thread.id}`} />
+            </li>
+          ))}
       </ul>
       {panelOpen && (
         <aside aria-label={t("title")} data-chat-sidebar data-rail-panel className="glass-float absolute bottom-3 left-full top-3 ml-2 flex w-[300px] flex-col overflow-hidden rounded-[24px] shadow-(--shadow-float)">
@@ -424,7 +435,6 @@ const isSquare = (row: ThreadRow) => !row.avatar && !row.support && (row.thread.
 function RailCircle({ row, active, href }: { row: ThreadRow; active: boolean; href: string }) {
   const t = useTranslations("messages.inbox");
   const { unread, unreadCount } = useRowInfo(row.thread);
-  const square = isSquare(row);
   return (
     <Link
       href={href}
@@ -434,9 +444,9 @@ function RailCircle({ row, active, href }: { row: ThreadRow; active: boolean; hr
       data-tooltip-side="right"
       aria-current={active ? "page" : undefined}
       data-tap="none"
-      className={cn("relative block outline-offset-4", square ? "rounded-[14px]" : "rounded-full", active && "ring-[1.5px] ring-(--text)/45 ring-offset-2 ring-offset-(--chat-bg)")}
+      className={cn("relative block rounded-full outline-offset-4", active && "ring-[1.5px] ring-(--text)/45 ring-offset-2 ring-offset-(--chat-bg)")}
     >
-      <RowPicture row={row} size={56} plain />
+      <RowPicture row={row} size={56} plain round />
       {unread && (
         <>
           <span className="sr-only">{t("unreadCount", { count: unreadCount })}</span>
@@ -444,5 +454,46 @@ function RailCircle({ row, active, href }: { row: ThreadRow; active: boolean; hr
         </>
       )}
     </Link>
+  );
+}
+
+/** Unread messages of a chat for the current person – the pure count behind useRowInfo (0 when read). */
+function unreadOf(store: ReturnType<typeof useStore>, thread: Thread): number {
+  if (!isThreadUnread(store, thread)) return 0;
+  const me = store.currentUserId;
+  const readAt = me ? thread.lastReadAt?.[me] : undefined;
+  return Math.max(1, thread.messages.filter((m) => m.senderId !== me && (!readAt || m.createdAt > readAt)).length);
+}
+
+/** Simpulo Support, pinned under the magnifier: a black circle with an orange ring; the badge counts both Simpulo chats. Without either chat
+ *  yet it opens "Get help". */
+function SupportPin({ rows, activeId, base }: { rows: ThreadRow[]; activeId: string | null; base: string }) {
+  const t = useTranslations("help.conversation");
+  const tInbox = useTranslations("messages.inbox");
+  const store = useStore();
+  const counts = rows.map((r) => ({ row: r, unread: unreadOf(store, r.thread) }));
+  const total = counts.reduce((sum, c) => sum + c.unread, 0);
+  const target = counts.find((c) => c.unread > 0 && c.row.thread.id === SUPPORT_THREAD_ID)?.row ?? counts.find((c) => c.unread > 0)?.row ?? rows.find((r) => r.thread.id === SUPPORT_THREAD_ID) ?? rows[0];
+  const active = rows.some((r) => r.thread.id === activeId);
+  const mark = (
+    <span className="grid size-14 place-items-center rounded-full bg-(--surface-dark) ring-2 ring-(--accent) ring-inset">
+      <SimpuloO size={22} />
+    </span>
+  );
+  const cls = cn("relative mt-3 block shrink-0 rounded-full outline-offset-4", active && "ring-[1.5px] ring-(--text)/45 ring-offset-2 ring-offset-(--chat-bg)");
+  return target ? (
+    <Link href={`${base}/${target.thread.id}`} scroll={false} data-support-pin aria-label={t("title")} data-tooltip={t("title")} data-tooltip-side="right" aria-current={active ? "page" : undefined} data-tap="none" className={cls}>
+      {mark}
+      {total > 0 && (
+        <>
+          <span className="sr-only">{tInbox("unreadCount", { count: total })}</span>
+          <CountBadge count={total} />
+        </>
+      )}
+    </Link>
+  ) : (
+    <button type="button" data-support-pin onClick={() => openGetHelp()} aria-label={t("title")} data-tooltip={t("title")} data-tooltip-side="right" className={cls}>
+      {mark}
+    </button>
   );
 }

@@ -4030,3 +4030,166 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 :root:not([data-theme="dark"]) :is([class*="bg-(--settings-group)"], [class*="bg-(--raised-plain)"], [class*="bg-(--create-option)"]) {
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06);
 }
+
+/* The search panel the pill grows into (CLAUDE.md "Such-Panel als Morph"): the pill's glass – white 75 % / dark 70 %, blurred and saturated –,
+   its fine inner edge and the floating shadow; without backdrop-filter nearly solid. The wordmark as in the pill (light semibold). */
+.search-morph {
+  background: var(--topbar-bg, rgb(255 255 255 / 0.92));
+  -webkit-backdrop-filter: var(--topbar-glass-filter, blur(20px) saturate(180%));
+  backdrop-filter: var(--topbar-glass-filter, blur(20px) saturate(180%));
+  box-shadow: inset 0 0 0 1px var(--topbar-ring, rgb(0 0 0 / 0.08)), var(--float-shadow, var(--shadow-float));
+}
+:root:not([data-theme="dark"]) .search-morph [data-logo-text] {
+  font-weight: 600;
+}
+
+/* Explore's head (CLAUDE.md "Explore-Kopf aufgeräumt"): the headline a step smaller (38 → 32px) – it shares its row with the people chips. */
+[data-spotlight-greeting] .spot-title {
+  font-size: 32px;
+}
+
+/* Messages – the chat capsule (CLAUDE.md "Messages – Chat-Kapsel mit House-Panel"): with a chat open, the top bar's left column stretches –
+   the capsule runs from the left edge to the grid's gap (24px) before the middle capsule. */
+@media (min-width: 64rem) {
+  :root [data-top-start]:has([data-chat-top-pill]) {
+    justify-self: stretch;
+  }
+  :root [data-top-start]:has([data-chat-top-pill]) [data-search-capsule] {
+    flex: 1 1 auto;
+  }
+}
+
+/* Messages – the bubbles (CLAUDE.md "Messages – Chat-Kapsel mit House-Panel"): your own a very light warm orange with dark words (dark mode a
+   muted brown-orange with light words), the others' white with a fine edge (dark mode dark grey); over every chat colour. */
+:root [data-chat-theme][data-chat-color][data-chat-color],
+:root [data-chat-theme][data-chat-theme] {
+  --bubble-own: #ffede4;
+  --bubble-own-text: #2b1f19;
+  --bubble-own-quote: rgba(196, 90, 40, 0.1);
+  --bubble-own-link: #a3401a;
+  --bubble-other: #ffffff;
+  --bubble-other-line: rgba(0, 0, 0, 0.09);
+}
+:root[data-theme="dark"] [data-chat-theme][data-chat-color][data-chat-color],
+:root[data-theme="dark"] [data-chat-theme][data-chat-theme] {
+  --bubble-own: #4a3226;
+  --bubble-own-text: #f6e7de;
+  --bubble-own-quote: rgba(255, 255, 255, 0.08);
+  --bubble-own-link: #ffb48f;
+  --bubble-other: #2c2c2e;
+  --bubble-other-line: rgba(255, 255, 255, 0.08);
+}
+/* Inside your own light bubble the light tokens again (it was a dark ground). */
+:root:not([data-theme="dark"]) [data-chat-theme] .bubble-own {
+  color-scheme: light;
+  --surface: rgba(0, 0, 0, 0.04);
+  --text-inverse: #ffffff;
+  --line: rgba(0, 0, 0, 0.08);
+}
+
+/* The Houses tab (CLAUDE.md "You-Tab → Houses"): every capsule on the page – not picked transparent with a fine edge, picked dark filled; no
+   grey surface capsules. */
+:root [data-you-page] .panel-cap:not([data-on]) {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root [data-you-page] .panel-cap:not([data-on]):hover {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent);
+}
+:root [data-you-page] .panel-cap[data-on] {
+  background-color: var(--text);
+  color: var(--text-inverse);
+}
+
+/* Content fades out under the floating capsules (CLAUDE.md "Inhalt blendet unter den Kapseln aus"), from 744px: one gradient in exactly the
+   page's ground (light and dark follow --bg), solid at the window's top, gone 16px under the capsules – no blur, no bar, no pointer. Not
+   covered by "No band behind the top bar" (it is a child, not the header's own ground). */
+.top-fade {
+  background: linear-gradient(to bottom, var(--top-fade-ground, var(--page-ground)) 0%, var(--top-fade-ground, var(--page-ground)) 45%, color-mix(in srgb, var(--top-fade-ground, var(--page-ground)) 60%, transparent) 75%, transparent 100%);
+}
+
+/* The search panel's one shape (CLAUDE.md "Suche – Panel folgt dem Theme"): it follows the page's theme. Light: a warm off-white, dark
+   words, grey titles, icons orange, chosen = a light orange with dark words and an orange edge, "Show N Houses" orange. Dark: the warm
+   anthracite as before – white words, grey titles, dividers white 10 %, the options' edge white 18 %, chosen = white filled with dark words.
+   The shadow on the whole outline (drop-shadow follows the concave corner). The pill takes the panel's ground while it is open. */
+:root {
+  --search-panel-ground: #fbf8f5;
+  --search-panel-ink: #1d1d1f;
+  --search-panel-shadow: drop-shadow(0 1px 2px rgb(0 0 0 / 0.1)) drop-shadow(0 18px 44px rgb(0 0 0 / 0.16));
+}
+:root[data-theme="dark"] {
+  --search-panel-ground: #1e1c1b;
+  --search-panel-ink: #ffffff;
+  --search-panel-shadow: drop-shadow(0 1px 2px rgb(0 0 0 / 0.18)) drop-shadow(0 18px 44px rgb(0 0 0 / 0.32));
+}
+.search-shape path {
+  fill: var(--search-panel-ground);
+  filter: var(--search-panel-shadow);
+}
+.search-panel {
+  --line: rgb(0 0 0 / 0.12);
+  --search-divider: rgb(0 0 0 / 0.08);
+  --opt-on-bg: #fde7dc;
+  --opt-on-text: #1d1d1f;
+  --opt-on-edge: var(--accent);
+  color: var(--search-panel-ink);
+}
+:root[data-theme="dark"] .search-panel {
+  --text: #ffffff;
+  --text-muted: rgb(255 255 255 / 0.6);
+  --line: rgb(255 255 255 / 0.18);
+  --search-divider: rgb(255 255 255 / 0.1);
+  --text-inverse: #1e1c1b;
+  --opt-on-bg: #ffffff;
+  --opt-on-text: #1e1c1b;
+  --opt-on-edge: transparent;
+  --focus-ring: rgb(255 255 255 / 0.5);
+}
+.search-panel [data-search-columns] svg:not(.search-keep),
+.search-panel [data-search-section] button svg {
+  color: var(--accent);
+}
+.search-panel [data-search-field] {
+  background: rgb(0 0 0 / 0.04);
+  border-color: transparent;
+}
+.search-panel [data-search-field]:focus-within {
+  border-color: rgb(0 0 0 / 0.2);
+}
+:root[data-theme="dark"] .search-panel [data-search-field] {
+  background: rgb(255 255 255 / 0.08);
+}
+:root[data-theme="dark"] .search-panel [data-search-field]:focus-within {
+  border-color: rgb(255 255 255 / 0.3);
+}
+:root[data-theme="dark"] .search-panel :is(.hover\:bg-ink\/5:hover, .bg-ink\/5) {
+  background-color: rgb(255 255 255 / 0.08);
+}
+@media (min-width: 46.5rem) {
+  :root [data-floating-header] [data-logo-home] {
+    transition: background-color 200ms ease, color 200ms ease, scale 100ms;
+  }
+  :root[data-search-panel-open] [data-floating-header] [data-logo-home] {
+    background-color: var(--search-panel-ground) !important;
+    color: var(--search-panel-ink) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+/* Explore's shelves (CLAUDE.md "Explore als thematische Reihen"): a "large" row ~3 cards a screen instead of 4 (one column fewer than the
+   grid), from 1100px; narrower windows the usual shelf card. */
+@media (min-width: 68.75rem) {
+  .explore-slide.explore-slide-lg {
+    width: calc((var(--explore-w) - (var(--explore-cols) - 2) * var(--explore-gap)) / (var(--explore-cols) - 1));
+  }
+}
+
+/* Headings never cut their descenders (CLAUDE.md "Suche – Ergebnisseite"): a truncated or clamped heading clips at its line box, and the
+   display sizes' tight line-height (1.05–1.1) leaves g, y, p outside it. The paint box grows below by 0.15em, the layout doesn't. */
+:where(h1, h2, h3, h4):is(.truncate, [class*="line-clamp"]),
+:where(h1, h2, h3, h4) :is(.truncate, [class*="line-clamp"]) {
+  padding-block-end: 0.15em;
+  margin-block-end: -0.15em;
+}

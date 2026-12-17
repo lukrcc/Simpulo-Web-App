@@ -40,16 +40,18 @@ export function MoneyPage() {
   );
 }
 
-interface Line {
+export interface Line {
   key: string;
+  stayId: string;
   title: string;
   sub: string;
   amount: number;
   currency: Currency;
   href: string;
 }
-interface HistoryLine {
+export interface HistoryLine {
   key: string;
+  stayId: string;
   at: string;
   title: string;
   kind: "deposit" | "rest" | "full" | "refund" | "cost";
@@ -58,22 +60,16 @@ interface HistoryLine {
   status: "paid" | "refunded" | "open";
 }
 
-function MoneyContent() {
+
+/** What you still pay (open shares and your part of shared costs) and your payment history – over every House, each line with its House
+ *  (/money and /houses/costs read the same). */
+export function useMoneyLines(today: string): { toPay: Line[]; history: HistoryLine[] } {
   const t = useTranslations("moneyPage");
   const store = useStore();
   const me = getCurrentUser(store)!;
-  const money = useMoney();
   const f = useFormat();
   const taskOf = useCardTask();
-  const shareScenario = useFeatureFlag("simulateShareHost");
-  const [today] = useState(() => new Date().toISOString().slice(0, 10));
-  const now = useMemo(() => new Date(`${today}T12:00:00Z`).toISOString(), [today]);
-  const year = today.slice(0, 4);
-  const earnings = useMemo(() => earningsFor(store, me.id, today, { withoutHostFees: shareScenario }), [store, me.id, today, shareScenario]);
-  const stats = useMemo(() => hostStatsFor(store, earnings, me.id, today, shareScenario), [store, earnings, me.id, today, shareScenario]);
-  const host = store.stays.some((s) => s.hostId === me.id && !s.isExample) || earnings.any;
-  const pro = stats.type === "pro";
-
+  const now = new Date(`${today}T12:00:00Z`).toISOString();
   // To pay: the open shares (a House's "Pay" – the deposit, or the rest after the start check) and your part of shared costs.
   const toPay: Line[] = [];
   const accepted = store.joinRequests.filter((r) => r.userId === me.id && r.status === "accepted").map((r) => store.stays.find((s) => s.id === r.stayId)).filter((s): s is Stay => Boolean(s));
@@ -82,7 +78,7 @@ function MoneyContent() {
     if (!task || task.kind !== "pay") continue;
     const mine = getMyPayment(store, stay.id);
     const amount = task.rest && mine?.checkout ? (mine.checkout.rest ?? mine.checkout.total - mine.checkout.deposit) : (mine?.total ?? checkoutQuote(stay, null, today).total);
-    toPay.push({ key: `pay-${stay.id}`, title: task.rest ? t("toPay.rest", { house: shortNameOf(stay) }) : t("toPay.share", { house: shortNameOf(stay) }), sub: task.date ? t("toPay.due", { date: f.day(task.date) }) : t("toPay.now"), amount, currency: stay.currency, href: checkoutHref(stay, task.rest) });
+    toPay.push({ key: `pay-${stay.id}`, stayId: stay.id, title: task.rest ? t("toPay.rest", { house: shortNameOf(stay) }) : t("toPay.share", { house: shortNameOf(stay) }), sub: task.date ? t("toPay.due", { date: f.day(task.date) }) : t("toPay.now"), amount, currency: stay.currency, href: checkoutHref(stay, task.rest) });
   }
   const history: HistoryLine[] = [];
   for (const thread of store.threads) {
@@ -94,11 +90,10 @@ function MoneyContent() {
       const part = c.split.find((x) => x.userId === me.id);
       if (!part) continue;
       const settled = c.settled.includes(me.id);
-      if (!settled) toPay.push({ key: `cost-${m.id}`, title: t("toPay.cost", { what: c.title }), sub: shortNameOf(stay), amount: part.amount, currency: c.currency as Currency, href: `/messages?id=${thread.id}` });
-      history.push({ key: `h-cost-${m.id}`, at: m.createdAt, title: `${c.title} · ${shortNameOf(stay)}`, kind: "cost", amount: part.amount, currency: c.currency as Currency, status: settled ? "paid" : "open" });
+      if (!settled) toPay.push({ key: `cost-${m.id}`, stayId: stay.id, title: t("toPay.cost", { what: c.title }), sub: shortNameOf(stay), amount: part.amount, currency: c.currency as Currency, href: `/messages?id=${thread.id}` });
+      history.push({ key: `h-cost-${m.id}`, stayId: stay.id, at: m.createdAt, title: `${c.title} · ${shortNameOf(stay)}`, kind: "cost", amount: part.amount, currency: c.currency as Currency, status: settled ? "paid" : "open" });
     }
   }
-  const stillToPay = Math.round(toPay.reduce((n, l) => n + convertApprox(l.amount, l.currency, money.viewer), 0));
 
   // The payment history: deposits, rests, full payments, refunds.
   const mine = store.payments.filter((p) => p.userId === me.id && p.status !== "pending");
@@ -108,12 +103,33 @@ function MoneyContent() {
     if (!stay) continue;
     const name = shortNameOf(stay);
     if (p.checkout) {
-      history.push({ key: `h-dep-${p.id}`, at: p.checkout.depositPaidAt, title: name, kind: "deposit", amount: p.checkout.deposit, currency: stay.currency, status: "paid" });
-      if (p.checkout.restPaidAt) history.push({ key: `h-rest-${p.id}`, at: p.checkout.restPaidAt, title: name, kind: "rest", amount: p.checkout.rest ?? p.checkout.total - p.checkout.deposit, currency: stay.currency, status: "paid" });
-    } else if (p.paidAt) history.push({ key: `h-full-${p.id}`, at: p.paidAt, title: name, kind: "full", amount: p.total, currency: stay.currency, status: p.status === "refunded" ? "refunded" : "paid" });
-    if (p.status === "refunded") history.push({ key: `h-ref-${p.id}`, at: p.paidAt ?? today, title: name, kind: "refund", amount: p.refundedAmount ?? p.total, currency: stay.currency, status: "refunded" });
+      history.push({ key: `h-dep-${p.id}`, stayId: stay.id, at: p.checkout.depositPaidAt, title: name, kind: "deposit", amount: p.checkout.deposit, currency: stay.currency, status: "paid" });
+      if (p.checkout.restPaidAt) history.push({ key: `h-rest-${p.id}`, stayId: stay.id, at: p.checkout.restPaidAt, title: name, kind: "rest", amount: p.checkout.rest ?? p.checkout.total - p.checkout.deposit, currency: stay.currency, status: "paid" });
+    } else if (p.paidAt) history.push({ key: `h-full-${p.id}`, stayId: stay.id, at: p.paidAt, title: name, kind: "full", amount: p.total, currency: stay.currency, status: p.status === "refunded" ? "refunded" : "paid" });
+    if (p.status === "refunded") history.push({ key: `h-ref-${p.id}`, stayId: stay.id, at: p.paidAt ?? today, title: name, kind: "refund", amount: p.refundedAmount ?? p.total, currency: stay.currency, status: "refunded" });
   }
   history.sort((a, b) => b.at.localeCompare(a.at));
+  return { toPay, history };
+}
+
+function MoneyContent() {
+  const t = useTranslations("moneyPage");
+  const store = useStore();
+  const me = getCurrentUser(store)!;
+  const money = useMoney();
+  const f = useFormat();
+  const shareScenario = useFeatureFlag("simulateShareHost");
+  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const year = today.slice(0, 4);
+  const earnings = useMemo(() => earningsFor(store, me.id, today, { withoutHostFees: shareScenario }), [store, me.id, today, shareScenario]);
+  const stats = useMemo(() => hostStatsFor(store, earnings, me.id, today, shareScenario), [store, earnings, me.id, today, shareScenario]);
+  // Hosts earn nothing (CLAUDE.md "Costs statt Money"): earnings, payouts and the payout account only behind the flag "payouts" (off).
+  const payoutsOn = useFeatureFlag("payouts");
+  const host = payoutsOn && (store.stays.some((s) => s.hostId === me.id && !s.isExample) || earnings.any);
+  const pro = stats.type === "pro";
+
+  const { toPay, history } = useMoneyLines(today);
+  const stillToPay = Math.round(toPay.reduce((n, l) => n + convertApprox(l.amount, l.currency, money.viewer), 0));
   const paidYear = history.filter((h) => h.status === "paid" && h.kind !== "cost" && h.at.startsWith(year)).reduce((n, h) => n + convertApprox(h.amount, h.currency, money.viewer), 0);
 
   // The payout account: the set-up window (?setup=payouts from older links opens it once).
@@ -300,6 +316,145 @@ function PayingWith() {
         <Plus aria-hidden className="size-4" />
         {t("add")}
       </button>
+    </div>
+  );
+}
+
+/**
+ * /houses/costs (CLAUDE.md "You-Tab → Houses"): the Houses tab's money, over every House – To pay (each with Pay), Received as host (per
+ * House), Payouts (the next and the history); a filter by House on top. No money goals.
+ */
+export function HousesCostsPage() {
+  const t = useTranslations("moneyPage");
+  return (
+    <RequireLogin title={t("loginTitle")}>
+      <HousesCostsContent />
+    </RequireLogin>
+  );
+}
+
+/** The Houses tab's Costs (CLAUDE.md "Costs statt Money"): one's own open and paid shares over all Houses; host earnings and payouts only
+ *  behind the flag "payouts" (off). */
+function HousesCostsContent() {
+  const t = useTranslations("moneyPage");
+  const tH = useTranslations("housesMoney");
+  const store = useStore();
+  const me = getCurrentUser(store)!;
+  const f = useFormat();
+  const money = useMoney();
+  const shareScenario = useFeatureFlag("simulateShareHost");
+  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const { toPay } = useMoneyLines(today);
+  const payoutsOn = useFeatureFlag("payouts");
+  const paidShares = store.payments.filter((p) => p.userId === me.id && p.status === "paid");
+  const earnings = useMemo(() => earningsFor(store, me.id, today, { withoutHostFees: shareScenario }), [store, me.id, today, shareScenario]);
+  const [house, setHouse] = useState<string | null>(null);
+  // The Houses on the page: every one a line or a payout belongs to.
+  const houseIds = [...new Set([...toPay.map((l) => l.stayId), ...paidShares.map((p) => p.stayId), ...(payoutsOn ? earnings.rows.flatMap((r) => (r.stay ? [r.stay.id] : [])) : [])])];
+  const houses = houseIds.flatMap((id) => store.stays.find((s) => s.id === id) ?? []);
+  const keep = (stayId?: string) => house === null || stayId === house;
+  const pay = toPay.filter((l) => keep(l.stayId));
+  const rows = earnings.rows.filter((r) => keep(r.stay?.id));
+  const received = rows.filter((r) => r.status === "paid");
+  const upcoming = rows.filter((r) => r.status !== "paid").toSorted((a, b) => a.payoutDate.localeCompare(b.payoutDate));
+  const next = upcoming[0];
+  const capsule = (on: boolean) => cn("inline-flex h-9 shrink-0 items-center rounded-full border px-4 text-nav font-medium transition-colors", on ? "border-transparent bg-ink text-(--text-inverse)" : "border-(--line) text-ink hover:border-ink/30");
+  return (
+    <div data-houses-money className="page-grid flex flex-col gap-(--section-gap) pb-16 pt-6 md:pt-8">
+      <header className="flex flex-col gap-2">
+        <BackText fallback="/you" />
+        <h1 className="text-h1 text-ink">{tH("title")}</h1>
+      </header>
+      {houses.length > 1 && (
+        <div role="group" aria-label={tH("filter")} className="tab-scroll flex flex-nowrap gap-2">
+          <button type="button" aria-pressed={house === null} onClick={() => setHouse(null)} className={capsule(house === null)}>
+            {tH("allHouses")}
+          </button>
+          {houses.map((s) => (
+            <button key={s.id} type="button" aria-pressed={house === s.id} onClick={() => setHouse(s.id)} className={capsule(house === s.id)}>
+              {shortNameOf(s)}
+            </button>
+          ))}
+        </div>
+      )}
+      <Section id="to-pay" title={t("sections.toPay")}>
+        {pay.length === 0 ? (
+          <p className="text-body text-muted">{tH("nothingToPay")}</p>
+        ) : (
+          <ul className="flex flex-col">
+            {pay.map((line) => (
+              <li key={line.key} className="flex h-14 items-center gap-3">
+                <CardIcon icon={CreditCard} tone="green" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-body text-ink">{line.title}</span>
+                  <span className="block truncate text-small text-muted">{line.sub}</span>
+                </span>
+                <Amount amount={line.amount} currency={line.currency} />
+                <Link href={line.href} className="inline-flex h-9 shrink-0 items-center rounded-full bg-ink px-4 text-nav font-semibold text-(--text-inverse) hover:opacity-90">
+                  {tH("pay")}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+      <Section id="paid" title={tH("paid")}>
+        {paidShares.filter((p) => keep(p.stayId)).length === 0 ? (
+          <p className="text-body text-muted">{tH("nothingPaid")}</p>
+        ) : (
+          <ul className="flex flex-col">
+            {paidShares
+              .filter((p) => keep(p.stayId))
+              .map((p) => {
+                const s = store.stays.find((x) => x.id === p.stayId);
+                return (
+                  <li key={p.id} className="flex h-14 items-center gap-3">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-body text-ink">{s ? shortNameOf(s) : ""}</span>
+                      <span className="block truncate text-small text-muted">{tH("shareAndFee", { share: money.of(p.share, s?.currency ?? "EUR"), fee: money.of(p.fee, s?.currency ?? "EUR") })}{p.paidAt ? ` · ${f.day(p.paidAt.slice(0, 10))}` : ""}</span>
+                    </span>
+                    <Amount amount={p.total} currency={s?.currency ?? "EUR"} />
+                  </li>
+                );
+              })}
+          </ul>
+        )}
+      </Section>
+      {payoutsOn && earnings.rows.length > 0 && (
+        <Section id="received" title={tH("received")}>
+          {received.length === 0 ? (
+            <p className="text-body text-muted">{tH("nothingReceived")}</p>
+          ) : (
+            <ul className="flex flex-col">
+              {received.map((r) => (
+                <li key={r.id} className="flex h-14 items-center gap-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-body text-ink">{r.stay ? shortNameOf(r.stay) : r.title}</span>
+                    <span className="block truncate text-small text-muted">{tH("guests", { count: r.guests })} · {f.day(r.payoutDate)}</span>
+                  </span>
+                  <Amount amount={r.payout} currency={r.currency} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      )}
+      {payoutsOn && earnings.rows.length > 0 && (
+        <Section id="payouts" title={t("sections.payouts")}>
+          {next ? (
+            <p data-next-payout className="mb-4 text-body text-ink">
+              {tH("next", { amount: money.of(next.payout, next.currency), date: f.day(next.payoutDate), house: next.stay ? shortNameOf(next.stay) : next.title })}
+            </p>
+          ) : (
+            <p className="mb-4 text-body text-muted">{t("tiles.noneScheduled")}</p>
+          )}
+          {house === null && (
+            <div className={CARD}>
+              <PayoutsTable earnings={earnings} pro={false} />
+            </div>
+          )}
+        </Section>
+      )}
     </div>
   );
 }

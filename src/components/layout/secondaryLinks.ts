@@ -1,5 +1,5 @@
 /** Getting the app: /get, the one page for it (QR on a computer, Safari steps on an iPhone, Chrome install on Android). */
-export const GET_THE_APP_HREF = "/get";
+export const GET_THE_APP_HREF = "/app";
 
 export const LEGAL_LINKS = [
   { href: "/impressum", labelKey: "imprint" },

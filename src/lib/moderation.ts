@@ -5,10 +5,10 @@
 import { BLOCKED_WORDS } from "@/lib/data/blockedWords";
 import { tEn } from "@/lib/i18n/translate";
 
-export type UserTextKind = "theme" | "title" | "offer";
+export type UserTextKind = "theme" | "title" | "offer" | "skill";
 
 /** The most characters per kind. */
-export const TEXT_LIMITS: Readonly<Record<UserTextKind, number>> = { theme: 20, title: 50, offer: 80 };
+export const TEXT_LIMITS: Readonly<Record<UserTextKind, number>> = { theme: 20, title: 50, offer: 80, skill: 20 };
 
 export type TextProblem = "empty" | "tooLong" | "emoji" | "link" | "characters" | "blocked";
 

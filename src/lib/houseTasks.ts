@@ -37,11 +37,24 @@ type TaskData = StoreData & { payments: Payment[] };
 
 /** Where a House's detail page opens (?focus=): pay opens the pay sheet, requests/invite/booking/chat scroll there and light it up. */
 export type HouseFocus = "pay" | "requests" | "invite" | "booking" | "chat";
-/** The host's tasks: the House area's Manage tab (/h/[id]?tab=manage). */
-export const hostManageHref = (stay: Pick<Stay, "id">, focus?: HouseFocus) => `/houses/${stay.id}?tab=manage${focus ? `&focus=${focus}` : ""}`;
-/** The House's private area (members and the host, CLAUDE.md "Klare Ziele für alle House-Karten"), on a tab. */
+/** The House page (CLAUDE.md "House-Verwaltung als Kachel-Seite"): one page, no tabs – the old tab names now pick the tile it scrolls to. */
+export const HUB_TABS = ["overview", "crew", "money", "plan", "place", "settings"] as const;
+export type HubTab = (typeof HUB_TABS)[number];
+/** The tile a former tab means. */
+const TILE_OF_TAB: Record<HubTab, string | null> = { overview: null, crew: "crew", money: "costs", plan: "votes", place: "place", settings: "settings" };
+/** The House page, scrolled to a tile (?focus=): pay opens the pay sheet, requests/invite light up the crew, settings opens them. */
+export const hubHref = (stay: Pick<Stay, "id">, tab: HubTab = "overview", focus?: HouseFocus) => {
+  const f = focus ?? TILE_OF_TAB[tab];
+  return `/houses/${stay.id}${f ? `?focus=${f}` : ""}`;
+};
+/** Which former tab answers a focus (kept for the callers): requests and invites the crew, paying and the booking the costs. */
+export const tabOfFocus = (focus?: HouseFocus | string | null): HubTab =>
+  focus === "requests" || focus === "invite" ? "crew" : focus === "pay" || focus === "booking" ? "money" : "overview";
+/** The host's tasks: the House page at the tile that answers it. */
+export const hostManageHref = (stay: Pick<Stay, "id">, focus?: HouseFocus) => hubHref(stay, tabOfFocus(focus), focus);
+/** The House page (members and the host), by the older tab names too: chat → Messages. */
 export const areaHref = (stay: Pick<Stay, "id">, tab?: "chat" | "plan" | "crew" | "place" | "moments" | "manage", focus?: HouseFocus) =>
-  `/houses/${stay.id}${tab || focus ? "?" : ""}${[tab ? `tab=${tab}` : "", focus ? `focus=${focus}` : ""].filter(Boolean).join("&")}`;
+  tab === "chat" ? `/houses/${stay.id}?tab=chat` : hubHref(stay, tab === "plan" || tab === "crew" || tab === "place" ? tab : tabOfFocus(focus), focus);
 /** A guest's tasks: the House page (/h/[id]), which shows their way through it. */
 export const manageHref = (stay: Pick<Stay, "id">, focus?: HouseFocus) => `/h/${stay.id}${focus ? `?focus=${focus}` : ""}`;
 /** Needs you: an entry leads to its House page with the step to show (?step=pay|requests|invite|booking|chat); the page scrolls its head into view. */
@@ -62,7 +75,7 @@ export function hostTasks(data: TaskData, stay: Stay): HouseTask[] {
   if (open.length > 0) tasks.push({ id: id("requests"), kind: "requests", stay, count: open.length, date: firstExpiry, href: hostManageHref(stay, "requests") });
   const full = stay.spotsFilled >= stay.spotsTotal;
   if (stay.accommodationStatus !== "locked") {
-    if (openVote(stay, "accommodation")) tasks.push({ id: id("voting"), kind: "voting", stay, href: areaHref(stay, "place") });
+    if (openVote(stay, "accommodation")) tasks.push({ id: id("voting"), kind: "voting", stay, href: hubHref(stay, "plan") });
     else if (full) tasks.push({ id: id("choosePlace"), kind: "choosePlace", stay, href: hostManageHref(stay, "booking") });
   } else {
     const progress = paymentProgress(data, stay.id);
@@ -98,8 +111,9 @@ export function guestTasks(data: TaskData, stay: Stay, now: string): HouseTask[]
   const rec = payment?.checkout;
   if (request.status === "accepted" && rec && (rec.restStatus === "failed" || (rec.restStatus === "link" && now.slice(0, 10) >= rec.restOn)))
     return [{ id: `${stay.id}-rest`, kind: "pay", stay, date: `${rec.restOn}T23:59:00Z`, href: checkoutHref(stay, true), rest: true }];
-  if (request.status === "accepted" && payment?.status === "pending" && stay.paymentDueAt) return [{ id: `${stay.id}-pay`, kind: "pay", stay, date: stay.paymentDueAt, href: checkoutHref(stay) }];
-  if (request.status === "accepted" && !payment && stay.hostId !== me && (stay.pricePerPerson || stay.budgetPerPerson || stay.rooms?.length)) return [{ id: `${stay.id}-pay`, kind: "pay", stay, href: checkoutHref(stay) }];
+  // Needs you › Pay opens the House page's Money tab (CLAUDE.md "Zentrale House-Seite"), its "Pay" the checkout.
+  if (request.status === "accepted" && payment?.status === "pending" && stay.paymentDueAt) return [{ id: `${stay.id}-pay`, kind: "pay", stay, date: stay.paymentDueAt, href: hubHref(stay, "money") }];
+  if (request.status === "accepted" && !payment && stay.hostId !== me && (stay.pricePerPerson || stay.budgetPerPerson || stay.rooms?.length)) return [{ id: `${stay.id}-pay`, kind: "pay", stay, href: hubHref(stay, "money") }];
   return [];
 }
 

@@ -5,6 +5,7 @@ import { QuickIntroSheet } from "@/components/profile/QuickIntroSheet";
 import { HelpFeedbackSheet } from "@/components/help/HelpFeedback";
 import { ContactSimpuloSheet } from "@/components/help/ContactSimpulo";
 import { InviteFriendsSheet } from "@/components/people/InviteFriendsSheet";
+import { IntoPrompt } from "@/components/profile/IntoPrompt";
 import { WaitlistSheet } from "@/components/platform/WaitlistSheet";
 import { OfflineBanner } from "@/components/states/OfflineBanner";
 import { GetAppDialog } from "@/components/GetAppDialog";
@@ -57,6 +58,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* "Verified" step 1 – the ID check, opened by the first request, move-in or House opened (CLAUDE.md "Verifizierung in zwei Stufen"). */}
       <VerifySheet />
       <QuickIntroSheet />
+      {/* "What are you into?" – once, after the first request or Find people's result (lib/intoPrompt.ts). */}
+      <IntoPrompt />
       <WaitlistSheet />
       <OfflineBanner />
       <GetAppDialog />

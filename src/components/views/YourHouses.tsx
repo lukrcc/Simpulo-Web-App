@@ -1202,7 +1202,7 @@ function NowStrip({ stay, isNow, now }: { stay: Stay; isNow: boolean; now: strin
           {f.stayDates(stay)} · {placeShortOf(stay)}
         </span>
       </span>
-      <Link href={chat} className="press relative inline-flex h-9 shrink-0 items-center rounded-full bg-(--chip-bg) px-4 text-nav font-medium text-ink transition-colors duration-150 hover:bg-(--chip-bg-hover)">
+      <Link href={chat} className="press relative inline-flex h-9 shrink-0 items-center rounded-full border border-(--line) px-4 text-nav font-medium text-ink transition-colors duration-150 hover:border-ink/30">
         {td("hero.openChat")}
       </Link>
     </section>

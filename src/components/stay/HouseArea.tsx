@@ -242,7 +242,7 @@ function Part({ title, id, children, aside }: { title: string; id?: string; chil
 // ── Crew ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Everyone in: photo, first name, vibe, where they stand (paid / waiting for payment / in), how you know them; the host first, in blue. */
-function CrewTab({ stay, crew, inChat }: { stay: Stay; crew: User[]; inChat: boolean }) {
+export function CrewTab({ stay, crew, inChat }: { stay: Stay; crew: User[]; inChat: boolean }) {
   const t = useTranslations("house.area.crew");
   const tBefore = useTranslations("house.before");
   const tVibe = useTranslations("profile.vibe");

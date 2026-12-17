@@ -28,6 +28,8 @@ export interface FindSearch {
   durationStep: DurationStepKey | null;
   themes: Vibe[];
   vibe: "own" | "balanced" | "together";
+  /** "What kind of crew?" (Same focus / Mix it up) – unset: no preference */
+  crewMix?: import("@/lib/crewProfile").CrewMix;
   /** The three layers (CLAUDE.md "Themes in drei Ebenen"); older searches are migrated from `themes` when read */
   people?: PeopleKey[];
   activities?: ActivityKey[];

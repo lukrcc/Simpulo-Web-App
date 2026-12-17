@@ -7,7 +7,8 @@
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { RequireLogin } from "@/components/auth/RequireLogin";
-import { YouPeople } from "@/components/you/YouPeople";
+import { YouPeople, YouPeopleAll } from "@/components/you/YouPeople";
+import { BackText } from "@/components/ui/BackButton";
 import { FindPeople } from "@/components/views/FindPeople";
 import { YourHouses } from "@/components/views/YourHouses";
 import { useStore } from "@/lib/store";
@@ -36,6 +37,34 @@ function YouContent() {
     <div data-you-page className="flex flex-col gap-(--section-gap) pb-(--section-gap) pt-6">
       <YourHouses embedded />
       {today && <YouPeople me={me} today={today} />}
+    </div>
+  );
+}
+
+/** /houses/people (CLAUDE.md "You-Tab → Houses"): everyone in your network, with a search. */
+export function HousesPeoplePage() {
+  const t = useTranslations("you");
+  return (
+    <RequireLogin title={t("loginTitle")} description={t("loginText")}>
+      <HousesPeopleContent />
+    </RequireLogin>
+  );
+}
+
+function HousesPeopleContent() {
+  const t = useTranslations("you.people");
+  const store = useStore();
+  const now = useNow();
+  const today = now === null ? null : new Date(now).toISOString().slice(0, 10);
+  const me = store.currentUserId;
+  if (!me) return null;
+  return (
+    <div data-houses-people className="page-grid flex flex-col gap-6 pb-(--section-gap) pt-6">
+      <header className="flex flex-col gap-2">
+        <BackText fallback="/you" />
+        <h1 className="text-h1 text-ink">{t("allTitle")}</h1>
+      </header>
+      {today && <YouPeopleAll me={me} today={today} />}
     </div>
   );
 }

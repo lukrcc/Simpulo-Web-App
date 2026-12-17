@@ -1,20 +1,20 @@
 "use client";
 
-// The open chat's info column (CLAUDE.md "Messages – Kopfzeile als Button, Info-Spalte neu geordnet"): from 744px, 340px on the right of
-// the chat – no overlay, no blur; the chat's head opens and closes it. A House chat: the House card (photo 16:9, name, "dates · place",
-// "Open House page ›" and "{domain} ↗"), Pinned (the dark cards; a click scrolls to the card), "Crew · n of m" (faces and open places),
-// "Media & links · n" (three square previews + ›, a click opens the media view); fixed below only Mute and Leave this House. A 1:1 chat:
-// the profile card (avatar, name, the Good-to-know line, View profile ›), the Houses you shared, Media; below Mute and Block.
+// The chat capsule's panel (CLAUDE.md "Messages – Chat-Kapsel mit House-Panel"): from 744px a column on the chat's right – the chat stays
+// visible and gets narrower. A House chat: Crew (faces, Invite), Open votes (Yes / No, mock), House rules, Payments (amount, due), Place (the
+// link, crew only), then "Open House page" and "Manage in You"; fixed below Mute and Leave. A 1:1 chat: the profile in short and the Houses you
+// shared; below Mute and Block. Closes with ✕, Esc or a second click on the capsule.
 import { ProfileTrigger } from "@/components/profile/ProfileModal";
-import { ArrowUpRight, Ban, Bell, BellOff, ChevronLeft, ChevronRight, LogOut, X } from "lucide-react";
+import { ArrowUpRight, Ban, Bell, BellOff, ChevronLeft, ChevronRight, LogOut, UserPlus, X } from "lucide-react";
+import { InviteSheet } from "@/components/InviteSheet";
+import { useCanInvite } from "@/lib/invites";
+import { hubHref } from "@/lib/houseTasks";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ConfirmSheet } from "@/components/ui/ConfirmSheet";
 import { useToast } from "@/components/ui/Toast";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
-import { KIND, useRentPaidCount } from "@/components/chat/ChatActionCard";
-import { CardIcon } from "@/components/ui/CardIcon";
+import { useFormatter, useTranslations } from "next-intl";
 import { Img } from "@/components/ui/Img";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { useFormat } from "@/i18n/format";
@@ -24,7 +24,6 @@ import { crewInOf, findUser, getCrew, getCurrentUser, isCrewMember, settingsOf, 
 import type { ChatCard, Message, Stay, Thread, User } from "@/lib/types";
 import { cn, housePhotos } from "@/lib/utils";
 import { setChatInfoOpen } from "@/lib/messengerLayout";
-import { Shortlist } from "@/components/places/Shortlist";
 
 /** Scroll the chat to a card (its row carries id="msg-{id}") and let it glow for a moment. */
 function jumpToMessage(id: string) {
@@ -76,33 +75,20 @@ function InfoBody({ thread, stay, other }: { thread: Thread; stay?: Stay; other?
 
 export function ChatInfoPanel({ thread, stay, other }: { thread: Thread; stay?: Stay; other?: User }) {
   const t = useTranslations("messages.thread.info");
-  const ref = useRef<HTMLElement>(null);
-  // Closes with ✕, a click beside it (not on the title capsule, which toggles it itself) or Esc – no blur, no dimming of the chat.
+  // Closes with ✕, Esc or a second click on the chat capsule (CLAUDE.md "Messages – Chat-Kapsel mit House-Panel").
   useEffect(() => {
-    const onDown = (e: PointerEvent) => {
-      const target = e.target as Element | null;
-      if (!target || ref.current?.contains(target) || target.closest("[data-chat-capsule]")) return;
-      // Menus, sheets and dialogs opened from the panel live in portals – a click in them isn't "beside".
-      if (target.closest('[role="dialog"], [role="menu"], [data-menu-layer]')) return;
-      setChatInfoOpen(false);
-    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !document.querySelector('[role="dialog"]')) setChatInfoOpen(false);
     };
-    document.addEventListener("pointerdown", onDown);
     window.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    // A panel ON the chat (CLAUDE.md "Messages – Titel-Kapsel"): right, the tab bar's glass with a shadow; the chat keeps its width.
+    // A column beside the chat (CLAUDE.md "Messages – Chat-Kapsel mit House-Panel"): the chat stays visible and gets narrower.
     <aside
-      ref={ref}
       aria-label={t("title")}
       data-chat-info
-      className="glass-float absolute bottom-[calc(var(--tabbar-safe)+12px)] right-3 top-3 z-30 flex w-[min(360px,calc(100%-24px))] flex-col overflow-hidden rounded-[24px] shadow-(--shadow-float) max-md:inset-x-2 max-md:bottom-[max(8px,var(--safe-bottom))] max-md:top-[calc(var(--safe-top)+8px)] max-md:w-auto"
+      className="glass-float relative z-30 my-3 mr-3 flex w-[min(360px,40%)] shrink-0 flex-col overflow-hidden rounded-[24px] shadow-(--shadow-float) mb-[calc(var(--tabbar-safe)+12px)] lg:mb-3"
     >
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-ink/8 px-5">
         <h2 className="text-body font-semibold text-ink">{t("title")}</h2>
@@ -123,81 +109,120 @@ export function ChatInfoPanel({ thread, stay, other }: { thread: Thread; stay?: 
 const SECTION = "flex flex-col gap-3 border-b border-ink/8 py-5 first:pt-0 last:border-b-0";
 const LABEL = "text-small font-semibold text-muted";
 
-function HouseInfo({ thread, stay, onMedia }: { thread: Thread; stay: Stay; onMedia: () => void }) {
+function HouseInfo({ thread, stay }: { thread: Thread; stay: Stay; onMedia: () => void }) {
   const t = useTranslations("messages.thread.info");
-  const tCards = useTranslations("messages.thread.cards");
   const f = useFormat();
   const store = useStore();
-  const pinned = pinnedOf(thread);
-  const { link, domain } = listingOf(stay);
-  const cover = housePhotos(stay, findUser(store, stay.hostId))[0];
+  const me = store.currentUserId;
+  const fmt = useFormatter();
+  const canInvite = useCanInvite(stay.id);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  // ⚠ MOCK: Yes / No on the chat's open polls, kept on this page only (the real vote is the card in the chat).
+  const [votes, setVotes] = useState<Record<string, "yes" | "no">>({});
   const inCount = crewInOf(store, stay);
+  const crew = getCrew(store, stay);
+  const nowIso = new Date().toISOString();
+  const openPolls = thread.messages.filter((m): m is Message & { card: Extract<ChatCard, { kind: "poll" }> } => m.card?.kind === "poll" && (!m.card.deadline || m.card.deadline > nowIso));
+  const rules = stay.houseRules ?? [];
+  const mine = store.payments.filter((p) => p.stayId === stay.id && p.userId === me && p.status !== "refunded");
+  const due = mine.find((p) => p.status === "pending");
+  const paid = mine.find((p) => p.status === "paid");
+  // The place's link only for the crew (host or in) – CLAUDE.md "Unterkunfts-Links": the URL never leaves the House.
+  const inCrew = Boolean(me && (stay.hostId === me || isCrewMember(store, stay, me)));
+  const { link, domain } = listingOf(stay);
   return (
     <>
-      {/* The House card: photo 16:9 (the cards' radius), name, "dates · place", then the two links. */}
-      <section className={SECTION}>
-        <div className="relative aspect-video w-full overflow-hidden rounded-(--card-radius) bg-line">{cover && <Img src={cover} alt="" fill sizes="300px" className="object-cover" />}</div>
-        <div className="min-w-0">
-          <p className="text-h3 text-ink">{stay.title}</p>
-          <p className="truncate text-small text-muted">
-            {f.stayDates(stay)} · {f.placeLabel(stay)}
-          </p>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Link href={`/house/${stay.slug}`} className="inline-flex items-center gap-1 text-body font-medium text-ink hover:underline">
-            {t("openHousePage")}
-            <ChevronRight aria-hidden className="size-4 text-muted" />
-          </Link>
-          {link && domain && (
-            <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-body font-medium text-ink hover:underline">
-              {domain}
-              <ArrowUpRight aria-hidden className="size-4 text-muted" />
-            </a>
-          )}
-        </div>
-      </section>
-      <section className={SECTION}>
-        <h3 className={LABEL}>{t("pinned")}</h3>
-        {pinned.length === 0 ? (
-          <p className="text-small text-muted">{t("noPinned")}</p>
-        ) : (
-          // Small cards in the Simpulo cards' style (dark, the kind's coloured symbol, title + status, ›); a click jumps to the card.
-          <ul className="flex flex-col gap-2">
-            {pinned.map((m) => (
-              <li key={m.id}>
-                <button type="button" onClick={() => jumpToMessage(m.id)} className="band-dark chat-dark-card group flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-ink transition-transform duration-150 hover:scale-[0.99]">
-                  <CardIcon icon={KIND[m.card!.kind].icon} tone={KIND[m.card!.kind].tone} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body font-medium">{cardLabel(m.card!, tCards)}</span>
-                    <span className="block truncate text-small text-muted">
-                      <CardStatus thread={thread} message={m} />
-                    </span>
-                  </span>
-                  <ChevronRight aria-hidden className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      {/* The crew's shortlist of places found elsewhere (CLAUDE.md "Find your own place") – only when there is one. */}
-      <Shortlist stay={stay} className={SECTION} />
+      {/* The House page first (CLAUDE.md "House-Verwaltung als Kachel-Seite"). */}
+      <Link href={hubHref(stay)} data-info-manage className="inline-flex w-fit items-center gap-1 text-body font-semibold text-ink hover:underline">
+        {t("manageHouse")}
+        <ChevronRight aria-hidden className="size-4 text-muted" />
+      </Link>
       <section className={SECTION}>
         <h3 className={LABEL}>{t("crewTitle", { in: inCount, total: stay.spotsTotal })}</h3>
-        {/* Faces and the open places (dashed circles). */}
         <ul className="flex flex-wrap items-center gap-1.5">
-          {getCrew(store, stay).map((u) => (
+          {crew.map((u) => (
             <li key={u.id}>
-              <PersonPhoto src={u.photos[0]} alt={u.name.split(" ")[0]} size={32} className="size-8" />
+              <ProfileTrigger userId={u.id} className="block rounded-full" aria-label={u.name.split(" ")[0]}>
+                <PersonPhoto src={u.photos[0]} alt={u.name.split(" ")[0]} name={u.name} size={32} className="size-8" />
+              </ProfileTrigger>
             </li>
           ))}
           {Array.from({ length: Math.max(0, stay.spotsTotal - inCount) }, (_, i) => (
             <li key={`open-${i}`} aria-hidden className="size-8 rounded-full border border-dashed border-ink/30" />
           ))}
         </ul>
+        {canInvite && (
+          <button type="button" data-info-invite onClick={() => setInviteOpen(true)} className="inline-flex h-9 w-fit items-center gap-1.5 rounded-full bg-(--fill) px-4 text-nav font-medium text-ink transition-colors hover:bg-ink/10">
+            <UserPlus aria-hidden className="size-4" />
+            {t("invite")}
+          </button>
+        )}
       </section>
+      <section className={SECTION}>
+        <h3 className={LABEL}>{t("votes")}</h3>
+        {openPolls.length === 0 ? (
+          <p className="text-small text-muted">{t("noVotes")}</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {openPolls.map((m) => {
+              const mineVote = votes[m.id];
+              return (
+                <li key={m.id} data-info-vote className="flex flex-col gap-2">
+                  <button type="button" onClick={() => jumpToMessage(m.id)} className="text-left text-body text-ink hover:underline">
+                    {m.card.question}
+                  </button>
+                  <span className="flex gap-2">
+                    {(["yes", "no"] as const).map((v) => (
+                      <button key={v} type="button" aria-pressed={mineVote === v} onClick={() => setVotes((all) => ({ ...all, [m.id]: v }))} className={cn("h-8 rounded-full px-4 text-nav font-medium transition-colors", mineVote === v ? "bg-ink text-(--text-inverse)" : "bg-(--fill) text-ink hover:bg-ink/10")}>
+                        {t(v)}
+                      </button>
+                    ))}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+      {rules.length > 0 && (
+        <section className={SECTION}>
+          <h3 className={LABEL}>{t("rules")}</h3>
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-ink">
+            {rules.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {(due || paid) && (
+        <section className={SECTION}>
+          <h3 className={LABEL}>{t("payments")}</h3>
+          {due ? (
+            <p className="text-body text-ink">
+              {t("paymentDue", { amount: f.price(due.total, stay.currency), date: stay.paymentDueAt ? fmt.dateTime(new Date(stay.paymentDueAt), { day: "numeric", month: "short" }) : t("noDue") })}
+            </p>
+          ) : (
+            paid && <p className="text-body text-ink">{t("paymentPaid", { amount: f.price(paid.total, stay.currency) })}</p>
+          )}
+        </section>
+      )}
+      {inCrew && link && domain && (
+        <section className={SECTION}>
+          <h3 className={LABEL}>{t("listing")}</h3>
+          <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-body font-medium text-ink hover:underline">
+            {domain}
+            <ArrowUpRight aria-hidden className="size-4 text-muted" />
+          </a>
+        </section>
+      )}
       <OwnerRow stay={stay} />
-      <MediaRow thread={thread} onOpen={onMedia} />
+      <section className={cn(SECTION, "gap-1.5")}>
+        <Link href={`/house/${stay.slug}`} className="inline-flex items-center gap-1 text-body font-medium text-ink hover:underline">
+          {t("openHousePage")}
+          <ChevronRight aria-hidden className="size-4 text-muted" />
+        </Link>
+      </section>
+      {canInvite && <InviteSheet stay={stay} open={inviteOpen} onClose={() => setInviteOpen(false)} />}
     </>
   );
 }
@@ -287,51 +312,6 @@ function MediaView({ thread, onBack }: { thread: Thread; onBack: () => void }) {
       {photos.length + links.length === 0 && <p className="text-small text-muted">{t("noMedia")}</p>}
     </div>
   );
-}
-
-type CardWords = ReturnType<typeof useTranslations<"messages.thread.cards">>;
-function cardLabel(card: ChatCard, tCards: CardWords): string {
-  if (card.kind === "poll") return card.question;
-  if (card.kind === "cost" || card.kind === "place") return `${tCards(`kind.${card.kind}`)} · ${card.title}`;
-  return tCards(`kind.${card.kind}`);
-}
-
-function CardStatus({ thread, message }: { thread: Thread; message: Message }) {
-  const card = message.card!;
-  return card.kind === "payment" ? <RentStatus thread={thread} card={card} /> : <OtherStatus card={card} />;
-}
-
-function OtherStatus({ card }: { card: ChatCard }) {
-  return <>{useStatusLine(card)}</>;
-}
-
-function RentStatus({ thread, card }: { thread: Thread; card: Extract<ChatCard, { kind: "payment" }> }) {
-  const t = useTranslations("messages.thread.info.status");
-  const { paid, total } = useRentPaidCount(thread, card);
-  return <>{t("rent", { paid, total })}</>;
-}
-
-function useStatusLine(card: ChatCard): string {
-  const t = useTranslations("messages.thread.info.status");
-  switch (card.kind) {
-    case "cost":
-      return t("cost", { done: card.settled.length, total: card.split.length });
-    case "poll": {
-      const votes = new Set(card.options.flatMap((o) => o.votes)).size;
-      const closed = Boolean(card.deadline && card.deadline < new Date().toISOString());
-      return t(closed ? "pollClosed" : "pollOpen", { votes });
-    }
-    case "place":
-      return card.picked ? t("placePicked") : card.notPicked ? t("placeNotPicked") : t("placeAgreed", { count: card.agreedBy.length });
-    case "checkin":
-      return t("checkin", { count: card.gotIt.length });
-    case "deposit":
-      return t("deposit");
-    case "plan":
-      return card.answer === "in" ? t("planIn") : card.answer === "notNow" ? t("planNotNow") : t("planOpen");
-    default:
-      return "";
-  }
 }
 
 function PersonInfo({ thread, other, onMedia }: { thread: Thread; other?: User; onMedia: () => void }) {

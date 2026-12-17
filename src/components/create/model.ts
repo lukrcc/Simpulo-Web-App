@@ -271,6 +271,8 @@ export interface FormState {
   // ── The new flow (CLAUDE.md "Open-a-House-Flow neu") ──
   /** "House vibe": each does their thing · balanced · together (we cook and plan together) */
   houseVibe: "own" | "balanced" | "together";
+  /** "What kind of crew?" (CLAUDE.md "Interessen, Skills, Crew-Art"): Same focus · Mix it up – null: not said */
+  crewMix: import("@/lib/crewProfile").CrewMix | null;
   /** Creator steps (CLAUDE.md "Creator-Unterschritte"): only with the theme Creator – what they make and their size; null without */
   creator: CreatorInfo | null;
   /** Filming in the House (null: not answered – only asked with Creator) */
@@ -382,6 +384,7 @@ export const initialForm: FormState = {
   photoSources: {},
   linkPreview: null,
   houseVibe: "balanced",
+  crewMix: null,
   creator: null,
   filming: null,
   placeSource: "crew",
@@ -505,6 +508,12 @@ export function againForm(source: Stay, crewIds: string[]): FormState {
     inviteIds: crewIds.slice(0, Math.max(0, source.spotsTotal - 1)),
     againFrom: source.id,
   };
+}
+
+/** "Host again" on step 0 (CLAUDE.md "Start a House – Schritt 0 in zwei Reihen"): a past House the person hosted, copied as a new draft – the
+ *  dates and the crew empty, everything else taken over (its own title too). */
+export function hostAgainForm(source: Stay): FormState {
+  return { ...againForm(source, []), title: source.title.slice(0, TITLE_MAX_NEW), titleEdited: true, inviteIds: [] };
 }
 
 /**
@@ -806,6 +815,7 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
     // The new flow (CLAUDE.md "Open-a-House-Flow neu"): the vibe, where the place comes from, its honest status (never "booked" on opening),
     // the rooms with rent and what each pays.
     houseVibe: form.houseVibe,
+    ...(form.crewMix && { crewMix: form.crewMix }),
     // The three layers (CLAUDE.md "Themes in drei Ebenen"); editing keeps the old theme list – the layers follow from it.
     ...(() => {
       const t = editing ? migrateThemes([customIsMain(form) || !form.vibe ? "social" : form.vibe, ...form.moreVibes]) : { people: form.people, activities: form.activities };
@@ -1241,6 +1251,21 @@ function cleanDraft(value: unknown, fallbackId: string): Draft | null {
   return { id: typeof draft.id === "string" && draft.id ? draft.id : fallbackId, form: fitPhoto(form), step, savedAt: typeof draft.savedAt === "string" ? draft.savedAt : "", ownerId: typeof draft.ownerId === "string" ? draft.ownerId : null };
 }
 
+/** A draft's content for merging: the owner and the answers – without what the flow fills in by itself. */
+function contentKeyOf(d: Draft): string {
+  const f = d.form;
+  return JSON.stringify({
+    owner: d.ownerId ?? "",
+    form: {
+      ...f,
+      title: f.titleEdited ? f.title : "",
+      photos: f.photoPicked || f.simpuloPlaceId || f.placeId ? f.photos : [],
+      totalPrice: f.autoTotal && f.totalPrice === f.autoTotal ? "" : f.totalPrice,
+      autoTotal: "",
+    },
+  });
+}
+
 /** Untouched for DRAFT_POLICY.keepDays: gone (read in the browser only, after the mount). */
 const stale = (draft: Draft) => {
   const savedAt = Date.parse(draft.savedAt);
@@ -1280,8 +1305,9 @@ export function readDrafts(): Draft[] {
         changed = true;
         continue;
       }
-      // The same content twice (an older build's repeated migration): one of them.
-      const content = JSON.stringify(d.form);
+      // The same content twice (an older build's repeated migration, the same link opened twice): one of them – what a draft makes by
+      // itself (the auto title, the place's picture, the price from a rent) doesn't count as different content.
+      const content = contentKeyOf(d);
       if (byKey.has(content)) {
         changed = true;
         continue;
@@ -1474,6 +1500,8 @@ export function prefillOf(search: string, today: string, places: readonly Place[
   const durIndex = DURATION_STEPS.findIndex((d) => d.key === params.get("dur"));
   const hvParam = params.get("hv");
   const houseVibe = hvParam === "own" || hvParam === "balanced" || hvParam === "together" ? hvParam : undefined;
+  const mixParam = params.get("mix");
+  const crewMix = mixParam === "focus" || mixParam === "mix" ? mixParam : undefined;
   // A copy of a House (CLAUDE.md "Einstiege in Open a House"): its lifestyle and price range per person (found together, in its currency).
   const lifeParam = params.get("life");
   const lifestyle = (LIFESTYLES as readonly string[]).includes(lifeParam ?? "") ? (lifeParam as Lifestyle) : undefined;
@@ -1490,7 +1518,7 @@ export function prefillOf(search: string, today: string, places: readonly Place[
   const template = templateParam ? (SUGGESTED_HOUSES.find((t) => t.id === templateParam) ?? stays.find((t) => t.id === templateParam && t.isExample)) : undefined;
   const spotsParam = Math.round(Number(params.get("spots")));
   const fromTemplate: Partial<FormState> = template ? templateForm(template, today, spotsParam) : {};
-  if (!region && !city && !month && !vibe && !layers && !lifestyle && !budget && !own && !template && durIndex < 0 && !houseVibe) return null;
+  if (!region && !city && !month && !vibe && !layers && !lifestyle && !budget && !own && !template && durIndex < 0 && !houseVibe && !crewMix) return null;
   return {
     ...fromTemplate,
     ...(region && { region }),
@@ -1500,6 +1528,7 @@ export function prefillOf(search: string, today: string, places: readonly Place[
     ...(layers && withLayers({ people: layers.people, activities: layers.activities })),
     ...(durIndex >= 0 && { datesMode: "flexible" as const, durationStep: durIndex, durationDays: DURATION_STEPS[durIndex].days }),
     ...(houseVibe && { houseVibe }),
+    ...(crewMix && { crewMix }),
     ...(lifestyle && { lifestyle }),
     ...(own && { placeMode: "set" as const, savePlace: true }),
     ...(budget && { placeMode: "together" as const, budgetMin: String(budget.min), budgetMax: String(budget.max), budgetTbd: false, ...(/^[A-Z]{3}$/.test(currencyParam) && { currency: currencyParam as Currency }) }),

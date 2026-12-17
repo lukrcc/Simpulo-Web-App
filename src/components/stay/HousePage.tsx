@@ -29,6 +29,8 @@ import { livingOf as personLivingOf } from "@/config/living";
 import { useFormat } from "@/i18n/format";
 import { joinModeOf, lifestyleOf, livingOf } from "@/lib/houseModel";
 import { useHouseOrigin } from "@/lib/houseOrigin";
+import { useIntoName } from "@/components/profile/IntoSkills";
+import { crewInterests, INTO_ICON, sharedSkills } from "@/lib/crewProfile";
 import { crewThreadId } from "@/lib/links";
 import { placeStatusOf } from "@/lib/placeStatus";
 import { crewInOf, isCrewMember, useStore } from "@/lib/store";
@@ -92,6 +94,7 @@ export function HousePage({ archive = false, stay, host, crew, cta, onRequest, o
         {/* ONE text block (CLAUDE.md "House-Detail": Text = ein Block „About this House“), one column, at most ~680px of text. */}
         <div className="flex max-w-[680px] flex-col gap-12">
           <AboutHouse stay={stay} />
+          <CrewSummaryTile stay={stay} crew={crew} />
           {extras}
         </div>
         {after}
@@ -407,6 +410,56 @@ function AboutHouse({ stay }: { stay: Stay }) {
       {why && <p className="mt-3 whitespace-pre-line text-body-lg text-ink">{why}</p>}
       {looking && <p className="mt-4 text-body-lg text-ink">{t("lookingFor", { text: looking })}</p>}
       {stay.ageRange && <p className="mt-3 text-small text-muted">{t("ages", { min: stay.ageRange.min, max: stay.ageRange.max })}</p>}
+    </section>
+  );
+}
+
+/**
+ * "The crew" (CLAUDE.md "Interessen, Skills, Crew-Art"): counted from the members' profiles – the top 5 interests ("Surf ×3") and the skills
+ * they can share, never who said what. With the host's "What kind of crew?" its label. Nobody said anything yet: one quiet line.
+ */
+function CrewSummaryTile({ stay, crew }: { stay: Stay; crew: User[] }) {
+  const t = useTranslations("crewProfile");
+  const tMix = useTranslations("crewMix");
+  const name = useIntoName();
+  const interests = crewInterests(crew, 5);
+  const skills = sharedSkills(crew);
+  return (
+    <section data-crew-summary aria-labelledby="house-crew-summary" className="rounded-(--card-radius) bg-(--surface) p-6 shadow-(--shadow-card)">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="house-crew-summary" className="text-subhead text-ink">
+          {t("tileTitle")}
+        </h2>
+        {stay.crewMix && <span className="rounded-full bg-(--fill) px-3 py-1 text-small font-semibold text-ink">{tMix(`${stay.crewMix}.card`)}</span>}
+      </div>
+      {interests.length === 0 && skills.length === 0 ? (
+        <p className="mt-3 text-body text-muted">{t("tileEmpty")}</p>
+      ) : (
+        <div className="mt-4 flex flex-col gap-4">
+          {interests.length > 0 && (
+            <div>
+              <h3 className="text-small font-semibold text-muted">{t("tileInto")}</h3>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {interests.map(({ key, count }) => {
+                  const Icon = INTO_ICON[key];
+                  return (
+                    <li key={key} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-(--fill) px-3.5 text-nav font-medium text-ink">
+                      <Icon aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
+                      {count > 1 ? t("times", { name: name(key), count }) : name(key)}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+          {skills.length > 0 && (
+            <div>
+              <h3 className="text-small font-semibold text-muted">{t("tileSkills")}</h3>
+              <p className="mt-2 text-body text-ink">{skills.map((s) => s.key).join(" · ")}</p>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }

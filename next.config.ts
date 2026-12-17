@@ -36,8 +36,11 @@ const nextConfig: NextConfig = {
       { source: "/explore", has: [{ type: "query", key: "view", value: "places" }], destination: "/places", permanent: true },
       { source: "/explore", has: [{ type: "query", key: "view", value: "short" }], destination: "/houses?len=week", permanent: true },
       { source: "/explore", destination: "/houses", permanent: true },
-      // Getting the app: /get.
-      { source: "/install", destination: "/get", permanent: false },
+      // Getting the app: /app (CLAUDE.md "Get the app – /app").
+      { source: "/install", destination: "/app", permanent: false },
+      { source: "/get", destination: "/app", permanent: false },
+      // Costs, not Money (CLAUDE.md "Costs statt Money").
+      { source: "/houses/money", destination: "/houses/costs", permanent: true },
       // SEO URLs: House pages moved from /stays/… to /house/…, the imprint to /impressum – old links keep working.
       { source: "/stays/:slug", destination: "/house/:slug", permanent: true },
       { source: "/imprint", destination: "/impressum", permanent: true },

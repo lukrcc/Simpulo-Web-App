@@ -711,7 +711,7 @@ function GeneralArea({ me }: { me: User }) {
       </SettingsGroup>
       {/* Your people and – not in the installed app – Get the app, as in the avatar menu (Log out also sits in Account › Devices). */}
       <SettingsGroup>
-        {!standalone && <SettingsRow title={tu("general.getApp")} chevron href="/get" />}
+        {!standalone && <SettingsRow title={tu("general.getApp")} chevron href="/app" />}
         {/* The install hint after paying, joining a crew or opening the group chat – at most once a week, off here (lib/install.ts). */}
         {!standalone && (
           <SettingsRow

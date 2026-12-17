@@ -123,7 +123,7 @@ export function MessageBubble(props: MessageBubbleProps) {
         // The quote (CLAUDE.md "Farb-Token neutral"): in the others' bubble #DCDCE0 (dark #3A3A3C, --quote-bg) with a 3px bar in the secondary
         // text colour; in your graphite bubble black 15 % with a cream 40 % bar. No orange in bubbles.
         "mb-1.5 block w-full min-w-0 rounded-lg border-l-[3px] py-1 pl-2 pr-2 text-left",
-        mine ? "bg-shade/15" : "bg-(--quote-bg)",
+        mine ? "bg-(--bubble-own-quote)" : "bg-(--quote-bg)",
       )}
       // The bar in the quoted person's colour (CLAUDE.md "Messages breiter und ruhiger"): someone else's name tone, yours your chat colour.
       style={{ borderLeftColor: replyTo.message.senderId === store.currentUserId ? "var(--chat-color, var(--text-secondary))" : nameColorOf(replyTo.message.senderId, ownColor) }}

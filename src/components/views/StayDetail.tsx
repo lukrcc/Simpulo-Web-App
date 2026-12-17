@@ -45,7 +45,7 @@ import { CrewVotes } from "@/components/stay/CrewVotes";
 import { startHref } from "@/lib/startSuggested";
 import { HostOffersCard } from "@/components/stay/HouseDesktop";
 import { HEAD_ROUND, HousePage } from "@/components/stay/HousePage";
-import { HouseArea } from "@/components/stay/HouseArea";
+import { HouseHub } from "@/components/stay/HouseHub";
 import { HouseSkeleton } from "@/components/skeletons/HouseSkeleton";
 import { InviteSheet } from "@/components/InviteSheet";
 import { useCanInvite } from "@/lib/invites";
@@ -105,7 +105,7 @@ export function HouseAreaPage({ params }: { params: Promise<{ id: string }> }) {
   const store = useStore();
   const router = useRouter();
   const stay = store.stays.find((s) => s.id === id || s.slug === id);
-  const { role, ended, area } = useHouseRole(stay?.id ?? id);
+  const { role, area } = useHouseRole(stay?.id ?? id);
   const ready = store.sessionRestored;
   useEffect(() => {
     if (ready && stay && !area) router.replace(`/house/${stay.slug}`);
@@ -113,7 +113,8 @@ export function HouseAreaPage({ params }: { params: Promise<{ id: string }> }) {
   if (!stay) return ready ? <StayUnavailable reason="notFound" /> : <HouseSkeleton />;
   if (isBlocked(store, stay.hostId)) return <StayUnavailable reason="blocked" exceptId={stay.id} />;
   if (!ready || !area) return <HouseSkeleton />;
-  return <HouseArea stay={stay} role={role === "host" ? "host" : "member"} ended={ended} />;
+  // The House page (CLAUDE.md "Zentrale House-Seite"): Overview · Crew · Money · Plan · Place · Settings, by role.
+  return <HouseHub stay={stay} role={role === "host" ? "host" : "member"} />;
 }
 
 const UNAVAILABLE_ICONS = { notFound: SearchX, closed: DoorClosed, blocked: UserX, removed: ShieldX } as const;

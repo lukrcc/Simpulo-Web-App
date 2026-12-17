@@ -28,8 +28,9 @@ import { Container } from "@/components/layout/Container";
 import { scrollUnderHeader } from "@/lib/scrollUnderHeader";
 import { ExplorePrelaunch } from "@/components/explore/ExplorePrelaunch";
 import { BeFirstHere, NearbyShelf, NoHouseYet, NotifyLine } from "@/components/explore/NoHouseYet";
-import { IntentResults } from "@/components/explore/IntentResults";
-import { IdeasRow, PlacesCrewRow } from "@/components/explore/IdeasRows";
+import { IntentResults, useSaveTrip } from "@/components/explore/IntentResults";
+import { ExploreShelves } from "@/components/explore/ExploreShelves";
+import { taxonomyOf } from "@/lib/data/taxonomy";
 import { ExploreSearchPanel } from "@/components/explore/ExploreSearchPanel";
 import { getVisibleHouses } from "@/lib/data/visibleHouses";
 import { canPay, launch, showsExamples, useDepthChoice, usePlatformPhase } from "@/config/platform";
@@ -37,7 +38,8 @@ import { HOST_APPLY_HREF, useJoinWaitlist } from "@/components/platform/useJoinW
 import { LaunchIntro } from "@/components/explore/SpotlightIntro";
 import { useMonthName } from "@/components/explore/SearchFields";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import type { ReactNode } from "react";
+import { ArrowLeft, Heart, Plus } from "lucide-react";
 import { headerActionPlus, openHouseCapsule } from "@/components/ui/ActionButton";
 import { createHrefOf } from "@/components/create/model";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
@@ -69,14 +71,16 @@ import { stayInPlace } from "@/lib/savedSearches";
 import { hasHeadStart, isListedStay, isPreLaunch } from "@/lib/launch";
 import { findUser, getCrew, getCurrentUser, settingsOf, useStore } from "@/lib/store";
 import type { Place, Stay, Vibe } from "@/lib/types";
-import { cn, openSpots } from "@/lib/utils";
+import { cn, firstName, housePhotos, openSpots } from "@/lib/utils";
+import { houseImagesFor } from "@/lib/data/houseImages";
 import { answersSlowly, responseRate } from "@/lib/requests";
 import { useNow } from "@/lib/useNow";
 import { useGridColumns } from "@/lib/useGridColumns";
 import { useExploreCuration } from "@/lib/admin/exploreCurationStore";
 import { buildRow, buildSpotlight, type CuratedRow } from "@/lib/data/exploreCuration";
 import { CuratedRowView } from "@/components/explore/CuratedRowView";
-import { ExploreFilterRow, type ShowKind } from "@/components/explore/ExploreFilterRow";
+import { ExploreFilterRow, PeopleChips, type ShowKind } from "@/components/explore/ExploreFilterRow";
+import { HeroGreeting } from "@/components/explore/SpotlightIntro";
 
 /** The Spotlight loops over at most this many Houses. */
 const MAX_SPOTLIGHT = 16;
@@ -211,7 +215,12 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
     const one = onePerHost(candidates).filter((s) => !pinned.some((p) => p.id === s.id));
     return [...pinned, ...one.filter((s) => !s.isExample), ...one.filter((s) => s.isExample)];
   }, [candidates, curation.spotlight, listed]);
-  const spotlightStays = useMemo(() => featured.slice(0, MAX_SPOTLIGHT), [featured]);
+  // The people chips over the first row (CLAUDE.md "Explore als thematische Reihen") filter it – and every shelf below.
+  const peopleChips = useMemo(() => filters.taxa.filter(isPeople), [filters.taxa]);
+  const spotlightStays = useMemo(
+    () => (peopleChips.length === 0 ? featured : featured.filter((s) => peopleChips.some((k) => taxonomyOf(s).people.includes(k)))).slice(0, MAX_SPOTLIGHT),
+    [featured, peopleChips],
+  );
 
   const verifiedHosts = useMemo(() => new Set(store.users.filter((u) => u.verified).map((u) => u.id)), [store.users]);
   // Hosts who let many requests expire (under 70 % answered, last 90 days; internal, never shown) sit a little lower in the default order.
@@ -299,7 +308,10 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   // A scoped page (collection, city, vibe) shows a plain grid: no Spotlight, no collection rows.
   const scoped = scope !== undefined;
   // Searching (any filter) shows only the results: no Spotlight, no bands.
-  const showSpotlight = !scoped && !filtered && featured.length >= SPOTLIGHT_MIN;
+  // Browsing with at most the people chips on: the Spotlight ("forYou") and the thematic shelves instead of the feed (CLAUDE.md "Explore als
+  // thematische Reihen"); any other filter is a search (the grid).
+  const shelvesMode = !scoped && !headless && activeCount({ ...filters, taxa: filters.taxa.filter((k) => !isPeople(k)) }) === 0 && !filters.savedOnly;
+  const showSpotlight = !scoped && (!filtered || shelvesMode) && spotlightStays.length >= (peopleChips.length > 0 ? 3 : SPOTLIGHT_MIN);
   // The Spotlight's Houses don't open the grid as well.
   const spotlightIds = useMemo(() => new Set(showSpotlight ? featured.slice(0, SPOTLIGHT_VISIBLE).map((s) => s.id) : []), [featured, showSpotlight]);
   const ordered = withoutSpotlightUpFront(results, spotlightIds, cols || 4);
@@ -383,7 +395,9 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   const draft = useMemo(() => ({ place: placeById(filters.place), month: filters.month, category: filters.vibes[0] ?? null }), [filters.place, filters.month, filters.vibes]);
   const searched = draft.place !== null || draft.month !== null;
   // The search as an intent (CLAUDE.md "Suche = Intent auf /houses"): Houses only – not a scoped page (city, theme, collection), not Places.
-  const intentSearch = !scoped && !headless && !placesView && searched;
+  // The results page (CLAUDE.md "Suche – Ergebnisseite") shows the grid itself – no "Open Houses" heading, no extra sections; "♡ Save search"
+  // sits in its head. Kept as a switch for the people's view (/people).
+  const intentSearch = false && searched;
 
   const clearFilters = () => setFilters({ ...EMPTY_FILTERS, sort: filters.sort });
   // Explore searching: the count as the title, the active filters as chips (each removable), "Clear all".
@@ -398,6 +412,8 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   const activeChips: { key: string; label: string; patch: Partial<ExploreFilters> }[] = [
     ...(filters.place ? [{ key: "place", label: placeById(filters.place)?.name.split(",")[0] ?? filters.place, patch: { place: null } }] : []),
     ...(filters.month ? [{ key: "month", label: monthName(filters.month, true), patch: { month: null } }] : []),
+    // The search panel's months (CLAUDE.md "Such-Panel als Morph"): one chip for all of them.
+    ...(filters.months.length > 0 ? [{ key: "months", label: filters.months.map((m) => monthName(m, "bare")).join(", "), patch: { months: [] as string[] } }] : []),
     ...filters.vibes.map((vibe) => ({ key: `vibe-${vibe}`, label: format.vibe(vibe), patch: { vibes: filters.vibes.filter((v) => v !== vibe), sub: null } })),
     // The people chips show themselves in the bar – only the activities as mini chips.
     ...filters.taxa.filter((k) => !isPeople(k)).map((k) => ({ key: `taxon-${k}`, label: taxonName(k), patch: { taxa: filters.taxa.filter((x) => x !== k) } })),
@@ -496,8 +512,6 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   if (preLaunch) return <ExplorePrelaunch />;
 
   const Wrap = headless ? Fragment : Container;
-  // After the feed (CLAUDE.md "Explore – Ideas for you"): Open Houses → "Ideas for you" → "Places for a crew" – only while browsing.
-  const showIdeaRows = !scoped && !headless && !filtered;
   // The one search (CLAUDE.md "Suche nur in Explore"): the bar over the cards, the active filters as removable chips under it.
   const barChips = activeChips.length > 0 ? <ActiveFilterChips chips={activeChips} label={tf("sectionActive")} removeLabel={(label) => tf("remove", { label })} clearLabel={tf("clearAll")} onRemove={(chip) => update(chip.patch)} onClear={clearFilters} /> : undefined;
   const filterRow = !scoped && !headless ? <ExploreFilterRow filters={filters} update={update} chips={barChips} /> : null;
@@ -510,29 +524,46 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
       {quickSearch && <ExploreTools view="houses" state={searchState} onApply={applySearch} count={countFor} />}
       {/* The filter row (CLAUDE.md "Explore – Filterleiste"): under the greeting, over the Spotlight (from 744px inside it, on phones above
           it). Without a Spotlight (a quick filter or a search is on) it stays on top, so it can be switched off again. Explore itself only. */}
-      {filterRow && !showSpotlight && <Container className="pt-2">{filterRow}</Container>}
+      {filterRow && !showSpotlight && (searchView ? <Container className="pt-2 md:hidden"><ExploreFilterRow filters={filters} update={update} people={false} /></Container> : <Container className="pt-2">{filterRow}</Container>)}
       {/* Carousel below lg, bento block from lg up – each hides itself at the other size. */}
       {showSpotlight && (
         <>
           {/* Below lg the carousel is another component; the title for visitors goes above it here. */}
           {/* Before the launch and in the beta: the launch hero ("Opening May 2027", "Find your people.", the waitlist and the founding host). */}
           {launchHero && <LaunchIntro launch={launchHero} className="md:hidden" />}
+          {/* Phones (CLAUDE.md "Explore-Kopf – Kapseln über der ersten Reihe"): the small greeting on top, then the chips (sideways), then the cards. */}
+          {!launchHero && (
+            <Container className="pt-3 md:hidden">
+              <HeroGreeting name={me ? firstName(me) : null} />
+            </Container>
+          )}
           {filterRow && <Container className="pt-2 md:hidden">{filterRow}</Container>}
           <SpotlightHero stays={spotlightStays} />
-          <SpotlightCoverflow stays={spotlightStays} countOf={openOfVibe} onPickVibe={(vibe) => update({ vibes: vibe ? [vibe as Vibe] : [] })} launchHero={launchHero} toolbar={filterRow} />
+          {/* From 744px (CLAUDE.md "Explore-Kopf aufgeräumt"): the people chips beside the headline; under it only the active filters' chips. */}
+          <SpotlightCoverflow
+            stays={spotlightStays}
+            countOf={openOfVibe}
+            onPickVibe={(vibe) => update({ vibes: vibe ? [vibe as Vibe] : [] })}
+            launchHero={launchHero}
+            chips={filterRow && !launchHero ? <PeopleChips filters={filters} update={update} /> : undefined}
+            toolbar={filterRow && (launchHero || barChips) ? <ExploreFilterRow filters={filters} update={update} chips={barChips} people={Boolean(launchHero)} /> : undefined}
+          />
         </>
       )}
 
       {/* Explore's rhythm (browsing): Spotlight → band "Just opened" → "Open Houses" (two rows) → band "Short trips" → two rows → band "Your people
           are going" → the rest and "Show 24 more". Bands: full width, a soft tint (.band), the same card size as the grid. Searching: only the
           count, the active filters as chips and the grid. All spacing: EXPLORE_SPACING. */}
+      {shelvesMode ? (
+        <ExploreShelves real={base} ideas={ideas} chips={peopleChips} />
+      ) : (
       <Wrap>
         <div data-explore-blocks>
           {/* "All" (CLAUDE.md "Explore – Places neu platziert"): "Places waiting for a crew" right after the Spotlight, before the endless feed –
               at most 10, "See all →" opens Ideas. Ideas mixes the Places into the feed; Open shows none. */}
           {/* Groups and people belong to "Find my people" (CLAUDE.md "Houses aufräumen"): the intent strip ("Groups forming now", "People going
               your way") lives on /people now – /houses keeps Houses only. */}
-          <FullBleedSection inner={headless ? undefined : "explore-width"} padding={cn(showSpotlight ? EXPLORE_SPACING.underHero : EXPLORE_SPACING.scopedTop, interleave ? "pb-0" : EXPLORE_SPACING.feedEnd)}>
+          <FullBleedSection inner={headless ? undefined : "explore-width"} padding={cn(showSpotlight ? EXPLORE_SPACING.underHero : searchView ? "pt-4" : EXPLORE_SPACING.scopedTop, interleave ? "pb-0" : EXPLORE_SPACING.feedEnd)}>
             {!headless && (
               <>
                 {/* The page's one H1 (Explore is the home page; a /collections page is titled by its collection). Right on its baseline the
@@ -551,6 +582,20 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
                   )}
                   {/* Unfiltered Explore (CLAUDE.md "Startseite-Raster ohne Zahlen und Sortierung"): the title alone, small and calm – no count, no
                       sort menu, the order is "For you". Results and "See all" pages: title, "N houses · M countries" and the sort. */}
+                  {searchView ? (
+                    <SearchResultsHead
+                      place={draft.place}
+                      count={results.length}
+                      month={filters.months[0] ?? filters.month}
+                      vibes={filters.vibes}
+                      sort={
+                        <SortCapsule variant="tertiary" label={t(`sortOptions.${filters.sort}`)}>
+                          <SortList options={sortOptions} value={filters.sort} onChange={(sort) => update({ sort })} />
+                        </SortCapsule>
+                      }
+                      chips={activeChips.length > 0 ? <ActiveFilterChips chips={activeChips} label={tf("sectionActive")} removeLabel={(label) => tf("remove", { label })} clearLabel={tf("clearAll")} onRemove={(chip) => update(chip.patch)} onClear={clearFilters} /> : undefined}
+                    />
+                  ) : (
                   <ResultsHead
                     title={headTitle}
                     calm={!searchView && !scoped}
@@ -565,13 +610,14 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
                     }
                     chips={!filterRow && detailChips.length > 0 ? <ActiveFilterChips chips={detailChips} label={tf("sectionActive")} removeLabel={(label) => tf("remove", { label })} clearLabel={tf("clearAll")} onRemove={(chip) => update(chip.patch)} onClear={clearFilters} /> : undefined}
                   />
+                  )}
                 </div>
               </>
             )}
             {/* Where a filter change scrolls to: the grid's start right under the tab. */}
             {/* Searching: the results keep at least a window's height, so the glide to the head never runs out of page and nothing jumps
                 when the cards change (CLAUDE.md "Filtern ohne Springen"). */}
-            <div ref={resultsRef} data-explore-results className={cn(!headless && EXPLORE_SPACING.headContent, searchView && "min-h-[calc(100svh-var(--header-total)-160px)]")}>
+            <div ref={resultsRef} data-explore-results className={cn(!headless && (searchView ? "mt-4" : EXPLORE_SPACING.headContent), searchView && "min-h-[calc(100svh-var(--header-total)-160px)]")}>
               <div ref={setColumnProbe} aria-hidden className={cn(EXPLORE_GRID, "h-0")} />
               {intentSearch ? (
                 // Houses with a place or a month (CLAUDE.md "Suche = Intent auf /houses"): Open Houses · Groups forming · People going your
@@ -620,15 +666,6 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
             ))}
         </div>
       </Wrap>
-      {showIdeaRows && (
-        <>
-          <FullBleedSection inner="explore-width" padding="pb-16">
-            <IdeasRow ideas={ideas} />
-          </FullBleedSection>
-          <FullBleedSection inner="explore-width" padding="pb-16">
-            <PlacesCrewRow />
-          </FullBleedSection>
-        </>
       )}
     </div>
   );
@@ -675,6 +712,21 @@ function FeedGrid({ items, fresh }: { items: readonly GridItem[]; /** The batch 
   const store = useStore();
   // Laid out in advance (lib/highlight.ts feedLayout): a wide card spans two columns where it stands – never in the last one, no gaps. In the
   // Ideas view a Place takes one cell with its own card (places/PlaceCard).
+  // No photo twice in the list (CLAUDE.md "Suche – Ergebnisseite"): a cover already shown takes the House's next own photo, else one from its
+  // place's image collection (lib/data/houseImages) – rotated, never the same picture side by side.
+  const covers = useMemo(() => {
+    const used = new Set<string>();
+    const out = new Map<string, string[]>();
+    for (const item of items) {
+      if ("place" in item) continue;
+      const own = housePhotos(item.stay, findUser(store, item.stay.hostId));
+      const pick = own.find((p) => !used.has(p)) ?? houseImagesFor(item.stay.location.area ?? item.stay.location.city, 12).map((i) => i.src).find((p) => !used.has(p)) ?? own[0];
+      if (!pick) continue;
+      used.add(pick);
+      if (pick !== own[0]) out.set(item.stay.id, [pick, ...own.filter((p) => p !== pick)]);
+    }
+    return out;
+  }, [items, store]);
   return (
     <div className={EXPLORE_GRID}>
       {items.map((item) =>
@@ -682,10 +734,41 @@ function FeedGrid({ items, fresh }: { items: readonly GridItem[]; /** The batch 
           <PlaceCard key={`place:${item.place.id}`} place={item.place} className={cn(fresh?.has(`place:${item.place.id}`) && "animate-page-in")} />
         ) : (
           <Fragment key={item.stay.id}>
-            <HouseCard stay={item.stay} host={findUser(store, item.stay.hostId)} crew={getCrew(store, item.stay)} wide={item.wide} className={cn(item.wide && "col-span-2", fresh?.has(item.stay.id) && "animate-page-in")} />
+            <HouseCard stay={item.stay} host={findUser(store, item.stay.hostId)} crew={getCrew(store, item.stay)} photos={covers.get(item.stay.id)} wide={item.wide} className={cn(item.wide && "col-span-2", fresh?.has(item.stay.id) && "animate-page-in")} />
           </Fragment>
         ),
       )}
+    </div>
+  );
+}
+
+/**
+ * The results page's head (CLAUDE.md "Suche – Ergebnisseite"): one line – ← (back to Explore without filters), the title (the place, else
+ * "Results") and "N Houses"; right in the same line the sort ("For you") and "♡ Save search". Under it the active filters as chips + "Clear
+ * all". No countries (one place is one country – and the count is the title's job).
+ */
+function SearchResultsHead({ place, count, month, vibes, sort, chips }: { place: ReturnType<typeof placeById>; count: number; month: string | null; vibes: readonly Vibe[]; sort: ReactNode; chips?: ReactNode }) {
+  const t = useTranslations("explore.resultsPage");
+  const { save, saved } = useSaveTrip(place, month, vibes);
+  return (
+    <div data-search-results-head>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link href="/" aria-label={t("back")} data-no-tooltip className="press grid size-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-ink/5">
+            <ArrowLeft aria-hidden className="size-5" strokeWidth={2} />
+          </Link>
+          <h1 className="min-w-0 truncate text-section text-ink">{place ? place.name.split(",")[0] : t("title")}</h1>
+          <p className="shrink-0 text-body text-muted">{t("count", { count })}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {sort}
+          <button type="button" data-save-search aria-pressed={saved} onClick={save} disabled={saved} className="press inline-flex h-10 items-center gap-2 rounded-full border border-(--line) px-4 text-nav font-semibold text-ink transition-colors hover:bg-ink/5 disabled:opacity-100">
+            <Heart aria-hidden className={cn("size-4", saved && "fill-(--accent) text-(--accent)")} strokeWidth={2} />
+            {saved ? t("saved") : t("saveSearch")}
+          </button>
+        </div>
+      </div>
+      {chips && <div className="mt-3">{chips}</div>}
     </div>
   );
 }

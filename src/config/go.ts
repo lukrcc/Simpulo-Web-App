@@ -28,7 +28,8 @@ export type GoDurationKey = (typeof GO_DURATIONS)[number]["key"];
 // The creator steps only with the theme Creator (CLAUDE.md "Creator-Unterschritte").
 // The emotional order (CLAUDE.md "Find my people – emotionaler Ablauf"): who → (creator: formats, size) → what → how (creator: filming) →
 // when → how long → where (optional) → the result.
-export const GO_STEPS = ["start", "people", "creatorFormats", "creatorSize", "activities", "vibe", "creatorFilming", "when", "long", "where", "result"] as const;
+// "What kind of crew?" (Same focus / Mix it up) right after "How do you like to live?" (CLAUDE.md "Interessen, Skills, Crew-Art").
+export const GO_STEPS = ["start", "people", "creatorFormats", "creatorSize", "activities", "vibe", "crewMix", "creatorFilming", "when", "long", "where", "result"] as const;
 /** The live counter shows a number only from this many matches – below, "We'll find them for you". */
 export const FIND_COUNTER_MIN = 10;
 export const GO_CREATOR_STEPS = ["creatorFormats", "creatorSize", "creatorFilming"] as const;

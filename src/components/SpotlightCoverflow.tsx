@@ -1,14 +1,14 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { SpotlightGreeting, type LaunchHero } from "@/components/explore/SpotlightIntro";
 import { HouseCard } from "@/components/HouseCard";
 import { Container } from "@/components/layout/Container";
 import { Shelf } from "@/components/ui/Shelf";
 import { StageBand } from "@/components/ui/StageBand";
 import { markHeroSeen } from "@/lib/heroRotation";
-import { rememberedSpotlight, rememberSpotlight } from "@/lib/houseTransition";
+import { rememberSpotlight } from "@/lib/houseTransition";
 import { findUser, getCrew, getCurrentUser, useStore } from "@/lib/store";
 import type { Stay, Vibe } from "@/lib/types";
 import { firstName } from "@/lib/utils";
@@ -28,13 +28,14 @@ import { TrackedCard } from "@/components/explore/CuratedRowView";
 /** Room between the cards (the row's gap, globals.css .shelf-track). */
 const GAP = 24;
 /** The list this many times in a row: room for a long swipe both ways before the row has to rest. */
-const COPIES = 5;
+/** One copy (CLAUDE.md "Explore-Kopf aufgeräumt"): the first row starts flush on the page's left edge and only runs out on the right – no loop. */
+const COPIES = 1;
 /** The smallest gap of the three around text and cards. */
 const MIN_GAP = 24;
 /** The cards 12 % below the former "three whole cards and two thirds" size (CLAUDE.md "Houses-Hero" 6): more of the side cards shows. */
 const CARD_SCALE = 0.88;
 
-export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero, toolbar }: { /** Explore's filter row, under the greeting and over the cards (CLAUDE.md "Explore – Filterleiste") */ toolbar?: React.ReactNode; stays: Stay[]; /** Open Houses of a category */ countOf: (vibe: Vibe) => number; onPickVibe: (vibe: Vibe) => void; /** Before the launch and in the beta: the launch hero instead of the greeting (components/explore/SpotlightIntro) */ launchHero?: LaunchHero }) {
+export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero, toolbar, chips }: { /** The people chips, right on the headline's row (CLAUDE.md "Explore-Kopf aufgeräumt") */ chips?: React.ReactNode; /** Explore's filter row, under the greeting and over the cards (CLAUDE.md "Explore – Filterleiste") */ toolbar?: React.ReactNode; stays: Stay[]; /** Open Houses of a category */ countOf: (vibe: Vibe) => number; onPickVibe: (vibe: Vibe) => void; /** Before the launch and in the beta: the launch hero instead of the greeting (components/explore/SpotlightIntro) */ launchHero?: LaunchHero }) {
   const t = useTranslations("explore");
   const store = useStore();
   const me = getCurrentUser(store);
@@ -49,10 +50,8 @@ export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero, too
     [stays, store],
   );
   const middleCopy = Math.floor(COPIES / 2);
-  const [startIndex] = useState(() => {
-    const remembered = rememberedSpotlight();
-    return remembered !== null && remembered < houses.length ? remembered : 0;
-  });
+  // Always at the start when the page loads (CLAUDE.md "Explore-Kopf aufgeräumt").
+  const startIndex = 0;
 
   // The theme on the right runs on its own clock (CLAUDE.md "Spotlight-Kopftexte"): the categories of these Houses, in their order, each once.
   const themeVibes = useMemo(() => [...new Set(houses.map((h) => h.stay.vibe))].filter((v) => countOf(v) > 0), [houses, countOf]);
@@ -105,7 +104,8 @@ export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero, too
       // The first screen under the header (the stage itself is only as tall as its content – CLAUDE.md "Leerraum auf Houses": no empty
       // stage below the cards, the next section follows 64px under them).
       const top = stage.getBoundingClientRect().top + window.scrollY;
-      const room = window.innerHeight - top - text.offsetHeight - reserve;
+      // No "For you" title over the row any more (CLAUDE.md "Explore-Kopf – Kapseln über der ersten Reihe"): the chip line sits right on it.
+      const room = window.innerHeight - top - text.offsetHeight - 16 - reserve;
       let w = (((width - 4 * GAP) * 3) / 11) * CARD_SCALE;
       let h = (w * 5) / 4;
       if (h > room - 3 * (MIN_GAP + 8)) {
@@ -114,11 +114,9 @@ export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero, too
       }
       // Fixed, normal spacing (CLAUDE.md "Korrektur Einstieg"): no stretched empty band above the text – the cards follow it directly.
       const gap = MIN_GAP + 8;
-      const side = (width - 3 * w - 2 * GAP) / 2;
       stage.style.setProperty("--spot-w", `${Math.round(w)}px`);
       stage.style.setProperty("--spot-h", `${Math.round(h)}px`);
       stage.style.setProperty("--spot-gap", `${Math.floor(gap)}px`);
-      row.style.setProperty("--row-gutter", `${Math.round(side)}px`);
     };
     let tries = 0;
     let retry = 0;
@@ -143,12 +141,13 @@ export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero, too
       <div ref={textRef} data-spot-text className="relative z-2 shrink-0">
         {(themeVibes.length > 0 || launchHero) && (
           <Container>
-            <SpotlightGreeting launch={launchHero} name={me ? firstName(me) : null} vibes={themeVibes} countOf={countOf} onPick={onPickVibe} />
+            <SpotlightGreeting launch={launchHero} name={me ? firstName(me) : null} vibes={themeVibes} countOf={countOf} onPick={onPickVibe} aside={chips} />
           </Container>
         )}
         {toolbar && <Container className="mt-4">{toolbar}</Container>}
       </div>
-      <section ref={rowRef} data-spot-row aria-label={t("featuredHouses")} className="relative mt-(--spot-gap,40px)">
+      {/* No "For you" title (CLAUDE.md "Explore-Kopf – Kapseln über der ersten Reihe"): the chip line above is the row's head. */}
+      <section ref={rowRef} data-spot-row aria-label={t("forYouTitle")} className="relative mt-4">
         <Shelf snap={false} copies={COPIES} startIndex={startIndex} step="card" onRest={onRest} top="">
           {Array.from({ length: COPIES }, (_, copy) =>
             houses.map(({ stay, host, crew }, i) => (

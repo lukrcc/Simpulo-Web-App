@@ -6,6 +6,7 @@
 // QR) – never more than the free spots, a conflict line for whoever is already in another House then. Every traveller confirms with their
 // own account and pays their own share. `manage`: the sent group – status per person, share the link again, remove someone, withdraw,
 // "{name} didn't confirm" with Continue alone.
+import { askIntoOnce } from "@/lib/intoPrompt";
 import { Check, Link2, Plus, QrCode, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -249,7 +250,11 @@ export function RequestDialog({ stay, left, onSend, onClose }: { stay: Stay; lef
             <p className="mt-1 text-right text-small text-muted tabular-nums">{note.length} / {NOTE_MAX}</p>
           </section>
           <p className="text-small text-muted">{t("moneyGroup", { spots, host: hostName })}</p>
-          <button type="button" onClick={() => onSend({ message: note, friends, links }, () => setSent(true))} className={cn(buttonStyles("brand", "md"), "w-full")} data-preview-action>
+          <button type="button" onClick={() => onSend({ message: note, friends, links }, () => {
+                setSent(true);
+                // The first request to join: "What are you into?" once (CLAUDE.md "Interessen, Skills, Crew-Art") – after the confirmation.
+                window.setTimeout(askIntoOnce, 1800);
+              })} className={cn(buttonStyles("brand", "md"), "w-full")} data-preview-action>
             {t("send")} →
           </button>
         </div>

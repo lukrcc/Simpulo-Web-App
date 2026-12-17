@@ -1,5 +1,5 @@
 // The navigation's icons (Lucide): the phones' tab bar and the desktop header (its filled forms: header/FilledNavIcons.tsx).
-import { CalendarCheck, CircleUserRound, Heart, House, Lightbulb, MapPin, Megaphone, MessageCircle, User, type LucideIcon } from "lucide-react";
+import { CalendarCheck, Heart, KeyRound, House, Lightbulb, MapPin, Megaphone, MessageCircle, User, type LucideIcon } from "lucide-react";
 
 /** Keyed by the nav item's label key (src/components/layout/nav.ts). */
 export const NAV_ICONS = {
@@ -9,8 +9,8 @@ export const NAV_ICONS = {
   places: MapPin,
   /** "Manage" (was "Your houses"): a calendar with a tick – the sliders are only for filters (CLAUDE.md "Such-Kapsel und Panels") */
   houses: CalendarCheck,
-  /** You (CLAUDE.md "You-Tab"): a person in a circle, in the style of the others */
-  you: CircleUserRound,
+  /** Houses (was "You", CLAUDE.md "You-Tab → Houses"): a key – the Houses you're in, host and search */
+  you: KeyRound,
   messages: MessageCircle,
   /** Phones' tab bar only – on desktop Profile is in the avatar menu */
   profile: User,

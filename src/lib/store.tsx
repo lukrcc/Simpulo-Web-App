@@ -68,6 +68,7 @@ import type {
   ArcIntention,
   HouseMemory,
   StayPractical,
+  HouseTodo,
   Attachment,
   Attribution,
   Crew,
@@ -293,6 +294,11 @@ type StoreAction =
   | { type: "toggleMuteThread"; threadId: string }
   | { type: "answerMessageRequest"; threadId: string; accept: boolean; at: string }
   | { type: "sendChatCard"; threadId: string; id: string; card: ChatCard; at: string }
+  | { type: "patchHouse"; stayId: string; patch: HousePatch }
+  | { type: "claimSharePaid"; paymentId: string; at: string }
+  | { type: "confirmSharePaid"; paymentId: string; at: string }
+  | { type: "addHouseTask"; stayId: string; id: string; title: string; at: string }
+  | { type: "updateHouseTask"; stayId: string; taskId: string; patch: { assigneeId?: string | null; done?: boolean } }
   | { type: "updateChatCard"; threadId: string; messageId: string; card: ChatCard }
   | { type: "nudgeCard"; threadId: string; messageId: string; at: string; amounts: Record<string, string> }
   | { type: "confirmSavedSearch"; token: string; at: string }
@@ -370,6 +376,9 @@ type StoreAction =
   | { type: "setHostTier"; userId: string; tier: HostTier };
 
 /** The profile bits Edit profile, the Create flow's "About you" step and the photo sheet can change. */
+/** What the host changes on the House page (CLAUDE.md "Zentrale House-Seite"). */
+export type HousePatch = Partial<Pick<Stay, "title" | "joinMode" | "houseRules" | "votesBy">>;
+
 export type ProfilePatch = Partial<
   Pick<
     User,
@@ -379,6 +388,8 @@ export type ProfilePatch = Partial<
     | "country"
     | "bio"
     | "lookingFor"
+    | "into"
+    | "canShare"
     | "languages"
     | "photos"
     | "photoCaptions"
@@ -545,6 +556,16 @@ interface StoreActions {
   answerMessageRequest: (threadId: string, accept: boolean) => void;
   /** An action card in the chat (CLAUDE.md "Chat-Karten") – a place, a poll, a payment request, the check-in info */
   sendChatCard: (threadId: string, card: ChatCard) => void;
+  /** The House page's Settings and Plan (CLAUDE.md "Zentrale House-Seite"): title, join mode, house rules, who may start votes – the host only */
+  patchHouse: (stayId: string, patch: HousePatch) => void;
+  /** Costs: the guest marks their own open share as paid (outside Simpulo) – it waits for the host */
+  claimSharePaid: (paymentId: string) => void;
+  /** Costs: the host confirms a share marked as paid (or marks one paid directly) */
+  confirmSharePaid: (paymentId: string) => void;
+  /** Plan › Tasks: anyone in adds a to-do (a card in the House chat too) */
+  addHouseTask: (stayId: string, title: string) => void;
+  /** Plan › Tasks: take it on (assigneeId: me), give it back (null), tick it off */
+  updateHouseTask: (stayId: string, taskId: string, patch: { assigneeId?: string | null; done?: boolean }) => void;
   /** A card changed in place (a vote, "Agree", "Got it") – no new message */
   updateChatCard: (threadId: string, messageId: string, card: ChatCard) => void;
   /**
@@ -1085,7 +1106,7 @@ const GROWTH_KEY = "simpulo:growth";
  * The whole mock state, per data state, so a reload keeps requests, payments, messages (the login has its own key). Versioned: a new
  * MOCK_VERSION drops what an older build saved. Dev menu › "Reset mock data" clears it (resetMockData).
  */
-const MOCK_VERSION = 68;
+const MOCK_VERSION = 69;
 const MOCK_PREFIX = "simpulo:mock:";
 const mockKey = (phase: PlatformPhase) => `${MOCK_PREFIX}v${MOCK_VERSION}:${phase}`;
 /** Saved before the phases, under the data state's old name (launch → beta, full → live): moved over once. */
@@ -2773,6 +2794,49 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       return livedWith === state.livedWith ? state : { ...state, livedWith };
     }
 
+    case "patchHouse": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (!stay || !me || stay.hostId !== me) return state;
+      const patch = { ...action.patch, ...(action.patch.title !== undefined && { title: action.patch.title.trim() || stay.title }) };
+      return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, ...patch } : s)) };
+    }
+
+    case "claimSharePaid": {
+      const pay = state.payments.find((p) => p.id === action.paymentId);
+      if (!pay || !me || pay.userId !== me || pay.status !== "pending") return state;
+      return { ...state, payments: state.payments.map((p) => (p.id === pay.id ? { ...p, claimedPaidAt: action.at } : p)) };
+    }
+
+    case "confirmSharePaid": {
+      const pay = state.payments.find((p) => p.id === action.paymentId);
+      const stay = pay && state.stays.find((s) => s.id === pay.stayId);
+      if (!pay || !stay || !me || stay.hostId !== me || pay.status !== "pending") return state;
+      return { ...state, payments: state.payments.map((p) => (p.id === pay.id ? { ...p, status: "paid" as const, paidAt: action.at } : p)) };
+    }
+
+    case "addHouseTask": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      const title = action.title.trim();
+      if (!stay || !me || !title || !(stay.hostId === me || isCrewMember(state, stay, me))) return state;
+      const task: HouseTodo = { id: action.id, title, done: false, createdBy: me, createdAt: action.at };
+      const stays = state.stays.map((s) => (s.id === stay.id ? { ...s, tasks: [...(s.tasks ?? []), task] } : s));
+      // The House chat gets a card linking to Plan.
+      const threadId = crewThreadId(stay.id);
+      const hasThread = state.threads.some((t) => t.id === threadId);
+      const message: Message = { id: `card-${action.id}`, threadId, senderId: me, text: "", createdAt: action.at, card: { kind: "task", taskId: action.id, title } };
+      return { ...state, stays, threads: hasThread ? updateThread(state.threads, threadId, (t) => ({ ...t, messages: [...t.messages, message] })) : state.threads };
+    }
+
+    case "updateHouseTask": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (!stay || !me || !(stay.hostId === me || isCrewMember(state, stay, me))) return state;
+      const { assigneeId, done } = action.patch;
+      const tasks = (stay.tasks ?? []).map((tk) =>
+        tk.id !== action.taskId ? tk : { ...tk, ...(done !== undefined && { done }), ...(assigneeId !== undefined && { assigneeId: assigneeId ?? undefined }) },
+      );
+      return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, tasks } : s)) };
+    }
+
     case "sendChatCard": {
       if (!me) return state;
       const message: Message = { id: action.id, threadId: action.threadId, senderId: me, text: "", createdAt: action.at, card: action.card };
@@ -4150,6 +4214,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const setWhoLived = useCallback((houseId: string, notLivedHere: string[]) => dispatch({ type: "setWhoLived", houseId, notLivedHere }), []);
   const toggleMuteThread = useCallback((threadId: string) => dispatch({ type: "toggleMuteThread", threadId }), []);
   const sendChatCard = useCallback((threadId: string, card: ChatCard) => dispatch({ type: "sendChatCard", threadId, card, id: `card-${Date.now().toString(36)}`, at: new Date().toISOString() }), []);
+  const patchHouse = useCallback((stayId: string, patch: HousePatch) => dispatch({ type: "patchHouse", stayId, patch }), []);
+  const claimSharePaid = useCallback((paymentId: string) => dispatch({ type: "claimSharePaid", paymentId, at: new Date().toISOString() }), []);
+  const confirmSharePaid = useCallback((paymentId: string) => dispatch({ type: "confirmSharePaid", paymentId, at: new Date().toISOString() }), []);
+  const addHouseTask = useCallback((stayId: string, title: string) => dispatch({ type: "addHouseTask", stayId, title, id: `tk-${Date.now().toString(36)}`, at: new Date().toISOString() }), []);
+  const updateHouseTask = useCallback((stayId: string, taskId: string, patch: { assigneeId?: string | null; done?: boolean }) => dispatch({ type: "updateHouseTask", stayId, taskId, patch }), []);
   const updateChatCard = useCallback((threadId: string, messageId: string, card: ChatCard) => dispatch({ type: "updateChatCard", threadId, messageId, card }), []);
   const pickPlace = useCallback((threadId: string, messageId: string) => dispatch({ type: "pickPlace", threadId, messageId }), []);
   const answerMessageRequest = useCallback((threadId: string, accept: boolean) => dispatch({ type: "answerMessageRequest", threadId, accept, at: new Date().toISOString() }), []);
@@ -4448,6 +4517,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setIntention,
       setArrival,
       setPractical,
+      patchHouse,
+      claimSharePaid,
+      confirmSharePaid,
+      addHouseTask,
+      updateHouseTask,
       setArrived,
       startFirstNight,
       voteAgreement,
@@ -4531,7 +4605,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       decideAppeal,
       decideReport,
     }),
-    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, answerGroupInvite, removeGroupMember, addGroupLink, continueGroupAlone, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
+    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, answerGroupInvite, removeGroupMember, addGroupLink, continueGroupAlone, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, patchHouse, claimSharePaid, confirmSharePaid, addHouseTask, updateHouseTask, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

@@ -1,4 +1,5 @@
 "use client";
+import { CREW_MIX } from "@/lib/crewProfile";
 import { ThemeIcon } from "@/components/creator/ThemeIcon";
 
 // Start a House – the new flow's own steps (CLAUDE.md "Start a House – vier Schritte"): Start (from scratch), "Where & when?" (place, month,
@@ -36,28 +37,35 @@ import type { Place } from "@/lib/types";
 /* ───────────────────────── 0 · Start ───────────────────────── */
 
 /**
- * Step 0 (CLAUDE.md "Start a House – Templates"): one row of cards exactly Explore's size (`.explore-slide`, 4:5). "From scratch" stands still
- * on the left – graphite with white words (dark mode the other way round, `--action-*`), a round arrow bottom right; the whole card goes to
- * step 1. Next to it the templates (lib/data/houseTemplates.ts, in its order) scroll sideways, the last one cut by the page's edge; Explore's
- * round arrows on hover. A template fills everything and jumps to the Review (the caller). No "Suggested" tab here.
+ * Step 0 in two rows (CLAUDE.md "Start a House – Schritt 0 in zwei Reihen"):
+ *   "Continue" – only with something in it: the person's drafts (compact flat cards: a small picture left, title, place, a progress bar, ✕)
+ *   and "Host again" for Houses they hosted that are over (a click copies one as a new draft and opens the review). Houses they were only a
+ *   guest in never stand here.
+ *   "Start new" – "From scratch" first, then the ideas (templates), Explore's card size.
+ * Both rows start flush on the page's left margin (with the heading) and run out to the window's right edge, sideways with round arrows.
  */
 /** Step 0 shows at most this many templates (the first of lib/data/houseTemplates.ts). */
 const START_TEMPLATES = 10;
 
-/** A draft on step 0 (CLAUDE.md "Start a House – Schritt 0"): its form (title and picture come from it), the steps still open, open and delete. */
+/** A draft on step 0: its form (title and picture come from it), how far it got (0–1), open and delete. */
 export interface StartDraft {
   id: string;
   form: FormState;
+  progress: number;
   stepsLeft: number;
   open: () => void;
   remove: () => void;
 }
 
-export function StartStep({ onScratch, onTemplate, drafts = [] }: { onScratch: () => void; onTemplate: (template: Stay) => void; drafts?: StartDraft[] }) {
-  const t = useTranslations("create.newFlow.start");
+/** A House the person hosted that is over – "Host again" copies it. */
+export interface StartHostAgain {
+  stay: Stay;
+  open: () => void;
+}
+
+/** One sideways row with round arrows (right from the start, left after the first scroll; each hides at its end). */
+function StartRow({ label, children, cardSelector }: { label: string; children: ReactNode; cardSelector: string }) {
   const tShelf = useTranslations("explore.collections");
-  // At most START_TEMPLATES, in the list's order.
-  const templates = useMemo(() => houseTemplates().slice(0, START_TEMPLATES), []);
   const rowRef = useRef<HTMLDivElement>(null);
   const [ends, setEnds] = useState({ prev: false, next: true });
   const measure = () => {
@@ -66,28 +74,61 @@ export function StartStep({ onScratch, onTemplate, drafts = [] }: { onScratch: (
     setEnds({ prev: row.scrollLeft > 4, next: row.scrollLeft + row.clientWidth < row.scrollWidth - 4 });
   };
   useEffect(() => {
-    measure();
+    const id = requestAnimationFrame(measure);
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    return () => {
+      cancelAnimationFrame(id);
+      window.removeEventListener("resize", measure);
+    };
   }, []);
   const page = (dir: 1 | -1) => {
     const row = rowRef.current;
     if (!row) return;
-    const card = row.querySelector<HTMLElement>("[data-template], [data-template-row-card]");
+    const card = row.querySelector<HTMLElement>(cardSelector);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     row.scrollBy({ left: dir * ((card?.offsetWidth ?? 300) + parseFloat(getComputedStyle(row).columnGap || "16")), behavior: reduce ? "auto" : "smooth" });
   };
-  // ONE row (CLAUDE.md "Start a House – Schritt 0 Kartenreihe"): Continue (a draft) → From scratch → the templates, nothing sticky, no loop.
-  // It starts on the page's left margin (flush with the heading) and runs over the right margin to the window's edge, like Explore's rows.
-  // The arrows round and light like Back: right from the start (on the right margin), left only after the first scroll; each hides at its end.
   const arrow = "absolute top-1/2 z-20 hidden size-11 -translate-y-1/2 place-items-center rounded-full bg-(--surface) text-ink shadow-(--shadow-sm) transition-[opacity,filter] duration-150 hover:brightness-95 md:grid";
   return (
+    <section aria-label={label} className="flex flex-col gap-3">
+      <h2 className="text-small font-semibold text-muted">{label}</h2>
+      <div className="relative -mr-(--page-gutter)">
+        <div ref={rowRef} onScroll={measure} className="flex snap-x snap-mandatory scroll-pl-0 gap-(--card-gap) overflow-x-auto pr-(--page-gutter) [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {children}
+        </div>
+        <button type="button" tabIndex={ends.prev ? undefined : -1} aria-hidden={!ends.prev} aria-label={tShelf("scrollBack")} onClick={() => page(-1)} className={cn(arrow, "left-0 -translate-x-1/2", !ends.prev && "pointer-events-none opacity-0")}>
+          <ChevronLeft className="size-5" aria-hidden />
+        </button>
+        <button type="button" tabIndex={ends.next ? undefined : -1} aria-hidden={!ends.next} aria-label={tShelf("scrollOn")} onClick={() => page(1)} className={cn(arrow, "right-(--page-gutter) translate-x-1/2", !ends.next && "pointer-events-none opacity-0")}>
+          <ChevronRight className="size-5" aria-hidden />
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export function StartStep({ onScratch, onTemplate, drafts = [], hostAgain = [] }: { onScratch: () => void; onTemplate: (template: Stay) => void; drafts?: StartDraft[]; hostAgain?: StartHostAgain[] }) {
+  const t = useTranslations("create.newFlow.start");
+  // At most START_TEMPLATES, in the list's order.
+  const templates = useMemo(() => houseTemplates().slice(0, START_TEMPLATES), []);
+  const hasContinue = drafts.length > 0 || hostAgain.length > 0;
+  return (
     // Centred in the height between the line and the bottom edge (the step's body is a flex column).
-    <div className="relative my-auto -mr-(--page-gutter)">
-      <div ref={rowRef} onScroll={measure} className="flex snap-x snap-mandatory scroll-pl-0 gap-(--card-gap) overflow-x-auto pr-(--page-gutter) [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="my-auto flex flex-col gap-[clamp(16px,3dvh,32px)]">
+      {hasContinue && (
+        <StartRow label={t("continueRow")} cardSelector="[data-continue-card]">
+          {drafts.map((d) => (
+            <DraftStartCard key={d.id} draft={d} />
+          ))}
+          {hostAgain.map((h) => (
+            <HostAgainCard key={h.stay.id} item={h} />
+          ))}
+        </StartRow>
+      )}
+      <StartRow label={t("newRow")} cardSelector="[data-template-row-card]">
         {/* From scratch: always the first card – black (dark mode: the graphite a step above the page), the logo's orange "o" as a big ring cut
-            off top right, the arrow orange with a white arrow (CLAUDE.md "Start a House – Schritt 0"). */}
-        <button type="button" onClick={onScratch} data-template-row-card data-scratch-card className="ground-dark explore-slide press relative flex aspect-4/5 shrink-0 snap-start flex-col justify-end gap-2 overflow-hidden rounded-(--card-radius) p-6 pr-20 text-left text-ink transition-[filter] duration-150 hover:brightness-110">
+            off top right, the arrow orange with a white arrow. */}
+        <button type="button" onClick={onScratch} data-template-row-card data-scratch-card className="ground-dark explore-slide press relative flex aspect-4/5 max-h-[52dvh] shrink-0 snap-start flex-col justify-end gap-2 overflow-hidden rounded-(--card-radius) p-6 pr-20 text-left text-ink transition-[filter] duration-150 hover:brightness-110">
           <svg aria-hidden viewBox="0 0 100 100" className="pointer-events-none absolute -right-[22%] -top-[18%] w-[78%] opacity-45">
             <circle cx="50" cy="50" r="38" fill="none" stroke="var(--accent)" strokeWidth="14" />
           </svg>
@@ -97,25 +138,18 @@ export function StartStep({ onScratch, onTemplate, drafts = [] }: { onScratch: (
             <ArrowRight className="size-5" />
           </span>
         </button>
-        {/* The drafts, the newest first: a photo card each – the place's picture (or its own), its title, the place, the steps left; ✕ deletes. */}
-        {drafts.map((d) => (
-          <DraftStartCard key={d.id} draft={d} />
-        ))}
         {templates.map((template) => (
-          <button key={template.id} data-template type="button" onClick={() => onTemplate(template)} aria-label={t("useTemplate", { title: template.title })} className="explore-slide press block shrink-0 snap-start text-left">
+          <button key={template.id} data-template data-template-row-card type="button" onClick={() => onTemplate(template)} aria-label={t("useTemplate", { title: template.title })} className="explore-slide press block shrink-0 snap-start text-left">
             <HouseCard stay={template} preview variant="shelf" notch="none" />
           </button>
         ))}
-      </div>
-      <button type="button" tabIndex={ends.prev ? undefined : -1} aria-hidden={!ends.prev} aria-label={tShelf("scrollBack")} onClick={() => page(-1)} className={cn(arrow, "left-0 -translate-x-1/2", !ends.prev && "pointer-events-none opacity-0")}>
-        <ChevronLeft className="size-5" aria-hidden />
-      </button>
-      <button type="button" tabIndex={ends.next ? undefined : -1} aria-hidden={!ends.next} aria-label={tShelf("scrollOn")} onClick={() => page(1)} className={cn(arrow, "right-(--page-gutter) translate-x-1/2", !ends.next && "pointer-events-none opacity-0")}>
-        <ChevronRight className="size-5" aria-hidden />
-      </button>
+      </StartRow>
     </div>
   );
 }
+
+/** The compact card of the Continue row: a small picture left, the words right; about half the ideas' height. */
+const CONTINUE_CARD = "relative flex h-[clamp(96px,14dvh,128px)] w-[clamp(260px,26vw,340px)] shrink-0 snap-start";
 
 /* ───────────────────────── 1 · Where & when ───────────────────────── */
 
@@ -286,13 +320,25 @@ export function ThemesStep({ form, patch, errorOf }: StepProps) {
 }
 
 /** 2.2 "What's the vibe?": three big cards, each with one line of what it looks like (Balanced by default). */
-export function HouseVibeStep({ form, patch, onPicked }: StepProps & { onPicked: () => void }) {
+export function HouseVibeStep({ form, patch }: StepProps) {
   const t = useTranslations("create.newFlow");
+  const tMix = useTranslations("crewMix");
   return (
-    <div role="radiogroup" aria-label={t("vibeLabel")} className="grid max-w-4xl grid-cols-1 gap-3 md:grid-cols-3">
-      {(["own", "balanced", "together"] as const).map((v) => (
-        <ChoiceCard key={v} on={form.houseVibe === v} title={t(`vibes.${v}.name`)} text={t(`vibes.${v}.example`)} onClick={() => { patch({ houseVibe: v }); onPicked(); }} />
-      ))}
+    <div className="flex max-w-4xl flex-col gap-6">
+      <div role="radiogroup" aria-label={t("vibeLabel")} className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        {(["own", "balanced", "together"] as const).map((v) => (
+          <ChoiceCard key={v} on={form.houseVibe === v} title={t(`vibes.${v}.name`)} text={t(`vibes.${v}.example`)} onClick={() => patch({ houseVibe: v })} />
+        ))}
+      </div>
+      {/* "What kind of crew?" (CLAUDE.md "Interessen, Skills, Crew-Art") – optional, a second tap takes it back. */}
+      <div>
+        <p className="mb-2.5 text-body font-semibold text-ink">{tMix("label")}</p>
+        <div role="radiogroup" aria-label={tMix("label")} className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {CREW_MIX.map((m) => (
+            <ChoiceCard key={m} on={form.crewMix === m} title={tMix(`${m}.name`)} text={tMix(`${m}.line`)} onClick={() => patch({ crewMix: form.crewMix === m ? null : m })} />
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -784,7 +830,7 @@ export function ReviewStep({ rows, after }: { /** Under the rows: the verify hin
   );
 }
 
-/** One draft on step 0: a photo card like the templates – "Draft" top left, ✕ top right, the title, the place, "{n} steps left". */
+/** One draft in the Continue row: a small picture left, the title, the place, a progress bar; ✕ deletes ("Draft deleted · Undo"). */
 function DraftStartCard({ draft }: { draft: StartDraft }) {
   const t = useTranslations("create.newFlow.start");
   const { form } = draft;
@@ -798,20 +844,45 @@ function DraftStartCard({ draft }: { draft: StartDraft }) {
   const title = form.title.trim() || auto || (place ? t("houseIn", { place: place.split(",")[0] }) : theme ? t("themeHouse", { theme }) : t("untitled"));
   // Its picture: picked by hand or a place's, else the place's own from the collection (no place: the calm neutral one).
   const photo = (form.photoPicked || form.simpuloPlaceId || form.placeId) && form.photos[0] ? form.photos[0] : autoHouseImage(place, customIsMain(form) ? "" : form.vibe).src;
+  const percent = Math.round(Math.min(1, Math.max(0, draft.progress)) * 100);
   return (
-    <div data-template-row-card data-draft-card={draft.id} className="explore-slide relative aspect-4/5 shrink-0 snap-start">
-      <button type="button" onClick={draft.open} aria-label={t("continueLabel", { title })} className="press relative block size-full overflow-hidden rounded-(--card-radius) bg-(--fill) text-left">
-        <Img src={photo} alt="" fill sizes="(min-width: 744px) 28vw, 85vw" className="object-cover" />
-        <span aria-hidden className="absolute inset-0 bg-linear-to-t from-shade/80 via-shade/25 to-transparent" />
-        <span className="absolute left-4 top-4 rounded-full bg-(--image-badge) px-3 py-1.5 text-small font-semibold text-on-image backdrop-blur-md">{t("draft")}</span>
-        <span className="absolute inset-x-0 bottom-0 flex flex-col gap-1 p-5 text-on-image">
-          <span className="line-clamp-2 text-card-title">{title}</span>
-          {place && <span className="truncate text-small opacity-85">{place}</span>}
-          <span className="text-small opacity-85">{t("stepsLeft", { count: draft.stepsLeft })}</span>
+    <div data-continue-card data-draft-card={draft.id} className={CONTINUE_CARD}>
+      <button type="button" onClick={draft.open} aria-label={t("continueLabel", { title })} className="press flex size-full items-stretch gap-3 overflow-hidden rounded-(--card-radius) bg-(--surface) p-2 pr-10 text-left shadow-(--shadow-card)">
+        <span className="relative aspect-square h-full shrink-0 overflow-hidden rounded-[calc(var(--card-radius)-8px)] bg-(--fill)">
+          <Img src={photo} alt="" fill sizes="128px" className="object-cover" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col justify-center gap-1">
+          <span className="truncate text-body font-semibold text-ink">{title}</span>
+          {place && <span className="truncate text-small text-muted">{place.split(",")[0]}</span>}
+          <span role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={t("stepsLeft", { count: draft.stepsLeft })} className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-ink/10">
+            <span className="block h-full rounded-full bg-(--accent)" style={{ width: `${percent}%` }} />
+          </span>
         </span>
       </button>
-      <button type="button" onClick={draft.remove} aria-label={t("deleteDraft", { title })} data-tooltip={t("deleteDraft", { title })} className="absolute right-3 top-3 grid size-9 place-items-center rounded-full bg-(--image-badge) text-on-image backdrop-blur-md transition-colors duration-150 hover:bg-shade/70">
+      <button type="button" onClick={draft.remove} aria-label={t("deleteDraft", { title })} data-tooltip={t("deleteDraft", { title })} className="absolute right-2 top-2 grid size-8 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-(--fill) hover:text-ink">
         <X aria-hidden className="size-4" strokeWidth={2.25} />
+      </button>
+    </div>
+  );
+}
+
+/** "Host again": a House the person hosted that is over – a click copies it as a new draft (dates and crew empty) and opens the review. */
+function HostAgainCard({ item }: { item: StartHostAgain }) {
+  const t = useTranslations("create.newFlow.start");
+  const format = useFormat();
+  const { stay } = item;
+  const place = stay.location?.city || stay.city;
+  return (
+    <div data-continue-card data-host-again={stay.id} className={CONTINUE_CARD}>
+      <button type="button" onClick={item.open} aria-label={t("hostAgainLabel", { title: stay.title })} className="press flex size-full items-stretch gap-3 overflow-hidden rounded-(--card-radius) bg-(--surface) p-2 text-left shadow-(--shadow-card)">
+        <span className="relative aspect-square h-full shrink-0 overflow-hidden rounded-[calc(var(--card-radius)-8px)] bg-(--fill)">
+          {stay.photos?.[0] && <Img src={stay.photos[0]} alt="" fill sizes="128px" className="object-cover" />}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col justify-center gap-1">
+          <span className="text-small font-semibold text-muted">{t("hostAgain")}</span>
+          <span className="truncate text-body font-semibold text-ink">{stay.title}</span>
+          <span className="truncate text-small text-muted">{[place, format.stayDates(stay)].filter(Boolean).join(" · ")}</span>
+        </span>
       </button>
     </div>
   );

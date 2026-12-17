@@ -8,18 +8,35 @@ import { stayInPlace } from "@/lib/savedSearches";
 import { openSpots } from "@/lib/utils";
 import { creatorFit } from "@/lib/creator";
 import { taxonomyOf, taxonomyScore } from "@/lib/data/taxonomy";
+import type { CrewMix } from "@/lib/crewProfile";
 
 export type FindResult = "a" | "b" | "c";
 
-type SearchPart = Pick<FindSearch, "location" | "months" | "themes"> & Partial<Pick<FindSearch, "creator" | "filming" | "people" | "activities" | "vibe">>;
+type SearchPart = Pick<FindSearch, "location" | "months" | "themes"> & Partial<Pick<FindSearch, "creator" | "filming" | "people" | "activities" | "vibe" | "crewMix">>;
 
 /** The search's three layers (older searches: from their themes). */
 const taxOfSearch = (s: SearchPart) => taxonomyOf({ people: s.people, activities: s.activities, themes: s.themes, houseVibe: s.vibe ?? null });
 /** People weigh most, then the vibe, then activities (CLAUDE.md "Themes in drei Ebenen"); a search that says nothing of who/what fits all. */
-function fitOf(s: SearchPart, other: Parameters<typeof taxonomyOf>[0]): number {
+// "What kind of crew?" (CLAUDE.md "Interessen, Skills, Crew-Art"): Same focus weighs the shared people/activities more (each shared one counts
+// twice more); Mix it up counts variety positively (each people category of the other one) and doesn't need something shared – a House that
+// mixes two or more groups fits too. The other side's own choice: the same answer +1.
+function fitOf(s: SearchPart, other: Parameters<typeof taxonomyOf>[0] & { crewMix?: CrewMix }): number {
   const a = taxOfSearch(s);
-  if (a.people.length === 0 && a.activities.length === 0) return 1;
-  return taxonomyScore(a, taxonomyOf(other));
+  const b = taxonomyOf(other);
+  const sameMix = s.crewMix && other.crewMix === s.crewMix ? 1 : 0;
+  if (a.people.length === 0 && a.activities.length === 0) return 1 + sameMix + (s.crewMix === "mix" ? b.people.length : 0);
+  const base = taxonomyScore(a, b);
+  if (s.crewMix === "focus") {
+    if (base === 0) return 0;
+    const shared = a.people.filter((k) => b.people.includes(k)).length + a.activities.filter((k) => b.activities.includes(k)).length;
+    return base + 2 * shared + sameMix;
+  }
+  if (s.crewMix === "mix") {
+    const variety = b.people.length;
+    if (base === 0 && variety < 2) return 0;
+    return base + variety + sameMix;
+  }
+  return base;
 }
 
 const overlaps = <T,>(a: readonly T[], b: readonly T[]) => a.length === 0 || b.length === 0 || a.some((x) => b.includes(x));

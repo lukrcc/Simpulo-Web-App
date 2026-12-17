@@ -19,6 +19,8 @@ import { SocialLinks } from "@/components/SocialLinks";
 import { useToast } from "@/components/ui/Toast";
 import { useRequireAuth } from "@/components/auth/AuthProvider";
 import { useLivingRows } from "@/components/profile/livingRows";
+import { IntoChips, IntoSkillsView, SkillsField } from "@/components/profile/IntoSkills";
+import type { IntoKey } from "@/lib/crewProfile";
 import { LIVING_EMOJI, livingOf, livingToVibe } from "@/config/living";
 import { publicName } from "@/config/privacy";
 import { useDevSetting } from "@/lib/devSettings";
@@ -298,6 +300,8 @@ export function ProfileCard({ user, isMe, editing = false, onEdit, onEditDone, o
             </section>
           )}
           {trust}
+          {/* Interests and skills (CLAUDE.md "Interessen, Skills, Crew-Art"): only what is filled in. */}
+          {canSee(store, user, "bio", ctx) && <IntoSkillsView into={user.into} skills={user.canShare} eyebrow={EYEBROW} />}
           {rows.length > 0 && (
             <section aria-labelledby="profile-card-gtk">
               <h3 id="profile-card-gtk" className={EYEBROW}>
@@ -393,6 +397,8 @@ interface Draft {
   socials: SocialLink[];
   living: Living;
   lookingFor: string;
+  into: IntoKey[];
+  canShare: string[];
 }
 
 /**
@@ -404,6 +410,7 @@ function ProfileEditForm({ user, trust, onDone, onDirty, confirm, footerClass }:
   const t = useTranslations("profile.card");
   const te = useTranslations("profile.card.editing");
   const tl = useTranslations("profile.living");
+  const tc = useTranslations("crewProfile");
   const store = useStore();
   const showToast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -416,6 +423,8 @@ function ProfileEditForm({ user, trust, onDone, onDirty, confirm, footerClass }:
     socials: user.socials ?? [],
     living,
     lookingFor: user.lookingFor?.[0] ?? "",
+    into: user.into ?? [],
+    canShare: user.canShare ?? [],
   }));
   const [langQuery, setLangQuery] = useState("");
   const [adding, setAdding] = useState<SocialPlatform | null>(null);
@@ -468,6 +477,8 @@ function ProfileEditForm({ user, trust, onDone, onDirty, confirm, footerClass }:
       living: nextLiving,
       houseVibe: livingToVibe(nextLiving, user.houseVibe),
       lookingFor: draft.lookingFor.trim() ? [draft.lookingFor.trim()] : [],
+      into: draft.into,
+      canShare: draft.canShare,
     });
     showToast(te("saved"));
     onDone();
@@ -638,6 +649,24 @@ function ProfileEditForm({ user, trust, onDone, onDirty, confirm, footerClass }:
             <p className="mt-0.5 text-small text-muted">{t("trustHint")}</p>
           </div>
         )}
+
+        {/* Interests and skills – optional, tapping instead of typing (skills: free short chips). */}
+        <section aria-labelledby="edit-into">
+          <h3 id="edit-into" className={EYEBROW}>
+            {tc("editInto")}
+            <span className="ml-2 normal-case tracking-normal">{te("optional")}</span>
+          </h3>
+          <p className="mt-1.5 text-small text-muted">{tc("editIntoHint")}</p>
+          <IntoChips value={draft.into} onChange={(into) => update({ into })} className="mt-3" />
+        </section>
+        <section aria-labelledby="edit-skills">
+          <h3 id="edit-skills" className={EYEBROW}>
+            {tc("editSkills")}
+            <span className="ml-2 normal-case tracking-normal">{te("optional")}</span>
+          </h3>
+          <p className="mb-3 mt-1.5 text-small text-muted">{tc("editSkillsHint")}</p>
+          <SkillsField value={draft.canShare} onChange={(canShare) => update({ canShare })} />
+        </section>
 
         {/* Good to know – all optional, one choice per group. */}
         <section aria-labelledby="edit-gtk">

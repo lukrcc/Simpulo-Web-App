@@ -12,7 +12,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setFlowBack, useStepHistory } from "@/lib/flowSteps";
-import { useMonthName } from "@/components/explore/SearchFields";
 import { MatchFaces } from "@/components/explore/MatchFaces";
 import { FlowShell } from "@/components/flow/FlowShell";
 import { CHOICE, CHOICE_OFF, CHOICE_ON, MonthCapsules } from "@/components/form/MonthCapsules";
@@ -22,11 +21,12 @@ import { FOUND_MS, FoundTogether, SEARCH_MS, SearchingPulse } from "@/components
 import { HouseCard } from "@/components/HouseCard";
 import { Button } from "@/components/ui/ActionButton";
 import { Confetti } from "@/components/ui/Confetti";
-import { Img } from "@/components/ui/Img";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { Switch } from "@/components/ui/Switch";
 import { useToast } from "@/components/ui/Toast";
-import { FIND_COUNTER_MIN, GO_CREATOR_STEPS, GO_DESTINATIONS, GO_DURATIONS, GO_MAX_PLACES, GO_STEPS, type GoDurationKey } from "@/config/go";
+import { askIntoOnce } from "@/lib/intoPrompt";
+import { CREW_MIX, type CrewMix } from "@/lib/crewProfile";
+import { FIND_COUNTER_MIN, GO_CREATOR_STEPS, GO_DURATIONS, GO_MAX_PLACES, GO_STEPS, type GoDurationKey } from "@/config/go";
 import { ActivitiesStep, PeopleStep } from "@/components/creator/TaxonomySteps";
 import { legacyVibesOf, migrateThemes, taxonomyOf, type ActivityKey, type PeopleKey } from "@/lib/data/taxonomy";
 import { CreatorFilmingStep, CreatorFormatsStep, CreatorSizeStep } from "@/components/creator/CreatorSteps";
@@ -41,9 +41,8 @@ import { useIsStandalone } from "@/lib/install";
 import { useDevSetting } from "@/lib/devSettings";
 import { matchingHouses, matchingSeekers, resultOf, type FindResult } from "@/lib/findMatch";
 import { useSearchStates } from "@/lib/searchLifecycle";
-import { MoreMenu } from "@/components/ui/MoreMenu";
 import { Shelf } from "@/components/ui/Shelf";
-import { deleteFindSearch, newFindSearchId, saveFindSearch, useFindSearches, type FindSearch } from "@/lib/findSearches";
+import { newFindSearchId, saveFindSearch, useFindSearches, type FindSearch } from "@/lib/findSearches";
 import { countMatching } from "@/lib/intents/crowd";
 import { useIntentState } from "@/lib/intents/store";
 import type { IntentWhere } from "@/lib/intents/types";
@@ -67,11 +66,11 @@ export function GoSomewhere() {
   const t = useTranslations("explore.go");
   const tf = useTranslations("explore.go.find");
   const tHouseVibe = useTranslations("create.newFlow");
+  const tCrew = useTranslations("crewMix");
   const store = useStore();
   const now = useNow();
   const hydrated = useHydrated();
   const platformPhase = usePlatformPhase();
-  const monthName = useMonthName();
   const showToast = useToast();
   const params = useSearchParams();
   const { intents } = useIntentState();
@@ -100,6 +99,7 @@ export function GoSomewhere() {
   /** The old themes beside them (the crowd count, Explore's link) */
   const themes = legacyVibesOf(peopleSel, acts);
   const [houseVibe, setHouseVibe] = useState<HouseVibe | null>(null);
+  const [crewMix, setCrewMix] = useState<CrewMix | null>(null);
   // Only with the theme Creator (CLAUDE.md "Creator-Unterschritte"): what you make, your size, filming in the House.
   const [creator, setCreator] = useState<CreatorInfo | null>(null);
   const [filming, setFilming] = useState<Filming | null>(null);
@@ -119,7 +119,8 @@ export function GoSomewhere() {
   // null until the first move: with saved searches (after the mount – they live in this browser) the flow starts at them, else at Where.
   const [picked, setStep] = useState<Step | null>(null);
   // No search yet: straight to step 1 – no page in between.
-  const step: Step = picked ?? (states.length > 0 && !params.get("place") && !params.get("month") ? "start" : "people");
+  // Always step 1 (CLAUDE.md "Find my people – direkter Einstieg"): the searches live in the You tab (Searching), not here.
+  const step: Step = picked ?? "people";
   // Before the result (CLAUDE.md "Find my people – Suche und Gefunden"): the search (~2s radar), then – Dev menu, for later – the "found"
   // moment; with "reduce motion" only a short fade.
   const [phase, setPhase] = useState<"search" | "found" | "fade" | null>(null);
@@ -140,7 +141,7 @@ export function GoSomewhere() {
   );
   const today = now === null ? "" : new Date(now).toISOString().slice(0, 10);
   const dur = GO_DURATIONS.find((d) => d.key === duration);
-  const part = { location: { placeIds: (places ?? []).map((p) => p.placeId), labels: (places ?? []).map((p) => p.label) }, months: months ?? [], themes, people: peopleSel, activities: acts, vibe: houseVibe ?? undefined, creator: isCreator ? (creator ?? undefined) : undefined, filming: isCreator ? (filming ?? undefined) : undefined };
+  const part = { location: { placeIds: (places ?? []).map((p) => p.placeId), labels: (places ?? []).map((p) => p.label) }, months: months ?? [], themes, people: peopleSel, activities: acts, vibe: houseVibe ?? undefined, crewMix: crewMix ?? undefined, creator: isCreator ? (creator ?? undefined) : undefined, filming: isCreator ? (filming ?? undefined) : undefined };
 
   // The live count: everyone who wants what's answered so far – the saved plans, the mock crowd and the seekers (one each, never oneself).
   const match = useMemo(() => {
@@ -155,8 +156,8 @@ export function GoSomewhere() {
   }, [hydrated, places, months, dur, themes, intents, me, launch, seekers]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The result: the Houses and the seekers that fit (or what the Dev menu forces).
-  const houses = useMemo(() => (today ? matchingHouses(getVisibleHouses(store.stays, platformPhase), part, today) : []), [store.stays, platformPhase, today, places, months, peopleSel, acts, houseVibe, creator, filming]); // eslint-disable-line react-hooks/exhaustive-deps
-  const people = useMemo(() => matchingSeekers(seekers, part, me), [seekers, places, months, peopleSel, acts, houseVibe, creator, filming, me]); // eslint-disable-line react-hooks/exhaustive-deps
+  const houses = useMemo(() => (today ? matchingHouses(getVisibleHouses(store.stays, platformPhase), part, today) : []), [store.stays, platformPhase, today, places, months, peopleSel, acts, houseVibe, crewMix, creator, filming]); // eslint-disable-line react-hooks/exhaustive-deps
+  const people = useMemo(() => matchingSeekers(seekers, part, me), [seekers, places, months, peopleSel, acts, houseVibe, crewMix, creator, filming, me]); // eslint-disable-line react-hooks/exhaustive-deps
   // "Not for me": this search's hidden Houses (kept on the search).
   const current = saved.find((x) => x.id === searchId);
   const hidden = useMemo(() => new Set(current?.hiddenHouseIds ?? []), [current?.hiddenHouseIds]);
@@ -166,7 +167,7 @@ export function GoSomewhere() {
   const shownPeople = people.length ? people : result === "b" ? seekers.filter((k) => k.userId !== me).slice(0, 3) : [];
 
   // Steps: start only with saved searches; each its own address – the browser's back goes step by step.
-  const order: Step[] = GO_STEPS.filter((s) => (s !== "start" || states.length > 0) && (isCreator || !(GO_CREATOR_STEPS as readonly string[]).includes(s)));
+  const order: Step[] = GO_STEPS.filter((s) => s !== "start" && (isCreator || !(GO_CREATOR_STEPS as readonly string[]).includes(s)));
   const index = order.indexOf(step);
   const stepBack = useStepHistory(step, (raw) => {
     if ((GO_STEPS as readonly string[]).includes(raw)) setStep(raw as Step);
@@ -222,13 +223,37 @@ export function GoSomewhere() {
   const total = houses.length + people.length;
 
   // Where? (optional): what's typed, from lib/data's places – the ones that start with it first.
+  // Picked ones stay in the list with a check (a tap takes them off).
   const placeHits = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    return ALL_PLACES.filter((p) => !p.id.startsWith("world:") && p.name.toLowerCase().includes(q) && !(places ?? []).some((x) => x.placeId === p.id))
+    return ALL_PLACES.filter((p) => !p.id.startsWith("world:") && p.name.toLowerCase().includes(q))
       .sort((a, b) => Number(!a.name.toLowerCase().startsWith(q)) - Number(!b.name.toLowerCase().startsWith(q)))
       .slice(0, 6);
-  }, [query, places]);
+  }, [query]);
+  // Without typing (CLAUDE.md "Find my people – Ort-Schritt"): the 5 cities with the most Houses.
+  const popularPlaces = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const st of getVisibleHouses(store.stays, platformPhase)) counts.set(st.location.city, (counts.get(st.location.city) ?? 0) + 1);
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .flatMap(([city]) => ALL_PLACES.find((p) => p.name.split(",")[0].trim().toLowerCase() === city.toLowerCase()) ?? [])
+      .slice(0, 5);
+  }, [store.stays, platformPhase]);
+  const [placeActive, setPlaceActive] = useState(0);
+  const togglePlace = (p: (typeof ALL_PLACES)[number]) => {
+    const now = places ?? [];
+    if (now.some((x) => x.placeId === p.id)) return setPlaces(now.filter((x) => x.placeId !== p.id));
+    if (now.length >= GO_MAX_PLACES) return;
+    setPlaces([...now, { placeId: p.id, label: p.name.split(",")[0], type: p.id.includes(":") ? "region" : "city" }]);
+    setQuery("");
+    setPlaceActive(0);
+  };
+  const pickAnywhere = () => {
+    setPlaces([]);
+    setQuery("");
+    autoNext("where");
+  };
 
   // The search's numbers and faces: from everyone down to the matches; the matching people first.
   const everyone = useMemo(() => (hydrated ? countMatching({ where: null, months: null, weeks: null, vibes: null }, intents, me, launch).count + seekers.length : 0), [hydrated, intents, me, launch, seekers]);
@@ -241,8 +266,14 @@ export function GoSomewhere() {
   const foundStay = shownHouses[0] ?? (today ? getVisibleHouses(store.stays, platformPhase).find((st) => !st.isExample && st.status === "published" && st.startDate > today && openSpots(st) > 0) : undefined);
   /** Push outside the installed app: the "Get the app" window instead of the switch turning on. */
   const needsApp = () => openGetApp();
+  // Duplicates (CLAUDE.md "Find my people – direkter Einstieg"): an active search (searching or paused) with the same answers is not saved
+  // again – the result says "You're already looking for this" with a link to it in the You tab.
+  const sameAnswers = (x: FindSearch) =>
+    JSON.stringify([[...x.location.placeIds].sort(), [...x.months].sort(), x.durationStep, [...(x.people ?? [])].sort(), [...(x.activities ?? [])].sort(), x.vibe]) ===
+    JSON.stringify([[...part.location.placeIds].sort(), [...(months ?? [])].sort(), dur?.step ?? null, [...peopleSel].sort(), [...acts].sort(), houseVibe ?? "balanced"]);
+  const dupOf = step === "result" ? (states.find((x) => x.search.id !== searchId && (x.status === "searching" || x.status === "paused") && sameAnswers(x.search))?.search ?? null) : null;
   useEffect(() => {
-    if (step !== "result" || now === null) return;
+    if (step !== "result" || now === null || dupOf) return;
     const id = searchId;
     const at = new Date(now).toISOString();
     const prev = saved.find((s) => s.id === id);
@@ -263,12 +294,20 @@ export function GoSomewhere() {
       people: peopleSel,
       activities: acts,
       vibe: houseVibe ?? "balanced",
+      ...(crewMix && { crewMix }),
       ...(isCreator && creator && { creator, filming: filming ?? "none" }),
       seenCount: total,
       notify: prev?.notify ?? { email: true, push: false },
     });
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
+
+  // Find people's result: "What are you into?" once (CLAUDE.md "Interessen, Skills, Crew-Art") – after the search animation.
+  useEffect(() => {
+    if (step !== "result" || phase !== null) return;
+    const id = window.setTimeout(askIntoOnce, 1200);
+    return () => window.clearTimeout(id);
+  }, [step, phase]);
 
   /** A saved search back into the answers – straight to its result (or, `edit`, to step 1 with everything filled in). */
   const openSearch = (s: FindSearch, edit = false) => {
@@ -284,6 +323,7 @@ export function GoSomewhere() {
     setCreator(s.creator ?? null);
     setFilming(s.filming ?? null);
     setHouseVibe(s.vibe);
+    setCrewMix(s.crewMix ?? null);
     setSearchId(s.id);
     go(edit ? "people" : "result");
   };
@@ -296,7 +336,7 @@ export function GoSomewhere() {
     if (!s) return;
     const frame = requestAnimationFrame(() => {
       openedParam.current = true;
-      openSearch(s);
+      openSearch(s, params.get("edit") === "1");
     });
     return () => cancelAnimationFrame(frame);
   });
@@ -308,37 +348,15 @@ export function GoSomewhere() {
     saveFindSearch({ ...s, hiddenHouseIds: [...before, stay.id] });
     showToast(tf("hidden"), "done", undefined, { placement: "bottom", ms: 5000, action: { label: tf("undo"), onClick: () => saveFindSearch({ ...s, hiddenHouseIds: before }) } });
   };
-  const setPaused = (s: FindSearch, paused: boolean) => saveFindSearch({ ...s, status: paused ? "paused" : "searching" });
-  const newSearch = () => {
-    setPlaces(null);
-    setMonths(null);
-    setDuration(null);
-    setPeopleSel([]);
-    setActs([]);
-    setCreator(null);
-    setFilming(null);
-    setHouseVibe(null);
+  /** "+ Another search": Find people again from step 1, this search's answers as the start (changeable) – it ends as a search of its own
+   *  (a new id; the duplicate check still applies). */
+  const anotherSearch = () => {
     setSearchId(newFindSearchId());
     go("people");
   };
-  const removeSearch = (s: FindSearch) => {
-    const gone = deleteFindSearch(s.id);
-    showToast(tf("deleted"), "done", undefined, { placement: "bottom", ms: 5000, action: gone ? { label: tf("undo"), onClick: () => saveFindSearch(gone) } : undefined });
-  };
-
-  const summaryOf = (s: Pick<FindSearch, "location" | "months" | "durationStep">) =>
-    tf("searchLine", {
-      where: s.location.labels.length ? s.location.labels.join(", ") : t("anywhere"),
-      when: s.months.length ? [...s.months].sort().map((m) => monthName(m)).join(", ") : tf("anyMonth"),
-      length: (() => {
-        const d = GO_DURATIONS.find((x) => x.step === s.durationStep);
-        return d ? t(`durations.${d.key}`) : tf("anyLength");
-      })(),
-    });
-
   // What a step needs before Next (the single choices have no Next – it keeps its room).
-  const valid = step === "where" ? (places?.length ?? 0) > 0 : step === "when" ? months !== null : step === "long" ? duration !== null : step === "people" ? peopleSel.length > 0 : step === "creatorFormats" ? (creator?.formats.length ?? 0) > 0 : step === "creatorSize" ? Boolean(creator?.size) : step === "creatorFilming" ? filming !== null : step === "vibe" ? houseVibe !== null : true;
-  const autoStep = step === "long" || step === "vibe" || step === "creatorSize" || step === "creatorFilming" || step === "start" || step === "result";
+  const valid = step === "where" ? (places?.length ?? 0) > 0 : step === "when" ? months !== null : step === "long" ? duration !== null : step === "people" ? peopleSel.length > 0 : step === "creatorFormats" ? (creator?.formats.length ?? 0) > 0 : step === "creatorSize" ? Boolean(creator?.size) : step === "creatorFilming" ? filming !== null : step === "vibe" ? houseVibe !== null : step === "crewMix" ? crewMix !== null : true;
+  const autoStep = step === "long" || step === "vibe" || step === "crewMix" || step === "creatorSize" || step === "creatorFilming" || step === "start" || step === "result";
   const next = () => {
     if (!valid || step === "result" || step === "start") return;
     go(order[index + 1]);
@@ -368,6 +386,7 @@ export function GoSomewhere() {
     if (acts.length) q.set("acts", acts.join(","));
     if (dur) q.set("dur", dur.step);
     if (houseVibe) q.set("hv", houseVibe);
+    if (crewMix) q.set("mix", crewMix);
     if (shownPeople.length && result === "b") q.set("invite", shownPeople.map((k) => k.userId).join(","));
     q.set("entry", "findPeople");
     return `/create?${q.toString()}`;
@@ -375,11 +394,12 @@ export function GoSomewhere() {
 
   // The result has no heading top left – everything stands in the middle.
   const head = step === "result" ? null : (
-    <>
+    <div data-find-head className="mb-(--flow-gap) text-center">
       <h1 className="text-h1 text-ink">{tf(`steps.${step}.title`)}</h1>
-      <p className="mt-2 max-w-[60ch] text-body text-muted">{tf(`steps.${step}.sub`)}</p>
-    </>
+      <p className="mx-auto mt-2 max-w-[60ch] text-body text-muted">{tf(`steps.${step}.sub`)}</p>
+    </div>
   );
+  const running = states.filter((x) => x.status === "searching").length;
 
   const counter =
     step === "result" || step === "start" ? null : match === null ? (
@@ -393,6 +413,17 @@ export function GoSomewhere() {
   const barSteps: Step[] = order.filter((s) => s !== "start");
   const fill = step === "result" ? 1 : Math.max(0, barSteps.indexOf(step)) / Math.max(1, barSteps.length - 1);
 
+  // The where step's list (CLAUDE.md "Find my people – Ort-Schritt"): typing filters; without text "Anywhere" first, then Popular.
+  const placeList = query.trim() ? placeHits : popularPlaces;
+  const placeRows = query.trim() ? placeList.length : placeList.length + 1;
+  const pickPlaceRow = (i: number) => {
+    if (query.trim()) {
+      if (placeList[i]) togglePlace(placeList[i]);
+    } else if (i === 0) pickAnywhere();
+    else if (placeList[i - 1]) togglePlace(placeList[i - 1]);
+  };
+  const anywhereOn = places !== null && places.length === 0;
+
   return (
     <FlowShell
       data-go
@@ -404,7 +435,7 @@ export function GoSomewhere() {
       onBack={canBack ? goBack : null}
       backLabel={t("back")}
       side={counter}
-      stepHead={head && <div key={step} className="animate-[fade-in_200ms_ease-out] motion-reduce:animate-none">{head}</div>}
+      // The heading centred right over the content (CLAUDE.md "Find my people – direkter Einstieg") – inside it, so it never jumps.
       noBack={step === "result"}
       hideProgress={step === "result"}
       wide={step === "result" || step === "start"}
@@ -414,7 +445,7 @@ export function GoSomewhere() {
         step === "result" ? (
           // The result: "Done" (→ You) and a small "Edit search" instead of Back – none while the search plays.
           <span className={cn("flex items-center gap-4", phase && "invisible")}>
-            <Button href="/you" className="shrink-0">
+            <Button href={`/you?tab=searching&search=${encodeURIComponent(dupOf?.id ?? searchId)}`} className="shrink-0">
               {tf("done")}
             </Button>
           </span>
@@ -426,103 +457,88 @@ export function GoSomewhere() {
       }
     >
       <div key={step} className="animate-[fade-in_200ms_ease-out] motion-reduce:animate-none">
-        {step === "start" && (
-          // Like Start a House's drafts: the saved searches on the left, "New search" beside them; ✕ removes (Undo in the toast).
-          <div className="flex flex-wrap justify-start gap-(--card-gap)">
-            {states.map(({ search: s, status, fresh }) => {
-              const dest = GO_DESTINATIONS.find((d) => d.placeId === s.location.placeIds[0]);
-              return (
-                <div key={s.id} data-find-search={s.id} data-search-status={status} className="relative w-[clamp(180px,16vw,240px)]">
-                  <button type="button" onClick={() => openSearch(s)} aria-label={tf("open", { summary: summaryOf(s) })} className={cn("press relative flex aspect-4/5 w-full items-end overflow-hidden rounded-(--card-radius) bg-(--fill) text-left", (status === "paused" || status === "expired") && "opacity-70")}>
-                    {dest?.image ? <Img src={dest.image} alt="" fill sizes="240px" className="object-cover" /> : <Globe aria-hidden className="absolute inset-0 m-auto size-10 text-muted" />}
-                    <span aria-hidden className="absolute inset-0 bg-linear-to-t from-black/60 via-black/10 to-transparent" />
-                    {fresh.length > 0 && <span data-search-new className="absolute left-3 top-3 rounded-full bg-(--image-badge) px-2.5 py-1 text-small font-semibold text-white backdrop-blur-md">{tf("newCount", { count: fresh.length })}</span>}
-                    <span className="relative flex flex-col gap-0.5 p-4 text-on-image">
-                      <span className="text-small font-semibold uppercase tracking-[0.08em] opacity-80">{tf(`status.${status}`)}</span>
-                      <span className="text-body font-semibold">{summaryOf(s)}</span>
-                    </span>
-                  </button>
-                  <span className="absolute right-2 top-2 flex gap-1.5">
-                    <MoreMenu
-                      label={tf("searchMenu")}
-                      buttonClassName="grid size-8 place-items-center rounded-full bg-(--image-badge) text-on-image backdrop-blur-md"
-                      items={[
-                        { label: tf("menu.edit"), onSelect: () => openSearch(s, true) },
-                        ...(status === "searching" ? [{ label: tf("menu.pause"), onSelect: () => setPaused(s, true) }] : status === "paused" ? [{ label: tf("menu.resume"), onSelect: () => setPaused(s, false) }] : []),
-                      ]}
-                    />
-                    <button type="button" onClick={() => removeSearch(s)} aria-label={tf("remove")} className="grid size-8 place-items-center rounded-full bg-(--image-badge) text-on-image backdrop-blur-md">
-                      <X aria-hidden className="size-4" />
-                    </button>
-                  </span>
-                </div>
-              );
-            })}
-            <button type="button" data-new-search onClick={newSearch} className="press flex aspect-4/5 w-[clamp(180px,16vw,240px)] flex-col items-start justify-end gap-2 rounded-(--card-radius) bg-ink p-5 text-left text-inverse">
-              <Search aria-hidden className="mb-auto size-6" />
-              <span className="text-h3">{tf("newSearch")}</span>
-              <span className="text-small opacity-75">{tf("newSearchText")}</span>
-            </button>
-          </div>
-        )}
-
+        {head}
         {step === "where" && (
-          // "Any place in mind?" – optional: the search with its suggestions, the places picked as capsules, "Skip – anywhere". No counts.
-          <div className="mx-auto flex w-full max-w-[36rem] flex-col gap-(--flow-gap-s)">
-            <label className="relative block">
-              <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted" />
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tf("searchPlace")} aria-label={tf("searchPlace")} className="h-11 w-full rounded-full border-0 bg-(--surface) pl-11 pr-4 text-body text-ink outline-none focus-visible:ring-[1.5px] focus-visible:ring-(--text)" />
-            </label>
-            {(places?.length ?? 0) > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {(places ?? []).map((p) => (
-                  <button key={p.placeId} type="button" onClick={() => setPlaces((places ?? []).filter((x) => x.placeId !== p.placeId))} className={cn(CHOICE, "gap-1.5 px-4", CHOICE_ON)}>
-                    {p.label}
-                    <X aria-hidden className="size-4" />
-                  </button>
-                ))}
-              </div>
-            )}
-            {query.trim() && (
-              <ul className="flex flex-col rounded-2xl bg-(--surface) p-1.5">
-                {placeHits.length === 0 ? (
-                  <li className="px-3 py-2.5 text-small text-muted">{tf("noPlace", { query: query.trim() })}</li>
-                ) : (
-                  placeHits.map((p) => {
-                    const full = (places?.length ?? 0) >= GO_MAX_PLACES;
+          // "Any place in mind?" (CLAUDE.md "Find my people – Ort-Schritt"): the field with autofocus, the list open at once – "Anywhere" first,
+          // then "Popular" (5); typing filters live (↑ ↓ Enter). Up to 3: the picked ones as chips in the field, checked in the list. "Anywhere"
+          // takes the places off and moves on (~300ms).
+              <div className="mx-auto flex w-full max-w-[36rem] flex-col gap-2">
+                <label className="flex min-h-12 w-full flex-wrap items-center gap-1.5 rounded-3xl border border-(--line) bg-(--surface) px-3 py-1.5 focus-within:border-ink/40">
+                  <Search aria-hidden className="ml-1 size-4 shrink-0 text-muted" />
+                  {(places ?? []).map((p) => (
+                    <span key={p.placeId} data-place-chip className="inline-flex h-8 items-center gap-1 rounded-full bg-ink pl-3 pr-1.5 text-nav font-medium text-(--text-inverse)">
+                      {p.label}
+                      <button type="button" onClick={() => setPlaces((places ?? []).filter((x) => x.placeId !== p.placeId))} aria-label={tf("removePlace", { place: p.label })} className="grid size-6 place-items-center rounded-full hover:bg-white/15">
+                        <X aria-hidden className="size-3.5" />
+                      </button>
+                    </span>
+                  ))}
+                  <input
+                    autoFocus
+                    type="search"
+                    value={query}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setPlaceActive(0);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setPlaceActive((i) => Math.min(placeRows - 1, i + 1));
+                      } else if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        setPlaceActive((i) => Math.max(0, i - 1));
+                      } else if (e.key === "Enter" && (query.trim() || !(places?.length))) {
+                        // Typing or nothing picked yet: Enter picks the marked row (an empty field with picks goes on – the page's Enter).
+                        e.preventDefault();
+                        pickPlaceRow(placeActive);
+                      } else if (e.key === "Backspace" && !query && places?.length) {
+                        setPlaces(places.slice(0, -1));
+                      }
+                    }}
+                    placeholder={tf("searchPlace")}
+                    aria-label={tf("searchPlace")}
+                    role="combobox"
+                    aria-expanded
+                    aria-controls="find-place-list"
+                    className="h-9 min-w-[8rem] flex-1 bg-transparent px-1 text-body text-ink outline-none placeholder:text-muted"
+                  />
+                </label>
+                <ul id="find-place-list" role="listbox" aria-label={tf("steps.where.title")} className="flex flex-col rounded-3xl bg-(--surface) p-1.5 shadow-(--shadow-card)">
+                  {!query.trim() && (
+                    <li>
+                      <button type="button" role="option" aria-selected={anywhereOn} data-anywhere onMouseEnter={() => setPlaceActive(0)} onClick={pickAnywhere} className={cn("flex min-h-12 w-full items-center gap-3 rounded-2xl px-2.5 text-left text-body text-ink", placeActive === 0 && "bg-ink/5")}>
+                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink/6 text-ink">
+                          <Globe aria-hidden className="size-4" strokeWidth={1.75} />
+                        </span>
+                        <span className="min-w-0 flex-1 font-medium">{tf("anywhereRow")}</span>
+                        {anywhereOn && <Check aria-hidden className="size-4 text-ink" strokeWidth={2.5} />}
+                      </button>
+                    </li>
+                  )}
+                  {!query.trim() && placeList.length > 0 && <li className="px-3 pb-1 pt-2 text-small font-semibold text-muted">{tf("popular")}</li>}
+                  {query.trim() && placeList.length === 0 && <li className="px-3 py-2.5 text-small text-muted">{tf("noPlace", { query: query.trim() })}</li>}
+                  {placeList.map((p, i) => {
+                    const row = query.trim() ? i : i + 1;
+                    const on = (places ?? []).some((x) => x.placeId === p.id);
+                    const full = !on && (places?.length ?? 0) >= GO_MAX_PLACES;
                     return (
                       <li key={p.id}>
-                        <button
-                          type="button"
-                          disabled={full}
-                          onClick={() => {
-                            setPlaces([...(places ?? []), { placeId: p.id, label: p.name.split(",")[0], type: p.id.includes(":") ? "region" : "city" }]);
-                            setQuery("");
-                          }}
-                          className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-body text-ink hover:bg-ink/5 disabled:opacity-40"
-                        >
-                          <MapPin aria-hidden className="size-4 text-muted" />
-                          <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                        <button type="button" role="option" aria-selected={on} disabled={full} onMouseEnter={() => setPlaceActive(row)} onClick={() => togglePlace(p)} className={cn("flex min-h-12 w-full items-center gap-3 rounded-2xl px-2.5 text-left text-body text-ink disabled:opacity-40", placeActive === row && "bg-ink/5")}>
+                          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-(--accent)/10 text-(--accent)">
+                            <MapPin aria-hidden className="size-4" strokeWidth={2} />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium">{p.name.split(",")[0]}</span>
+                            {p.name.includes(",") && <span className="block truncate text-small text-muted">{p.name.split(",").slice(1).join(",").trim()}</span>}
+                          </span>
+                          {on && <Check aria-hidden className="size-4 shrink-0 text-ink" strokeWidth={2.5} />}
                         </button>
                       </li>
                     );
-                  })
-                )}
-              </ul>
-            )}
-            <button
-              type="button"
-              data-skip-anywhere
-              onClick={() => {
-                setPlaces([]);
-                autoNext("where");
-              }}
-              className={cn(CHOICE, "self-center px-5", CHOICE_OFF)}
-            >
-              <Globe aria-hidden className="size-4" strokeWidth={1.75} />
-              {tf("skipAnywhere")}
-            </button>
-          </div>
+                  })}
+                </ul>
+              </div>
         )}
 
         {step === "when" && (
@@ -572,7 +588,19 @@ export function GoSomewhere() {
         )}
 
         {/* Who · what (CLAUDE.md "Themes in drei Ebenen") – the same tiles as Start a House. */}
-        {step === "people" && <PeopleStep value={peopleSel} onChange={pickPeople} />}
+        {step === "people" && (
+          <>
+            <PeopleStep value={peopleSel} onChange={pickPeople} />
+            {/* Searches already running: a calm link to them in the You tab (Searching) – they're managed there now. */}
+            {running > 0 && (
+              <p className="mt-(--flow-gap-s) text-center">
+                <Link href="/you?tab=searching" data-searches-running className="text-small font-semibold text-muted underline-offset-4 hover:text-ink hover:underline">
+                  {tf("runningLink", { count: running })}
+                </Link>
+              </p>
+            )}
+          </>
+        )}
         {step === "activities" && <ActivitiesStep value={acts} onChange={setActs} />}
 
         {/* The creator steps – the same components as Start a House. */}
@@ -613,6 +641,23 @@ export function GoSomewhere() {
           </div>
         )}
 
+        {step === "crewMix" && (
+          <div role="radiogroup" aria-label={tf("steps.crewMix.title")} className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {CREW_MIX.map((m) => (
+              <ChoiceCard
+                key={m}
+                on={crewMix === m}
+                title={tCrew(`${m}.name`)}
+                text={tCrew(`${m}.line`)}
+                onClick={() => {
+                  setCrewMix(m);
+                  autoNext("crewMix");
+                }}
+              />
+            ))}
+          </div>
+        )}
+
         {step === "result" &&
           (phase === "search" ? (
             <SearchingPulse people={searchFaces} from={everyone} to={total} />
@@ -622,11 +667,24 @@ export function GoSomewhere() {
             // The result (CLAUDE.md "Find my people – Suche als Zustand"), the same for a new and a saved search: "N Houses fit you" + "Edit
             // search", a row of Explore cards (✕ "Not for me" each), then the people looking too with "Start it together".
             <div data-find-result className="relative space-y-(--flow-gap)">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+              <div className="flex flex-col items-center gap-2 text-center">
                 <h1 className="text-h1 text-ink">{tf("fitTitle", { count: shownHouses.length })}</h1>
-                <button type="button" data-edit-search onClick={() => go("people")} className="text-body font-semibold text-ink underline-offset-4 hover:underline">
-                  {tf("editSearch")}
-                </button>
+                {dupOf && (
+                  <p data-find-duplicate className="text-body text-muted">
+                    {tf("duplicate")}{" "}
+                    <Link href={`/you?tab=searching&search=${encodeURIComponent(dupOf.id)}`} className="font-semibold text-ink underline underline-offset-4">
+                      {tf("duplicateLink")}
+                    </Link>
+                  </p>
+                )}
+                <span className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
+                  <button type="button" data-edit-search onClick={() => go("people")} className="text-body font-semibold text-ink underline-offset-4 hover:underline">
+                    {tf("editSearch")}
+                  </button>
+                  <button type="button" data-another-search onClick={anotherSearch} className="text-body font-semibold text-ink underline-offset-4 hover:underline">
+                    {tf("anotherSearch")}
+                  </button>
+                </span>
               </div>
               {shownHouses.length > 0 && (
                 <Shelf variant="flat" top="mt-0">

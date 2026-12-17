@@ -72,6 +72,8 @@ export interface ExploreFilters {
   place: string | null;
   /** When? One month, YYYY-MM: Houses that run in it */
   month: string | null;
+  /** When? Several months, YYYY-MM (?months=, the search panel's month grid): Houses that run in any of them */
+  months: string[];
   /** ISO 639-1 ("en") */
   languages: string[];
   /** Per person in EUR (≈ for Houses priced in other currencies) */
@@ -121,10 +123,12 @@ export interface ExploreFilters {
   sort: SortKey;
 }
 
-export const EMPTY_FILTERS: ExploreFilters = { taxa: [], houseVibe: null, filming: [], vibes: [], place: null, month: null, languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, lifestyles: [], hostOffers: false, depth: null, sub: null, text: null, host: null, houseTypes: [], regions: [], when: null, durations: [], work: [], soon: null, free: [], friendsInside: false, savedOnly: false, sort: "forYou" };
+export const EMPTY_FILTERS: ExploreFilters = { taxa: [], houseVibe: null, filming: [], vibes: [], place: null, month: null, months: [], languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, lifestyles: [], hostOffers: false, depth: null, sub: null, text: null, host: null, houseTypes: [], regions: [], when: null, durations: [], work: [], soon: null, free: [], friendsInside: false, savedOnly: false, sort: "forYou" };
 
 /** "Bali, Indonesia" → "Indonesia" */
-export const countryOf = (stay: Pick<Stay, "region">) => stay.region.split(",").at(-1)?.trim() ?? stay.region;
+/** A House's country: its location's country (the region's last part only as a fallback – "Bali" alone named an island, not a country:
+ *  one place counted as "2 countries"). */
+export const countryOf = (stay: Pick<Stay, "region"> & { location?: Pick<Stay["location"], "country"> }) => stay.location?.country || (stay.region.split(",").at(-1)?.trim() ?? stay.region);
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const list = (value: string | null) => (value ? value.split(",").map((v) => v.trim()).filter(Boolean) : []);
@@ -141,6 +145,7 @@ export function parseFilters(params: URLSearchParams, knownVibes: readonly strin
     place: placeById(params.get("place"))?.id ?? placeByName(params.get("q"))?.id ?? null,
     // An older link can hold several: the first counts.
     month: list(params.get("month")).find((m) => MONTH.test(m)) ?? null,
+    months: list(params.get("months")).filter((m) => MONTH.test(m)),
     languages: list(params.get("lang")).map((l) => l.toLowerCase()),
     budget: Number.isFinite(min) && Number.isFinite(max) && max >= min && max > 0 ? { min, max } : null,
     lengths: ALL_LENGTH_KEYS.filter((key) => list(params.get("len")).includes(key)),
@@ -183,6 +188,7 @@ export function withFilters(params: URLSearchParams, filters: ExploreFilters): s
   const set = (key: string, values: readonly string[]) => (values.length > 0 ? next.set(key, values.join(",")) : next.delete(key));
   set("place", filters.place ? [filters.place] : []);
   set("month", filters.month ? [filters.month] : []);
+  set("months", filters.months);
   set("lang", filters.languages);
   set("vibe", filters.vibes);
   set("t", filters.taxa);
@@ -228,6 +234,7 @@ export function activeCount(filters: ExploreFilters): number {
     filters.filming.length +
     (filters.place ? 1 : 0) +
     (filters.month ? 1 : 0) +
+    (filters.months.length > 0 ? 1 : 0) +
     filters.languages.length +
     (filters.budget ? 1 : 0) +
     filters.lengths.length +
@@ -258,7 +265,7 @@ export function activeCount(filters: ExploreFilters): number {
 
 /** The filter panel's filters that are on – one each, however many values (not the category chips, not sort). */
 export function panelFilterCount(filters: ExploreFilters): number {
-  return [filters.place !== null, filters.month !== null, filters.lengths.length > 0, filters.budget !== null, filters.spots !== null, filters.languages.length > 0, filters.crewSizes.length > 0, filters.who !== null, filters.age !== null, filters.accommodation !== null, filters.hostExperience !== null, filters.verifiedOnly, filters.lifestyles.length > 0, filters.hostOffers, filters.soon !== null, filters.depth !== null, filters.houseTypes.length > 0, filters.regions.length > 0, filters.when !== null, filters.durations.length > 0, filters.work.length > 0, filters.free.length > 0].filter(Boolean).length;
+  return [filters.place !== null, filters.month !== null, filters.months.length > 0, filters.lengths.length > 0, filters.budget !== null, filters.spots !== null, filters.languages.length > 0, filters.crewSizes.length > 0, filters.who !== null, filters.age !== null, filters.accommodation !== null, filters.hostExperience !== null, filters.verifiedOnly, filters.lifestyles.length > 0, filters.hostOffers, filters.soon !== null, filters.depth !== null, filters.houseTypes.length > 0, filters.regions.length > 0, filters.when !== null, filters.durations.length > 0, filters.work.length > 0, filters.free.length > 0].filter(Boolean).length;
 }
 
 const DAY_MS = 86_400_000;
@@ -348,6 +355,7 @@ export function matchesFilters(stay: Stay, filters: ExploreFilters, except?: Fil
     if (place && !stayInPlace(stay, place)) return false;
   }
   if (except !== "month" && filters.month && !runsIn(stay, filters.month)) return false;
+  if (except !== "month" && filters.months.length > 0 && !filters.months.some((m) => runsIn(stay, m))) return false;
   if (except !== "languages" && filters.languages.length > 0 && ![stay.language, ...(stay.languages ?? [])].some((code) => filters.languages.includes(code))) return false;
   if (except !== "budget" && filters.budget) {
     const range = eurRange(stay);

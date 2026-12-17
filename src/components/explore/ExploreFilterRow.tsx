@@ -21,15 +21,14 @@ import { cn } from "@/lib/utils";
 export type ShowKind = "all" | "open" | "ideas";
 export const SHOW_KINDS: readonly ShowKind[] = ["all", "open", "ideas"];
 
-const CHIP = "press inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3.5 text-nav font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)";
-const ON = "bg-ink text-(--text-inverse)";
-const OFF = "bg-(--chip-bg) text-ink hover:bg-(--chip-bg-hover)";
+// The search panel's choice (CLAUDE.md "Explore-Kopf aufgeräumt"): not chosen transparent with a fine edge, the icon a muted tint; chosen
+// dark filled with white words and icon – no grey surfaces.
+const CHIP = "press inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-nav font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)";
+const ON = "border-transparent bg-ink text-(--text-inverse)";
+const OFF = "border-(--line) bg-transparent text-ink hover:border-ink/30 [&>svg]:text-muted";
 
-export function ExploreFilterRow({ filters, update, chips, className }: { filters: ExploreFilters; update: (patch: Partial<ExploreFilters>) => void; /** The active filters as removable chips, under the people chips */ chips?: ReactNode; className?: string }) {
+export function ExploreFilterRow({ filters, update, chips, className, people = true }: { filters: ExploreFilters; update: (patch: Partial<ExploreFilters>) => void; /** The active filters as removable chips, under the people chips */ chips?: ReactNode; className?: string; /** false: the people chips stand elsewhere (beside the headline from 744px) */ people?: boolean }) {
   const t = useTranslations("explore.searchRow");
-  const taxonName = useTaxonName();
-  const chipsRef = useRef<HTMLDivElement>(null);
-  useTabScroll(chipsRef, filters.taxa.join(","));
 
   return (
     <div data-explore-search-row className={cn("flex flex-col gap-3", className)}>
@@ -46,8 +45,20 @@ export function ExploreFilterRow({ filters, update, chips, className }: { filter
           </Suspense>
         </span>
       </div>
-      {/* The people chips (CLAUDE.md "Themes in drei Ebenen"): a tap filters, a second takes it off; several are OR. */}
-      <div ref={chipsRef} role="group" aria-label={t("themes")} data-theme-chips data-bleed className="tab-scroll flex flex-nowrap gap-2">
+      {people && <PeopleChips filters={filters} update={update} />}
+      {chips && <div data-explore-chips>{chips}</div>}
+    </div>
+  );
+}
+
+/** The people chips (CLAUDE.md "Themes in drei Ebenen"): a tap filters, a second takes it off; several are OR. One line – narrow windows sideways. */
+export function PeopleChips({ filters, update, className }: { filters: ExploreFilters; update: (patch: Partial<ExploreFilters>) => void; className?: string }) {
+  const t = useTranslations("explore.searchRow");
+  const taxonName = useTaxonName();
+  const chipsRef = useRef<HTMLDivElement>(null);
+  useTabScroll(chipsRef, filters.taxa.join(","));
+  return (
+      <div ref={chipsRef} role="group" aria-label={t("themes")} data-theme-chips data-bleed className={cn("tab-scroll flex flex-nowrap gap-2", className)}>
         {PEOPLE.map((key) => {
           const on = filters.taxa.includes(key);
           const Icon: LucideIcon = TAXON_ICON[key];
@@ -59,7 +70,5 @@ export function ExploreFilterRow({ filters, update, chips, className }: { filter
           );
         })}
       </div>
-      {chips && <div data-explore-chips>{chips}</div>}
-    </div>
   );
 }

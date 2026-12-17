@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { Share } from "lucide-react";
 import { AndroidInstallButton, IosInstallSteps } from "@/components/InstallHint";
 import { Wordmark } from "@/components/layout/Logo";
 import { SimpuloQR } from "@/components/SimpuloQR";
 import { buttonStyles } from "@/components/ui/ActionButton";
-import { APP_LINKS } from "@/config/app-links";
+import { APP_LINKS, NATIVE_APP_URLS } from "@/config/app-links";
 import { useBrowser, useInstallPrompt, useIsStandalone } from "@/lib/install";
 import { appLink } from "@/lib/links";
 
@@ -17,6 +19,13 @@ export function GetApp() {
   const browser = useBrowser();
   const standalone = useIsStandalone();
   const prompt = useInstallPrompt();
+  const router = useRouter();
+  // A native app set (NATIVE_APP_URLS): its store; already installed: back into the app. Both only after the mount (the device is known).
+  const store = browser.startsWith("ios") ? NATIVE_APP_URLS.ios : browser.startsWith("android") ? NATIVE_APP_URLS.android : "";
+  useEffect(() => {
+    if (store.startsWith("https://")) window.location.replace(store);
+    else if (standalone) router.replace("/");
+  }, [store, standalone, router]);
 
   let body: React.ReactNode = null;
   if (standalone) {
@@ -27,7 +36,9 @@ export function GetApp() {
     );
   } else if (browser === "android-chrome" && prompt) {
     body = <AndroidInstallButton label={t("getInstall")} />;
-  } else if (browser === "android-chrome" || browser === "android-other") {
+  } else if (browser === "android-chrome") {
+    body = <p className="text-body text-muted">{t("getChromeMenu")}</p>;
+  } else if (browser === "android-other") {
     body = <p className="text-body text-muted">{t("getOpenChrome")}</p>;
   } else if (browser === "ios-safari") {
     body = (

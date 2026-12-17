@@ -1,5 +1,5 @@
 /**
- * Simpulo is a web app – there are no native apps and no store pages. "Get the app" always means /get: installing Simpulo to the home screen
+ * Simpulo is a web app – there are no native apps and no store pages. "Get the app" always means /app: installing Simpulo to the home screen
  * as a web app (iPhone/iPad: Safari › Share › Add to Home Screen; Android/desktop: the browser's install).
  */
 export const APP_LINKS = {
@@ -11,3 +11,12 @@ export const APP_LINKS = {
 } as const;
 
 // Admin › System › Tools: config/tools.ts (links only, never secrets).
+
+/**
+ * Native apps (CLAUDE.md "Get the app – /app"): both empty for now. Once one is set, /app forwards that device straight to its store page
+ * instead of showing the install steps (iPhone/iPad → ios, Android → android). Only full https store URLs.
+ */
+export const NATIVE_APP_URLS: { ios: string; android: string } = {
+  ios: "",
+  android: "",
+};

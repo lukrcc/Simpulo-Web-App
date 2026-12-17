@@ -18,7 +18,7 @@ export interface OpenHouseStep {
   component: string;
   /** Only sometimes: depth – while the depth choice is on · hasPlace – after "I have a place" · linkPlace – "Bring my own link" ·
    *  flexible – flexible dates only · creator – only with the theme Creator (CLAUDE.md "Creator-Unterschritte") */
-  when?: "depth" | "hasPlace" | "linkPlace" | "flexible" | "creator";
+  when?: "depth" | "hasPlace" | "linkPlace" | "flexible" | "creator" | "offer";
   /** A single choice: picking it moves on by itself (~300ms) */
   autoAdvance?: boolean;
 }
@@ -38,7 +38,8 @@ export const OPEN_HOUSE_STEPS: readonly OpenHouseStep[] = [
   { id: "creatorFormats", part: "about", title: "creatorFormats", required: true, component: "CreatorFormatsStep", when: "creator" },
   { id: "creatorSize", part: "about", title: "creatorSize", required: true, component: "CreatorSizeStep", when: "creator", autoAdvance: true },
   { id: "activities", part: "about", title: "activities", required: false, component: "ActivitiesStep" },
-  { id: "houseVibe", part: "about", title: "houseVibe", required: true, component: "HouseVibeStep", autoAdvance: true },
+  // The vibe block also asks "What kind of crew?" (CLAUDE.md "Interessen, Skills, Crew-Art") – two choices on one screen, so Next stays.
+  { id: "houseVibe", part: "about", title: "houseVibe", required: true, component: "HouseVibeStep" },
   { id: "creatorFilming", part: "about", title: "creatorFilming", required: true, component: "CreatorFilmingStep", when: "creator", autoAdvance: true },
   { id: "crew", part: "crew", title: "howMany", required: true, component: "YourCrewStep" },
   { id: "placeChoice", part: "crew", title: "thePlace", required: true, component: "PlaceChoiceStep", autoAdvance: true },
@@ -51,7 +52,7 @@ export const OPEN_HOUSE_STEPS: readonly OpenHouseStep[] = [
   { id: "finishTitle", part: "review", title: "finishTitle", required: false, component: "FinishTitleStep" },
   { id: "finishPhoto", part: "review", title: "finishPhoto", required: false, component: "FinishPhotoStep", autoAdvance: true },
   { id: "finishJoin", part: "review", title: "finishJoin", required: false, component: "FinishJoinStep", autoAdvance: true },
-  { id: "finishOffer", part: "review", title: "finishOffer", required: false, component: "FinishOfferStep" },
+  { id: "finishOffer", part: "review", title: "finishOffer", required: false, component: "FinishOfferStep", when: "offer" },
   { id: "ready", part: "review", title: "review", required: false, component: "ReviewStep" },
 ];
 
@@ -64,6 +65,6 @@ export const PEOPLE_MAX = 30;
 export const NEW_CREW_MAX = 12;
 
 /** The steps that apply: all seven (the depth only while its choice is on). */
-export function openHouseSteps({ depthOn, hasPlace = false, linkPlace = false, flexible = true, creator = false }: { /** The theme Creator is picked */ creator?: boolean; placeMode?: string; ownPlace?: boolean; simpuloPlace?: boolean; depthOn: boolean; /** "I have a place" (a link or a Simpulo Place to find) */ hasPlace?: boolean; /** "Bring my own link" */ linkPlace?: boolean; /** Flexible dates (a month to pick) */ flexible?: boolean }): OpenHouseStep[] {
-  return OPEN_HOUSE_STEPS.filter((s) => (s.when === "depth" ? depthOn : s.when === "hasPlace" ? hasPlace : s.when === "linkPlace" ? linkPlace : s.when === "flexible" ? flexible : s.when === "creator" ? creator : true));
+export function openHouseSteps({ depthOn, hasPlace = false, linkPlace = false, flexible = true, creator = false, offer = false }: { /** The theme Creator is picked */ creator?: boolean; /** "Offer something" – only behind the flag `offerSomething` (off) */ offer?: boolean; placeMode?: string; ownPlace?: boolean; simpuloPlace?: boolean; depthOn: boolean; /** "I have a place" (a link or a Simpulo Place to find) */ hasPlace?: boolean; /** "Bring my own link" */ linkPlace?: boolean; /** Flexible dates (a month to pick) */ flexible?: boolean }): OpenHouseStep[] {
+  return OPEN_HOUSE_STEPS.filter((s) => (s.when === "depth" ? depthOn : s.when === "hasPlace" ? hasPlace : s.when === "linkPlace" ? linkPlace : s.when === "flexible" ? flexible : s.when === "creator" ? creator : s.when === "offer" ? offer : true));
 }

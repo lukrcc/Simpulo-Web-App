@@ -180,7 +180,7 @@ function InstallSheet({ offer, trigger, onClose }: { offer: Offer; trigger: Inst
           {/* iOS notifies only an app on the home screen: say so, with the way there. */}
           <p className="mb-4 text-body text-ink">
             {t("installToNotify")}{" "}
-            <Link href="/get?ref=notify" onClick={() => track("install_hint_accepted")} className="font-semibold underline-offset-4 hover:underline">
+            <Link href="/app?ref=notify" onClick={() => track("install_hint_accepted")} className="font-semibold underline-offset-4 hover:underline">
               {t("installHowLink")}
             </Link>
           </p>

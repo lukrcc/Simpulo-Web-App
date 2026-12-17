@@ -12,7 +12,7 @@ import { CalendarDays, ChevronRight, Compass, CreditCard, House, MessageCircle, 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { GetAppBanner } from "@/components/GetAppBanner";
 import { CardStatusAction, CardStatusChip, HouseCard } from "@/components/HouseCard";
 import { useMonthName } from "@/components/explore/SearchFields";
@@ -23,13 +23,15 @@ import { NextStepCard } from "@/components/yourhouses/NextStepCard";
 import { Img } from "@/components/ui/Img";
 import { Sheet } from "@/components/ui/Sheet";
 import { Shelf } from "@/components/ui/Shelf";
-import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { useFormat } from "@/i18n/format";
 import { getPlaceImage } from "@/lib/data/placeImage";
-import { type FindSearch, type SearchStatus } from "@/lib/findSearches";
+import { deleteFindSearch, saveFindSearch, type FindSearch, type SearchStatus } from "@/lib/findSearches";
+import { MoreMenu } from "@/components/ui/MoreMenu";
+import { useToast } from "@/components/ui/Toast";
 import { useSearchStates } from "@/lib/searchLifecycle";
-import { areaHref, focusOfTask, hostManageHref } from "@/lib/houseTasks";
+import { areaHref, focusOfTask, hubHref, tabOfFocus } from "@/lib/houseTasks";
 import { useCardTask } from "@/lib/needsYou";
+import { CAPSULE, CAPSULE_OFF, CAPSULE_ON } from "@/components/you/capsule";
 import { shortNameOf } from "@/lib/shortName";
 import { crewInOf, crewThreadId, findUser, getCrew, getCrewThread, isBlocked, isThreadUnread, settingsOf, useStore } from "@/lib/store";
 import type { JoinRequest, Stay, Thread } from "@/lib/types";
@@ -55,7 +57,7 @@ export interface YouMoney {
   toPay: number;
 }
 
-type HousesTab = "going" | "hosting" | "searching" | "drafts";
+type HousesTab = "all" | "going" | "hosting" | "searching" | "drafts";
 
 /** The chats with messages from others you haven't read – one line each (a House's crew chat, a crew in the making, a person). */
 function useUnreadChats(): { thread: Thread; count: number; title: string; photo?: string; at: string }[] {
@@ -221,7 +223,7 @@ function NowNext({ stay, isNow, lines, now }: { stay?: Stay; isNow: boolean; lin
               <span className="block text-body-lg font-semibold text-ink">{stay.title}</span>
               <span className="block truncate text-small text-muted">{f.stayDates(stay)}</span>
             </span>
-            <Link href={chat?.href ?? areaHref(stay, "chat")} className="press relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-(--chip-bg) px-4 text-nav font-medium text-ink transition-colors duration-150 hover:bg-(--chip-bg-hover)">
+            <Link href={chat?.href ?? areaHref(stay, "chat")} className={cn(CAPSULE, CAPSULE_OFF, "relative gap-1.5")}>
               <MessageCircle aria-hidden className="size-4" strokeWidth={1.9} />
               {t("openChat")}
               {chat && chat.unread > 0 && <span className="tabular-nums text-muted">{chat.unread}</span>}
@@ -317,7 +319,9 @@ function YouHouseCard({ item, now }: { item: YouHouseItem; now: string }) {
       : going && stay.startDate > today
         ? t("checkIn", { date: f.day(stay.startDate) })
         : statusText(stay, now, request);
-  const href = hosting ? hostManageHref(stay, task ? focusOfTask(task.kind) : undefined) : going ? areaHref(stay, task ? undefined : "chat", task ? focusOfTask(task.kind) : undefined) : `/house/${stay.slug}`;
+  // Hosting and Going open the House page directly (CLAUDE.md "Zentrale House-Seite"), on the tab of a task when there is one.
+  const focus = task ? focusOfTask(task.kind) : undefined;
+  const href = hosting || going ? hubHref(stay, tabOfFocus(focus), focus) : `/house/${stay.slug}`;
   const chat = chatOf(stay);
   return (
     <HouseCard
@@ -328,33 +332,55 @@ function YouHouseCard({ item, now }: { item: YouHouseItem; now: string }) {
       crew={getCrew(store, stay)}
       notch={hosting ? "you" : "host"}
       href={href}
-      status={task ? <CardStatusAction onClick={() => router.push(href)}>{taskLabel(task, now)}</CardStatusAction> : <CardStatusChip>{status}</CardStatusChip>}
+      status={task ? <CardStatusAction onClick={() => router.push(href)}>{taskLabel(task, now)}</CardStatusAction> : hosting || going ? <CardStatusChip>{t("manage")}</CardStatusChip> : <CardStatusChip>{status}</CardStatusChip>}
       menu={chat ? <ChatButton label={t("chatWith", { house: shortNameOf(stay) })} unread={chat.unread} href={chat.href} /> : undefined}
     />
   );
 }
 
-/** A saved search as a card of the same size: the place's photo (or calm), "Bali · Lisbon", "Mar · 1 month", "3 new". */
-function SearchCard({ search, status, fresh }: { search: FindSearch; status: SearchStatus; fresh: number }) {
+/** A saved search as a card of the same size: the place's photo (or calm), "Bali · Lisbon", "Mar · 1 month", "3 new". The managing lives here
+ *  (CLAUDE.md "Find my people – direkter Einstieg"): a tap opens its result; "···" Edit (step 1 filled in) · Pause/Resume · Delete (Undo).
+ *  `highlight`: just finished in Find people ("Done") – a ring for a moment. */
+function SearchCard({ search, status, fresh, highlight }: { search: FindSearch; status: SearchStatus; fresh: number; highlight?: boolean }) {
   const t = useTranslations("you.zones");
   const tStatus = useTranslations("explore.go.find.status");
+  const tf = useTranslations("explore.go.find");
   const tc = useTranslations("common.durationSteps");
   const monthName = useMonthName();
   const store = useStore();
+  const router = useRouter();
+  const showToast = useToast();
   const photo = search.location.placeIds[0] ? getPlaceImage(search.location.placeIds[0], store.stays) : null;
   const where = search.location.labels.length ? search.location.labels.map((l) => l.split(",")[0]).join(" · ") : t("anywhere");
   const when = [search.months.length ? search.months.slice(0, 2).map((m) => monthName(m, "bare")).join(", ") : t("flexible"), search.durationStep ? tc(search.durationStep) : null].filter(Boolean).join(" · ");
+  const remove = () => {
+    const gone = deleteFindSearch(search.id);
+    showToast(tf("deleted"), "done", undefined, { placement: "bottom", ms: 5000, action: gone ? { label: tf("undo"), onClick: () => saveFindSearch(gone) } : undefined });
+  };
   return (
-    <Link href={`/go?search=${encodeURIComponent(search.id)}`} data-search-card={search.id} data-search-status={status} className="card-hover relative block aspect-4/5 w-full overflow-hidden rounded-(--card-radius) bg-(--fill)">
-      {photo ? <Img src={photo} alt="" fill sizes="(min-width: 744px) 28vw, 85vw" className="object-cover" /> : <Compass aria-hidden className="absolute left-1/2 top-[40%] size-12 -translate-x-1/2 -translate-y-1/2 text-muted" strokeWidth={1.25} />}
-      <span aria-hidden className={cn("absolute inset-0", photo && "bg-linear-to-t from-shade/75 via-shade/10 to-transparent")} />
-      {fresh > 0 && <span className="absolute right-4 top-4 rounded-full bg-(--image-badge) px-3 py-1.5 text-small font-semibold text-white backdrop-blur-md">{t("fresh", { count: fresh })}</span>}
-      <span className={cn("absolute inset-x-5 bottom-5 flex flex-col gap-0.5", photo ? "text-white" : "text-ink")}>
-        <span className="text-small font-semibold uppercase tracking-[0.08em] opacity-80">{tStatus(status)}</span>
-        <span className="text-card-title">{where}</span>
-        <span className="text-small opacity-85">{when}</span>
+    <div className={cn("relative rounded-(--card-radius)", highlight && "ring-2 ring-ink ring-offset-4 ring-offset-(--bg) motion-safe:animate-[fade-in_400ms_ease-out]")} data-search-highlight={highlight || undefined}>
+      <Link href={`/go?search=${encodeURIComponent(search.id)}`} data-search-card={search.id} data-search-status={status} className={cn("card-hover relative block aspect-4/5 w-full overflow-hidden rounded-(--card-radius) bg-(--fill)", (status === "paused" || status === "expired") && "opacity-75")}>
+        {photo ? <Img src={photo} alt="" fill sizes="(min-width: 744px) 28vw, 85vw" className="object-cover" /> : <Compass aria-hidden className="absolute left-1/2 top-[40%] size-12 -translate-x-1/2 -translate-y-1/2 text-muted" strokeWidth={1.25} />}
+        <span aria-hidden className={cn("absolute inset-0", photo && "bg-linear-to-t from-shade/75 via-shade/10 to-transparent")} />
+        {fresh > 0 && <span className="absolute left-4 top-4 rounded-full bg-(--image-badge) px-3 py-1.5 text-small font-semibold text-white backdrop-blur-md">{t("fresh", { count: fresh })}</span>}
+        <span className={cn("absolute inset-x-5 bottom-5 flex flex-col gap-0.5", photo ? "text-white" : "text-ink")}>
+          <span className="text-small font-semibold uppercase tracking-[0.08em] opacity-80">{tStatus(status)}</span>
+          <span className="text-card-title">{where}</span>
+          <span className="text-small opacity-85">{when}</span>
+        </span>
+      </Link>
+      <span className="absolute right-3 top-3 z-10">
+        <MoreMenu
+          label={tf("searchMenu")}
+          buttonClassName="grid size-9 place-items-center rounded-full bg-(--image-badge) text-on-image backdrop-blur-md"
+          items={[
+            { label: tf("menu.edit"), onSelect: () => router.push(`/go?search=${encodeURIComponent(search.id)}&edit=1`) },
+            ...(status === "searching" ? [{ label: tf("menu.pause"), onSelect: () => saveFindSearch({ ...search, status: "paused" }) }] : status === "paused" ? [{ label: tf("menu.resume"), onSelect: () => saveFindSearch({ ...search, status: "searching" }) }] : []),
+            { label: tf("menu.delete"), onSelect: remove, danger: true },
+          ]}
+        />
       </span>
-    </Link>
+    </div>
   );
 }
 
@@ -378,10 +404,25 @@ function YourHousesZone({ going, hosting, drafts, money, now }: { going: YouHous
   // Searches with the same places, months, length and themes are one card (the newest kept).
   const kept = new Set(mergeSearches(all.map((x) => x.search)).map((x) => x.id));
   const searches = all.filter((x) => kept.has(x.search.id));
-  const counts: Record<HousesTab, number> = { going: going.length, hosting: hosting.length, searching: searches.length, drafts: drafts.length };
-  const order: HousesTab[] = ["going", "hosting", "searching", "drafts"];
+  const counts: Record<HousesTab, number> = { all: going.length + hosting.length + searches.length + drafts.length, going: going.length, hosting: hosting.length, searching: searches.length, drafts: drafts.length };
+  const order: HousesTab[] = ["all", "going", "hosting", "searching", "drafts"];
   const [picked, setPicked] = useState<HousesTab | null>(null);
-  const tab = picked ?? order.find((k) => counts[k] > 0) ?? "going";
+  // "All" first (CLAUDE.md "You-Tab → Houses").
+  const tab = picked ?? "all";
+  const taskOf = useCardTask();
+  // From Find people (?tab=searching&search=<id>, CLAUDE.md "Find my people – direkter Einstieg"): open Searching and ring that search –
+  // read after the mount (the address isn't the server's to know here).
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("tab") !== "searching") return;
+    const frame = requestAnimationFrame(() => {
+      setPicked("searching");
+      setHighlightId(q.get("search"));
+      document.querySelector("[data-you-houses]")?.scrollIntoView({ block: "start", behavior: "smooth" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const startHref = openEntry.href;
   // The last card: Hosting and Drafts start a House, Searching and Going find people.
   const newCard =
@@ -390,17 +431,39 @@ function YourHousesZone({ going, hosting, drafts, money, now }: { going: YouHous
     ) : (
       <NextStepCard row={`you-${tab}`} href="/go" icon={Users} title={t("newSearch")} line={t("newSearchLine")} />
     );
-  const cards: { key: string; node: ReactNode }[] =
-    tab === "going"
-      ? going.map((item) => ({ key: item.key, node: <YouHouseCard item={item} now={now} /> }))
-      : tab === "hosting"
-        ? hosting.map((item) => ({ key: item.key, node: <YouHouseCard item={item} now={now} /> }))
-        : tab === "searching"
-          ? searches.map(({ search: s, status, fresh }) => ({ key: s.id, node: <SearchCard search={s} status={status} fresh={fresh.length} /> }))
-          : drafts;
-  // A short line for Money: the next payout, else what's still to pay.
-  const moneyLine = money.next ? t("moneyPayout", { amount: f.price(Math.round(money.next.amount), "EUR"), date: f.day(money.next.date) }) : money.toPay > 0 ? t("moneyToPay", { amount: f.price(Math.round(money.toPay), "EUR") }) : null;
+  // Every card with its status badge (Hosting · Going · Searching · Draft).
+  // The order (CLAUDE.md "House-Verwaltung als Kachel-Seite" › Houses-Tab): running now → the next date → later → searching → drafts.
+  type Card = { key: string; node: ReactNode; kind: "hosting" | "going" | "searching" | "draft"; action: boolean; date: string; rank: number };
+  const today = now.slice(0, 10);
+  const houseCards = (list: YouHouseItem[], kind: "hosting" | "going"): Card[] =>
+    list.map((item) => {
+      const task = taskOf(item.stay, now);
+      const running = item.stay.startDate <= today && item.stay.endDate >= today;
+      const past = item.stay.endDate < today;
+      return { key: item.key, kind, node: <YouHouseCard item={item} now={now} />, action: Boolean(task), date: item.stay.startDate, rank: running ? 0 : past ? 2 : 1 };
+    });
+  const searchCards: Card[] = searches
+    // The one just finished first.
+    .toSorted((a, b) => Number(b.search.id === highlightId) - Number(a.search.id === highlightId))
+    .map(({ search: s, status, fresh }) => ({ key: s.id, kind: "searching", node: <SearchCard search={s} status={status} fresh={fresh.length} highlight={s.id === highlightId} />, action: fresh.length > 0, date: s.months.toSorted()[0] ?? "9999", rank: 3 }));
+  const draftCards: Card[] = drafts.map((d) => ({ ...d, kind: "draft", action: false, date: "9999-12", rank: 4 }));
+  // All: first what waits for you (an open action), then by date; drafts last.
+  const cards: Card[] =
+    tab === "all"
+      ? [...houseCards(going, "going"), ...houseCards(hosting, "hosting"), ...searchCards, ...draftCards].toSorted((a, b) => a.rank - b.rank || (a.rank === 2 ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)))
+      : tab === "going"
+        ? houseCards(going, "going")
+        : tab === "hosting"
+          ? houseCards(hosting, "hosting")
+          : tab === "searching"
+            ? searchCards
+            : draftCards;
+  // Costs (CLAUDE.md "Costs statt Money"): only one's own open amounts – hosts earn nothing here.
+  const costsLine = money.toPay > 0 ? t("costsOpen", { amount: f.price(Math.round(money.toPay), "EUR") }) : null;
+  // The filter capsules only from 6 cards – then small, beside the title.
+  const filters = counts.all >= 6;
   const empty: Record<HousesTab, { text: string; action: string; href: string }> = {
+    all: { text: t("empty.all"), action: t("empty.goingAction"), href: "/" },
     going: { text: t("empty.going"), action: t("empty.goingAction"), href: "/" },
     hosting: { text: t("empty.hosting"), action: openEntry.allowed ? t("empty.hostingAction") : openEntry.label, href: startHref },
     searching: { text: t("empty.searching"), action: t("empty.searchingAction"), href: "/go" },
@@ -408,31 +471,31 @@ function YourHousesZone({ going, hosting, drafts, money, now }: { going: YouHous
   };
   return (
     <section aria-labelledby="your-houses-title" data-you-houses className="flex flex-col gap-4">
-      <div className="page-grid flex flex-col gap-3">
+      <div className="page-grid flex flex-wrap items-center gap-x-4 gap-y-3">
         <h2 id="your-houses-title" className="text-row text-ink">
           {t("yourHouses")}
         </h2>
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <div role="tablist" aria-label={t("yourHouses")} className="flex flex-wrap gap-2">
+        {filters && (
+          <div role="tablist" aria-label={t("yourHouses")} className="flex flex-wrap gap-1.5">
             {order.map((k) => (
-              <PanelCapsule key={k} on={tab === k} onClick={() => setPicked(k)} role="tab" aria-selected={tab === k} data-houses-tab={k}>
+              <button key={k} type="button" onClick={() => setPicked(k)} role="tab" aria-selected={tab === k} data-houses-tab={k} className={cn(CAPSULE, "h-8 px-3 text-small", tab === k ? CAPSULE_ON : CAPSULE_OFF)}>
                 {t(`tabs.${k}`)}
-                <span className={cn("ml-1.5 tabular-nums", tab === k ? "opacity-70" : "text-muted")}>{counts[k]}</span>
-              </PanelCapsule>
+                <span className={cn("ml-1 tabular-nums", tab === k ? "opacity-70" : "text-muted")}>{counts[k]}</span>
+              </button>
             ))}
           </div>
-          <Link href="/money" data-you-money className="group inline-flex items-center gap-2 text-body font-semibold text-ink">
-            <span>{t("money")}</span>
-            {moneyLine && <span className="font-normal text-muted">{moneyLine}</span>}
-            <ChevronRight aria-hidden className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" />
-          </Link>
-        </div>
+        )}
+        <Link href="/houses/costs" data-you-costs className="group ml-auto inline-flex items-center gap-2 text-body font-semibold text-ink">
+          <span>{t("costs")}</span>
+          {costsLine && <span className="font-normal text-muted">{costsLine}</span>}
+          <ChevronRight aria-hidden className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+        </Link>
       </div>
       {cards.length === 0 ? (
         <div className="page-grid">
           <p data-houses-empty={tab} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-(--card-radius) bg-(--surface) p-5 text-body text-muted shadow-(--shadow-card)">
             {empty[tab].text}
-            <Link href={empty[tab].href} className="inline-flex h-9 items-center rounded-full bg-(--chip-bg) px-4 text-nav font-medium text-ink hover:bg-(--chip-bg-hover)">
+            <Link href={empty[tab].href} className={cn(CAPSULE, CAPSULE_OFF)}>
               {empty[tab].action}
             </Link>
           </p>
@@ -441,7 +504,11 @@ function YourHousesZone({ going, hosting, drafts, money, now }: { going: YouHous
         <Shelf variant="flat" hoverArrows top="mt-0">
           {[
             ...cards.map((c) => (
-              <div key={c.key} className="explore-slide shrink-0">
+              <div key={c.key} data-house-kind={c.kind} className="explore-slide flex shrink-0 flex-col gap-2">
+                {/* The status badge – what this card is to you. */}
+                <span data-house-badge className="w-fit rounded-full border border-(--line) px-2.5 py-0.5 text-small font-medium text-ink">
+                  {t(`badge.${c.kind}`)}
+                </span>
                 {c.node}
               </div>
             )),

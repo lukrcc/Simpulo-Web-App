@@ -64,6 +64,7 @@ function DevSwitcherInner() {
   const nowTileSim = useDevSetting("nowTile");
   const findResultSim = useDevSetting("findResult");
   const findFoundSim = useDevSetting("findFound");
+  const houseRoleSim = useDevSetting("houseRole");
   const consentBump = useDevSetting("consentBump");
   const barMaterial = useDevSetting("barMaterial");
   // The floating bars' material on <html> (CLAUDE.md "Material der schwebenden Leisten") – CSS reads data-bar-material; solid = none.
@@ -169,6 +170,11 @@ function DevSwitcherInner() {
                     {/* Find my people's result: the real one, or force A Houses · B people · C nobody. */}
                     <DevRow label={t("findResult")}>
                       <DevCapsules label={t("findResult")} value={findResultSim} onChange={(value) => setDevSetting("findResult", value)} options={(["auto", "a", "b", "c"] as const).map((value) => ({ value, content: t(`findResult_${value}`) }))} />
+                    </DevRow>
+                    {/* The House page (CLAUDE.md "Zentrale House-Seite"): see any House as its host or as a guest in it – the view only; the store
+                        still checks the real role before it changes anything. */}
+                    <DevRow label={t("houseRole")}>
+                      <DevCapsules label={t("houseRole")} value={houseRoleSim} onChange={(value) => setDevSetting("houseRole", value)} options={(["auto", "host", "member", "visitor"] as const).map((value) => ({ value, content: t(`houseRole_${value}`) }))} />
                     </DevRow>
                     <DevRow label={t("findFound")}>
                       <Switch on={findFoundSim} label={t("findFound")} onChange={(on) => setDevSetting("findFound", on)} />

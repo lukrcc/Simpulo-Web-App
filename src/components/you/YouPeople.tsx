@@ -1,71 +1,104 @@
 "use client";
 
-// The You tab's third zone (CLAUDE.md "You-Tab – drei Zonen"): "Your people" – ONE section with tabs Heading your way · Do it again · All (n)
-// and a search field. Each person once (by id). No "Start a House together" under every person: one banner, when at least two people go to
-// the same place in the same month ("2 people go to Koh Phangan in Dec – start together?" → Start a House filled in). Each person: a chat
-// button → the direct chat.
-import { Search, Users } from "lucide-react";
+// Houses tab › "Your people" (CLAUDE.md "You-Tab → Houses"): tabs Heading your way · Do it again; everyone else behind "See all N →" on
+// /houses/people (with a search). On the tab at most 8 people. Each person: how you know them ("Lived together · Bali '26" or "Via Aisha"),
+// the next trip (orange), a chat button → the direct chat. Do it again: one card per past crew (faces, the House's name) with "Invite all to a
+// new House" → Start a House filled in with the crew. The one banner stays: "2 people go to Koh Phangan in Dec – start together?".
+import { ChevronRight, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { againHref } from "@/components/create/model";
 import { useMonthName } from "@/components/explore/SearchFields";
-import { LivedInRow, livedInOf } from "@/components/profile/LivedIn";
+import { livedInOf } from "@/components/profile/LivedIn";
 import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { ChatButton } from "@/components/you/YouZones";
-import { PanelCapsule } from "@/components/ui/PanelCapsule";
+import { CAPSULE, CAPSULE_OFF, CAPSULE_ON } from "@/components/you/capsule";
+import { Img } from "@/components/ui/Img";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { useYourPeopleList } from "@/components/views/PeopleHub";
 import { placeById } from "@/lib/data/places";
 import { activeInForOf } from "@/lib/inFor";
-import { useStore } from "@/lib/store";
-import { suggestionsFor, type SuggestionReason } from "@/lib/suggestions";
-import type { User } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { placeShortOf } from "@/lib/shortName";
+import { findUser, getCrew, isCrewMember, useStore } from "@/lib/store";
+import { suggestionsFor } from "@/lib/suggestions";
+import type { Stay, User } from "@/lib/types";
+import { cn, housePhotos } from "@/lib/utils";
 import { friendsOf } from "@/lib/yourPeople";
 
-type PeopleTab = "heading" | "again" | "all";
-/** "All" shows this many before "Show all". */
-const ALL_FIRST = 12;
+type PeopleTab = "heading" | "again";
+/** On the Houses tab at most this many people; the rest on /houses/people. */
+const ON_TAB = 8;
 
-/** One person and why they're here: a trip (place · month), else the reason line ("Lived with you", "via Aisha", "Crossed paths"). */
-type Row = { user: User; trip?: { placeId: string; place: string; month: string }; reason: string };
+/** One person: how you know them, and where they go next (place · month). */
+type Row = { user: User; relation: string; trip?: { placeId: string; place: string; month: string } };
 
-export function YouPeople({ me, today }: { me: string; today: string }) {
+
+/** Everyone in your network as rows – your people and the people for you, each once – plus the ones heading your way. */
+function usePeopleRows(me: string, today: string) {
   const t = useTranslations("you.people");
-  const td = useTranslations("profile.grid.discover");
-  const monthName = useMonthName();
   const store = useStore();
-  const router = useRouter();
   const yours = useYourPeopleList();
-  const [picked, setPicked] = useState<PeopleTab | null>(null);
-  const [query, setQuery] = useState("");
-  const [allOpen, setAllOpen] = useState(false);
   const friends = new Set(friendsOf(store, me).map((u) => u.id));
   const suggestions = suggestionsFor(store, me, today);
   const placeName = (id: string, fallback = id) => placeById(id)?.name.split(",")[0] ?? fallback;
-
-  // Heading your way: your people with a plan running and the people for you going where you go – each once, the soonest first.
-  const heading = new Map<string, Row>();
-  for (const user of yours)
-    for (const plan of activeInForOf(store.inFor, user.id, today))
-      if (!heading.has(user.id)) heading.set(user.id, { user, trip: { placeId: plan.placeId, place: placeName(plan.placeId), month: plan.monthFrom.slice(0, 7) }, reason: "" });
-  for (const s of suggestions)
-    for (const r of s.reasons)
-      if (r.kind === "plans" && !heading.has(s.user.id)) heading.set(s.user.id, { user: s.user, trip: { placeId: r.placeId, place: r.place, month: r.month.slice(0, 7) }, reason: "" });
-  const headingRows = [...heading.values()].toSorted((a, b) => (a.trip?.month ?? "").localeCompare(b.trip?.month ?? ""));
-
-  // All: your people and the people for you (the former unlabelled grid) – each once, by id.
-  const reasonOf = (r: Exclude<SuggestionReason, { kind: "plans" }>) => (r.kind === "crossed" ? td("crossed") : r.kind === "through" ? td("via", { name: r.via.name.split(" ")[0] }) : r.kind === "placeNow" ? td("alsoIn", { place: r.hub }) : t("sameInterests"));
+  const past = livedInOf(store, me, today);
+  // How you know them: the newest House you shared ("Lived together · Bali '26"), else who you share ("Via Aisha"), else met in person.
+  const relationOf = (user: User): string => {
+    const shared = past.find((s) => s.hostId === user.id || isCrewMember(store, s, user.id));
+    if (shared) return t("livedTogether", { place: placeShortOf(shared) || shared.city, year: shared.startDate.slice(2, 4) });
+    const through = suggestions.find((s) => s.user.id === user.id)?.reasons.find((r) => r.kind === "through");
+    if (through && through.kind === "through") return t("via", { name: through.via.name.split(" ")[0] });
+    return friends.has(user.id) ? t("metInPerson") : t("livedWithYou");
+  };
+  const tripOf = (user: User) => {
+    const plan = activeInForOf(store.inFor, user.id, today)[0];
+    if (plan) return { placeId: plan.placeId, place: placeName(plan.placeId), month: plan.monthFrom.slice(0, 7) };
+    const r = suggestions.find((s) => s.user.id === user.id)?.reasons.find((x) => x.kind === "plans");
+    return r && r.kind === "plans" ? { placeId: r.placeId, place: r.place, month: r.month.slice(0, 7) } : undefined;
+  };
   const all = new Map<string, Row>();
-  for (const user of yours) all.set(user.id, { user, reason: friends.has(user.id) ? t("metInPerson") : t("livedWithYou") });
-  for (const s of suggestions) {
-    if (all.has(s.user.id)) continue;
-    const other = s.reasons.find((r): r is Exclude<SuggestionReason, { kind: "plans" }> => r.kind !== "plans");
-    const plan = s.reasons.find((r): r is Extract<SuggestionReason, { kind: "plans" }> => r.kind === "plans");
-    all.set(s.user.id, { user: s.user, reason: other ? reasonOf(other) : plan ? `✈ ${plan.place}` : "" });
-  }
+  for (const user of yours) all.set(user.id, { user, relation: relationOf(user), trip: tripOf(user) });
+  for (const s of suggestions) if (!all.has(s.user.id)) all.set(s.user.id, { user: s.user, relation: relationOf(s.user), trip: tripOf(s.user) });
   const allRows = [...all.values()];
+  const headingRows = allRows.filter((r) => r.trip).toSorted((a, b) => (a.trip?.month ?? "").localeCompare(b.trip?.month ?? ""));
+  return { allRows, headingRows, past };
+}
+
+/** One person: the face, the first name, the relation (grey) and the next trip (orange), the chat button. */
+function PersonRow({ row }: { row: Row }) {
+  const t = useTranslations("you.people");
+  const monthName = useMonthName();
+  const store = useStore();
+  const router = useRouter();
+  const first = row.user.name.split(" ")[0];
+  const chat = () => {
+    const id = store.openPersonThread(row.user.id);
+    if (id) router.push(`/messages/${id}`);
+  };
+  return (
+    <li data-person={row.user.id} className="relative flex min-w-0 items-center gap-3 rounded-2xl p-2 transition-colors duration-150 hover:bg-ink/5">
+      <ProfileTrigger userId={row.user.id} aria-label={first} className="absolute inset-0 rounded-2xl" />
+      <PersonPhoto src={row.user.photos[0]} alt="" name={row.user.name} size={56} className="size-14 shrink-0" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-body font-semibold text-ink">{first}</span>
+        <span data-person-relation className="block truncate text-small text-muted">{row.relation}</span>
+        {row.trip && <span className="block truncate text-small font-medium text-accent">✈ {t("trip", { place: row.trip.place, month: monthName(row.trip.month, "bare") })}</span>}
+      </span>
+      <ChatButton label={t("chatWith", { name: first })} onClick={chat} tone="plain" />
+    </li>
+  );
+}
+
+const GRID = "grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-x-(--card-gap) gap-y-2";
+
+export function YouPeople({ me, today }: { me: string; today: string }) {
+  const t = useTranslations("you.people");
+  const monthName = useMonthName();
+  const { allRows, headingRows, past } = usePeopleRows(me, today);
+  const [picked, setPicked] = useState<PeopleTab | null>(null);
+  const tab = picked ?? (headingRows.length > 0 ? "heading" : "again");
 
   // The one banner: the place and month the most people share (at least two).
   const groups = new Map<string, { placeId: string; place: string; month: string; users: User[] }>();
@@ -77,25 +110,7 @@ export function YouPeople({ me, today }: { me: string; today: string }) {
     groups.set(key, g);
   }
   const together = [...groups.values()].filter((g) => g.users.length >= 2).toSorted((a, b) => b.users.length - a.users.length)[0];
-
-  const doneHouses = livedInOf(store, me, today).length;
-  const counts: Record<PeopleTab, number> = { heading: headingRows.length, again: doneHouses, all: allRows.length };
-  const tab = picked ?? (headingRows.length > 0 ? "heading" : doneHouses > 0 ? "again" : "all");
-  const q = query.trim().toLowerCase();
-  const match = (r: Row) => !q || r.user.name.toLowerCase().includes(q) || (r.trip?.place.toLowerCase().includes(q) ?? false);
-  const rows = (tab === "heading" ? headingRows : allRows).filter(match);
-  const shownRows = tab === "all" && !allOpen && !q ? rows.slice(0, ALL_FIRST) : rows;
-
-  const chat = (user: User) => {
-    const id = store.openPersonThread(user.id);
-    if (id) router.push(`/messages/${id}`);
-  };
-  const empty: Record<PeopleTab, { text: string; action: string; href: string }> = {
-    heading: { text: t("empty.heading"), action: t("empty.headingAction"), href: "/go" },
-    again: { text: t("empty.again"), action: t("empty.againAction"), href: "/" },
-    all: { text: t("empty.all"), action: t("empty.againAction"), href: "/" },
-  };
-  const isEmpty = tab === "again" ? doneHouses === 0 : rows.length === 0;
+  const empty = tab === "heading" ? headingRows.length === 0 : past.length === 0;
 
   return (
     <section aria-labelledby="your-people-title" data-you-people className="flex flex-col gap-4">
@@ -105,21 +120,19 @@ export function YouPeople({ me, today }: { me: string; today: string }) {
         </h2>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <div role="tablist" aria-label={t("title")} className="flex flex-wrap gap-2">
-            {(["heading", "again", "all"] as const).map((k) => (
-              <PanelCapsule key={k} role="tab" aria-selected={tab === k} on={tab === k} onClick={() => setPicked(k)} data-people-tab={k}>
+            {(["heading", "again"] as const).map((k) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setPicked(k)} data-people-tab={k} className={cn(CAPSULE, tab === k ? CAPSULE_ON : CAPSULE_OFF)}>
                 {t(`tabs.${k}`)}
-                {k === "all" && <span className={cn("ml-1.5 tabular-nums", tab === k ? "opacity-70" : "text-muted")}>{counts.all}</span>}
-              </PanelCapsule>
+              </button>
             ))}
           </div>
-          {tab !== "again" && (
-            <label className="relative flex h-10 w-full items-center md:w-[min(320px,100%)]">
-              <Search aria-hidden className="pointer-events-none absolute left-3.5 size-4 text-muted" />
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("search")} className="h-10 w-full rounded-full bg-(--surface) pl-10 pr-4 text-body text-ink shadow-(--shadow-card) outline-none placeholder:text-muted focus-visible:ring-[1.5px] focus-visible:ring-ink" />
-            </label>
+          {allRows.length > 0 && (
+            <Link href="/houses/people" data-people-all className="group inline-flex items-center gap-1 text-body font-semibold text-ink">
+              {t("seeAll", { count: allRows.length })}
+              <ChevronRight aria-hidden className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+            </Link>
           )}
         </div>
-        {/* ONE suggestion instead of a button under every person. */}
         {tab === "heading" && together && (
           <Link
             data-together-banner
@@ -136,51 +149,85 @@ export function YouPeople({ me, today }: { me: string; today: string }) {
           </Link>
         )}
       </div>
-      {isEmpty ? (
+      {empty ? (
         <div className="page-grid">
           <p data-people-empty={tab} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-(--card-radius) bg-(--surface) p-5 text-body text-muted shadow-(--shadow-card)">
-            {empty[tab].text}
-            <Link href={empty[tab].href} className="inline-flex h-9 items-center rounded-full bg-(--chip-bg) px-4 text-nav font-medium text-ink hover:bg-(--chip-bg-hover)">
-              {empty[tab].action}
+            {tab === "heading" ? t("empty.heading") : t("empty.again")}
+            <Link href={tab === "heading" ? "/go" : "/"} className={cn(CAPSULE, CAPSULE_OFF)}>
+              {tab === "heading" ? t("empty.headingAction") : t("empty.againAction")}
             </Link>
           </p>
         </div>
       ) : tab === "again" ? (
         <div className="page-grid">
-          <LivedInRow userId={me} today={today} isMe hideHead />
+          <ul data-crews className="grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] gap-(--card-gap)">
+            {past.slice(0, ON_TAB).map((stay) => (
+              <CrewCard key={stay.id} stay={stay} me={me} />
+            ))}
+          </ul>
         </div>
       ) : (
-        <div className="page-grid flex flex-col gap-3">
-          {rows.length === 0 ? (
-            <p className="text-body text-muted">{t("noMatch", { query })}</p>
-          ) : (
-            <ul data-people-list={tab} className="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-x-(--card-gap) gap-y-2">
-              {shownRows.map((r) => (
-                <li key={r.user.id} data-person={r.user.id} className="relative flex min-w-0 items-center gap-3 rounded-2xl p-2 transition-colors duration-150 hover:bg-ink/5">
-                  <ProfileTrigger userId={r.user.id} aria-label={r.user.name.split(" ")[0]} className="absolute inset-0 rounded-2xl" />
-                  <PersonPhoto src={r.user.photos[0]} alt="" name={r.user.name} size={56} className="size-14 shrink-0" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body font-semibold text-ink">{r.user.name.split(" ")[0]}</span>
-                    {r.trip ? (
-                      // Where they go: the one orange line (CLAUDE.md "You-Tab" › Farben).
-                      <span className="block truncate text-small font-medium text-accent">✈ {t("trip", { place: r.trip.place, month: monthName(r.trip.month, "bare") })}</span>
-                    ) : (
-                      r.reason && <span className="block truncate text-small text-muted">{r.reason}</span>
-                    )}
-                  </span>
-                  <ChatButton label={t("chatWith", { name: r.user.name.split(" ")[0] })} onClick={() => chat(r.user)} tone="plain" />
-                </li>
-              ))}
-            </ul>
-          )}
-          {tab === "all" && !allOpen && !q && rows.length > ALL_FIRST && (
-            <button type="button" onClick={() => setAllOpen(true)} className="inline-flex items-center gap-1.5 self-start text-body font-semibold text-ink hover:underline">
-              <Users aria-hidden className="size-4" />
-              {t("showAll", { count: rows.length })}
-            </button>
-          )}
+        <div className="page-grid">
+          <ul data-people-list="heading" className={GRID}>
+            {headingRows.slice(0, ON_TAB).map((r) => (
+              <PersonRow key={r.user.id} row={r} />
+            ))}
+          </ul>
         </div>
       )}
     </section>
+  );
+}
+
+/** Do it again: one past crew – the House's picture and name, the faces, "Invite all to a new House" (Start a House with the crew). */
+function CrewCard({ stay, me }: { stay: Stay; me: string }) {
+  const t = useTranslations("you.people");
+  const store = useStore();
+  const crew = getCrew(store, stay).filter((u) => u.id !== me);
+  const cover = housePhotos(stay, findUser(store, stay.hostId))[0];
+  return (
+    <li data-crew-card={stay.id} className="flex flex-col gap-3 rounded-(--card-radius) bg-(--surface) p-4 shadow-(--shadow-card)">
+      <div className="flex items-center gap-3">
+        <span className="relative size-12 shrink-0 overflow-hidden rounded-xl bg-(--fill)">{cover && <Img src={cover} alt="" fill sizes="48px" className="object-cover" />}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-body font-semibold text-ink">{stay.title}</span>
+          <span className="block truncate text-small text-muted">{[placeShortOf(stay), stay.startDate.slice(0, 4)].filter(Boolean).join(" · ")}</span>
+        </span>
+      </div>
+      <span className="flex -space-x-2">
+        {crew.slice(0, 6).map((u) => (
+          <PersonPhoto key={u.id} src={u.photos[0]} alt={u.name.split(" ")[0]} name={u.name} size={32} className="size-8 rounded-full ring-2 ring-(--surface)" />
+        ))}
+      </span>
+      <Link href={`${againHref(stay.id, crew.map((u) => u.id))}&entry=doItAgain`} data-invite-crew className={cn(CAPSULE, CAPSULE_ON, "w-fit")}>
+        {t("inviteAll")}
+      </Link>
+    </li>
+  );
+}
+
+/** /houses/people: everyone in your network, with a search (by name or where they go). */
+export function YouPeopleAll({ me, today }: { me: string; today: string }) {
+  const t = useTranslations("you.people");
+  const { allRows } = usePeopleRows(me, today);
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const rows = allRows.filter((r) => !q || r.user.name.toLowerCase().includes(q) || (r.trip?.place.toLowerCase().includes(q) ?? false) || r.relation.toLowerCase().includes(q));
+  return (
+    <div className="flex flex-col gap-4">
+      <label className="relative flex h-10 w-full items-center md:w-[min(360px,100%)]">
+        <Search aria-hidden className="pointer-events-none absolute left-3.5 size-4 text-muted" />
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("search")} className="h-10 w-full rounded-full border border-(--line) bg-transparent pl-10 pr-4 text-body text-ink outline-none placeholder:text-muted focus-visible:border-ink/40" />
+      </label>
+      {rows.length === 0 ? (
+        <p className="text-body text-muted">{q ? t("noMatch", { query }) : t("empty.all")}</p>
+      ) : (
+        <ul data-people-list="all" className={GRID}>
+          {rows.map((r) => (
+            <PersonRow key={r.user.id} row={r} />
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
