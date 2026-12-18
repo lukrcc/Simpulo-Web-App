@@ -1,3 +1,4 @@
+import { COVER_PHOTO_POOLS } from "@/lib/covers/getHouseCover";
 // Every overview tile leads to a visible capsule (CLAUDE.md "Jede Kachel → eine Kapsel"): per admin page its capsules (in order, each with an
 // unit colour from the palette, Überblick none) and the route of each tile: the capsule, an optional focus (?focus= – a number highlighted, a filter or a
 // sort set by the page) and, for a tile of another page, that page. Several tiles may lead to the same capsule. Structure only – the words
@@ -277,7 +278,7 @@ export const ADMIN_PAGES: Readonly<Record<AdminPageKey, AdminPageDef>> = {
   // System: its overview's four sections belong to Einstellungen (Phase, Werte), Tools and Launch-Vorbereitung (the checklist).
   system: {
     path: "/admin/platform",
-    capsules: caps("overview", "settings", "tools", "prepare", "images"),
+    capsules: COVER_PHOTO_POOLS ? caps("overview", "settings", "tools", "prepare", "images") : caps("overview", "settings", "tools", "prepare"),
     tiles: {},
   },
   // Zeitplan: Zeitleiste (neutral) and one capsule per lane – Code lilac · Marketing yellow · Vorbereitung orange · Launch pink; a bar on the

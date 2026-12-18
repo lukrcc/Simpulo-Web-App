@@ -1,10 +1,12 @@
 "use client";
-import { coverChoicesOf } from "@/lib/covers/getHouseCover";
+import { CardCover } from "@/components/HouseCard";
+import { coverChoicesOf, coverSuggestionsOf } from "@/lib/covers/getHouseCover";
+import type { IdeaCover } from "@/lib/data/ideas";
 import { ThemeIcon } from "@/components/creator/ThemeIcon";
 
 // Start a House – the new flow's own steps (CLAUDE.md "Start a House – vier Schritte"): Start (from scratch), "Where & when?" (place, month,
 // how long → the dates), "Crew & place" (people; a link or the crew decides) and the Review (title made by itself, join, "Offer something?").
-import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Globe, Link2, Minus, Plus, X } from "lucide-react";
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Globe, Link2, Lock, Minus, Plus, UserCheck, X, type LucideIcon } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { houseTemplates } from "@/lib/data/houseTemplates";
@@ -153,9 +155,10 @@ const CONTINUE_CARD = "relative flex h-[clamp(112px,16dvh,148px)] w-[80vw] shrin
 /* ───────────────────────── 1 · Where & when ───────────────────────── */
 
 /** A big choice card – one question a screen (CLAUDE.md "Start a House – eine Frage pro Bildschirm"): title + one line, picked graphite. */
-export function ChoiceCard({ on, title, text, onClick }: { on: boolean; title: string; text: string; onClick: () => void }) {
+export function ChoiceCard({ on, title, text, onClick, icon: Icon }: { on: boolean; title: string; text: string; onClick: () => void; icon?: LucideIcon }) {
   return (
     <button type="button" role="radio" aria-checked={on} onClick={onClick} className={cn("press flex min-h-[clamp(120px,22dvh,190px)] flex-col items-start gap-2 rounded-3xl p-6 text-left transition-colors duration-150", on ? "bg-ink text-inverse" : "bg-(--create-option) text-ink hover:bg-(--create-option-hover)")}>
+      {Icon && <Icon aria-hidden className="size-6" strokeWidth={1.75} />}
       <span className="text-h3">{title}</span>
       <span className={cn("text-body", on ? "opacity-75" : "text-muted")}>{text}</span>
     </button>
@@ -796,44 +799,74 @@ export function FinishTitleStep({ form, patch, errorOf, touch, autoTitle }: Step
  */
 export function FinishPhotoStep({ form, patch, photo, onPicked }: Pick<StepProps, "form" | "patch"> & { photo?: string; onPicked: () => void }) {
   const t = useTranslations("create.newFlow.review");
-  const images = photoChoicesFor(form.city || form.region, 6);
+  // "Pick a cover" (CLAUDE.md "Karten: ein großes Foto"): 6 suggestions from the same source as the cards – the place's pictures first, then
+  // the image API's pools for the category (getHouseCover's coverSuggestionsOf, no portraits) – and an optional upload.
+  const place = form.city || form.region;
+  const fromPlace = photoChoicesFor(place, 3).map((i) => ({ src: i.src, alt: i.alt, cover: { src: i.src, source: "library" } as IdeaCover }));
+  const fromPools = coverSuggestionsOf({ id: `draft-${place}`, photos: [], people: form.people, activities: form.activities, into: form.into, vibe: form.vibe ?? undefined } as unknown as Stay, 6)
+    .filter((c) => !fromPlace.some((p) => p.src === c.src))
+    .map((c) => ({ src: c.src, alt: c.query ?? "", cover: c }));
+  const images = [...fromPlace, ...fromPools].slice(0, 6);
+  const upload = (file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const src = String(reader.result);
+      patch({ photos: [src], photoPicked: true, cover: null, coverImage: { src, source: "upload" }, photoSources: {} });
+      onPicked();
+    };
+    reader.readAsDataURL(file);
+  };
   return (
-    <div role="radiogroup" aria-label={t("changePhoto")} className="mx-auto grid max-w-[34rem] grid-cols-3 gap-3">
-      {images.map((image) => {
-        const on = image.src === photo;
-        return (
-          <button
-            key={image.id}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            aria-label={image.alt}
-            onClick={() => {
-              patch({ photos: [image.src], photoPicked: true, cover: null, photoSources: {} });
-              onPicked();
-            }}
-            className={cn("press relative aspect-4/5 w-full overflow-hidden rounded-2xl bg-(--fill) outline-offset-2", on && "outline-2 outline-(--text)")}
-          >
-            <Img src={image.src} alt="" fill sizes="180px" className="object-cover" />
-            {on && (
-              <span aria-hidden className="absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-(--text) text-(--text-inverse)">
-                <Check className="size-3.5" strokeWidth={3} />
-              </span>
-            )}
-          </button>
-        );
-      })}
+    <div className="mx-auto flex max-w-[34rem] flex-col gap-3">
+      <div role="radiogroup" aria-label={t("changePhoto")} className="grid grid-cols-3 gap-3">
+        {images.map((image) => {
+          const on = image.src === photo;
+          return (
+            <button
+              key={image.src}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-label={image.alt}
+              onClick={() => {
+                patch({ photos: [image.src], photoPicked: true, cover: null, coverImage: image.cover, photoSources: {} });
+                onPicked();
+              }}
+              className={cn("press relative aspect-4/5 w-full overflow-hidden rounded-2xl bg-(--fill) outline-offset-2", on && "outline-2 outline-(--text)")}
+            >
+              <Img src={image.src} alt="" fill sizes="180px" className="object-cover" />
+              {on && (
+                <span aria-hidden className="absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-(--text) text-(--text-inverse)">
+                  <Check className="size-3.5" strokeWidth={3} />
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <label className="panel-cap mx-auto cursor-pointer">
+        {t("uploadCover")}
+        <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => upload(e.target.files?.[0])} />
+      </label>
     </div>
   );
 }
 
-/** 4.3 "Who can join?": two cards, each one sentence – a pick moves on. */
+/** 4.3 "Who can join?" (CLAUDE.md "Beitritts-Modus pro House"): three cards – Open · Request (the default) · Private –, each an icon and one
+ *  sentence; a pick moves on. */
 export function FinishJoinStep({ form, patch, onPicked }: StepProps & { onPicked: () => void }) {
   const t = useTranslations("create.newFlow.review");
+  const cards = [
+    { mode: "open", icon: Globe, title: t("anyone"), text: t("anyoneNote") },
+    { mode: "request", icon: UserCheck, title: t("request"), text: t("requestNote") },
+    { mode: "private", icon: Lock, title: t("private"), text: t("privateNote") },
+  ] as const;
   return (
-    <div role="radiogroup" aria-label={t("join")} className="grid grid-cols-1 gap-3 md:grid-cols-2">
-      <ChoiceCard on={form.joinMode === "instant"} title={t("anyone")} text={t("anyoneNote")} onClick={() => { patch({ joinMode: "instant" }); onPicked(); }} />
-      <ChoiceCard on={form.joinMode === "request"} title={t("request")} text={t("requestNote")} onClick={() => { patch({ joinMode: "request" }); onPicked(); }} />
+    <div role="radiogroup" aria-label={t("join")} className="grid grid-cols-1 gap-3 md:grid-cols-3">
+      {cards.map((c) => (
+        <ChoiceCard key={c.mode} icon={c.icon} on={form.joinMode === c.mode} title={c.title} text={c.text} onClick={() => { patch({ joinMode: c.mode }); onPicked(); }} />
+      ))}
     </div>
   );
 }
@@ -930,7 +963,7 @@ function DraftStartCard({ draft, photo: photoProp }: { draft: StartDraft; /** Un
 }
 
 /** "Host again": a House the person hosted that is over – a click copies it as a new draft (dates and crew empty) and opens the review. */
-function HostAgainCard({ item, photo }: { item: StartHostAgain; /** Unique in the row (StartStep) */ photo?: string }) {
+function HostAgainCard({ item }: { item: StartHostAgain; /** Unused – the card shows the crew mosaic (CLAUDE.md "House-Titelbilder als Mosaik der Crew") */ photo?: string }) {
   const t = useTranslations("create.newFlow.start");
   const format = useFormat();
   const { stay } = item;
@@ -939,7 +972,7 @@ function HostAgainCard({ item, photo }: { item: StartHostAgain; /** Unique in th
     <div data-continue-card data-host-again={stay.id} className={CONTINUE_CARD}>
       <button type="button" onClick={item.open} aria-label={t("hostAgainLabel", { title: stay.title })} className="press flex size-full items-stretch gap-3 overflow-hidden rounded-(--card-radius) bg-(--surface) p-2 text-left shadow-(--shadow-card)">
         <span className="relative aspect-square h-full shrink-0 overflow-hidden rounded-[calc(var(--card-radius)-8px)] bg-(--fill)">
-          {(photo || housePhotos(stay)[0]) && <Img src={photo || housePhotos(stay)[0]} alt="" fill sizes="128px" className="object-cover" />}
+          <CardCover stay={stay} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col justify-center gap-1">
           <span className="text-small font-semibold text-muted">{t("hostAgain")}</span>

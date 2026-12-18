@@ -141,16 +141,16 @@ export function useFormat() {
        * On cards (CLAUDE.md "Preis auf Karten – eine Zahl"): one number per person in the viewer's currency and number format – a range only
        * while no place is picked ("€500–700 pp est.") –, never "≈" – `amount` "€560", `label` "€560 pp", `estimated` for the small grey "est." after it; `cap` "€640" (variable with a cap).
        */
-      viewerPrice: (stay: PricedStay, code: string, numberLocale: string) => {
-        const price = guestPrice(stay, code);
+      viewerPrice: (stay: PricedStay, code: string, numberLocale: string, viewerId?: string | null) => {
+        const price = guestPrice(stay, code, viewerId);
         if (!price) return { amount: null, label: t("budgetTbd"), estimated: false, cap: null };
         const money = new Intl.NumberFormat(numberLocale, { style: "currency", currency: code, maximumFractionDigits: 0 });
         const amount = price.max ? `${clean(money.format(price.amount))}–${clean(money.format(price.max))}` : clean(money.format(price.amount));
         return { amount, label: t(price.from ? "pricePerPersonFrom" : "pricePerPersonShort", { price: amount }), estimated: price.estimated, cap: price.cap === null ? null : clean(money.format(price.cap)) };
       },
       /** The same as one string ("€560 pp est.") – for lines of text (the request's summary, the floating bar). */
-      viewerPriceLabel: (stay: PricedStay, code: string, numberLocale: string) => {
-        const price = guestPrice(stay, code);
+      viewerPriceLabel: (stay: PricedStay, code: string, numberLocale: string, viewerId?: string | null) => {
+        const price = guestPrice(stay, code, viewerId);
         if (!price) return t("budgetTbd");
         const money = new Intl.NumberFormat(numberLocale, { style: "currency", currency: code, maximumFractionDigits: 0 });
         const shown = price.max ? `${clean(money.format(price.amount))}–${clean(money.format(price.max))}` : clean(money.format(price.amount));

@@ -10,23 +10,23 @@ type OwnTemplate = { id: string; base: string; title: string; vibe: Vibe; lifest
 type TemplateEntry = { suggested: string } | { own: OwnTemplate };
 
 export const HOUSE_TEMPLATES: readonly TemplateEntry[] = [
-  { suggested: "sg-040" }, // Creator house · Canggu · focus
+  { suggested: "sg-018" }, // Creator house · Canggu · focus
   // IRL Stream House · Bangkok (CLAUDE.md "Creator-Unterschritte"): Creator, IRL streams, a Stream House.
-  { own: { id: "tpl-bangkok-stream", base: "sg-013", title: "IRL Stream House · Bangkok", vibe: "creator", lifestyle: "build", line: "Stream the city together – night markets, rooftops, collabs every day.", creator: { formats: ["irl", "short"], size: null }, filming: "stream" } },
-  { suggested: "sg-013" }, // Social month · Bangkok
-  { suggested: "sg-121" }, // Surf month · Cape Town
-  { suggested: "sg-073" }, // Founder house · Lisbon
-  { suggested: "sg-031" }, // Active month · Chiang Mai
-  { own: { id: "tpl-lisbon-social", base: "sg-079", title: "Social month in Lisbon", vibe: "social", lifestyle: "social", line: "Long dinners, rooftops, a crew to explore the city with." } },
-  { suggested: "sg-055" }, // Slow month · Ubud · calm
-  { suggested: "sg-100" }, // Surf & work · Da Nang
-  { suggested: "sg-097" }, // Focus month · Mexico City
-  { suggested: "sg-052" }, // Active month · Canggu
-  { own: { id: "tpl-tbilisi-culture", base: "sg-118", title: "Culture month in Tbilisi", vibe: "culture", lifestyle: "social", line: "Old town, wine bars, art – a month to take it all in together." } },
-  { suggested: "sg-010" }, // Founder house · Bangkok
-  { suggested: "sg-088" }, // Focus month · Medellín
-  { suggested: "sg-070" }, // Social month · Ubud
-  { suggested: "sg-109" }, // Slow month · Koh Phangan · calm
+  { own: { id: "tpl-bangkok-stream", base: "sg-002", title: "IRL Stream House · Bangkok", vibe: "creator", lifestyle: "build", line: "Stream the city together – night markets, rooftops, collabs every day.", creator: { formats: ["irl", "short"], size: null }, filming: "stream" } },
+  { suggested: "sg-016" }, // Dinner club · Bangkok
+  { suggested: "sg-046" }, // Surf crew · Uluwatu
+  { suggested: "sg-011" }, // Founder house · Lisbon
+  { suggested: "sg-030" }, // Training month · Chiang Mai
+  { own: { id: "tpl-lisbon-social", base: "sg-008", title: "Social month in Lisbon", vibe: "social", lifestyle: "social", line: "Long dinners, rooftops, a crew to explore the city with." } },
+  { suggested: "sg-085" }, // Meditation weeks · Ubud · calm
+  { suggested: "sg-078" }, // Surf & work · Da Nang
+  { suggested: "sg-073" }, // Focus month · Mexico City
+  { suggested: "sg-006" }, // Surf month · Canggu
+  { own: { id: "tpl-tbilisi-culture", base: "sg-056", title: "Culture month in Tbilisi", vibe: "culture", lifestyle: "social", line: "Old town, wine bars, art – a month to take it all in together." } },
+  { suggested: "sg-019" }, // Builders month · Bangkok
+  { suggested: "sg-049" }, // Remote month · Medellín
+  { suggested: "sg-024" }, // Social month · Canggu
+  { suggested: "sg-013" }, // Slow month · Koh Phangan · calm
 ];
 
 /** The templates as Houses, in the list's order (an entry whose Suggested House isn't there is left out). */

@@ -10,7 +10,15 @@ export const PRIVACY_DEFAULTS = {
   showAge: false,
   /** A host sees no photo on your request until they accepted you. */
   hidePhotoUntilAccepted: false,
+  /** "Show my photo only to signed-in members" (CLAUDE.md "House-Titelbilder als Mosaik der Crew"): logged out, search engines and the
+   *  public share image see initials instead – default on. */
+  photoSignedInOnly: true,
 } as const;
+
+/** Logged out (and in the public share image) a person's photo shows only if they turned "Show my photo only to signed-in members" off. */
+export function photoPublic(user: Pick<User, "privacy">): boolean {
+  return !(user.privacy?.photoSignedInOnly ?? PRIVACY_DEFAULTS.photoSignedInOnly);
+}
 
 /**
  * How a crew member appears to a viewer:

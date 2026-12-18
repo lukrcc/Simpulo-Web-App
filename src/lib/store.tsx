@@ -1,5 +1,6 @@
 "use client";
 
+import { joinModeOf } from "@/lib/houseModel";
 import type { OpenEntry } from "@/config/open-house-entries";
 import type { EmptyWay } from "@/config/search-empty";
 import { KNOWN_FOR_PER_PERSON, type KnownForTag } from "@/config/living";
@@ -511,6 +512,8 @@ interface StoreActions {
   /** Beta (config/platform.ts canReserve): hold a spot without paying – the House shows "Spot reserved", Your houses "Reserved" under Going */
   reserveSpot: (stayId: string) => void;
   acceptRequest: (requestId: string) => void;
+  /** An open House (CLAUDE.md "Beitritts-Modus pro House"): straight in – the request and its acceptance in one go, same checks. */
+  joinOpenHouse: (stayId: string) => void;
   declineRequest: (requestId: string) => void;
   /** Sends as the current user. Images in `attachments` make it an image message; a URL makes it a link message. */
   sendMessage: (threadId: string, text: string, extra?: { attachments?: Attachment[]; replyToId?: string; noPreview?: boolean }) => void;
@@ -1110,7 +1113,7 @@ const GROWTH_KEY = "simpulo:growth";
  * The whole mock state, per data state, so a reload keeps requests, payments, messages (the login has its own key). Versioned: a new
  * MOCK_VERSION drops what an older build saved. Dev menu › "Reset mock data" clears it (resetMockData).
  */
-const MOCK_VERSION = 70;
+const MOCK_VERSION = 75;
 const MOCK_PREFIX = "simpulo:mock:";
 const mockKey = (phase: PlatformPhase) => `${MOCK_PREFIX}v${MOCK_VERSION}:${phase}`;
 /** Saved before the phases, under the data state's old name (launch → beta, full → live): moved over once. */
@@ -4210,6 +4213,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [],
   );
   const declineRequest = useCallback((requestId: string) => dispatch({ type: "declineRequest", requestId }), []);
+  const joinOpenHouse = useCallback(
+    (stayId: string) => {
+      const stay = state.stays.find((s) => s.id === stayId);
+      if (!stay || joinModeOf(stay) !== "open") return;
+      const id = requestToJoin(stayId, "");
+      // The reducer may have refused the request (full, blocked, wrong audience …) – then the acceptance finds nothing and does nothing.
+      dispatch({ type: "acceptRequest", requestId: id, systemMessage: { id: makeId("m"), createdAt: new Date().toISOString() } });
+    },
+    [state.stays, requestToJoin],
+  );
   const markThreadRead = useCallback(
     (threadId: string, at?: string) => {
       // `at`: a conversation that isn't a stored thread (Simpulo Support) says itself up to when it's read.
@@ -4502,6 +4515,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       removeMember,
       unlockAccommodation,
       requestToJoin,
+      joinOpenHouse,
       reserveSpot,
       castVote,
       closeVote,
@@ -4621,7 +4635,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       decideAppeal,
       decideReport,
     }),
-    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, answerGroupInvite, removeGroupMember, addGroupLink, continueGroupAlone, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, patchHouse, claimSharePaid, confirmSharePaid, addHouseTask, updateHouseTask, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, adminBlockOwner, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
+    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, answerGroupInvite, removeGroupMember, addGroupLink, continueGroupAlone, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, joinOpenHouse, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, patchHouse, claimSharePaid, confirmSharePaid, addHouseTask, updateHouseTask, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, adminBlockOwner, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
@@ -4711,8 +4725,11 @@ export function getCurrentUser(store: Pick<StoreState, "users" | "currentUserId"
 
 /** Host first, then accepted guests. */
 /** How many are in: the host counts (never "0 of 4"), plus the accepted members – never less than the stored spotsFilled. Every "N of M" uses it. */
+/** "N of M in" and the mosaic: only the confirmed – the host and the accepted members (CLAUDE.md "Beitritts-Modus pro House"); no open
+ *  request, invite or held spot counts. */
 export function crewInOf(store: StoreData, stay: Stay): number {
-  return Math.max(stay.spotsFilled, getCrew(store, stay).length, 1);
+  // Never "7 of 6": at most the House's spots.
+  return Math.min(Math.max(getCrew(store, stay).length, 1), Math.max(1, stay.spotsTotal));
 }
 
 export function getCrew(store: StoreData, stay: Stay): User[] {

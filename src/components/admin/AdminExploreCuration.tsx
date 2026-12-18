@@ -14,6 +14,7 @@ import { usePlatformPhase } from "@/config/platform";
 import { resetExploreCuration, saveExploreCuration, useExploreCuration } from "@/lib/admin/exploreCurationStore";
 import { buildRow, CURATION_THEMES, ROW_RULE_TYPES, ROW_SORTS, SPOTLIGHT_PIN_MAX, type CuratedRow, type ExploreCuration, type RowKind, type RowRule, type RowRuleType } from "@/lib/data/exploreCuration";
 import { getVisibleHouses } from "@/lib/data/visibleHouses";
+import { SUGGESTED_HOUSES } from "@/lib/data/suggestedHouses";
 import { useStore } from "@/lib/store";
 import type { Stay } from "@/lib/types";
 import { housePhotos } from "@/lib/utils";
@@ -200,8 +201,114 @@ export function AdminExploreCuration() {
             ))}
           </ol>
         </section>
+        <IdeaCovers />
       </div>
     </AdminShell>
+  );
+}
+
+/**
+ * Admin › Explore › Ideen-Bilder (CLAUDE.md "Kuratierte Ideas mit festem Bild + adaptives Explore"): every idea with its picture – swap it by
+ * URL or upload (kept as a data URL in the mock, scaled to at most 1600px), a click into the picture sets the focal point; "Vorschlag zurück"
+ * returns the suggested one. Saved in the curation (`ideaCovers`), read by the cards' mosaic after the mount.
+ */
+function IdeaCovers() {
+  const t = useTranslations("admin.curation.ideaCovers");
+  const curation = useExploreCuration();
+  const swaps = curation.ideaCovers ?? {};
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const list = SUGGESTED_HOUSES.filter((s) => !q || `${s.title} ${s.city} ${s.id}`.toLowerCase().includes(q));
+  const save = (id: string, next: { src: string; focal?: { x: number; y: number } } | null) => {
+    const rest = { ...swaps };
+    if (next) rest[id] = next;
+    else delete rest[id];
+    saveExploreCuration({ ...curation, ideaCovers: rest });
+  };
+  return (
+    <section data-idea-covers className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 className="text-h3 text-ink">{t("title")}</h2>
+        <span className="text-small text-muted">{t("count", { count: SUGGESTED_HOUSES.length, swapped: Object.keys(swaps).length })}</span>
+      </div>
+      <p className="text-small text-muted">{t("hint")}</p>
+      <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("search")} className="max-w-sm" />
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(220px,100%),1fr))] gap-(--adm-grid-gap)">
+        {list.map((idea) => (
+          <IdeaCoverRow key={idea.id} idea={idea} swap={swaps[idea.id]} onSave={(next) => save(idea.id, next)} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function IdeaCoverRow({ idea, swap, onSave }: { idea: Stay; swap?: { src: string; focal?: { x: number; y: number } }; onSave: (next: { src: string; focal?: { x: number; y: number } } | null) => void }) {
+  const t = useTranslations("admin.curation.ideaCovers");
+  const own = idea.coverImage;
+  const cover = swap ?? own;
+  const [url, setUrl] = useState("");
+  const upload = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height);
+        onSave({ src: canvas.toDataURL("image/jpeg", 0.82) });
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+  return (
+    <li data-idea-cover={idea.id} className={CARD}>
+      <button
+        type="button"
+        aria-label={t("focal")}
+        disabled={!cover}
+        onClick={(e) => {
+          if (!cover) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          onSave({ src: cover.src, focal: { x: Math.round(((e.clientX - r.left) / r.width) * 100), y: Math.round(((e.clientY - r.top) / r.height) * 100) } });
+        }}
+        className="relative aspect-4/5 w-full cursor-crosshair overflow-hidden rounded-xl bg-(--fill)"
+      >
+        {cover && <Img src={cover.src} alt="" fill sizes="240px" unoptimized={cover.src.startsWith("data:")} className="object-cover" style={cover.focal ? { objectPosition: `${cover.focal.x}% ${cover.focal.y}%` } : undefined} />}
+        {cover?.focal && <span aria-hidden className="absolute size-3 -translate-1/2 rounded-full border-2 border-white bg-black/40" style={{ left: `${cover.focal.x}%`, top: `${cover.focal.y}%` }} />}
+      </button>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="truncate text-small font-semibold text-ink">{idea.title}</span>
+        <span className="truncate text-small text-muted">
+          {idea.city} · {idea.id}
+          {swap && ` · ${t("swapped")}`}
+        </span>
+        {!swap && own?.photographer && (
+          <a href={own.sourceUrl} target="_blank" rel="noreferrer" className="truncate text-small text-muted hover:underline">
+            {t("credit", { photographer: own.photographer, source: own.source ?? "" })}
+          </a>
+        )}
+      </div>
+      <div className="flex items-center gap-1.5">
+        <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={t("url")} aria-label={t("url")} />
+        <AdminButton variant="secondary" disabled={!/^https?:\/\//.test(url.trim())} onClick={() => (onSave({ src: url.trim() }), setUrl(""))}>
+          {t("apply")}
+        </AdminButton>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="adm-cap cursor-pointer">
+          {t("upload")}
+          <input type="file" accept="image/*" className="sr-only" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+        </label>
+        {swap && (
+          <button type="button" onClick={() => onSave(null)} className="adm-cap">
+            {t("reset")}
+          </button>
+        )}
+      </div>
+    </li>
   );
 }
 

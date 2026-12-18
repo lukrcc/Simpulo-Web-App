@@ -1,4 +1,5 @@
 import { LAUNCH_MIN_HOUSES } from "@/config/explore";
+import { isPrivateHouse } from "./houseModel";
 import type { HouseInvite, Stay } from "./types";
 
 /*
@@ -15,12 +16,15 @@ export function isPreLaunch(stays: readonly Stay[]): boolean {
 /** The first 48h of a House that answers saved searches: only they see it (their token, `hasHeadStart`). */
 export const inHeadStart = (stay: Pick<Stay, "priorityUntil">) => stay.priorityUntil !== undefined && stay.priorityUntil > new Date().toISOString();
 
+/** Not in any public list: unlisted before the launch, or a private House (invite link only, CLAUDE.md "Beitritts-Modus pro House"). */
+export const isUnlisted = (stay: Pick<Stay, "visibility" | "joinMode">) => stay.visibility === "unlisted" || isPrivateHouse(stay);
+
 /** On Explore and in every public list. */
-export const isListedStay = (stay: Stay) => isPublished(stay) && stay.visibility !== "unlisted" && !inHeadStart(stay);
+export const isListedStay = (stay: Stay) => isPublished(stay) && !isUnlisted(stay) && !inHeadStart(stay);
 
 /** Someone whose search it answers, in its first 48h: for them it's already on Explore. */
 export function hasHeadStart(stay: Stay, invites: readonly HouseInvite[], userId: string | null): boolean {
-  return userId !== null && isPublished(stay) && stay.visibility !== "unlisted" && inHeadStart(stay) && invites.some((i) => i.priority && i.houseId === stay.id && i.invitedUserId === userId && i.status === "pending");
+  return userId !== null && isPublished(stay) && !isUnlisted(stay) && inHeadStart(stay) && invites.some((i) => i.priority && i.houseId === stay.id && i.invitedUserId === userId && i.status === "pending");
 }
 
 /** Every House with its visibility: new ones unlisted before the launch, all of them listed after it. The same array if nothing changed. */

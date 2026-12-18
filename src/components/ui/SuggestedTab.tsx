@@ -1,7 +1,4 @@
 import { useTranslations } from "next-intl";
-import { PersonPhoto } from "@/components/ui/PersonPhoto";
-import { findUser, useStore } from "@/lib/store";
-import type { User } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** Simpulo's orange "o" (the wordmark's last letter) as a small mark – a ring in --accent, sized to the text. */
@@ -24,22 +21,14 @@ export function SuggestedTabContent() {
   );
 }
 
-/** An idea's notch ("Ideas for you", CLAUDE.md "Explore – Ideas for you"): who's in – up to three faces + "N interested", nobody yet "Be the first". */
+/** An idea's notch ("Ideas for you", CLAUDE.md "Explore – Ideas for you"): only words – "N interested", nobody yet "Be the first". */
 export function IdeaTabContent({ ids, count }: { ids: readonly string[]; count: number }) {
   const t = useTranslations("houseIdeas");
-  const store = useStore();
-  const faces = ids.map((id) => findUser(store, id)).filter((u): u is User => u !== undefined).slice(0, 3);
+  void ids;
   return (
     <>
-      {faces.length > 0 ? (
-        <span aria-hidden className="flex shrink-0 -space-x-1.5">
-          {faces.map((u) => (
-            <PersonPhoto key={u.id} src={u.photos[0]} alt="" name={u.name} size={22} className="size-[22px] rounded-full ring-2 ring-(--bg)" />
-          ))}
-        </span>
-      ) : (
-        <span aria-hidden className="shrink-0 text-nav text-(--accent)">✦</span>
-      )}
+      {/* No faces on an idea (CLAUDE.md "Karten: ein großes Foto"): only the words. */}
+      <span aria-hidden className="shrink-0 text-nav text-(--accent)">✦</span>
       <span className="min-w-0 truncate whitespace-nowrap text-nav text-ink">{count > 0 ? t("interested", { count }) : t("beFirst")}</span>
     </>
   );

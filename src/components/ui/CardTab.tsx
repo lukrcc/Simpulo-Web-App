@@ -19,6 +19,8 @@ interface CardTabProps {
   className?: string;
   /** Classes for the avatar + name, e.g. to fade them in while the tab background stays put */
   contentClassName?: string;
+  /** Name + Verified only – the House mosaic already shows the host's face (CLAUDE.md "House-Titelbilder als Mosaik der Crew") */
+  noAvatar?: boolean;
   /** Makes avatar + name a link to the host's profile (cards are links themselves, so off by default). */
   linked?: boolean;
   /** On the House page: its name in the transition from the card */
@@ -36,7 +38,7 @@ interface CardTabProps {
  * of one path around the tab), so the tab has no background of its own: it sits on the page (CLAUDE.md "Aussparung der House-Karten ist
  * eine echte Maske"). Until the mask is measured (server render, before hydration) the card leaves its top 40px out (globals.css).
  */
-export function CardTab({ host, label, suffix, className, contentClassName, linked: linkedProp = false, style, anonymous = false, location, content: own }: CardTabProps) {
+export function CardTab({ host, label, suffix, className, contentClassName, linked: linkedProp = false, style, anonymous = false, location, content: own, noAvatar = false }: CardTabProps) {
   const linked = linkedProp && !anonymous && !location;
   const t = useTranslations("common.ui.cardTab");
   // A long name truncates – the tab stays clear of the card's buttons.
@@ -49,7 +51,7 @@ export function CardTab({ host, label, suffix, className, contentClassName, link
     </span>
   ) : !host ? null : (
     <span className={cn("flex min-w-0 items-center gap-2", contentClassName)}>
-      {!anonymous && <PersonPhoto src={host.photos[0]} alt={host.name} size={26} className="size-(--card-avatar) shrink-0" />}
+      {!anonymous && !noAvatar && <PersonPhoto src={host.photos[0]} alt={host.name} size={26} className="size-(--card-avatar) shrink-0" />}
       <span className="flex min-w-0 items-center gap-1 whitespace-nowrap text-nav text-ink">
         <span className="min-w-0 truncate">{label ?? firstName(host)}</span>
         {host.verified && !label && !anonymous && <VerifiedBadge size={14} className="shrink-0" />}

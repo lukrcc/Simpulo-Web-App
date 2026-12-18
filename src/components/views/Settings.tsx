@@ -24,7 +24,7 @@ import { useToast } from "@/components/ui/Toast";
 import { DEFAULT_QUIET_HOURS, OPTIONAL_CATEGORIES, type OptionalCategory } from "@/config/notifications";
 import { DEFAULT_EMAIL_CONSENT } from "@/config/email";
 import { listItemStyles } from "@/components/ui/listSelection";
-import { PRIVACY_DEFAULTS, showsOnHousePages } from "@/config/privacy";
+import { PRIVACY_DEFAULTS, photoPublic, showsOnHousePages } from "@/config/privacy";
 import { CONSENT_DOCS, CONSENT_KINDS, type ConsentKind } from "@/config/consent";
 import { consentsOf } from "@/lib/consent";
 import { buildDataExport } from "@/lib/dataExport";
@@ -456,6 +456,7 @@ function PrivacyArea({ me }: { me: User }) {
     showOnHousePages: showsOnHousePages(me),
     showAge: me.privacy?.showAge ?? PRIVACY_DEFAULTS.showAge,
     hidePhotoUntilAccepted: hidesPhotoUntilAccepted(me),
+    photoSignedInOnly: !photoPublic(me),
     hostPageInSearch: hostPageInSearch(me),
     nearby: Boolean(me.privacy?.nearby),
     showPeople: Boolean(me.privacy?.showPeople),
@@ -516,6 +517,8 @@ function PrivacyArea({ me }: { me: User }) {
       <SettingsGroup title={t("visibilityTitle")}>
         <SettingsRow title={t("showOnHousePages")} subtitle={t("showOnHousePagesText")} control={<Switch on={privacy.showOnHousePages} label={t("showOnHousePages")} onChange={(on) => setPrivacy({ showOnHousePages: on })} />} />
         <SettingsRow title={t("showAge")} subtitle={t("showAgeText")} control={<Switch on={privacy.showAge} label={t("showAge")} onChange={(on) => setPrivacy({ showAge: on })} />} />
+        {/* The House mosaic (CLAUDE.md "House-Titelbilder als Mosaik der Crew"): logged out, search engines and share images see initials. */}
+        <SettingsRow title={t("photoSignedIn")} subtitle={t("photoSignedInText")} control={<Switch on={privacy.photoSignedInOnly} label={t("photoSignedIn")} onChange={(on) => setPrivacy({ photoSignedInOnly: on })} />} />
         <SettingsRow title={t("hidePhoto")} subtitle={t("hidePhotoText")} control={<Switch on={privacy.hidePhotoUntilAccepted} label={t("hidePhoto")} onChange={(on) => setPrivacy({ hidePhotoUntilAccepted: on })} />} />
         {/* Your next plan ("Next: Bali · March") and "People going your way" (CLAUDE.md "Intent im Profil + Sichtbarkeit"). */}
         <SettingsRow title={t("showPlans")} subtitle={t("showPlansText")} control={<Switch on={privacy.showPlans} label={t("showPlans")} onChange={(on) => setPrivacy({ showPlans: on })} />} />

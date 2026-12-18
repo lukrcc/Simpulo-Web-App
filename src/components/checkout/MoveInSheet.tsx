@@ -13,7 +13,6 @@ import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { Sheet } from "@/components/ui/Sheet";
 import { Switch } from "@/components/ui/Switch";
 import { CHECKOUT_POLICY } from "@/config/checkout";
-import { FEE_MODEL } from "@/config/policies";
 import { useFormat } from "@/i18n/format";
 import type { CheckoutQuote, RoomShare } from "@/lib/checkout";
 import { clockNow } from "@/lib/clock";
@@ -299,7 +298,7 @@ function MakeItYours({ list, chosen, toggle, currency }: ExtrasChoice & { curren
   );
 }
 
-/** "How it adds up ⌄": rent ÷ people, the host's offer (Hosted), Simpulo 10 %, the sum, never more than, deposit and rest. */
+/** "What's included ⌄": rent ÷ people, the host's offer (Hosted), the Simpulo service, the sum, never more than, deposit and rest. */
 function AddsUp({ stay, quote, host, extras = [] }: { stay: Stay; quote: Quote; host?: User; /** The extras chosen – each its own line */ extras?: StayExtra[] }) {
   const t = useTranslations("moveIn");
   const tRooms = useTranslations("roomPrices");
@@ -325,7 +324,7 @@ function AddsUp({ stay, quote, host, extras = [] }: { stay: Stay; quote: Quote; 
         {extras.map((x) => (
           <Line key={x.id} label={`${x.emoji ?? "✨"} ${x.text}`} value={money(x.price)} />
         ))}
-        <Line label={t("simpulo", { percent: FEE_MODEL.serviceFeePercent })} value={money(quote.fee)} />
+        <Line label={t("simpulo")} sub={t("simpuloWhy")} value={money(quote.fee)} />
         <span aria-hidden className="h-px bg-ink/8" />
         <Line strong label={quote.estimated ? t("sumEst") : t("sum")} value={money(quote.total)} />
         {quote.max && <Line muted label={t("neverMore")} value={money(quote.max)} />}

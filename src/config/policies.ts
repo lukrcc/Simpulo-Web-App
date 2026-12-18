@@ -285,8 +285,9 @@ export const UPCOMING_POLICY = {
 } as const;
 
 /** Crew-ready (CLAUDE.md "Crew-ready-Standard"): what a place needs so a crew lives well there. */
-/** Open a House (CLAUDE.md "Open-a-House-Flow neu"): does the host pay 10 % on their own room? Yes (DECISIONS.md) – the one place in the code. */
-export const HOST_PAYS_FEE_ON_OWN_ROOM = DEMAND_FEES.crew_host.tiers.length > 0;
+/** Does the host pay the Simpulo service on their own room? No (CLAUDE.md "Preisanzeige – Endpreise überall": the host shows and pays their own
+ *  share without service) – the one place in the code. ⚠ DECISIONS.md / "Herzstück" still say yes; Lukas decides. */
+export const HOST_PAYS_FEE_ON_OWN_ROOM = false;
 /** The room tiers' weights for splitting the rent, and what an own bath adds. */
 export const ROOM_SPLIT = { small: 0.8, standard: 1, large: 1.2, ownBath: 0.15 } as const;
 

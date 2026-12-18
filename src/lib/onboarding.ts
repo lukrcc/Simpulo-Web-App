@@ -1,4 +1,5 @@
 // Onboarding (CLAUDE.md "Onboarding"): the guest's progress, the host's checklist, three Houses to start with. Pure.
+import { isUnlisted } from "@/lib/launch";
 import { ONBOARDING_HOUSES, HOST_ONBOARDING, type HostOnboardingStep } from "@/config/onboarding";
 import { PROFILE_SECTIONS, sectionDone } from "@/config/profile-sections";
 import { inForMatches, type InFor } from "./inFor";
@@ -31,7 +32,7 @@ export function showsFinishCard(user: User | undefined, today: string | null): b
 
 /** Three open Houses to start with: what you're in for first, then your themes, then the soonest. Not your own, not full, not started. */
 export function startingHouses(stays: readonly Stay[], me: User, inFor: readonly InFor[], today: string): Stay[] {
-  const open = stays.filter((s) => s.status === "published" && s.hostId !== me.id && !s.isExample && s.startDate > today && openSpots(s) > 0 && s.visibility !== "unlisted");
+  const open = stays.filter((s) => s.status === "published" && s.hostId !== me.id && !s.isExample && s.startDate > today && openSpots(s) > 0 && !isUnlisted(s));
   const mine = inFor.filter((i) => i.userId === me.id);
   const score = (s: Stay) => (mine.some((i) => inForMatches(i, { ...s, vibe: s.vibe })) ? 2 : 0) + ((me.interests ?? []).includes(s.vibe) ? 1 : 0);
   return open.toSorted((a, b) => score(b) - score(a) || a.startDate.localeCompare(b.startDate)).slice(0, ONBOARDING_HOUSES);

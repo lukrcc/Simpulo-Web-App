@@ -1,5 +1,7 @@
-// The one place that picks a House's title picture (CLAUDE.md "Titelbilder aus kuratierten Themen-Pools"). Houses and ideas keep their data;
-// only the cover comes from here. Order:
+// The one place that picks a House's title picture (CLAUDE.md "Karten: ein großes Foto", "Titelbilder aus kuratierten Themen-Pools"). Houses
+// and ideas keep their data; only the cover comes from here – later a curated library replaces the API pools behind these same functions.
+// Order:
+//  ⓪ the House's stored cover (`coverImage`: picture + photographer/source, set from the image API – ideas, mock Houses, Start a House)
 //  ① a real photo of the place – the host's own upload, or (later, behind PLACE_PHOTOS_AS_COVER) the photos of its Simpulo Place
 //  ② the pool of the House's first / strongest interest
 //  ③ the pool of its main category
@@ -12,6 +14,10 @@ import { interestsOf, taxonomyOf } from "@/lib/data/taxonomy";
 import type { Stay } from "@/lib/mock";
 
 const CANDIDATES = candidatesJson as CoverCandidate[];
+
+/** The photo pools (CLAUDE.md "Karten: ein großes Foto"): on – every card shows one photo. With false getHouseCover / coverChoicesOf return
+ *  only a stored cover and Admin › System › Bilder is hidden. */
+export const COVER_PHOTO_POOLS = true;
 
 /** ① for a Simpulo Place's own photos – prepared, off until the places have real photos. */
 export const PLACE_PHOTOS_AS_COVER = false;
@@ -55,7 +61,7 @@ function hash(s: string): number {
   return h >>> 0;
 }
 
-type CoverStay = Pick<Stay, "id" | "photos" | "photoInfo" | "cover" | "people" | "activities" | "into" | "interests" | "vibe" | "moreVibes" | "simpuloPlaceId">;
+type CoverStay = Pick<Stay, "id" | "photos" | "photoInfo" | "cover" | "people" | "activities" | "into" | "interests" | "vibe" | "moreVibes" | "simpuloPlaceId"> & Partial<Pick<Stay, "coverImage" | "location" | "city">>;
 
 /** ② – ④: the pools this House draws from, strongest first. */
 export function poolsOf(stay: CoverStay): CoverPoolId[] {
@@ -93,6 +99,12 @@ export function coverChoicesOf(stay: CoverStay): HouseCover[] {
   if (own) return [{ src: own, pool: "own", candidate: null }];
   const out: HouseCover[] = [];
   const seen = new Set<string>();
+  // ⓪ the stored cover first; a row may still step on to the pools when it already shows this one.
+  if (stay.coverImage?.src) {
+    out.push({ src: stay.coverImage.src, pool: "own", candidate: null, focal: stay.coverImage.focal });
+    seen.add(stay.coverImage.src);
+  }
+  if (!COVER_PHOTO_POOLS) return out;
   const h = hash(stay.id);
   for (const pool of poolsOf(stay)) {
     const list = poolPictures(pool);
@@ -148,3 +160,39 @@ export function coverPosition(stay: { focalPoint?: { x: number; y: number } }, s
   const f = stay.focalPoint ?? coverFocalOf(src);
   return f ? { objectPosition: `${f.x}% ${f.y}%` } : undefined;
 }
+
+/** Profile photos are never a cover (mock portraits live under /mock/users/). */
+const isPortrait = (src: string) => src.includes("/mock/users/");
+
+/**
+ * The card's one photo (CLAUDE.md "Karten: ein großes Foto"): an idea's swapped picture (Admin › Explore), else photos[0] when a row put its own
+ * non-repeating pick there, else getHouseCover. Never a profile photo. null: nothing to show.
+ */
+export function cardCoverOf(stay: CoverStay, swapped?: { src: string; focal?: { x: number; y: number } }): { src: string; focal?: { x: number; y: number } } | null {
+  if (swapped?.src) return swapped;
+  const first = stay.photos?.[0];
+  const stored = stay.coverImage;
+  if (first && !isPortrait(first) && stay.photoInfo?.[first]?.source !== "listing_preview") return { src: first, focal: stored?.src === first ? stored.focal : coverFocalOf(first) };
+  const c = getHouseCover(stay);
+  return c ? { src: c.src, focal: c.focal } : null;
+}
+
+/**
+ * A House's cover as stored data (`coverImage`): the picture with photographer, source and licence – so it can be swapped later. From the
+ * pools, deterministic per House (the mock and Start a House set it once).
+ */
+export function storedCoverOf(stay: CoverStay): import("@/lib/data/ideas").IdeaCover | undefined {
+  const c = coverChoicesOf({ ...stay, coverImage: undefined }).find((x) => x.candidate);
+  if (!c?.candidate) return undefined;
+  const k = c.candidate;
+  return { src: k.url, focal: c.focal, photographer: k.photographer, source: k.source, sourceUrl: k.sourceUrl, license: k.license, query: k.query };
+}
+
+/** Start a House's "Pick a cover": up to `n` suggestions from the same source, fitting place + category, none a portrait. */
+export function coverSuggestionsOf(stay: CoverStay, n = 6): import("@/lib/data/ideas").IdeaCover[] {
+  return coverChoicesOf({ ...stay, coverImage: undefined })
+    .filter((c) => c.candidate && !isPortrait(c.src))
+    .slice(0, n)
+    .map(({ candidate: k, focal }) => ({ src: k!.url, focal, photographer: k!.photographer, source: k!.source, sourceUrl: k!.sourceUrl, license: k!.license, query: k!.query }));
+}
+

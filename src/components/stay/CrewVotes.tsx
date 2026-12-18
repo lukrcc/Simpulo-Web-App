@@ -1,5 +1,6 @@
 "use client";
 
+import { priceForMember } from "@/lib/pricing";
 import { ArrowUpRight, ChevronDown, Vote as VoteIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -106,7 +107,7 @@ function Vote({ stay, kind, vote }: { stay: Stay; kind: VoteKind; vote: CrewVote
                 <span className="flex min-w-0 items-center gap-1.5 text-body text-ink">
                   {mine && <ChipCheck />}
                   <span className="truncate">{label}</span>
-                  {option.pricePerPerson !== undefined && <span className="shrink-0 text-small text-muted">{t("voteOption", { price: format.price(option.pricePerPerson, stay.currency) })}</span>}
+                  {option.pricePerPerson !== undefined && <span className="shrink-0 text-small text-muted">{t("voteOption", { price: format.price(priceForMember(stay, null, option.pricePerPerson).total, stay.currency) })}</span>}
                 </span>
                 <span className="shrink-0 text-small tabular-nums text-muted">{t("votes", { count })}</span>
               </span>

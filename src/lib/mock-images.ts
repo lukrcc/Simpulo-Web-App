@@ -41,6 +41,9 @@ export const PLACE_COVER_QUERIES: Record<string, string> = {
 /** Whether the person is a woman – read from their portrait search ("woman …"); used for women-only Houses in the mock. */
 export const isWoman = (userId: string) => /\bwoman\b/.test(FACE_QUERIES[userId] ?? "");
 
+/** The portrait search for the people Lukas met in person (uf…), by gender – fetched separately, about half and half, never a photo twice. */
+export const FRIEND_FACE_QUERY = { woman: "young woman portrait natural light", man: "young man portrait natural light" } as const;
+
 export const FACE_QUERIES: Record<string, string> = {
   u1: 'young man smiling',
   u2: 'young woman smiling beach',

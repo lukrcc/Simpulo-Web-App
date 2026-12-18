@@ -8,6 +8,7 @@ import { HouseSkeleton } from "@/components/skeletons/HouseSkeleton";
 import { StayDetail } from "@/components/views/StayDetail";
 import { citySlugOf, countryOf, getPublicStays, getStayRecord, getUser, isPublicStay, PLACEHOLDER_PARAM } from "@/lib/data/stays";
 import { absoluteUrl, breadcrumbList, pageMetadata } from "@/lib/seo";
+import { isPrivateHouse } from "@/lib/houseModel";
 import { houseShareDescription, houseShareTitle } from "@/lib/shareMeta";
 import type { Stay } from "@/lib/types";
 import { firstName, firstSentence, openSpots } from "@/lib/utils";
@@ -28,7 +29,8 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/house/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const stay = await getStayRecord(slug);
-  if (!stay || !isPublicStay(stay)) {
+  // A private House (invite link only, CLAUDE.md "Beitritts-Modus pro House"): never in the index, no title or sentence of its own.
+  if (!stay || !isPublicStay(stay) || isPrivateHouse(stay)) {
     const t = await getTranslations("meta.pages");
     return { title: t("house"), robots: { index: false, follow: true } };
   }
@@ -61,7 +63,7 @@ async function House({ params }: { params: PageProps<"/house/[slug]">["params"] 
 
   return (
     <>
-      {stay && isPublicStay(stay) && <HouseStructuredData stay={stay} />}
+      {stay && isPublicStay(stay) && !isPrivateHouse(stay) && <HouseStructuredData stay={stay} />}
       <MockDelay ms={400} fallback={<HouseSkeleton />}>
         <StayDetail params={params} />
       </MockDelay>

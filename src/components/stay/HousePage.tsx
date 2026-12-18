@@ -9,9 +9,9 @@
 //     chat) · A typical day · House rules (only with data);
 //   – "More houses like this" under it (the caller).
 // Phones: the head row is ‹ Back and the icons, the capsule a fixed bar at the bottom; the hero in one column.
-import { coverCreditOf } from "@/lib/covers/getHouseCover";
+import { COVER_PHOTO_POOLS, coverCreditOf } from "@/lib/covers/getHouseCover";
 import { CoverCredit } from "@/components/create/CoverPicker";
-import { BadgeCheck, ChevronLeft, MessageCircle, Share, TriangleAlert } from "lucide-react";
+import { BadgeCheck, ChevronLeft, Globe, Lock, MessageCircle, Share, TriangleAlert, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -34,7 +34,7 @@ import { useIntoName } from "@/components/profile/IntoSkills";
 import { crewInterests, INTO_ICON, sharedSkills } from "@/lib/crewProfile";
 import { crewThreadId } from "@/lib/links";
 import { placeStatusOf } from "@/lib/placeStatus";
-import { crewInOf, isCrewMember, useStore } from "@/lib/store";
+import { crewInOf, isCrewMember, isInvitedTo, useStore } from "@/lib/store";
 import type { Stay, User } from "@/lib/types";
 import { isVerified } from "@/lib/verification";
 import { cn, firstName, housePhotos, openSpots, stayNights } from "@/lib/utils";
@@ -95,12 +95,13 @@ export function HousePage({ archive = false, stay, host, crew, cta, onRequest, o
         {/* ONE text block (CLAUDE.md "House-Detail": Text = ein Block „About this House“), one column, at most ~680px of text. */}
         <div className="flex max-w-[680px] flex-col gap-12">
           <AboutHouse stay={stay} />
+          {!archive && <CrewFaces stay={stay} crew={crew} />}
           <CrewSummaryTile stay={stay} crew={crew} />
           {extras}
         </div>
         {after}
         {/* The pool picture's credit (CLAUDE.md "Titelbilder aus kuratierten Themen-Pools"): small at the page's foot, never on cards. */}
-        <PoolCredit src={housePhotos(stay, host ?? undefined)[0]} />
+        {COVER_PHOTO_POOLS && <PoolCredit src={housePhotos(stay, host ?? undefined)[0]} />}
       </div>
       {/* Phones: the capsule as a fixed bar at the bottom, over the tab bar – the page keeps its room. */}
       {capsule && (
@@ -172,11 +173,12 @@ function HouseHeadBar({ stay, capsule, onShare, moreMenu }: { stay: Stay; capsul
 
 /**
  * The booking capsule – the viewer's state:
- *   not in + request: "€X pp ⓘ · N of M in · [Request to join]"   ·   not in + instant: "… · [Join now]"
+ *   not in + request: "€X pp ⓘ · N of M in · [Request to join]"   ·   not in + open: "… · [Join]" (straight in, after the same sign-in gates)
+ *   not in + private, without a valid invite: "🔒 Invite only" – no button (CLAUDE.md "Beitritts-Modus pro House")
  *   asked: "€X pp · Request sent ⏳ · [Cancel]"   ·   in: "€X pp · You're in 🎉 · [Open the House chat]"
  *   full and not in: "Crew complete · [Find similar Houses]" (to "More houses like this")
  * Every other state (an invite, the waitlist, paying, the host …): "€X pp ⓘ · N of M in" and StayDetail's own action.
- * ⓘ: how the price adds up. "Join now" starts the same way in as the request for now (Open a House doesn't set the mode yet).
+ * ⓘ: how the price adds up.
  */
 function BookingCapsule({ stay, cta, onRequest, onOpenRequest, onSendRequest }: { stay: Stay; cta: ReactNode; onRequest?: () => void; onOpenRequest?: (open: () => void) => void; onSendRequest?: RequestPanelSend }) {
   const t = useTranslations("house.page.detail");
@@ -197,11 +199,18 @@ function BookingCapsule({ stay, cta, onRequest, onOpenRequest, onSendRequest }: 
   const left = Math.max(0, Math.min(openSpots(stay), stay.spotsTotal - inCrew));
   const full = !isHost && !isIn && !asked && left === 0;
   const plain = Boolean(onRequest || (onOpenRequest && onSendRequest));
-  const instant = joinModeOf(stay) === "instant";
+  const mode = joinModeOf(stay);
+  // Private: only someone with a valid invite (an open invite to this House) gets in – through the invite's own action.
+  const lockedOut = mode === "private" && !isHost && !isIn && !asked && !isInvitedTo(store, stay.id);
 
   const closePanel = useCallback(() => setPanel(false), []);
   const startRequest = () => {
     // The centred pop-up (phones: a bottom sheet) – after sign-in, quick intro and ID check; without it the old sheet.
+    if (mode === "open") {
+      // Open: straight in – the same gates (sign-in, quick intro, ID) and then the join, no request.
+      if (onOpenRequest) return onOpenRequest(() => store.joinOpenHouse(stay.id));
+      return onRequest?.();
+    }
     if (onOpenRequest && onSendRequest) return onOpenRequest(() => setPanel(true));
     onRequest?.();
   };
@@ -228,7 +237,17 @@ function BookingCapsule({ stay, cta, onRequest, onOpenRequest, onSendRequest }: 
   const button = "inline-flex h-full items-center whitespace-nowrap rounded-full px-4 text-small font-semibold";
 
   let body: ReactNode;
-  if (full)
+  if (lockedOut)
+    body = (
+      <>
+        {priceEl}
+        <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap pr-4 text-small text-muted">
+          <Lock aria-hidden className="size-3.5" strokeWidth={2} />
+          {t("inviteOnly")}
+        </span>
+      </>
+    );
+  else if (full)
     body = (
       <>
         {middle(t("crewComplete"))}
@@ -274,7 +293,7 @@ function BookingCapsule({ stay, cta, onRequest, onOpenRequest, onSendRequest }: 
         {middle(t("inOf", { in: inCrew, total: stay.spotsTotal }))}
         {plain && !isHost ? (
           <button type="button" aria-haspopup="dialog" onClick={startRequest} data-preview-action className={cn(buttonStyles("brand", "sm"), button)}>
-            {instant ? t("joinNow") : t("request")}
+            {mode === "open" ? t("join") : t("request")}
           </button>
         ) : (
           <span className="flex h-full shrink-0 items-center [&>*]:h-full [&>*]:whitespace-nowrap [&>*]:px-4 [&>*]:text-small [&_svg]:hidden">{cta}</span>
@@ -328,12 +347,15 @@ function HouseHero({ archive, stay, host, crew, conflict, onMessageHost }: { arc
       <div className="flex min-w-0 flex-col gap-1.5">
         <HouseCard stay={stay} host={host} crew={crew} gallery eager tabLinked noSave photos={cover ? [cover] : undefined} className="max-md:aspect-video md:aspect-auto md:flex-1 md:min-h-[clamp(360px,calc((100vw-2*var(--page-gutter))*0.4*1.25),640px)]" />
         {/* An Unsplash cover: "Photo by NAME on Unsplash" under it, both linked (CLAUDE.md "Cover-Bilder"). */}
-        {stay.cover && stay.cover.url === cover && <CoverCredit cover={stay.cover} className="px-1" />}
+        {COVER_PHOTO_POOLS && stay.cover && stay.cover.url === cover && <CoverCredit cover={stay.cover} className="px-1" />}
       </div>
       <div data-house-box className="ground-dark flex min-w-0 flex-col rounded-(--card-radius) p-6 text-ink md:p-7">
-        <p className="truncate text-eyebrow uppercase text-muted">
-          {stay.customVibe?.trim() || format.vibe(stay.vibe)} · {tModel(`lifestyles.${lifestyleOf(stay)}.name`)}
-        </p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="min-w-0 truncate text-eyebrow uppercase text-muted">
+            {stay.customVibe?.trim() || format.vibe(stay.vibe)} · {tModel(`lifestyles.${lifestyleOf(stay)}.name`)}
+          </p>
+          <JoinModeMark stay={stay} />
+        </div>
         <h1 id="house-title" className="mt-2 line-clamp-2 pb-[0.1em] text-h1 text-ink [text-wrap:balance]">
           {stay.title}
         </h1>
@@ -510,3 +532,56 @@ function PoolCredit({ src }: { src: string | undefined }) {
   );
   return <p data-cover-credit className="text-caption text-muted">{t.rich("poolCredit", { photographer: credit.photographer, source: credit.source, who: link, site: link })}</p>;
 }
+
+const JOIN_MODE_ICON = { open: Globe, request: UserCheck, private: Lock } as const;
+
+/** How people get in, as a small mark in the House box (CLAUDE.md "Beitritts-Modus pro House") – only here, never on the cards. */
+function JoinModeMark({ stay }: { stay: Stay }) {
+  const t = useTranslations("house.page.detail.joinModeMark");
+  const mode = joinModeOf(stay);
+  const Icon = JOIN_MODE_ICON[mode];
+  return (
+    <span data-join-mode={mode} data-tooltip-info={t(`${mode}Info`)} className="inline-flex shrink-0 items-center gap-1.5 text-small text-muted">
+      <Icon aria-hidden className="size-3.5" strokeWidth={2} />
+      {t(mode)}
+    </span>
+  );
+}
+
+/** The crew as its own section under the cover (CLAUDE.md "Karten: ein großes Foto"): profile pictures and first names, as the viewer may see
+ *  them (config/privacy.ts – hidden people only count), then the free spots as empty circles. */
+function CrewFaces({ stay, crew }: { stay: Stay; crew: User[] }) {
+  const t = useTranslations("crewProfile");
+  const tModel = useTranslations("house.model");
+  const store = useStore();
+  const faceOf = useCrewFaceOf(stay);
+  const host = crew.find((u) => u.id === stay.hostId);
+  const people = [...(host ? [host] : []), ...crew.filter((u) => u.id !== stay.hostId)];
+  const shown = people.filter((u) => faceOf(u) !== "hidden");
+  const inCrew = crewInOf(store, stay);
+  const free = Math.max(0, stay.spotsTotal - inCrew);
+  return (
+    <section data-house-crew aria-labelledby="house-crew" className="flex flex-col gap-4">
+      <h2 id="house-crew" className="flex items-baseline justify-between gap-3 text-subhead text-ink">
+        {t("tileTitle")}
+        <span className="text-body font-normal text-muted">{tModel("ofTotal", { in: inCrew, total: stay.spotsTotal })}</span>
+      </h2>
+      <ul className="flex flex-wrap gap-4">
+        {shown.map((u) => (
+          <li key={u.id} className="flex w-16 flex-col items-center gap-1.5">
+            <ProfileTrigger userId={u.id} className="rounded-full">
+              <PersonPhoto src={u.photos[0]} alt={u.name} name={u.name} size={56} className={cn("size-14 rounded-full", faceOf(u) === "blurred" && "blur-[3px]")} />
+            </ProfileTrigger>
+            <span className="w-full truncate text-center text-small text-ink">{faceOf(u) === "blurred" ? "" : u.name.split(" ")[0]}</span>
+          </li>
+        ))}
+        {Array.from({ length: Math.min(free, 8) }, (_, i) => (
+          <li key={`free-${i}`} aria-hidden className="flex w-16 flex-col items-center gap-1.5">
+            <span className="size-14 rounded-full border-2 border-dashed border-ink/20" />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+

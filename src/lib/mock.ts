@@ -1,4 +1,5 @@
 import { convert, currencyForCountry, type CurrencyCode } from './currency';
+import { storedCoverOf } from "./covers/getHouseCover";
 import { withMockListing } from "./mock-listings";
 import { withHouseDetail } from "./mock-houseDetail";
 import { withFoundation } from "./mock-foundation";
@@ -17,7 +18,8 @@ import type { QuietHours } from "@/config/notifications";
 import type { ChatThemeId } from "@/config/chat-themes";
 import type { ThemePref } from "./themeScript";
 import type { Locale } from "@/i18n/config";
-import { FACE_QUERIES, isWoman, THEME_QUERIES, THEME_QUERY_FIXES, houseThemePath, userFacePath as userFace, userPhotoPath } from './mock-images';
+import FETCHED_FRIEND_FACES from './data/mockFriendFaces.json';
+import { FACE_QUERIES, FRIEND_FACE_QUERY, isWoman, THEME_QUERIES, THEME_QUERY_FIXES, houseThemePath, userFacePath as userFace, userPhotoPath } from './mock-images';
 import { extraHosts, extraHouses, type ExtraHost, type ExtraHouse } from './mock-houses-extra';
 import { VIBES, locationOf } from './catalog';
 
@@ -149,7 +151,7 @@ export interface User extends Attribution {
   /** `paused`: Settings › Privacy & safety › Your data › Pause account – profile and Houses invisible to others, nothing deleted (pausedAt: when) */
   /** `nearby`: Your people see when you're in the same city (lib/nearby.ts) – consent, off by default */
   /** `messages`: who can start a direct chat (lib/messagePermission.ts) – none: "Everyone after a request" */
-  privacy?: { /** "Show my plans to others" (CLAUDE.md "Intent im Profil + Sichtbarkeit") – unset = on */ showPlans?: boolean; showOnHousePages?: boolean; showAge?: boolean; hidePhotoUntilAccepted?: boolean; hostPageInSearch?: boolean; paused?: boolean; pausedAt?: string; nearby?: boolean; messages?: "crew" | "people" | "afterRequest"; /** Others see your full lists of people on your profile (Lived with, Friends) – default off: only shared acquaintances and a number */ showPeople?: boolean; /** "Show me on profiles": your face may appear on others' profiles (Lived with, Friends) – unset = yes */ showOnProfiles?: boolean; /** Show me on profiles, split (CLAUDE.md "Sichtbarkeit aller Profil-Angaben"): to people who know them as Lived with (default off) and as Friends (default on) */ onProfilesLived?: boolean; onProfilesFriends?: boolean; /** "Show where I am": city · country (default) · hidden – only to crew, Lived with, friends */ showWhere?: "city" | "country" | "hidden"; /** Hosts: "Show socials publicly" (default off) */ socialsPublic?: boolean; /** "Open to new crews" (CLAUDE.md "Your people: vier Kreise"): be suggested to people through your people (default on) and to people with the same plans (default off) */ openToNewCrews?: { through?: boolean; plans?: boolean }; /** Edit profile › Your Houses: Houses hidden from your profile's cover row (CLAUDE.md "Profil: gestapelte House-Cover") – they don't count either */ hiddenHouses?: string[] };
+  privacy?: { /** "Show my plans to others" (CLAUDE.md "Intent im Profil + Sichtbarkeit") – unset = on */ showPlans?: boolean; showOnHousePages?: boolean; showAge?: boolean; hidePhotoUntilAccepted?: boolean; /** "Show my photo only to signed-in members" – unset = on */ photoSignedInOnly?: boolean; hostPageInSearch?: boolean; paused?: boolean; pausedAt?: string; nearby?: boolean; messages?: "crew" | "people" | "afterRequest"; /** Others see your full lists of people on your profile (Lived with, Friends) – default off: only shared acquaintances and a number */ showPeople?: boolean; /** "Show me on profiles": your face may appear on others' profiles (Lived with, Friends) – unset = yes */ showOnProfiles?: boolean; /** Show me on profiles, split (CLAUDE.md "Sichtbarkeit aller Profil-Angaben"): to people who know them as Lived with (default off) and as Friends (default on) */ onProfilesLived?: boolean; onProfilesFriends?: boolean; /** "Show where I am": city · country (default) · hidden – only to crew, Lived with, friends */ showWhere?: "city" | "country" | "hidden"; /** Hosts: "Show socials publicly" (default off) */ socialsPublic?: boolean; /** "Open to new crews" (CLAUDE.md "Your people: vier Kreise"): be suggested to people through your people (default on) and to people with the same plans (default off) */ openToNewCrews?: { through?: boolean; plans?: boolean }; /** Edit profile › Your Houses: Houses hidden from your profile's cover row (CLAUDE.md "Profil: gestapelte House-Cover") – they don't count either */ hiddenHouses?: string[] };
   /** Friends: connected by hand through an invite (CLAUDE.md "Profil als Netzwerk-Seite") – both ways, unlike Lived with (from shared Houses) */
   friendIds?: string[];
   deletedAt?: string;       // mock "Delete account"
@@ -612,6 +614,8 @@ export interface Stay {
   workSetup?: string;
   /** Mock: the foundation House's home photo (lib/mock-foundation.ts) – its cover */
   homePhoto?: string;
+  /** An idea's own cover (CLAUDE.md "Kuratierte Ideas mit festem Bild"): the big field of its mosaic until people join. */
+  coverImage?: import("./data/ideas").IdeaCover;
   coverImageOverride?: string; // pins the House's cover (the first theme photo) to this image, e.g. '/mock/houses/x8/2.webp'
   createdAt: string;
   // Set when the host locks the accommodation (payments are created then):
@@ -715,9 +719,9 @@ export interface Stay {
   placeSource?: "simpulo" | "link" | "own" | "crew";
   /** Honest status: chosen (not booked yet) · the crew decides · booked (only after the confirmation). New Houses never start "booked". */
   placeStatus?: "chosen" | "crew_decides" | "booked";
-  /** How people get in (CLAUDE.md "House-Detail"): ask and the host says yes ("request", the default) or straight in ("instant"). Only shown so
-   *  far – Open a House doesn't set it yet. Read through joinModeOf. */
-  joinMode?: "request" | "instant";
+  /** How people get in (CLAUDE.md "Beitritts-Modus pro House"): "open" straight in · "request" the host says yes (the default) · "private"
+   *  only through an invite link, nowhere public. Older data says "instant" for open – always read through joinModeOf. */
+  joinMode?: "open" | "request" | "private" | "instant";
   /** What the place has (public on the House page; the exact place stays in the House chat) */
   amenities?: Array<"wifi" | "ac" | "washer" | "kitchen" | "pool" | "workspace" | "parking">;
   /** The rooms with their rent and what each person pays (incl. the guests' fee) – the sum of the rents is the whole rent */
@@ -2079,7 +2083,19 @@ function houseToStay(house: ExtraHouse): Stay {
   };
 }
 
-/** ⚠ MOCK: ~60 people Lukas met in person (friends only – no Houses), their faces borrowed from the core people. */
+/** The search a face file was fetched with: the core people's FACE_QUERIES, the extra hosts' first image query. */
+const portraitQueryOf = (id: string) => FACE_QUERIES[id] ?? extraHosts.find((h) => h.id === id)?.imageQueries[0] ?? '';
+/** Whether a face file shows a woman – read from the search its owner was fetched with ("woman …" / "man …"). */
+const faceIsWoman = (path: string) => /\bwoman\b/.test(portraitQueryOf(path.match(/\/mock\/users\/([^/]+)\//)?.[1] ?? ''));
+/** The friends' genders follow their names (31 women, 29 men). */
+const MOCK_FRIEND_WOMEN = new Set(['Ingrid', 'Yuki', 'Amara', 'Noor', 'Sofía', 'Elif', 'Maya', 'Lucía', 'Chloé', 'Hana', 'Zara', 'Ava', 'Lina', 'Isla', 'Mila', 'Aiko', 'Elena', 'Nina', 'Lea', 'Iris', 'Clara', 'Selin', 'Emma', 'Sara', 'Ana', 'Mei', 'Ines', 'Rosa', 'Vera', 'Lola', 'Tara']);
+const friendIsWoman = (id: string) => MOCK_FRIEND_WOMEN.has(MOCK_FRIEND_NAMES[Number(id.slice(2)) - 1]?.[0] ?? '');
+
+/**
+ * ⚠ MOCK: ~60 people Lukas met in person (friends only – no Houses). Each gets their OWN portrait once scripts/fetch-mock-images.ts has
+ * fetched it ("young woman / young man portrait natural light", listed in lib/data/mockFriendFaces.json); until then a face of the same
+ * gender borrowed from the core people.
+ */
 const MOCK_FRIEND_NAMES: [string, string][] = [
   ["Ingrid", "Norway"], ["Mateo", "Argentina"], ["Yuki", "Japan"], ["Leon", "Germany"], ["Amara", "Nigeria"], ["Noor", "Netherlands"],
   ["Felix", "Austria"], ["Sofía", "Mexico"], ["Kai", "New Zealand"], ["Elif", "Turkey"], ["Hugo", "France"], ["Maya", "Israel"],
@@ -2096,6 +2112,15 @@ function mockFriendUsers(): User[] {
   // Every face file that exists (the same local source as the others, public/mock/users/*/face.webp): the core people with a photo, then
   // the extra hosts – one face each, no one without (Noah and Emma have no photo: they're left out of the pool).
   const faces = [...coreUsers.filter((u) => u.id !== "u1" && u.photos.length > 0).map((u) => u.photos[0]), ...extraHosts.map((h) => userFace(h.id))];
+  const byGender = { woman: faces.filter(faceIsWoman), man: faces.filter((f) => !faceIsWoman(f)) };
+  const seen = { woman: 0, man: 0 };
+  const faceOf = (i: number) => {
+    const id = `uf${i + 1}`;
+    if ((FETCHED_FRIEND_FACES as string[]).includes(id)) return userFace(id);
+    const g = friendIsWoman(id) ? 'woman' : 'man';
+    const pool = byGender[g];
+    return pool[seen[g]++ % pool.length];
+  };
   return MOCK_FRIEND_NAMES.map(([name, country], i) => ({
     id: `uf${i + 1}`,
     name,
@@ -2103,7 +2128,7 @@ function mockFriendUsers(): User[] {
     country,
     languages: ["English"],
     bio: "",
-    photos: [faces[i % faces.length]],
+    photos: [faceOf(i)],
     verified: i % 3 !== 0,
     isPro: false,
     canChargeHostFee: false,
@@ -2123,8 +2148,15 @@ const mockPrivacy = (user: User): User => {
   // Instagram handle from their name, so the photo card's capsules show on most profiles.
   const handle = user.name.split(" ")[0].toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
   const socials = user.socials?.length || n % 3 === 0 || !handle ? user.socials : [{ platform: "instagram" as const, value: `${handle}.${n}` }];
-  return { ...user, ...(socials && { socials }), privacy: { showAge: user.id !== "u1" && n % 3 !== 0, showOnProfiles: n % 4 !== 1, ...(user.id === "u4" && { showOnHousePages: false }), ...(MOCK_OPEN_PLANS.includes(user.id) && { openToNewCrews: { plans: true } }), ...(n % 5 === 0 && user.id !== "u1" && { showWhere: "city" as const }) }, ...(friends.length > 0 && { friendIds: friends }) };
+  // The House mosaic (CLAUDE.md "House-Titelbilder als Mosaik der Crew"): a few people (MOCK_NO_PHOTO, hosts and guests) have no photo yet
+  // – their initials show; about one in four hosts lets visitors who aren't signed in see their photo ("Show my photo only to signed-in
+  // members" off), everyone else keeps the default.
+  const isHost = hostIds.has(user.id);
+  const noPhoto = MOCK_NO_PHOTO.includes(user.id);
+  return { ...user, ...(noPhoto && { photos: [] }), ...(socials && { socials }), privacy: { ...(isHost && n % 4 === 2 && { photoSignedInOnly: false }), showAge: user.id !== "u1" && n % 3 !== 0, showOnProfiles: n % 4 !== 1, ...(user.id === "u4" && { showOnHousePages: false }), ...(MOCK_OPEN_PLANS.includes(user.id) && { openToNewCrews: { plans: true } }), ...(n % 5 === 0 && user.id !== "u1" && { showWhere: "city" as const }) }, ...(friends.length > 0 && { friendIds: friends }) };
 };
+/** ⚠ MOCK: people without a photo yet – the mosaic's initials case (and the avatars' everywhere). */
+const MOCK_NO_PHOTO = ["u19", "u28", "u32", "u45"];
 /** ⚠ MOCK: people open to being suggested to others with the same plans (CLAUDE.md "Your people: vier Kreise" – default off). */
 const MOCK_OPEN_PLANS = ["u25", "u31", "u33", "u38"];
 /** ⚠ MOCK friends (both ways): people Lukas (u1) connected with through his invite link. */
@@ -2209,7 +2241,7 @@ const withPriceCap = (stay: Stay): Stay => (stay.accommodationStatus !== 'locked
   base.minRoomsToStart = 5;
 }
 
-export const stays: Stay[] = withUniqueNames([...coreStays, ...extraHouses.map(houseToStay)].map(withFoundation).map(withPriceCap).map(inLocalCurrency).map((stay) => ({ ...stay, shortName: stay.shortName ?? shortNameOf(stay) })).map(withMockListing).map(withRoomPlan).map(withHouseDetail).map(withCreatorInfo).map(withTaxonomy));
+export const stays: Stay[] = withUniqueNames([...coreStays, ...extraHouses.map(houseToStay)].map(withFoundation).map(withPriceCap).map(inLocalCurrency).map((stay) => ({ ...stay, shortName: stay.shortName ?? shortNameOf(stay) })).map(withMockListing).map(withRoomPlan).map(withHouseDetail).map(withCreatorInfo).map(withTaxonomy).map(withStoredCover).map((s) => (s.spotsFilled > s.spotsTotal ? { ...s, spotsFilled: s.spotsTotal } : s)));
 
 // "ID verified" on the profile card (CLAUDE.md "Profil als Karte"): hosts mostly yes, everyone else mixed – deterministic per person.
 {
@@ -2226,6 +2258,15 @@ export const stays: Stay[] = withUniqueNames([...coreStays, ...extraHouses.map(h
  * their common name (same placeId). A repeated title gets "II", "III"; the short name is the title's first telling word and its place
  * (≤ SHORT_NAME_MAX, never cut with "…"), else another of its words, else the word with a numeral – deterministic, in data order.
  */
+/** Every real House stores its cover (CLAUDE.md "Karten: ein großes Foto"): from the image API's pools via getHouseCover, deterministic per
+ *  House, with photographer and source – the first photo. Never a profile photo. Ideas keep theirs (lib/data/ideas.ts). */
+function withStoredCover(stay: Stay): Stay {
+  if (stay.isExample || stay.coverImage) return stay;
+  const cover = storedCoverOf(stay);
+  if (!cover) return stay;
+  return { ...stay, coverImage: cover, photos: [cover.src, ...(stay.photos ?? []).filter((p) => p !== cover.src && !p.includes("/mock/users/"))] };
+}
+
 function withUniqueNames(list: Stay[]): Stay[] {
   const FILL = new Set(["house", "houses", "coliving", "co-living", "week", "weeks", "retreat", "camp", "villa", "club", "trip", "the", "a", "&", "and", "of", "in", "at", "month", "my", "–", "-", "—"]);
   const ROMAN = ["", " II", " III", " IV", " V", " VI"];
@@ -2384,6 +2425,28 @@ const EXTRA_CREW_MESSAGES = [
   'Dates work perfectly for me. Happy to help with planning.',
 ];
 /** Women-only: set explicitly, or named so ("Women's Creator House") – `who` is filled in from the same rule further down. */
+/**
+ * A mock person's gender (CLAUDE.md "Mosaik – Host nicht im großen Feld, ausgewogene Mock-Porträts"): read from the portrait they SHOW –
+ * the people Lukas met (uf…) wear a face from the pool, so it's the face's owner whose search counts ("woman …" / "man …"). Every mock
+ * person has one; overall about half and half.
+ */
+const mockGenderOf = (user: Pick<User, 'id' | 'photos'>): 'woman' | 'man' => {
+  if (user.id.startsWith('uf')) return friendIsWoman(user.id) ? 'woman' : 'man';
+  return faceIsWoman(user.photos[0] ?? userFace(user.id)) ? 'woman' : 'man';
+};
+const isWomanUser = (id: string) => {
+  const user = users.find((u) => u.id === id);
+  return user ? mockGenderOf(user) === 'woman' : isWoman(id);
+};
+/** A crew mixed by gender: the i-th member the other gender of the one before (starting opposite the host); a women-only House: women only. */
+function mixedPick(candidates: User[], hostId: string, seed: number, i: number): User {
+  const host = users.find((u) => u.id === hostId);
+  const hostWoman = host ? mockGenderOf(host) === 'woman' : false;
+  const want: 'woman' | 'man' = (i % 2 === 0) === hostWoman ? 'man' : 'woman';
+  const same = candidates.filter((u) => mockGenderOf(u) === want);
+  const list = same.length > 0 ? same : candidates;
+  return list[(seed + Math.floor(i / 2) * 11 + i) % list.length];
+}
 const womenOnly = (house: { who?: string; title: string; slug: string }) => house.who === 'women' || /\bwomen\b/i.test(`${house.title} ${house.slug.replace(/-/g, ' ')}`);
 
 {
@@ -2391,10 +2454,10 @@ const womenOnly = (house: { who?: string; title: string; slug: string }) => hous
   let n = 0;
   for (const [index, house] of extraHouses.entries()) {
     // A women-only House takes women only (the portrait searches say "man" / "woman").
-    const candidates = pool.filter((u) => u.id !== house.hostId && (!womenOnly(house) || isWoman(u.id)));
+    const candidates = pool.filter((u) => u.id !== house.hostId && (!womenOnly(house) || mockGenderOf(u) === 'woman'));
     const crewSize = Math.max(0, (house.status === 'full' ? house.spotsTotal : house.spotsFilled) - 1);
     for (let i = 0; i < crewSize; i++) {
-      const member = candidates[(index * 7 + i * 11) % candidates.length];
+      const member = mixedPick(candidates, house.hostId, index * 7, i);
       if (joinRequests.some((r) => r.stayId === house.id && r.userId === member.id)) continue;
       n++;
       joinRequests.push({
@@ -2428,13 +2491,15 @@ for (const stay of coreStays.filter((s) => ['s5a', 's5b', 's5'].includes(s.id)))
   for (const [index, stay] of coreStays.entries()) {
     const crew = () => joinRequests.filter((r) => r.stayId === stay.id && r.status === 'accepted').length;
     const want = Math.min(Math.max(stay.spotsFilled, 1), stay.spotsTotal);
-    const candidates = pool.filter((u) => u.id !== stay.hostId && !joinRequests.some((r) => r.stayId === stay.id && r.userId === u.id) && (!womenOnly(stay) || isWoman(u.id)));
+    const candidates = pool.filter((u) => u.id !== stay.hostId && !joinRequests.some((r) => r.stayId === stay.id && r.userId === u.id) && (!womenOnly(stay) || mockGenderOf(u) === 'woman'));
     for (let i = 0; crew() + 1 < want && i < candidates.length; i++) {
+      const member = mixedPick(candidates, stay.hostId, index * 5, i);
+      if (joinRequests.some((r) => r.stayId === stay.id && r.userId === member.id)) continue;
       n++;
       joinRequests.push({
         id: `rc${n}`,
         stayId: stay.id,
-        userId: candidates[(index * 5 + i * 3) % candidates.length].id,
+        userId: member.id,
         message: EXTRA_CREW_MESSAGES[(index + i) % EXTRA_CREW_MESSAGES.length],
         status: 'accepted',
         createdAt: new Date(new Date(stay.createdAt).getTime() + (i + 1) * 4 * 60 * 60 * 1000).toISOString(),
@@ -2496,15 +2561,12 @@ for (const stay of coreStays.filter((s) => ['s5a', 's5b', 's5'].includes(s.id)))
  * the mock portraits. A few people leave it open – they can still ask, the host decides.
  */
 for (const stay of stays) if (womenOnly(stay)) stay.audience = 'women';
-for (const user of users) {
-  if (user.id !== CURRENT_USER_ID && Number(user.id.replace(/\D/g, '')) % 9 === 4) continue;
-  user.gender = isWoman(user.id) ? 'woman' : 'man';
-}
+for (const user of users) user.gender = mockGenderOf(user);
 
 /** Women-only Houses: anyone else asking or in the crew is taken out (the mock's guard – the real app checks at request time). */
 for (let i = joinRequests.length - 1; i >= 0; i--) {
   const stay = stays.find((s) => s.id === joinRequests[i].stayId);
-  if (stay && womenOnly(stay) && !isWoman(joinRequests[i].userId)) joinRequests.splice(i, 1);
+  if (stay && womenOnly(stay) && !isWomanUser(joinRequests[i].userId)) joinRequests.splice(i, 1);
 }
 
 export const threads: Thread[] = [
@@ -2617,8 +2679,11 @@ latestFirst.filter((s) => s.accommodationStatus === 'open' && s.spotsFilled > 1 
 });
 for (const user of users) {
   if (user.imageQueries) continue;
-  // The people Lukas met in person (uf…) have a face from the pool already – there's no face file under their own id.
-  if (user.id.startsWith("uf")) continue;
+  // The people Lukas met in person (uf…): their own portrait search (the fetch script reads it); the face is set in mockFriendUsers.
+  if (user.id.startsWith("uf")) {
+    user.facePhotoQuery = FRIEND_FACE_QUERY[mockGenderOf(user)];
+    continue;
+  }
   user.facePhotoQuery = FACE_QUERIES[user.id];
   const hosted = stays.find((s) => s.hostId === user.id);
   const joined = joinRequests.find((r) => r.userId === user.id && r.status === 'accepted');

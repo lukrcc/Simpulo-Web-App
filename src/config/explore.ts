@@ -68,6 +68,12 @@ export const SPOTLIGHT_INTRO_KEY = "simpulo:spotlight-intro";
 
 /** The Spotlight only with at least this many Houses to choose from. */
 export const SPOTLIGHT_MIN = 5;
+
+/** Explore adapts to how much there is (CLAUDE.md "Kuratierte Ideas mit festem Bild + adaptives Explore"): under this many real open Houses
+ *  it shows "Where to next" (the real Houses as a row) and the ideas as a grid; from this many on the rows (shelves). */
+export const EXPLORE_GRID_THRESHOLD = 12;
+/** The ideas grid shows this many, then loads the next as many (by itself near the end, or "Load more"). */
+export const IDEAS_GRID_BATCH = 24;
 /**
  * The results head's counts (CLAUDE.md "Gesamtzahl mit Mindestwert"): the unfiltered "Open Houses" shows its number of Houses only from
  * `showTotalCountMin`, else only "{M} countries" – and that only from `showCountriesMin`. Filtered views always show the number.

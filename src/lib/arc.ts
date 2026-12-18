@@ -3,6 +3,7 @@
 // The arc's clock (CLAUDE.md "Bogen"): when each step of config/arc.ts is due for one person in one House, in the House's local time; at most
 // one Simpulo card per House and day; muted per person; every step skippable. Progress (done / skipped) lives in each person's settings
 // (UserSettings.arc) – Simpulo only reads signals from it (lib/analytics.ts arc_*), never what anyone wrote.
+import { isUnlisted } from "@/lib/launch";
 import { replacedArcSteps } from "./program";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { AGREEMENT_HOURS, AGREEMENT_QUESTIONS, ARC_CARDS_PER_DAY, ARC_PHASES, AFTER_RATINGS, ARC_STEPS, CHOSEN_AFTER_DAYS, NEXT_HOUSES, DAY_MOMENTS, HALFTIME_MIN_ANSWERS, MOMENT_MIN_YES, PEAK_IDEAS, type ArcAudience, type ArcPhase, type ArcStep } from "@/config/arc";
@@ -457,7 +458,7 @@ export function nextHousesLike(data: StoreData, stay: Stay, now: number, userId:
   const n = nights(stay);
   const today = new Date(now).toISOString().slice(0, 10);
   return data.stays
-    .filter((s) => s.id !== stay.id && s.vibe === stay.vibe && !s.isExample && s.status === "published" && s.visibility !== "unlisted" && s.startDate.slice(0, 10) > today)
+    .filter((s) => s.id !== stay.id && s.vibe === stay.vibe && !s.isExample && s.status === "published" && !isUnlisted(s) && s.startDate.slice(0, 10) > today)
     .filter((s) => Math.abs(nights(s) - n) <= Math.max(2, n * NEXT_HOUSES.lengthShare))
     .filter((s) => !userId || (s.hostId !== userId && !getCrew(data, s).some((u) => u.id === userId)))
     // Not a House the profile can't request (a women-only House for a man).

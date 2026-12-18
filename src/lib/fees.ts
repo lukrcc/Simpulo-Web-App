@@ -63,8 +63,19 @@ export const DEMAND_FEES = {
 } as const;
 export type DemandFeeKey = keyof typeof DEMAND_FEES;
 
+/**
+ * The Simpulo service (CLAUDE.md "Preisanzeige – Endpreise überall"): one rate for everyone today, capped per person and month (EUR, shorter
+ * stays prorated by nights / 30). The host pays no service on their own share (config/policies.ts HOST_PAYS_FEE_ON_OWN_ROOM).
+ */
+export const SIMPULO_FEE = 0.1;
+export const SIMPULO_FEE_CAP_PER_PERSON_MONTH = 120;
+/** The steps by the length of the person's own stay – prepared, off: while off every month pays SIMPULO_FEE. */
+export const FEE_TIERS_BY_DURATION = DEMAND_FEE_TIERS;
+export const FEE_TIERS_ENABLED = false;
+
 /** The fee percent in a person's n-th month of their own stay (1-based). */
 export function feePercentForMonth(personMonthIndex: number): number {
+  if (!FEE_TIERS_ENABLED) return Math.round(SIMPULO_FEE * 100);
   const m = Math.max(1, Math.floor(personMonthIndex));
   return (DEMAND_FEE_TIERS.find((t) => m >= t.fromMonth && (t.toMonth === null || m <= t.toMonth)) ?? DEMAND_FEE_TIERS[DEMAND_FEE_TIERS.length - 1]).percent;
 }
@@ -136,12 +147,22 @@ export const PLATFORM_COMMISSION_RATE = DEMAND_FEES.hosted_host.onEarningsPercen
  * The guest's service fee on a share, in the House's currency: the fee steps (feeForStay, by month of the stay) of it, at least SERVICE_FEE_LIMITS.minEur
  * (converted) per guest and booking, at most the cap when it is switched on (SERVICE_FEE_LIMITS.cap, off today).
  */
-export function guestFee(share: number, currency: string = "EUR", months = 1): number {
+export function guestFee(share: number, currency: string = "EUR", months = 1, nights?: number): number {
   if (share <= 0) return 0;
   const code = isCurrency(currency) ? currency : "EUR";
-  let fee = Math.max(feeForStay(share, months), convert(SERVICE_FEE_LIMITS.minEur, "EUR", code));
+  const min = convert(SERVICE_FEE_LIMITS.minEur, "EUR", code);
+  let fee = Math.max(feeForStay(share, months), min);
+  // The cap per person and month, prorated by nights (a 2-week stay: half the monthly cap) – never below the minimum.
+  const capEur = SIMPULO_FEE_CAP_PER_PERSON_MONTH * ((nights ?? Math.max(1, Math.round(months)) * 30) / 30);
+  fee = Math.min(fee, Math.max(min, convert(capEur, "EUR", code)));
   if (SERVICE_FEE_LIMITS.cap.enabled) fee = Math.min(fee, convert(SERVICE_FEE_LIMITS.cap.eur, "EUR", code));
   return Math.round(fee);
+}
+
+/** A stay's nights (for the prorated cap); 30 without dates. */
+export function stayNights(stay: { startDate?: string | null; endDate?: string | null }): number {
+  if (!stay.startDate || !stay.endDate) return 30;
+  return Math.max(1, Math.round((Date.parse(stay.endDate) - Date.parse(stay.startDate)) / 86_400_000));
 }
 
 /** The minimum service fee per guest and booking in a currency (SERVICE_FEE_LIMITS.minEur converted, rounded). */

@@ -1,6 +1,7 @@
 // Requests: how long they wait, what the guest sees when one doesn't happen, similar Houses, and how reliably a host answers.
 // Rules in config/policies.ts (REQUEST_POLICY). Declined and expired stay apart in the data, but the guest sees the same:
 // "Didn't work out" – never whether the host said no or the time ran out.
+import { isUnlisted } from "@/lib/launch";
 import { REQUEST_POLICY } from "@/config/policies";
 import type { JoinRequest, Stay, User } from "./types";
 import { openSpots } from "./utils";
@@ -21,7 +22,7 @@ export const didntWorkOut = (request: Pick<JoinRequest, "status"> | undefined) =
 export function similarHouses(stays: readonly Stay[], stay: Stay, viewerId: string | null, skip: ReadonlySet<string> = new Set(), max = 3): Stay[] {
   const overlaps = (s: Stay) => s.startDate <= stay.endDate && s.endDate >= stay.startDate;
   return stays
-    .filter((s) => s.id !== stay.id && !skip.has(s.id) && s.status === "published" && s.visibility !== "unlisted" && s.hostId !== viewerId && openSpots(s) > 0 && (s.city === stay.city || s.vibe === stay.vibe) && overlaps(s))
+    .filter((s) => s.id !== stay.id && !skip.has(s.id) && s.status === "published" && !isUnlisted(s) && s.hostId !== viewerId && openSpots(s) > 0 && (s.city === stay.city || s.vibe === stay.vibe) && overlaps(s))
     .toSorted((a, b) => Number(b.city === stay.city) - Number(a.city === stay.city) || a.startDate.localeCompare(b.startDate))
     .slice(0, max);
 }

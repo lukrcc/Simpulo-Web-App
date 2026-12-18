@@ -518,6 +518,7 @@ const en = {
       "sectionSetup": "Setup",
       "sectionUser": "User",
       "sectionFlows": "Flows",
+      "sectionDesign": "Design",
       "mockData": "Mock data",
       "mockData_test": "Full test set",
       "mockData_launch": "Launch day",
@@ -747,6 +748,13 @@ const en = {
     "cardsHint": "Any future date, any CVC. Tap a number to copy it.",
     "card": { "success": "Succeeds", "declined": "Declined", "insufficient": "Insufficient funds", "authRequired": "Needs authentication (3D Secure)", "failsLater": "Saves, later charges fail", "sepa": "SEPA Direct Debit (IBAN)" }
   },
+  "shareBreakdown": {
+    "yourShare": "Your share",
+    "included": "What's included",
+    "rentShare": "Rent share",
+    "service": "Simpulo service",
+    "serviceWhy": "Secure pool, refund if the House doesn't happen, support"
+  },
   "moveIn": {
     "chooseRoom": "Choose your room",
     "makeItYours": "Make it yours",
@@ -760,11 +768,12 @@ const en = {
     "perStay": "/ stay",
     "perStayEst": "/ stay · est.",
     "earnsNothing": "😊 {host} earns nothing here! {pronoun, select, she {She just passes} he {He just passes} other {They just pass}} the rent on.",
-    "addsUp": "How it adds up",
-    "rent": "Rent {total} ÷ {people, plural, one {# person} other {# people}}",
+    "addsUp": "What's included",
+    "rent": "Rent share · {total} ÷ {people, plural, one {# person} other {# people}}",
     "hostOffer": "{host}'s {offer}",
     "offerFallback": "offer",
-    "simpulo": "Simpulo {percent} %",
+    "simpulo": "Simpulo service",
+    "simpuloWhy": "Secure pool, refund if the House doesn't happen, support",
     "sum": "Your share",
     "sumEst": "Your share · est.",
     "neverMore": "Never more than",
@@ -866,7 +875,7 @@ const en = {
       "paidIn": "Paid in",
       "paidOut": "Paid out to your bank",
       "waiting": "Waiting until move-in",
-      "fee": "Simpulo fee",
+      "fee": "Simpulo service",
       "hostFee": "Host fee",
       "fromOffer": "From what you offer",
       "covered": "Your stay is covered 🎉",
@@ -891,7 +900,7 @@ const en = {
       "action": "One more thing is needed.",
       "ready": "Payouts ready · ····{last4}",
       "setup": "Set up payouts (test mode)",
-      "how": "Each guest's payment goes to you 24 hours after move-in, minus Simpulo's service fee.",
+      "how": "Each guest's payment goes to you 24 hours after move-in, minus the Simpulo service.",
       "empty": "Nobody has paid through the checkout yet.",
       "scheduled": "Goes out {date}",
       "sent": "Sent {date}",
@@ -924,7 +933,7 @@ const en = {
         "q2": "Is coliving the same as a hostel?",
         "a2": "No – you live with a small crew that chose each other, usually with your own room, for the whole stay.",
         "q3": "What does coliving cost?",
-        "a3": "An equal share of the place per person, plus Simpulo's {fee} % service fee on your share. You pay only once the host says yes."
+        "a3": "An equal share of the place per person, plus the Simpulo service ({fee} %) on your share. You pay only once the host says yes."
       }
     },
     "withoutApplication": {
@@ -943,8 +952,8 @@ const en = {
     "villaCost": {
       "title": "How much does a shared villa in {city} cost?",
       "description": "What a shared villa or house in {city} costs per person on Simpulo – from the Houses open now.",
-      "answer": "In {city}, a place on Simpulo costs from {min} to {max} per person for the whole stay, including Simpulo's {fee} % service fee. The rent of the place is split between everyone in it – a bigger room pays a little more, a smaller one less – and you never pay more than the cap the host sets.",
-      "answerNone": "There's no House in {city} yet. Once one opens, its price per person shows here – an equal share of the place plus Simpulo's {fee} % service fee.",
+      "answer": "In {city}, a place on Simpulo costs from {min} to {max} per person for the whole stay, including the Simpulo service ({fee} %). The rent of the place is split between everyone in it – a bigger room pays a little more, a smaller one less – and you never pay more than the cap the host sets.",
+      "answerNone": "There's no House in {city} yet. Once one opens, its price per person shows here – an equal share of the place plus the Simpulo service ({fee} %).",
       "faq": {
         "q1": "Why is a shared villa cheaper than booking alone?",
         "a1": "The rent of the whole place is split between everyone in it – a villa for five costs each person about a fifth.",
@@ -959,7 +968,7 @@ const en = {
     "title": "Costs",
     "paid": "Paid",
     "nothingPaid": "Nothing paid yet.",
-    "shareAndFee": "Share {share} + Simpulo fee {fee}",
+    "shareAndFee": "Rent share {share} + Simpulo service {fee}",
     "filter": "Filter by House",
     "allHouses": "All Houses",
     "nothingToPay": "Nothing to pay right now.",
@@ -1006,7 +1015,7 @@ const en = {
       "none": "No costs yet – the shares follow once the place is picked.",
       "placeTotal": "The place, total",
       "yourShare": "Your share",
-      "fee": "Simpulo fee",
+      "fee": "Simpulo service",
       "paid": "Paid ✓",
       "open": "Open",
       "waitingHost": "Marked as paid – waiting for the host",
@@ -1092,7 +1101,7 @@ const en = {
       "titleLabel": "Title",
       "save": "Save",
       "join": "Who can join",
-      "joinMode": { "request": "Request to join", "instant": "Anyone can join" },
+      "joinMode": { "open": "Anyone can join", "request": "Request to join", "private": "Invite only" },
       "votesBy": "Who can start votes",
       "votesByOption": { "host": "Only me", "all": "Everyone in" },
       "shareTitle": "Share",
@@ -1431,7 +1440,7 @@ const en = {
   },
   "hostReferral": {
     "title": "Hosts you brought",
-    "terms": "Bring another host with your link. Once their first guest has paid, you get {percent} % of Simpulo's fees on their Houses for {months} months – for the hosts you bring yourself, not the ones they bring.",
+    "terms": "Bring another host with your link. Once their first guest has paid, you get {percent} % of the Simpulo service on their Houses for {months} months – for the hosts you bring yourself, not the ones they bring.",
     "termsOpen": "Bring another host with your link. What you get is being decided – it starts only once their first guest has paid, and counts only for the hosts you bring yourself.",
     "copy": "Copy your link",
     "copied": "Copied",
@@ -1463,7 +1472,7 @@ const en = {
       "later": "Not now",
       "summary": {
         "requests": "Requests run out after {hours} hours without an answer.",
-        "money": "Paying, the service fee and the host fee are explained in one place.",
+        "money": "Paying, the Simpulo service and the host fee are explained in one place.",
         "guidelines": "Everyone follows the Community guidelines.",
         "account": "You can pause your account instead of deleting it."
       }
@@ -2250,6 +2259,12 @@ const en = {
       "allHouses": "All Houses",
       "allHousesIdeas": "All Houses & ideas",
       "ideasStart": "Ideas to start",
+      "ideasGrid": "Ideas to start ✦",
+      "ideasGridSub": "Pick one, open it – your people find you.",
+      "ideasAll": "All",
+      "ideasCategories": "Categories",
+      "loadMore": "Load more",
+      "ideasCount": "{shown} of {total} ideas",
       "open": "Good company",
       "creators": "Creator Houses",
       "creatorsSub": "IRL · Stream · Video",
@@ -3045,7 +3060,7 @@ const en = {
       "nothingToPay": "There's nothing to pay for this House right now.",
       "alreadyPaid": "You've paid your share – thanks!",
       "share": "Share",
-      "fee": "Simpulo fee",
+      "fee": "Simpulo service",
       "total": "Total",
       "card": "Card",
       "cardNumber": "Card number",
@@ -3058,8 +3073,8 @@ const en = {
       "processing": "Processing payment",
       "payButton": "Pay {amount}",
       "paidToast": "Paid {amount} – thanks!",
-      "feeIncluded": "Service fee ({percent} %)",
-      "feeMinimum": "Service fee (minimum {min})",
+      "feeIncluded": "Simpulo service",
+      "feeMinimum": "Simpulo service",
       "payBy": "Pay by {date}",
       "applePay": "Apple Pay",
       "googlePay": "Google Pay",
@@ -3202,9 +3217,19 @@ const en = {
         "findSimilar": "Find similar Houses",
         "request": "Request to join",
         "joinNow": "Join now",
+        "join": "Join",
+        "inviteOnly": "Invite only",
+        "joinModeMark": {
+          "open": "Open",
+          "openInfo": "Anyone can join right away.",
+          "request": "Request",
+          "requestInfo": "The host says yes to everyone who asks.",
+          "private": "Private",
+          "privateInfo": "Only people with an invite link can join. Not on Explore."
+        },
         "priceInfo": "How the price adds up",
         "priceLine": "{price} per person{est, select, yes { (estimate)} other {}}",
-        "includesFee": "Your share of the place plus Simpulo's service fee",
+        "includesFee": "Your share of the place plus the Simpulo service",
         "max": "You never pay more than {price}",
         "payAfter": "Free to ask – you pay only once the host says yes",
         "spotsLeft": "{count, plural, one {# spot left} other {# spots left}}",
@@ -4044,7 +4069,7 @@ const en = {
       "placePick": "Which place?",
       "placeLink": "Paste the link",
       "finishTitle": "Name your House",
-      "finishPhoto": "Pick a photo",
+      "finishPhoto": "Pick a cover",
       "finishJoin": "Who can join?",
       "finishOffer": "Offer something?",
       "review": "Review",
@@ -4232,7 +4257,7 @@ const en = {
         "optional": "optional",
         "fewer": "Fewer",
         "more": "More",
-        "perPerson": "≈ {price} per person · incl. Simpulo's {fee} %",
+        "perPerson": "≈ {price} per person · incl. Simpulo service",
         "cardRooms": "{count, plural, one {# bedroom} other {# bedrooms}}"
       },
       "autoTitle": {
@@ -4252,9 +4277,12 @@ const en = {
         "request": "Request to join",
         "anyoneNote": "People can join right away.",
         "requestNote": "You approve everyone who wants to join.",
+        "private": "Invite only",
+        "privateNote": "Only people with your invite link. Not on Explore.",
         "offer": "Offer something?",
         "offerHint": "Lessons, coaching, a programme – people pay you for it.",
         "changePhoto": "Change photo",
+        "uploadCover": "Upload your own",
         "workLink": "Link to your work",
         "workLinkPlaceholder": "Instagram, your website – https://…",
         "verifyNote": "Hosts who offer something need to verify before the House goes live.",
@@ -4316,8 +4344,8 @@ const en = {
         "paysCol": "Pays",
         "yours": "Yours",
         "yoursLabel": "Room {n} is yours",
-        "feeNote": "“Pays” includes Simpulo's 10 % – not on your own room.",
-        "feeAll": "“Pays” includes Simpulo's 10 %.",
+        "feeNote": "“Pays” includes the Simpulo service – not on your own room.",
+        "feeAll": "“Pays” includes the Simpulo service.",
         "noTotal": "The rooms' prices follow once the place has a price.",
         "advanced": "Advanced: set the rents by hand",
         "advancedOff": "Split the rents again",
@@ -4344,10 +4372,10 @@ const en = {
         "placeCrew": "Crew decides",
         "nextTitle": "What happens next",
         "next1": "Requests come in – you accept",
-        "next2": "Everyone pays their room + 10 % (held)",
+        "next2": "Everyone pays their room + the Simpulo service (held)",
         "next3": "You book the place and upload the confirmation",
         "next4": "Booked ✓ – the payout goes to you",
-        "ownRoom": "You receive the others' shares and pay your own room plus Simpulo's 10 % yourself ({amount}).",
+        "ownRoom": "You receive the others' shares and pay your own room yourself ({amount}).",
         "getPaid": "Get paid: verify with Stripe (2 min) – needed before the first payment",
         "verifyNow": "Verify now",
         "later": "Later"
@@ -4360,7 +4388,7 @@ const en = {
       "morePeople": "One person more",
       "peopleRange": "Including you · {min}–{max} people",
       "perPersonLive": "≈ {price} per person",
-      "perPersonNote": "What a guest pays: their share and the {percent} % service fee.",
+      "perPersonNote": "What a guest pays: their share and the Simpulo service.",
       "addHostFee": "Add a host fee",
       "parts": { "idea": "The idea", "place": "Where & when", "crew": "Crew & price" },
       "stepLine": "{part} · {left}",
@@ -4391,8 +4419,8 @@ const en = {
       "placeLink": "Link to the place (optional)",
       "placeLinkPlaceholder": "https://",
       "perPerson": "{share} per person",
-      "guestFee": "Guests add a {percent} % service fee ({fee}) – you pay just your share.",
-      "guestFeeMin": "Guests add the minimum service fee ({fee}) – you pay just your share.",
+      "guestFee": "Guests add the Simpulo service ({fee}) – you pay just your share.",
+      "guestFeeMin": "Guests add the Simpulo service ({fee}) – you pay just your share.",
       "budget": "Budget per person",
       "budgetFrom": "From",
       "budgetTo": "To",
@@ -4424,7 +4452,7 @@ const en = {
       "progress": "Step {current} of {total}",
       "hostFee": "Host fee per guest (optional)",
       "hostFeeHint": "For hosts who lead the House – coaching, program, guiding. Shown separately to guests.",
-      "hostFeeEarn": "You earn {amount} per guest after Simpulo's {percent} %"
+      "hostFeeEarn": "You earn {amount} per guest after Simpulo's share"
     },
     "opened": {
       "title": "Your House is open.",
@@ -5261,7 +5289,7 @@ const en = {
       "loginTitle": "Log in to see your payouts",
       "allTimeLine": "{amount} all time",
       "free": "Free",
-      "freeReason": "Simpulo takes nothing from hosts – guests pay the service fee",
+      "freeReason": "Simpulo takes nothing from hosts – guests pay the Simpulo service",
       "accountNone": "Payouts not set up",
       "accountSetUp": "Set up payouts",
       "accountActive": "Payouts to ****{last4}",
@@ -5278,7 +5306,7 @@ const en = {
         "dates": "Dates",
         "guests": "Guests",
         "hostFee": "Host fee",
-        "simpuloFee": "Simpulo fee",
+        "simpuloFee": "Simpulo service",
         "yourEarnings": "Your earnings",
         "rentPassed": "Rent passed on",
         "paidOn": "Paid on",
@@ -5631,7 +5659,7 @@ const en = {
       "leaveDescription": "Your spot opens up again and you'll lose access to the House chat. You can ask to join again later.",
       "leaveConfirm": "Leave House",
       "leavePaidDescription": "You've paid and nobody is on the waitlist to take your spot – you won't get your share back. You lose access to the House chat.",
-      "leaveWaitlistDescription": "Your spot goes to the next person on the waitlist. You get {amount} back – everything but the Simpulo fee ({fee}) – and lose access to the House chat.",
+      "leaveWaitlistDescription": "Your spot goes to the next person on the waitlist. You get {amount} back – everything but the Simpulo service ({fee}) – and lose access to the House chat.",
       "closeTitle": "Cancel this House?",
       "closeDescription": "It disappears from Explore and takes no new requests. Every paid share is refunded in full, and everyone in the House, on the waitlist or with an open request is told.",
       "closeConfirm": "Cancel House",
@@ -5651,7 +5679,7 @@ const en = {
       "occupancy": "{people} in now · {spots} in total",
       "payBy": "Pay by",
       "payByHint": "Everyone pays their share by this date.",
-      "preview": "{total} ÷ {spots} = {perPerson} per person · guests pay {withFee} incl. fee",
+      "preview": "{total} ÷ {spots} = {perPerson} per person · guests pay {withFee} incl. Simpulo service",
       "previewEmpty": "Enter the total to see each share.",
       "hint": "Everyone in the House sees this price and gets a payment request in the House chat.",
       "submit": "Lock accommodation",
@@ -5869,7 +5897,7 @@ const en = {
       "waitlistMovedUp": `{title}: a spot opened – {name} from the waitlist has ${H.waitlistOffer} hours to take it`,
       "waitlistOfferExpired": "{title}: {name} didn't take the spot in time – it goes to the next one on the waitlist",
       "waitlistTookSpot": "{title}: {name} took the free spot from the waitlist",
-      "leftRefund": "{title}: your spot goes to the waitlist – {amount} is on its way back (everything but the Simpulo fee)",
+      "leftRefund": "{title}: your spot goes to the waitlist – {amount} is on its way back (everything but the Simpulo service)",
       "reminderPayDue": "{title}: your share ({price}) is due by tomorrow",
       "reminderPayToday": "{title}: last hours to pay your share ({price})",
       "reminderBookingUpload": "{title}: everyone paid – upload the booking confirmation within {hours}h",
@@ -7264,6 +7292,8 @@ const en = {
       "downloaded": "Your data is downloading",
       "hidePhoto": "Hide my photo until I'm accepted",
       "hidePhotoText": "Hosts see your first name and what you wrote – your photo once they said yes.",
+      "photoSignedIn": "Show my photo only to signed-in members",
+      "photoSignedInText": "Visitors who aren't signed in, search engines and link previews see your initials instead.",
       "showPlans": "Show my plans to others",
       "showPlansText": "Where and when you want to go – only the month and the place. Off: you don't show up in “People going your way”.",
       "hostPage": "Show my host page in search engines",
@@ -7438,7 +7468,7 @@ const en = {
     }
   },
   "policy": {
-    "short": `Cancellation: free until the crew is complete. After paying, only by handing your spot to the waitlist (everything back but the Simpulo fee). Full refund if the host cancels or doesn't confirm the booking in ${H.booking}h.`,
+    "short": `Cancellation: free until the crew is complete. After paying, only by handing your spot to the waitlist (everything back but the Simpulo service). Full refund if the host cancels or doesn't confirm the booking in ${H.booking}h.`,
     "link": "Cancellation rules"
   },
   "housePay": {
@@ -7448,8 +7478,8 @@ const en = {
     "yourRoom": "Your room",
     "period": "Dates",
     "share": "Your share",
-    "fee": "Simpulo fee (10 %)",
-    "feeMin": "Simpulo fee (minimum)",
+    "fee": "Simpulo service",
+    "feeMin": "Simpulo service",
     "total": "Total",
     "orCard": "or pay with card",
     "cardNumber": "Card number",
@@ -7623,7 +7653,7 @@ const en = {
     "none": "No refund – left after paying",
     "reason": {
       "booking_not_confirmed": `The host didn't confirm the booking within ${H.booking} hours, so every share goes back.`,
-      "spot_transferred": "Your spot went to the waitlist – everything but the Simpulo fee goes back.",
+      "spot_transferred": "Your spot went to the waitlist – everything but the Simpulo service goes back.",
       "cancelled": "You left the House – your share goes back.",
       "host_cancelled": "The host cancelled the House – your whole share goes back.",
       "forfeited": "You left after paying and nobody on the waitlist took your spot – no refund (see the cancellation rules)."
@@ -7777,9 +7807,9 @@ const en = {
       "fieldHintMax": "Guestlists, coaching, hosted dinners – per person, on top of the stay. At most {max} (your lowest share).",
       "verifiedOnly": "Pro hosts can add a paid host experience on top of the stay.",
       "share": "Stay share",
-      "fee": "Simpulo fee",
+      "fee": "Simpulo service",
       "total": "Total",
-      "lockPreview": "{total} ÷ {spots} = {perPerson} stay + {programme} host experience + {fee} fee = {withFee} per guest",
+      "lockPreview": "{total} ÷ {spots} = {perPerson} stay + {programme} host experience + {fee} Simpulo service = {withFee} per guest",
       "youReceive": "You receive {amount} per guest – the stay share plus the whole host experience.",
       "capped": "Host experience capped at the share: {amount}.",
       "colProgramme": "Host exp.",
@@ -7878,8 +7908,8 @@ const en = {
           "text": "See every request, chat first and accept who fits. Nobody's in without your yes."
         },
         {
-          "title": "No hosting fees",
-          "text": "Simpulo takes nothing from you – your crew can even cover your spot. Guests pay a {percent} % service fee, shown before they pay."
+          "title": "Free to host",
+          "text": "Simpulo takes nothing from you – your crew can even cover your spot. Guests pay the Simpulo service, already in their price."
         },
         {
           "title": "We handle the rest",
@@ -7903,7 +7933,7 @@ const en = {
         },
         {
           "question": "What does Simpulo charge?",
-          "answer": "Hosts pay nothing. Each guest pays their share plus a {percent} % service fee, shown as its own line before they pay – on a {share} share that's {fee}. You receive every guest's full share. The fee covers the requests, the House chat and holding everyone's money until the House is complete and the place is booked."
+          "answer": "Hosts pay nothing. Each guest pays their share plus the Simpulo service ({percent} %), already in their price – on a {share} share that's {fee}. You receive every guest's full share. The Simpulo service covers the requests, the House chat and holding everyone's money until the House is complete and the place is booked."
         }
       ],
       "ctaTitle": "Your people are out there.",
@@ -8038,12 +8068,12 @@ const en = {
       },
       "cancellation": {
         "question": "Can I cancel?",
-        "answer": "Until the crew is complete, you can withdraw your request or leave your spot any time, for free. After paying, you can hand your spot to the next person on the waitlist and get everything back except the service fee; if nobody takes it, there's no refund. If the host cancels or doesn't confirm the booking within {hours}h after everyone paid, you get everything back.",
+        "answer": "Until the crew is complete, you can withdraw your request or leave your spot any time, for free. After paying, you can hand your spot to the next person on the waitlist and get everything back except the Simpulo service; if nobody takes it, there's no refund. If the host cancels or doesn't confirm the booking within {hours}h after everyone paid, you get everything back.",
         "link": "All cancellation rules →"
       },
       "fees": {
         "question": "What does Simpulo charge?",
-        "answer": "A {percent} % service fee on your share, at least €{min} per guest and booking – already in every price you see. Nothing else."
+        "answer": "The Simpulo service: {percent} % on your share, at least €{min} per guest and booking – already in every price you see. Nothing else."
       },
       "people": {
         "question": "Who will I live with?",
@@ -8189,13 +8219,13 @@ const en = {
     "cityFaq": {
       "how": { "q": "How does co-living in {name} work?", "a": "A host opens a House in {name} – a place, a few weeks, a theme. You ask to join with a short note, the host says yes or not, and once the crew is complete everyone pays an equal share of the place." },
       "length": { "q": "How long do Houses in {name} last?", "a": "Each House sets its own dates – from a long weekend to a few months. The dates and nights are on every House card." },
-      "cost": { "q": "What does it cost?", "a": "Every House shows its price per person: an equal share of the place, plus Simpulo's {percent} % service fee on your share. Asking is free; nothing is charged before the host says yes." },
+      "cost": { "q": "What does it cost?", "a": "Every House shows its price per person: an equal share of the place, plus the Simpulo service ({percent} %) on your share. Asking is free; nothing is charged before the host says yes." },
       "open": { "q": "Can I open my own House in {name}?", "a": "Yes. Open a House with a theme and dates, bring a place or find one with your crew, and choose who joins." }
     },
     "collectionFaq": {
       "what": { "q": "What are {name}?", "a": "Houses on Simpulo that fit this theme – shared places for a few weeks, each opened by a host who says what it's about." },
       "who": { "q": "Who joins these Houses?", "a": "People who want the same kind of trip. You see the host and the crew before you ask, and nobody is in without the host's yes." },
-      "cost": { "q": "What does it cost?", "a": "Every House shows its price per person: an equal share of the place, plus Simpulo's {percent} % service fee on your share. Asking is free." },
+      "cost": { "q": "What does it cost?", "a": "Every House shows its price per person: an equal share of the place, plus the Simpulo service ({percent} %) on your share. Asking is free." },
       "open": { "q": "Can I host one myself?", "a": "Yes – open a House with this theme, set the dates and the crew size, and choose who joins." }
     },
     "collectionIntro": "Every House is a shared place for a few weeks, with a host who chooses the crew. Asking to join is free – you pay your share only once the host says yes and the crew is complete.",
@@ -8679,7 +8709,7 @@ const en = {
         },
         "s3": {
           "q": "How do you split the cost fairly?",
-          "a": "Split the place equally, and decide it before anyone books. Arguments about who got the bigger room cost more goodwill than the room is worth – if rooms differ a lot, settle that once, openly, at the start.\n\nOn Simpulo the price per person is on the House before you ask: the place divided by the crew, plus a {fee} % service fee on your share. You pay only after the host has said yes and the crew is complete, so nobody pays for a house that never fills."
+          "a": "Split the place equally, and decide it before anyone books. Arguments about who got the bigger room cost more goodwill than the room is worth – if rooms differ a lot, settle that once, openly, at the start.\n\nOn Simpulo the price per person is on the House before you ask: the place divided by the crew, plus the Simpulo service ({fee} %) on your share. You pay only after the host has said yes and the crew is complete, so nobody pays for a house that never fills."
         },
         "s4": {
           "q": "How do you know the others are a good fit?",
@@ -8691,7 +8721,7 @@ const en = {
         },
         "s6": {
           "q": "What if someone drops out?",
-          "a": "Plan for it. Before the place is paid, anyone can step back without cost – that's why nobody should pay until the crew is complete. After payment, the fairest way out is handing the spot to someone else.\n\nOn Simpulo a full House can keep a short waitlist: if someone leaves, the next person gets the spot offered, and the one who left gets their share back except the service fee. Nobody is left paying for an empty room."
+          "a": "Plan for it. Before the place is paid, anyone can step back without cost – that's why nobody should pay until the crew is complete. After payment, the fairest way out is handing the spot to someone else.\n\nOn Simpulo a full House can keep a short waitlist: if someone leaves, the next person gets the spot offered, and the one who left gets their share back except the Simpulo service. Nobody is left paying for an empty room."
         }
       },
       "roommatesMonth": {
@@ -8738,7 +8768,7 @@ const en = {
         },
         "s3": {
           "q": "How do you split rent, bills and extras?",
-          "a": "Keep the place simple: an equal share for everyone, decided before anyone pays. Extras like groceries or a cleaner are easier in a small shared pot that one person keeps track of.\n\nOn Simpulo the place is shared equally, and every House shows its price per person with Simpulo's {fee} % service fee on top. You pay once the crew is complete, so the per-person price can't change because someone didn't show up."
+          "a": "Keep the place simple: an equal share for everyone, decided before anyone pays. Extras like groceries or a cleaner are easier in a small shared pot that one person keeps track of.\n\nOn Simpulo the place is shared equally, and every House shows its price per person with the Simpulo service ({fee} %) included. You pay once the crew is complete, so the per-person price can't change because someone didn't show up."
         },
         "s4": {
           "q": "How do you keep work and home apart?",
@@ -8772,7 +8802,7 @@ const en = {
         },
         "s4": {
           "q": "Is it cheaper than travelling alone?",
-          "a": "Usually, yes. A shared house costs less per person than a hotel room of the same standard, and cooking together saves more.\n\nOn Simpulo everyone pays an equal share of the place, plus a {fee} % service fee on their share. Nothing is charged before the host says yes and the crew is complete, so you never pay for a group that didn't happen."
+          "a": "Usually, yes. A shared house costs less per person than a hotel room of the same standard, and cooking together saves more.\n\nOn Simpulo everyone pays an equal share of the place, plus the Simpulo service ({fee} %) on their share. Nothing is charged before the host says yes and the crew is complete, so you never pay for a group that didn't happen."
         },
         "s5": {
           "q": "Who is it for – and who not?",
@@ -8871,11 +8901,11 @@ const en = {
       "place": "{place} for {nights} nights",
       "people": "people, you included",
       "share": "each – you too",
-      "fee": "service fee per guest, not you",
+      "fee": "Simpulo service per guest, not you",
       "pro": "Pro: {perGuest} host fee × {guests} guests",
       "simpulo": "Simpulo keeps {percent} %",
       "earn": "you earn as a Pro host",
-      "minFee": "Guests pay a {percent} % service fee on their share, at least €{min} per booking – already in the price they see."
+      "minFee": "Guests pay the Simpulo service on their share, at least €{min} per booking – already in the price they see."
     },
     "home": {
       "eyebrow": "Host from your place",
@@ -9088,6 +9118,10 @@ const en = {
     "placeLine": "🏢 Place not chosen yet · pick it later, alone or with your crew",
     "hostNote": "You'll live in this House as the Host.",
     "budgetHint": "Shown as a range with “est.” until the place is picked."
+  },
+  "houseMosaic": {
+    "spots": "{count, plural, one {+# spot} other {+# spots}}",
+    "beFirst": "Be the first"
   },
   "coverPicker": {
     "label": "Cover photos",
@@ -10040,7 +10074,7 @@ const en = {
     "number": "Receipt no. {id}",
     "share": "Share: {amount}",
     "hostExperience": "Host experience: {amount}",
-    "fee": "Simpulo fee (included): {amount}",
+    "fee": "Simpulo service (included): {amount}",
     "total": "Total paid: {amount}",
     "paid": "Paid {date} with {brand} ****{last4}"
   }

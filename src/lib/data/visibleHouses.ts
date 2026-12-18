@@ -1,4 +1,5 @@
 import { examples, showsExamples, type PlatformPhase } from "@/config/platform";
+import { isPrivateHouse } from "@/lib/houseModel";
 import type { Stay } from "../types";
 
 /** The dataset's Suggested Houses (lib/data/suggestedHouses.ts) – their ids. The old example Houses (pre-launch, beta) are `kind: "suggested"`
@@ -16,7 +17,8 @@ export function getVisibleHouses<T extends Pick<Stay, "id" | "isExample" | "vibe
   // A proposal someone started for an overlapping time (CLAUDE.md "Suggested → Start this House"): the real House shows instead.
   // A hidden idea (active: false, CLAUDE.md "Ideen: Reihenfolge, active, pinned") shows nowhere.
   const suggested = stays.filter((s) => isDatasetSuggestion(s) && (s as { active?: boolean }).active !== false && !startedFor(stays, s));
-  const rest = stays.filter((s) => !isDatasetSuggestion(s));
+  // A private House (invite link only, CLAUDE.md "Beitritts-Modus pro House") is never in a public list.
+  const rest = stays.filter((s) => !isDatasetSuggestion(s) && !isPrivateHouse(s as Pick<Stay, "joinMode">));
   const real = rest.filter((s) => !s.isExample);
   if (!showsExamples(phase)) return [...real, ...suggested];
   const live = real.filter((s) => s.status === "published" || s.status === "booked");

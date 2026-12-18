@@ -1,6 +1,7 @@
 "use client";
 
 import { AdminCoverPools, coverNumbers } from "@/components/admin/AdminCoverPools";
+import { COVER_PHOTO_POOLS } from "@/lib/covers/getHouseCover";
 import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { ROOM_TIERS } from "@/config/houses";
 import { CHECKOUT_POLICY } from "@/config/checkout";
@@ -774,7 +775,7 @@ export function AdminPlatform({ facts = null }: { /** What only the server sees 
   // Überblick (four tiles, no scrolling) · Einstellungen (phase, values, rules) · Tools (?view=tools) · Launch-Vorbereitung with its Unterreiter:
   // Backlog (config/backlog.ts) · Launch (the checklist, config/launch.ts) · Plattform-Pflichten (config/obligations.ts).
   // The capsule in ?tab= (pushed – back works); the old ?view=tools leads to ?tab=tools.
-  const systemUrl = useAdminTab<SystemView>(["overview", "settings", "tools", "prepare", "images"], "overview");
+  const systemUrl = useAdminTab<SystemView>(COVER_PHOTO_POOLS ? ["overview", "settings", "tools", "prepare", "images"] : ["overview", "settings", "tools", "prepare"], "overview");
   const view = systemUrl.tab;
   const setView = (next: SystemView) => systemUrl.open(next);
   const [prepChosen, setPrepChosen] = useState<"backlog" | "launch" | "duties">("backlog");

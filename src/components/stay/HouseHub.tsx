@@ -6,6 +6,9 @@
 // Crew · Costs · Votes · Tasks · House rules · The place. Host and crew see the same page; the crew may start votes and add tasks, suggest a
 // rule change (it becomes a vote); asking for shares, taking requests, removing people and the settings are the host's. An empty tile says one
 // sentence and offers its action. ?focus=<tile> (or pay/requests/invite/booking) scrolls to a tile and lights it up; pay opens the pay sheet.
+import { ShareBreakdown } from "@/components/ui/ShareBreakdown";
+import { priceForMember } from "@/lib/pricing";
+import { JOIN_MODES, joinModeOf } from "@/lib/houseModel";
 import { openContactSimpulo } from "@/lib/contactSimpulo";
 import { PLACES_OWNER } from "@/lib/placesOwner";
 import { Check, ChevronDown, MessageCircle, Plus } from "lucide-react";
@@ -373,7 +376,7 @@ function CrewTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: Sta
 
 // ── Costs ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Costs (CLAUDE.md "Costs statt Money"): the place's total, the share per person (Simpulo's fee apart), who paid. Hosts earn nothing here. */
+/** Costs (CLAUDE.md "Costs statt Money"): the place's total, your share as one end price ("What's included" folds the Simpulo service), who paid. Hosts earn nothing here. */
 function CostsTile({ id, lit, stay, isHost, onPay }: { id: Tile; lit: boolean; stay: Stay; isHost: boolean; onPay: () => void }) {
   const t = useTranslations("houseHub.costs");
   const store = useStore();
@@ -398,19 +401,11 @@ function CostsTile({ id, lit, stay, isHost, onPay }: { id: Tile; lit: boolean; s
                 <dd className="text-right text-ink">{fmtMoney(total, stay.currency)}</dd>
               </>
             )}
-            {share !== null && (
-              <>
-                <dt className="text-muted">{t("yourShare")}</dt>
-                <dd className="text-right font-semibold text-ink">{fmtMoney(share, stay.currency)}</dd>
-              </>
-            )}
-            {mine && mine.fee > 0 && (
-              <>
-                <dt className="text-muted">{t("fee")}</dt>
-                <dd className="text-right text-ink">{fmtMoney(mine.fee, stay.currency)}</dd>
-              </>
-            )}
           </dl>
+          {share !== null && (
+            // Your share as one end price; rent share · Simpulo service folded under "What's included" (the host pays no service).
+            <ShareBreakdown rentShare={share} service={mine ? mine.fee : priceForMember(stay, isHost ? me : null, share).service} currency={stay.currency} />
+          )}
           {mine && (
             <div data-hub-my-share className="flex flex-wrap items-center gap-2">
               <span className="min-w-0 flex-1 text-small text-muted">{mine.status === "paid" ? t("paid") : mine.claimedPaidAt ? t("waitingHost") : t("open")}</span>
@@ -656,8 +651,8 @@ function SettingsBody({ stay }: { stay: Stay }) {
       <section className="flex flex-col gap-2">
         <h3 className="text-small font-semibold text-ink">{t("join")}</h3>
         <div className="flex flex-wrap gap-2">
-          {(["request", "instant"] as const).map((mode) => (
-            <PanelCapsule key={mode} on={(stay.joinMode ?? "request") === mode} onClick={() => store.patchHouse(stay.id, { joinMode: mode })}>
+          {JOIN_MODES.map((mode) => (
+            <PanelCapsule key={mode} on={joinModeOf(stay) === mode} onClick={() => store.patchHouse(stay.id, { joinMode: mode })}>
               {t(`joinMode.${mode}`)}
             </PanelCapsule>
           ))}

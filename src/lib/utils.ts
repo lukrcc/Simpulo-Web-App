@@ -126,12 +126,13 @@ export { VIBES };
  * shown. Without an id (a draft preview) the House's own photos as before; the host's photos only as the last resort.
  */
 export function housePhotos(stay: Pick<Stay, "photos" | "coverImageOverride"> & Partial<Stay>, host?: Pick<User, "photos">): string[] {
-  const safe = (stay.photos ?? []).filter((p) => stay.photoInfo?.[p]?.source !== "listing_preview");
-  const themes = safe.length ? safe : (host?.photos.slice(1) ?? []);
+  // Never a profile photo (CLAUDE.md "Karten: ein großes Foto"): no host portraits as a House's pictures.
+  void host;
+  const themes = (stay.photos ?? []).filter((p) => stay.photoInfo?.[p]?.source !== "listing_preview" && !p.includes("/mock/users/"));
   const own = stay.coverImageOverride ? [stay.coverImageOverride, ...themes.slice(1).filter((p) => p !== stay.coverImageOverride)] : themes;
   const cover = stay.id ? getHouseCover(stay as Stay)?.src : undefined;
   const list = cover ? [cover, ...own.filter((p) => p !== cover)] : own;
-  return list.length > 0 ? list : (host?.photos.slice(0, 1) ?? []);
+  return list;
 }
 
 /** Every common currency (src/lib/currency.ts), for the pickers. */

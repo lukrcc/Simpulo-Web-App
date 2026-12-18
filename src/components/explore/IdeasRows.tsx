@@ -4,6 +4,7 @@
 // ideas – no buttons, the whole card opens "This House doesn't exist yet" with "I'm in" and "Host it instead") → "Places for a crew" (Simpulo
 // Places, the card opens the place's page with "Start a House here"). Both rows run to the window's right edge; the cards are the Explore
 // card's size (.explore-slide). Within a row no picture twice: a repeat takes the next one from its place's library.
+import { CardCover } from "@/components/HouseCard";
 import { coverChoicesOf } from "@/lib/covers/getHouseCover";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -13,7 +14,6 @@ import { HouseCard } from "@/components/HouseCard";
 import { PlaceCard } from "@/components/places/PlaceCard";
 import { Button } from "@/components/ui/ActionButton";
 import { RowHead } from "@/components/ui/CardRow";
-import { Img } from "@/components/ui/Img";
 import { Sheet } from "@/components/ui/Sheet";
 import { Shelf } from "@/components/ui/Shelf";
 import { IDEAS_ROW_MAX, PLACES_ROW_MAX } from "@/config/explore";
@@ -96,7 +96,7 @@ export function IdeaPanel({ idea, onClose }: { idea: Stay | null; onClose: () =>
       {live && (
         <div data-idea-panel={live.id} className="flex flex-col gap-5">
           <div className="relative aspect-video overflow-hidden rounded-2xl bg-surface">
-            {housePhotos(live)[0] && <Img src={housePhotos(live)[0]} alt="" fill sizes="440px" className="object-cover" />}
+            <CardCover stay={live} />
           </div>
           <div>
             <p className="text-eyebrow uppercase text-muted">{t("panelEyebrow")}</p>

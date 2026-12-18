@@ -13,6 +13,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { HouseCard } from "@/components/HouseCard";
 import { IdeaPanel } from "@/components/explore/IdeasRows";
+import { IdeasGrid } from "@/components/explore/IdeasGrid";
+import { EXPLORE_GRID_THRESHOLD } from "@/config/explore";
 import { PlaceCard } from "@/components/places/PlaceCard";
 import { Shelf } from "@/components/ui/Shelf";
 import { realThenIdeas } from "@/lib/exploreMix";
@@ -151,6 +153,11 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
     return realThenIdeas(real.filter((s) => upcoming(s) && byChips(s)), ideas.filter((s) => upcoming(s) && byChips(s)));
   }, [today, real, ideas, byChips]);
 
+  // Adaptive (CLAUDE.md "Kuratierte Ideas mit festem Bild + adaptives Explore"): under EXPLORE_GRID_THRESHOLD real open Houses the page is
+  // "Where to next" (the real Houses as a row, only with at least one) and the ideas as a grid; from the threshold on, the rows below.
+  const realOpen = today === null ? [] : real.filter((s) => s.status === "published" && s.acceptingRequests && s.startDate >= today && byChips(s)).toSorted((a, b) => a.startDate.localeCompare(b.startDate));
+  const gridMode = realOpen.length < EXPLORE_GRID_THRESHOLD;
+
   if (today === null) return null;
 
   const photosOf = (s: Stay) => housePhotos(s, s.isExample ? undefined : findUser(store, s.hostId));
@@ -193,8 +200,19 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
       <SeeAllCard key="see-all" href={seeAllOf(shelf)} label={t("seeAllCount", { count: shelf.filter.places ? places.length : stays.length })} />,
     );
 
+  if (gridMode && forYouShelf) {
+    const gridIdeas = realThenIdeas([], ideas.filter((s) => s.endDate >= today && byChips(s)));
+    return (
+      <div data-explore-shelves data-explore-mode="grid" className="page-container explore-width pb-16">
+        {realOpen.length > 0 &&
+          carouselRow("forYou", { title: me ? t("forYouName", { name: firstName(me) }) : t("forYou"), icon: forYouShelf.icon, href: seeAllOf(forYouShelf) }, row(realOpen.slice(0, SHELF_MAX), true), realOpen.length > SHELF_MAX ? <SeeAllCard key="see-all" href={seeAllOf(forYouShelf)} label={t("seeAllCount", { count: realOpen.length })} /> : null)}
+        <IdeasGrid ideas={gridIdeas} title={t("ideasGrid")} sub={t("ideasGridSub")} />
+      </div>
+    );
+  }
+
   return (
-    <div data-explore-shelves className="page-container explore-width pb-16">
+    <div data-explore-shelves data-explore-mode="rows" className="page-container explore-width pb-16">
       {/* No head row any more (CLAUDE.md "Explore-Kopf aufgeräumt ohne Kapseln"): "Spotlight ✨" is the first heading under the navigation. */}
       {/* Then only rows, in EXPLORE_SHELVES' order; empty ones are gone. */}
       {carousel.length > 0 && forYouShelf &&

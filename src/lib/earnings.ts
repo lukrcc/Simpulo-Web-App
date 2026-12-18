@@ -166,7 +166,7 @@ export function earningsFor(data: { stays: readonly Stay[]; payments: readonly P
 
 /** The table as CSV, for the tax return: one line per House. */
 export function earningsCsv(earnings: Earnings): string {
-  const head = ["House", "Start", "End", "Guests", "Host fee", "Simpulo fee", "Your earnings", "Rent passed on", "Payout", "Currency", "Status", "Payout date"];
+  const head = ["House", "Start", "End", "Guests", "Host fee", "Simpulo service", "Your earnings", "Rent passed on", "Payout", "Currency", "Status", "Payout date"];
   const cell = (value: string | number) => {
     const text = String(value);
     return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;

@@ -5,8 +5,16 @@ import { useTranslations } from "next-intl";
 import { useFormat } from "@/i18n/format";
 import type { Currency, Stay } from "@/lib/types";
 import { usePreferredCurrency } from "@/lib/usePreferredCurrency";
+import { useStore } from "@/lib/store";
+import { useHydrated } from "@/lib/useHydrated";
 
-type PricedStay = Pick<Stay, "accommodationStatus" | "pricePerPerson" | "budgetPerPerson" | "currency"> & Partial<Pick<Stay, "hostFeePerPerson">>;
+type PricedStay = Pick<Stay, "accommodationStatus" | "pricePerPerson" | "budgetPerPerson" | "currency"> & Partial<Pick<Stay, "hostFeePerPerson" | "hostId">>;
+
+/** The viewer for prices – after the mount only (the first render is the guest's price). The host sees their own share without service. */
+function usePriceViewer(): string | null {
+  const me = useStore().currentUserId;
+  return useHydrated() ? me : null;
+}
 
 /** An amount of the House in the viewer's currency (profile, else browser) and number format. */
 export function useViewerAmount(): (amount: number, from: Currency) => string {
@@ -21,7 +29,8 @@ export function useViewerPrice(stay: PricedStay & Partial<Pick<Stay, "priceCap">
   const format = useFormat();
   const currency = usePreferredCurrency() ?? "EUR";
   const locale = useFormatLocale();
-  return format.viewerPrice(stay, currency, locale);
+  const viewer = usePriceViewer();
+  return format.viewerPrice(stay, currency, locale, viewer);
 }
 
 /** One price on a photo card: "€560 pp" and a small grey "est." after it for a variable price. */
@@ -42,5 +51,6 @@ export function useViewerPriceLabel(stay: PricedStay): string {
   const format = useFormat();
   const currency = usePreferredCurrency() ?? "EUR";
   const locale = useFormatLocale();
-  return format.viewerPriceLabel(stay, currency, locale);
+  const viewer = usePriceViewer();
+  return format.viewerPriceLabel(stay, currency, locale, viewer);
 }

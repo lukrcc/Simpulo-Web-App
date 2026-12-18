@@ -306,10 +306,12 @@ export interface FormState {
   hostRoom: number;
   /** Started from a Suggested House (?template=, CLAUDE.md "Suggested Houses haben keine eigene Seite"): its id ("" = none) – Stay.templateId */
   templateId: string;
-  /** How people join: a request (the default) or straight in – Stay.joinMode */
-  joinMode: "request" | "instant";
+  /** How people join (CLAUDE.md "Beitritts-Modus pro House"): straight in · a request (the default) · invite link only – Stay.joinMode */
+  joinMode: "open" | "request" | "private";
   /** The picture was picked by hand ("Change photo") – it stays, whatever the place or theme does (CLAUDE.md "Start a House – Bild automatisch") */
   photoPicked: boolean;
+  /** The picked cover from the image API with photographer/source (CLAUDE.md "Karten: ein großes Foto") – stored on the House */
+  coverImage?: import("@/lib/data/ideas").IdeaCover | null;
 }
 
 export const initialForm: FormState = {
@@ -409,6 +411,7 @@ export const initialForm: FormState = {
   templateId: "",
   joinMode: "request",
   photoPicked: false,
+  coverImage: null,
 };
 
 /** The edit page (and "Open again") start from the House as it is. */
@@ -788,6 +791,7 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
     languages: languages.length > 1 ? languages.slice(1) : undefined,
     photos: form.photos.length > 0 ? form.photos : editing?.photos,
     cover: form.cover && form.photos[0] === form.cover.url ? form.cover : editing?.cover,
+    coverImage: form.coverImage && form.photos[0] === form.coverImage.src ? form.coverImage : editing?.coverImage,
     currency: locked && editing ? editing.currency : currencyOf(form, me, preferredCurrency),
     pricePerPerson: set ? set.share : editing?.pricePerPerson,
     totalPrice: set ? set.total : editing?.totalPrice,
@@ -1209,6 +1213,8 @@ function cleanForm(input: object): FormState {
     ...input,
     ...(layers && { people: layers.people, activities: layers.activities }),
     ...(old.datesMode === "month" && { datesMode: "flexible" }),
+    // The old "instant" is "open" (CLAUDE.md "Beitritts-Modus pro House").
+    ...((input as { joinMode?: unknown }).joinMode === "instant" && { joinMode: "open" }),
     // Before several themes an own theme was always the main one.
     ...(typeof old.ownThemeFirst !== "boolean" && typeof old.customVibe === "string" && { ownThemeFirst: true }),
     ...(typeof old.durationStep !== "number" && typeof old.durationDays === "number" && old.durationDays > 0 && { durationStep: nearestDurationStep(old.durationDays) }),
@@ -1249,7 +1255,7 @@ function fitPhoto(form: FormState): FormState {
   // Not a library picture (an upload: data:/https:) – the host's own.
   if (!first.startsWith("/")) return form;
   const place = form.city.trim() || form.region.trim();
-  if (form.photoPicked && [...houseImagesFor(place, Infinity), ...MOOD_HOUSE_IMAGES].some((i) => i.src === first)) return form;
+  if (form.photoPicked && (form.coverImage?.src === first || [...houseImagesFor(place, Infinity), ...MOOD_HOUSE_IMAGES].some((i) => i.src === first))) return form;
   return { ...form, photos: [], photoPicked: false };
 }
 

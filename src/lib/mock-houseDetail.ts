@@ -26,7 +26,7 @@ export function withHouseDetail(stay: Stay): Stay {
     ...(/pool/.test(text) || stay.space?.shared?.includes("pool") ? (["pool"] as const) : []),
     ...(/desk|cowork|work/.test(text) || stay.space?.shared?.includes("workspace") ? (["workspace"] as const) : []),
   ];
-  // About a quarter join straight in; the rest ask (the default).
-  const joinMode = stay.joinMode ?? (seed % 4 === 0 ? "instant" : "request");
+  // About a quarter join straight in, a few are private (invite link only – never the current mock user's own); the rest ask (the default).
+  const joinMode = stay.joinMode ?? (seed % 4 === 0 ? "open" : seed % 17 === 6 && !stay.isExample && stay.hostId !== "u1" ? "private" : "request");
   return { ...stay, interests, amenities, joinMode };
 }

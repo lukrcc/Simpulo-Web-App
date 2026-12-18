@@ -37,5 +37,9 @@ export const includedOfferOf = (s: ModelStay) => {
   return offer?.included ? offer : null;
 };
 
-/** How people get in (CLAUDE.md "House-Detail"): "request" (the default – the host says yes) or "instant" (straight in). */
-export const joinModeOf = (s: Pick<Stay, "joinMode">): "request" | "instant" => s.joinMode ?? "request";
+/** How people get in (CLAUDE.md "Beitritts-Modus pro House"): "open" (straight in), "request" (the default – the host says yes) or
+ *  "private" (only through an invite link; nowhere public). The old "instant" is "open". */
+export type JoinMode = "open" | "request" | "private";
+export const JOIN_MODES: readonly JoinMode[] = ["open", "request", "private"];
+export const joinModeOf = (s: Pick<Stay, "joinMode">): JoinMode => (s.joinMode === "instant" || s.joinMode === "open" ? "open" : s.joinMode === "private" ? "private" : "request");
+export const isPrivateHouse = (s: Pick<Stay, "joinMode">) => joinModeOf(s) === "private";

@@ -1,7 +1,8 @@
 "use client";
 
-// The Dev menu (dev only, never for users; CLAUDE.md "Dev-Menü entschlackt"): a small translucent pill in the bottom-left corner opens a
-// compact graphite panel – three groups Setup · User · Flows, no scrolling at 1469 × 776. Every label a fixed width left, its control
+// The Dev menu (dev only, never for users; CLAUDE.md "Dev-Menü – runder Button, Farben pro Abschnitt"): a small translucent circle with a
+// wrench in the bottom-left corner opens a 600px graphite panel up and to the right – four groups Setup (blue) · User (violet) · Flows (green)
+// · Design (orange), each row in one line, no scrolling at 1469 × 776. Every label a fixed width left, its control
 // right-aligned. Everything is kept in this browser.
 import { isIdentityVerified, useSetOwnerIdentity } from "@/lib/ownerIdentity";
 import { useMyPlaces, useOwnerLive } from "@/lib/viewMode";
@@ -14,6 +15,7 @@ import { APP_MODE } from "@/lib/appMode";
 import { setDevSetting, useDevSetting } from "@/lib/devSettings";
 import { getCurrentUser, resetMockData, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { Wrench } from "lucide-react";
 
 export function DevSwitcher() {
   if (APP_MODE !== "dev") return null;
@@ -25,10 +27,10 @@ export function DevSwitcher() {
   );
 }
 
-/** A capsule row in the dark style: a ground a step lighter than the panel, the chosen one white with dark words; no edges. */
+/** A capsule row in the dark style: a ground a step lighter than the panel, the chosen one in its section's colour with dark words; one line. */
 function DevCapsules<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly { value: T; content: string }[]; onChange: (value: T) => void }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap justify-end gap-1.5">
+    <div role="radiogroup" aria-label={label} className="flex flex-nowrap justify-end gap-1.5">
       {options.map((o) => (
         <button
           key={o.value}
@@ -36,7 +38,7 @@ function DevCapsules<T extends string>({ label, value, options, onChange }: { la
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className="h-7 whitespace-nowrap rounded-full bg-(--dev-cap) px-2.5 text-small font-medium text-(--dev-text) transition-colors duration-150 hover:bg-(--dev-cap-hover) aria-checked:bg-(--dev-pick-bg) aria-checked:text-(--dev-pick-text)"
+          className="h-7 whitespace-nowrap rounded-full bg-(--dev-cap) px-2.5 text-small font-medium text-(--dev-text) transition-colors duration-150 hover:bg-(--dev-cap-hover) aria-checked:bg-(--dev-accent,var(--dev-pick-bg)) aria-checked:font-semibold aria-checked:text-(--dev-pick-text)"
         >
           {o.content}
         </button>
@@ -80,14 +82,14 @@ function DevSwitcherInner() {
           <button type="button" aria-label={t("closePanel")} tabIndex={-1} onClick={close} className="fixed inset-0 cursor-default" />
           <div
             id="dev-switcher-panel"
-            className="dev-panel animate-fade-in relative flex max-h-[calc(100dvh-var(--bottom-clear)-var(--safe-top)-5rem)] w-[480px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-[20px] bg-(--dev-bg) text-(--dev-text) shadow-(--shadow-float) md:max-h-[calc(100dvh-4rem)]"
+            className="dev-panel animate-fade-in relative flex max-h-[calc(100dvh-var(--bottom-clear)-var(--safe-top)-5rem)] w-[600px] max-w-[90vw] flex-col overflow-hidden rounded-[20px] bg-(--dev-bg) text-(--dev-text) shadow-(--shadow-float) md:max-h-[calc(100dvh-4rem)]"
           >
-            <div className="flex shrink-0 items-center justify-between px-5 pb-1 pt-4">
+            <div className="flex shrink-0 items-center justify-between px-5 pb-0.5 pt-3">
               <span className="text-eyebrow uppercase text-(--dev-muted)">{t("devLabel")}</span>
               <WindowSize />
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
-              <DevSection title={t("sectionSetup")}>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-3">
+              <DevSection title={t("sectionSetup")} color="var(--dev-setup)">
                 {/* "Mock data" (CLAUDE.md "Daten: Test / Launch"): the full test set (the phase live) or the release day for a newly registered
                     person – no Houses, no invented people. Reloads. */}
                 <DevRow label={t("mockData")}>
@@ -125,7 +127,7 @@ function DevSwitcherInner() {
                   )}
                 </DevRow>
               </DevSection>
-              <DevSection title={t("sectionUser")}>
+              <DevSection title={t("sectionUser")} color="var(--dev-user)">
                 {/* Signed in as the dev user (Lukas, u1) or a guest. */}
                 <DevRow label={t("authState")}>
                   <DevCapsules label={t("authState")} value={currentUserId ? "in" : "guest"} onChange={(value) => (value === "in" ? store.login("u1") : store.logout())} options={(["in", "guest"] as const).map((value) => ({ value, content: t(`authState_${value}`) }))} />
@@ -147,13 +149,9 @@ function DevSwitcherInner() {
                   <DevCapsules label={t("placeApproved")} value={ownerLive ? "on" : "off"} onChange={(value) => (value === "on" ? store.approvePlaces() : myPlaces.filter((p) => p.listing?.status === "live").forEach((p) => store.updatePlace(p.id, {}, { status: "in_review" })))} options={noYes} />
                 </DevRow>
               </DevSection>
-              <DevSection title={t("sectionFlows")}>
+              <DevSection title={t("sectionFlows")} color="var(--dev-flows)">
                 <DevRow label={t("findResult")}>
                   <DevCapsules label={t("findResult")} value={findResultSim} onChange={(value) => setDevSetting("findResult", value)} options={(["auto", "a", "b", "c"] as const).map((value) => ({ value, content: t(`findResult_${value}`) }))} />
-                </DevRow>
-                {/* Light mode's notch: flat (default) or a soft vertical gradient – to compare. */}
-                <DevRow label={t("notchSurface")}>
-                  <DevCapsules label={t("notchSurface")} value={notchSurface} onChange={(value) => setDevSetting("notchSurface", value)} options={(["flat", "gradient"] as const).map((value) => ({ value, content: t(`notchSurface_${value}`) }))} />
                 </DevRow>
                 <DevRow label={t("nowTile")}>
                   <DevCapsules label={t("nowTile")} value={nowTileSim} onChange={(value) => setDevSetting("nowTile", value)} options={(["auto", "now", "next", "none"] as const).map((value) => ({ value, content: t(`nowTile_${value}`) }))} />
@@ -165,41 +163,50 @@ function DevSwitcherInner() {
                   </Link>
                 </DevRow>
               </DevSection>
+              <DevSection title={t("sectionDesign")} color="var(--dev-design)">
+                {/* Light mode's notch: flat (default) or a soft vertical gradient – to compare. */}
+                <DevRow label={t("notchSurface")}>
+                  <DevCapsules label={t("notchSurface")} value={notchSurface} onChange={(value) => setDevSetting("notchSurface", value)} options={(["flat", "gradient"] as const).map((value) => ({ value, content: t(`notchSurface_${value}`) }))} />
+                </DevRow>
+              </DevSection>
             </div>
           </div>
         </>
       )}
-      {/* Half the size it was: a 28px pill, 11px words, 70 % until hovered. */}
+      {/* A 28px circle with a wrench (14px), 70 % until hovered or open. */}
       <button
         type="button"
         onClick={() => (open ? close() : setOpen(true))}
         aria-expanded={open}
         aria-controls="dev-switcher-panel"
         aria-label={open ? t("closePanel") : t("openPanel")}
-        className="relative flex h-7 items-center justify-center rounded-full bg-(--dev-bg) px-2.5 text-nav-group font-semibold text-(--dev-text) opacity-70 shadow-(--shadow-float) transition-opacity duration-150 hover:opacity-100 aria-expanded:opacity-100"
+        className="relative grid size-7 place-items-center rounded-full bg-(--dev-bg) text-(--dev-text) opacity-70 shadow-(--shadow-float) transition-opacity duration-150 hover:opacity-100 aria-expanded:opacity-100"
       >
-        {t("labelShort")}
+        <Wrench aria-hidden className="size-3.5" strokeWidth={2} />
       </button>
     </div>
   );
 }
 
-/** A group: a small grey heading, its rows below – no lines. */
-function DevSection({ title, children }: { title: string; children: ReactNode }) {
+/** A group in its own colour: the heading with a coloured dot, a thin coloured line left of its rows; the chosen options take the colour. */
+function DevSection({ title, color, children }: { title: string; color: string; children: ReactNode }) {
   return (
-    <section className="pt-3">
-      <h3 className="pb-1 text-eyebrow uppercase text-(--dev-muted)">{title}</h3>
-      {children}
+    <section className="pt-2.5" style={{ ["--dev-accent" as string]: color }}>
+      <h3 className="flex items-center gap-2 pb-0.5 text-eyebrow uppercase text-(--dev-muted)">
+        <span aria-hidden className="size-2 rounded-full bg-(--dev-accent)" />
+        {title}
+      </h3>
+      <div className="border-l-2 border-(--dev-accent)/60 pl-3">{children}</div>
     </section>
   );
 }
 
-/** One row: the label a fixed width left, the control right-aligned (it wraps instead of overlapping). */
+/** One row: the label 180px left, the control right-aligned in ONE line (no wrapping). */
 function DevRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-10 items-center gap-4 py-1">
-      <span className="w-36 shrink-0 text-body text-(--dev-text)">{label}</span>
-      <span className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5">{children}</span>
+    <div className="flex min-h-9 items-center gap-3 py-0.5">
+      <span className="w-[180px] shrink-0 truncate text-body text-(--dev-text)">{label}</span>
+      <span className="flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-1.5 whitespace-nowrap">{children}</span>
     </div>
   );
 }

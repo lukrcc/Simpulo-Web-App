@@ -1,5 +1,6 @@
 "use client";
 
+import { priceForMember } from "@/lib/pricing";
 import { PlacePreview } from "@/components/ui/PlacePreview";
 import { lifestyleOf } from "@/lib/houseModel";
 import { Check, ChevronRight, ClipboardList, CreditCard, Home, HousePlus, Receipt, ShieldCheck, Sparkles, Vote, type LucideIcon } from "lucide-react";
@@ -153,7 +154,7 @@ function PlaceBody({ thread, message, card }: { thread: Thread; message: Message
         preview={{ title: card.title, imageUrl: card.image ?? "", domain: card.domain }}
         where={stay ? { city: stay.city, region: stay.region } : undefined}
         lifestyle={stay ? lifestyleOf(stay) : ""}
-        footer={card.pricePerPerson != null ? <span className="text-small text-ink">{t("place.perPerson", { price: f.price(card.pricePerPerson, card.currency ?? stay?.currency ?? "EUR") })}</span> : undefined}
+        footer={card.pricePerPerson != null ? <span className="text-small text-ink">{t("place.perPerson", { price: f.price(stay ? priceForMember(stay, null, card.pricePerPerson).total : card.pricePerPerson, card.currency ?? stay?.currency ?? "EUR") })}</span> : undefined}
       />
       {card.note && <p className="text-body text-ink">{card.note}</p>}
       {card.picked && <p className="text-small font-semibold text-ink">✓ {t("place.picked")}</p>}

@@ -1,3 +1,4 @@
+import { isUnlisted } from "@/lib/launch";
 import { isCrewMember, livedWithFor, type LivedWithEntry, type StoreData } from "./store";
 import type { LivedWith, Stay, User, Vibe } from "./types";
 
@@ -11,7 +12,7 @@ const isOver = (stay: Stay, today: string) => stay.status === "closed" || stay.s
 /** Over and really lived in: closed Houses never happened, drafts never started. */
 const wasLivedIn = (stay: Stay, today: string) => stay.status === "completed" || ((stay.status === "published" || stay.status === "booked") && stay.endDate < today);
 /** Public: open or upcoming, and not limited to its link (before the launch). */
-const isPublicHosting = (stay: Stay, today: string) => (stay.status === "published" || stay.status === "booked") && stay.visibility !== "unlisted" && !isOver(stay, today);
+const isPublicHosting = (stay: Stay, today: string) => (stay.status === "published" || stay.status === "booked") && !isUnlisted(stay) && !isOver(stay, today);
 
 export interface ProfileView {
   /** Their Houses, open or upcoming. Others: public ones only. Own: all of them, drafts included. */
@@ -61,13 +62,13 @@ export function profileViewFor(store: StoreData & { livedWith: LivedWith[] }, us
   return {
     hostingNow: hosted.filter((s) => (own ? !isOver(s, today) : isPublicHosting(s, today))),
     upcoming: asGuest.filter((s) => !isOver(s, today) && (own || (viewerId !== null && isCrewMember(store, s, viewerId)))),
-    hostedCount: hosted.filter((s) => (s.status === "published" || s.status === "booked" || s.status === "completed") && s.visibility !== "unlisted").length,
+    hostedCount: hosted.filter((s) => (s.status === "published" || s.status === "booked" || s.status === "completed") && !isUnlisted(s)).length,
     livedInCount: livedIn.length,
     livedInPlaces: [...new Set(livedIn.map((s) => s.location?.city ?? s.city))],
     places: [...new Map(livedIn.toSorted((a, b) => a.startDate.localeCompare(b.startDate)).map((s) => [s.location?.city ?? s.city, s])).entries()]
       .toReversed()
       .map(([city, stay]) => ({ city, country: stay.location?.country ?? "", stay, month: own || sharesCrew(store, user.id, viewerId) ? stay.startDate.slice(0, 7) : null })),
-    housesCount: new Set([...hosted.filter((s) => (s.status === "published" || s.status === "booked" || s.status === "completed") && s.visibility !== "unlisted"), ...livedIn].map((s) => s.id)).size,
+    housesCount: new Set([...hosted.filter((s) => (s.status === "published" || s.status === "booked" || s.status === "completed") && !isUnlisted(s)), ...livedIn].map((s) => s.id)).size,
     memberSince: firstYear,
     joinedAt: firstDates[0] ?? null,
     livedWith: entries.filter((e) => confirmedByUser(e) && confirmedByThem(e)),

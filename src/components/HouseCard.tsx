@@ -1,5 +1,9 @@
 "use client";
-import { coverPosition } from "@/lib/covers/getHouseCover";
+import { Img } from "@/components/ui/Img";
+import { PersonPhoto } from "@/components/ui/PersonPhoto";
+import { useCrewFaceOf } from "@/components/ui/useCrewFaces";
+import { useExploreCuration } from "@/lib/admin/exploreCurationStore";
+import { cardCoverOf } from "@/lib/covers/getHouseCover";
 import { useTaxonName } from "@/components/creator/TaxonomySteps";
 import { badgeTaxonOf } from "@/lib/data/taxonomy";
 import { FormatIcons } from "@/components/creator/CreatorSteps";
@@ -8,33 +12,24 @@ import { startHref } from "@/lib/startSuggested";
 import { IdeaTabContent } from "@/components/ui/SuggestedTab";
 import { hostLivesHere } from "@/lib/ownPlaces";
 import { DEPTH_CAPSULE, depthOf } from "@/config/depth";
-import { useYourPeople } from "@/lib/useYourPeople";
 import { canPay, useDepthChoice, usePlatformPhase } from "@/config/platform";
-import { Camera, ChevronLeft, ChevronRight, UserRound, Info } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { CardTab } from "@/components/ui/CardTab";
-import { useCrewFaceOf } from "@/components/ui/useCrewFaces";
 import { cardTitle, houseCardTextShadow } from "@/components/ui/glass";
-import { IconButton } from "@/components/ui/IconButton";
-import { Img } from "@/components/ui/Img";
 import { useNotchClip } from "@/components/ui/notch";
-import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { CardPrice } from "@/components/ui/PriceLine";
 import { SHOW_MOCK_INTEREST } from "@/config/explore";
 import { SaveButton } from "@/components/ui/SaveButton";
 import { useFormat } from "@/i18n/format";
 import { rememberOrigin } from "@/lib/houseTransition";
-import { crewInOf, getCurrentUser, isInvitedTo, useStore } from "@/lib/store";
+import { crewInOf, getCrew, getCurrentUser, isInvitedTo, useStore } from "@/lib/store";
 import type { Stay, User } from "@/lib/types";
-import { usePhotoDrag } from "@/lib/usePhotoDrag";
-import { useSnapCarousel } from "@/lib/useSnapCarousel";
 import { placeShortOf } from "@/lib/shortName";
 import { coverIsArea, coverListing } from "@/lib/housePhotos";
-import { cn, firstName, housePhotos, openSpots } from "@/lib/utils";
-import { MEDIA } from "@/config/breakpoints";
+import { cn, firstName, openSpots } from "@/lib/utils";
 
 /**
  * The one House card of the app – Explore's card everywhere a House shows as a tile (Explore, shelves, Your houses, the profile,
@@ -124,13 +119,12 @@ const rgbOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2)
 /** The card's darkening for one photo, in its own colour: a1 = .35 + lum × .25 at 78 %, a2 = .70 + lum × .20 at the foot. */
 // One look on every picture (CLAUDE.md "Titelbilder aus kuratierten Themen-Pools"): the same darkening at the foot for the text – one warm
 // near-black and the stops of a bright photo, so a pool picture from any source reads the same.
-const SHADE_RGB = rgbOf("#1A1614");
+const SHADE_RGB = rgbOf("#000000");
 export function shadeOf(): string {
   return `linear-gradient(to bottom, transparent ${SHADE_FROM}%, rgb(${SHADE_RGB} / 0.55) ${SHADE_MID}%, rgb(${SHADE_RGB} / 0.86) 100%)`;
 }
 
-export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", footer = "explore", status, live, liveDot = false, menu, href, eager = false, gallery = false, photos: photosProp, tabLinked = false, preview = false, badge, placeLabel, dateLine, noSave = false, photoPlaceholder, variant = "grid", wide = false, highlight, context: contextProp, plain = false, className }: HouseCardProps) {
-  const tLightbox = useTranslations("house.lightbox");
+export function HouseCard({ stay, photos, onOpen, host, notch = "host", footer = "explore", status, live, liveDot = false, menu, href, gallery = false, tabLinked = false, preview = false, badge, placeLabel, dateLine, noSave = false, wide = false, highlight, plain = false, className }: HouseCardProps) {
   // Your own cards (footer="status", Your houses): calm – no heart, no photo arrows or dots, no hover zoom.
   const calm = footer !== "explore";
   const t = useTranslations("explore");
@@ -143,8 +137,6 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
   const tModel = useTranslations("house.model");
   // The cover first, then the rest of the House's world (the host's portrait belongs in the tab). The Spotlight shows one photo.
   // In a shelf (variant "shelf") only the first photo: no photo arrows, no dots – a sideways swipe moves the row, never the photos.
-  const single = variant === "shelf";
-  const context = contextProp ?? (variant === "shelf" ? "shelf" : "grid");
   const tHighlight = useTranslations("explore.cards.highlight");
   // Before the launch and in the beta nothing is paid, so nothing is urgent either (config/platform.ts): no "Last spot", "Starts in 5 days",
   // "1 spot left" or pay hints on cards.
@@ -153,7 +145,6 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
   // An example House (pre-launch, beta): "Example" top left, no faces, no urgency; a founding House (beta): "Founding House".
   const example = Boolean(stay.isExample);
   const tPlatform = useTranslations("platform");
-  const tCover = useTranslations("coverPicker");
   // The social depth (config/depth.ts): "Easy House" / "Deep House" in the same slot, last in line – only while the choice is on, never in the
   // Spotlight; Balanced (the default) stays quiet.
   const depthOn = useDepthChoice();
@@ -174,21 +165,6 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
   const capsule = example ? undefined : stay.isFounding ? tPlatform("founding.capsule") : ((urgent ? (highlight ?? lastSpotLabel) : undefined) ?? homeCapsule ?? depthCapsule);
   const capsuleDot = !example && !stay.isFounding && capsule !== depthCapsule && capsule !== homeCapsule;
   const capsuleCalm = capsule !== undefined && capsule === lastSpotLabel;
-  const photos = photosProp?.length ? photosProp : host ? housePhotos(stay, host).slice(0, gallery ? undefined : single ? 1 : MAX_PHOTOS) : single ? housePhotos(stay).slice(0, 1) : housePhotos(stay).slice(0, MAX_PHOTOS);
-  const { ref, active, onScroll, scrollTo, step } = useSnapCarousel<HTMLDivElement>(photos.length);
-  const drag = usePhotoDrag(ref, active, scrollTo, gallery && photos.length > 1);
-  // The House page's card: ← → page through the photos (not while typing or in a dialog).
-  useEffect(() => {
-    if (!gallery || photos.length < 2) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-      const target = e.target as HTMLElement | null;
-      if (target?.closest("input, textarea, select, [contenteditable], [role=dialog], [aria-modal]") || document.querySelector("[aria-modal=true]")) return;
-      step(e.key === "ArrowRight" ? 1 : -1);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [gallery, photos.length, step]);
   const [revealRef, revealed] = useRevealOnce<HTMLElement>();
   // One clipped layer: photos, gradient and overlays inside the notched silhouette; the tab sits beside it.
   const clipRef = useRef<HTMLDivElement>(null);
@@ -202,7 +178,6 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
   // "you": the viewer; logged out (How it works shows how a host sees it) the person given as host stands in.
   // "none": no tab at all (the House page names its host beside the photo).
   const tabPerson = notch === "none" ? undefined : notch === "you" ? (me ?? host) : host;
-  const arrowSize = gallery ? "md" : "sm";
 
   return (
     // The frame scales on hover as one element (clipped card + tab); the clip sits on the inner layer.
@@ -223,73 +198,26 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
           the Spotlight's cards have one (globals.css .card-depth). Same box as the card: no size or place changes. */}
       <div className="card-depth h-full w-full">
       <div ref={clipRef} data-notch-clip data-surface="dark" className={cn("relative h-full w-full overflow-hidden rounded-(--card-r) bg-surface", (tabPerson || (example && notch !== "none")) && "rounded-tl-none")}>
-        {/* Photo track – each slide is the card link, so swiping and tapping both work. The Spotlight has no scroller (its carousel swipes). */}
-        <div ref={ref} onScroll={onScroll} {...drag.props} className={cn("flex h-full", single ? "overflow-hidden" : "no-scrollbar snap-x snap-mandatory overflow-x-auto", drag.className)}>
-          {photos.length === 0 &&
-            (photoPlaceholder ? (
-              <div className="flex h-full w-full shrink-0 flex-col items-center justify-center gap-3 bg-line pb-24 text-muted">
-                <span className="flex size-20 items-center justify-center rounded-full bg-surface/70">
-                  <UserRound className="size-10 text-muted" strokeWidth={1.5} aria-hidden />
-                </span>
-                <span className="text-body font-medium">{photoPlaceholder}</span>
-              </div>
-            ) : (
-              // No photo yet (a draft): a calm warm surface with a camera.
-              <div className="flex h-full w-full shrink-0 items-start justify-center bg-linear-to-br from-(--card-blank-from) to-(--card-blank-to) pt-[30%] text-ink/30">
-                <Camera className="size-10" strokeWidth={1.5} aria-hidden />
-              </div>
-            ))}
-          {photos.map((src, i) => {
-            // Photos only change by swipe, arrow or dot – never on hover.
-            const image = (
-              <Img
-                src={src}
-                alt={t("cards.photoAlt", { title: stay.title, number: i + 1 })}
-                fill
-                sizes={gallery ? `${MEDIA.desktop} 600px, 520px` : CARD_SIZES}
-                loading={eager || (gallery && i === 0) ? "eager" : "lazy"}
-                className="object-cover"
-                style={i === 0 ? coverPosition(stay, src) : undefined}
-              />
-            );
-            // The darkening in the photo's own colour (lib/data photoMetaOf: its lower third's tint at 12 % lightness, and how bright it is):
-            // transparent to 55 %, a1 = .35 + lum × .25 at 78 %, a2 = .70 + lum × .20 at the foot – bright photos darker. In each slide, so it
-            // swipes with its photo.
-            const shade = !gallery && <span aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: shadeOf() }} />;
-            // The stepped blur of the lower ~40 %: the same photo four times, blurred 2 · 6 · 12 · 20px, each masked in from 60 · 70 · 80 · 90 %
-            // over the next 10 % (globals.css .card-blur-img) – the upper 60 % stays sharp. Copies, not backdrop-filter: in the card Chromium
-            // drops the mask of a backdrop blur at 1× pixel density (measured – the whole photo went soft). Only in the photo showing.
-            const blurs = !gallery && i === active && [1, 2, 3, 4].map((level) => (
-              <Img key={level} src={src} alt="" aria-hidden fill sizes={CARD_SIZES} className={`card-blur-img card-blur-img-${level} object-cover`} style={i === 0 ? coverPosition(stay, src) : undefined} />
-            ));
-            const slideClass = "relative block h-full w-full shrink-0 snap-center snap-always overflow-hidden outline-none";
-            if (gallery || preview) {
-              return (
-                <div key={src} className={slideClass} aria-hidden={(gallery && i !== active) || undefined}>
-                  {image}
-                  {blurs}
-                  {shade}
-                </div>
-              );
-            }
-            return (
-              <Link
-                key={src}
-                href={target}
-                onNavigate={rememberOrigin}
-                onClick={onOpen ? (e) => (e.preventDefault(), onOpen()) : undefined}
-                className={slideClass}
-                aria-label={i === 0 ? (host && !example ? t("houseWithHost", { title: stay.title, host: firstName(host) }) : stay.title) : undefined}
-                aria-hidden={i > 0 || undefined}
-                tabIndex={i > 0 ? -1 : undefined}
-              >
-                {image}
-                {blurs}
-                {shade}
-              </Link>
-            );
-          })}
-        </div>
+        {/* ONE photo over the whole card (CLAUDE.md "Karten: ein großes Foto"), like the Places cards: the cover from getHouseCover (the
+            House's stored coverImage, else the image API's pools – a row passes its own non-repeating pick as photos[0]); a neutral black
+            darkening at the foot keeps title, place and price readable. No category colour on the picture. */}
+        {gallery || preview ? (
+          <div className="relative h-full w-full">
+            <CardCover stay={photos?.length ? { ...stay, photos } : stay} />
+            {!gallery && <span aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: shadeOf() }} />}
+          </div>
+        ) : (
+          <Link
+            href={target}
+            onNavigate={rememberOrigin}
+            onClick={onOpen ? (e) => (e.preventDefault(), onOpen()) : undefined}
+            className="relative block h-full w-full outline-none"
+            aria-label={host && !example ? t("houseWithHost", { title: stay.title, host: firstName(host) }) : stay.title}
+          >
+            <CardCover stay={photos?.length ? { ...stay, photos } : stay} />
+            <span aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: shadeOf() }} />
+          </Link>
+        )}
 
         {/* The one hover light: a faint warm glow at the bottom edge, over the photo, under the text's gradient (which stays as dark). */}
         {/* Readability, on every card (grid, bands, the Spotlight): in each slide the stepped blur of the lower ~40 % and the darkening in the
@@ -319,7 +247,7 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
           {/* A Stream House (CLAUDE.md "Creator-Unterschritte"): said on the card, so nobody who wants quiet lands in one. */}
           {/* "What kind of crew?" (CLAUDE.md "Interessen, Skills, Crew-Art"): a small label, only when the host chose. */}
           {/* An idea (CLAUDE.md "Mock auf ~250 Karten"): "Idea" where a real House shows its kind of crew. */}
-          {example && !preview && !plain && <span data-idea-badge className={cn(PHOTO_BADGE, "mb-2 w-fit")}>{tIdeas("badge")}</span>}
+          {example && !preview && !plain && <span data-idea-badge className="mb-2 inline-flex w-fit rounded-full bg-on-image/18 px-2 py-0.5 text-small font-semibold text-on-image [text-shadow:none]">{tIdeas("badge")}</span>}
           {plain ? (
             <div className={cn("flex min-h-[2lh] items-end", "text-card-title", cardTitle)}>
               <h3 className="line-clamp-2">{stay.title || t("untitledHouse")}</h3>
@@ -347,8 +275,6 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
             // Your houses: the crew and "N of M" left, the status (or its action) right. A memory: "Lived with · Nov 2026" left, "Do it again" right.
             <div className="mt-4 flex items-center justify-between gap-3">
               <span className="flex min-w-0 items-center gap-2">
-                {/* The faces only (no empty circles on cards – they're on the House page and Up next). */}
-                <CrewFaces stay={stay} crew={crew} />
                 {liveDot && <span role="img" aria-label={tHome("unreadNews")} className="size-2 shrink-0 rounded-full bg-accent" />}
                 <span className="truncate text-small text-on-image/85">{live ?? tHome("crewOf", { filled: crewInOf(store, stay), total: stay.spotsTotal })}</span>
               </span>
@@ -359,12 +285,7 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
               {/* The footer: the price left, the crew right (at most 3 faces + "N of M"); an idea "~€X pp" and "Start this House →". */}
               <div className="mt-2 flex min-w-0 items-center justify-between gap-3">
                 <CardPrice as="span" stay={stay} approx={example} className="min-w-0 truncate text-body font-semibold" />
-                {!example && (
-                  <span className="flex shrink-0 items-center gap-2">
-                    <CrewFaces stay={stay} crew={crew} />
-                    <span className="whitespace-nowrap text-small text-on-image/85">{tModel("ofTotal", { in: crewInOf(store, stay), total: stay.spotsTotal })}</span>
-                  </span>
-                )}
+                {!example && <CardCrew stay={stay} />}
               </div>
               {example && !preview && !plain && <p data-start-idea className="mt-1.5 truncate text-small font-semibold text-on-image">{tIdeas("startIt")}</p>}
               {status && <div className="pointer-events-auto mt-3 flex [text-shadow:none]">{status}</div>}
@@ -372,37 +293,6 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
           )}
         </div>
 
-        {photos.length > 1 && !calm && context === "grid" && (
-          <>
-            {/* Desktop: ‹ › while hovering (or focused); phones swipe. */}
-            {active > 0 && (
-              <IconButton variant="onImage" size={arrowSize} onClick={() => step(-1)} aria-label={t("cards.prevPhoto")} className={cn(PHOTO_ARROW, "left-4")}>
-                <ChevronLeft className="size-4.5" strokeWidth={2.5} aria-hidden />
-              </IconButton>
-            )}
-            {active < photos.length - 1 && (
-              <IconButton variant="onImage" size={arrowSize} onClick={() => step(1)} aria-label={t("cards.nextPhoto")} className={cn(PHOTO_ARROW, "right-4")}>
-                <ChevronRight className="size-4.5" strokeWidth={2.5} aria-hidden />
-              </IconButton>
-            )}
-            {/* The House page (gallery): a counter "1 / 3" in dark glass instead of the dots. */}
-            {gallery && photos.length > 1 && (
-              <span aria-live="polite" className="pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-(--spot-arrow-bg) px-2.5 py-1 text-small tabular-nums text-on-image backdrop-blur-md">
-                {tLightbox("counter", { index: active + 1, total: photos.length })}
-              </span>
-            )}
-            {/* Dots: the current photo; each one jumps there (a taller hit area than the dot itself). */}
-            {!gallery && (
-              <div className="absolute inset-x-0 bottom-2 flex justify-center opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100">
-                {photos.map((src, i) => (
-                  <button key={src} type="button" onClick={() => scrollTo(i)} aria-label={t("cards.showPhoto", { number: i + 1, count: photos.length })} aria-current={i === active || undefined} data-no-tooltip className="flex h-5 items-center px-0.5">
-                    <span className={cn("block h-1 rounded-full transition-all", i === active ? "w-3 bg-on-image" : "w-1 bg-on-image/50")} />
-                  </button>
-                ))}
-              </div>
-            )}
-          </>
-        )}
         {/* The inner edge: the card's own outline (the notch's path, set by useNotchClip) drawn 2px wide inside the clipped layer – the clip cuts
             the outer half away, 1px stays inside. No size change, no layout shift; ink 12 % on light ground, white 8 % in a dark band. */}
         <svg aria-hidden data-card-edge className="card-edge pointer-events-none absolute inset-0 z-30 size-full overflow-visible">
@@ -415,19 +305,6 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
         <CardTab content={<IdeaTabContent ids={stay.interestedIds ?? []} count={SHOW_MOCK_INTEREST ? Math.max(stay.interestedIds?.length ?? 0, stay.interested ?? 0) : (stay.interestedIds?.length ?? 0)} />} className="max-w-[calc(100%-64px)]" />
       ) : (
         tabPerson && <CardTab host={tabPerson} label={notch === "you" ? tHome("you") : undefined} linked={tabLinked} className="max-w-[calc(100%-64px)]" />
-      )}
-      {/* An Unsplash cover on show: a small ⓘ bottom right on the picture, its tooltip the credit (CLAUDE.md "Cover-Bilder"). */}
-      {!gallery && stay.cover?.source === "unsplash" && stay.cover.photographerName && photos[active] === stay.cover.url && (
-        <span
-          tabIndex={0}
-          role="img"
-          aria-label={tCover("creditPlain", { name: stay.cover.photographerName })}
-          data-tooltip-info={tCover("creditPlain", { name: stay.cover.photographerName })}
-          data-cover-info
-          className="absolute bottom-3 right-3 z-30 grid size-6 place-items-center rounded-full bg-(--image-badge) text-on-image backdrop-blur-md"
-        >
-          <Info aria-hidden className="size-3.5" strokeWidth={2.25} />
-        </span>
       )}
       {/* The light on the ground under the card, on hover (behind the card, 8px under its edge). */}
     </article>
@@ -491,29 +368,6 @@ function useRevealOnce<T extends Element>() {
 }
 
 
-/** At most three faces, 26px, overlapping 8px, a 2px dark ring – your people first, then in the order they joined (the host isn't special);
- *  never an empty circle, a host dot or a "+n" bubble. Faces as the viewer may see them (config/privacy.ts). */
-function CrewFaces({ stay, crew }: { stay: Stay; crew: User[] }) {
-  const faceOf = useCrewFaceOf(stay);
-  const people = new Set(useYourPeople().map((p) => p.user.id));
-  const shown = crew
-    .filter((member) => faceOf(member) !== "hidden")
-    .toSorted((a, b) => Number(people.has(b.id)) - Number(people.has(a.id)))
-    .slice(0, 3);
-  if (shown.length === 0) return null;
-  return (
-    <span className="flex shrink-0 -space-x-2">
-      {shown.map((member) => (
-        <span key={member.id} className="block size-6.5 overflow-hidden rounded-full ring-2 ring-(--image-ring)">
-          <PersonPhoto src={member.photos[0]} alt={faceOf(member) === "blurred" ? "" : firstName(member)} size={26} className={cn("size-full", faceOf(member) === "blurred" && "blur-[2px]")} />
-        </span>
-      ))}
-    </span>
-  );
-}
-
-
-
 /** A House's length, rounded for a card (CLAUDE.md "Karten radikal vereinfacht"): 2–4 days "Weekend", to 3 weeks "2 weeks", 3–6 weeks "1 month",
  *  6–10 weeks "2 months", longer "3+ months". */
 export function roundedLengthKey(nights: number): "weekend" | "twoWeeks" | "oneMonth" | "twoMonths" | "threePlus" {
@@ -556,3 +410,61 @@ export function AreaPhotoLabel({ className }: { className?: string }) {
   const t = useTranslations("house.model");
   return <span className={cn(PHOTO_BADGE, "w-fit", className)}>{t("areaPhoto")}</span>;
 }
+
+/** The card's one photo: the cover (getHouseCover via cardCoverOf – an idea's picture can be swapped in Admin › Explore), never a profile
+ *  photo; nothing at all → the page's surface. */
+export function CardCover({ stay }: { stay: Stay }) {
+  const swapped = useExploreCuration().ideaCovers?.[stay.id];
+  const cover = cardCoverOf(stay, stay.isExample ? swapped : undefined);
+  if (!cover) return <span aria-hidden className="absolute inset-0 bg-(--fill)" />;
+  return (
+    <Img
+      src={cover.src}
+      alt=""
+      fill
+      sizes="(min-width: 1280px) 25vw, (min-width: 1100px) 33vw, (min-width: 744px) 45vw, 85vw"
+      className="object-cover"
+      style={cover.focal ? { objectPosition: `${cover.focal.x}% ${cover.focal.y}%` } : undefined}
+    />
+  );
+}
+
+const CARD_FACES = 3;
+const CARD_FREE = 3;
+
+/** Bottom right of a card: the members small (at most 3 + "+N", the host is in the tab), then empty circles for free spots, then "N of M".
+ *  Faces as the viewer may see them (config/privacy.ts); hidden ones only count. */
+function CardCrew({ stay }: { stay: Stay }) {
+  const store = useStore();
+  const tModel = useTranslations("house.model");
+  const faceOf = useCrewFaceOf(stay);
+  const members = getCrew(store, stay).filter((u) => u.id !== stay.hostId);
+  const visible = members.filter((m) => faceOf(m) !== "hidden");
+  const shown = visible.slice(0, CARD_FACES);
+  const rest = members.length - shown.length;
+  const total = stay.spotsTotal;
+  const inCrew = crewInOf(store, stay);
+  const free = Math.max(0, total - inCrew);
+  const ring = "size-[22px] rounded-full ring-[1.5px] ring-on-image/70";
+  return (
+    <span className="flex shrink-0 items-center gap-2 [text-shadow:none]">
+      <span aria-hidden className="flex items-center -space-x-1.5">
+        {shown.map((m) =>
+          faceOf(m) === "blurred" ? (
+            <span key={m.id} className={cn(ring, "block overflow-hidden")}>
+              <PersonPhoto src={m.photos[0]} alt="" name={m.name} size={22} className="size-full blur-[2px]" />
+            </span>
+          ) : (
+            <PersonPhoto key={m.id} src={m.photos[0]} alt="" name={m.name} size={22} className={ring} />
+          ),
+        )}
+        {rest > 0 && <span className={cn(ring, "grid place-items-center bg-on-image/25 text-badge font-semibold leading-none text-on-image")}>+{rest}</span>}
+        {Array.from({ length: Math.min(free, CARD_FREE) }, (_, i) => (
+          <span key={i} className="size-[22px] rounded-full border-[1.5px] border-dashed border-on-image/65" />
+        ))}
+      </span>
+      <span className="whitespace-nowrap text-small text-on-image/85">{tModel("ofTotal", { in: inCrew, total })}</span>
+    </span>
+  );
+}
+

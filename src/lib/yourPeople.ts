@@ -1,6 +1,7 @@
 // "Your people": everyone you lived with in a House that ended, once both of you confirmed it ("Lived with", both ways). Removing someone
 // is silent – nobody is told. One place for the network's signals: the Explore shelf, the hints on cards and House pages, the line on a
 // host's requests and who can be invited in Open a House. Same rules on the server once there is one.
+import { isUnlisted } from "@/lib/launch";
 import { getCrew, isCrewMember, livedWithFor, settingsOf, type StoreData } from "./store";
 import type { LivedWith, Stay, User } from "./types";
 
@@ -34,7 +35,7 @@ export function yourPeople(data: PeopleData, userId: string): PersonOfYours[] {
     .map((entry) => ({ user: entry.user, house: entry.house }));
 }
 
-const isOpen = (stay: Stay, today: string) => (stay.status === "published" || stay.status === "booked") && stay.visibility !== "unlisted" && stay.endDate >= today;
+const isOpen = (stay: Stay, today: string) => (stay.status === "published" || stay.status === "booked") && !isUnlisted(stay) && stay.endDate >= today;
 
 export interface PeopleSignal {
   /** The first person of yours in it – the host before a crew member */

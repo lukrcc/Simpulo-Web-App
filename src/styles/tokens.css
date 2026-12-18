@@ -1401,6 +1401,12 @@
   --dev-muted: rgb(255 255 255 / 0.62);
   --dev-pick-bg: #ffffff;
   --dev-pick-text: #1d1d1f;
+  /* One colour per section (CLAUDE.md "Dev-Menü – runder Button, Farben pro Abschnitt"): the heading's dot, the thin line left of the
+     rows and the chosen option – dark words on each (≥ 7 : 1). */
+  --dev-setup: #5aa9ff;
+  --dev-user: #b794ff;
+  --dev-flows: #5fd08c;
+  --dev-design: #ff9f4a;
 }
 /* Inside the panel the shared bits (the switch, the outbox and reminder lists) read the dark ground's words. */
 .dev-panel {

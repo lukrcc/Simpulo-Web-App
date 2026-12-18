@@ -923,7 +923,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
         { key: "price", value: format.priceLabel(previewStay), onOpen: jumpTo(flowSteps0.includes("priceRooms") ? ["priceRooms"] : placeSteps) },
         { key: "title", value: form.title.trim() || autoTitle, onOpen: jumpTo(["finishTitle"]) },
         { key: "photo", value: tReview(form.photoPicked ? "photoOwn" : "photoAuto"), onOpen: jumpTo(["finishPhoto"]) },
-        { key: "join", value: tReview(form.joinMode === "instant" ? "anyone" : "request"), onOpen: jumpTo(["finishJoin"]) },
+        { key: "join", value: tReview(form.joinMode === "open" ? "anyone" : form.joinMode === "private" ? "private" : "request"), onOpen: jumpTo(["finishJoin"]) },
         // "Offer something" only behind its flag (off): no row, no step (CLAUDE.md "Interessen, Skills, Crew-Art").
         ...(offerOn ? [{ key: "offer" as const, value: form.houseType === "hosted" ? form.offerText.trim() || tReview("offerYes") : tReview("offerNo"), onOpen: jumpTo(["finishOffer"]) }] : []),
       ];

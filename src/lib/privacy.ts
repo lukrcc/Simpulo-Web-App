@@ -3,6 +3,7 @@
 // the crew shows first name, photo and interests; the full profile only to people of the same House and to a host the person asked to join.
 // Hosts are public with first name, photo and a short profile. Last names never. With a real backend the same rules run on the server: what
 // a viewer may not see never reaches their browser. The crew on cards and House pages: config/privacy.ts crewFaceMode (built on these rules).
+import { isUnlisted } from "@/lib/launch";
 import { PRIVACY_DEFAULTS } from "@/config/privacy";
 import { sharesCrew } from "./profilePrivacy";
 import type { StoreData } from "./store";
@@ -18,7 +19,7 @@ import type { Stay, User } from "./types";
 export type ProfileVisibility = "full" | "host" | "basic" | "private";
 
 /** Hosts publicly: an open, upcoming or past House on Explore (not only by link). Their host page is public. */
-export const hostsPublicly = (data: Pick<StoreData, "stays">, userId: string) => data.stays.some((s) => s.hostId === userId && (s.status === "published" || s.status === "booked" || s.status === "completed") && s.visibility !== "unlisted");
+export const hostsPublicly = (data: Pick<StoreData, "stays">, userId: string) => data.stays.some((s) => s.hostId === userId && (s.status === "published" || s.status === "booked" || s.status === "completed") && !isUnlisted(s));
 
 /** A request from `guestId` to a House `hostId` hosts – the host sees the full profile of who asks (also once declined: they asked). */
 const askedHost = (data: StoreData, guestId: string, hostId: string) =>
@@ -92,7 +93,7 @@ export function publicProfileMeta(user: Pick<User, "id" | "privacy" | "hostTier"
  * on the profile and the hosted rows of its "Hosting & going" – so the two always agree.
  */
 export function visibleHostedHouses(view: { hostingNow: readonly Stay[] }, userId: string, today: string): Stay[] {
-  return view.hostingNow.filter((s) => s.hostId === userId && (s.status === "published" || s.status === "booked") && s.visibility !== "unlisted" && s.endDate >= today);
+  return view.hostingNow.filter((s) => s.hostId === userId && (s.status === "published" || s.status === "booked") && !isUnlisted(s) && s.endDate >= today);
 }
 
 /**

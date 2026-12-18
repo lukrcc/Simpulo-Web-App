@@ -1,5 +1,6 @@
 "use client";
 
+import { isUnlisted } from "@/lib/launch";
 import { Home } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useStore } from "@/lib/store";
@@ -9,7 +10,7 @@ import { cn } from "@/lib/utils";
 /** How many Houses someone has hosted, as anyone may count them (published, booked or over – no drafts, nothing unlisted). */
 export function useHostedCount(userId: string): number {
   const { stays } = useStore();
-  return stays.filter((s) => s.hostId === userId && !s.isExample && s.visibility !== "unlisted" && ["published", "booked", "completed"].includes(s.status)).length;
+  return stays.filter((s) => s.hostId === userId && !s.isExample && !isUnlisted(s) && ["published", "booked", "completed"].includes(s.status)).length;
 }
 
 /**

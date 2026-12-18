@@ -47,6 +47,8 @@ export interface ExploreCuration {
   /** House ids in order (real and Suggested), at most SPOTLIGHT_PIN_MAX */
   spotlight: string[];
   rows: CuratedRow[];
+  /** An idea's cover swapped in Admin › Explore (CLAUDE.md "Kuratierte Ideas mit festem Bild"): picture URL or upload + focal point, by idea id */
+  ideaCovers?: Record<string, { src: string; focal?: { x: number; y: number } }>;
 }
 
 /**
@@ -54,7 +56,7 @@ export interface ExploreCuration {
  * has something in Test and in Launch), then Open Houses · Surf months · Founder & focus houses · First month abroad · Ideas to start.
  */
 export const DEFAULT_CURATION: ExploreCuration = {
-  spotlight: ["s1", "sg-029", "s22", "sg-001", "s5", "sg-017", "sg-047", "sg-036"],
+  spotlight: ["s1", "sg-002", "s22", "sg-001", "s5", "sg-005", "sg-045", "sg-016"],
   rows: [
     { id: "open", title: "Open Houses", rule: { type: "kind", kind: "real" }, visible: true, max: 12, sort: "soonest" },
     { id: "surf", title: "Surf months", rule: { type: "theme", themes: ["surf"] }, visible: true, max: 12, sort: "soonest" },

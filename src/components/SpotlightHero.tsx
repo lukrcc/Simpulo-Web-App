@@ -1,5 +1,6 @@
 "use client";
 
+import { CardCover } from "@/components/HouseCard";
 import { startHref } from "@/lib/startSuggested";
 import { FoundingBadge } from "@/components/ui/FoundingBadge";
 import { isFoundingHost } from "@/lib/founding";
@@ -345,20 +346,8 @@ function Slide({ ref, cardRef, dimRef, stay, host, guests, index, isActive, coun
       >
         <div ref={clipRef} data-notch-clip className="relative h-full w-full overflow-hidden rounded-3xl bg-stage max-md:rounded-tl-none">
           {/* Slow zoom while active; leaving the slide drops the animation, which snaps it back to 1.0. */}
-          <div className={cn("absolute inset-0 will-change-transform", isActive && "motion-safe:animate-kenburns")}>
-            <Img
-              src={photos[photo] ?? photos[0]}
-              alt={t("cards.photoAlt", { title: stay.title, number: 1 })}
-              fill
-              preload={index === 0}
-              sizes="(min-width: 1600px) 1536px, 100vw"
-              className="object-cover"
-            />
-            {/* Phones always show the first photo – the thumbnails that switch photos only exist from md up. */}
-            {photo !== 0 && photos[0] && (
-              <Img src={photos[0]} alt={t("cards.photoAlt", { title: stay.title, number: 1 })} fill sizes="100vw" className="object-cover md:hidden" />
-            )}
-          </div>
+          {/* The crew's mosaic instead of a photo (CLAUDE.md "House-Titelbilder als Mosaik der Crew"). */}
+          <CardCover stay={stay} />
           <div className={cn("pointer-events-none absolute inset-0", cardGradient)} />
           <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-ink/45 to-transparent to-30% md:from-ink/35" />
 

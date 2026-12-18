@@ -269,6 +269,13 @@ async function main() {
   await writeFile(CREDITS, JSON.stringify([...byFile.values()], null, 2) + "\n");
   console.log(`\n${downloaded} downloaded, ${skipped} already there, ${apiCalls} API calls, ${fallbacks.length} fallbacks`);
   for (const f of fallbacks) console.log(`  fallback: ${f}`);
+  await writeFriendFaces();
+}
+
+/** The friends (uf…) whose own face is fetched – the mock shows those instead of a borrowed one (src/lib/data/mockFriendFaces.json). */
+async function writeFriendFaces() {
+  const ids = users.filter((u) => u.id.startsWith("uf") && existsSync(path.join(PUBLIC, userFacePath(u.id)))).map((u) => u.id);
+  await writeFile(path.join(ROOT, "src", "lib", "data", "mockFriendFaces.json"), JSON.stringify(ids) + "\n");
 }
 
 main().catch((error: Error) => {

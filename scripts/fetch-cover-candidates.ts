@@ -42,7 +42,7 @@ interface PexelsPhoto {
 }
 
 async function search(key: string, query: string, perPage: number): Promise<PexelsPhoto[]> {
-  const url = `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&orientation=portrait&per_page=${perPage}`;
+  const url = `https://api.pexels.com/v1/search?query=${encodeURIComponent(`${query} ${NO_FACES}`)}&orientation=portrait&per_page=${perPage}`;
   const res = await fetch(url, { headers: { Authorization: key } });
   if (!res.ok) throw new Error(`Pexels ${res.status} for "${query}"`);
   const body = (await res.json()) as { photos: PexelsPhoto[] };
@@ -50,6 +50,9 @@ async function search(key: string, query: string, perPage: number): Promise<Pexe
 }
 
 // Words in Pexels' alt text that point at a portrait – those are skipped (no faces in close-up).
+/** Added to every search so close-up portraits stay out (CLAUDE.md "Karten: ein großes Foto"): scenes, interiors, people from behind. */
+const NO_FACES = "interior landscape no people";
+
 const PORTRAIT = /\b(portrait|selfie|close-up|headshot|face|smiling (woman|man))\b/i;
 
 async function main() {
