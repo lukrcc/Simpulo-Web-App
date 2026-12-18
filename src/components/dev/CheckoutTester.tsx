@@ -47,7 +47,7 @@ export function CheckoutTester() {
         <p className="mt-2 text-body text-muted">{mode === null ? "…" : mode === "stripe" ? t("modeStripe") : t("modeMock")}</p>
       </div>
       <section className="flex flex-col gap-3">
-        <h2 className="text-eyebrow uppercase text-muted">{t("scenarios")}</h2>
+        <h2 className="text-nav font-semibold text-muted">{t("scenarios")}</h2>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={BTN} onClick={() => open(candidate("crew"))}>
             {t("crew")}
@@ -65,7 +65,7 @@ export function CheckoutTester() {
         <p className="text-small text-muted">{t("cancelHint")}</p>
       </section>
       <section className="flex flex-col gap-3">
-        <h2 className="text-eyebrow uppercase text-muted">{t("yourPayments")}</h2>
+        <h2 className="text-nav font-semibold text-muted">{t("yourPayments")}</h2>
         {mine.length === 0 && <p className="text-small text-muted">{t("none")}</p>}
         <ul className="flex flex-col gap-4">
           {mine.map((p) => {
@@ -107,7 +107,7 @@ export function CheckoutTester() {
         {note && <p role="status" className="text-small text-ink">{note}</p>}
       </section>
       <section className="flex flex-col gap-3">
-        <h2 className="text-eyebrow uppercase text-muted">{t("cards")}</h2>
+        <h2 className="text-nav font-semibold text-muted">{t("cards")}</h2>
         <ul className="flex flex-col divide-y divide-ink/8">
           {TEST_CARDS.map((c) => (
             <li key={c.id} className="flex items-center justify-between gap-3 py-2.5">

@@ -801,7 +801,7 @@ function SearchResultsHead({ title, place, count, ideas = 0, month, vibes, sort,
         <div className="flex shrink-0 items-center gap-2">
           {sort}
           <button type="button" data-save-search aria-pressed={saved} onClick={save} disabled={saved} className="press inline-flex h-10 items-center gap-2 rounded-full border border-(--line) px-4 text-nav font-semibold text-ink transition-colors hover:bg-ink/5 disabled:opacity-100">
-            <Heart aria-hidden className={cn("size-4", saved && "fill-(--accent) text-(--accent)")} strokeWidth={2} />
+            <Heart aria-hidden className={cn("size-4", saved && "fill-current text-ink")} strokeWidth={2} />
             {saved ? t("saved") : t("saveSearch")}
           </button>
         </div>

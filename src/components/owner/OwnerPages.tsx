@@ -315,7 +315,7 @@ export function OwnerRequests() {
                         return p ? f.price(windowRent(p, r.from, r.to), p.currency) : null;
                       })()}
                     </span>
-                    <span className={cn("block text-small", late ? "font-semibold text-(--brand-action-fill)" : open_(r) ? "text-ink" : "text-muted")}>
+                    <span className={cn("block text-small", late ? "font-semibold text-ink" : open_(r) ? "text-ink" : "text-muted")}>
                       {open_(r) ? t("respondWithin", { hours: hoursLeft(r) }) : expired(r) ? t("status.expired") : t(`status.${r.status as "confirmed"}`)}
                     </span>
                   </span>

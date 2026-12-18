@@ -176,7 +176,7 @@ function InvitePanel({ stay, selected, onSelect, bare = false }: { stay: Stay; s
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <section>
-      <h3 className="mb-2 text-eyebrow uppercase text-ink/55">{title}</h3>
+      <h3 className="mb-2 text-nav font-semibold text-muted">{title}</h3>
       {hint && <p className="-mt-1 mb-2 text-small text-muted">{hint}</p>}
       <ul>{children}</ul>
     </section>
@@ -220,7 +220,7 @@ function ShareLink({ stay }: { stay: Stay }) {
   const held = invite?.spots ?? 1;
   return (
     <section>
-      <h3 className="mb-3 text-eyebrow uppercase text-ink/55">{t("shareTitle")}</h3>
+      <h3 className="mb-3 text-nav font-semibold text-muted">{t("shareTitle")}</h3>
       {/* Spots for friends: chosen before the link exists; the link then holds exactly these. */}
       {maxSpots === 0 && <p className="mb-4 text-small text-muted">{t("spotsAfterPaying")}</p>}
       {(invite || maxSpots > 1) && (
@@ -375,7 +375,7 @@ export function OpenedInvite({ stay, preselect = [], head, onStory, storyBusy = 
       </section>
       {can && maxSpots > 0 && (
         <section>
-          <h2 className="mb-3 text-eyebrow uppercase text-ink/55">{t("spotsForFriends")}</h2>
+          <h2 className="mb-3 text-nav font-semibold text-muted">{t("spotsForFriends")}</h2>
           {invite ? (
             <p className="text-small text-muted">{t("linkReady", { count: held })}</p>
           ) : (

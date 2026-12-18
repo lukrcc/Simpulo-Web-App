@@ -162,7 +162,7 @@ export function HouseHero({ archive = false, stay, host, crew, cta, secondary, a
       <div className="flex min-h-9 items-center justify-between gap-4">
         {/* "‹ Back" (CLAUDE.md "Zurück-Navigation einheitlich"): no page of ours before – Explore. */}
         <BackText fallback="/houses" />
-        <p className="min-w-0 flex-1 truncate text-eyebrow uppercase text-ink/60">
+        <p className="min-w-0 flex-1 truncate text-nav font-semibold text-ink/60">
           {stay.customVibe?.trim() || format.vibe(stay.vibe)} · {tPlaceStatus(placeStatus)}
         </p>
         {actions}

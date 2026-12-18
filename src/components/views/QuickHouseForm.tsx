@@ -45,7 +45,7 @@ export function QuickHouseForm({ params }: { params: Promise<{ token: string }> 
   const label = "mb-1.5 block text-small font-medium text-ink";
   return (
     <Container page width="narrow">
-      <p className="text-eyebrow uppercase text-muted">{t("eyebrow")}</p>
+      <p className="text-nav font-semibold text-muted">{t("eyebrow")}</p>
       <h1 className="mt-2 text-h1 text-ink">{t("title")}</h1>
       <p className="mt-3 max-w-xl text-body-lg text-muted">{t("intro")}</p>
       <form

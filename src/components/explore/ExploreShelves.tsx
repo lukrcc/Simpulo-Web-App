@@ -75,7 +75,7 @@ function ShelfIcon({ icon: Icon, sparkle }: { icon: LucideIcon; sparkle?: boolea
     io.observe(el);
     return () => io.disconnect();
   }, [drawn]);
-  return <Icon ref={ref} aria-hidden strokeWidth={1.75} data-drawn={drawn || undefined} data-sparkle={sparkle || undefined} className="shelf-icon size-[0.56em] shrink-0 self-center text-(--brand-action)" />;
+  return <Icon ref={ref} aria-hidden strokeWidth={1.75} data-drawn={drawn || undefined} data-sparkle={sparkle || undefined} className="shelf-icon size-[0.56em] shrink-0 self-center text-ink" />;
 }
 
 /** A section head (CLAUDE.md "Explore – Karussell, All Houses mit Einschüben"): the title, its icon right beside it, a grey subtitle, "See all →" right. */

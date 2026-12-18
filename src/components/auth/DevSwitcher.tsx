@@ -15,6 +15,7 @@ import { APP_MODE } from "@/lib/appMode";
 import { setDevSetting, useDevSetting } from "@/lib/devSettings";
 import { getCurrentUser, resetMockData, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { useFindAlerts } from "@/lib/findAlerts";
 import { Wrench } from "lucide-react";
 
 export function DevSwitcher() {
@@ -85,7 +86,7 @@ function DevSwitcherInner() {
             className="dev-panel animate-fade-in relative flex max-h-[calc(100dvh-var(--bottom-clear)-var(--safe-top)-5rem)] w-[600px] max-w-[90vw] flex-col overflow-hidden rounded-[20px] bg-(--dev-bg) text-(--dev-text) shadow-(--shadow-float) md:max-h-[calc(100dvh-4rem)]"
           >
             <div className="flex shrink-0 items-center justify-between px-5 pb-0.5 pt-3">
-              <span className="text-eyebrow uppercase text-(--dev-muted)">{t("devLabel")}</span>
+              <span className="text-nav font-semibold text-(--dev-muted)">{t("devLabel")}</span>
               <WindowSize />
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-3">
@@ -156,6 +157,10 @@ function DevSwitcherInner() {
                 <DevRow label={t("nowTile")}>
                   <DevCapsules label={t("nowTile")} value={nowTileSim} onChange={(value) => setDevSetting("nowTile", value)} options={(["auto", "now", "next", "none"] as const).map((value) => ({ value, content: t(`nowTile_${value}`) }))} />
                 </DevRow>
+                {/* Find people's alerts (lib/findAlerts.ts): the two events, fired for your own active searches. */}
+                <DevRow label={t("findAlerts")}>
+                  <FindAlertButtons />
+                </DevRow>
                 {/* The checkout in Stripe's test mode: scenarios and test cards. */}
                 <DevRow label={t("checkoutTest")}>
                   <Link href="/dev/checkout" className={ACTION}>
@@ -192,7 +197,7 @@ function DevSwitcherInner() {
 function DevSection({ title, color, children }: { title: string; color: string; children: ReactNode }) {
   return (
     <section className="pt-2.5" style={{ ["--dev-accent" as string]: color }}>
-      <h3 className="flex items-center gap-2 pb-0.5 text-eyebrow uppercase text-(--dev-muted)">
+      <h3 className="flex items-center gap-2 pb-0.5 text-nav font-semibold text-(--dev-muted)">
         <span aria-hidden className="size-2 rounded-full bg-(--dev-accent)" />
         {title}
       </h3>
@@ -202,6 +207,28 @@ function DevSection({ title, color, children }: { title: string; color: string; 
 }
 
 /** One row: the label 180px left, the control right-aligned in ONE line (no wrapping). */
+/** Fires Find people's mock events: a new House that fits / a new compatible person (CLAUDE.md "Find people – Kein-Treffer-Screen"). */
+function FindAlertButtons() {
+  const t = useTranslations("auth.dev");
+  const alerts = useFindAlerts();
+  const [note, setNote] = useState<string | null>(null);
+  const fire = (ok: boolean) => setNote(ok ? t("findAlertsSent") : t("findAlertsNone"));
+  return (
+    <span className="flex flex-nowrap items-center gap-1.5">
+      <button type="button" onClick={() => fire(alerts.newHouse())} className={ACTION}>
+        {t("findAlertsHouse")}
+      </button>
+      <button type="button" onClick={() => fire(alerts.newPerson())} className={ACTION}>
+        {t("findAlertsPerson")}
+      </button>
+      <button type="button" onClick={() => fire(alerts.autoStart())} className={ACTION}>
+        {t("findAlertsAuto")}
+      </button>
+      {note && <span className="text-nav-group opacity-70">{note}</span>}
+    </span>
+  );
+}
+
 function DevRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex min-h-9 items-center gap-3 py-0.5">

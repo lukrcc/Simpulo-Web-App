@@ -65,6 +65,10 @@ export type NotifyEventKey =
   | "waitlistTookSpot"
   | "leftRefund"
   | "newMessage"
+  // Find people's saved searches (lib/findAlerts.ts)
+  | "findNewHouse"
+  | "findNewPerson"
+  | "autoStarted"
   // Scheduled reminders (src/lib/reminders.ts)
   | "reminderPayDue"
   | "reminderPayToday"
@@ -147,6 +151,9 @@ export const KEY_TYPE: Record<NotifyEventKey, NotificationType> = {
   reminderBookingUpload: "payment_due",
   newMessage: "new_message",
   hostOpened: "house_opened_in_place",
+  findNewHouse: "house_opened_in_place",
+  findNewPerson: "system",
+  autoStarted: "crew_invite",
   searchOpened: "house_opened_in_place",
   crewInvite: "crew_invite",
   houseInvite: "crew_invite",

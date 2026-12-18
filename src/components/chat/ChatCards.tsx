@@ -145,7 +145,7 @@ export function DoItAgainCard({ stay, isHost }: { stay: Stay; isHost: boolean })
   return (
     <div className="mt-6 flex justify-center">
       <div className={cn(CARD_WIDTH, cardClass, "text-center text-ink")}>
-        <p className="flex items-center justify-center gap-1.5 text-eyebrow uppercase text-ink/55">
+        <p className="flex items-center justify-center gap-1.5 text-nav font-semibold text-muted">
           <RotateCcw className="size-3.5" aria-hidden />
           {t("title")}
         </p>

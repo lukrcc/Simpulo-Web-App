@@ -1162,7 +1162,7 @@ function ComingByMonth({ lines, now }: { lines: UpLine[]; now: string }) {
     <div className="flex flex-col gap-6">
       {[...groups].map(([month, items]) => (
         <section key={month}>
-          <h3 className="mb-2 text-small font-semibold uppercase tracking-[0.08em] text-muted">
+          <h3 className="mb-2 text-nav font-semibold text-muted">
             {month === "—" ? "" : new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`))}
           </h3>
           <ul data-grown-list className="flex flex-col gap-2">
@@ -1303,7 +1303,7 @@ function DashHouseRow({ item, now, request, large = false }: { item: DashItem; n
       <span className={cn("relative shrink-0 overflow-hidden rounded-full bg-(--fill)", large ? "size-16" : "size-12")}>{house.cover && <Img src={house.cover} alt="" fill sizes={large ? "64px" : "48px"} className="object-cover" />}</span>
       <span className="min-w-0 flex-1">
         <span className={cn("block font-medium text-ink", large ? "text-body-lg" : "truncate text-body")}>{house.title}</span>
-        <span className={cn("block text-small", !large && "truncate", house.task ? "text-(--brand-action)" : "text-muted")}>{house.status}</span>
+        <span className={cn("block text-small", !large && "truncate", house.task ? "text-ink" : "text-muted")}>{house.status}</span>
       </span>
     </Link>
   );
@@ -1372,7 +1372,7 @@ function MoneyByRole({ money }: { money: DashMoney }) {
                   <span className="block text-small text-muted">{Math.round(r.open) > 0 ? (r.due ? tm("openBy", { date: f.day(r.due) }) : tm("openNow")) : tm("paidState")}</span>
                 </span>
                 <span className="text-right tabular-nums">
-                  <span className={cn("block font-semibold", Math.round(r.open) > 0 ? "text-(--brand-action)" : "text-ink")}>{eur(Math.round(r.open) > 0 ? r.open : r.paid)}</span>
+                  <span className={cn("block font-semibold", "text-ink")}>{eur(Math.round(r.open) > 0 ? r.open : r.paid)}</span>
                   {Math.round(r.open) === 0 && own(r.paidOrig, r.currency)}
                 </span>
               </li>

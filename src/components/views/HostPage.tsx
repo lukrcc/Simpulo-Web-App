@@ -62,7 +62,7 @@ export function HostPage() {
         <Container className="explore-width">
           <div className="grid items-center gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]">
             <div className="flex flex-col items-start">
-              <p className="text-eyebrow uppercase text-muted">{t(`eyebrow.${phase}`)}</p>
+              <p className="text-nav font-semibold text-muted">{t(`eyebrow.${phase}`)}</p>
               <h1 id="host-title" className="stage-title mt-3 max-w-[14ch] text-ink">
                 {t("title")}
               </h1>
@@ -152,7 +152,7 @@ export function HostPage() {
         <Container className="explore-width">
           <div className="grid items-center gap-8 md:grid-cols-2">
             <div className="flex flex-col items-start md:order-2">
-              <p className="text-eyebrow uppercase text-muted">{t("home.eyebrow")}</p>
+              <p className="text-nav font-semibold text-muted">{t("home.eyebrow")}</p>
               <h2 id="host-home" className="mt-2 text-section text-ink">
                 {t("home.title")}
               </h2>

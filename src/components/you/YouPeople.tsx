@@ -84,7 +84,7 @@ function PersonRow({ row }: { row: Row }) {
       <span className="min-w-0 flex-1">
         <span className="block truncate text-body font-semibold text-ink">{first}</span>
         <span data-person-relation className="block truncate text-small text-muted">{row.relation}</span>
-        {row.trip && <span className="block truncate text-small font-medium text-accent">✈ {t("trip", { place: row.trip.place, month: monthName(row.trip.month, "bare") })}</span>}
+        {row.trip && <span className="block truncate text-small font-medium text-muted">✈ {t("trip", { place: row.trip.place, month: monthName(row.trip.month, "bare") })}</span>}
       </span>
       <ChatButton label={t("chatWith", { name: first })} onClick={chat} tone="plain" />
     </li>

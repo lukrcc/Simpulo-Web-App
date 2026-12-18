@@ -259,7 +259,7 @@ export function MessageList({ thread, emptyText, onReply, footer }: MessageListP
             return (
               // A small capsule in the middle, the words in the accent colour on a light surface – no lines.
               <div key={row.key} ref={unreadRef} data-new-messages className="my-(--msg-gap-divider) flex justify-center">
-                <span className="rounded-full bg-(--chat-row-on) px-3 py-1 text-small font-semibold text-accent">{t("newMessages")}</span>
+                <span className="rounded-full bg-(--chat-row-on) px-3 py-1 text-small font-semibold text-ink">{t("newMessages")}</span>
               </div>
             );
           if (row.kind === "line") return <SystemLine key={row.key} message={row.message} />;

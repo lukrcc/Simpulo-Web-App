@@ -375,7 +375,7 @@ export function HouseWhere({ stay }: { stay: Stay; canOpenChat?: boolean }) {
         </a>
         <div className="flex flex-col gap-4 md:max-w-90">
           <div>
-            <h2 id="house-where" className="text-eyebrow uppercase text-ink/55">
+            <h2 id="house-where" className="text-nav font-semibold text-muted">
               {t("where")}
             </h2>
             <p className="mt-1 text-row text-ink">{tWhere("around", { area })}</p>
@@ -446,7 +446,7 @@ function Shortlist({ stay, options }: { stay: Stay; options: { id: string; link?
   const tWhere = useTranslations("house.page.where2");
   return (
     <div className="-mx-2 flex flex-col">
-      <p className="px-2 pb-1 text-eyebrow uppercase text-ink/55">{tWhere("shortlist")}</p>
+      <p className="px-2 pb-1 text-nav font-semibold text-muted">{tWhere("shortlist")}</p>
       <ul className="flex flex-col gap-1">
         {options.map((option, i) => (
           <li key={option.id}>

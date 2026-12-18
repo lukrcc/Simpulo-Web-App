@@ -29,7 +29,7 @@ export function FoundingInvite({ params }: { params: Promise<{ token: string }> 
   const points = t.raw("points") as string[];
   return (
     <Container page width="narrow">
-      <p className="text-eyebrow uppercase text-muted">{t("eyebrow")}</p>
+      <p className="text-nav font-semibold text-muted">{t("eyebrow")}</p>
       <h1 className="mt-2 text-h1 text-ink">{t("title", { name: contact.name.split(" ")[0] })}</h1>
       <p className="mt-3 max-w-xl text-body-lg text-muted">{t("intro")}</p>
       <ul className="mt-6 flex flex-col gap-2">

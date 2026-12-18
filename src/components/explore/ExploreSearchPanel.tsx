@@ -379,7 +379,7 @@ function FadeScroll({ className, innerClassName, children }: { className?: strin
 }
 
 function ColumnTitle({ children }: { children: ReactNode }) {
-  return <h3 className="mb-2.5 text-eyebrow uppercase text-muted">{children}</h3>;
+  return <h3 className="mb-2.5 text-nav font-semibold text-muted">{children}</h3>;
 }
 
 /** The sections (title, the closed row's value, the body) – the desktop columns and the phones' accordion read the same. */
@@ -431,7 +431,7 @@ function useSearchSections({ draft, set, filters, q, query, items, active, setAc
                   return (
                   <button key={it.key} type="button" role="option" aria-selected={items[active] === it} onMouseEnter={() => setActive(items.indexOf(it))} aria-current={chosen || undefined} onClick={it.pick} className={cn("flex min-h-12 w-full items-center gap-3 rounded-xl px-2 text-left text-body text-ink transition-colors duration-150 hover:bg-ink/5", items[active] === it && "bg-ink/5")}>
                     {/* Places a pin in a round, lightly tinted circle; Houses a round photo. */}
-                    <span className={cn("relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-full border transition-colors duration-150", it.photo ? (chosen ? "border-(--accent) border-2" : "border-transparent") : chosen ? "border-(--opt-on-edge,transparent) bg-(--opt-on-bg,var(--fill)) text-(--accent)" : "border-(--line) text-muted")}>
+                    <span className={cn("relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-full border transition-colors duration-150", it.photo ? (chosen ? "border-ink border-2" : "border-transparent") : chosen ? "border-(--opt-on-edge,transparent) bg-(--opt-on-bg,var(--fill)) text-ink" : "border-(--line) text-muted")}>
                       {it.photo ? <Img src={it.photo} alt="" fill sizes="40px" className="object-cover" /> : <MapPin aria-hidden className="size-4" strokeWidth={2} />}
                     </span>
                     <span className="min-w-0 flex-1">

@@ -48,7 +48,7 @@ export function BuildingCard({ stay, host, theme, showPrice, showCrew, showTitle
         )}
         <div className={cn("absolute inset-x-0 bottom-0 px-5 pb-8", cover ? cn("text-on-image", TEXT_SHADOW) : "text-ink")}>
           <Reveal ready={theme !== null} width="28%">
-            <p className="mb-1 truncate text-eyebrow uppercase">{theme}</p>
+            <p className="mb-1 truncate text-nav font-semibold">{theme}</p>
           </Reveal>
           <Reveal ready={showTitle} width="72%">
             <h3 className={cn("line-clamp-2 text-card-title", cardTitle)}>{stay.title}</h3>

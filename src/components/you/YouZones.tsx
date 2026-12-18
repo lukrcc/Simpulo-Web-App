@@ -16,6 +16,7 @@ import { CalendarDays, ChevronRight, Compass, CreditCard, House, MessageCircle, 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { MAX_ACTIVE_SEARCHES } from "@/config/go";
 import { useEffect, useState, type ReactNode } from "react";
 import { GetAppBanner } from "@/components/GetAppBanner";
 import { CardStatusAction, CardStatusChip, HouseCard } from "@/components/HouseCard";
@@ -133,10 +134,9 @@ function NeedsYou({ lines, now }: { lines: NeedLine[]; now: string }) {
   const today = now.slice(0, 10);
   const dueOf = (due?: string): { label: string; tone: "red" | "orange" | "grey" } | null => {
     if (!due) return null;
-    const left = Date.parse(due) - Date.parse(now);
     if (due.slice(0, 10) < today) return { label: t("overdue"), tone: "red" };
-    if (due.slice(0, 10) === today) return { label: t("dueToday"), tone: "red" };
-    return { label: t("dueOn", { date: f.day(due) }), tone: left < SOON_MS ? "orange" : "grey" };
+    if (due.slice(0, 10) === today) return { label: t("dueToday"), tone: "grey" };
+    return { label: t("dueOn", { date: f.day(due) }), tone: "grey" };
   };
   return (
     <section aria-labelledby="needs-you-title" data-needs-you className="flex min-w-0 flex-col gap-3">
@@ -165,7 +165,7 @@ function NeedsYou({ lines, now }: { lines: NeedLine[]; now: string }) {
                     <CountBadge count={l.badge} inline />
                   ) : (
                     due && (
-                      <span data-due-tone={due.tone} className={cn("shrink-0 text-small font-semibold", due.tone === "red" ? "text-(--danger)" : due.tone === "orange" ? "text-(--brand-action)" : "text-muted")}>
+                      <span data-due-tone={due.tone} className={cn("shrink-0 text-small font-semibold", due.tone === "red" ? "text-(--danger)" : "text-muted")}>
                         {due.label}
                       </span>
                     )
@@ -231,7 +231,7 @@ function NowNext({ stay, isNow, lines, now }: { stay?: Stay; isNow: boolean; lin
           </div>
         )}
         <div className="flex min-w-0 flex-col gap-2">
-          {stay && <h3 className="text-small font-semibold uppercase tracking-[0.08em] text-muted">{t("nextUp")}</h3>}
+          {stay && <h3 className="text-nav font-semibold text-muted">{t("nextUp")}</h3>}
           {shown.length === 0 ? (
             <p data-next-empty className="text-body text-muted">
               {t("nextEmpty")}{" "}
@@ -361,7 +361,7 @@ function SearchCard({ search, status, fresh, highlight }: { search: FindSearch; 
         <span aria-hidden className={cn("absolute inset-0", photo && "bg-linear-to-t from-shade/75 via-shade/10 to-transparent")} />
         {fresh > 0 && <span className="absolute left-4 top-4 rounded-full bg-(--image-badge) px-3 py-1.5 text-small font-semibold text-white backdrop-blur-md">{t("fresh", { count: fresh })}</span>}
         <span className={cn("absolute inset-x-5 bottom-5 flex flex-col gap-0.5", photo ? "text-white" : "text-ink")}>
-          <span className="text-small font-semibold uppercase tracking-[0.08em] opacity-80">{tStatus(status)}</span>
+          <span className="text-nav font-semibold opacity-80">{tStatus(status)}</span>
           <span className="text-card-title">{where}</span>
           <span className="text-small opacity-85">{when}</span>
         </span>
@@ -372,7 +372,7 @@ function SearchCard({ search, status, fresh, highlight }: { search: FindSearch; 
           buttonClassName="grid size-9 place-items-center rounded-full bg-(--image-badge) text-on-image backdrop-blur-md"
           items={[
             { label: tf("menu.edit"), onSelect: () => router.push(`/go?search=${encodeURIComponent(search.id)}&edit=1`) },
-            ...(status === "searching" ? [{ label: tf("menu.pause"), onSelect: () => saveFindSearch({ ...search, status: "paused" }) }] : status === "paused" ? [{ label: tf("menu.resume"), onSelect: () => saveFindSearch({ ...search, status: "searching" }) }] : []),
+            ...(status === "searching" ? [{ label: tf("menu.pause"), onSelect: () => saveFindSearch({ ...search, status: "paused" }) }] : status === "paused" ? [{ label: tf("menu.resume"), onSelect: () => { if (!saveFindSearch({ ...search, status: "searching" })) showToast(tf("liveFull", { count: MAX_ACTIVE_SEARCHES })); } }] : []),
             { label: tf("menu.delete"), onSelect: remove, danger: true },
           ]}
         />

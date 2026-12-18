@@ -51,7 +51,7 @@ export function CardTaskAction({ stay, task, now, button = false, text = false }
             e.stopPropagation();
             act();
           }}
-          className={cn("inline-flex min-w-0 items-center gap-1.5 truncate text-small font-semibold underline-offset-4 hover:underline", task.kind === "pay" || task.kind === "offer" ? "text-accent" : "text-ink")}
+          className={cn("inline-flex min-w-0 items-center gap-1.5 truncate text-small font-semibold underline-offset-4 hover:underline", "text-ink")}
         >
           {task.kind !== "pay" && task.kind !== "offer" && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-accent" />}
           {label}

@@ -111,7 +111,7 @@ export function HouseDesktop({ archive = false, stay, host, crew, cta, note, onO
                   {barMenu}
                 </div>
               )}
-              <p className="min-w-0 truncate pr-20 text-eyebrow uppercase text-muted">
+              <p className="min-w-0 truncate pr-20 text-nav font-semibold text-muted">
                 {stay.customVibe?.trim() || format.vibe(stay.vibe)} · {tModel(`lifestyles.${lifestyleOf(stay)}.name`)}
               </p>
               <h1 id="house-title-desk" className="mt-2 line-clamp-2 pb-[0.1em] pr-16 text-h1 text-ink [text-wrap:balance]">

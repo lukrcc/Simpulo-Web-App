@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { DARK_QUERY, THEME_COLOR, THEME_COOKIE, type ResolvedTheme, type ThemePref } from "./themeScript";
+import { DARK_QUERY, DEFAULT_THEME_PREF, THEME_COLOR, THEME_COOKIE, type ResolvedTheme, type ThemePref } from "./themeScript";
 
 export { THEME_PREFS, type ResolvedTheme, type ThemePref } from "./themeScript";
 
@@ -12,9 +12,9 @@ const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 function readCookie(): ThemePref {
   try {
     const match = document.cookie.match(new RegExp(`(?:^|; )${THEME_COOKIE}=(light|dark|system)`));
-    return (match?.[1] as ThemePref | undefined) ?? "system";
+    return (match?.[1] as ThemePref | undefined) ?? DEFAULT_THEME_PREF;
   } catch {
-    return "system";
+    return DEFAULT_THEME_PREF;
   }
 }
 
@@ -70,17 +70,17 @@ function subscribe(onChange: () => void) {
   };
 }
 
-/** This device's choice (the cookie). On the server and while hydrating: "system" (CLAUDE.md "Hydration"). */
+/** This device's choice (the cookie). On the server and while hydrating: the default, dark (CLAUDE.md "Hydration"). */
 export function useThemePref(): ThemePref {
-  return useSyncExternalStore(subscribe, readCookie, () => "system");
+  return useSyncExternalStore(subscribe, readCookie, () => DEFAULT_THEME_PREF);
 }
 
-/** The mode in effect right now. On the server and while hydrating: "light". */
+/** The mode in effect right now. On the server and while hydrating: "dark" (the default – most first paints are dark). */
 export function useResolvedTheme(): ResolvedTheme {
   return useSyncExternalStore(
     subscribe,
-    () => (document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"),
-    () => "light",
+    () => (document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark"),
+    () => "dark",
   );
 }
 

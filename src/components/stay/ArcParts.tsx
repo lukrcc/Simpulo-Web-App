@@ -89,7 +89,7 @@ export function ArcStepPanel({ stay, stepId }: { stay: Stay; stepId: string }) {
   };
   return (
     <section data-arc-step={stepId} className="rounded-[20px] border border-ink/10 bg-(--surface) p-5">
-      <p className="text-eyebrow uppercase text-(--text-faint)">{t("sender")}</p>
+      <p className="text-nav font-semibold text-(--text-faint)">{t("sender")}</p>
       <h2 className="mt-1 text-h3 text-ink">{t(`steps.${stepId}.title` as "steps.welcome.title", { title: stay.title })}</h2>
       <p className="mt-1 text-body text-muted">{t(`steps.${stepId}.text` as "steps.welcome.text")}</p>
       <p className="mt-2 text-small text-muted">{t(`visibility.${step.visibility}`)}</p>

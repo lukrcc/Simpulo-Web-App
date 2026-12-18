@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 const B = MONTHLY_BUDGET;
 
 /** The budget a person a month: two thumbs €300 – €2,000+ in €50 steps, and "Flexible" (value null). */
-export function BudgetField({ value, onChange, shortStay = false }: { value: MonthlyBudget | null; onChange: (v: MonthlyBudget | null) => void; /** A stay under a month: the note that it's worked out from the monthly value */ shortStay?: boolean }) {
+export function BudgetField({ value, onChange, shortStay = false, stay, prices, histogramMin = Infinity }: { value: MonthlyBudget | null; onChange: (v: MonthlyBudget | null) => void; /** A stay under a month: the note that it's worked out from the monthly value */ shortStay?: boolean; /** Find people: every House's all-in price a person a month in EUR (priceForMember) – the histogram over the slider; shown only from `histogramMin` values */ prices?: readonly number[]; histogramMin?: number; /** The stay picked (Find people): live under the slider "≈ €1,200–1,600 for 2 months" – under a month pro rata */ stay?: { months: number; length: string } }) {
   const t = useTranslations("findPrefs.budget");
   const price = usePlacePrice();
   // The thumbs show the last range even while "Flexible" is on, so switching back keeps it.
@@ -30,9 +30,10 @@ export function BudgetField({ value, onChange, shortStay = false }: { value: Mon
   return (
     <div className="flex w-full flex-col gap-4">
       <p className="text-center text-h2 tabular-nums text-ink">{text}</p>
+      {prices && prices.length >= histogramMin && <BudgetHistogram prices={prices} lo={range.lo} hi={range.hi} dim={flexible} />}
       <div className={cn("range-dual", flexible && "opacity-40")}>
         <span aria-hidden className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-ink/12" />
-        <span aria-hidden className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-ink" style={{ left: `${pct(range.lo)}%`, right: `${100 - pct(range.hi)}%` }} />
+        <span aria-hidden className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-(--brand-action)" style={{ left: `${pct(range.lo)}%`, right: `${100 - pct(range.hi)}%` }} />
         <input type="range" aria-label={t("min")} min={B.min} max={B.max} step={B.step} value={range.lo} onChange={(e) => set(Math.min(Number(e.target.value), range.hi - B.step), range.hi)} />
         <input type="range" aria-label={t("max")} min={B.min} max={B.max} step={B.step} value={range.hi} onChange={(e) => set(range.lo, Math.max(Number(e.target.value), range.lo + B.step))} />
       </div>
@@ -45,33 +46,98 @@ export function BudgetField({ value, onChange, shortStay = false }: { value: Mon
           {t("flexible")}
         </PanelCapsule>
       </div>
+      {stay && !flexible && (
+        <p data-budget-total className="text-center text-body tabular-nums text-ink">
+          {range.hi >= B.max ? t("totalFrom", { from: price(Math.round((range.lo * stay.months) / 10) * 10, "EUR"), length: stay.length }) : t("total", { from: price(Math.round((range.lo * stay.months) / 10) * 10, "EUR"), to: price(Math.round((range.hi * stay.months) / 10) * 10, "EUR"), length: stay.length })}
+        </p>
+      )}
       {shortStay && <p className="text-center text-small text-muted">{t("shortNote")}</p>}
     </div>
   );
 }
 
-/** Languages as capsules (several), the common ones first; "+ Add" shows the rest. */
+/** The histogram over the budget slider (CLAUDE.md "Find people – Ergebnis und Budget"): one bar per €50 step, its height the Houses at that
+ *  all-in price a person a month (above the top in the last bar); the bars inside the picked range in the text colour, the rest dimmed. */
+function BudgetHistogram({ prices, lo, hi, dim }: { prices: readonly number[]; lo: number; hi: number; dim: boolean }) {
+  const buckets = Array.from({ length: Math.round((B.max - B.min) / B.step) + 1 }, () => 0);
+  for (const p of prices) buckets[Math.min(buckets.length - 1, Math.max(0, Math.floor((p - B.min) / B.step)))] += 1;
+  const top = Math.max(1, ...buckets);
+  return (
+    <div aria-hidden data-budget-histogram className="flex h-14 items-end gap-[2px] px-[10px]">
+      {buckets.map((n, i) => {
+        const at = B.min + i * B.step;
+        const inside = !dim && at >= lo && (hi >= B.max ? true : at <= hi);
+        return <span key={i} className={cn("min-w-0 flex-1 rounded-t-[2px] transition-colors duration-150", inside ? "bg-ink" : "bg-ink/18")} style={{ height: n ? `${Math.max(6, (n / top) * 100)}%` : "2px" }} />;
+      })}
+    </div>
+  );
+}
+
+/** Languages as capsules (several) – they stay visible (the common ones and every picked one); "+ Add language" opens a small search list
+ *  (CLAUDE.md "Find people – Flow überarbeitet"). */
 export function LanguagesField({ value, onChange }: { value: readonly string[]; onChange: (v: string[]) => void }) {
   const t = useTranslations("findPrefs");
-  const [more, setMore] = useState(false);
-  const shown = [...COMMON_LANGUAGES, ...value.filter((l) => !(COMMON_LANGUAGES as readonly string[]).includes(l)), ...(more ? MORE_LANGUAGES.filter((l) => !value.includes(l)) : [])];
+  const [adding, setAdding] = useState(false);
+  const [query, setQuery] = useState("");
+  const shown = [...new Set([...COMMON_LANGUAGES, ...value])];
   const toggle = (l: string) => onChange(value.includes(l) ? value.filter((x) => x !== l) : [...value, l]);
+  const q = query.trim().toLowerCase();
+  const hits = [...COMMON_LANGUAGES, ...MORE_LANGUAGES].filter((l) => !shown.includes(l) && (!q || l.toLowerCase().includes(q))).slice(0, 6);
   return (
     <div className="flex flex-col gap-2">
       <span className="text-small text-muted">{t("languages")}</span>
       <div className="flex flex-wrap gap-2">
-        {[...new Set(shown)].map((l) => (
+        {shown.map((l) => (
           <PanelCapsule key={l} on={value.includes(l)} onClick={() => toggle(l)} aria-pressed={value.includes(l)}>
             {l}
           </PanelCapsule>
         ))}
-        {!more && (
-          <PanelCapsule onClick={() => setMore(true)}>
+        {!adding && (
+          <PanelCapsule onClick={() => setAdding(true)}>
             <Plus aria-hidden className="size-4" />
             {t("addLanguage")}
           </PanelCapsule>
         )}
       </div>
+      {adding && (
+        <div data-language-search className="flex w-full max-w-[22rem] flex-col gap-1 rounded-2xl bg-(--surface) p-1.5 shadow-(--shadow-card)">
+          <input
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setAdding(false);
+              if (e.key === "Enter" && hits[0]) {
+                e.preventDefault();
+                toggle(hits[0]);
+                setQuery("");
+                setAdding(false);
+              }
+            }}
+            placeholder={t("searchLanguage")}
+            aria-label={t("searchLanguage")}
+            className="h-10 rounded-xl bg-(--fill) px-3 text-body text-ink outline-none placeholder:text-muted"
+          />
+          {hits.length === 0 ? (
+            <p className="px-3 py-2 text-small text-muted">{t("noLanguage", { query: query.trim() })}</p>
+          ) : (
+            hits.map((l) => (
+              <button
+                key={l}
+                type="button"
+                onClick={() => {
+                  toggle(l);
+                  setQuery("");
+                  setAdding(false);
+                }}
+                className="flex h-10 items-center rounded-xl px-3 text-left text-body text-ink hover:bg-ink/5"
+              >
+                {l}
+              </button>
+            ))
+          )}
+        </div>
+      )}
     </div>
   );
 }

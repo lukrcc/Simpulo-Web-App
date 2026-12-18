@@ -37,7 +37,7 @@ function DoneContent() {
   const houses = startingHouses(getVisibleHouses(store.stays, phase), me, store.inFor, today);
   return (
     <Container page className="explore-width pb-(--space-section)">
-      <p className="text-eyebrow uppercase text-muted">{t("eyebrow")}</p>
+      <p className="text-nav font-semibold text-muted">{t("eyebrow")}</p>
       <h1 className="mt-2 text-h1 text-ink">{t("title", { name: firstName(me) })}</h1>
       <p className="mt-3 max-w-[60ch] text-body-lg text-muted">
         {p.done < p.total ? t("progress", { done: p.done, total: p.total }) : t("complete")}{" "}

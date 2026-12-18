@@ -21,7 +21,13 @@ export interface Seeker {
   /** A creator (CLAUDE.md "Creator-Unterschritte"): what they make, their size; filming in the House */
   creator?: CreatorInfo;
   filming?: Filming;
+  /** "Auto-start a House when someone matches" (CLAUDE.md "Find people – Auto-Start") – mock: most say yes (autoStartOf) */
+  autoStart?: boolean;
 }
+
+/** Mock: whether a seeker auto-starts (all but a few) and when they saved their search (the earliest becomes the host). */
+export const autoStartOf = (k: Seeker) => k.autoStart ?? !["sk-4", "sk-9", "sk-14"].includes(k.id);
+export const seekerSince = (k: Seeker) => `2026-11-${String(1 + (Number(k.id.slice(3)) % 28)).padStart(2, "0")}T09:00:00.000Z`;
 
 const SEEKERS: Seeker[] = [
   // Madeira in spring: nobody hosts there yet – B ("4 people want the same").

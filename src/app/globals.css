@@ -1188,7 +1188,7 @@ html.sim-standalone {
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
 }
 .heart-on-image[data-saved] {
-  fill: var(--signal);
+  fill: var(--on-image);
 }
 /* Where? / When? and the Filters button: like an input – a 1px edge ink 12 % (inset, so the size never changes), transparent.
    Where? / When? holding a value: ink with white text (black = chosen by you). The Filters button never turns black: it counts. */
@@ -1763,7 +1763,8 @@ html[data-dialog-open] :is([data-tab-bar], [data-page-actions]) {
 [data-people-row] .shelf-frame /* the profile's people (CLAUDE.md "Profile neu angeordnet") */,
 [data-suggestions] .shelf-frame /* Your people's suggestion rows (CLAUDE.md "Your people: vier Kreise") */,
 [data-spotlight] .shelf-frame /* the profile's Spotlight: its first circle exactly on --page-gutter, flush with its heading */,
-[data-lived-in] .shelf-frame /* the profile's Lived in (CLAUDE.md "Profil – Lived in als Hauskarten") – without --yh-w its cards were 0 wide */ {
+[data-lived-in] .shelf-frame /* the profile's Lived in (CLAUDE.md "Profil – Lived in als Hauskarten") – without --yh-w its cards were 0 wide */,
+[data-find-result] .shelf-frame /* Find people's result: the first card on the page's left edge, the row to the window's right edge */ {
   --row-gutter: max(var(--page-gutter), calc((100vw - var(--scrollbar-w, 0px) - 1600px) / 2));
   --yh-w: min(100vw - var(--scrollbar-w, 0px) - 2 * var(--page-gutter), 1600px);
 }
@@ -2408,11 +2409,11 @@ main:has([data-preview-gate]) {
 @media (min-width: 1100px) {
   :root:not([data-theme="dark"]) [data-site-header]:not([data-floating-header]),
   :root:not([data-theme="dark"]) [data-results-bar] {
-    --graphite-glass: rgb(255 255 255 / 0.85);
-    --graphite-glass-top: rgb(255 255 255 / 0.85);
+    --graphite-glass: color-mix(in srgb, var(--surface-elevated) 85%, transparent);
+    --graphite-glass-top: color-mix(in srgb, var(--surface-elevated) 85%, transparent);
     --graphite-glass-filter: blur(20px) saturate(1.8);
     --graphite-glass-line: rgb(0 0 0 / 0.08);
-    --header-bg: rgb(255 255 255 / 0.85);
+    --header-bg: color-mix(in srgb, var(--surface-elevated) 85%, transparent);
     --header-fg: #1d1d1f;
     --hdr-fg: #1d1d1f;
     --hdr-muted: #5e5e62;
@@ -2599,7 +2600,7 @@ body:has([data-last-tone="dark"]) footer.footer-dark {
   color: var(--text);
 }
 :root:not([data-theme="dark"]) .panel-cap:not([data-on]):not([data-floating-header] *):hover {
-  background-color: var(--capsule-off-bg);
+  background-color: var(--light-surface-hover);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent);
 }
 .panel-cap[data-on] {
@@ -2625,7 +2626,7 @@ body:has([data-last-tone="dark"]) footer.footer-dark {
    parts (poll options, the preview, the fields, unchosen capsules) white – dark the raised surface. Ocean (a blue chat): a faint violet instead. */
 :root {
   --action-card-bg: #eaf1fb;
-  --action-card-inner: #ffffff;
+  --action-card-inner: var(--light-surface);
 }
 :root[data-theme="dark"] {
   --action-card-bg: #1c2633;
@@ -2681,10 +2682,10 @@ body:has([data-last-tone="dark"]) footer.footer-dark {
 @media (min-width: 1100px) {
   :root:not([data-theme="dark"]) :is(.bar-sheet, .bar-menu, .themes-menu) {
     color-scheme: light;
-    --panel-bg: rgb(255 255 255 / 0.82);
-    --panel-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.06), 0 2px 8px rgb(0 0 0 / 0.06), 0 24px 60px rgb(0 0 0 / 0.14);
-    --bg: #ffffff;
-    --surface: #ffffff;
+    --panel-bg: color-mix(in srgb, var(--surface-elevated) 82%, transparent);
+    --panel-shadow: var(--surface-elevated-shadow);
+    --bg: var(--surface-elevated);
+    --surface: var(--surface-elevated);
     --surface-2: #f2f2f7;
     --text: #1d1d1f;
     /* A step darker than #6E6E73: it also sits on a highlighted row (black 8 %) – ≥ 4.5 : 1 there. */
@@ -2892,11 +2893,10 @@ body:has([data-last-tone="dark"]) footer.footer-dark {
   --spot-link-size: 15px;
 }
 .spot-kicker {
-  font-size: var(--spot-kicker-size);
+  /* Sentence case like every subheading (CLAUDE.md "Light Mode – kein Reinweiß" 5). */
+  font-size: var(--text-nav);
   line-height: 1.4;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--text-muted);
 }
 .spot-title {
@@ -2951,7 +2951,7 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   --chip-bg: color-mix(in srgb, var(--text) 6%, transparent);
   --chip-bg-hover: color-mix(in srgb, var(--text) 10%, transparent);
   --create-option: var(--surface-raised);
-  --create-option-hover: #fafafa;
+  --create-option-hover: var(--light-surface-hover);
   --create-field: var(--surface-raised);
   --raised-plain: var(--surface-raised);
 }
@@ -3272,7 +3272,7 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 /* The list, the same in both modes (CLAUDE.md "Messages: ruhige Liste"): rows inset 8px, radius 16; the chosen chat the chat card's surface
    (light pure white, dark the raised --surface) with the normal text colour, hover half of that step. No graphite. */
 [data-messenger] {
-  --chat-row-on: #ffffff;
+  --chat-row-on: var(--light-surface-hover);
 }
 :root[data-theme="dark"] [data-messenger] {
   --chat-row-on: var(--surface);
@@ -3798,7 +3798,7 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   /* Find my people · Open a House (CLAUDE.md "Top-Bar ruhiger"): the search pill's look – no ring; only their icons in the accent, the words
      in the text colour; hover the pills' light tint (.float-press). Keyboard focus a clear 2px ring outside. */
   [data-floating-header] [data-top-action] svg {
-    color: var(--accent);
+    color: currentColor;
   }
   [data-floating-header] [data-top-action]:has(:focus-visible) {
     outline: 2px solid var(--focus-ring);
@@ -3915,7 +3915,7 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   :root {
     --topbar-ring: rgb(0 0 0 / 0.08);
     /* Glass (CLAUDE.md "Top-Leiste: nur schwebende Glas-Kapseln"): white 75 % – dark 70 % –, blurred and saturated behind. */
-    --topbar-bg: rgb(255 255 255 / 0.75);
+    --topbar-bg: color-mix(in srgb, var(--surface-elevated) 75%, transparent);
     --topbar-glass-filter: blur(20px) saturate(180%);
     --topbar-ink: #161616;
     --topbar-ink-muted: #4a4a4f;
@@ -3998,7 +3998,7 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   @media (min-width: 46.5rem) {
-    :root { --topbar-bg: rgb(255 255 255 / 0.96); }
+    :root { --topbar-bg: color-mix(in srgb, var(--surface-elevated) 96%, transparent); }
     :root[data-theme="dark"] { --topbar-bg: rgb(28 28 30 / 0.96); }
   }
 }
@@ -4026,6 +4026,35 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
     font-size: min(var(--text-body-lg), 2.2dvh);
   }
 }
+/* The ONE step layout (CLAUDE.md "Abläufe – Schritt-Layout im Typeform-Stil", FlowShell "steps"): the heading ~15 % smaller than before
+   (the line under it unchanged), centred; the block's choices larger – capsules 56px high, 18px words, roomier padding, rows wrapping
+   centred with even gaps. Light and dark alike (tokens only). */
+.flow-step [data-flow-head] h1 {
+  font-size: calc(var(--text-h1) * 0.85);
+}
+@media (min-width: 46.5rem) {
+  .flow-step [data-flow-head] h1 {
+    font-size: calc(min(var(--text-h1), 4.4dvh) * 0.85);
+  }
+}
+.flow-step [data-flow-head] p {
+  margin-inline: auto;
+}
+.flow-step [data-flow-content] .panel-cap {
+  height: 56px;
+  padding: 0 24px;
+  font-size: 18px;
+  gap: 10px;
+}
+.flow-step [data-flow-content] :is([role="group"], [data-interests]):has(> .panel-cap) {
+  justify-content: center;
+  gap: 12px;
+}
+/* What belongs to a choice ("Show more", "Add something", "0 of 10 picked") sits right under it, part of the block. */
+.flow-step [data-flow-content] [data-choice-extra] {
+  margin-top: 12px;
+}
+
 /* Dev only: in the flows the dev button shrinks into the window's bottom-left corner – left of the page's margin and under the bottom bar, where
    no content is (it never covers the cards, the review or the progress). */
 :root:has([data-flow-shell]) [data-dev-switcher] {
@@ -4037,7 +4066,8 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   transform-origin: bottom left;
 }
 /* Start a House's switches ("Offer something?"): graphite when on, like Settings – not sage. */
-.create-flow {
+.create-flow,
+[data-find-notify] {
   --switch-on: var(--settings-switch-on);
 }
 
@@ -4067,7 +4097,9 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   :root [data-floating-header] :is([data-top-bar], [data-top-start], [data-top-center], [data-top-end], [data-search-capsule], [data-center-slot])::after {
     content: none !important;
   }
-  :root [data-floating-header] :is(.material, [data-account-capsule], [data-avatar-button], [data-logo-home], [data-center-slot] > *, [data-saved-capsule], [data-open-house-capsule]) {
+  /* The round zone's plain links (Messages since "Messages-Badge = Kopie des Houses-Badge" – no .material, no [data-account-capsule]) and the
+     nav items take the pointer back too; before they inherited "none" from [data-round-zone] and Messages could not be clicked. */
+  :root [data-floating-header] :is(.material, [data-account-capsule], [data-avatar-button], [data-logo-home], [data-center-slot] > *, [data-saved-capsule], [data-open-house-capsule], [data-round-zone] > a, [data-nav-item]) {
     pointer-events: auto;
   }
 }
@@ -4111,7 +4143,7 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   --bubble-own-text: #2b1f19;
   --bubble-own-quote: rgba(196, 90, 40, 0.1);
   --bubble-own-link: #a3401a;
-  --bubble-other: #ffffff;
+  --bubble-other: var(--surface-elevated);
   --bubble-other-line: rgba(0, 0, 0, 0.09);
 }
 :root[data-theme="dark"] [data-chat-theme][data-chat-color][data-chat-color],
@@ -4188,7 +4220,7 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 }
 .search-panel [data-search-columns] svg:not(.search-keep),
 .search-panel [data-search-section] button svg {
-  color: var(--accent);
+  color: currentColor;
 }
 .search-panel [data-search-field] {
   background: rgb(0 0 0 / 0.04);
@@ -4384,4 +4416,75 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   html:root:root [data-floating-header] [data-nav-item][data-on] {
     font-weight: 700;
   }
+}
+
+/* Find people – ONE pick style in every step (CLAUDE.md "Find people – Flow überarbeitet"): unpicked white with a 1px edge (black 8 %),
+   dark #1C1C1E with a light edge; picked a 2px orange edge, NO fill, the words stay ink (tiles add the orange ✓). No graphite capsules in the
+   flow – the panels' capsules (.panel-cap) take the same look inside [data-go]. */
+:root {
+  --find-pick-bg: var(--light-surface);
+  --find-pick-edge: var(--light-surface-edge);
+  --find-pick-hover: rgb(0 0 0 / 0.16);
+}
+:root[data-theme="dark"] {
+  --find-pick-bg: #1c1c1e;
+  --find-pick-edge: rgb(255 255 255 / 0.12);
+  --find-pick-hover: rgb(255 255 255 / 0.24);
+}
+.find-pick,
+:root [data-go] .panel-cap,
+:root:not([data-theme="dark"]) [data-go] .panel-cap:not([data-on]):not([data-floating-header] *) {
+  background-color: var(--find-pick-bg) !important;
+  box-shadow: inset 0 0 0 1px var(--find-pick-edge) !important;
+  color: var(--text) !important;
+  transition: box-shadow 150ms ease-out;
+}
+.find-pick:hover:not(:disabled),
+:root [data-go] .panel-cap:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--find-pick-hover) !important;
+}
+.find-pick:is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-on]),
+:root [data-go] .panel-cap[data-on],
+:root [data-go] [data-interests] .panel-cap[data-on] {
+  background-color: var(--find-pick-bg) !important;
+  box-shadow: inset 0 0 0 2px var(--brand-action) !important;
+  color: var(--text) !important;
+  font-weight: 600;
+}
+
+/* The search animation (SearchingPulse, CLAUDE.md "Find people – Such-Animation in Bewegung"): each face fades in with a slight scale; the
+   ring turns slowly as a whole (--orbit-ms, linear, endless), each face turns back by the same (stays upright) and bobs on its own (±--float-px,
+   3–5 s, its own phase). "Reduce motion": nothing turns or bobs. */
+@keyframes find-orbit-turn {
+  to { rotate: 360deg; }
+}
+@keyframes find-orbit-back {
+  to { rotate: -360deg; }
+}
+@keyframes find-bob {
+  0%, 100% { translate: 0 calc(-1 * var(--float-px, 6px)); }
+  50% { translate: 0 var(--float-px, 6px); }
+}
+.find-orbit { animation: find-orbit-turn var(--orbit-ms, 40s) linear infinite; }
+.find-orbit-upright { animation: find-orbit-back var(--orbit-ms, 40s) linear infinite; }
+.find-float { animation: find-bob var(--float-ms, 4s) ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .find-orbit, .find-orbit-upright, .find-float { animation: none; }
+}
+@keyframes find-appear {
+  from { opacity: 0; scale: 0.85; }
+  to { opacity: 1; scale: 1; }
+}
+
+/* Light mode – no white surfaces (CLAUDE.md "Light Mode – keine weißen Flächen"): picked in both presets = a 2px orange edge, no fill, the
+   words stay ink – capsules in the page's content and the flows' option cards; never in the notch or the header's menus. Hover the preset's
+   hover tone. Dark mode untouched. */
+html:root:not([data-theme="dark"]) .panel-cap[data-on]:not([data-floating-header] *):not(:is(.bar-sheet, .bar-menu, .themes-menu) *),
+html:root:not([data-theme="dark"]) [data-light-pick][aria-pressed="true"] {
+  background-color: var(--light-surface) !important;
+  box-shadow: inset 0 0 0 2px var(--brand-action) !important;
+  color: var(--text) !important;
+}
+html:root:not([data-theme="dark"]) :is(.find-pick, [data-go] .panel-cap, [data-light-pick], .category-card):not([data-on]):not([aria-pressed="true"]):hover:not(:disabled) {
+  background-color: var(--light-surface-hover) !important;
 }

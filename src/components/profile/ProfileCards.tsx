@@ -93,7 +93,7 @@ export function ProfileMainCard({ user, isMe, viewerId, photo, nowIn, ctx, bare 
     <div className={cn("flex min-w-0 flex-col gap-4", centered && "items-center text-center")}>
       <p className={cn("flex items-center gap-2 text-h1 text-ink", centered && "justify-center")}>
         <span className="truncate">{firstName(user)}</span>
-        {isVerified(user) && <BadgeCheck aria-label={t("verified")} className="size-6 shrink-0 text-accent" />}
+        {isVerified(user) && <BadgeCheck aria-label={t("verified")} className="size-6 shrink-0 text-ink" />}
         {onShare && (
           <button type="button" onClick={onShare} aria-label={t("shareProfile")} className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink">
             <Share aria-hidden className="size-[18px]" />
@@ -164,7 +164,7 @@ export function ProfileMainCard({ user, isMe, viewerId, photo, nowIn, ctx, bare 
       <div aria-labelledby="profile-name" data-profile-card data-preview-part="basics" className="group flex min-w-0 flex-col gap-3">
         <p className="flex items-center gap-2 text-h1 text-ink">
           <span className="truncate">{firstName(user)}</span>
-          {isVerified(user) && <BadgeCheck aria-label={t("verified")} className="size-6 shrink-0 text-accent" />}
+          {isVerified(user) && <BadgeCheck aria-label={t("verified")} className="size-6 shrink-0 text-ink" />}
           {nameExtra}
         </p>
         <NextPlan user={user} isMe={isMe} className="-mt-1" />

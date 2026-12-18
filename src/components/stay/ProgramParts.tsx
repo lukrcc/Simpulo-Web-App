@@ -223,7 +223,7 @@ export function ProgramView({ stay, isHost, onHostAdd }: { stay: Stay; isHost: b
     <div data-program-view="full" className="flex flex-col gap-6">
       {days.map((d) => (
         <section key={d} aria-label={t("day", { day: d })}>
-          <h3 className="text-eyebrow uppercase text-ink/55">{t("dayDate", { day: d, date: f.day(programDate(stay, d)) })}</h3>
+          <h3 className="text-nav font-semibold text-muted">{t("dayDate", { day: d, date: f.day(programDate(stay, d)) })}</h3>
           <ol className="mt-2 flex flex-col gap-3">
             {itemsOfDay(stay, d).map((i) => (
               <li key={i.id}>

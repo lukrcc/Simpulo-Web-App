@@ -126,7 +126,7 @@ export function PhotoUploader({ photos, onChange, slots = DEFAULT_SLOTS, labels 
                     {/* Profile (CLAUDE.md "Profil: Wie ist es …"): slot 1 "Your face", slots 2–3 "Show your life" (optional). */}
                     <span className="text-small font-medium">{profile ? t(slot === 0 ? "slotFace" : "slotLife") : house ? t("addPhoto") : t(slotLabel(slot))}</span>
                     {profile && slot > 0 && <span className="text-small text-muted">{t("optional")}</span>}
-                    {slot === 0 && !profile && !house && <span className="text-eyebrow uppercase text-ink/55">{t("required")}</span>}
+                    {slot === 0 && !profile && !house && <span className="text-nav font-semibold text-muted">{t("required")}</span>}
                   </button>
                 )}
               </div>

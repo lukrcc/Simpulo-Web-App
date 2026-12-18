@@ -112,7 +112,7 @@ function HostOnboardingContent() {
   const done = steps.filter((s) => s.done || s.skipped).length;
   return (
     <Container page width="narrow" className="pb-(--space-section)">
-      <p className="text-eyebrow uppercase text-muted">{t("eyebrow")}</p>
+      <p className="text-nav font-semibold text-muted">{t("eyebrow")}</p>
       <h1 className="mt-2 text-h1 text-ink">{founding ? t("titleFounding") : t("title")}</h1>
       {founding && <FoundingBadge label className="mt-2 text-ink" />}
       <p className="mt-3 text-body-lg text-muted">{t("intro")}</p>

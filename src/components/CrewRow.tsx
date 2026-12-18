@@ -111,7 +111,7 @@ export function CrewCount({ stay, className }: { stay: Stay; className?: string 
     <p className={cn("text-small text-ink", className)}>
       {t("crewIn", { in: inCrew, total: stay.spotsTotal })}
       {" · "}
-      <span className={cn(left === 1 && "font-semibold text-accent")}>{t("spotsLeft", { count: left })}</span>
+      <span className={cn(left === 1 && "font-semibold text-ink")}>{t("spotsLeft", { count: left })}</span>
     </p>
   );
 }

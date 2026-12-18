@@ -16,7 +16,7 @@ export function CrewLine({ stay, inCrew, onDark = false, className, roomHint }: 
   const base = onDark ? "text-on-image/85" : "text-muted";
   if (roomHint) return <span className={cn("text-small", base, className)}>{roomHint}</span>;
   if (filled >= stay.spotsTotal) return <span className={cn("text-small", onDark ? "text-on-image/60" : "text-muted", className)}>{t("complete")}</span>;
-  if (open === 1) return <span className={cn("text-small font-semibold text-accent", className)}>{t("left", { count: open })}</span>;
+  if (open === 1) return <span className={cn("text-small font-semibold text-ink", className)}>{t("left", { count: open })}</span>;
   if (filled <= 1) return <span className={cn("text-small", base, className)}>{t("justOpened", { count: open })}</span>;
   return <span className={cn("text-small", base, className)}>{t("partial", { filled, total: stay.spotsTotal })}</span>;
 }

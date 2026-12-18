@@ -148,7 +148,7 @@ export function ThirtyDaysForm({ stay }: { stay: Stay }) {
           </label>
           {story && still.trim() && (
             <div className="rounded-[20px] border border-dashed border-ink/15 p-4">
-              <p className="mb-2 text-eyebrow uppercase text-(--text-faint)">{t("preview", { host })}</p>
+              <p className="mb-2 text-nav font-semibold text-(--text-faint)">{t("preview", { host })}</p>
               <StoryQuote text={still.trim()} name={first(me?.name)} house={shortNameOf(stay)} />
             </div>
           )}

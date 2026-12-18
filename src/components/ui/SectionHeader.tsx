@@ -35,7 +35,7 @@ export function SectionHeader({ id, eyebrow, title, as: Heading = "h2", subline,
     // Eyebrow (12px caps, ink 55 %) · title 32px · subline muted, one line; right on the title's baseline "See all →" (a text link) or the controls.
     return (
       <div className={className}>
-        {eyebrow && <p className="mb-2 text-eyebrow uppercase text-ink/55">{eyebrow}</p>}
+        {eyebrow && <p className="mb-2 text-nav font-semibold text-muted">{eyebrow}</p>}
         <div className="flex items-baseline justify-between gap-4">
           <Heading id={id} className="min-w-0 text-section text-ink">
             {title}
@@ -55,7 +55,7 @@ export function SectionHeader({ id, eyebrow, title, as: Heading = "h2", subline,
   if (!title) {
     return (
       <div className={cn("flex min-h-6 items-center justify-between gap-4", className)}>
-        <Heading id={id} className="text-eyebrow uppercase text-ink/55">
+        <Heading id={id} className="text-nav font-semibold text-muted">
           {eyebrow}
         </Heading>
         {action}
@@ -65,7 +65,7 @@ export function SectionHeader({ id, eyebrow, title, as: Heading = "h2", subline,
   return (
     <div className={className}>
       <div>
-        {eyebrow && <p className="mb-2 text-eyebrow uppercase text-ink/55">{eyebrow}</p>}
+        {eyebrow && <p className="mb-2 text-nav font-semibold text-muted">{eyebrow}</p>}
         {/* With controls beside the title: everything on the title's baseline. */}
         <div className={cn("flex justify-between gap-4", action ? "items-baseline" : "items-center")}>
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">

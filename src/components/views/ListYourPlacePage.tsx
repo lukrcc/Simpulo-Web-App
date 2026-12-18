@@ -56,7 +56,7 @@ export function ListYourPlacePage() {
         <ul className="grid gap-(--card-gap) md:grid-cols-3">
           {CARDS.map(({ key, icon: Icon }) => (
             <li key={key} className="flex flex-col gap-3 rounded-(--card-radius) bg-(--fill) p-6">
-              <span className="grid size-11 place-items-center rounded-full bg-(--brand-action)/12 text-(--brand-action-fill)">
+              <span className="grid size-11 place-items-center rounded-full bg-(--fill) text-ink">
                 <Icon aria-hidden className="size-5" />
               </span>
               <h2 className="text-h3 text-ink">{t(`cards.${key}.title`)}</h2>

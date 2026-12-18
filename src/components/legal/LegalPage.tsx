@@ -158,7 +158,7 @@ async function Version({ doc, lang, notice }: { doc: LegalDoc; lang: string; /**
 function TocList({ headings, title }: { headings: { id: string; text: string }[]; title: string }) {
   return (
     <>
-      <p className="text-eyebrow uppercase text-muted">{title}</p>
+      <p className="text-nav font-semibold text-muted">{title}</p>
       <ol className="mt-3 flex flex-col">
         {headings.map((h) => (
           <li key={h.id}>

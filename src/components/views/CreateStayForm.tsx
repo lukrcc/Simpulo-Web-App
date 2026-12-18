@@ -1137,7 +1137,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       {(() => {
         const hidden = !editing && Boolean(flowStep?.autoAdvance) && !isDetail(step) && !fromList;
         return (
-          <Button size="md" onClick={next} aria-hidden={hidden || undefined} tabIndex={hidden ? -1 : undefined} aria-disabled={!stepValid || undefined} className={cn("aria-disabled:cursor-not-allowed aria-disabled:bg-ink/10 aria-disabled:text-muted aria-disabled:hover:bg-ink/10", hidden && "invisible")}>
+          <Button size="md" onClick={next} aria-hidden={hidden || undefined} tabIndex={hidden ? -1 : undefined} aria-disabled={!stepValid || undefined} className={cn("aria-disabled:cursor-not-allowed aria-disabled:bg-(--action-disabled-bg) aria-disabled:text-(--action-disabled-text) aria-disabled:opacity-(--action-disabled-opacity) aria-disabled:hover:bg-(--action-disabled-bg)", hidden && "invisible")}>
             {(isDetail(step) && !(step === "space" && !editing)) || fromList ? tDetails("done") : (step === "houseVibe" && !vibePicked && !editing) || (step === "activities" && !editing && form.into.length === 0) ? tFlow("skip") : t("next")}
           </Button>
         );
@@ -1152,7 +1152,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     <div key={step} className="animate-[fade-in_200ms_ease-out] motion-reduce:animate-none">
             <h1 className="text-h1 text-ink">{step === INVITE_STEP && form.againFrom ? t("questions.inviteAgain") : t(`questions.${(!editing && flowStep ? (step === "length" && form.datesMode === "exact" ? "lengthExact" : flowStep.title) : step) as "vibe"}`)}</h1>
             {/* One line under the question where it helps ("Including you.", "Pick up to 3 …") – no tooltips. */}
-            {!editing && flowStep && t.has(`subtitles.${flowStep.title}` as "subtitles.themes") && <p className="mt-2 max-w-[60ch] text-body text-muted">{t(`subtitles.${step === "length" && form.datesMode === "exact" ? "lengthExact" : flowStep.title}` as "subtitles.themes")}</p>}
+            {!editing && flowStep && t.has(`subtitles.${flowStep.title}` as "subtitles.themes") && <p className="mx-auto mt-2 max-w-[60ch] text-body text-muted">{t(`subtitles.${step === "length" && form.datesMode === "exact" ? "lengthExact" : flowStep.title}` as "subtitles.themes")}</p>}
           </div>
   );
   const question = (

@@ -27,9 +27,11 @@ export interface SearchState {
 }
 
 /** The live status (pure): a stored "found" stays; all months over → expired; paused stays paused; in a fitting House → found. */
-export function statusOf(s: FindSearch, thisMonth: string, mine: readonly Stay[]): SearchStatus {
+export function statusOf(s: FindSearch, today: string, mine: readonly Stay[]): SearchStatus {
+  const thisMonth = today.slice(0, 7);
   if (s.status === "found") return "found";
   if (s.months.length > 0 && s.months.every((m) => m < thisMonth)) return "expired";
+  if (s.expiresAt && s.expiresAt < today) return "expired";
   if (s.status === "paused") return "paused";
   if (mine.some((st) => fitsSearch(st, s))) return "found";
   return "searching";
@@ -57,12 +59,11 @@ export function useSearchStates(today: string | null): SearchState[] {
   const states = useMemo(() => {
     if (!today) return [];
     const visible = getVisibleHouses(store.stays, phase);
-    const thisMonth = today.slice(0, 7);
     return searches.map((s) => {
       const hidden = new Set(s.hiddenHouseIds ?? []);
       const houses = matchingHouses(visible, s, today).filter((st) => !hidden.has(st.id));
       const seen = s.seenHouseIds ? new Set(s.seenHouseIds) : null;
-      const status = statusOf(s, thisMonth, mine.filter((m) => m.at >= s.createdAt).map((m) => m.stay));
+      const status = statusOf(s, today, mine.filter((m) => m.at >= s.createdAt).map((m) => m.stay));
       // Before its first opening with the new record: nothing is "new".
       const fresh = status === "searching" && seen ? houses.filter((st) => !seen.has(st.id)) : [];
       return { search: s, status, houses, fresh };

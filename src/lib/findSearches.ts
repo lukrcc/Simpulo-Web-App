@@ -9,6 +9,7 @@ import { normalizeLayers, taxonomyOf, type ActivityKey, type PeopleKey } from "@
 import { useSyncExternalStore } from "react";
 import type { DurationStepKey } from "@/config/durations";
 import type { Vibe } from "@/lib/mock";
+import { MAX_ACTIVE_SEARCHES } from "@/config/go";
 
 export type SearchStatus = "searching" | "paused" | "found" | "expired";
 
@@ -62,6 +63,11 @@ export interface FindSearch {
   seenHouseIds?: string[];
   /** "Tell me when people go" (mock – nothing is sent) */
   notify: { email: boolean; push: boolean };
+  /** When it ends (YYYY-MM-DD): the end of the latest wanted month, at most SEARCH_MAX_DAYS after saving (searchExpiry). Later a Firestore
+   *  field the Cloud Function reads – active = searching, paused by hand. */
+  expiresAt?: string;
+  /** "Auto-start a House when someone matches" (CLAUDE.md "Find people – Auto-Start"): on by default (undefined = on). */
+  autoStart?: boolean;
 }
 
 let cache: FindSearch[] | null = null;
@@ -83,7 +89,35 @@ function load(): FindSearch[] {
   } catch {
     cache = [];
   }
+  // The limit on what was stored before it existed (that's how 6 showed): paused here, written back once.
+  const capped = capLive(cache);
+  if (capped !== cache) {
+    cache = capped;
+    try {
+      localStorage.setItem(FIND_SEARCHES_KEY, JSON.stringify(capped));
+    } catch {
+      // private mode
+    }
+  }
   return cache;
+}
+
+/** Live = searching (paused, found, expired are not). At most MAX_ACTIVE_SEARCHES a person – the ONE place that enforces it. */
+export const isLiveSearch = (s: Pick<FindSearch, "status">) => (s.status ?? "searching") === "searching";
+
+/** Every person keeps their newest MAX_ACTIVE_SEARCHES live searches; older live ones beyond are paused (data from before the limit). */
+function capLive(list: FindSearch[]): FindSearch[] {
+  const seen = new Map<string, number>();
+  const order = [...list].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const pause = new Set<string>();
+  for (const s of order) {
+    if (!isLiveSearch(s)) continue;
+    const key = s.ownerId ?? "";
+    const n = (seen.get(key) ?? 0) + 1;
+    seen.set(key, n);
+    if (n > MAX_ACTIVE_SEARCHES) pause.add(s.id);
+  }
+  return pause.size ? list.map((s) => (pause.has(s.id) ? { ...s, status: "paused" as const } : s)) : list;
 }
 
 function store(next: FindSearch[]) {
@@ -117,9 +151,18 @@ export function useFindSearches(ownerId: string | null): FindSearch[] {
   return all.filter((s) => s.ownerId === ownerId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-/** Saves (or updates) a search. */
-export function saveFindSearch(search: FindSearch) {
-  store([search, ...load().filter((s) => s.id !== search.id)]);
+/** The person's other live searches (not this one). */
+export function otherLiveSearches(ownerId: string | null, exceptId?: string): FindSearch[] {
+  return load().filter((s) => s.ownerId === ownerId && s.id !== exceptId && isLiveSearch(s));
+}
+
+/** Saves (or updates) a search. A live one beyond MAX_ACTIVE_SEARCHES is kept paused (every caller – Find people, an idea's "I'm in", Resume,
+ *  Undo – goes through here). Returns whether it is live. */
+export function saveFindSearch(search: FindSearch): boolean {
+  const over = isLiveSearch(search) && otherLiveSearches(search.ownerId, search.id).length >= MAX_ACTIVE_SEARCHES;
+  const next = over ? { ...search, status: "paused" as const } : search;
+  store([next, ...load().filter((s) => s.id !== search.id)]);
+  return isLiveSearch(next);
 }
 
 /** Removes a search; returns it for "Undo". */
@@ -136,4 +179,13 @@ export function newFindSearchId(): string {
     // not a secure context
   }
   return `fs-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** A search's end (pure): the last day of its latest wanted month, never more than SEARCH_MAX_DAYS after `from`; without months that cap. */
+export function searchExpiry(months: readonly string[], from: string, maxDays: number): string {
+  const cap = new Date(Date.parse(`${from.slice(0, 10)}T00:00:00Z`) + maxDays * 86_400_000).toISOString().slice(0, 10);
+  if (months.length === 0) return cap;
+  const [y, m] = [...months].sort().at(-1)!.split("-").map(Number);
+  const end = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  return end < cap ? end : cap;
 }

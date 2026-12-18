@@ -83,7 +83,7 @@ export function HowItWorks() {
                   <Img src={step.image} alt="" fill sizes="(min-width: 744px) 33vw, 100vw" className="object-cover" />
                 </div>
                 <div>
-                  <p className="text-eyebrow uppercase text-muted">{i + 1}</p>
+                  <p className="text-nav font-semibold text-muted">{i + 1}</p>
                   <h3 className="mt-1 text-h3 text-ink">{t(`how.steps.${step.id}.title`)}</h3>
                   <p className="mt-1 text-body text-muted">{t(`how.steps.${step.id}.text`)}</p>
                 </div>
@@ -96,7 +96,7 @@ export function HowItWorks() {
       {/* ── The arc, in short (the one dark band) ─────────────────────────── */}
       <DarkBand className="mt-(--space-section) mb-0">
         <section aria-labelledby="landing-arc">
-          <p className="text-eyebrow uppercase text-muted">{t("arc.eyebrow")}</p>
+          <p className="text-nav font-semibold text-muted">{t("arc.eyebrow")}</p>
           <h2 id="landing-arc" className="mt-2 text-section text-ink">
             {t("arc.title")}
           </h2>
@@ -158,7 +158,7 @@ export function HowItWorks() {
               <Img src={LANDING_IMAGES.hosts} alt="" fill sizes="(min-width: 744px) 50vw, 100vw" className="object-cover" />
             </div>
             <div className="flex flex-col items-start">
-              <p className="text-eyebrow uppercase text-muted">{t("hosts.eyebrow")}</p>
+              <p className="text-nav font-semibold text-muted">{t("hosts.eyebrow")}</p>
               <h2 id="landing-hosts" className="mt-2 text-section text-ink">
                 {t("hosts.title")}
               </h2>

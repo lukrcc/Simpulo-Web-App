@@ -33,7 +33,7 @@ export function VerifyIdSheet({ open, onClose }: { open: boolean; onClose: () =>
     <Sheet open={open} onClose={close} title={t("title")}>
       {step === "done" ? (
         <div className="flex flex-col items-center py-4 text-center">
-          <BadgeCheck size={48} strokeWidth={1.75} fill="none" className="text-accent" aria-hidden />
+          <BadgeCheck size={48} strokeWidth={1.75} fill="none" className="text-ink" aria-hidden />
           <p className="mt-4 text-body-lg font-semibold">{t("successTitle")}</p>
           <p className="mt-1 text-small text-muted">{t("successText")}</p>
           <ModalFooter className="mt-6">

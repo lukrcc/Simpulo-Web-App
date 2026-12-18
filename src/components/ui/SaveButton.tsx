@@ -63,7 +63,7 @@ export function SaveButton({ stay, variant = "onImage", className, place = false
       className={cn("press-feedback", variant === "surface" ? glassCircle : "heart-glass flex size-10 shrink-0 items-center justify-center rounded-full", className)}
     >
       {/* On a photo: the white outline stays, on or off, only the inside turns accent. On the page: the outline turns accent too. */}
-      <Heart ref={heartRef} data-saved={saved || undefined} onAnimationEnd={(e) => e.currentTarget.classList.remove("heart-pop")} className={variant === "surface" ? cn("size-5", saved && "fill-accent text-accent") : "heart-on-image"} />
+      <Heart ref={heartRef} data-saved={saved || undefined} onAnimationEnd={(e) => e.currentTarget.classList.remove("heart-pop")} className={variant === "surface" ? cn("size-5", saved && "fill-current text-ink") : "heart-on-image"} />
     </button>
   );
 }

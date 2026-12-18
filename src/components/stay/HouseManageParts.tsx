@@ -104,13 +104,13 @@ export function RequestsTab({ stay, requests, waitlistRequests }: { stay: Stay; 
     <div className="flex flex-col gap-8">
       {requests.length > 0 && (
         <section>
-          {waitlistRequests.length > 0 && <p className="mb-2 text-eyebrow uppercase text-ink/55">{t("joinRequests")}</p>}
+          {waitlistRequests.length > 0 && <p className="mb-2 text-nav font-semibold text-muted">{t("joinRequests")}</p>}
           {rows(requests)}
         </section>
       )}
       {waitlistRequests.length > 0 && (
         <section>
-          <p className="mb-2 text-eyebrow uppercase text-ink/55">{t("waitlist")}</p>
+          <p className="mb-2 text-nav font-semibold text-muted">{t("waitlist")}</p>
           {rows(waitlistRequests)}
         </section>
       )}
@@ -129,7 +129,7 @@ export function WaitlistRows({ stay }: { stay: Stay }) {
   if (list.length === 0) return null;
   return (
     <section className="mt-8">
-      <p className="mb-2 px-3 text-eyebrow uppercase text-ink/55">{t("waitlist")}</p>
+      <p className="mb-2 px-3 text-nav font-semibold text-muted">{t("waitlist")}</p>
       <ol>
         {list.map((request, i) => {
           const person = findUser(store, request.userId);
@@ -356,7 +356,7 @@ export function RequestRow({ request, applicant, stay }: { request: JoinRequest;
         {/* The guest's note for the host (from the request window). */}
         {request.message.trim() && (
           <div className="mt-2 max-w-[640px]">
-            <p className="text-eyebrow uppercase text-muted">{t("note")}</p>
+            <p className="text-nav font-semibold text-muted">{t("note")}</p>
             <p className="mt-1 text-body text-ink">{request.message}</p>
           </div>
         )}

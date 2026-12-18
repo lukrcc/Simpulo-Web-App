@@ -183,7 +183,7 @@ export function QuestionDeck({ open, onClose, deck = "firstNight" }: { open: boo
           <ChevronLeft aria-hidden className="size-6" />
         </button>
         <button type="button" onClick={() => go(1)} aria-label={t("next")} data-no-tooltip className="flex aspect-[4/5] w-full max-w-[440px] select-none flex-col justify-between rounded-[28px] bg-stage-text p-8 text-left text-stage shadow-(--shadow-float)">
-          <span className="text-eyebrow uppercase opacity-60">{closing ? tg("closingTitle") : t(`levels.${level}`)}</span>
+          <span className="text-nav font-semibold opacity-60">{closing ? tg("closingTitle") : t(`levels.${level}`)}</span>
           <span className="text-h1">{tq(cardKey(cards[index]))}</span>
           <span className="text-small opacity-60">{t("counter", { n: index + 1, total: cards.length })}</span>
         </button>

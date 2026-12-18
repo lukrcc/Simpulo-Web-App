@@ -15,12 +15,12 @@ export const GO_DESTINATIONS = [
 
 /** Step 3: how long – the weeks (for the intent) and the Houses filter's length (?len=). */
 export const GO_DURATIONS = [
-  { key: "weekend", weeks: { min: 0, max: 1 }, length: "weekend", step: "weekend" },
-  { key: "short", weeks: { min: 1, max: 2 }, length: "weeks", step: "w2" },
-  { key: "month", weeks: { min: 3, max: 6 }, length: "month", step: "m1" },
-  { key: "months", weeks: { min: 8, max: 13 }, length: "long", step: "m2" },
-  { key: "longer", weeks: { min: 13, max: 52 }, length: "long", step: "m4" },
-] as const satisfies readonly { key: string; weeks: { min: number; max: number }; length: LengthKey; /** Start a House's duration step (the saved search's shape) */ step: DurationStepKey }[];
+  { key: "weekend", weeks: { min: 0, max: 1 }, length: "weekend", step: "weekend", months: 0.1 },
+  { key: "short", weeks: { min: 1, max: 2 }, length: "weeks", step: "w2", months: 0.5 },
+  { key: "month", weeks: { min: 3, max: 6 }, length: "month", step: "m1", months: 1 },
+  { key: "months", weeks: { min: 8, max: 13 }, length: "long", step: "m2", months: 2 },
+  { key: "longer", weeks: { min: 13, max: 52 }, length: "long", step: "m4", months: 3 },
+] as const satisfies readonly { key: string; weeks: { min: number; max: number }; length: LengthKey; /** The stay in months for the budget's total (under a month: pro rata – a weekend 3 nights ÷ 30) */ months: number; /** Start a House's duration step (the saved search's shape) */ step: DurationStepKey }[];
 export type GoDurationKey = (typeof GO_DURATIONS)[number]["key"];
 
 /** The steps (CLAUDE.md "Find my people – Ablauf und Ergebnis"): start (only with saved searches) · where · when · how long · themes · vibe ·
@@ -45,3 +45,24 @@ export const GO_MAX_THEMES = 3;
 /** The avatars fly together before the result (ms). */
 export const GO_GATHER_MS = 800;
 export type GoStep = (typeof GO_STEPS)[number];
+
+/** Find people's search animation before a result (CLAUDE.md "Find people – Flow überarbeitet"): how long it plays (ms) – "Skip" ends it. */
+export const MATCHING_ANIMATION_MS = 12000;
+/** The search animation's faces (CLAUDE.md "Find people – Such-Animation in Bewegung"): one turn around your face (linear, endless) … */
+export const ORBIT_DURATION_MS = 40000;
+/** … and each face's gentle up-and-down (± px, 3–5 s, its own phase). */
+export const FLOAT_AMPLITUDE_PX = 6;
+/** The orbit's radius (px) and the faces on it (px). The animation's stage is sized from them (CLAUDE.md "Such-Animation – feste Bühne"):
+ *  radius + float + half a face + a margin < half the stage – nothing leaves it, nothing overlaps the text below. */
+export const ORBIT_RADIUS_PX = 112;
+export const ORBIT_FACE_PX = 48;
+/** The budget step's histogram (Houses by all-in price a person a month) shows only from this many Houses with a price – fewer say nothing. */
+export const HISTOGRAM_MIN_POINTS = 20;
+
+/** The no-match screen (CLAUDE.md "Find people – Kein-Treffer-Screen + gespeicherte Suche"): the "Start together" card from this many other
+ *  compatible searches. */
+export const GROUP_PROPOSAL_MIN_OTHERS = 1;
+/** At most this many active (live or paused) searches a person – a new one beyond asks which to replace. */
+export const MAX_ACTIVE_SEARCHES = 3;
+/** A search ends with its latest wanted month, never later than this many days after it was saved. */
+export const SEARCH_MAX_DAYS = 90;

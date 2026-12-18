@@ -127,7 +127,7 @@ export function AuthOptions({ onSuccess, onCompleting, minimal = false }: AuthOp
           <ArrowLeft />
           {tc("back")}
         </Button>
-        <p className="mb-2 text-eyebrow uppercase text-ink/55">
+        <p className="mb-2 text-nav font-semibold text-muted">
           {t("mockProviderLogin", { provider })}
         </p>
         <ul className="scroll-pane max-h-[50vh] rounded-xl shadow-(--shadow-sm) ">

@@ -144,7 +144,7 @@ export function GoingSoonCard({ user, plan }: { user: User; plan: InFor }) {
         <span className="min-w-0">
           <span className="block break-words text-body font-semibold text-ink">{user.name.split(" ")[0]}</span>
           {/* Where they go: the one orange line (CLAUDE.md "You-Tab" › Farben). */}
-          <span className="block text-small font-medium text-accent">✈ {t("goingWhere", { place: where, month: monthName(plan.monthFrom, "bare") })}</span>
+          <span className="block text-small font-medium text-muted">✈ {t("goingWhere", { place: where, month: monthName(plan.monthFrom, "bare") })}</span>
         </span>
       </ProfileTrigger>
       <Link href={href} className="inline-flex h-9 w-fit items-center rounded-full bg-(--chip-bg) px-4 text-nav font-medium text-ink transition-colors duration-150 hover:bg-(--chip-bg-hover)">

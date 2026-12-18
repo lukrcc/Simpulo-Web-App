@@ -722,6 +722,10 @@ export interface Stay {
   /** How people get in (CLAUDE.md "Beitritts-Modus pro House"): "open" straight in · "request" the host says yes (the default) · "private"
    *  only through an invite link, nowhere public. Older data says "instant" for open – always read through joinModeOf. */
   joinMode?: "open" | "request" | "private" | "instant";
+  /** Auto-started from matching searches (CLAUDE.md "Find people – Auto-Start"): "Forming" – private (members only) until a member opens it
+   *  ("Open it" → joinMode request, on Explore). `formingFrom` – the search ids it was made from (one House per search). */
+  forming?: boolean;
+  formingFrom?: string[];
   /** What the place has (public on the House page; the exact place stays in the House chat) */
   amenities?: Array<"wifi" | "ac" | "washer" | "kitchen" | "pool" | "workspace" | "parking">;
   /** The rooms with their rent and what each person pays (incl. the guests' fee) – the sum of the rents is the whole rent */

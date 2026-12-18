@@ -136,7 +136,7 @@ export function PreviewColumn({ label, children }: { label?: string; children: R
   const t = useTranslations("common.ui.form");
   return (
     <div>
-      <p className="mb-2 text-eyebrow uppercase text-ink/55">{label ?? t("preview")}</p>
+      <p className="mb-2 text-nav font-semibold text-muted">{label ?? t("preview")}</p>
       {children}
     </div>
   );

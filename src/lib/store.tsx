@@ -296,6 +296,9 @@ type StoreAction =
   | { type: "answerMessageRequest"; threadId: string; accept: boolean; at: string }
   | { type: "sendChatCard"; threadId: string; id: string; card: ChatCard; at: string }
   | { type: "patchHouse"; stayId: string; patch: HousePatch }
+  /** Auto-start (CLAUDE.md "Find people – Auto-Start"): a "Forming" House from matching searches – everyone a member, the host the earliest */
+  | { type: "autoStartHouse"; stay: Stay; memberIds: string[]; at: string }
+  | { type: "openFormingHouse"; stayId: string; at: string }
   | { type: "claimSharePaid"; paymentId: string; at: string }
   | { type: "confirmSharePaid"; paymentId: string; at: string }
   | { type: "addHouseTask"; stayId: string; id: string; title: string; at: string }
@@ -563,6 +566,8 @@ interface StoreActions {
   sendChatCard: (threadId: string, card: ChatCard) => void;
   /** The House page's Settings and Plan (CLAUDE.md "Zentrale House-Seite"): title, join mode, house rules, who may start votes – the host only */
   patchHouse: (stayId: string, patch: HousePatch) => void;
+  autoStartHouse: (stay: Stay, memberIds: string[]) => void;
+  openFormingHouse: (stayId: string) => void;
   /** Costs: the guest marks their own open share as paid (outside Simpulo) – it waits for the host */
   claimSharePaid: (paymentId: string) => void;
   /** Costs: the host confirms a share marked as paid (or marks one paid directly) */
@@ -2811,6 +2816,26 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       return livedWith === state.livedWith ? state : { ...state, livedWith };
     }
 
+    case "autoStartHouse": {
+      // One House per search: a search already in a forming House starts nothing new.
+      const from = action.stay.formingFrom ?? [];
+      if (state.stays.some((st) => st.formingFrom?.some((id) => from.includes(id)))) return state;
+      const members = [...new Set(action.memberIds)].filter((id) => id !== action.stay.hostId);
+      const requests = members.map<JoinRequest>((userId) => ({ id: `fr-${action.stay.id}-${userId}`, stayId: action.stay.id, userId, message: "", status: "accepted", createdAt: action.at }));
+      const everyone = [action.stay.hostId, ...members];
+      const notes = inAppRecords(everyone, { key: "autoStarted", values: { title: action.stay.title }, eventId: `auto-${action.stay.id}`, stayId: action.stay.id, href: `/house/${action.stay.slug}` }, action.at);
+      return { ...state, stays: [...state.stays, action.stay], joinRequests: [...state.joinRequests, ...requests], notifications: [...notes, ...state.notifications] };
+    }
+
+    case "openFormingHouse": {
+      // Any member (host or accepted) opens it: request to join from now on, listed on Explore.
+      const stay = state.stays.find((st) => st.id === action.stayId);
+      if (!stay?.forming || !me) return state;
+      const member = stay.hostId === me || state.joinRequests.some((r) => r.stayId === stay.id && r.userId === me && r.status === "accepted");
+      if (!member) return state;
+      return { ...state, stays: state.stays.map((st) => (st.id === stay.id ? { ...st, forming: false, joinMode: "request", status: "published", acceptingRequests: true } : st)) };
+    }
+
     case "patchHouse": {
       const stay = state.stays.find((s) => s.id === action.stayId);
       if (!stay || !me || stay.hostId !== me) return state;
@@ -3020,7 +3045,7 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       if (!me) return state;
       return {
         ...state,
-        users: state.users.map((u) => (u.id === me ? { ...u, settings: { ...settingsOf(u), appearance: action.appearance === "system" ? undefined : action.appearance } } : u)),
+        users: state.users.map((u) => (u.id === me ? { ...u, settings: { ...settingsOf(u), appearance: action.appearance } } : u)),
       };
     }
 
@@ -4242,6 +4267,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const toggleMuteThread = useCallback((threadId: string) => dispatch({ type: "toggleMuteThread", threadId }), []);
   const sendChatCard = useCallback((threadId: string, card: ChatCard) => dispatch({ type: "sendChatCard", threadId, card, id: `card-${Date.now().toString(36)}`, at: new Date().toISOString() }), []);
   const patchHouse = useCallback((stayId: string, patch: HousePatch) => dispatch({ type: "patchHouse", stayId, patch }), []);
+  const autoStartHouse = useCallback((stay: Stay, memberIds: string[]) => dispatch({ type: "autoStartHouse", stay, memberIds, at: new Date().toISOString() }), []);
+  const openFormingHouse = useCallback((stayId: string) => dispatch({ type: "openFormingHouse", stayId, at: new Date().toISOString() }), []);
   const claimSharePaid = useCallback((paymentId: string) => dispatch({ type: "claimSharePaid", paymentId, at: new Date().toISOString() }), []);
   const confirmSharePaid = useCallback((paymentId: string) => dispatch({ type: "confirmSharePaid", paymentId, at: new Date().toISOString() }), []);
   const addHouseTask = useCallback((stayId: string, title: string) => dispatch({ type: "addHouseTask", stayId, title, id: `tk-${Date.now().toString(36)}`, at: new Date().toISOString() }), []);
@@ -4547,6 +4574,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setArrival,
       setPractical,
       patchHouse,
+      autoStartHouse,
+      openFormingHouse,
       claimSharePaid,
       confirmSharePaid,
       addHouseTask,
@@ -4635,7 +4664,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       decideAppeal,
       decideReport,
     }),
-    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, answerGroupInvite, removeGroupMember, addGroupLink, continueGroupAlone, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, joinOpenHouse, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, patchHouse, claimSharePaid, confirmSharePaid, addHouseTask, updateHouseTask, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, adminBlockOwner, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
+    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, answerGroupInvite, removeGroupMember, addGroupLink, continueGroupAlone, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, joinOpenHouse, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, patchHouse, autoStartHouse, openFormingHouse, claimSharePaid, confirmSharePaid, addHouseTask, updateHouseTask, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, adminBlockOwner, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

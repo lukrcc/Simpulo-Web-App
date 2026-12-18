@@ -184,7 +184,7 @@ function PersonCard({ person, today, onRemove }: { person: Person; today: string
       <div className="min-w-0 flex-1">
         <p className="truncate text-body font-semibold text-ink">{name}</p>
         <p className="truncate text-small text-muted">{status}</p>
-        {inFor && <p className="truncate text-small font-medium text-accent">✈ {line(inFor)}</p>}
+        {inFor && <p className="truncate text-small font-medium text-muted">✈ {line(inFor)}</p>}
       </div>
       <div className="relative z-10 flex shrink-0 items-center gap-1 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
         <button type="button" onClick={message} aria-label={t("messageTo", { name })} className="grid size-9 place-items-center rounded-full text-ink transition-colors duration-150 hover:bg-ink/10">

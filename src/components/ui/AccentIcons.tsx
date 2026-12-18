@@ -1,6 +1,6 @@
-// Icons with ONE accent detail (CLAUDE.md "Akzentfarbe Orange als System"): Lucide's own paths and stroke, the detail drawn in --accent.
-// Orange means "where you are" and "new": in the top bar the detail is always orange (the bar's two ways in); in the tab bar only on the
-// page you're on (`active`), and only from 744px – phones keep the plain icon. The detail's colour fades in 150ms.
+// Icons with ONE detail (once orange – CLAUDE.md "Akzentfarbe Orange als System"; now neutral, "Orange sparsam"): Lucide's own paths and
+// stroke, the detail in the text colour like the rest.
+
 import type { SVGProps } from "react";
 import { cn } from "@/lib/utils";
 
@@ -16,8 +16,10 @@ function Svg({ children, strokeWidth = 1.75, active, ...props }: Props) {
 }
 
 /** The accent part: always orange (top bar), or orange from 744px while active (tab bar). */
-const always = "text-(--accent)";
-const tabAccent = (active?: boolean) => cn("transition-colors duration-150 motion-reduce:transition-none", active && "md:text-(--accent)");
+// Neutral now (CLAUDE.md "Orange sparsam"): orange only for the logo's "o", a view's one main button and the picks in flows – the detail
+// keeps the text colour everywhere. The shapes stay, so the icons read the same.
+const always = "";
+const tabAccent = (active?: boolean) => cn("transition-colors duration-150 motion-reduce:transition-none", active && "");
 
 /** Find my people: the front person in the text colour, the second one in --accent. */
 export function PeopleAccent(props: Props) {

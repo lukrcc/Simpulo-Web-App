@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 // ring only on :focus-visible. Each word keeps the room of its bold version (an invisible copy in 600, height 0). The only difference: the two
 // actions' icons in the accent.
 const NAV_ITEM =
-  "relative flex h-full shrink-0 items-center gap-2 whitespace-nowrap rounded-full border-0 bg-transparent px-3 text-nav font-normal text-muted shadow-none outline-none transition-colors duration-150 [-webkit-tap-highlight-color:transparent] hover:bg-transparent hover:text-ink/80 active:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) data-on:font-semibold data-on:text-ink data-on:hover:text-ink [&_svg]:size-[18px]";
+  "relative flex h-full shrink-0 items-center gap-2 whitespace-nowrap rounded-full border-0 bg-transparent px-3 text-nav font-normal text-ink shadow-none outline-none transition-colors duration-150 [-webkit-tap-highlight-color:transparent] hover:bg-transparent hover:text-ink active:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) data-on:font-semibold data-on:text-ink data-on:hover:text-ink [&_svg]:size-[18px]";
 /** The word, with an invisible bold copy under it that holds the width (height 0). */
 const WORD = "inline-flex flex-col after:invisible after:block after:h-0 after:overflow-hidden after:font-semibold after:content-[attr(data-text)]";
 
@@ -44,9 +44,10 @@ export function BadgeIcon({ icon, count, className }: { icon: ReactNode; count: 
 }
 
 export function NavItem({ href, label, icon, active, accent = false, badge = 0, locked }: { href: string; label: string; icon: ReactNode; active: boolean; /** Find my people / Open a House: the icon in the accent */ accent?: boolean; /** A count on the icon (You: the open tasks) */ badge?: number; /** Greyed with this note (owner view in review: Requests, Payouts) */ locked?: string }) {
+  void accent; // Find people / Start a House: no orange icon any more (CLAUDE.md "Notch – Texte und Icons in der Textfarbe").
   return (
     <Link href={href} aria-label={locked ? `${label} – ${locked}` : label} data-tooltip={locked} aria-current={active ? "page" : undefined} data-on={active || undefined} data-nav-item className={cn(NAV_ITEM, locked && "opacity-45")}>
-      <BadgeIcon icon={icon} count={badge} className={accent ? "text-(--accent)" : undefined} />
+      <BadgeIcon icon={icon} count={badge} />
       <span data-nav-word data-text={label} className={WORD}>
         {label}
       </span>
@@ -147,7 +148,7 @@ export function DesktopRound() {
         data-tooltip={t("messages")}
         aria-current={active ? "page" : undefined}
         data-round-on={active || undefined}
-        className={cn("relative grid size-(--float-height) shrink-0 place-items-center rounded-full outline-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) [&_svg]:size-[18px]", active ? "text-ink" : "text-muted hover:text-ink/80")}
+        className={cn("relative grid size-(--float-height) shrink-0 place-items-center rounded-full outline-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) [&_svg]:size-[18px]", "text-ink")}
       >
         <BadgeIcon icon={<MessageCircle aria-hidden strokeWidth={1.75} />} count={badges.messages} />
       </Link>

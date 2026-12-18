@@ -9,7 +9,7 @@ export type ButtonSize = "md" | "sm" | "lg";
 // Every colour from the ground's tokens (src/styles/tokens.css): on the light floor the primary is ink with cream words, on a stage or a dark
 // floor cream with ink words – the same classes.
 const primaryLook =
-  "bg-(--action-bg) text-(--action-text) shadow-(--edge-highlight) hover:-translate-y-px hover:bg-(--action-hover) hover:shadow-[var(--edge-highlight),var(--shadow-lift)] disabled:translate-y-0 disabled:bg-ink/10 disabled:text-muted disabled:shadow-none";
+  "bg-(--action-bg) text-(--action-text) shadow-(--edge-highlight) hover:-translate-y-px hover:bg-(--action-hover) hover:shadow-[var(--edge-highlight),var(--shadow-lift)] disabled:translate-y-0 disabled:bg-(--action-disabled-bg) disabled:text-(--action-disabled-text) disabled:opacity-(--action-disabled-opacity) disabled:shadow-none";
 const variants: Record<ButtonVariant, string> = {
   primary: primaryLook,
   // Light floor: a raised warm white; on a dark ground a 1px cream 25 % outline (--secondary-*).

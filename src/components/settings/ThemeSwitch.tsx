@@ -25,8 +25,8 @@ export function useThemeToggle() {
   return { mode, toggle: () => set(mode === "dark" ? "light" : "dark") };
 }
 
-/** Settings › Appearance (CLAUDE.md "Avatar-Menü schlank, Appearance in Settings"): "Light · Dark · System", default System. The choice as stored
- *  (cookie, read after the mount – the first render says "System"); the top bar's ☾/☀ sets Light or Dark and leaves System. */
+/** Settings › Appearance (CLAUDE.md "Avatar-Menü schlank, Appearance in Settings"): "Dark · Light · System", default Dark (CLAUDE.md "Dark Mode als
+ *  Standard"). The choice as stored (cookie, read after the mount – the first render says "Dark"); the top bar's ☾/☀ sets Light or Dark and leaves System. */
 export function ThemeSwitch({ className }: { className?: string }) {
   const t = useTranslations("settings.ui.appearance");
   const store = useStore();
@@ -40,7 +40,7 @@ export function ThemeSwitch({ className }: { className?: string }) {
       label={t("label")}
       value={pref}
       onChange={(next) => next !== pref && set(next)}
-      options={(["light", "dark", "system"] as const).map((value) => ({ value, label: t(`short.${value}`) }))}
+      options={(["dark", "light", "system"] as const).map((value) => ({ value, label: t(`short.${value}`) }))}
       className={cn("w-60", className)}
     />
   );

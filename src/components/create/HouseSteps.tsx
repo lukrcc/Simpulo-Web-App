@@ -1769,7 +1769,7 @@ export function OptionalList({ form, details, invalid, onOpen }: { form: FormSta
         if (rows.length === 0) return null;
         return (
           <section key={group.key} aria-label={tReady(`groups.${group.key}`)}>
-            <h2 className="mb-1 text-eyebrow uppercase text-ink/55">{tReady(`groups.${group.key}`)}</h2>
+            <h2 className="mb-1 text-nav font-semibold text-muted">{tReady(`groups.${group.key}`)}</h2>
             <ul>
               {rows.map((key) => {
                 const done = detailDone(key, form);

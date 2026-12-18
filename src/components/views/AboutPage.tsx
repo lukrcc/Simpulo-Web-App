@@ -18,7 +18,7 @@ export async function AboutPage() {
     <div data-about-page>
       <section aria-labelledby="about-title" className="pt-[clamp(32px,6vw,80px)]">
         <Container className="explore-width">
-          <p className="text-eyebrow uppercase text-muted">{t("eyebrow")}</p>
+          <p className="text-nav font-semibold text-muted">{t("eyebrow")}</p>
           <h1 id="about-title" className="stage-title mt-3 max-w-[18ch] text-ink">
             {t("mission")}
           </h1>

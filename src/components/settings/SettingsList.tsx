@@ -14,7 +14,7 @@ export function SettingsGroup({ title, footer, children, className }: { title?: 
   const rows = Children.toArray(children).filter(Boolean);
   return (
     <section className={className}>
-      {title && <h3 className="mb-2 px-4 text-eyebrow uppercase text-muted">{title}</h3>}
+      {title && <h3 className="mb-2 px-4 text-nav font-semibold text-muted">{title}</h3>}
       <ul className="settings-list overflow-hidden rounded-2xl bg-(--settings-group)">
         {rows.map((row, i) => (
           <li key={i}>{row}</li>
@@ -29,7 +29,7 @@ export function SettingsGroup({ title, footer, children, className }: { title?: 
 export function SettingsPanel({ id, title, description, children, className }: { id?: string; title?: string; description?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section id={id} className={cn("scroll-mt-[calc(var(--header-h)+32px)]", className)}>
-      {title && <h3 className="mb-2 px-4 text-eyebrow uppercase text-muted">{title}</h3>}
+      {title && <h3 className="mb-2 px-4 text-nav font-semibold text-muted">{title}</h3>}
       <div className="space-y-5 rounded-2xl bg-(--settings-group) p-6">
         {description && <p className="text-small text-muted">{description}</p>}
         {children}

@@ -66,7 +66,7 @@ export function ApplicationStatus({ application, justSent = false }: { applicati
             : { title: t("statusNew"), text: t("statusNewText") };
   return (
     <section data-application-status={application.status} className="flex flex-col items-center text-center">
-      <p className="text-eyebrow uppercase text-muted">{t("applied", { date: f.day(application.createdAt) })}</p>
+      <p className="text-nav font-semibold text-muted">{t("applied", { date: f.day(application.createdAt) })}</p>
       <h1 className="mt-3 text-h1 text-ink">{view.title}</h1>
       <p className="mt-3 max-w-[520px] text-body-lg text-muted">{view.text}</p>
       {/* Accepted: the host onboarding (welcome · place · payouts · first House) – CLAUDE.md "Onboarding". */}
@@ -152,7 +152,7 @@ function ApplyForm({ onSent }: { onSent: (application: HostApplication) => void 
       className="flex flex-col gap-6"
     >
       <div className="text-center">
-        <p className="text-eyebrow uppercase text-muted">{t("eyebrow")}</p>
+        <p className="text-nav font-semibold text-muted">{t("eyebrow")}</p>
         <h1 className="mt-3 text-h1 text-ink">{t("title")}</h1>
         <p className="mx-auto mt-3 max-w-[520px] text-body-lg text-muted">{t("text")}</p>
       </div>

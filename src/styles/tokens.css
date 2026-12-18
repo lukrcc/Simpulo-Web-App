@@ -70,7 +70,7 @@
   --chat-input: #fbf8f4;
   --bubble-own: var(--surface-dark);
   /* The others' bubble: white, opaque, a fine line black 4 % – the most contrast on the warm beige chat. */
-  --bubble-other: #ffffff;
+  --bubble-other: var(--surface-elevated);
   --bubble-other-line: rgba(0, 0, 0, 0.04);
   /* On a photo (cards, Up next, the gallery): white words and controls, in every mode – the photo is the ground. */
   --on-image: #ffffff;
@@ -87,7 +87,7 @@
   /* Words on the signal (counts, badges). */
   --on-signal: #ffffff;
   /* A white plate whatever the ground: brand marks' circle (Find me), slider knobs, the vibe dot's edge, a light button on a photo. */
-  --plate: #ffffff;
+  --plate: var(--surface-elevated);
   /* Words and line icons ON the plate (the globe of a custom link) – dark in both modes, the plate stays white. */
   --plate-ink: #1d1d1f;
   /* Behind a dialog; the header's manual scrim is lighter. */
@@ -107,23 +107,40 @@
 /* ONE page ground in light mode (CLAUDE.md "Ein einheitlicher Seitenhintergrund", "Farb-Token neutral"): --surface-page, fixed. Every product page, the stages beside the photos, Messages, the header's glass and its panels take it; raised
    surfaces (menus, popovers, dropdowns) are pure white with a soft shadow. Dark mode sets its own --bg and never reads this. */
 :root {
-  /* CLAUDE.md "Light Mode – Farben getauscht" / "Notch-Kontur zurück" (light only, dark untouched): the page white; the notch a warm light
-     grey with its fine dark outline (--notch-ground, TopBar reads it, also its flares and the panel growing out of it – nothing else uses
-     it as a surface); everything raised on the page – tiles, list cards, panels, drafts, Needs you, Settings groups – white with a 1px edge
-     (black 8 %) and a whisper of shadow. */
-  --surface-page: #ffffff;
-  --notch-ground: #f3f0ec;
-  --surface-raised: #ffffff;
-  --surface-raised-edge: rgba(0, 0, 0, 0.08);
-  --surface-raised-shadow: 0 0 0 1px var(--surface-raised-edge), 0 1px 2px rgba(0, 0, 0, 0.04);
-  /* Unpicked capsules (filters, the Houses tab's "Going 5"): white with a 1px edge (black 10 %), dark words; picked stay graphite. */
-  --capsule-off-bg: #ffffff;
-  --capsule-off-edge: rgba(0, 0, 0, 0.1);
-  /* Tiles that are grey fills in dark mode (the owner dashboard): raised white in light. */
+  /* CLAUDE.md "Light Mode – kein Reinweiß" (light only, dark untouched): the page fixed #FAF8F5; the notch #E9E4DD with its fine dark
+     outline (TopBar reads --notch-ground, also its flares and the host tabs). Surfaces on the page: the page's own colour with a 1px edge
+     (black 10 %), hover #F3EFEA; picked a 2px orange edge, no fill. Raised layers (popovers, menus, modals, sheets, toasts): --surface-elevated
+     #F6F3EF + the same edge + a soft shadow. No #FFFFFF as a background anywhere in light mode. */
+  --surface-page: #faf8f5;
+  --notch-ground: #e9e4dd;
+  --surface-elevated: #f6f3ef;
+  --surface-elevated-edge: rgba(0, 0, 0, 0.1);
+  --surface-elevated-shadow: 0 0 0 1px var(--surface-elevated-edge), 0 8px 24px rgba(0, 0, 0, 0.08);
+  --light-surface: var(--surface-page);
+  --light-surface-edge: rgba(0, 0, 0, 0.1);
+  --light-surface-hover: #f3efea;
+  --light-icon-circle: #efebe5;
+  --surface-raised: var(--light-surface);
+  --surface-raised-edge: var(--light-surface-edge);
+  --surface-raised-shadow: 0 0 0 1px var(--surface-raised-edge);
+  /* Unpicked capsules (filters, the Houses tab's "Going 5"): the light surface with its edge, dark words; picked stay graphite. */
+  --capsule-off-bg: var(--light-surface);
+  --capsule-off-edge: var(--light-surface-edge);
+  /* The disabled main button: still black, at 40 % (dark mode keeps its quiet grey fill). */
+  --action-disabled-bg: var(--action-bg);
+  --action-disabled-text: var(--action-text);
+  --action-disabled-opacity: 0.4;
+  /* Tiles that are grey fills in dark mode (the owner dashboard): the light surface in light. */
   --tile-bg: var(--surface-raised);
   --tile-shadow: var(--surface-raised-shadow);
 }
 :root[data-theme="dark"] {
+  --plate: #ffffff;
+  --dev-pick-bg: #ffffff;
+  --switch-knob: #ffffff;
+  --action-disabled-bg: color-mix(in srgb, var(--text) 10%, transparent);
+  --action-disabled-text: var(--text-muted);
+  --action-disabled-opacity: 1;
   --notch-ground: #242220;
   --surface-raised: #1c1c1e;
   --surface-raised-edge: rgba(244, 238, 231, 0.08);
@@ -137,14 +154,16 @@
    no gradient, no shadow; the symbol's circle the accent at about 10 % (hover 16 %). */
 :root {
   --next-step-bg: var(--surface-raised);
-  --next-step-edge: rgba(0, 0, 0, 0.06);
-  --next-step-circle: color-mix(in srgb, var(--brand-action) 10%, transparent);
-  --next-step-circle-hover: color-mix(in srgb, var(--brand-action) 16%, transparent);
+  --next-step-edge: var(--light-surface-edge);
+  --next-step-circle: var(--light-icon-circle);
+  --next-step-circle-hover: #e6e0d8;
 }
 :root[data-theme="dark"] {
   --profile-band: var(--fill);
   --next-step-bg: #2a2622;
   --next-step-edge: rgba(255, 255, 255, 0.08);
+  --next-step-circle: color-mix(in srgb, var(--text) 6%, transparent);
+  --next-step-circle-hover: color-mix(in srgb, var(--text) 10%, transparent);
 }
 /* Badges on photos (CLAUDE.md "Foto-Badges lesbar"): one dark glass with white text in both modes ("Waiting for host", "4 free rooms",
    "Host lives here", "Area photo", the hero's "In 5 days" …). Deep enough that white holds over a bright photo. */
@@ -203,9 +222,9 @@
   /* The primary button: ink, cream words; hover a shade lighter. */
   --action-hover: #3a3430;
   /* The secondary button: a raised warm white, a faint ink edge. */
-  --secondary-bg: #fdfcfa;
+  --secondary-bg: var(--light-surface);
   --secondary-edge: rgba(34, 30, 27, 0.1);
-  --secondary-hover: #ffffff;
+  --secondary-hover: var(--light-surface-hover);
   --secondary-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
   /* Selection in lists and navigation: an outline capsule in the text's colour (on dark grounds: a filled cream 12 % capsule, no edge). */
   --sel-fill: 0%;
@@ -240,22 +259,22 @@
   --row-strip-from: #141414;
   --row-strip-to: #2a1e18;
   --chip-bg-hover: #d8d8de;
-  --filters-capsule: rgba(255, 255, 255, 0.6);
-  --panel-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), 0 8px 24px rgba(0, 0, 0, 0.06);
-  /* Raised surfaces (popovers, menus, sheets, toasts): pure white, a soft shadow. */
-  --glass-bg: #ffffff;
-  --glass-solid: #ffffff;
+  --filters-capsule: color-mix(in srgb, var(--surface-elevated) 60%, transparent);
+  --panel-shadow: var(--surface-elevated-shadow);
+  /* Raised surfaces (popovers, menus, sheets, toasts – CLAUDE.md "Light Mode – kein Reinweiß"): #F6F3EF, 1px edge black 10 %, 0 8px 24px black 8 %. */
+  --glass-bg: var(--surface-elevated);
+  --glass-solid: var(--surface-elevated);
   --glass-blur: none;
-  --glass-edge: inset 0 0 0 1px rgba(0, 0, 0, 0.04);
-  --glass-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 2px 6px rgba(0, 0, 0, 0.05), 0 16px 40px rgba(0, 0, 0, 0.11);
-  --card-soft: rgba(255, 253, 250, 0.7);
+  --glass-edge: inset 0 0 0 1px var(--surface-elevated-edge);
+  --glass-shadow: var(--surface-elevated-shadow);
+  --card-soft: color-mix(in srgb, var(--surface-elevated) 70%, transparent);
   --card-soft-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.7), 0 0 0 1px rgba(34, 30, 27, 0.06);
   --card-soft-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 12px 32px rgba(40, 32, 26, 0.06);
   --card-blank-from: #f7d9c8;
   --card-blank-to: #e6e9ee;
   --card-blank: #f2ebdf;
   /* The filter panel's controls on its glass. */
-  --pick-option-bg: rgba(255, 255, 255, 0.55);
+  --pick-option-bg: color-mix(in srgb, var(--surface-elevated) 55%, transparent);
   /* The phones' own chip row. */
   --row-surface: rgba(246, 242, 236, 0.92);
   /* Stage headlines in the Spotlight ("Where to next?"): one gradient, ink to warm grey. */
@@ -313,7 +332,7 @@
      blur 20px + saturate 180 %, no edge, a very soft shadow; without backdrop-filter the raised surface (globals.css .glass-float). */
   /* ONE material for the search capsule, "Open a House", the search panels and the tab bar (CLAUDE.md "Header final" D): white 80 % over
      blur 20px + saturate 180 %, a 1px light edge inside at the top, a 1px edge outside, a soft drop; the panels a stronger drop. */
-  --material-bg: rgb(255 255 255 / 0.8);
+  --material-bg: color-mix(in srgb, var(--surface-elevated) 80%, transparent);
   --material-filter: blur(20px) saturate(180%);
   --material-highlight: rgb(255 255 255 / 0.7);
   --material-edge: rgb(0 0 0 / 0.06);
@@ -322,7 +341,7 @@
   --material-shadow: inset 0 1px 0 var(--material-highlight), 0 0 0 1px var(--material-edge), var(--material-drop);
   --material-panel-shadow: inset 0 1px 0 var(--material-highlight), 0 0 0 1px var(--material-edge), var(--material-panel-drop);
   /* The header's capsules – search, ♡, "Open a House" (CLAUDE.md "Such-Kapsel kompakt und dezent"): a lighter glass, a softer drop. */
-  --search-capsule-bg: rgb(255 255 255 / 0.72);
+  --search-capsule-bg: color-mix(in srgb, var(--surface-elevated) 72%, transparent);
   --search-capsule-shadow: inset 0 1px 0 var(--material-highlight), 0 0 0 1px var(--material-edge), 0 4px 16px rgb(0 0 0 / 0.06);
   /* A field of the search capsule: hover black 4 %; the field whose panel is open a white capsule with a soft shadow (Apple's segmented). */
   --search-field-hover: rgb(0 0 0 / 0.04);
@@ -330,11 +349,11 @@
   --card-hover-lift: 0 10px 28px rgb(0 0 0 / 0.14);
   /* The same as a filter – it follows a notched card's shape (CLAUDE.md "House-Karten mit Aussparung"). */
   --card-hover-drop: drop-shadow(0 10px 14px rgb(0 0 0 / 0.14));
-  --search-field-open: #ffffff;
+  --search-field-open: var(--surface-elevated);
   --search-field-open-shadow: 0 1px 3px rgb(0 0 0 / 0.1), 0 1px 1px rgb(0 0 0 / 0.04);
   --glass-float-bg: var(--material-bg);
   --glass-float-filter: var(--material-filter);
-  --glass-float-solid: #ffffff;
+  --glass-float-solid: var(--surface-elevated);
   --glass-float-shadow: var(--material-shadow);
   --glass-bar-edge: rgb(0 0 0 / 0.06);
   --glass-bar-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6);
@@ -342,7 +361,7 @@
   --bar-text: #1d1d1f;
   --bar-muted: rgb(29 29 31 / 0.7);
   /* "auto" (the default, CLAUDE.md "Bottom-Bar-Stil Standard auto"): light glass in light mode, dark glass in dark mode. */
-  --bottom-bar-auto-bg: rgb(255 255 255 / 0.8);
+  --bottom-bar-auto-bg: color-mix(in srgb, var(--surface-elevated) 80%, transparent);
   --bottom-bar-auto-edge: rgb(0 0 0 / 0.06);
   --bottom-bar-auto-hover: rgb(0 0 0 / 0.05);
   /* The header's panels (Search, Themes, Filters): almost opaque in the page's colour; the page behind them a little darker and soft. */
@@ -836,7 +855,7 @@
 
 /* The House page's cards on the stage: ONE material – white 55 % over the tinted surface, a fine line, radius 20. No colours of their own. */
 :root {
-  --stage-card: rgba(255, 255, 255, 0.55);
+  --stage-card: color-mix(in srgb, var(--surface-elevated) 55%, transparent);
   --stage-card-line: rgba(34, 30, 27, 0.08);
 }
 .stage-card {
@@ -1048,7 +1067,7 @@
 [data-chat-theme="cream"] {
   color-scheme: light;
   --chat-bg: var(--surface-page);
-  --bubble-other: #ffffff;
+  --bubble-other: var(--surface-elevated);
   --bubble-other-line: rgba(0, 0, 0, 0.04);
   --bubble-own: var(--surface-dark);
   --bubble-own-text: #ffffff;
@@ -1059,7 +1078,7 @@
 [data-chat-theme="stone"] {
   color-scheme: light;
   --chat-bg: #e4e1dd;
-  --bubble-other: #ffffff;
+  --bubble-other: var(--surface-elevated);
   --bubble-other-line: rgba(0, 0, 0, 0.05);
   --bubble-own: #3b3734;
   --bubble-own-text: #ffffff;
@@ -1070,7 +1089,7 @@
 [data-chat-theme="mist"] {
   color-scheme: light;
   --chat-bg: #e2e8ec;
-  --bubble-other: #ffffff;
+  --bubble-other: var(--surface-elevated);
   --bubble-other-line: rgba(0, 0, 0, 0.05);
   --bubble-own: #2f4250;
   --bubble-own-text: #ffffff;
@@ -1238,7 +1257,7 @@
 :root {
   --switch-on: #4e8a5d;
   --switch-off: #8f8983;
-  --switch-knob: #ffffff;
+  --switch-knob: var(--surface-elevated);
   --switch-knob-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
 }
 .ember,
@@ -1399,7 +1418,7 @@
   --dev-cap-hover: #46423e;
   --dev-text: #ffffff;
   --dev-muted: rgb(255 255 255 / 0.62);
-  --dev-pick-bg: #ffffff;
+  --dev-pick-bg: #f6f3ef;
   --dev-pick-text: #1d1d1f;
   /* One colour per section (CLAUDE.md "Dev-Menü – runder Button, Farben pro Abschnitt"): the heading's dot, the thin line left of the
      rows and the chosen option – dark words on each (≥ 7 : 1). */
@@ -1422,14 +1441,14 @@
 /* Clearly the front layer (CLAUDE.md "Schwebende Elemente klarer abheben"): a two-layer shadow (contact + ambient) and a 0.5px hairline inside
    (--float-ring, an inset shadow – no border, nothing changes size). */
 :root {
-  --float-surface: #ffffff;
+  --float-surface: var(--surface-elevated);
   --float-surface-hover: #f2f2f4;
   /* The floating elements' hover tint (CLAUDE.md "Interaktion schwebende Elemente"): black ≈ 4 % over the surface. */
   --float-hover: color-mix(in srgb, var(--float-surface) 96%, #000);
   /* The floating bars as glass (CLAUDE.md "Material der schwebenden Leisten", Dev menu "Bar material"). */
   /* Houses | Places: the active half (CLAUDE.md "Obere Leiste final") – light the page tone, dark a step lighter than the capsule. */
   --view-switch-on: var(--surface-page);
-  --float-glass: rgb(255 255 255 / 0.78);
+  --float-glass: color-mix(in srgb, var(--surface-elevated) 78%, transparent);
   --float-glass-filter: blur(20px) saturate(180%);
   --float-glass-hover: color-mix(in srgb, var(--float-glass) 96%, #000);
   /* More floating (CLAUDE.md "Obere Leiste Feinschliff"): staggered – contact, near, far. */
@@ -1515,8 +1534,8 @@
    category's colour (lib/data/taxonomy.ts CATEGORY_COLOR, set on the element); dark mode tints it from the icon colour instead. */
 :root {
   --category-tile: var(--surface-raised);
-  --category-tile-edge: rgb(0 0 0 / 0.08);
-  --category-tile-on: #fff4ee;
+  --category-tile-edge: var(--light-surface-edge);
+  --category-tile-on: var(--light-surface);
 }
 :root[data-theme="dark"] {
   --category-tile: #1c1c1e;
@@ -1534,19 +1553,35 @@
 
 /* The landscape category cards (CLAUDE.md "Find people – Schritt 1 quer"): a soft diagonal gradient in the category's own colour (its pastel
    into a lighter one) instead of white; dark mode a muted one tinted from the icon colour. The icon sits in a white circle (dark: a step up). */
-.category-card {
-  background: linear-gradient(135deg, var(--cat-soft) 0%, color-mix(in srgb, var(--cat-soft) 40%, white) 100%);
+/* Find people › "Who do you want to live with?" (CLAUDE.md "Find people – Kategorie-Kacheln neutral"): neutral cards, no category colour –
+   light white with a 1px edge (black 8 %), dark #1C1C1E with a light edge; the icon in a neutral light-grey circle, graphite (dark: light).
+   Picked only adds the orange edge and ✓ (TaxonomySteps), the ground stays neutral. */
+:root {
+  --category-card-bg: var(--light-surface);
+  --category-card-edge: var(--light-surface-edge);
+  --category-icon-bg: var(--light-icon-circle);
+  --category-icon-ink: #3a3a3c;
 }
-:root[data-theme="dark"] .category-card {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--cat-ink) 34%, #1c1c1e) 0%, color-mix(in srgb, var(--cat-ink) 14%, #1c1c1e) 100%);
+:root[data-theme="dark"] {
+  --category-card-bg: #1c1c1e;
+  --category-card-edge: rgb(255 255 255 / 0.12);
+  --category-icon-bg: #2c2c2e;
+  --category-icon-ink: #e5e5ea;
+}
+.category-card {
+  background: var(--category-card-bg);
+}
+.category-card:not([aria-pressed="true"]) {
+  box-shadow: inset 0 0 0 1px var(--category-card-edge);
 }
 .category-icon {
-  background: #ffffff;
-  color: var(--cat-ink);
+  background: var(--category-icon-bg);
+  color: var(--category-icon-ink);
 }
-:root[data-theme="dark"] .category-icon {
-  background: color-mix(in srgb, white 12%, #1c1c1e);
-  color: color-mix(in srgb, var(--cat-soft) 85%, white);
+/* "What are you into?": neutral capsules, picked graphite filled (dark: light with dark words) – whatever the scope's menu colours say. */
+[data-interests] .panel-cap[data-on] {
+  background-color: var(--text);
+  color: var(--text-inverse);
 }
 
 /* The hanging top bar (CLAUDE.md "Helle Notch – dunkle Umsetzung wiederverwendet"), from 1024px: 52px high – the page starts 16px under

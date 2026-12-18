@@ -6,7 +6,7 @@
 // Themes (up to 3) · Vibe (own thing · balanced · together). A single choice moves on by itself after ~300ms. Bottom left the live count
 // ("214 people match", narrowed only once a step has an answer; 0 → "Be the first"). Then the result on the same page – the faces fly together
 // (~800ms): A Houses fit · B no House, but people want the same · C nobody (on the list). Every search reaching its result is saved by itself.
-import { Bell, Check, Globe, Link2, Mail, MapPin, Search, X } from "lucide-react";
+import { Bell, Check, Globe, Link2, Mail, MapPin, Search, Smartphone, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -14,19 +14,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setFlowBack, useStepHistory } from "@/lib/flowSteps";
 import { MatchFaces } from "@/components/explore/MatchFaces";
 import { FlowShell } from "@/components/flow/FlowShell";
-import { CHOICE, CHOICE_OFF, CHOICE_ON, MonthCapsules } from "@/components/form/MonthCapsules";
 import { ChoiceCard } from "@/components/create/NewFlowSteps";
-import { openGetApp } from "@/components/GetAppDialog";
-import { FOUND_MS, FoundTogether, SEARCH_MS, SearchingPulse } from "@/components/find/FindAnimations";
+import { FOUND_MS, FoundTogether, SearchingPulse } from "@/components/find/FindAnimations";
+import { useMonthName } from "@/components/explore/SearchFields";
+import { Img } from "@/components/ui/Img";
+import { getPlaceImage } from "@/lib/data/placeImage";
+import { priceForMember } from "@/lib/pricing";
+import { convert } from "@/lib/currency";
+import { stayNights } from "@/lib/fees";
 import { HouseCard } from "@/components/HouseCard";
 import { Button } from "@/components/ui/ActionButton";
-import { Confetti } from "@/components/ui/Confetti";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { Switch } from "@/components/ui/Switch";
 import { useToast } from "@/components/ui/Toast";
 import { askIntoOnce } from "@/lib/intoPrompt";
 import { CREW_MIX, type CrewMix } from "@/lib/crewProfile";
-import { FIND_COUNTER_MIN, GO_CREATOR_STEPS, GO_DURATIONS, GO_HIDDEN_STEPS, GO_MAX_PLACES, GO_STEPS, type GoDurationKey } from "@/config/go";
+import { GROUP_PROPOSAL_MIN_OTHERS, MAX_ACTIVE_SEARCHES, SEARCH_MAX_DAYS, HISTOGRAM_MIN_POINTS, FIND_COUNTER_MIN, MATCHING_ANIMATION_MS, GO_CREATOR_STEPS, GO_DURATIONS, GO_HIDDEN_STEPS, GO_MAX_PLACES, GO_STEPS, type GoDurationKey } from "@/config/go";
 import { InterestsStep, PeopleStep } from "@/components/creator/TaxonomySteps";
 import { legacyVibesOf, migrateThemes, taxonomyOf, type ActivityKey, type PeopleKey } from "@/lib/data/taxonomy";
 import { CreatorFilmingStep } from "@/components/creator/CreatorSteps";
@@ -37,12 +40,23 @@ import { copyText } from "@/lib/clipboard";
 import { MOCK_SEEKERS } from "@/lib/data/seekers";
 import { getVisibleHouses } from "@/lib/data/visibleHouses";
 import { ALL_PLACES, placeById } from "@/lib/data/places";
-import { useIsStandalone } from "@/lib/install";
 import { useDevSetting } from "@/lib/devSettings";
-import { matchedHouses, matchedSeekers, matchingHouses, matchingSeekers, resultOf, type FindResult } from "@/lib/findMatch";
+import { almostFits, matchedHouses, matchedSeekers, matchingHouses, matchingSeekers, resultOf, type AlmostMiss, type FindResult } from "@/lib/findMatch";
 import { useSearchStates } from "@/lib/searchLifecycle";
 import { Shelf } from "@/components/ui/Shelf";
-import { newFindSearchId, saveFindSearch, useFindSearches, type FindSearch } from "@/lib/findSearches";
+import { deleteFindSearch, isLiveSearch, newFindSearchId, saveFindSearch, searchExpiry, useFindSearches, type FindSearch } from "@/lib/findSearches";
+import { IDEAS } from "@/lib/data/ideas";
+import type { Stay } from "@/lib/types";
+import { IdeasRow } from "@/components/explore/IdeasRows";
+import { stayInPlace } from "@/lib/savedSearches";
+import { SimpuloQR } from "@/components/SimpuloQR";
+import { appQrLink } from "@/lib/links";
+import { NATIVE_APP_URLS } from "@/config/app-links";
+import { useRequireAuth } from "@/components/auth/AuthProvider";
+import { autoStartMatches, formingHouseOf } from "@/lib/autoStart";
+import { Sheet } from "@/components/ui/Sheet";
+import { MoreMenu } from "@/components/ui/MoreMenu";
+import { QrCode } from "lucide-react";
 import { countMatching } from "@/lib/intents/crowd";
 import { useIntentState } from "@/lib/intents/store";
 import type { IntentWhere } from "@/lib/intents/types";
@@ -74,6 +88,7 @@ export function GoSomewhere() {
   const hydrated = useHydrated();
   const platformPhase = usePlatformPhase();
   const showToast = useToast();
+  const monthName = useMonthName();
   const params = useSearchParams();
   const { intents } = useIntentState();
   const dataMode = useDevSetting("dataMode");
@@ -137,8 +152,6 @@ export function GoSomewhere() {
   };
   // This run's search (its id from the start – a saved one opened takes its own).
   const [searchId, setSearchId] = useState<string>(() => newFindSearchId());
-  /** B: "Put me on the list" pressed – the tell-me switches show */
-  const [onList, setOnList] = useState(false);
   // null until the first move: with saved searches (after the mount – they live in this browser) the flow starts at them, else at Where.
   const [picked, setStep] = useState<Step | null>(null);
   // No search yet: straight to step 1 – no page in between.
@@ -188,7 +201,6 @@ export function GoSomewhere() {
   const reasonsOf = new Map(houseMatches.map((m) => [m.item.id, m.match.reasons.slice(0, 2)])); // eslint-disable-line react-hooks/exhaustive-deps
   const peopleMatches = useMemo(() => matchedSeekers(seekers, part, me, genderOf, myGender), [seekers, places, months, peopleSel, acts, houseVibe, crewMix, creator, filming, duration, budget, languages, womenOnly, workHours, sports, into, me, myGender]);
   const people = useMemo(() => peopleMatches.map((m) => m.item), [peopleMatches]);
-  const peopleReasons = peopleMatches[0]?.match.reasons.slice(0, 2) ?? []; // eslint-disable-line react-hooks/exhaustive-deps
   // "Not for me": this search's hidden Houses (kept on the search).
   const current = saved.find((x) => x.id === searchId);
   const hidden = useMemo(() => new Set(current?.hiddenHouseIds ?? []), [current?.hiddenHouseIds]);
@@ -196,6 +208,38 @@ export function GoSomewhere() {
   const result: FindResult = forced !== "auto" ? forced : resultOf(fitHouses.length, people.length);
   const shownHouses = result === "a" ? (fitHouses.length ? fitHouses : matchingHouses(getVisibleHouses(store.stays, platformPhase), { location: { placeIds: [], labels: [] }, months: [], themes: [], people: [], activities: [] }, today).slice(0, 3)) : [];
   const shownPeople = people.length ? people : result === "b" ? seekers.filter((k) => k.userId !== me).slice(0, 3) : [];
+  // The budget's histogram: every open House's all-in price a person a month (priceForMember, in EUR, a stay's total brought to 30 nights).
+  const budgetPrices = useMemo(
+    () =>
+      today
+        ? getVisibleHouses(store.stays, platformPhase)
+            .filter((st) => !st.isExample && st.status === "published" && st.startDate > today)
+            .flatMap((st) => {
+              const p = monthlyEur(st);
+              return p === null ? [] : [p];
+            })
+        : [],
+    [store.stays, platformPhase, today],
+  );
+  // "Almost a fit" (no-match screen): open Houses that miss exactly one hard criterion – from the one matching function (lib/findMatch).
+  const almost = useMemo(
+    () => (step === "result" && today ? almostFits(getVisibleHouses(store.stays, platformPhase), part, today, myGender, monthlyEur).filter((x) => !hidden.has(x.item.id)).slice(0, 12) : []),
+    [step, store.stays, platformPhase, today, places, months, peopleSel, acts, houseVibe, crewMix, creator, filming, duration, budget, languages, womenOnly, workHours, sports, into, myGender, hidden], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  // "Ideas to start": the ideas in the search's places and/or of its categories (both, if any fit both; else either).
+  const ideasToStart = useMemo(() => {
+    const active = IDEAS.filter((i) => (i as { active?: boolean }).active !== false);
+    const wanted = (places ?? []).flatMap((p) => placeById(p.placeId) ?? []);
+    const inPlace = wanted.length ? active.filter((i) => wanted.some((p) => stayInPlace(i, p))) : [];
+    const cats = peopleSel.filter((k) => k !== "open");
+    const ofCat = cats.length ? active.filter((i) => taxonomyOf(i).people.some((k) => (cats as string[]).includes(k))) : [];
+    const both = inPlace.filter((i) => ofCat.includes(i));
+    return both.length ? both : [...inPlace, ...ofCat.filter((i) => !inPlace.includes(i))];
+  }, [places, peopleSel]);
+  const resultRef = useRef(result);
+  useEffect(() => {
+    resultRef.current = result;
+  });
 
   // Steps: start only with saved searches; each its own address – the browser's back goes step by step.
   const order: Step[] = GO_STEPS.filter((s) => s !== "start" && !GO_HIDDEN_STEPS.includes(s) && (isCreator || !(GO_CREATOR_STEPS as readonly string[]).includes(s)));
@@ -205,10 +249,11 @@ export function GoSomewhere() {
   });
   const go = (next: Step) => {
     window.clearTimeout(autoRef.current);
-    setOnList(false);
     setStep(next);
     window.clearTimeout(gatherRef.current);
     if (next !== "result") return setPhase(null);
+    // The search animation always plays (CLAUDE.md "Find people – Kein-Treffer-Screen + gespeicherte Suche") – without a House it ends on a
+    // positive line ("No House yet – N people want this too" / "You're the first").
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setPhase(reduce ? "fade" : "search");
     gatherRef.current = window.setTimeout(
@@ -217,7 +262,7 @@ export function GoSomewhere() {
         setPhase("found");
         gatherRef.current = window.setTimeout(() => setPhase(null), FOUND_MS);
       },
-      reduce ? 250 : SEARCH_MS,
+      reduce ? 250 : MATCHING_ANIMATION_MS,
     );
   };
   const back = () => {
@@ -294,20 +339,26 @@ export function GoSomewhere() {
   }, [people, match, store.users, me]);
   // The "found" moment's House (a demo for now): the first that fits, else the first open one.
   const foundStay = shownHouses[0] ?? (today ? getVisibleHouses(store.stays, platformPhase).find((st) => !st.isExample && st.status === "published" && st.startDate > today && openSpots(st) > 0) : undefined);
-  /** Push outside the installed app: the "Get the app" window instead of the switch turning on. */
-  const needsApp = () => openGetApp();
   // Duplicates (CLAUDE.md "Find my people – direkter Einstieg"): an active search (searching or paused) with the same answers is not saved
   // again – the result says "You're already looking for this" with a link to it in the You tab.
   const sameAnswers = (x: FindSearch) =>
     JSON.stringify([[...x.location.placeIds].sort(), [...x.months].sort(), x.durationStep, [...(x.people ?? [])].sort(), [...(x.activities ?? [])].sort(), x.vibe]) ===
     JSON.stringify([[...part.location.placeIds].sort(), [...(months ?? [])].sort(), dur?.step ?? null, [...peopleSel].sort(), [...acts].sort(), houseVibe ?? "balanced"]);
   const dupOf = step === "result" ? (states.find((x) => x.search.id !== searchId && (x.status === "searching" || x.status === "paused") && sameAnswers(x.search))?.search ?? null) : null;
-  useEffect(() => {
-    if (step !== "result" || now === null || dupOf) return;
+  // At most MAX_ACTIVE_SEARCHES live searches (lib/findSearches enforces it for every caller). A new one beyond: BEFORE saving, the sheet
+  // "Pause one to start this one" with the live ones to tap.
+  const liveOthers = states.filter((x) => x.search.id !== searchId && x.status === "searching");
+  // Derived, not stored: this search isn't saved yet and the others already fill the limit.
+  const overLimit = step === "result" && !dupOf && !saved.some((x) => x.id === searchId) && liveOthers.length >= MAX_ACTIVE_SEARCHES;
+  const [limitDismissed, setLimitDismissed] = useState(false);
+  const [livePanel, setLivePanel] = useState(false);
+  const [autoStart, setAutoStart] = useState(true);
+  const saveSearch = (opts?: { autoStart?: boolean }) => {
+    if (now === null) return;
     const id = searchId;
     const at = new Date(now).toISOString();
     const prev = saved.find((s) => s.id === id);
-    saveFindSearch({
+    const next: FindSearch = {
       // Its life: kept – an expired or found one edited searches again; "N new" starts from what's here now.
       status: prev?.status === "paused" ? "paused" : "searching",
       hiddenHouseIds: prev?.hiddenHouseIds ?? [],
@@ -334,8 +385,36 @@ export function GoSomewhere() {
       ...(into.length > 0 && { interests: into }),
       seenCount: total,
       notify: prev?.notify ?? { email: true, push: false },
-    });
+      // Its end: the latest wanted month, at most SEARCH_MAX_DAYS from when it was first saved.
+      expiresAt: searchExpiry(months ?? [], prev?.createdAt ?? at, SEARCH_MAX_DAYS),
+      autoStart: opts?.autoStart ?? prev?.autoStart ?? autoStart,
+    };
+    const live = saveFindSearch(next);
+    // The event "a search was saved" (CLAUDE.md "Find people – Auto-Start"): with auto-start on and enough compatible searches that have it
+    // on too, a "Forming" House is made – private, the earliest search hosts. Never by polling; later a Cloud Function on the new document.
+    if (live && next.autoStart !== false && me && today) {
+      const hits = autoStartMatches(next, seekers, me);
+      if (hits.length) {
+        const { stay, memberIds } = formingHouseOf(next, hits, me, today);
+        store.autoStartHouse(stay, memberIds);
+      }
+    }
+  };
+  useEffect(() => {
+    if (step !== "result" || now === null || dupOf) return;
+    if (overLimit) return;
+    saveSearch();
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** The limit sheet: pause one live search, then this one goes live. Closing it keeps this one, paused. */
+  const pauseAndSave = (other: FindSearch) => {
+    saveFindSearch({ ...other, status: "paused" });
+    setLimitDismissed(true);
+    saveSearch();
+  };
+  const dismissLimit = () => {
+    setLimitDismissed(true);
+    saveSearch();
+  };
 
 
   // Find people's result: "What are you into?" once (CLAUDE.md "Interessen, Skills, Crew-Art") – after the search animation.
@@ -436,22 +515,22 @@ export function GoSomewhere() {
     return `/create?${q.toString()}`;
   })();
 
-  // The result has no heading top left – everything stands in the middle.
+  // The heading and its line as one compact block right over the choices (CLAUDE.md "Find people – Flow überarbeitet": less white).
   const head = step === "result" ? null : (
-    <div data-find-head className="mb-(--flow-gap) text-center">
+    <div key={step} data-find-head className="animate-[fade-in_200ms_ease-out] motion-reduce:animate-none">
       <h1 className="text-h1 text-ink">{tf(`steps.${step}.title`)}</h1>
-      {tf(`steps.${step}.sub`) && <p className={cn("mx-auto mt-2 max-w-[60ch] text-muted", step === "people" ? "text-small" : "text-body")}>{tf(`steps.${step}.sub`)}</p>}
+      {tf(`steps.${step}.sub`) && <p className="mx-auto mt-2 max-w-[60ch] text-body text-muted">{tf(`steps.${step}.sub`)}</p>}
     </div>
   );
 
   // Never a total of everyone searching (CLAUDE.md "Explore-Kopf aufgeräumt ohne Kapseln"): a number only once an answer narrows it.
   const narrowed = (places?.length ?? 0) > 0 || (months?.length ?? 0) > 0 || themes.length > 0 || peopleSel.length > 0 || acts.length > 0 || dur !== undefined;
   const counter =
-    // Only from 10 matches, centred over Next; below that nothing (no "We'll find them for you" any more) – its room stays, nothing jumps.
+    // Only from 10 matches, centred over Next; below that nothing – its room stays, nothing jumps.
     step === "result" || step === "start" ? null : match === null || match.count < FIND_COUNTER_MIN || !narrowed ? (
       <span aria-hidden className="block h-6" />
     ) : (
-      <MatchFaces count={match.count} userIds={match.userIds} ring="var(--bg)" label={(n) => t("matches", { count: n })} className="min-w-0 text-small font-semibold text-ink" />
+      <MatchFaces count={match.count} userIds={match.userIds} ring="var(--bg)" label={(n) => t("matches", { count: n })} className="min-w-0 text-body font-semibold text-ink" />
     );
   const barSteps: Step[] = order.filter((s) => s !== "start");
   const fill = step === "result" ? 1 : Math.max(0, barSteps.indexOf(step)) / Math.max(1, barSteps.length - 1);
@@ -467,366 +546,544 @@ export function GoSomewhere() {
   };
   const anywhereOn = places !== null && places.length === 0;
 
-  return (
-    <FlowShell
-      data-go
-      variant="steps"
-      steps={barSteps.length}
-      current={Math.max(0, barSteps.indexOf(step))}
-      progressFill={fill}
-      progressLabel={t("progress", { step: Math.max(1, barSteps.indexOf(step) + 1), total: barSteps.length })}
-      onBack={canBack ? goBack : null}
-      backLabel={t("back")}
-      above={counter}
-      // The heading centred right over the content (CLAUDE.md "Find my people – direkter Einstieg") – inside it, so it never jumps.
-      noBack={step === "result"}
-      hideProgress={step === "result"}
-      wide={step === "result" || step === "start"}
-      // The option cards' surfaces (ChoiceCard) as in Start a House – white, dark the raised grey.
-      className="animate-[fade-in_150ms_ease-out] motion-reduce:animate-none [--create-option-hover:color-mix(in_srgb,var(--surface)_96%,var(--text))] [--create-option:var(--surface)]"
-      actions={
-        step === "result" ? (
-          // The result: "Done" (→ You) and a small "Edit search" instead of Back – none while the search plays.
-          <span className={cn("flex items-center gap-4", phase && "invisible")}>
-            <Button href={`/you?tab=searching&search=${encodeURIComponent(dupOf?.id ?? searchId)}`} className="shrink-0">
-              {tf("done")}
-            </Button>
-          </span>
-        ) : (
-        <Button onClick={next} aria-hidden={autoStep || undefined} tabIndex={autoStep ? -1 : undefined} aria-disabled={!valid || undefined} className={cn("shrink-0 aria-disabled:cursor-not-allowed aria-disabled:bg-ink/10 aria-disabled:text-muted aria-disabled:hover:bg-ink/10", autoStep && "invisible")}>
-          {(step === "into" && into.length === 0) || (step === "vibe" && houseVibe === null) || (step === "details" && !womenOnly && workHours.length === 0 && languages.length === 1 && languages[0] === "English") ? tf("skip") : t("next")}
-        </Button>
-        )
-      }
-    >
-      <div key={step} className="animate-[fade-in_200ms_ease-out] motion-reduce:animate-none">
-        {head}
-        {step === "where" && (
-          // "Any place in mind?" (CLAUDE.md "Find my people – Ort-Schritt"): the field with autofocus, the list open at once – "Anywhere" first,
-          // then "Popular" (5); typing filters live (↑ ↓ Enter). Up to 3: the picked ones as chips in the field, checked in the list. "Anywhere"
-          // takes the places off and moves on (~300ms).
-              <div className="mx-auto flex w-full max-w-[36rem] flex-col gap-2">
-                <label className="flex min-h-12 w-full flex-wrap items-center gap-1.5 rounded-3xl border border-(--line) bg-(--surface) px-3 py-1.5 focus-within:border-ink/40">
-                  <Search aria-hidden className="ml-1 size-4 shrink-0 text-muted" />
-                  {(places ?? []).map((p) => (
-                    <span key={p.placeId} data-place-chip className="inline-flex h-8 items-center gap-1 rounded-full bg-ink pl-3 pr-1.5 text-nav font-medium text-(--text-inverse)">
-                      {p.label}
-                      <button type="button" onClick={() => setPlaces((places ?? []).filter((x) => x.placeId !== p.placeId))} aria-label={tf("removePlace", { place: p.label })} className="grid size-6 place-items-center rounded-full hover:bg-white/15">
-                        <X aria-hidden className="size-3.5" />
-                      </button>
-                    </span>
-                  ))}
-                  <input
-                    autoFocus
-                    type="search"
-                    value={query}
-                    onChange={(e) => {
-                      setQuery(e.target.value);
-                      setPlaceActive(0);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "ArrowDown") {
-                        e.preventDefault();
-                        setPlaceActive((i) => Math.min(placeRows - 1, i + 1));
-                      } else if (e.key === "ArrowUp") {
-                        e.preventDefault();
-                        setPlaceActive((i) => Math.max(0, i - 1));
-                      } else if (e.key === "Enter" && (query.trim() || !(places?.length))) {
-                        // Typing or nothing picked yet: Enter picks the marked row (an empty field with picks goes on – the page's Enter).
-                        e.preventDefault();
-                        pickPlaceRow(placeActive);
-                      } else if (e.key === "Backspace" && !query && places?.length) {
-                        setPlaces(places.slice(0, -1));
-                      }
-                    }}
-                    placeholder={tf("searchPlace")}
-                    aria-label={tf("searchPlace")}
-                    role="combobox"
-                    aria-expanded
-                    aria-controls="find-place-list"
-                    className="h-9 min-w-[8rem] flex-1 bg-transparent px-1 text-body text-ink outline-none placeholder:text-muted"
-                  />
-                </label>
-                <ul id="find-place-list" role="listbox" aria-label={tf("steps.where.title")} className="flex flex-col rounded-3xl bg-(--surface) p-1.5 shadow-(--shadow-card)">
-                  {!query.trim() && (
-                    <li>
-                      <button type="button" role="option" aria-selected={anywhereOn} data-anywhere onMouseEnter={() => setPlaceActive(0)} onClick={pickAnywhere} className={cn("flex min-h-12 w-full items-center gap-3 rounded-2xl px-2.5 text-left text-body text-ink", placeActive === 0 && "bg-ink/5")}>
-                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink/6 text-ink">
-                          <Globe aria-hidden className="size-4" strokeWidth={1.75} />
-                        </span>
-                        <span className="min-w-0 flex-1 font-medium">{tf("anywhereRow")}</span>
-                        {anywhereOn && <Check aria-hidden className="size-4 text-ink" strokeWidth={2.5} />}
-                      </button>
-                    </li>
-                  )}
-                  {!query.trim() && placeList.length > 0 && <li className="px-3 pb-1 pt-2 text-small font-semibold text-muted">{tf("popular")}</li>}
-                  {query.trim() && placeList.length === 0 && <li className="px-3 py-2.5 text-small text-muted">{tf("noPlace", { query: query.trim() })}</li>}
-                  {placeList.map((p, i) => {
-                    const row = query.trim() ? i : i + 1;
-                    const on = (places ?? []).some((x) => x.placeId === p.id);
-                    const full = !on && (places?.length ?? 0) >= GO_MAX_PLACES;
-                    return (
-                      <li key={p.id}>
-                        <button type="button" role="option" aria-selected={on} disabled={full} onMouseEnter={() => setPlaceActive(row)} onClick={() => togglePlace(p)} className={cn("flex min-h-12 w-full items-center gap-3 rounded-2xl px-2.5 text-left text-body text-ink disabled:opacity-40", placeActive === row && "bg-ink/5")}>
-                          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-(--accent)/10 text-(--accent)">
-                            <MapPin aria-hidden className="size-4" strokeWidth={2} />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium">{p.name.split(",")[0]}</span>
-                            {p.name.includes(",") && <span className="block truncate text-small text-muted">{p.name.split(",").slice(1).join(",").trim()}</span>}
-                          </span>
-                          {on && <Check aria-hidden className="size-4 shrink-0 text-ink" strokeWidth={2.5} />}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-        )}
+  // "When are you free?": the next 12 months grouped by year – the year big over its months.
+  const years = [...new Set(monthsList.map((m) => m.slice(0, 4)))];
+  const flexibleOn = months !== null && months.length === 0;
+  const whereWord = places?.length ? places.map((p) => p.label).join(", ") : tf("anywhereTitle");
+  const monthWord = months?.length ? monthName([...months].sort()[0]) : tf("anyMonth");
 
-        {step === "when" && (
-          <MonthCapsules
-            months={monthsList}
-            label={tf("steps.when.title")}
-            isOn={(m) => months?.includes(m) ?? false}
-            onPick={(m) => {
-              window.clearTimeout(autoRef.current);
-              setMonths(months?.includes(m) ? (months ?? []).filter((x) => x !== m) : [...(months ?? []), m]);
-            }}
-            after={
-              <button
-                type="button"
-                aria-pressed={months !== null && months.length === 0}
-                onClick={() => {
-                  if (months !== null && months.length === 0) return setMonths(null);
-                  setMonths([]);
-                  autoNext("when");
-                }}
-                className={cn(CHOICE, "col-span-3 md:col-span-6", months !== null && months.length === 0 ? CHOICE_ON : CHOICE_OFF)}
-              >
-                {t("flexible")}
-              </button>
-            }
-          />
-        )}
+  // The search animation's lines, from the answers (only what has a number behind it).
+  const animLinesRaw: string[] = [];
+  animLinesRaw.push(places?.length ? tf("anim.lookingIn", { place: whereWord }) : tf("anim.lookingAnywhere"));
+  if (months?.length && match && match.count > 0) animLinesRaw.push(tf("anim.free", { count: match.count, month: monthWord }));
+  const sameVibe = houseVibe ? people.filter((k) => k.houseVibe === houseVibe).length : 0;
+  if (sameVibe > 0) animLinesRaw.push(tf("anim.vibe", { count: sameVibe }));
+  const otherLanguage = languages.find((l) => l !== "English");
+  const speakers = otherLanguage && match ? match.userIds.filter((id) => store.users.find((u) => u.id === id)?.languages.includes(otherLanguage)).length : 0;
+  if (otherLanguage && speakers > 0) animLinesRaw.push(tf("anim.speak", { count: speakers, language: otherLanguage }));
+  if (houses.length > 0) animLinesRaw.push(tf("anim.houses", { count: houses.length }));
+  else animLinesRaw.push(people.length > 0 ? tf("anim.noHouseYet", { count: people.length }) : tf("anim.first"));
+  const linesKey = animLinesRaw.join("|");
+  const animLines = useMemo(() => (linesKey ? linesKey.split("|") : []), [linesKey]);
+  const meUser = store.users.find((u) => u.id === me);
 
-        {step === "long" && (
-          <div role="radiogroup" aria-label={tf("steps.long.title")} className="mx-auto flex max-w-[28rem] flex-col gap-2">
-            {GO_DURATIONS.map((d) => (
-              <button
-                key={d.key}
-                type="button"
-                role="radio"
-                aria-checked={duration === d.key}
-                onClick={() => {
-                  setDuration(d.key);
-                  autoNext("long");
-                }}
-                className={cn(CHOICE, "justify-start px-4", duration === d.key ? CHOICE_ON : CHOICE_OFF)}
-              >
-                {t(`durations.${d.key}`)}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Who · what (CLAUDE.md "Themes in drei Ebenen") – the same tiles as Start a House. */}
-        {step === "people" && <PeopleStep value={peopleSel} onChange={pickPeople} />}
-        {step === "into" && <InterestsStep value={into} onChange={setInto} people={peopleSel} />}
-        {step === "budget" && (
-          <div className="mx-auto w-full max-w-[32rem]">
-            <BudgetField value={budget} onChange={setBudget} shortStay={dur !== undefined && dur.weeks.max < SHORT_STAY_WEEKS} />
-          </div>
-        )}
-        {step === "details" && (
-          <div className="mx-auto flex w-full max-w-[36rem] flex-col gap-6">
-            <LanguagesField value={languages} onChange={setLanguages} />
-            {isWoman && <WomenOnlyField value={womenOnly} onChange={setWomenOnly} />}
-            {isRemote && <WorkHoursField value={workHours} onChange={setWorkHours} timeZone={timeZone} />}
-          </div>
-        )}
-
-        {step === "creatorFilming" && (
-          <CreatorFilmingStep
-            value={filming}
-            onPick={(f) => {
-              setFilming(f);
-              autoNext("creatorFilming");
-            }}
-          />
-        )}
-
-        {step === "vibe" && (
-          <div role="radiogroup" aria-label={tf("steps.vibe.title")} className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            {(["own", "balanced", "together"] as const).map((v) => (
-              <ChoiceCard
-                key={v}
-                on={houseVibe === v}
-                title={tHouseVibe(`vibes.${v}.name`)}
-                text={tHouseVibe(`vibes.${v}.example`)}
-                onClick={() => {
-                  setHouseVibe(v);
-                  autoNext("vibe");
-                }}
-              />
-            ))}
-          </div>
-        )}
-
-        {step === "crewMix" && (
-          <div role="radiogroup" aria-label={tf("steps.crewMix.title")} className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {CREW_MIX.map((m) => (
-              <ChoiceCard
-                key={m}
-                on={crewMix === m}
-                title={tCrew(`${m}.name`)}
-                text={tCrew(`${m}.line`)}
-                onClick={() => {
-                  setCrewMix(m);
-                  autoNext("crewMix");
-                }}
-              />
-            ))}
-          </div>
-        )}
-
-        {step === "result" &&
-          (phase === "search" ? (
-            <SearchingPulse people={searchFaces} from={total} to={total} />
-          ) : phase === "found" ? (
-            <FoundTogether people={searchFaces} stay={foundStay} host={store.users.find((u) => u.id === foundStay?.hostId)} crew={foundStay ? getCrew(store, foundStay) : []} place={places?.[0]?.label ?? t("anywhere")} />
-          ) : phase === "fade" ? null : result !== "c" ? (
-            // The result (CLAUDE.md "Find my people – Suche als Zustand"), the same for a new and a saved search: "N Houses fit you" + "Edit
-            // search", a row of Explore cards (✕ "Not for me" each), then the people looking too with "Start it together".
-            <div data-find-result className="relative space-y-(--flow-gap)">
-              <div className="flex flex-col items-center gap-2 text-center">
-                <h1 className="text-h1 text-ink">{tf("fitTitle", { count: shownHouses.length })}</h1>
-                {dupOf && (
-                  <p data-find-duplicate className="text-body text-muted">
-                    {tf("duplicate")}{" "}
-                    <Link href={`/you?tab=searching&search=${encodeURIComponent(dupOf.id)}`} className="font-semibold text-ink underline underline-offset-4">
-                      {tf("duplicateLink")}
-                    </Link>
-                  </p>
-                )}
-                <span className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
-                  <button type="button" data-edit-search onClick={() => go("people")} className="text-body font-semibold text-ink underline-offset-4 hover:underline">
-                    {tf("editSearch")}
-                  </button>
-                  <button type="button" data-another-search onClick={anotherSearch} className="text-body font-semibold text-ink underline-offset-4 hover:underline">
-                    {tf("anotherSearch")}
-                  </button>
-                </span>
-              </div>
-              {shownHouses.length > 0 && (
-                <Shelf variant="flat" top="mt-0">
-                  {shownHouses.map((stay) => {
-                    const host = store.users.find((u) => u.id === stay.hostId);
-                    return (
-                      <div key={stay.id} data-fit-house={stay.id} className="explore-slide relative shrink-0">
-                        {host && <HouseCard variant="shelf" stay={stay} host={host} crew={getCrew(store, stay)} noSave />}
-                        <MatchReasons reasons={reasonsOf.get(stay.id) ?? []} />
-                        <button type="button" data-not-for-me onClick={() => notForMe(stay)} aria-label={tf("notForMe")} data-tooltip={tf("notForMe")} className="absolute right-3 top-3 z-20 grid size-9 place-items-center rounded-full bg-(--image-badge) text-on-image backdrop-blur-md">
-                          <X aria-hidden className="size-4" />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </Shelf>
-              )}
-              {shownPeople.length > 0 && (
-                <div data-looking-too className="flex flex-wrap items-center justify-between gap-4 rounded-(--card-radius) bg-(--surface) p-5">
-                  {shownHouses.length === 0 && shownPeople.length >= 2 && <Confetti />}
-                  <div className="flex min-w-0 items-center gap-4">
-                    <span aria-hidden className="flex shrink-0 -space-x-2">
-                      {shownPeople.slice(0, 5).map((k) => {
-                        const u = store.users.find((x) => x.id === k.userId);
-                        return <PersonPhoto key={k.id} src={u?.photos[0]} alt="" name={u?.name} size={40} className="size-10 rounded-full ring-2 ring-(--surface)" />;
-                      })}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-h3 text-ink">{tf("lookingToo", { count: shownPeople.length })}</p>
-                      {people.length > 0 && <MatchReasons reasons={peopleReasons} />}
-                    </div>
-                  </div>
-                  <Button href={createHref}>{tf("startTogether")}</Button>
-                </div>
-              )}
-              {shownHouses.length === 0 && (
-                <div className="text-center">
-                  <Button variant="secondary" onClick={() => setOnList(true)}>
-                    {tf("putOnList")}
-                  </Button>
-                  {onList && <ListNote search={saved.find((x) => x.id === searchId)} onNeedsApp={needsApp} />}
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="mx-auto max-w-[32rem] text-center">
-              <ResultTitle title={tf("steps.result.c")} sub={tf("resultSub.c")} />
-              <span aria-hidden className="mx-auto grid size-16 animate-[check-in_500ms_cubic-bezier(0.32,0.72,0,1)] place-items-center rounded-full bg-ink text-inverse motion-reduce:animate-none">
-                <Check className="size-8" strokeWidth={2.5} />
-              </span>
-              <p className="mt-(--flow-gap-s) text-h3 text-ink">{tf("listTitle")}</p>
-              <ListNote search={saved.find((s) => s.id === searchId)} onNeedsApp={needsApp} />
-              <div className="mt-(--flow-gap) flex flex-col items-center gap-3">
-                <Button
-                  variant="secondary"
-                  onClick={async () => {
-                    await copyText(`${window.location.origin}/go${me ? `?ref=${me}&src=friend` : ""}`);
-                    showToast(tf("linkCopied"));
-                  }}
-                >
-                  <Link2 aria-hidden />
-                  {tf("inviteFriends")}
-                </Button>
-                <Link href={createHref} className="text-small font-semibold text-muted underline-offset-4 hover:text-ink hover:underline">
-                  {tf("startYourself")}
-                </Link>
-              </div>
-            </div>
-          ))}
+  // The group suggestion (CLAUDE.md "Find people – Ergebnis und Budget"): a card like a House card, the first in the row – only when the place
+  // OR the month is concrete ("Anywhere" + any month suggests nothing). "Start together" opens Start a House with everyone invited: who says
+  // yes first hosts, nothing goes public without it. No reason line under it – that was the first seeker's own reason ("Both founders").
+  const showGroup = shownPeople.length > 0 && ((places?.length ?? 0) > 0 || (months?.length ?? 0) > 0);
+  const groupCard = showGroup && (
+    <div data-looking-too className="explore-slide relative shrink-0">
+      <div className="ground-dark flex aspect-4/5 flex-col justify-between rounded-(--card-radius) p-[clamp(16px,6cqw,24px)] text-on-image [container-type:inline-size]">
+        <span aria-hidden className="flex -space-x-3">
+          {shownPeople.slice(0, 5).map((k) => {
+            const u = store.users.find((x) => x.id === k.userId);
+            return <PersonPhoto key={k.id} src={u?.photos[0]} alt="" name={u?.name} size={52} className="size-13 rounded-full ring-2 ring-(--ground-dark-bg)" />;
+          })}
+        </span>
+        <div className="flex flex-col gap-1">
+          <p className="text-h2 text-on-image">{tf("groupCardTitle", { count: shownPeople.length })}</p>
+          <p className="text-body text-on-image/70">
+            {whereWord} · {monthWord}
+          </p>
+          <p className="mt-1 text-small text-on-image/60">{tf("groupSub")}</p>
+          <Link href={createHref} data-start-together className="press mt-3 inline-flex h-11 w-fit items-center rounded-full bg-plate px-5 text-body font-semibold text-(--plate-ink)">
+            {tf("groupCardCta")}
+          </Link>
+        </div>
       </div>
-    </FlowShell>
+    </div>
   );
 
+  // The no-match screen's words: a search in one line ("Canggu · Feb · 1 month · €600–€900 pp"), a near miss's difference.
+  const eur = (n: number) => new Intl.NumberFormat("en", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+  const summaryOf = (x: FindSearch) => {
+    const parts = [x.location.labels.length ? x.location.labels.join(", ") : tf("anywhereTitle"), x.months.length ? [...x.months].sort().map((m) => monthName(m)).join(", ") : tf("anyMonth")];
+    const d = GO_DURATIONS.find((g) => g.step === x.durationStep);
+    if (d) parts.push(t(`durationTiles.${d.key}.title`));
+    if (x.budget) parts.push(x.budget.max ? tf("budgetRange", { min: eur(x.budget.min), max: eur(x.budget.max) }) : tf("budgetFrom", { min: eur(x.budget.min) }));
+    return parts.join(" · ");
+  };
+  const missText = (st: Stay, miss: AlmostMiss) =>
+    miss === "month"
+      ? tf("almost.month", { have: monthName(st.startDate.slice(0, 7)), want: monthWord })
+      : miss === "place"
+        ? tf("almost.place", { place: st.location.city })
+        : miss === "length"
+          ? tf("almost.length", { nights: stayNights(st) })
+          : tf("almost.budget", { price: eur(monthlyEur(st) ?? 0) });
+
+  // The result page (CLAUDE.md "Find people – Ergebnis-Seite vereinheitlicht"): ONE layout for both results, left-aligned in Explore's grid,
+  // outside the fixed flow frame – a header row, an info bar of 3 equal tiles, then the rows (Fits you / Almost a fit, Ideas to start), each
+  // running edge to edge to the window's right edge.
+  const liveList = states.filter((x) => x.status === "searching");
+  const doneHref = `/you?tab=searching&search=${encodeURIComponent(dupOf?.id ?? searchId)}`;
+  if (step === "result" && phase === null) {
+    const hasHouses = shownHouses.length > 0;
+    const rowCards = hasHouses ? shownHouses.length : almost.length;
+    const withGroup = Boolean(groupCard) && shownPeople.length >= GROUP_PROPOSAL_MIN_OTHERS;
+    const tile = "flex min-h-[9.5rem] flex-col gap-2 rounded-(--card-radius) bg-(--surface) p-4 shadow-(--shadow-sm)";
+    return (
+      <>
+        <div data-go data-find-result className="relative flex animate-[fade-in_200ms_ease-out] flex-col gap-(--section-gap) pb-(--tabbar-safe) pt-[clamp(16px,4dvh,48px)] motion-reduce:animate-none">
+          {/* a) The header row: the title by result, a short line; Edit search and Done as normal buttons. */}
+          <div className="page-grid flex flex-wrap items-end justify-between gap-4">
+            <div className="flex min-w-0 flex-col gap-1">
+              <h1 className="text-h2 text-ink">{hasHouses ? tf("fitTitle", { count: shownHouses.length }) : tf("noYetTitle")}</h1>
+              <p className="text-body text-muted">{hasHouses ? tf("fitSub") : tf("noYetSub")}</p>
+              {dupOf && (
+                <p data-find-duplicate className="text-body text-muted">
+                  {tf("duplicate")}{" "}
+                  <Link href={doneHref} className="font-semibold text-ink underline underline-offset-4">
+                    {tf("duplicateLink")}
+                  </Link>
+                </p>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-3">
+              <Button variant="secondary" data-edit-search onClick={() => go("people")}>
+                {tf("editSearch")}
+              </Button>
+              <Button href={doneHref}>{tf("done")}</Button>
+            </div>
+          </div>
+          {/* b) The info bar: 3 compact tiles of one height. */}
+          <div className="page-grid grid items-stretch gap-(--card-gap) md:grid-cols-3">
+            <div data-live-tile className={tile}>
+              <button type="button" onClick={() => setLivePanel(true)} className="flex items-baseline justify-between gap-2 text-left">
+                <span className="text-nav font-semibold text-muted">{tf("liveTitle")}</span>
+                <span className="text-h3 tabular-nums text-ink">{tf("liveCount", { count: liveList.length, max: MAX_ACTIVE_SEARCHES })}</span>
+              </button>
+              {current && (
+                <p className="flex min-w-0 items-center gap-2 text-small text-muted">
+                  <span aria-hidden className={cn("size-2 shrink-0 rounded-full", isLiveSearch(current) ? "bg-success" : "bg-ink/30")} />
+                  <span className="truncate">{summaryOf(current)}</span>
+                </p>
+              )}
+              <div data-find-notify className="mt-auto flex items-center justify-between gap-3">
+                <span className="text-small text-ink">{tf("autoStart")}</span>
+                <Switch
+                  on={current ? current.autoStart !== false : autoStart}
+                  label={tf("autoStart")}
+                  onChange={(on) => {
+                    setAutoStart(on);
+                    if (current) saveFindSearch({ ...current, autoStart: on });
+                  }}
+                />
+              </div>
+              <button type="button" onClick={() => setLivePanel(true)} className="w-fit text-small font-semibold text-ink underline-offset-4 hover:underline">
+                {tf("liveOpen")}
+              </button>
+            </div>
+            <NotifyTile search={current} email={meUser?.email} className={tile} />
+            <div data-invite-friends className={tile}>
+              <span className="text-nav font-semibold text-muted">{tf("inviteFriends")}</span>
+              <p className="text-body text-ink">{tf("inviteFriendsSub")}</p>
+              <Button
+                size="sm"
+                variant="secondary"
+                className="mt-auto w-fit"
+                onClick={async () => {
+                  await copyText(`${window.location.origin}/go${me ? `?ref=${me}&src=friend` : ""}`);
+                  showToast(tf("linkCopied"));
+                }}
+              >
+                <Link2 aria-hidden className="size-4" />
+                {tf("copyLink")}
+              </Button>
+            </div>
+          </div>
+          {/* c) Row 1: "Fits you" (or "Almost a fit") – the Start-together card first, the size of a House card. Empty: no row. */}
+          {(withGroup || rowCards > 0) && (
+            <section data-find-row aria-labelledby="row-fit" className="page-grid">
+              <h2 id="row-fit" className="text-row text-ink">
+                {hasHouses ? tf("fitsYou") : tf("almostTitle")}
+              </h2>
+              <Shelf variant="flat" top="mt-4">
+                {withGroup && groupCard}
+                {hasHouses
+                  ? shownHouses.map((stay) => {
+                      const host = store.users.find((u) => u.id === stay.hostId);
+                      return (
+                        <div key={stay.id} data-fit-house={stay.id} className="explore-slide relative shrink-0">
+                          {host && <HouseCard variant="shelf" stay={stay} host={host} crew={getCrew(store, stay)} noSave />}
+                          <MatchReasons reasons={reasonsOf.get(stay.id) ?? []} />
+                          <button type="button" data-not-for-me onClick={() => notForMe(stay)} aria-label={tf("notForMe")} data-tooltip={tf("notForMe")} className="absolute right-3 top-3 z-20 grid size-9 place-items-center rounded-full bg-(--image-badge) text-on-image backdrop-blur-md">
+                            <X aria-hidden className="size-4" />
+                          </button>
+                        </div>
+                      );
+                    })
+                  : almost.map(({ item: stay, miss }) => {
+                      const host = store.users.find((u) => u.id === stay.hostId);
+                      return (
+                        <div key={stay.id} data-almost={miss} className="explore-slide relative shrink-0">
+                          {host && <HouseCard variant="shelf" stay={stay} host={host} crew={getCrew(store, stay)} noSave />}
+                          <p className="mt-2 truncate text-small text-muted">{missText(stay, miss)}</p>
+                        </div>
+                      );
+                    })}
+              </Shelf>
+            </section>
+          )}
+          {/* d) Row 2: ideas to start, its heading left-aligned like every row. */}
+          {ideasToStart.length > 0 && <IdeasRow ideas={ideasToStart} title={tf("ideasTitle")} className="page-grid" />}
+        </div>
+        {/* "Live searches": up to 3 small cards, the current one marked; + Another search. */}
+        <Sheet open={livePanel} onClose={() => setLivePanel(false)} title={tf("liveTitle")} narrow>
+          <div className="flex flex-col gap-2">
+            {[...liveList.map((x) => x.search), ...(current && !isLiveSearch(current) ? [current] : [])].map((x) => (
+              <LiveSearchCard key={x.id} search={x} label={summaryOf(x)} current={x.id === searchId} onEdit={() => (setLivePanel(false), x.id === searchId ? go("people") : openSearch(x, true))} />
+            ))}
+            <button type="button" data-another-search onClick={() => (setLivePanel(false), anotherSearch())} className="mt-2 w-fit text-body font-semibold text-ink underline-offset-4 hover:underline">
+              {tf("anotherSearch")}
+            </button>
+          </div>
+        </Sheet>
+        {/* A 4th search: before it's saved, pause one of the live ones. */}
+        <Sheet open={overLimit && !limitDismissed} onClose={dismissLimit} title={tf("limitTitle", { count: MAX_ACTIVE_SEARCHES })} narrow>
+          <div data-search-limit className="flex flex-col gap-2">
+            <p className="mb-1 text-body text-muted">{tf("limitSub")}</p>
+            {liveOthers.map((x) => (
+              <button key={x.search.id} type="button" onClick={() => pauseAndSave(x.search)} className="press flex items-center gap-3 rounded-2xl bg-(--fill) p-4 text-left">
+                <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-success" />
+                <span className="min-w-0 flex-1 truncate text-body text-ink">{summaryOf(x.search)}</span>
+                <span className="shrink-0 text-small font-semibold text-ink">{tf("limitPause")}</span>
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <FlowShell
+        data-go
+        variant="steps"
+        steps={barSteps.length}
+        current={Math.max(0, barSteps.indexOf(step))}
+        progressFill={fill}
+        progressLabel={t("progress", { step: Math.max(1, barSteps.indexOf(step) + 1), total: barSteps.length })}
+        onBack={canBack ? goBack : null}
+        backLabel={t("back")}
+        above={counter}
+        noBack={step === "result"}
+        hideProgress={step === "result"}
+        stepHead={head}
+        className="relative z-[1] animate-[fade-in_150ms_ease-out] motion-reduce:animate-none [--create-option-hover:color-mix(in_srgb,var(--surface)_96%,var(--text))] [--create-option:var(--surface)]"
+        actions={
+          step === "result" ? (
+            <span className="invisible" />
+          ) : (
+            <Button onClick={next} aria-hidden={autoStep || undefined} tabIndex={autoStep ? -1 : undefined} aria-disabled={!valid || undefined} className={cn("shrink-0 aria-disabled:cursor-not-allowed aria-disabled:bg-(--action-disabled-bg) aria-disabled:text-(--action-disabled-text) aria-disabled:opacity-(--action-disabled-opacity) aria-disabled:hover:bg-(--action-disabled-bg)", autoStep && "invisible")}>
+              {(step === "into" && into.length === 0) || (step === "vibe" && houseVibe === null) || (step === "details" && !womenOnly && workHours.length === 0 && languages.length === 1 && languages[0] === "English") ? tf("skip") : t("next")}
+            </Button>
+          )
+        }
+      >
+        {/* The step's choice – the shared step layout (FlowShell) places the block; no own width or spacing here. */}
+        <div key={step} className="w-full animate-[fade-in_200ms_ease-out] motion-reduce:animate-none">
+          {step === "where" && (
+            // "Any place in mind?": the field with autofocus, the list open at once – "Anywhere" first, then "Popular" (5), each a row with a
+            // picture (or pin), the name and the country; typing filters live (↑ ↓ Enter). Up to 3; picked ones as chips in the field.
+            <div className="mx-auto flex w-full max-w-[36rem] flex-col gap-2">
+              <label className="find-pick flex min-h-12 w-full flex-wrap items-center gap-1.5 rounded-3xl px-3 py-1.5">
+                <Search aria-hidden className="ml-1 size-4 shrink-0 text-muted" />
+                {(places ?? []).map((p) => (
+                  <span key={p.placeId} data-place-chip className="inline-flex h-8 items-center gap-1 rounded-full bg-(--find-pick-bg) pl-3 pr-1.5 text-nav font-semibold text-ink shadow-[inset_0_0_0_2px_var(--brand-action)]">
+                    {p.label}
+                    <button type="button" onClick={() => setPlaces((places ?? []).filter((x) => x.placeId !== p.placeId))} aria-label={tf("removePlace", { place: p.label })} className="grid size-6 place-items-center rounded-full hover:bg-ink/8">
+                      <X aria-hidden className="size-3.5" />
+                    </button>
+                  </span>
+                ))}
+                <input
+                  autoFocus
+                  type="search"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setPlaceActive(0);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setPlaceActive((i) => Math.min(placeRows - 1, i + 1));
+                    } else if (e.key === "ArrowUp") {
+                      e.preventDefault();
+                      setPlaceActive((i) => Math.max(0, i - 1));
+                    } else if (e.key === "Enter" && (query.trim() || !places?.length)) {
+                      e.preventDefault();
+                      pickPlaceRow(placeActive);
+                    } else if (e.key === "Backspace" && !query && places?.length) {
+                      setPlaces(places.slice(0, -1));
+                    }
+                  }}
+                  placeholder={tf("searchPlace")}
+                  aria-label={tf("searchPlace")}
+                  role="combobox"
+                  aria-expanded
+                  aria-controls="find-place-list"
+                  className="h-9 min-w-[8rem] flex-1 bg-transparent px-1 text-body text-ink outline-none placeholder:text-muted"
+                />
+              </label>
+              <ul id="find-place-list" role="listbox" aria-label={tf("steps.where.title")} className="flex flex-col gap-1.5">
+                {!query.trim() && (
+                  <li>
+                    <button type="button" role="option" aria-selected={anywhereOn} data-anywhere onMouseEnter={() => setPlaceActive(0)} onClick={pickAnywhere} className={cn("find-pick relative flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 text-left text-body text-ink", placeActive === 0 && "outline-2 outline-offset-1 outline-ink/10")}>
+                      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-(--fill) text-ink">
+                        <Globe aria-hidden className="size-4" strokeWidth={1.75} />
+                      </span>
+                      <span className="min-w-0 flex-1 font-medium">{tf("anywhereRow")}</span>
+                      {anywhereOn && <Check aria-hidden className="size-4 text-(--brand-action)" strokeWidth={2.5} />}
+                    </button>
+                  </li>
+                )}
+                {!query.trim() && placeList.length > 0 && <li className="px-1 pt-1 text-small font-semibold text-muted">{tf("popular")}</li>}
+                {query.trim() && placeList.length === 0 && <li className="px-3 py-2.5 text-small text-muted">{tf("noPlace", { query: query.trim() })}</li>}
+                {placeList.map((p, i) => {
+                  const row = query.trim() ? i : i + 1;
+                  const on = (places ?? []).some((x) => x.placeId === p.id);
+                  const full = !on && (places?.length ?? 0) >= GO_MAX_PLACES;
+                  const image = getPlaceImage(p.id, store.stays);
+                  return (
+                    <li key={p.id}>
+                      <button type="button" role="option" aria-selected={on} disabled={full} onMouseEnter={() => setPlaceActive(row)} onClick={() => togglePlace(p)} className={cn("find-pick relative flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 text-left text-body text-ink disabled:opacity-40", placeActive === row && "outline-2 outline-offset-1 outline-ink/10")}>
+                        <span className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-(--fill) text-ink">
+                          {image ? <Img src={image} alt="" fill sizes="40px" className="object-cover" /> : <MapPin aria-hidden className="size-4" strokeWidth={2} />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">{p.name.split(",")[0]}</span>
+                          {p.name.includes(",") && <span className="block truncate text-small text-muted">{p.name.split(",").slice(1).join(",").trim()}</span>}
+                        </span>
+                        {on && <Check aria-hidden className="size-4 shrink-0 text-(--brand-action)" strokeWidth={2.5} />}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
+          {step === "when" && (
+            // "When are you free?": the year big over its months, the months as tiles in the one pick style (several); "I'm flexible" a small
+            // switch on top – no big tile.
+            <div className="mx-auto flex w-full flex-col gap-4">
+              <div className="flex items-center justify-center gap-3">
+                <span className="text-body text-ink">{tf("flexibleSwitch")}</span>
+                <Switch on={flexibleOn} label={tf("flexibleSwitch")} noTooltip onChange={(on) => setMonths(on ? [] : null)} />
+              </div>
+              {years.map((y) => (
+                <div key={y} className="flex flex-col gap-2">
+                  <h2 className="text-center text-h2 tabular-nums text-ink">{y}</h2>
+                  <div role="group" aria-label={`${tf("steps.when.title")} ${y}`} className="flex flex-wrap justify-center gap-2">
+                    {monthsList
+                      .filter((m) => m.startsWith(y))
+                      .map((m) => {
+                        const on = months?.includes(m) ?? false;
+                        return (
+                          <button key={m} type="button" aria-pressed={on} data-month={m} onClick={() => setMonths(on ? (months ?? []).filter((x) => x !== m) : [...(months ?? []), m])} className="find-pick relative flex min-h-12 basis-[calc((100%-1rem)/3)] items-center justify-center rounded-2xl px-3 text-body md:basis-[calc((100%-2.5rem)/6)]">
+                            {monthName(m, "bare")}
+                            {on && <Check aria-hidden className="absolute right-1.5 top-1.5 size-3 text-(--brand-action)" strokeWidth={3} />}
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {step === "long" && (
+            <div role="radiogroup" aria-label={tf("steps.long.title")} className="mx-auto flex w-full flex-wrap justify-center gap-2">
+              {GO_DURATIONS.map((d) => (
+                <button
+                  key={d.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={duration === d.key}
+                  data-duration={d.key}
+                  onClick={() => {
+                    setDuration(d.key);
+                    autoNext("long");
+                  }}
+                  className="find-pick press relative flex min-h-[clamp(72px,11dvh,96px)] basis-[calc((100%-0.5rem)/2)] flex-col md:basis-[calc((100%-1rem)/3)] items-start justify-center gap-0.5 rounded-2xl px-4 text-left"
+                >
+                  <span className="text-body-lg font-semibold text-ink">{t(`durationTiles.${d.key}.title`)}</span>
+                  <span className="text-small text-muted">{t(`durationTiles.${d.key}.sub`)}</span>
+                  {duration === d.key && (
+                    <span aria-hidden className="absolute right-2.5 top-2.5 grid size-5 place-items-center rounded-full bg-(--brand-action) text-on-signal">
+                      <Check className="size-3" strokeWidth={3} />
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Who · what (CLAUDE.md "Themes in drei Ebenen") – the same tiles as Start a House. */}
+          {step === "people" && <PeopleStep value={peopleSel} onChange={pickPeople} />}
+          {step === "into" && <InterestsStep value={into} onChange={setInto} people={peopleSel} />}
+          {step === "budget" && (
+            <div className="mx-auto w-full max-w-[32rem]">
+              <BudgetField value={budget} onChange={setBudget} shortStay={dur !== undefined && dur.weeks.max < SHORT_STAY_WEEKS} prices={budgetPrices} histogramMin={HISTOGRAM_MIN_POINTS} stay={dur && (dur.months >= 2 || dur.months < 1) ? { months: dur.months, length: t(`lengthFor.${dur.key}`) } : undefined} />
+            </div>
+          )}
+          {step === "details" && (
+            <div className="mx-auto flex w-full max-w-[36rem] flex-col gap-6">
+              <LanguagesField value={languages} onChange={setLanguages} />
+              {isWoman && <WomenOnlyField value={womenOnly} onChange={setWomenOnly} />}
+              {isRemote && <WorkHoursField value={workHours} onChange={setWorkHours} timeZone={timeZone} />}
+            </div>
+          )}
+
+          {step === "creatorFilming" && (
+            <CreatorFilmingStep
+              value={filming}
+              onPick={(f) => {
+                setFilming(f);
+                autoNext("creatorFilming");
+              }}
+            />
+          )}
+
+          {step === "vibe" && (
+            <div role="radiogroup" aria-label={tf("steps.vibe.title")} className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              {(["own", "balanced", "together"] as const).map((v) => (
+                <ChoiceCard
+                  key={v}
+                  find
+                  on={houseVibe === v}
+                  title={tHouseVibe(`vibes.${v}.name`)}
+                  text={tHouseVibe(`vibes.${v}.example`)}
+                  onClick={() => {
+                    setHouseVibe(v);
+                    autoNext("vibe");
+                  }}
+                />
+              ))}
+            </div>
+          )}
+
+          {step === "crewMix" && (
+            <div role="radiogroup" aria-label={tf("steps.crewMix.title")} className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {CREW_MIX.map((m) => (
+                <ChoiceCard
+                  key={m}
+                  find
+                  on={crewMix === m}
+                  title={tCrew(`${m}.name`)}
+                  text={tCrew(`${m}.line`)}
+                  onClick={() => {
+                    setCrewMix(m);
+                    autoNext("crewMix");
+                  }}
+                />
+              ))}
+            </div>
+          )}
+
+          {step === "result" &&
+            (phase === "search" ? (
+              <SearchingPulse
+                me={meUser}
+                people={searchFaces}
+                lines={animLines}
+                ms={MATCHING_ANIMATION_MS}
+                onSkip={() => {
+                  window.clearTimeout(gatherRef.current);
+                  setPhase(null);
+                }}
+              />
+            ) : phase === "found" ? (
+              <FoundTogether people={searchFaces} stay={foundStay} host={store.users.find((u) => u.id === foundStay?.hostId)} crew={foundStay ? getCrew(store, foundStay) : []} place={places?.[0]?.label ?? t("anywhere")} />
+            ) : null)}
+        </div>
+      </FlowShell>
+    </>
+  );
 }
 
-/** A result's title and line, in the middle (the result has no heading top left). */
-function ResultTitle({ title, sub }: { title: string; sub: string }) {
+/** A House's all-in price a person a month in EUR (priceForMember, a stay's total brought to 30 nights) – null without a price. */
+function monthlyEur(st: Stay): number | null {
+  const total = priceForMember(st, null).total;
+  return total ? Math.round((convert(total, st.currency, "EUR") * 30) / Math.max(1, stayNights(st))) : null;
+}
+
+/**
+ * "Notify me" (mock – nothing is sent): the account's email with "Change" and a neutral switch (graphite, never green); signed out "Sign in to
+ * get notified". Instant alerts come from the app (no web push): an App Store button; the QR code to the phone only in a popover on hover or
+ * focus (desktop), aligned to the button.
+ */
+function NotifyTile({ search, email, className }: { search?: FindSearch; email?: string; className: string }) {
+  const tf = useTranslations("explore.go.find");
+  const requireAuth = useRequireAuth();
+  const appHref = NATIVE_APP_URLS.ios || "/app";
   return (
-    <div className="mb-(--flow-gap) text-center">
-      <h1 className="text-h1 text-ink">{title}</h1>
-      <p className="mt-2 text-body text-muted">{sub}</p>
+    <div data-find-notify className={className}>
+      <span className="text-nav font-semibold text-muted">{tf("notifyTitle")}</span>
+      {search ? (
+        <div className="flex items-center justify-between gap-3">
+          <span className="flex min-w-0 items-center gap-2 text-small text-ink">
+            <Mail aria-hidden className="size-4 shrink-0 text-muted" />
+            <span className="min-w-0 truncate">{email ?? tf("notifyEmail")}</span>
+            <Link href="/settings/account" className="shrink-0 font-semibold text-muted underline-offset-4 hover:text-ink hover:underline">
+              {tf("change")}
+            </Link>
+          </span>
+          <Switch on={search.notify.email} label={tf("notifyEmail")} onChange={(on) => saveFindSearch({ ...search, notify: { ...search.notify, email: on } })} />
+        </div>
+      ) : (
+        <button type="button" onClick={() => requireAuth(undefined, { reason: "save" })} className="flex items-center gap-2 text-left text-small font-semibold text-ink underline-offset-4 hover:underline">
+          <Mail aria-hidden className="size-4 text-muted" />
+          {tf("signInToNotify")}
+        </button>
+      )}
+      <div className="mt-auto flex items-center justify-between gap-3">
+        <span className="flex min-w-0 items-center gap-2 text-small text-ink">
+          <Bell aria-hidden className="size-4 shrink-0 text-muted" />
+          <span className="truncate">{tf("getAppAlerts")}</span>
+        </span>
+        <span className="group relative flex shrink-0 items-center gap-2">
+          <a href={appHref} data-app-store className="press inline-flex h-9 items-center gap-2 rounded-full bg-ink px-4 text-small font-semibold text-inverse">
+            <Smartphone aria-hidden className="size-4" />
+            {tf("appStore")}
+          </a>
+          <button type="button" aria-label={tf("qrLabel")} className="hidden size-9 place-items-center rounded-full bg-(--fill) text-ink split:grid">
+            <QrCode aria-hidden className="size-4" />
+          </button>
+          <span className="pointer-events-none absolute bottom-[calc(100%+8px)] right-0 z-20 hidden rounded-2xl bg-(--surface) p-3 opacity-0 shadow-(--shadow-md) transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 split:block">
+            <SimpuloQR url={appQrLink()} size={112} refParam="find" />
+          </span>
+        </span>
+      </div>
     </div>
   );
 }
 
-/**
- * The search's "tell me" switches (mock – nothing is sent): email and push, saved with the search, orange (the accent) when on. Push only in
- * the installed app: in a browser tab the switch opens "Get the app" instead of turning on.
- */
-function ListNote({ search, onNeedsApp }: { search?: FindSearch; onNeedsApp: () => void }) {
+/** A live search in the panel: status dot, its line, the current one marked; ⋯ Edit · Pause/Resume · Delete. */
+function LiveSearchCard({ search, label, current, onEdit }: { search: FindSearch; label: string; current: boolean; onEdit: () => void }) {
   const tf = useTranslations("explore.go.find");
-  const installed = useIsStandalone();
-  if (!search) return null;
-  const set = (key: "email" | "push", on: boolean) => saveFindSearch({ ...search, notify: { ...search.notify, [key]: on } });
+  const showToast = useToast();
+  const live = isLiveSearch(search);
   return (
-    <div className="mx-auto mt-(--flow-gap-s) w-full max-w-[20rem] space-y-1 text-left [--switch-on:var(--accent)]">
-      <div className="flex h-11 items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-body text-ink">
-          <Mail aria-hidden className="size-4 text-muted" />
-          {tf("notifyEmail")}
-        </span>
-        <Switch on={search.notify.email} label={tf("notifyEmail")} onChange={(on) => set("email", on)} />
-      </div>
-      <div className="flex h-11 items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-body text-ink">
-          <Bell aria-hidden className="size-4 text-muted" />
-          {tf("notifyPush")}
-        </span>
-        <Switch on={installed && search.notify.push} label={tf("notifyPush")} onChange={(on) => (on && !installed ? onNeedsApp() : set("push", on))} />
-      </div>
+    <div data-live-search={search.id} className={cn("flex items-center gap-3 rounded-2xl bg-(--fill) p-4", current && "ring-2 ring-ink")}>
+      <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", live ? "bg-success" : "bg-ink/30")} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-body text-ink">{label}</span>
+        {current && <span className="text-small text-muted">{tf("liveCurrent")}</span>}
+      </span>
+      <MoreMenu
+        label={tf("searchMenu")}
+        items={[
+          { label: tf("menu.edit"), onSelect: onEdit },
+          live
+            ? { label: tf("menu.pause"), onSelect: () => saveFindSearch({ ...search, status: "paused" }) }
+            : { label: tf("menu.resume"), onSelect: () => { if (!saveFindSearch({ ...search, status: "searching" })) showToast(tf("liveFull", { count: MAX_ACTIVE_SEARCHES })); } },
+          { label: tf("menu.delete"), danger: true, onSelect: () => deleteFindSearch(search.id) },
+        ]}
+      />
     </div>
   );
 }

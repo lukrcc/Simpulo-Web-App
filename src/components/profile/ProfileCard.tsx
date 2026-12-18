@@ -58,7 +58,7 @@ const BAND_ROUND = "grid size-9 place-items-center rounded-full text-(--on-dark)
 /** The editor's limits (CLAUDE.md "Profil als Karte"): at most this many languages and links – the add buttons grey out with "Max 5". */
 export const LANGUAGES_MAX = 5;
 export const LINKS_MAX = 5;
-const EYEBROW = "text-eyebrow uppercase text-muted";
+const EYEBROW = "text-nav font-semibold text-muted";
 
 /**
  * /u/[userId] – only for links from outside (CLAUDE.md "Profil als Pop-up"): the card centred under the top bar, its X goes home (Explore).
@@ -263,7 +263,7 @@ export function ProfileCard({ user, isMe, editing = false, onEdit, onEditDone, o
           <span className="truncate">{publicName(user, viewerId)}</span>
           {user.idVerified === true && see("verified") && (
             <span tabIndex={0} role="img" aria-label={t("idVerified")} data-tooltip-info={t("idVerified")} className="inline-flex shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-(--on-dark)">
-              <BadgeCheck aria-hidden className="size-5 text-accent" />
+              <BadgeCheck aria-hidden className="size-5 text-ink" />
             </span>
           )}
         </h2>,

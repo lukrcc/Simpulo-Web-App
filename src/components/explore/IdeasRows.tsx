@@ -43,15 +43,15 @@ function rotate<T>(items: readonly T[], first: (x: T) => string | undefined, alt
   return out;
 }
 
-export function IdeasRow({ ideas, className }: { ideas: readonly Stay[]; className?: string }) {
+export function IdeasRow({ ideas, title, className }: { ideas: readonly Stay[]; title?: string; className?: string }) {
   const t = useTranslations("houseIdeas");
   const [open, setOpen] = useState<Stay | null>(null);
   const shown = useMemo(() => ideas.slice(0, IDEAS_ROW_MAX), [ideas]);
   const photo = useMemo(() => rotate(shown, (s) => housePhotos(s)[0], (s) => [...coverChoicesOf(s).map((c) => c.src), ...houseImagesFor(placeShortOf(s) || s.city, 8).map((i) => i.src)]), [shown]);
   if (shown.length === 0) return null;
   return (
-    <section data-ideas-row aria-labelledby="row-ideas" className={cn("explore-width", className)}>
-      <RowHead id="row-ideas" title={t("rowTitle")} />
+    <section data-ideas-row aria-labelledby="row-ideas" className={className ?? "explore-width"}>
+      <RowHead id="row-ideas" title={title ?? t("rowTitle")} />
       <Shelf variant="flat" top="mt-4">
         {shown.map((stay) => {
           const src = photo.get(stay);
@@ -99,7 +99,7 @@ export function IdeaPanel({ idea, onClose }: { idea: Stay | null; onClose: () =>
             <CardCover stay={live} />
           </div>
           <div>
-            <p className="text-eyebrow uppercase text-muted">{t("panelEyebrow")}</p>
+            <p className="text-nav font-semibold text-muted">{t("panelEyebrow")}</p>
             <h3 className="mt-1 text-h3 text-ink">{live.title}</h3>
             <p className="mt-1 text-body text-muted">
               {[format.stayDates(live), placeShortOf(live)].filter(Boolean).join(" · ")}

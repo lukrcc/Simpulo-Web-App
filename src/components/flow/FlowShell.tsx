@@ -1,6 +1,7 @@
 "use client";
 
 // The guided steps' frame (CLAUDE.md "Abläufe – ein Step-Gerüst"): "Find my people" (/go) and "Start a House" (/create) share it.
+// variant "steps" IS the shared step layout (CLAUDE.md "Abläufe – Schritt-Layout im Typeform-Stil") – see the comment at its branch below.
 // The progress: one segment per step, no numbers – done and current graphite, open light grey; 4px, rounded, no lines.
 // The step on top, right under the top bar. Bottom: one bar over the full width – left the segmented progress (360–480px, one segment a step),
 // right flush with the page margin the counter (Find my people), Back (a round light button with ←, as high as Next, hidden on the first step) and Next (the black capsule;
@@ -35,7 +36,6 @@ export function FlowShell({
   variant = "bar",
   progressFill = 0,
   stepHead,
-  wide = false,
   noBack = false,
   hideProgress = false,
   ...rest
@@ -44,8 +44,6 @@ export function FlowShell({
   noBack?: boolean;
   /** "steps": no progress bar (a result) */
   hideProgress?: boolean;
-  /** "steps": the content over the full width (a result with several cards) – else at most 40rem */
-  wide?: boolean;
   /** "steps" (CLAUDE.md "Start a House – ein Layout für alle Schritte"): the step's heading + line – top left in the content column, in a row of
    *  fixed height, the same place in every step */
   stepHead?: ReactNode;
@@ -137,32 +135,38 @@ export function FlowShell({
     };
   }, [variant, noBar]);
   const stepsVariant = variant === "steps";
-  // "steps": Back (round) + Next, left-aligned right under the content – their left edge the heading's.
-  const buttons = (
-    <div className="flex flex-nowrap items-center gap-3">
-      {/* No Back (the first step): none at all – what's there stands exactly in the middle. */}
-      {!noBack && onBack && (
-        <Button variant="soft" icon onClick={onBack} aria-label={backLabel} className="shrink-0">
-        <ArrowLeft aria-hidden className="size-5" strokeWidth={2} />
-        </Button>
-      )}
-      {actions}
-    </div>
+  // Back: a round light button left of the main one – none on the first step.
+  const backButton = !noBack && onBack && (
+    <Button variant="soft" icon onClick={onBack} aria-label={backLabel} className="shrink-0">
+      <ArrowLeft aria-hidden className="size-5" strokeWidth={2} />
+    </Button>
   );
-  // Start a House's steps (CLAUDE.md "Start a House – ein Layout für alle Schritte"): ONE centred container (at most 1200px) – left the content
-  // column (the heading on top at a fixed height, the step's content centred in the room below), right the preview card centred; Back + Next
-  // fixed at the bottom centre, right over the progress bar – the same place in every step. Nothing scrolls; too much content scales down.
+  // The ONE step layout of both flows (CLAUDE.md "Abläufe – Schritt-Layout im Typeform-Stil"): Find people and Start a House (and List your
+  // place) render every step through it, no own spacing or positioning in the steps. ONE block – heading + line + the choice (+ what belongs
+  // to it: "Show more", "Add something") – centred between the notch's foot and the bottom bar (as much room above as below), at most 880px
+  // wide; too much content: the block starts at the top and scrolls inside, the bar stays. Phones: the block on top, full width. The bar is
+  // the same in every step: the counter (Find people) centred over Back + the main button, then the progress bar.
   if (stepsVariant && !noBar) {
+    const progressBar = (phone: boolean) => (
+      <div role="progressbar" aria-label={progressLabel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progressFill * 100)} className={cn("relative h-1.5 overflow-hidden rounded-full bg-ink/10", phone ? "w-20 shrink-0" : "w-[min(40%,480px)]", hideProgress && "invisible")}>
+        <span className="absolute inset-y-0 left-0 rounded-full bg-(--accent) transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${Math.round(Math.min(1, Math.max(0, progressFill)) * 100)}%` }} />
+      </div>
+    );
+    const pair = (
+      <div data-flow-buttons className="flex flex-nowrap items-center justify-center gap-3">
+        {backButton}
+        {actions}
+      </div>
+    );
     return (
-      <div {...rest} data-flow-shell data-flow-layout="steps" className={cn("flow-shell page-grid flex flex-col md:h-[calc(100dvh-var(--header-total)-var(--tabbar-safe))] md:overflow-hidden", className)}>
-        <div className="mx-auto flex w-full max-w-[1200px] min-h-0 flex-1 flex-col pb-32 pt-6 md:pb-0 md:pt-(--flow-gap)">
+      <div {...rest} data-flow-shell data-flow-layout="steps" className={cn("flow-shell flow-step page-grid flex flex-col md:h-[calc(100dvh-var(--header-total)-var(--tabbar-safe))] md:overflow-hidden", className)}>
+        <div className="mx-auto flex w-full max-w-[1200px] min-h-0 flex-1 flex-col">
           <div data-flow-stage className={cn("flex min-h-0 flex-1 flex-col", aside ? "split:grid split:grid-cols-[minmax(0,62fr)_minmax(0,38fr)] split:gap-16" : null)}>
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-              {stepHead && <div data-flow-head className="shrink-0 md:h-[calc(min(var(--text-h1),4.4dvh)*1.15+8px+3em)] md:overflow-hidden">{stepHead}</div>}
-              <div ref={fitRef} className="flex min-h-0 flex-1 flex-col justify-center pt-(--flow-gap-s) md:overflow-hidden">
-                <div ref={fitInnerRef} data-flow-content className={cn("mx-auto w-full", !wide && "max-w-[40rem]")}>
-                  {children}
-                </div>
+            {/* The scroll area: the block centred while it fits, from the top and scrolling inside once it doesn't. */}
+            <div data-flow-scroll className="flex min-h-0 min-w-0 flex-1 flex-col pb-36 pt-6 md:overflow-y-auto md:py-(--flow-gap) md:[scrollbar-width:thin]">
+              <div data-flow-block className="mx-auto my-0 w-full max-w-[880px] md:my-auto">
+                {stepHead && <div data-flow-head className="mb-8 text-center">{stepHead}</div>}
+                <div data-flow-content>{children}</div>
               </div>
             </div>
             {aside && (
@@ -171,27 +175,23 @@ export function FlowShell({
               </aside>
             )}
           </div>
-          {/* Back + Next in the middle; a counter (Find my people) bottom left – the buttons never move. */}
-          {above && <div data-flow-above className="hidden shrink-0 justify-center pt-(--flow-gap-s) md:flex">{above}</div>}
-          <div data-flow-bar className="hidden shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 pt-(--flow-gap-s) md:grid">
-            <div className="min-w-0">{side}</div>
-            {buttons}
-            <span />
-          </div>
-          <div className="hidden shrink-0 justify-center py-(--flow-gap-s) md:flex">
-            <div role="progressbar" aria-label={progressLabel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progressFill * 100)} className={cn("relative h-1.5 w-[40%] overflow-hidden rounded-full bg-ink/10", hideProgress && "invisible")}>
-              <span className="absolute inset-y-0 left-0 rounded-full bg-(--accent) transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${Math.round(Math.min(1, Math.max(0, progressFill)) * 100)}%` }} />
+          <div data-flow-bar className="hidden shrink-0 flex-col items-center gap-(--flow-gap-s) pb-(--flow-gap-s) pt-(--flow-gap-s) md:flex">
+            {above && <div data-flow-above className="flex justify-center">{above}</div>}
+            <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
+              <div className="min-w-0">{side}</div>
+              {pair}
+              <span />
             </div>
+            {progressBar(false)}
           </div>
         </div>
-        {/* Phones: the same continuous orange bar (no segments), Back + Next beside it. */}
+        {/* Phones: fixed at the bottom over the tab bar (on the keyboard) – the counter, then progress · Back · main button. */}
         <div data-flow-bar-phone className="fixed inset-x-0 bottom-[max(var(--vv-kb,0px),var(--tabbar-clear))] z-30 bg-(--bg) pb-[max(12px,var(--safe-bottom))] pt-3 md:hidden">
+          {above && <div className="page-grid mb-2 flex justify-center">{above}</div>}
           <div className="page-grid flex flex-nowrap items-center gap-3">
-            <div role="progressbar" aria-label={progressLabel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progressFill * 100)} className={cn("relative h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-ink/10", hideProgress && "invisible")}>
-              <span className="absolute inset-y-0 left-0 rounded-full bg-(--accent)" style={{ width: `${Math.round(Math.min(1, Math.max(0, progressFill)) * 100)}%` }} />
-            </div>
+            {progressBar(true)}
             <span className="flex-1" />
-            {buttons}
+            {pair}
           </div>
         </div>
       </div>
@@ -221,11 +221,6 @@ export function FlowShell({
                 {children}
               </div>
             </div>
-            {!noBar && stepsVariant && (
-              <div data-flow-bar className="hidden shrink-0 pt-(--flow-gap) md:block">
-                {buttons}
-              </div>
-            )}
             {!noBar && !stepsVariant && (
               <div data-flow-bar className="hidden shrink-0 pt-(--flow-gap-s) split:block">
                 {bar(false)}

@@ -80,6 +80,27 @@ interface HousePageProps {
   after?: ReactNode;
 }
 
+/** An auto-started House (CLAUDE.md "Find people – Auto-Start"): "Forming" – only its members see it; a member's "Open it" makes it request
+ *  to join and lists it on Explore. */
+function FormingBanner({ stay }: { stay: Stay }) {
+  const t = useTranslations("house.forming");
+  const store = useStore();
+  const me = store.currentUserId;
+  const member = me !== null && isCrewMember(store, stay, me);
+  if (!member) return null;
+  return (
+    <div data-forming className="flex flex-wrap items-center justify-between gap-3 rounded-(--card-radius) bg-(--surface) p-5 shadow-(--shadow-sm)">
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-body font-semibold text-ink">{t("title")}</span>
+        <span className="text-small text-muted">{t("line")}</span>
+      </span>
+      <button type="button" onClick={() => store.openFormingHouse(stay.id)} className={buttonStyles("primary")}>
+        {t("open")}
+      </button>
+    </div>
+  );
+}
+
 export function HousePage({ archive = false, stay, host, crew, cta, onRequest, onOpenRequest, onSendRequest, onShare, moreMenu, onMessageHost, conflict, notice, note, personal, extras, after }: HousePageProps) {
   const capsule = archive ? null : <BookingCapsule stay={stay} cta={cta} onRequest={onRequest} onOpenRequest={onOpenRequest} onSendRequest={onSendRequest} />;
   return (
@@ -88,6 +109,7 @@ export function HousePage({ archive = false, stay, host, crew, cta, onRequest, o
       {/* Phones: the head row is fixed over the page (the mobile header steps aside) – this keeps its room. */}
       <div aria-hidden className="h-[calc(var(--band-h)+72px)] md:hidden" />
       <div className="page-grid flex flex-col gap-(--section-gap) pt-2 md:pt-3">
+        {stay.forming && <FormingBanner stay={stay} />}
         <HouseHero archive={archive} stay={stay} host={host} crew={crew} conflict={conflict} onMessageHost={onMessageHost} />
         {(notice || note || personal) && (
           <div data-house-notes className="flex flex-col gap-3 text-body text-muted md:max-w-[760px]">
@@ -352,7 +374,7 @@ function HouseHero({ archive, stay, host, crew, conflict, onMessageHost }: { arc
       </div>
       <div data-house-box className="ground-dark flex min-w-0 flex-col rounded-(--card-radius) p-6 text-ink md:p-7">
         <div className="flex items-center justify-between gap-3">
-          <p className="min-w-0 truncate text-eyebrow uppercase text-muted">
+          <p className="min-w-0 truncate text-nav font-semibold text-muted">
             {stay.customVibe?.trim() || format.vibe(stay.vibe)} · {tModel(`lifestyles.${lifestyleOf(stay)}.name`)}
           </p>
           <JoinModeMark stay={stay} />
@@ -399,7 +421,7 @@ function HouseHero({ archive, stay, host, crew, conflict, onMessageHost }: { arc
             <div className="min-w-0 flex-1">
               <ProfileTrigger userId={host.id} className="flex max-w-full items-center gap-1 text-left text-body font-semibold text-ink hover:underline">
                 <span className="truncate">{t("hostedBy", { name: firstName(host) })}</span>
-                {isVerified(host) && <BadgeCheck aria-hidden className="size-4 shrink-0 text-accent" />}
+                {isVerified(host) && <BadgeCheck aria-hidden className="size-4 shrink-0 text-ink" />}
               </ProfileTrigger>
               <p className="truncate text-small text-muted">
                 {t("hostHouses", { count: hostHouses })}
@@ -618,7 +640,7 @@ function PlaceHero({ stay }: { stay: Stay }) {
         <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 p-5 text-on-image">
           <p className="line-clamp-2 text-h3 font-semibold">{preview.title || area}</p>
           <p className="text-small text-on-image/85">{preview.domain}</p>
-          <a href={url} target="_blank" rel="noreferrer" className="w-fit rounded-full bg-on-image px-4 py-2 text-small font-semibold text-(--plate-ink)">
+          <a href={url} target="_blank" rel="noreferrer" className="w-fit rounded-full bg-plate px-4 py-2 text-small font-semibold text-(--plate-ink)">
             {t("viewListing")}
           </a>
         </div>

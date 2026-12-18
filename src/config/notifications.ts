@@ -81,6 +81,8 @@ export const NOTIFY_CATALOG = {
   // ── Chat, searches, news ──
   chatMessage: { trigger: "store › sendMessage", to: "crew", category: "messages", mandatory: false, email: "unreadAfter", push: true, inApp: true, path: "/messages" },
   houseNudge: { trigger: "lib/admin/actions › nudgeHouse (Admin › Houses › Nachfrage)", to: "account", category: "nearby", mandatory: false, email: "daily", push: true, inApp: false, path: "/houses" },
+  // A compatible person for a Find people search (lib/findAlerts › newPerson; later a Cloud Function on a new search).
+  searchPerson: { trigger: "lib/findAlerts › useFindAlerts (newPerson)", to: "account", category: "nearby", mandatory: false, email: "daily", push: true, inApp: true, path: "/go" },
   newHouse: { trigger: "store › announceToSearches", to: "account", category: "nearby", mandatory: false, email: "weekly", push: true, inApp: true, path: "/houses" },
   // "Tell me when one opens" from an empty search (CLAUDE.md "Explore-Suche ohne Treffer"): asked for, so push and email right away.
   placeOpened: { trigger: "store › announceToSearches", to: "account", category: "nearby", mandatory: false, email: "instant", push: true, inApp: true, path: "/houses" },
@@ -161,6 +163,9 @@ export const EVENT_OF: Record<NotifyEventKey, CatalogId> = {
   leftRefund: "refund",
   newMessage: "chatMessage",
   hostOpened: "newHouse",
+  findNewHouse: "newHouse",
+  findNewPerson: "searchPerson",
+  autoStarted: "searchPerson",
   searchOpened: "placeOpened",
   reminderSavedSoon: "newHouse",
   doItAgain: "doItAgain",

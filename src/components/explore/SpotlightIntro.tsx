@@ -119,7 +119,7 @@ export function LaunchIntro({ launch, className }: { launch: LaunchHero; classNa
   const tIntro = useTranslations("explore.spotlightIntro");
   return (
     <div className={cn("page-container pb-6 pt-6", className)}>
-      <p className="text-eyebrow uppercase text-muted">{launch.label}</p>
+      <p className="text-nav font-semibold text-muted">{launch.label}</p>
       <h1 className="mt-2 text-h1 text-ink">{tIntro("second")}</h1>
       <p className="mt-2 text-body-lg text-muted">{t("hero.sub")}</p>
       <LaunchActions launch={launch} className="mt-5" />

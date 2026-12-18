@@ -84,7 +84,8 @@ export function matchScore(a: MatchSide, b: MatchSide): MatchResult {
   };
   const cats = shared(a.people.filter((k) => k !== "open"), b.people.filter((k) => k !== "open"));
   for (const k of cats) add(P.category, tEn(`matching.reasons.category.${k}` as "matching.reasons.category.creators"));
-  if (a.people.includes("open") || b.people.includes("open")) add(P.openToAll, tEn("matching.reasons.open"));
+  // "Open to all" counts, but says nothing under a card (CLAUDE.md "Find people – Ergebnis und Budget"): no reason line.
+  if (a.people.includes("open") || b.people.includes("open")) add(P.openToAll);
   if (a.vibe && b.vibe) {
     const gap = Math.abs(VIBES.indexOf(a.vibe) - VIBES.indexOf(b.vibe));
     if (gap === 0) add(P.vibeSame, tEn(`matching.reasons.vibe.${a.vibe}`));

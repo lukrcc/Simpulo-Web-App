@@ -128,7 +128,7 @@ export function StartStep({ onScratch, onTemplate, drafts = [], hostAgain = [] }
             with the ideas' bodies; light (white with a fine edge; dark #1C1C1E), the big orange ＋ in a soft circle, centred with its words. */}
         <div data-template-row-card className={cn("notch-frame relative aspect-4/5", slideClass)}>
           <button type="button" onClick={onScratch} data-scratch-card className="press absolute inset-x-0 bottom-0 top-(--card-tab-h) flex flex-col items-center justify-center gap-4 rounded-(--card-r) border border-(--category-tile-edge) bg-(--category-tile) p-6 text-center text-ink transition-shadow duration-150 hover:shadow-(--shadow-md)">
-            <span aria-hidden className="grid size-20 place-items-center rounded-full bg-(--next-step-circle) text-(--brand-action)">
+            <span aria-hidden className="grid size-20 place-items-center rounded-full bg-(--next-step-circle) text-ink">
               <Plus className="size-10" strokeWidth={2} />
             </span>
             <span className="flex flex-col gap-1">
@@ -154,7 +154,20 @@ const CONTINUE_CARD = "relative flex h-[clamp(112px,16dvh,148px)] w-[80vw] shrin
 /* ───────────────────────── 1 · Where & when ───────────────────────── */
 
 /** A big choice card – one question a screen (CLAUDE.md "Start a House – eine Frage pro Bildschirm"): title + one line, picked graphite. */
-export function ChoiceCard({ on, title, text, onClick, icon: Icon }: { on: boolean; title: string; text: string; onClick: () => void; icon?: LucideIcon }) {
+export function ChoiceCard({ on, title, text, onClick, icon: Icon, find = false }: { on: boolean; title: string; text: string; onClick: () => void; icon?: LucideIcon; /** Find people's one pick style (CLAUDE.md "Find people – Flow überarbeitet"): white, picked an orange edge + ✓, no fill */ find?: boolean }) {
+  if (find)
+    return (
+      <button type="button" role="radio" aria-checked={on} onClick={onClick} className="find-pick press relative flex min-h-[clamp(104px,18dvh,170px)] flex-col items-start gap-2 rounded-3xl p-6 text-left">
+        {on && (
+          <span aria-hidden className="absolute right-3 top-3 grid size-6 place-items-center rounded-full bg-(--brand-action) text-on-signal">
+            <Check className="size-3.5" strokeWidth={3} />
+          </span>
+        )}
+        {Icon && <Icon aria-hidden className="size-6" strokeWidth={1.75} />}
+        <span className="text-h3">{title}</span>
+        <span className="text-body text-muted">{text}</span>
+      </button>
+    );
   return (
     <button type="button" role="radio" aria-checked={on} onClick={onClick} className={cn("press flex min-h-[clamp(120px,22dvh,190px)] flex-col items-start gap-2 rounded-3xl p-6 text-left transition-colors duration-150", on ? "bg-ink text-inverse" : "bg-(--create-option) text-ink hover:bg-(--create-option-hover)")}>
       {Icon && <Icon aria-hidden className="size-6" strokeWidth={1.75} />}

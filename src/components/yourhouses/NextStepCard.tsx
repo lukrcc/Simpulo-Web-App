@@ -33,7 +33,7 @@ export function NextStepCard({ href, icon: Icon, title, line, row, onClick }: { 
           <path fill="none" strokeWidth={2} vectorEffect="non-scaling-stroke" style={{ stroke: "var(--next-step-edge)" }} />
         </svg>
         <div className="relative flex h-full flex-col p-5 pt-14">
-          <span className="m-auto grid size-14 place-items-center rounded-full bg-(--next-step-circle) text-(--brand-action) transition-colors duration-150 group-hover:bg-(--next-step-circle-hover)">
+          <span className="m-auto grid size-14 place-items-center rounded-full bg-(--next-step-circle) text-ink transition-colors duration-150 group-hover:bg-(--next-step-circle-hover)">
             <Icon aria-hidden className="size-6" strokeWidth={1.75} />
           </span>
           <span className="text-body font-semibold text-ink">{title}</span>

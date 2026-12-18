@@ -108,7 +108,7 @@ function ClaimOffer({ stay }: { stay: Stay }) {
         </div>
       </div>
       <div className="mt-8 split:col-span-7 split:mt-0 split:pt-6">
-        <p className="text-eyebrow uppercase text-ink/55">{t("eyebrow", { name: claim.name.split(" ")[0] })}</p>
+        <p className="text-nav font-semibold text-muted">{t("eyebrow", { name: claim.name.split(" ")[0] })}</p>
         <h1 className="mt-2 text-h2 md:text-h1">{t("title")}</h1>
         <p className="mt-3 max-w-xl text-body-lg leading-relaxed text-muted">{t("intro")}</p>
 

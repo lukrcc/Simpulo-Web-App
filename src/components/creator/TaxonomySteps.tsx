@@ -7,7 +7,7 @@ import { Check, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
-import { ACTIVITIES_MAX, CATEGORY_COLOR, INTERESTS_MAX, INTERESTS_SHOWN, OFFERED_ACTIVITIES, PEOPLE, PEOPLE_MAX, TAXON_ICON, interestOf, isInterestKey, orderedInterests, type ActivityKey, type PeopleKey, type TaxonKey } from "@/lib/data/taxonomy";
+import { ACTIVITIES_MAX, INTERESTS_MAX, INTERESTS_SHOWN, OFFERED_ACTIVITIES, PEOPLE, PEOPLE_MAX, TAXON_ICON, interestOf, isInterestKey, orderedInterests, type ActivityKey, type PeopleKey, type TaxonKey } from "@/lib/data/taxonomy";
 import { validateUserText } from "@/lib/moderation";
 import { cn } from "@/lib/utils";
 
@@ -15,9 +15,9 @@ const CARD = "press flex min-h-[clamp(88px,14dvh,128px)] flex-col items-start ju
 const OFF = "bg-(--create-option) text-ink hover:bg-(--create-option-hover)";
 const ON = "bg-ink text-(--text-inverse)";
 
-/** The category cards (CLAUDE.md "Find people – Schritt 1 quer"): landscape – the icon in a white circle (44px) left, the title (18px semibold,
- *  never wrapping) and its line right; a soft gradient in the category's colour (tokens.css .category-card). Picked: an orange edge 2px and a
- *  ✓ top right. With 3 picked the others fade to ~55 % – still readable. */
+/** The category cards (CLAUDE.md "Find people – Schritt 1 quer"): landscape – the icon in a neutral circle (44px) left, the title (18px semibold,
+ *  never wrapping) and its line right; neutral – white with a fine edge, dark #1C1C1E (tokens.css .category-card), the icon graphite in a
+ *  light-grey circle. Picked: an orange edge 2px and a ✓ top right, the ground stays neutral. With 3 picked the others fade to ~55 % – still readable. */
 const CARD_Q = "press relative flex min-h-[clamp(64px,10.5dvh,92px)] items-center gap-4 rounded-3xl border-2 px-5 py-3 text-left transition-[opacity,border-color,box-shadow] duration-150 disabled:opacity-55";
 
 /** Picking (CLAUDE.md "Find my people – 8 Kategorien"): "Open to all" alone clears every other; any other clears "open" – 1 to 3. */
@@ -36,7 +36,6 @@ export function PeopleStep({ value, onChange }: { value: readonly PeopleKey[]; o
         const on = value.includes(k);
         const Icon = TAXON_ICON[k];
         const sub = t(`peopleSub.${k}`);
-        const color = CATEGORY_COLOR[k];
         return (
           <button
             key={k}
@@ -45,7 +44,6 @@ export function PeopleStep({ value, onChange }: { value: readonly PeopleKey[]; o
             disabled={!on && k !== "open" && full}
             data-people={k}
             onClick={() => onChange(pickCategory(value, k))}
-            style={{ ["--cat-soft" as string]: color.soft, ["--cat-ink" as string]: color.ink }}
             className={cn("category-card", CARD_Q, on ? "border-(--brand-action)" : "border-transparent hover:shadow-(--shadow-md)")}
           >
             {on && (
@@ -101,8 +99,8 @@ export function InterestsStep({ value, onChange, people }: { value: readonly str
     setError(null);
   };
   return (
-    <div className="mx-auto flex w-full max-w-[min(100%,760px)] flex-col gap-4">
-      <div role="group" aria-label={t("interestsLabel")} className="flex flex-wrap justify-center gap-2">
+    <div className="flex w-full flex-col">
+      <div role="group" data-interests aria-label={t("interestsLabel")} className="flex flex-wrap justify-center gap-2">
         {[...shown, ...own].map((k) => {
           const on = value.includes(k);
           return (
@@ -111,13 +109,15 @@ export function InterestsStep({ value, onChange, people }: { value: readonly str
             </PanelCapsule>
           );
         })}
-        {!more && order.length > INTERESTS_SHOWN && (
-          <button type="button" onClick={() => setMore(true)} className="h-10 rounded-full px-3 text-nav font-medium text-muted hover:text-ink">
-            {t("interestsMore")}
-          </button>
-        )}
       </div>
+      {/* "Show more" and "Add something" right under the choice (CLAUDE.md "Schritt-Layout im Typeform-Stil"). */}
+      {!more && order.length > INTERESTS_SHOWN && (
+        <button type="button" data-choice-extra onClick={() => setMore(true)} className="mx-auto h-10 rounded-full px-3 text-nav font-medium text-muted hover:text-ink">
+          {t("interestsMore")}
+        </button>
+      )}
       <form
+        data-choice-extra
         className="mx-auto flex w-full max-w-[22rem] items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
@@ -140,7 +140,7 @@ export function InterestsStep({ value, onChange, people }: { value: readonly str
           <Plus className="size-4" aria-hidden />
         </button>
       </form>
-      <p className={cn("text-center text-small", error ? "text-danger" : "text-muted")} role={error ? "alert" : undefined}>
+      <p data-choice-extra className={cn("text-center text-small", error ? "text-danger" : "text-muted")} role={error ? "alert" : undefined}>
         {error ?? t("interestsCount", { count: value.length, max: INTERESTS_MAX })}
       </p>
     </div>
@@ -154,7 +154,7 @@ function Tiles<K extends TaxonKey>({ keys, value, max, onChange, label, word, da
         const on = value.includes(k);
         const Icon = TAXON_ICON[k as TaxonKey];
         return (
-          <button key={k} type="button" aria-pressed={on} disabled={!on && value.length >= max} {...{ [`data-${data}`]: k }} onClick={() => onChange(on ? value.filter((x) => x !== k) : [...value, k])} className={cn(CARD, on ? ON : OFF)}>
+          <button key={k} type="button" data-light-pick aria-pressed={on} disabled={!on && value.length >= max} {...{ [`data-${data}`]: k }} onClick={() => onChange(on ? value.filter((x) => x !== k) : [...value, k])} className={cn(CARD, on ? ON : OFF)}>
             <Icon aria-hidden className="size-6" strokeWidth={1.75} />
             <span className="text-body-lg font-semibold">{word(k)}</span>
           </button>

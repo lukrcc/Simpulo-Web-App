@@ -11,8 +11,8 @@ export function FooterColumn({ title, className, children }: { title: string; cl
   const id = useId();
   return (
     <nav aria-label={title} className={cn("max-md:border-b max-md:border-line max-md:last:border-b-0", className)}>
-      <h2 className="text-eyebrow uppercase text-muted">
-        <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} className="flex min-h-11 w-full items-center justify-between gap-3 text-left uppercase md:pointer-events-none md:min-h-0 md:cursor-default">
+      <h2 className="text-nav font-semibold text-muted">
+        <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} className="flex min-h-11 w-full items-center justify-between gap-3 text-left md:pointer-events-none md:min-h-0 md:cursor-default">
           {title}
           <ChevronDown aria-hidden className={cn("size-4 transition-transform md:hidden", open && "rotate-180")} />
         </button>

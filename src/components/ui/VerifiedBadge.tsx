@@ -13,7 +13,7 @@ export function VerifiedBadge({ size = 16, onDark = false, className }: { size?:
   const tVerify = useTranslations("verification");
   // Only from Stripe Identity (User.verified, set when the ID check says "verified"); the payout onboarding doesn't set it.
   return (
-    <span data-tooltip={tVerify("tooltip")} className={cn("inline-flex shrink-0 text-accent", className)}>
+    <span data-tooltip={tVerify("tooltip")} className={cn("inline-flex shrink-0 text-ink", className)}>
       <BadgeCheck size={size} strokeWidth={2} color="currentColor" fill="none" role="img" aria-label={t("verified")} style={onDark ? ON_DARK : undefined} />
     </span>
   );

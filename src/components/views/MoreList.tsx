@@ -26,7 +26,7 @@ export function MoreList() {
 
   return (
     <section className="mt-10 md:hidden">
-      <h2 className="mb-2 px-1 text-eyebrow uppercase text-ink/55">{tCommon("more")}</h2>
+      <h2 className="mb-2 px-1 text-nav font-semibold text-muted">{tCommon("more")}</h2>
       <ul className="overflow-hidden rounded-xl bg-surface shadow-(--shadow-sm)">
         {MORE_LINKS.map(({ href, labelKey, icon: Icon }) => (
           <li key={href}>

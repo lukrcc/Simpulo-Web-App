@@ -75,7 +75,7 @@ export function OptionList({ id, options, active, selected, onPick, onHover, emp
       {options.length === 0 && empty && <p className="px-3 py-2.5 text-small text-muted">{empty}</p>}
       {groups.map((group, g) => (
         <div key={group.name ?? `group-${g}`} role="group" aria-label={group.name}>
-          {group.name && <p className="px-3 pb-1 pt-2.5 text-eyebrow uppercase text-ink/55">{group.name}</p>}
+          {group.name && <p className="px-3 pb-1 pt-2.5 text-nav font-semibold text-muted">{group.name}</p>}
           {group.items.map(({ option, index }) => {
             const isSelected = selected?.(option) ?? false;
             return (
