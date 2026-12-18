@@ -400,6 +400,7 @@ export type AdminAction =
   | "room_factor"
   | "principles"
   | "payment_flow"
+  | "cover_review"
   | "content_piece"
   | "lab_test"
   | "acq_contact"

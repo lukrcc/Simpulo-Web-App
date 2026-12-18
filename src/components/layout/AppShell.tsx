@@ -1,3 +1,4 @@
+import { CoverReviewBridge } from "@/components/CoverReviewBridge";
 import { MoveInHost } from "@/components/checkout/MoveInHost";
 import { SearchShortcut } from "@/components/explore/SearchShortcut";
 import { VerifySheet } from "@/components/verification/VerifySheet";
@@ -33,6 +34,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Tooltip />
       {/* The global search ("search" in the top bar's capsule, the phones' magnifier) – one panel for every page, opened in place. */}
       {/* "Help & feedback": one sheet for the whole app, opened from the footer and Settings (lib/support/feedback.ts). */}
+      <CoverReviewBridge />
       <Suspense fallback={null}>
         <HelpFeedbackSheet />
       </Suspense>

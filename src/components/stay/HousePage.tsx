@@ -9,6 +9,7 @@
 //     chat) · A typical day · House rules (only with data);
 //   – "More houses like this" under it (the caller).
 // Phones: the head row is ‹ Back and the icons, the capsule a fixed bar at the bottom; the hero in one column.
+import { coverCreditOf } from "@/lib/covers/getHouseCover";
 import { CoverCredit } from "@/components/create/CoverPicker";
 import { BadgeCheck, ChevronLeft, MessageCircle, Share, TriangleAlert } from "lucide-react";
 import Link from "next/link";
@@ -98,6 +99,8 @@ export function HousePage({ archive = false, stay, host, crew, cta, onRequest, o
           {extras}
         </div>
         {after}
+        {/* The pool picture's credit (CLAUDE.md "Titelbilder aus kuratierten Themen-Pools"): small at the page's foot, never on cards. */}
+        <PoolCredit src={housePhotos(stay, host ?? undefined)[0]} />
       </div>
       {/* Phones: the capsule as a fixed bar at the bottom, over the tab bar – the page keeps its room. */}
       {capsule && (
@@ -493,4 +496,17 @@ function CrewRow({ stay, crew }: { stay: Stay; crew: User[] }) {
       <span className="text-body text-ink">{left > 0 ? t("spotsLeft", { count: left }) : t("crewComplete")}</span>
     </div>
   );
+}
+
+/** "Photo: <photographer> / <source>", both linked to the photo's page – Pixabay and Pexels ask for no more (credit welcome, link back). */
+function PoolCredit({ src }: { src: string | undefined }) {
+  const t = useTranslations("coverPicker");
+  const credit = coverCreditOf(src);
+  if (!credit) return null;
+  const link = (chunks: ReactNode) => (
+    <a href={credit.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-ink">
+      {chunks}
+    </a>
+  );
+  return <p data-cover-credit className="text-caption text-muted">{t.rich("poolCredit", { photographer: credit.photographer, source: credit.source, who: link, site: link })}</p>;
 }

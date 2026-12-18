@@ -561,7 +561,7 @@ export function YouZones({
   const ideaLines: NeedLine[] = store.currentUserId
     ? store.stays
         .filter((s) => s.isExample && interestedOf(s).includes(store.currentUserId!) && interestedOf(s).length >= IDEA_HOST_THRESHOLD)
-        .map((s) => ({ key: `idea-${s.id}`, title: tIdeas("needsYou", { count: interestedOf(s).length }), house: s.title, href: startHref(s), icon: Lightbulb, photo: s.photos?.[0] }))
+        .map((s) => ({ key: `idea-${s.id}`, title: tIdeas("needsYou", { count: interestedOf(s).length }), house: s.title, href: startHref(s), icon: Lightbulb, photo: housePhotos(s)[0] }))
     : [];
   // New Houses for a search since it was last opened (mock): "2 new Houses for Bali · Feb" → that search's result.
   const searchStates = useSearchStates(now.slice(0, 10));
@@ -573,7 +573,7 @@ export function YouZones({
       title: t("newHousesFor", { count: fresh.length, summary: [s.location.labels.length ? s.location.labels.map((l) => l.split(",")[0]).join(", ") : t("anywhere"), s.months.length ? monthName([...s.months].sort()[0], "bare") : null].filter(Boolean).join(" · ") }),
       href: `/go?search=${encodeURIComponent(s.id)}`,
       icon: Compass,
-      photo: fresh[0].photos?.[0],
+      photo: housePhotos(fresh[0])[0],
     }));
   // A draft about to go (CLAUDE.md "Start a House – Einstieg aufgeräumt"): DRAFT_EXPIRY_WARN_DAYS before it's removed after
   // DRAFT_EXPIRY_DAYS untouched – "Your draft goes in 3 days" → continue it. Read after the mount (the drafts live in this browser).

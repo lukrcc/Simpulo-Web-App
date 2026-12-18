@@ -62,6 +62,7 @@ function DevSwitcherInner() {
   const identityOk = isIdentityVerified(getCurrentUser(store));
   const setIdentity = useSetOwnerIdentity();
   const findResultSim = useDevSetting("findResult");
+  const notchSurface = useDevSetting("notchSurface");
   const houseRoleSim = useDevSetting("houseRole");
   const dataMode = useDevSetting("dataMode");
   const noYes = (["off", "on"] as const).map((value) => ({ value, content: t(`hasPlaces_${value}`) }));
@@ -149,6 +150,10 @@ function DevSwitcherInner() {
               <DevSection title={t("sectionFlows")}>
                 <DevRow label={t("findResult")}>
                   <DevCapsules label={t("findResult")} value={findResultSim} onChange={(value) => setDevSetting("findResult", value)} options={(["auto", "a", "b", "c"] as const).map((value) => ({ value, content: t(`findResult_${value}`) }))} />
+                </DevRow>
+                {/* Light mode's notch: flat (default) or a soft vertical gradient – to compare. */}
+                <DevRow label={t("notchSurface")}>
+                  <DevCapsules label={t("notchSurface")} value={notchSurface} onChange={(value) => setDevSetting("notchSurface", value)} options={(["flat", "gradient"] as const).map((value) => ({ value, content: t(`notchSurface_${value}`) }))} />
                 </DevRow>
                 <DevRow label={t("nowTile")}>
                   <DevCapsules label={t("nowTile")} value={nowTileSim} onChange={(value) => setDevSetting("nowTile", value)} options={(["auto", "now", "next", "none"] as const).map((value) => ({ value, content: t(`nowTile_${value}`) }))} />

@@ -545,6 +545,9 @@ const en = {
       "identityVerified": "Identity verified",
       "placeApproved": "Place approved",
       "findResult": "Find people result",
+      "notchSurface": "Notch",
+      "notchSurface_flat": "Flat",
+      "notchSurface_gradient": "Gradient",
       "findResult_auto": "Auto",
       "findResult_a": "A Houses",
       "findResult_b": "B People",
@@ -9099,6 +9102,7 @@ const en = {
     "uploadSize": "That photo is over 8 MB.",
     "credit": "Photo by <who>{name}</who> on <unsplash>Unsplash</unsplash>",
     "creditPlain": "Photo by {name} on Unsplash",
+    "poolCredit": "Photo: <who>{photographer}</who> / <site>{source}</site>",
     "change": "Change",
     "cover": "Cover"
   },

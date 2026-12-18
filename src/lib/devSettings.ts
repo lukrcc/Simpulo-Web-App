@@ -31,11 +31,13 @@ export interface DevSettings {
   /** "Daten" (CLAUDE.md "Daten: Test / Launch", replaces the platform phase's switch): Test = the full mock (Houses, hosts, crews, chats,
    *  money, network); Launch = the release day as a newly registered person sees it – no invented people, no Houses, nothing of their own. */
   dataMode: "test" | "launch";
+  /** "Notch" (CLAUDE.md "Notch – Kapseln entfernt"): light mode's notch surface flat (default) or a soft vertical gradient – to compare */
+  notchSurface: "flat" | "gradient";
   /** The label after it: none · "search" in the app's type · "search" in script (Caveat) */
   searchLabel: "none" | "sans" | "script";
 }
 
-const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, viewAs: null, nowTile: "auto", hasPlaces: false, findResult: "auto", dataMode: "test", searchLabel: "sans" };
+const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, viewAs: null, nowTile: "auto", hasPlaces: false, findResult: "auto", dataMode: "test", notchSurface: "flat", searchLabel: "sans" };
 export const DEV_SETTINGS_KEY = "simpulo:dev";
 const DEV = APP_MODE === "dev";
 

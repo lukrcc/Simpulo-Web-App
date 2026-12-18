@@ -1,4 +1,5 @@
 "use client";
+import { coverChoicesOf } from "@/lib/covers/getHouseCover";
 import { ThemeIcon } from "@/components/creator/ThemeIcon";
 
 // Start a House – the new flow's own steps (CLAUDE.md "Start a House – vier Schritte"): Start (from scratch), "Where & when?" (place, month,
@@ -23,7 +24,7 @@ import { placeLinksFor } from "@/lib/placeLinks";
 import { track } from "@/lib/analytics";
 import { useFormatLocale } from "@/i18n/formatLocale";
 import type { Currency, Stay } from "@/lib/types";
-import { addDays, cn, VIBES } from "@/lib/utils";
+import { addDays, cn, housePhotos, VIBES } from "@/lib/utils";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { PlaceSearch } from "./PlaceSearch";
 import type { Vibe } from "@/lib/mock";
@@ -78,8 +79,8 @@ export function StartStep({ onScratch, onTemplate, drafts = [], hostAgain = [] }
     const used = new Set<string>();
     const out = new Map<string, string[]>();
     for (const s of templates) {
-      const own = s.photos ?? [];
-      const cover = own.find((p) => !used.has(p)) ?? houseImagesFor(`${s.location.city}, ${s.region}`, Infinity).map((i) => i.src).find((p) => !used.has(p)) ?? own[0];
+      const own = housePhotos(s);
+      const cover = [...coverChoicesOf(s).map((c) => c.src), ...own].find((p) => !used.has(p)) ?? houseImagesFor(`${s.location.city}, ${s.region}`, Infinity).map((i) => i.src).find((p) => !used.has(p)) ?? own[0];
       if (!cover) continue;
       used.add(cover);
       out.set(s.id, [cover, ...own.filter((p) => p !== cover)]);
@@ -96,7 +97,7 @@ export function StartStep({ onScratch, onTemplate, drafts = [], hostAgain = [] }
     };
     const out = new Map<string, string>();
     for (const d of drafts) out.set(d.id, pick(draftPhotoOf(d.form), d.form.city.trim() || d.form.region.trim()));
-    for (const h of hostAgain) out.set(h.stay.id, pick(h.stay.photos?.[0] ?? "", h.stay.location?.city || h.stay.city || ""));
+    for (const h of hostAgain) out.set(h.stay.id, pick(housePhotos(h.stay)[0] ?? "", h.stay.location?.city || h.stay.city || ""));
     return out;
   }, [drafts, hostAgain]);
   // At most ONE draft (CLAUDE.md "Start a House – Einstiegsseite wie Explore"): Host again first, then the draft.
@@ -938,7 +939,7 @@ function HostAgainCard({ item, photo }: { item: StartHostAgain; /** Unique in th
     <div data-continue-card data-host-again={stay.id} className={CONTINUE_CARD}>
       <button type="button" onClick={item.open} aria-label={t("hostAgainLabel", { title: stay.title })} className="press flex size-full items-stretch gap-3 overflow-hidden rounded-(--card-radius) bg-(--surface) p-2 text-left shadow-(--shadow-card)">
         <span className="relative aspect-square h-full shrink-0 overflow-hidden rounded-[calc(var(--card-radius)-8px)] bg-(--fill)">
-          {(photo || stay.photos?.[0]) && <Img src={photo || stay.photos![0]} alt="" fill sizes="128px" className="object-cover" />}
+          {(photo || housePhotos(stay)[0]) && <Img src={photo || housePhotos(stay)[0]} alt="" fill sizes="128px" className="object-cover" />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col justify-center gap-1">
           <span className="text-small font-semibold text-muted">{t("hostAgain")}</span>

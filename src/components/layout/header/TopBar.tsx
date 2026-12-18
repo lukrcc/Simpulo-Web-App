@@ -19,6 +19,7 @@ import { setActionZoneSlot, setHeaderSlot, setNotchPanelSlot, useNotchPanelMount
 import { useExploreSearchOpen } from "@/lib/exploreSearchPanel";
 import { cn } from "@/lib/utils";
 import { useResolvedTheme } from "@/lib/theme";
+import { useDevSetting } from "@/lib/devSettings";
 
 /** Too narrow (CLAUDE.md "Top-Navigation als eine Gruppe"): first the pill's word "search" goes (data-compact 1), then the capsule's words
  *  (2, icons only) – measured, never guessed from the window: the group's natural width against the window minus its margin. */
@@ -79,15 +80,19 @@ const NOTCH_LOOK = {
 /** The surface behind the bar's content (the way the dark notch worked): opaque, square on top (flush with the window's edge), rounded
  *  below; its ::before / ::after are the outward flares into the window's top edge (tokens.css [data-notch-surface], radial-gradient in
  *  --notch-bg, set here on the element). The light outline is a filter on it, so it runs along the flares too. */
-function NotchSurface({ look }: { look: (typeof NOTCH_LOOK)[keyof typeof NOTCH_LOOK] }) {
+/** Dev › Notch "gradient" (light only, to compare): a very soft vertical gradient – the flares take its top colour. */
+const NOTCH_GRADIENT = { top: "#eeeae4", bottom: "#f5f2ee" };
+
+function NotchSurface({ look, gradient = false }: { look: (typeof NOTCH_LOOK)[keyof typeof NOTCH_LOOK]; gradient?: boolean }) {
   return (
     <div
       aria-hidden
       data-notch-surface
       className="pointer-events-auto absolute inset-0 hidden lg:block"
       style={{
-        backgroundColor: look.fill,
-        ["--notch-bg" as string]: look.fill,
+        backgroundColor: gradient ? NOTCH_GRADIENT.bottom : look.fill,
+        backgroundImage: gradient ? `linear-gradient(to bottom, ${NOTCH_GRADIENT.top}, ${NOTCH_GRADIENT.bottom})` : undefined,
+        ["--notch-bg" as string]: gradient ? NOTCH_GRADIENT.top : look.fill,
         ["--notch-flare" as string]: `${NOTCH_F}px`,
         borderBottomLeftRadius: NOTCH_R,
         borderBottomRightRadius: NOTCH_R,
@@ -102,6 +107,8 @@ export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: 
   // The notch is the only navigation (CLAUDE.md "Messages-Badge = Kopie des Houses-Badge") – no style switch, no data-nav-style.
   const theme = useResolvedTheme();
   const look = NOTCH_LOOK[theme === "dark" ? "dark" : "light"];
+  // Dev › Notch: flat (default; also outside dev) or the soft gradient – light mode only.
+  const gradient = useDevSetting("notchSurface") === "gradient" && look === NOTCH_LOOK.light;
   // The notch is the panel: open while Explore's search is open and its panel sits in the notch's slot (Explore, from 1024px).
   const searchOpen = useExploreSearchOpen();
   const panelMounted = useNotchPanelMounted();
@@ -153,7 +160,7 @@ export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: 
       // The badges' thin ring in the notch's own colour (CLAUDE.md "Notch-Badges endgültig vereinheitlicht").
       style={{ ["--badge-ring" as string]: look.fill }}
     >
-      {look && <NotchSurface look={look} />}
+      {look && <NotchSurface look={look} gradient={gradient} />}
       {/* The panel's room in the notch (CLAUDE.md "Filter-Panel in der Notch"): under the navigation row, the notch's full width, clipped by
           its height – Explore's search panel portals its columns and foot in here. Dark words on a dark notch: data-tone. */}
       {look && (

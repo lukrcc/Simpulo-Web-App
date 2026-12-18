@@ -5,6 +5,7 @@
 // mixed with ideas (badge "Idea", about every 4th–6th card, more while there are few real Houses). After every 3 grid rows a sideways insert
 // from lib/data/exploreShelves.ts (Creator Houses · Founder & Focus Houses · Your people are in · Places waiting for a crew), empty ones skipped,
 // each once. All cards exactly the normal Explore card. The people chips filter the carousel, the grid and the inserts.
+import { coverChoicesOf } from "@/lib/covers/getHouseCover";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -44,7 +45,9 @@ function rowCovers(stays: readonly Stay[], photosOf: (s: Stay) => string[]): Map
   const out = new Map<string, string[]>();
   for (const s of stays) {
     const own = photosOf(s);
-    const cover = own.find((p) => !used.has(p)) ?? houseImagesFor(`${s.location.city}, ${s.region}`, Infinity).map((i) => i.src).find((p) => !used.has(p)) ?? own[0];
+    // The curated pool choices first (CLAUDE.md "Titelbilder aus kuratierten Themen-Pools"), then the House's other photos and its place's.
+    const choices = [...coverChoicesOf(s).map((c) => c.src), ...own, ...houseImagesFor(`${s.location.city}, ${s.region}`, Infinity).map((i) => i.src)];
+    const cover = choices.find((p) => !used.has(p)) ?? own[0];
     if (!cover) continue;
     used.add(cover);
     out.set(s.id, [cover, ...own.filter((p) => p !== cover)]);

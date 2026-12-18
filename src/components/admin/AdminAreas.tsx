@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminCoverPools, coverNumbers } from "@/components/admin/AdminCoverPools";
 import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { ROOM_TIERS } from "@/config/houses";
 import { CHECKOUT_POLICY } from "@/config/checkout";
@@ -760,7 +761,7 @@ function ApplicationDetail({ application, onBack }: { application: HostApplicati
 
 /** Every rule of the table – "Jetzt erlaubt" lists the ones the phase has on. */
 const ALL_RULES: readonly (keyof PhaseRules)[] = ["request", "reserve", "pay", "openHouse", "applyAsHost", "waitlist", "foundingHosts"];
-type SystemView = "overview" | "settings" | "tools" | "prepare";
+type SystemView = "overview" | "settings" | "tools" | "prepare" | "images";
 
 export function AdminPlatform({ facts = null }: { /** What only the server sees (lib/launchChecks.ts) – for the launch checklist */ facts?: LaunchFacts | null }) {
   const t = useTranslations("admin.platform");
@@ -773,7 +774,7 @@ export function AdminPlatform({ facts = null }: { /** What only the server sees 
   // Überblick (four tiles, no scrolling) · Einstellungen (phase, values, rules) · Tools (?view=tools) · Launch-Vorbereitung with its Unterreiter:
   // Backlog (config/backlog.ts) · Launch (the checklist, config/launch.ts) · Plattform-Pflichten (config/obligations.ts).
   // The capsule in ?tab= (pushed – back works); the old ?view=tools leads to ?tab=tools.
-  const systemUrl = useAdminTab<SystemView>(["overview", "settings", "tools", "prepare"], "overview");
+  const systemUrl = useAdminTab<SystemView>(["overview", "settings", "tools", "prepare", "images"], "overview");
   const view = systemUrl.tab;
   const setView = (next: SystemView) => systemUrl.open(next);
   const [prepChosen, setPrepChosen] = useState<"backlog" | "launch" | "duties">("backlog");
@@ -813,6 +814,8 @@ export function AdminPlatform({ facts = null }: { /** What only the server sees 
         <SystemOverview phase={phase} />
       ) : view === "tools" ? (
         <Tools />
+      ) : view === "images" ? (
+        <AdminCoverPools />
       ) : view === "prepare" && prep === "duties" ? (
         <Duties />
       ) : view === "prepare" && prep === "launch" ? (
@@ -949,6 +952,7 @@ function SystemOverview({ phase }: { phase: PlatformPhase }) {
   const tools = OVERVIEW_TOOLS.map((o) => ({ ...o, tool: TOOLS.find((x) => x.id === o.id) })).filter((o) => o.tool?.url);
   const today = inputs.today;
   const log = inputs.admin.log ?? [];
+  const covers = coverNumbers(inputs.admin.coverReview ?? {});
   // The page's numbers (CLAUDE.md "Karten-Inhalte als Konfiguration"): which of them a card shows is config/admin/cards/system.ts.
   const pool = numberPool([], {
     phase: { label: t("phase"), info: t("overview.allowed"), value: t(`phases.${phase}`) },
@@ -965,6 +969,9 @@ function SystemOverview({ phase }: { phase: PlatformPhase }) {
     log: { label: t("logLink"), info: t("logLink"), value: num(log.length) },
     releases: { label: t("releases.on"), value: `${num(RELEASES.filter((r) => inputs.admin.releases?.[r.id] ?? r.default).length)} / ${num(RELEASES.length)}` },
     today: { label: ts("today"), value: num(log.filter((e) => e.createdAt.startsWith(today)).length) },
+    covers: { label: t("covers.statusApproved"), info: t("covers.note"), value: num(covers.approved) },
+    coverPools: { label: ts("coverPools"), value: num(covers.pools) },
+    coverFull: { label: ts("coverFull"), value: `${num(covers.full)} / ${num(covers.pools)}` },
   });
   return <TopicCards page="system" pool={pool} />;
 }

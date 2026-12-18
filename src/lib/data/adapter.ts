@@ -84,6 +84,8 @@ export interface AdminData {
   paymentFlow?: Partial<import("@/config/admin/paymentFlow").PaymentFlowContent>;
   /** Zahlungsfluss › Offene Fragen: ticked (question text → true) */
   paymentFlowChecks?: Record<string, boolean>;
+  /** System › Bilder (CLAUDE.md "Titelbilder aus kuratierten Themen-Pools"): per candidate approved/rejected per pool and its focal point */
+  coverReview?: import("@/lib/covers/getHouseCover").CoverReview;
   /** Price per room by tier: the factors set in Admin › System › Einstellungen (config/houses.ts ROOM_FACTORS holds the defaults) */
   roomFactors?: Partial<Record<import("@/config/houses").RoomTier, number>>;
   /** Admin › Analyse › Hosts: the edited profile texts, assumptions, pool ranks and the reasons from conversations (config/admin/hostTypes.ts holds the start values) */

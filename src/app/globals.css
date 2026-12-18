@@ -2592,12 +2592,13 @@ body:has([data-last-tone="dark"]) footer.footer-dark {
 }
 /* Light mode (CLAUDE.md "Light Mode – Notch-Kontur zurück"): an unpicked capsule on white – white with a 1px edge (black 10 %), dark words;
    hover the edge a step darker. Picked stays graphite. Dark untouched. */
-:root:not([data-theme="dark"]) .panel-cap:not([data-on]) {
+/* Only capsules in the page's content (CLAUDE.md "Notch – Kapseln entfernt"): never in the notch or the head of the panel it grows into. */
+:root:not([data-theme="dark"]) .panel-cap:not([data-on]):not([data-floating-header] *) {
   background-color: var(--capsule-off-bg);
   box-shadow: inset 0 0 0 1px var(--capsule-off-edge);
   color: var(--text);
 }
-:root:not([data-theme="dark"]) .panel-cap:not([data-on]):hover {
+:root:not([data-theme="dark"]) .panel-cap:not([data-on]):not([data-floating-header] *):hover {
   background-color: var(--capsule-off-bg);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent);
 }
@@ -4351,4 +4352,36 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 :root[data-theme="dark"] .settings-row-on {
   background-color: color-mix(in srgb, var(--text) 8%, transparent);
   box-shadow: none;
+}
+
+/* Notch – no capsules (CLAUDE.md "Notch – Kapseln entfernt"), from 1024px: in the navigation row of the notch nothing wears a container –
+   "simpulo search", the group Explore · Houses · Find people · Start a House and the round buttons (Messages, Saved, Dark mode) stand free on
+   the notch's surface: words and icons, no ground, no edge, no shadow. Hover only a soft fill in the ink; the active page bold. The notch's
+   surface, outline and the badges stay as they are; the avatar keeps its photo and its active ring. Specificity above every older top-bar
+   rule (html + :root:root), so no light/dark or capsule rule can bring a frame back. */
+@media (min-width: 64rem) {
+  html:root:root [data-floating-header] [data-top-bar] :is([data-top-start], [data-top-center], [data-top-end]) :is(.material, .float-press, .panel-cap, [data-account-capsule], [data-logo-home], [data-saved-toggle], [data-nav-capsule], [data-chat-top-pill], [data-theme-button], [data-nav-item], [data-round-zone] > a):not([data-avatar-button]),
+  html:root:root[data-theme="dark"] [data-floating-header] [data-top-bar] :is([data-top-start], [data-top-center], [data-top-end]) :is(.material, .float-press, .panel-cap, [data-account-capsule], [data-logo-home], [data-saved-toggle], [data-nav-capsule], [data-chat-top-pill], [data-theme-button], [data-nav-item], [data-round-zone] > a):not([data-avatar-button]) {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    outline-color: transparent;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    filter: none !important;
+  }
+  /* Hover: a soft fill in the ink – only the round buttons and the search word (the nav entries darken their words). */
+  html:root:root [data-floating-header] [data-top-bar] :is([data-top-start], [data-top-end]) :is([data-logo-home], [data-saved-toggle], [data-theme-button], [data-round-zone] > a, [data-account-capsule]):not([data-avatar-button]):hover {
+    background: color-mix(in srgb, currentColor 7%, transparent) !important;
+  }
+  html:root:root [data-floating-header] [data-top-bar] [data-logo-home][aria-expanded="true"] {
+    background: color-mix(in srgb, currentColor 10%, transparent) !important;
+  }
+  html:root:root [data-floating-header] [data-top-bar] :is(.material, .float-press, [data-account-capsule], [data-logo-home], [data-saved-toggle], [data-theme-button], [data-nav-item]):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  html:root:root [data-floating-header] [data-nav-item][data-on] {
+    font-weight: 700;
+  }
 }

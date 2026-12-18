@@ -4,6 +4,7 @@
 // ideas – no buttons, the whole card opens "This House doesn't exist yet" with "I'm in" and "Host it instead") → "Places for a crew" (Simpulo
 // Places, the card opens the place's page with "Start a House here"). Both rows run to the window's right edge; the cards are the Explore
 // card's size (.explore-slide). Within a row no picture twice: a repeat takes the next one from its place's library.
+import { coverChoicesOf } from "@/lib/covers/getHouseCover";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
@@ -25,7 +26,7 @@ import { publicPlaces } from "@/lib/simpuloPlaces";
 import { startHref } from "@/lib/startSuggested";
 import { useStore } from "@/lib/store";
 import type { Place, Stay } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, housePhotos } from "@/lib/utils";
 
 /** Each card's first picture, never one twice in a row: a repeat takes the next unused one of its place's library (else it keeps its own). */
 function rotate<T>(items: readonly T[], first: (x: T) => string | undefined, alternatives: (x: T) => string[]): Map<T, string> {
@@ -46,7 +47,7 @@ export function IdeasRow({ ideas, className }: { ideas: readonly Stay[]; classNa
   const t = useTranslations("houseIdeas");
   const [open, setOpen] = useState<Stay | null>(null);
   const shown = useMemo(() => ideas.slice(0, IDEAS_ROW_MAX), [ideas]);
-  const photo = useMemo(() => rotate(shown, (s) => s.photos?.[0], (s) => houseImagesFor(placeShortOf(s) || s.city, 8).map((i) => i.src)), [shown]);
+  const photo = useMemo(() => rotate(shown, (s) => housePhotos(s)[0], (s) => [...coverChoicesOf(s).map((c) => c.src), ...houseImagesFor(placeShortOf(s) || s.city, 8).map((i) => i.src)]), [shown]);
   if (shown.length === 0) return null;
   return (
     <section data-ideas-row aria-labelledby="row-ideas" className={cn("explore-width", className)}>
@@ -95,7 +96,7 @@ export function IdeaPanel({ idea, onClose }: { idea: Stay | null; onClose: () =>
       {live && (
         <div data-idea-panel={live.id} className="flex flex-col gap-5">
           <div className="relative aspect-video overflow-hidden rounded-2xl bg-surface">
-            {live.photos?.[0] && <Img src={live.photos[0]!} alt="" fill sizes="440px" className="object-cover" />}
+            {housePhotos(live)[0] && <Img src={housePhotos(live)[0]} alt="" fill sizes="440px" className="object-cover" />}
           </div>
           <div>
             <p className="text-eyebrow uppercase text-muted">{t("panelEyebrow")}</p>

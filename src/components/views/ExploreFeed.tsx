@@ -1,5 +1,6 @@
 "use client";
 
+import { coverChoicesOf } from "@/lib/covers/getHouseCover";
 import { useTaxonName } from "@/components/creator/TaxonomySteps";
 import { isPeople } from "@/lib/data/taxonomy";
 import { depthOf, depthShiftDays } from "@/config/depth";
@@ -753,7 +754,7 @@ function FeedGrid({ items, fresh, onOpenIdea }: { items: readonly GridItem[]; /*
     for (const item of items) {
       if ("place" in item) continue;
       const own = housePhotos(item.stay, findUser(store, item.stay.hostId));
-      const pick = own.find((p) => !used.has(p)) ?? houseImagesFor(item.stay.location.area ?? item.stay.location.city, 12).map((i) => i.src).find((p) => !used.has(p)) ?? own[0];
+      const pick = [...coverChoicesOf(item.stay).map((c) => c.src), ...own].find((p) => !used.has(p)) ?? houseImagesFor(item.stay.location.area ?? item.stay.location.city, 12).map((i) => i.src).find((p) => !used.has(p)) ?? own[0];
       if (!pick) continue;
       used.add(pick);
       if (pick !== own[0]) out.set(item.stay.id, [pick, ...own.filter((p) => p !== pick)]);

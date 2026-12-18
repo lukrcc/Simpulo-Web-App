@@ -1,4 +1,5 @@
 "use client";
+import { coverPosition } from "@/lib/covers/getHouseCover";
 import { useTaxonName } from "@/components/creator/TaxonomySteps";
 import { badgeTaxonOf } from "@/lib/data/taxonomy";
 import { FormatIcons } from "@/components/creator/CreatorSteps";
@@ -17,7 +18,6 @@ import { Badge } from "@/components/ui/Badge";
 import { CardTab } from "@/components/ui/CardTab";
 import { useCrewFaceOf } from "@/components/ui/useCrewFaces";
 import { cardTitle, houseCardTextShadow } from "@/components/ui/glass";
-import { photoMetaOf } from "@/lib/data";
 import { IconButton } from "@/components/ui/IconButton";
 import { Img } from "@/components/ui/Img";
 import { useNotchClip } from "@/components/ui/notch";
@@ -122,10 +122,11 @@ const SHADE_MID = 42;
 /** "#1a1614" → "26 22 20". */
 const rgbOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(" ");
 /** The card's darkening for one photo, in its own colour: a1 = .35 + lum × .25 at 78 %, a2 = .70 + lum × .20 at the foot. */
-export function shadeOf(src: string): string {
-  const { tint, lum } = photoMetaOf(src);
-  const rgb = rgbOf(tint);
-  return `linear-gradient(to bottom, transparent ${SHADE_FROM}%, rgb(${rgb} / ${(0.35 + lum * 0.25).toFixed(3)}) ${SHADE_MID}%, rgb(${rgb} / ${(0.7 + lum * 0.2).toFixed(3)}) 100%)`;
+// One look on every picture (CLAUDE.md "Titelbilder aus kuratierten Themen-Pools"): the same darkening at the foot for the text – one warm
+// near-black and the stops of a bright photo, so a pool picture from any source reads the same.
+const SHADE_RGB = rgbOf("#1A1614");
+export function shadeOf(): string {
+  return `linear-gradient(to bottom, transparent ${SHADE_FROM}%, rgb(${SHADE_RGB} / 0.55) ${SHADE_MID}%, rgb(${SHADE_RGB} / 0.86) 100%)`;
 }
 
 export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", footer = "explore", status, live, liveDot = false, menu, href, eager = false, gallery = false, photos: photosProp, tabLinked = false, preview = false, badge, placeLabel, dateLine, noSave = false, photoPlaceholder, variant = "grid", wide = false, highlight, context: contextProp, plain = false, className }: HouseCardProps) {
@@ -248,18 +249,18 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
                 sizes={gallery ? `${MEDIA.desktop} 600px, 520px` : CARD_SIZES}
                 loading={eager || (gallery && i === 0) ? "eager" : "lazy"}
                 className="object-cover"
-                style={i === 0 && stay.focalPoint ? { objectPosition: `${stay.focalPoint.x}% ${stay.focalPoint.y}%` } : undefined}
+                style={i === 0 ? coverPosition(stay, src) : undefined}
               />
             );
             // The darkening in the photo's own colour (lib/data photoMetaOf: its lower third's tint at 12 % lightness, and how bright it is):
             // transparent to 55 %, a1 = .35 + lum × .25 at 78 %, a2 = .70 + lum × .20 at the foot – bright photos darker. In each slide, so it
             // swipes with its photo.
-            const shade = !gallery && <span aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: shadeOf(src) }} />;
+            const shade = !gallery && <span aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: shadeOf() }} />;
             // The stepped blur of the lower ~40 %: the same photo four times, blurred 2 · 6 · 12 · 20px, each masked in from 60 · 70 · 80 · 90 %
             // over the next 10 % (globals.css .card-blur-img) – the upper 60 % stays sharp. Copies, not backdrop-filter: in the card Chromium
             // drops the mask of a backdrop blur at 1× pixel density (measured – the whole photo went soft). Only in the photo showing.
             const blurs = !gallery && i === active && [1, 2, 3, 4].map((level) => (
-              <Img key={level} src={src} alt="" aria-hidden fill sizes={CARD_SIZES} className={`card-blur-img card-blur-img-${level} object-cover`} style={i === 0 && stay.focalPoint ? { objectPosition: `${stay.focalPoint.x}% ${stay.focalPoint.y}%` } : undefined} />
+              <Img key={level} src={src} alt="" aria-hidden fill sizes={CARD_SIZES} className={`card-blur-img card-blur-img-${level} object-cover`} style={i === 0 ? coverPosition(stay, src) : undefined} />
             ));
             const slideClass = "relative block h-full w-full shrink-0 snap-center snap-always overflow-hidden outline-none";
             if (gallery || preview) {

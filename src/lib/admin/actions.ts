@@ -23,7 +23,7 @@ import { trackingLinkOf } from "@/lib/contentPlan";
 import { useAdminData } from "./store";
 import type { AdminData } from "@/lib/data/adapter";
 import { setSafetySubtype } from "./store";
-import { appendAdminLog, patchApplication, patchTaxQuestion, setBacklog, setLaunchCheck, patchLabState, patchOnboarding, ensureHostIntro, patchChannelAccount, patchLaunchPhase, setMachineCondition, setLaunchTarget, patchPlaces, setPlatformSignal, patchStair, setRelease, setEmailTemplate, markLaunchMailSent, addLibraryImage, removeLibraryImage, patchPyramid, patchMotor, patchOwnStay, addOwnStay, deleteOwnStay, addLaunchEvent, patchLaunchEvent, deleteLaunchEvent, addLaunchExpense, deleteLaunchExpense, setLaunchBudget, setProfileCheck, patchAudience, patchHostTypes, setRoomFactor, setPrinciples, setDepositPercent, setPaymentFlowCard, setPaymentFlowCheck,
+import { appendAdminLog, patchApplication, patchTaxQuestion, setBacklog, setLaunchCheck, patchLabState, patchOnboarding, ensureHostIntro, patchChannelAccount, patchLaunchPhase, setMachineCondition, setLaunchTarget, patchPlaces, setPlatformSignal, patchStair, setRelease, setEmailTemplate, markLaunchMailSent, addLibraryImage, removeLibraryImage, patchPyramid, patchMotor, patchOwnStay, addOwnStay, deleteOwnStay, addLaunchEvent, patchLaunchEvent, deleteLaunchEvent, addLaunchExpense, deleteLaunchExpense, setLaunchBudget, setProfileCheck, patchAudience, patchHostTypes, setRoomFactor, setPrinciples, setDepositPercent, setPaymentFlowCard, setPaymentFlowCheck, setCoverDecision,
   addAcquisitionContact, patchAcquisitionContact, removeAcquisitionContact, setAcquisitionTemplate, bumpAcquisitionDms, setFundingDoc, setLocation, patchTicket, setReceipt, setTaskState, pushWithdrawal, setApplicationStatus } from "./store";
 import { sendTemplate } from "@/lib/email/send";
 import { waitlistUnsubscribeHref } from "@/lib/waitlistSignup";
@@ -500,6 +500,11 @@ export function useAdminActions() {
     setPaymentFlowCheck(key: string, done: boolean) {
       setPaymentFlowCheck(key, done);
       appendAdminLog("payment_flow", `${done ? "✓" : "○"} ${key}`, by);
+    },
+    /** System › Bilder: a candidate approved ✓ / rejected ✗ in a pool, or its focal point set. */
+    setCoverDecision(id: string, pool: string, decision: { approved?: boolean; focal?: { x: number; y: number } }) {
+      setCoverDecision(id, { ...(decision.approved !== undefined ? { pools: { [pool]: decision.approved } } : {}), ...(decision.focal ? { focal: decision.focal } : {}) });
+      appendAdminLog("cover_review", `${pool} · ${id} · ${decision.approved === undefined ? "Fokus" : decision.approved ? "✓" : "✗"}`, by);
     },
     /** System › Einstellungen: the deposit rule in % (the money system). */
     setDepositPercent(value: number) {

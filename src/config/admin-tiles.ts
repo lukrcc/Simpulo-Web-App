@@ -277,7 +277,7 @@ export const ADMIN_PAGES: Readonly<Record<AdminPageKey, AdminPageDef>> = {
   // System: its overview's four sections belong to Einstellungen (Phase, Werte), Tools and Launch-Vorbereitung (the checklist).
   system: {
     path: "/admin/platform",
-    capsules: caps("overview", "settings", "tools", "prepare"),
+    capsules: caps("overview", "settings", "tools", "prepare", "images"),
     tiles: {},
   },
   // Zeitplan: Zeitleiste (neutral) and one capsule per lane – Code lilac · Marketing yellow · Vorbereitung orange · Launch pink; a bar on the

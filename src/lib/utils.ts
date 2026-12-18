@@ -1,6 +1,7 @@
 import { guestFee, stayMonths, withGuestFee } from "./fees";
 import { CURRENCY_CODES } from "./currency";
 import { VIBES } from "./catalog";
+import { getHouseCover } from "./covers/getHouseCover";
 import type { Currency, Stay, TypicalDayStop, User } from "./types";
 
 const DAY_MS = 86_400_000;
@@ -120,14 +121,17 @@ export function makeId(prefix: string): string {
 export { VIBES };
 
 /**
- * A House's own photos, cover first: the place and the activity. Houses opened in the app have no theme photos (there's
- * no step for them yet), so the host's other photos fill in, and as a last resort their face.
+ * A House's photos, cover first (CLAUDE.md "Titelbilder aus kuratierten Themen-Pools"): the cover comes from getHouseCover – the host's own
+ * upload, else the curated pool of its interest / category / "together" – then its other photos. A listing link's preview image is never
+ * shown. Without an id (a draft preview) the House's own photos as before; the host's photos only as the last resort.
  */
-export function housePhotos(stay: Pick<Stay, "photos" | "coverImageOverride">, host?: Pick<User, "photos">): string[] {
-  const themes = stay.photos?.length ? stay.photos : (host?.photos.slice(1) ?? []);
-  // A pinned cover replaces the first theme photo (and isn't shown twice).
+export function housePhotos(stay: Pick<Stay, "photos" | "coverImageOverride"> & Partial<Stay>, host?: Pick<User, "photos">): string[] {
+  const safe = (stay.photos ?? []).filter((p) => stay.photoInfo?.[p]?.source !== "listing_preview");
+  const themes = safe.length ? safe : (host?.photos.slice(1) ?? []);
   const own = stay.coverImageOverride ? [stay.coverImageOverride, ...themes.slice(1).filter((p) => p !== stay.coverImageOverride)] : themes;
-  return own.length > 0 ? own : (host?.photos.slice(0, 1) ?? []);
+  const cover = stay.id ? getHouseCover(stay as Stay)?.src : undefined;
+  const list = cover ? [cover, ...own.filter((p) => p !== cover)] : own;
+  return list.length > 0 ? list : (host?.photos.slice(0, 1) ?? []);
 }
 
 /** Every common currency (src/lib/currency.ts), for the pickers. */

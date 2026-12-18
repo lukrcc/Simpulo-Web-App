@@ -8,5 +8,7 @@ export const SYSTEM_CARDS: readonly CardDef[] = [
   { topic: "values", icon: "SlidersHorizontal", tab: "settings", focus: "values", main: "values", subs: ["hideCategory", "removeAll"] },
   // Freigaben (CLAUDE.md "Link-Vorschau für Unterkunfts-Links"): how many product features are released.
   { topic: "releases", icon: "SlidersHorizontal", tab: "settings", focus: "releases", main: "releases", target: false },
+  // Bilder (CLAUDE.md "Titelbilder aus kuratierten Themen-Pools"): the curated cover pools – approved pictures, full pools.
+  { topic: "images", icon: "Image", tab: "images", main: "covers", subs: ["coverPools", "coverFull"], target: false },
   { topic: "log", icon: "ScrollText", tab: "", href: "/admin/log", main: "log", subs: ["today"] },
 ];

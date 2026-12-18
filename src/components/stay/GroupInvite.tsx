@@ -19,7 +19,7 @@ import { findUser, useStore } from "@/lib/store";
 import type { JoinRequest } from "@/lib/types";
 import { useHydrated } from "@/lib/useHydrated";
 import { useNow } from "@/lib/useNow";
-import { cn, firstName } from "@/lib/utils";
+import { cn, firstName, housePhotos } from "@/lib/utils";
 
 /** The group requests waiting for my answer (by account): not answered, not run out, the request still open or accepted. */
 export function useMyGroupInvites(): JoinRequest[] {
@@ -52,7 +52,7 @@ export function GroupInviteCard({ request, token, compact = false }: { request: 
   return (
     <div id={`invite-${request.id}`} data-group-invite className={cn("scroll-mt-24 flex gap-4 rounded-(--card-radius) bg-(--surface) p-4 shadow-(--shadow-card)", !compact && "md:p-6")}>
       <Link href={`/house/${stay.slug}`} className={cn("relative shrink-0 overflow-hidden rounded-2xl bg-(--fill)", compact ? "size-16" : "size-24")}>
-        {stay.photos?.[0] && <Img src={stay.photos[0]} alt="" fill sizes="96px" className="object-cover" />}
+        {housePhotos(stay)[0] && <Img src={housePhotos(stay)[0]} alt="" fill sizes="96px" className="object-cover" />}
       </Link>
       <div className="min-w-0 flex-1">
         <p className={cn("text-ink", compact ? "text-body font-semibold" : "text-h3")}>{t("title", { name, title: stay.title })}</p>
