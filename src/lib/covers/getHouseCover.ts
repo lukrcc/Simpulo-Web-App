@@ -1,6 +1,8 @@
 // The one place that picks a House's title picture (CLAUDE.md "Karten: ein großes Foto", "Titelbilder aus kuratierten Themen-Pools"). Houses
 // and ideas keep their data; only the cover comes from here – later a curated library replaces the API pools behind these same functions.
 // Order:
+// The social rule (CLAUDE.md "Explore-Karten = soziales Titelbild"): a card shows people doing something together – the social candidates
+// (lib/data/socialCovers.ts) come before the theme pools, and in a tropical place no snow, winter or ski picture is ever used.
 //  ⓪ the House's stored cover (`coverImage`: picture + photographer/source, set from the image API – ideas, mock Houses, Start a House)
 //  ① a real photo of the place – the host's own upload, or (later, behind PLACE_PHOTOS_AS_COVER) the photos of its Simpulo Place
 //  ② the pool of the House's first / strongest interest
@@ -10,7 +12,9 @@
 // Within a row (Explore, Start a House) the caller walks `coverChoicesOf` so no picture shows twice.
 import candidatesJson from "@/lib/data/coverCandidates.json";
 import { COVER_POOLS, INTEREST_POOL, SOURCE_NAME, type CoverCandidate, type CoverPoolId } from "@/lib/data/coverPools";
-import { interestsOf, taxonomyOf } from "@/lib/data/taxonomy";
+import { interestsOf, taxonomyOf, type PeopleKey } from "@/lib/data/taxonomy";
+import { climateOf, fitsClimate, type ClimateRegion } from "@/lib/data/regions";
+import { SOCIAL_CANDIDATES, type SocialCandidate } from "@/lib/data/socialCovers";
 import type { Stay } from "@/lib/mock";
 
 const CANDIDATES = candidatesJson as CoverCandidate[];
@@ -85,8 +89,8 @@ function ownPhoto(stay: CoverStay): string | null {
 
 export interface HouseCover {
   src: string;
-  /** "own" – a real photo of the place; otherwise the pool it came from */
-  pool: CoverPoolId | "own";
+  /** "own" – a real photo of the place; "social" – a group picture (lib/data/socialCovers.ts); otherwise the pool it came from */
+  pool: CoverPoolId | "own" | "social";
   candidate: CoverCandidate | null;
   focal?: { x: number; y: number };
 }
@@ -106,10 +110,18 @@ export function coverChoicesOf(stay: CoverStay): HouseCover[] {
   }
   if (!COVER_PHOTO_POOLS) return out;
   const h = hash(stay.id);
+  const climate = climateOf(stay as Parameters<typeof climateOf>[0]);
+  // ②③ the social pictures: the House's category first, then "open" (Anyone – friends together).
+  for (const s of socialOf(stay, climate)) {
+    if (seen.has(s.url)) continue;
+    seen.add(s.url);
+    out.push(socialToCover(s));
+  }
+  // ④ the theme pools – the pictures that show people first, never one that doesn't fit the climate.
   for (const pool of poolsOf(stay)) {
-    const list = poolPictures(pool);
-    for (let i = 0; i < list.length; i++) {
-      const c = list[(h + i) % list.length];
+    const list = poolPictures(pool).filter((c) => fitsClimate(climate, `${c.query} ${c.sourceUrl}`));
+    const ordered = [...list.map((_, i) => list[(h + i) % list.length])].sort((a, b) => Number(looksSocial(b)) - Number(looksSocial(a)));
+    for (const c of ordered) {
       if (seen.has(c.url)) continue;
       seen.add(c.url);
       out.push(toCover(c, pool));
@@ -195,4 +207,35 @@ export function coverSuggestionsOf(stay: CoverStay, n = 6): import("@/lib/data/i
     .slice(0, n)
     .map(({ candidate: k, focal }) => ({ src: k!.url, focal, photographer: k!.photographer, source: k!.source, sourceUrl: k!.sourceUrl, license: k!.license, query: k!.query }));
 }
+
+/** A pool picture whose photo page names people together (the API's slug) – used before the others. */
+const looksSocial = (c: CoverCandidate) => /(people|friends|group|crowd|class|students|together|team|couple|party)/i.test(c.sourceUrl.split("/").slice(-2).join(" "));
+
+/** The social candidates for a House: its main category, then "open", fitting its climate, deterministic per House. */
+function socialOf(stay: CoverStay, climate: ClimateRegion): SocialCandidate[] {
+  const main = (taxonomyOf(stay).people[0] ?? "open") as PeopleKey;
+  const h = hash(stay.id);
+  const fits = (c: SocialCandidate) => (c.climates.length === 0 || c.climates.includes(climate)) && fitsClimate(climate, `${c.query} ${c.sourceUrl}`);
+  // Groups and single people taking turns (about half groups), the start varied by House.
+  const pick = (cat: PeopleKey) => {
+    const list = SOCIAL_CANDIDATES.filter((c) => c.categories.includes(cat) && fits(c));
+    const rot = (xs: SocialCandidate[]) => xs.map((_, i) => xs[(h + i) % xs.length]);
+    const groups = rot(list.filter((c) => c.group));
+    const singles = rot(list.filter((c) => !c.group));
+    const [first, second] = h % 2 ? [groups, singles] : [singles, groups];
+    const out: SocialCandidate[] = [];
+    for (let i = 0; i < Math.max(first.length, second.length); i++) {
+      if (first[i]) out.push(first[i]);
+      if (second[i]) out.push(second[i]);
+    }
+    return out;
+  };
+  return [...pick(main), ...(main === "open" ? [] : pick("open"))];
+}
+
+const socialToCover = (c: SocialCandidate): HouseCover => ({
+  src: c.url,
+  pool: "social",
+  candidate: { id: c.id, url: c.url, photographer: c.photographer, source: c.source as CoverCandidate["source"], sourceUrl: c.sourceUrl, license: c.license, query: c.query, pools: [], preApproved: [] },
+});
 

@@ -1,0 +1,898 @@
+[
+ {
+  "id": "px-8247888",
+  "url": "/mock/houses/s2/2.webp",
+  "photographer": "Kokodicky",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/woman-bali-beach-travel-adventure-8247888/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "uluwatu cliff",
+  "categories": [
+   "adventurers"
+  ],
+  "climates": [
+   "tropical"
+  ],
+  "group": false
+ },
+ {
+  "id": "px-4376412",
+  "url": "/mock/houses/s2/3.webp",
+  "photographer": "thepianotuner",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/surfer-people-beach-bali-balangan-4376412/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "bali sunset",
+  "categories": [
+   "active",
+   "adventurers"
+  ],
+  "climates": [
+   "tropical"
+  ],
+  "group": true
+ },
+ {
+  "id": "px-4309021",
+  "url": "/mock/houses/s3/3.webp",
+  "photographer": "mat_hias",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/algarve-surfer-running-sea-coast-4309021/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "surfer portugal",
+  "categories": [
+   "active"
+  ],
+  "climates": [],
+  "group": false
+ },
+ {
+  "id": "px-5288635",
+  "url": "/mock/houses/s4/2.webp",
+  "photographer": "Sammy-Sander",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/boxing-box-fight-boxer-sports-5288635/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "boxing gym",
+  "categories": [
+   "active"
+  ],
+  "climates": [],
+  "group": false
+ },
+ {
+  "id": "px-1772102",
+  "url": "/mock/houses/s8/1.webp",
+  "photographer": "laterjay",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/street-students-walking-young-city-1772102/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "backpackers friends",
+  "categories": [
+   "students",
+   "open"
+  ],
+  "climates": [],
+  "group": true
+ },
+ {
+  "id": "px-1298623",
+  "url": "/mock/houses/s9/3.webp",
+  "photographer": "466654",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/surf-surfer-board-beach-surfing-1298623/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "surfer sunset",
+  "categories": [
+   "active"
+  ],
+  "climates": [
+   "tropical",
+   "mediterranean"
+  ],
+  "group": false
+ },
+ {
+  "id": "px-8575523",
+  "url": "/mock/houses/s10/1.webp",
+  "photographer": "Yolanda_Jost",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/digital-nomad-woman-beach-laptop-8575523/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "laptop beach",
+  "categories": [
+   "remote",
+   "founders"
+  ],
+  "climates": [
+   "tropical"
+  ],
+  "group": false
+ },
+ {
+  "id": "px-2093816",
+  "url": "/mock/houses/s11/1.webp",
+  "photographer": "standuppaddle",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/woman-pilates-yoga-girl-stretch-2093816/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "pilates",
+  "categories": [
+   "wellness"
+  ],
+  "climates": [],
+  "group": false
+ },
+ {
+  "id": "px-890885",
+  "url": "/mock/houses/s12/1.webp",
+  "photographer": "752910",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/man-cook-cooking-cut-food-meat-890885/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "cooking friends",
+  "categories": [
+   "wellness",
+   "open"
+  ],
+  "climates": [],
+  "group": false
+ },
+ {
+  "id": "px-642573",
+  "url": "/mock/houses/s16/3.webp",
+  "photographer": "jboelhower",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/weights-workout-exercise-fitness-642573/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "gym weights",
+  "categories": [
+   "active"
+  ],
+  "climates": [],
+  "group": false
+ },
+ {
+  "id": "px-6326482",
+  "url": "/mock/houses/s17/3.webp",
+  "photographer": "leducchinh61900",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/travel-wanderlust-couple-waterfalls-6326482/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "backpacker travel",
+  "categories": [
+   "adventurers"
+  ],
+  "climates": [
+   "tropical"
+  ],
+  "group": true
+ },
+ {
+  "id": "px-7442290",
+  "url": "/mock/houses/s22/1.webp",
+  "photographer": "viarami",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/thailand-market-bangkok-asia-crowd-7442290/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "bangkok night market",
+  "categories": [
+   "open",
+   "creators"
+  ],
+  "climates": [
+   "tropical"
+  ],
+  "group": true
+ },
+ {
+  "id": "px-3960620",
+  "url": "/mock/houses/s23/3.webp",
+  "photographer": "wndj",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/man-beach-bali-wave-shores-sea-3960620/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "bali surf",
+  "categories": [
+   "active"
+  ],
+  "climates": [
+   "tropical"
+  ],
+  "group": false
+ },
+ {
+  "id": "px-2604151",
+  "url": "/mock/houses/s28/3.webp",
+  "photographer": "StockSnap",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/people-girl-exercise-fitness-2604151/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "boxing gym",
+  "categories": [
+   "active",
+   "wellness"
+  ],
+  "climates": [],
+  "group": true
+ },
+ {
+  "id": "px-9066836",
+  "url": "/mock/houses/s29/2.webp",
+  "photographer": "Surprising_Media",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/couple-people-friends-street-girl-9066836/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "friends talking cafe",
+  "categories": [
+   "open"
+  ],
+  "climates": [
+   "mediterranean",
+   "european city"
+  ],
+  "group": true
+ },
+ {
+  "id": "px-5662898",
+  "url": "/mock/houses/s31/3.webp",
+  "photographer": "Digtallife",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/girl-surf-waves-surfer-female-5662898/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "surfer wave",
+  "categories": [
+   "active"
+  ],
+  "climates": [
+   "tropical",
+   "mediterranean"
+  ],
+  "group": false
+ },
+ {
+  "id": "px-2805903",
+  "url": "/mock/houses/s33/1.webp",
+  "photographer": "maxmann",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/climb-rockclimbing-climber-rock-2805903/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "rock climbing",
+  "categories": [
+   "active",
+   "adventurers"
+  ],
+  "climates": [],
+  "group": false
+ },
+ {
+  "id": "px-709321",
+  "url": "/mock/houses/s33/3.webp",
+  "photographer": "JudiCBell",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/rock-climb-man-mountain-sport-709321/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "climber cliff",
+  "categories": [
+   "adventurers"
+  ],
+  "climates": [
+   "mountain",
+   "mediterranean"
+  ],
+  "group": false
+ },
+ {
+  "id": "px-3290293",
+  "url": "/mock/houses/s34/1.webp",
+  "photographer": "karabulakastan",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/kettlebell-fitness-crossfit-fit-3290293/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "crossfit workout",
+  "categories": [
+   "active"
+  ],
+  "climates": [],
+  "group": false
+ },
+ {
+  "id": "px-1498233",
+  "url": "/mock/houses/s35/1.webp",
+  "photographer": "KeithJJ",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/runner-athlete-run-fitness-sport-1498233/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "marathon runners",
+  "categories": [
+   "active"
+  ],
+  "climates": [],
+  "group": false
+ },
+ {
+  "id": "px-890877",
+  "url": "/mock/houses/s37/1.webp",
+  "photographer": "752910",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/man-guitarist-music-guitar-890877/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "music studio",
+  "categories": [
+   "creators"
+  ],
+  "climates": [],
+  "group": false
+ },
+ {
+  "id": "px-1822679",
+  "url": "/mock/houses/s40/2.webp",
+  "photographer": "sasint",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/female-library-student-study-1822679/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "students studying library",
+  "categories": [
+   "students"
+  ],
+  "climates": [],
+  "group": false
+ },
+ {
+  "id": "px-2569404",
+  "url": "/mock/houses/s41/1.webp",
+  "photographer": "StockSnap",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/people-girl-woman-office-work-bag-2569404/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "woman laptop",
+  "categories": [
+   "remote",
+   "founders"
+  ],
+  "climates": [
+   "european city"
+  ],
+  "group": true
+ },
+ {
+  "id": "px-4658068",
+  "url": "/mock/houses/s44/1.webp",
+  "photographer": "IngePix",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/concert-celebrate-music-people-4658068/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "music festival crowd",
+  "categories": [
+   "open",
+   "creators"
+  ],
+  "climates": [],
+  "group": true
+ },
+ {
+  "id": "px-4631503",
+  "url": "/mock/houses/s48/2.webp",
+  "photographer": "coworkingbansko",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/women-working-digital-startup-4631503/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "digital nomad",
+  "categories": [
+   "founders",
+   "remote"
+  ],
+  "climates": [],
+  "group": true
+ },
+ {
+  "id": "px-828744",
+  "url": "/mock/houses/s1/1.webp",
+  "photographer": "scottwebb",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/training-pull-up-workout-fitness-828744/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "gym training",
+  "categories": [
+   "active"
+  ],
+  "climates": [],
+  "group": false
+ },
+ {
+  "id": "px-7440988",
+  "url": "/mock/houses/s11/2.webp",
+  "photographer": "ALetelier",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/yoga-pilates-exercise-sport-relax-7440988/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "pilates class",
+  "categories": [
+   "wellness"
+  ],
+  "climates": [],
+  "group": false
+ },
+ {
+  "id": "px-7816702",
+  "url": "/mock/houses/s47/1.webp",
+  "photographer": "matooki",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/man-beach-surf-surfing-ocean-7816702/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "surfer",
+  "categories": [
+   "active"
+  ],
+  "climates": [
+   "tropical",
+   "mediterranean"
+  ],
+  "group": false
+ },
+ {
+  "id": "px-2583442",
+  "url": "/mock/houses/s27/2.webp",
+  "photographer": "StockSnap",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/girl-woman-office-work-coffee-2583442/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "office laptop",
+  "categories": [
+   "remote",
+   "founders"
+  ],
+  "climates": [
+   "european city"
+  ],
+  "group": false
+ },
+ {
+  "id": "px-5736160",
+  "url": "/mock/houses/x5/2.webp",
+  "photographer": "jannonivergall",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/concert-crowd-party-disco-5736160/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "festival crowd sunset",
+  "categories": [
+   "open"
+  ],
+  "climates": [],
+  "group": true
+ },
+ {
+  "id": "px-7363525",
+  "url": "/mock/houses/x5/1.webp",
+  "photographer": "ArminEP",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/man-musician-instrument-saxophone-7363525/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "music festival stage lights",
+  "categories": [
+   "creators"
+  ],
+  "climates": [],
+  "group": false
+ },
+ {
+  "id": "px-51627",
+  "url": "/mock/houses/x25/1.webp",
+  "photographer": "ArtTower",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/tango-couple-dancing-51627/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "buenos aires palermo street",
+  "categories": [
+   "open"
+  ],
+  "climates": [
+   "mediterranean",
+   "european city"
+  ],
+  "group": true
+ },
+ {
+  "id": "px-661553",
+  "url": "/mock/houses/x25/2.webp",
+  "photographer": "pixelia",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/dance-argentinian-tango-couple-661553/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "argentinian asado grill",
+  "categories": [
+   "open"
+  ],
+  "climates": [
+   "mediterranean",
+   "european city"
+  ],
+  "group": true
+ },
+ {
+  "id": "px-190026",
+  "url": "/mock/houses/x25/4.webp",
+  "photographer": "ArtTower",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/tango-dancing-partners-dancers-190026/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "tango milonga",
+  "categories": [
+   "open"
+  ],
+  "climates": [
+   "mediterranean",
+   "european city"
+  ],
+  "group": true
+ },
+ {
+  "id": "px-689609",
+  "url": "/mock/houses/x26/4.webp",
+  "photographer": "pixelia",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/dance-couple-waltz-689609/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "dance couple",
+  "categories": [
+   "open"
+  ],
+  "climates": [
+   "european city"
+  ],
+  "group": true
+ },
+ {
+  "id": "px-15926",
+  "url": "/mock/houses/x27/1.webp",
+  "photographer": "PublicDomainPictures",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/active-cold-female-girl-mountain-15926/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "ski chalet snow",
+  "categories": [
+   "adventurers"
+  ],
+  "climates": [
+   "mountain"
+  ],
+  "group": false
+ },
+ {
+  "id": "px-4799483",
+  "url": "/mock/houses/x27/2.webp",
+  "photographer": "creative-thoughts",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/skier-ski-skiing-winter-snow-4799483/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "skiers mountain sunny",
+  "categories": [
+   "active",
+   "adventurers"
+  ],
+  "climates": [
+   "mountain"
+  ],
+  "group": false
+ },
+ {
+  "id": "px-1852890",
+  "url": "/mock/houses/x28/4.webp",
+  "photographer": "Pexels",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/beach-surfboard-surfer-girl-surfing-1852890/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "surfboards rack",
+  "categories": [
+   "active"
+  ],
+  "climates": [
+   "tropical",
+   "mediterranean"
+  ],
+  "group": false
+ },
+ {
+  "id": "px-1553938",
+  "url": "/mock/houses/x29/1.webp",
+  "photographer": "Erdmann-Crew",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/kite-surfing-sea-wind-sports-1553938/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "kitesurfing tarifa",
+  "categories": [
+   "active",
+   "adventurers"
+  ],
+  "climates": [
+   "tropical",
+   "mediterranean"
+  ],
+  "group": false
+ },
+ {
+  "id": "px-480459",
+  "url": "/mock/houses/x32/1.webp",
+  "photographer": "cegoh",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/climbing-rope-rappelling-wall-rock-480459/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "rock climbing thailand cliff",
+  "categories": [
+   "adventurers"
+  ],
+  "climates": [],
+  "group": false
+ },
+ {
+  "id": "px-3586817",
+  "url": "/mock/houses/x36/1.webp",
+  "photographer": "HeungSoon",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/running-athletics-exercise-track-3586817/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "marathon runners city",
+  "categories": [
+   "active"
+  ],
+  "climates": [],
+  "group": false
+ },
+ {
+  "id": "px-4961494",
+  "url": "/mock/houses/x36/3.webp",
+  "photographer": "trungbart97",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/run-beach-ocean-people-fitness-4961494/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "running beach morning",
+  "categories": [
+   "active",
+   "wellness"
+  ],
+  "climates": [
+   "tropical",
+   "mediterranean"
+  ],
+  "group": true
+ },
+ {
+  "id": "px-10008760",
+  "url": "/mock/houses/x37/2.webp",
+  "photographer": "Nala_Subrada",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/kenya-running-athletes-marathon-10008760/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "iten rift valley",
+  "categories": [
+   "active"
+  ],
+  "climates": [],
+  "group": true
+ },
+ {
+  "id": "px-2575354",
+  "url": "/mock/houses/x37/1.webp",
+  "photographer": "12019",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/india-man-silhouette-running-2575354/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "runners",
+  "categories": [
+   "active",
+   "wellness"
+  ],
+  "climates": [
+   "tropical"
+  ],
+  "group": false
+ },
+ {
+  "id": "px-7028713",
+  "url": "/mock/houses/x38/1.webp",
+  "photographer": "southernmen",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/muay-thai-training-fighter-woman-7028713/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "muay thai pad training",
+  "categories": [
+   "active"
+  ],
+  "climates": [
+   "tropical"
+  ],
+  "group": false
+ },
+ {
+  "id": "px-7140334",
+  "url": "/mock/houses/x39/1.webp",
+  "photographer": "Anilsharma26",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/shamatajofficial-yoga-yogini-7140334/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "yoga shala jungle",
+  "categories": [
+   "wellness"
+  ],
+  "climates": [
+   "tropical"
+  ],
+  "group": false
+ },
+ {
+  "id": "px-9708719",
+  "url": "/mock/houses/x39/3.webp",
+  "photographer": "ramjain",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/ram-jain-yoga-teacher-9708719/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "breathwork meditation group",
+  "categories": [
+   "wellness"
+  ],
+  "climates": [],
+  "group": false
+ },
+ {
+  "id": "px-5431169",
+  "url": "/mock/houses/x43/4.webp",
+  "photographer": "zs_photography_s",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/man-singer-singing-voice-vocal-5431169/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "live music small venue",
+  "categories": [
+   "creators"
+  ],
+  "climates": [],
+  "group": false
+ },
+ {
+  "id": "px-476977",
+  "url": "/mock/houses/x47/1.webp",
+  "photographer": "videorevive",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/girl-school-university-education-476977/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "students studying table",
+  "categories": [
+   "students"
+  ],
+  "climates": [],
+  "group": false
+ },
+ {
+  "id": "px-5663931",
+  "url": "/mock/houses/x50/1.webp",
+  "photographer": "Alexandr33",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/girl-sea-beach-female-walking-5663931/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "kings day amsterdam orange",
+  "categories": [
+   "adventurers",
+   "wellness"
+  ],
+  "climates": [
+   "tropical",
+   "mediterranean"
+  ],
+  "group": false
+ },
+ {
+  "id": "px-6078679",
+  "url": "/mock/houses/x9/2.webp",
+  "photographer": "Sum2000",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/students-group-meeting-discussion-6078679/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "meeting",
+  "categories": [
+   "students",
+   "founders"
+  ],
+  "climates": [],
+  "group": true
+ },
+ {
+  "id": "px-4836396",
+  "url": "/mock/houses/x10/4.webp",
+  "photographer": "radu_floryn22",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/girl-office-work-business-students-4836396/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "presentation",
+  "categories": [
+   "students",
+   "remote"
+  ],
+  "climates": [],
+  "group": true
+ },
+ {
+  "id": "px-5610924",
+  "url": "/mock/houses/x12/2.webp",
+  "photographer": "fietzfotos",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/paragliding-wind-surfing-lake-5610924/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "kitesurfing",
+  "categories": [
+   "adventurers",
+   "active"
+  ],
+  "climates": [
+   "mountain",
+   "mediterranean"
+  ],
+  "group": false
+ },
+ {
+  "id": "px-7323261",
+  "url": "/mock/houses/x41/4.webp",
+  "photographer": "Kyle\u4e1c\u541b",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/morocco-woman-swing-swimming-pool-7323261/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "rooftop morocco sunset",
+  "categories": [
+   "wellness",
+   "open"
+  ],
+  "climates": [
+   "mediterranean"
+  ],
+  "group": false
+ },
+ {
+  "id": "px-6803845",
+  "url": "/mock/houses/x8/3.webp",
+  "photographer": "Mariakray",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/woman-swimming-pool-resort-vacation-6803845/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "pool party friends",
+  "categories": [
+   "wellness"
+  ],
+  "climates": [
+   "tropical"
+  ],
+  "group": false
+ },
+ {
+  "id": "px-7706053",
+  "url": "/mock/homes/table-7.webp",
+  "photographer": "Surprising_Media",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/terrace-people-tourists-restaurant-7706053/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "terrace dining table",
+  "categories": [
+   "open"
+  ],
+  "climates": [
+   "mediterranean",
+   "european city",
+   "tropical"
+  ],
+  "group": true
+ },
+ {
+  "id": "px-7853377",
+  "url": "/mock/homes/rooftop-8.webp",
+  "photographer": "imperioame",
+  "source": "pixabay",
+  "sourceUrl": "https://pixabay.com/photos/darling-terrace-buildings-people-7853377/",
+  "license": "https://pixabay.com/service/license-summary/",
+  "query": "terrace lounge chairs",
+  "categories": [
+   "open"
+  ],
+  "climates": [
+   "european city",
+   "mediterranean"
+  ],
+  "group": true
+ }
+]

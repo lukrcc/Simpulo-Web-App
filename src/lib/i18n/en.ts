@@ -3120,6 +3120,11 @@ const en = {
     },
     "unlistedHint": "Your House is live via your link. It appears on Explore once Simpulo opens in your city.",
     "page": {
+      "placeHero": {
+        "viewListing": "View listing ↗",
+        "linkMembers": "Place: {place} · link shared with members",
+        "notChosen": "Place not chosen yet – the crew picks it together"
+      },
       /** The House page from 1100px in the card style (components/stay/HouseDesktop.tsx) */
       "bar": {
         "label": "Join this House",

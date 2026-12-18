@@ -9,14 +9,18 @@
 //     chat) · A typical day · House rules (only with data);
 //   – "More houses like this" under it (the caller).
 // Phones: the head row is ‹ Back and the icons, the capsule a fixed bar at the bottom; the hero in one column.
+import { shadeOf } from "@/components/HouseCard";
+import { Img } from "@/components/ui/Img";
+import { HousePhotos } from "@/components/stay/HousePhotos";
+import { canSeePlaceUrl } from "@/lib/placeAccess";
+import { useLinkPreview } from "@/lib/useLinkPreview";
+import { useHydrated } from "@/lib/useHydrated";
 import { COVER_PHOTO_POOLS, coverCreditOf } from "@/lib/covers/getHouseCover";
-import { CoverCredit } from "@/components/create/CoverPicker";
-import { BadgeCheck, ChevronLeft, Globe, Lock, MessageCircle, Share, TriangleAlert, UserCheck } from "lucide-react";
+import { BadgeCheck, ChevronLeft, Globe, Lock, MessageCircle, Share, TriangleAlert, UserCheck, Home } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
-import { HouseCard } from "@/components/HouseCard";
 import { CurrencySheet } from "@/components/layout/CurrencyPicker";
 import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { buttonStyles } from "@/components/ui/ActionButton";
@@ -333,7 +337,6 @@ function HouseHero({ archive, stay, host, crew, conflict, onMessageHost }: { arc
     languages.join(", ") || null,
   ].filter((x): x is string => Boolean(x));
   const interests = (stay.tags?.length ? stay.tags : stay.interests ?? []).slice(0, 6);
-  const cover = housePhotos(stay, host)[0];
   // The place as a line (CLAUDE.md "House-Detail"): its kind and own/shared room – never the place itself (the House chat has that).
   const tPlace = useTranslations("house.page.detail.placeLine");
   const kind = accommodationOf(stay.accommodationType);
@@ -342,12 +345,10 @@ function HouseHero({ archive, stay, host, crew, conflict, onMessageHost }: { arc
   const hostHouses = host ? store.stays.filter((s) => s.hostId === host.id && !s.isExample && s.status !== "draft" && s.status !== "draft_unclaimed").length : 0;
   return (
     <div data-house-hero className="grid gap-(--card-gap) md:grid-cols-[minmax(0,40fr)_minmax(0,60fr)]">
-      {/* ONE cover (CLAUDE.md "House-Detail": the vibe or the city, never the real place – findable by image search otherwise): no gallery, no
-          counter, no arrows; the host's pill top left stays. Phones 16:9; from 744px the box's height (object-fit: cover), at least 4:5. */}
+      {/* The hero shows the PLACE, not the social title picture (CLAUDE.md "Explore-Karten = soziales Titelbild" › House-Seite): a chosen
+          place's photos; an outside link's preview for members and those who asked to join; otherwise a quiet placeholder. */}
       <div className="flex min-w-0 flex-col gap-1.5">
-        <HouseCard stay={stay} host={host} crew={crew} gallery eager tabLinked noSave photos={cover ? [cover] : undefined} className="max-md:aspect-video md:aspect-auto md:flex-1 md:min-h-[clamp(360px,calc((100vw-2*var(--page-gutter))*0.4*1.25),640px)]" />
-        {/* An Unsplash cover: "Photo by NAME on Unsplash" under it, both linked (CLAUDE.md "Cover-Bilder"). */}
-        {COVER_PHOTO_POOLS && stay.cover && stay.cover.url === cover && <CoverCredit cover={stay.cover} className="px-1" />}
+        <PlaceHero stay={stay} />
       </div>
       <div data-house-box className="ground-dark flex min-w-0 flex-col rounded-(--card-radius) p-6 text-ink md:p-7">
         <div className="flex items-center justify-between gap-3">
@@ -582,6 +583,57 @@ function CrewFaces({ stay, crew }: { stay: Stay; crew: User[] }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+const HERO_BOX = "relative overflow-hidden rounded-(--card-radius) max-md:aspect-video md:flex-1 md:min-h-[clamp(360px,calc((100vw-2*var(--page-gutter))*0.4*1.25),640px)]";
+
+/** The House page's hero: where the crew will live. Place chosen → its photos (gallery). Outside link → the listing's preview with its picture
+ *  only for the host, the crew and anyone who asked to join (plus "View listing ↗"); everyone else "Place: <area> · link shared with members".
+ *  No place yet → "Place not chosen yet – the crew picks it together". */
+function PlaceHero({ stay }: { stay: Stay }) {
+  const t = useTranslations("house.page.placeHero");
+  const store = useStore();
+  const me = store.currentUserId;
+  const hydrated = useHydrated();
+  const place = store.places.find((p) => p.id === (stay.simpuloPlaceId ?? stay.placeId));
+  const url = stay.listing?.url ?? stay.accommodationLink ?? stay.placeChoice?.url ?? null;
+  const asked = !!me && store.joinRequests.some((r) => r.stayId === stay.id && r.userId === me && r.status !== "declined");
+  const member = hydrated && (canSeePlaceUrl(stay, me, store.joinRequests) || asked);
+  const preview = useLinkPreview(member && !place?.photos.length ? url : null, stay.listing?.title);
+  const city = stay.location.city || stay.city;
+  const area = stay.location.area ? `${stay.location.area}, ${city}` : city;
+  if (place?.photos.length) {
+    return (
+      <div data-place-hero="place" className={HERO_BOX}>
+        <HousePhotos photos={place.photos} title={place.name} />
+      </div>
+    );
+  }
+  if (url && member && preview) {
+    return (
+      <div data-place-hero="listing" className={cn(HERO_BOX, "bg-(--fill)")}>
+        {preview.imageUrl ? <Img src={preview.imageUrl} alt="" fill sizes="(min-width: 744px) 40vw, 100vw" className="object-cover" unoptimized /> : null}
+        <span aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: shadeOf() }} />
+        <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 p-5 text-on-image">
+          <p className="line-clamp-2 text-h3 font-semibold">{preview.title || area}</p>
+          <p className="text-small text-on-image/85">{preview.domain}</p>
+          <a href={url} target="_blank" rel="noreferrer" className="w-fit rounded-full bg-on-image px-4 py-2 text-small font-semibold text-(--plate-ink)">
+            {t("viewListing")}
+          </a>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div data-place-hero={url ? "members" : "none"} className={cn(HERO_BOX, "grid place-items-center bg-(--fill) p-6 text-center")}>
+      <div className="flex max-w-[24rem] flex-col items-center gap-3">
+        <span aria-hidden className="grid size-12 place-items-center rounded-full bg-(--surface) text-muted">
+          <Home className="size-6" strokeWidth={1.75} />
+        </span>
+        <p className="text-body-lg text-ink">{url ? t("linkMembers", { place: area }) : t("notChosen")}</p>
+      </div>
+    </div>
   );
 }
 

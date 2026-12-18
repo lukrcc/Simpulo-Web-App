@@ -1,7 +1,6 @@
 "use client";
 import { CardCover } from "@/components/HouseCard";
 import { coverChoicesOf, coverSuggestionsOf } from "@/lib/covers/getHouseCover";
-import type { IdeaCover } from "@/lib/data/ideas";
 import { ThemeIcon } from "@/components/creator/ThemeIcon";
 
 // Start a House – the new flow's own steps (CLAUDE.md "Start a House – vier Schritte"): Start (from scratch), "Where & when?" (place, month,
@@ -799,14 +798,10 @@ export function FinishTitleStep({ form, patch, errorOf, touch, autoTitle }: Step
  */
 export function FinishPhotoStep({ form, patch, photo, onPicked }: Pick<StepProps, "form" | "patch"> & { photo?: string; onPicked: () => void }) {
   const t = useTranslations("create.newFlow.review");
-  // "Pick a cover" (CLAUDE.md "Karten: ein großes Foto"): 6 suggestions from the same source as the cards – the place's pictures first, then
-  // the image API's pools for the category (getHouseCover's coverSuggestionsOf, no portraits) – and an optional upload.
+  // "Pick a cover" (CLAUDE.md "Explore-Karten = soziales Titelbild"): 6 suggestions by the same rule as the cards – people doing something
+  // together, by category and the place's climate (never its name) – from getHouseCover's coverSuggestionsOf; an upload is optional.
   const place = form.city || form.region;
-  const fromPlace = photoChoicesFor(place, 3).map((i) => ({ src: i.src, alt: i.alt, cover: { src: i.src, source: "library" } as IdeaCover }));
-  const fromPools = coverSuggestionsOf({ id: `draft-${place}`, photos: [], people: form.people, activities: form.activities, into: form.into, vibe: form.vibe ?? undefined } as unknown as Stay, 6)
-    .filter((c) => !fromPlace.some((p) => p.src === c.src))
-    .map((c) => ({ src: c.src, alt: c.query ?? "", cover: c }));
-  const images = [...fromPlace, ...fromPools].slice(0, 6);
+  const images = coverSuggestionsOf({ id: `draft-${place}`, photos: [], city: form.city, region: form.region, people: form.people, activities: form.activities, into: form.into, vibe: form.vibe ?? undefined } as unknown as Stay, 6).map((c) => ({ src: c.src, alt: c.query ?? "", cover: c }));
   const upload = (file: File | undefined) => {
     if (!file) return;
     const reader = new FileReader();
