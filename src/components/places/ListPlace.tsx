@@ -1,11 +1,12 @@
 "use client";
 
-// "Rent out a place" – the owner onboarding in FOUR steps (CLAUDE.md "Eigentümer-Onboarding mit Identitätsprüfung"): Start a House's
-// FlowShell, one group of questions a screen, no scrolling. ⓪ Phone + SMS code (mock: 123456) ① Type + location (+ an optional link to the place's listing elsewhere) ② Bedrooms, bathrooms,
+// "Rent out a place" – the owner onboarding in FOUR steps (CLAUDE.md "Settings › Your rentals"): the shared FlowShell step layout,
+// one group of questions a screen. ① Type + location (+ an optional link to the place's listing elsewhere) ② Bedrooms, bathrooms,
 // max guests, price a month, minimum stay (1 month by default) ③ Photos (at least 3) + the owner's promise + an optional registration
-// number → "Save place": a draft until the owner's identity is checked (then "In review"), straight to the owner dashboard. The title is suggested ("Villa in Canggu · 4 bedrooms"), changeable later.
+// number ④ Phone (prefilled from Profile & sign-in – then only confirm; otherwise SMS mock 123456) + identity (Stripe, mock) → "Send for review".
+// "× Save & exit" (top left) keeps a draft and goes back to Settings › Your rentals. The title is suggested ("Villa in Canggu · 4 bedrooms"), changeable later.
 // Calendar import, payouts, more photos, house rules and filming live in Today's "Finish your setup". Mock – no real payments.
-import { Check, ChevronLeft, ChevronRight, Minus, Plus, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Minus, Plus, ShieldCheck, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
@@ -15,6 +16,8 @@ import { Img } from "@/components/ui/Img";
 import { Input } from "@/components/ui/Input";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { useToast } from "@/components/ui/Toast";
+import { Sheet } from "@/components/ui/Sheet";
+import { PayoutOnboardingSlot } from "@/components/payments/Slots";
 import { useFormat } from "@/i18n/format";
 import { MIN_LISTING_PHOTOS, placeById, placeFromListing } from "@/lib/ownPlaces";
 import { useStore } from "@/lib/store";
@@ -22,13 +25,21 @@ import type { Currency, PlaceListing, PlaceType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useSetViewMode } from "@/lib/viewMode";
 import { getCurrentUser } from "@/lib/store";
-import { isIdentityVerified } from "@/lib/ownerIdentity";
+import { isIdentityVerified, useSetOwnerIdentity } from "@/lib/ownerIdentity";
 import { feeForMonth } from "@/lib/fees";
 
-const STEPS = ["phone", "basics", "details", "photos"] as const;
+const STEPS = ["basics", "details", "photos", "verify"] as const;
 /** The mock SMS code (no real SMS). */
 const MOCK_SMS_CODE = "123456";
 type Step = (typeof STEPS)[number];
+/** Country codes for the phone field (the most common for owners first). */
+const DIAL_CODES = ["+49", "+43", "+41", "+44", "+33", "+34", "+351", "+39", "+31", "+1", "+66", "+62", "+84", "+60", "+52", "+57", "+61"] as const;
+/** Splits a stored number ("+49 151 2345678") into its country code and the rest. */
+function splitPhone(n: string | undefined): { dial: string; local: string } {
+  const v = (n ?? "").trim();
+  const dial = [...DIAL_CODES].sort((a, b) => b.length - a.length).find((c) => v.startsWith(c));
+  return dial ? { dial, local: v.slice(dial.length).trim() } : { dial: "+49", local: v.replace(/^\+/, "") };
+}
 /** Whole house · Villa · Large apartment · Other; older listings may carry loft or coliving. */
 const TYPES: readonly PlaceType[] = ["house", "villa", "apartment", "other"];
 /** The kind of place in config/accommodation.ts for each listing type. */
@@ -100,21 +111,29 @@ export function ListPlace() {
       registration: l.registrationNumber ?? "",
     };
   });
-  // ⓪ The phone (once per account – a confirmed number is kept on the profile; only the team sees it).
+  // ④ The phone (prefilled from Profile & sign-in – a confirmed number there only needs a tap; only the team sees it) + identity.
   const me = getCurrentUser(store);
-  const [phone, setPhone] = useState(me?.ownerPhone?.number ?? "");
+  const known = me?.ownerPhone?.number ?? me?.phone;
+  const [dial, setDial] = useState(() => splitPhone(known).dial);
+  const [local, setLocal] = useState(() => splitPhone(known).local);
+  const phone = `${dial} ${local.trim()}`;
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState("");
   const [phoneOk, setPhoneOk] = useState(Boolean(me?.ownerPhone));
-  const phoneValid = /^\+?[\d\s()-]{7,20}$/.test(phone.trim());
-  const [stepIndex, setStepIndex] = useState(() => (me?.ownerPhone ? 1 : 0));
+  // A number from Profile & sign-in was confirmed there – "Confirm" is enough, no new SMS.
+  const fromProfile = Boolean(me?.phone) && !me?.ownerPhone && phone.replace(/\s/g, "") === (me?.phone ?? "").replace(/\s/g, "");
+  const phoneValid = /^[\d\s()-]{6,16}$/.test(local.trim());
+  const setIdentity = useSetOwnerIdentity();
+  const [verifying, setVerifying] = useState(false);
+  const idOk = isIdentityVerified(me);
+  const [stepIndex, setStepIndex] = useState(0);
   const step: Step = STEPS[stepIndex];
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
   const amount = Number(d.amount.replace(/[^\d]/g, "")) || 0;
   const linkBad = d.listedUrl.trim() !== "" && !isUrl(d.listedUrl);
 
   const ok: Record<Step, boolean> = {
-    phone: phoneOk,
+    verify: phoneOk && idOk,
     basics: d.type !== null && d.city.trim().length > 0 && d.country.trim().length > 0 && !linkBad,
     details: amount > 0 && d.guests >= 1,
     photos: d.photos.length >= MIN_LISTING_PHOTOS && d.license,
@@ -192,15 +211,19 @@ export function ListPlace() {
   };
 
   const next = () => {
-    if (stepIndex === STEPS.length - 1) return submit();
-    if (step === "phone") {
-      if (!me?.ownerPhone || me.ownerPhone.number !== phone.trim()) store.updateCurrentUser({ ownerPhone: { number: phone.trim(), verifiedAt: new Date().toISOString() } });
-      return setStepIndex(1);
+    if (stepIndex === STEPS.length - 1) {
+      if (!me?.ownerPhone || me.ownerPhone.number !== phone) store.updateCurrentUser({ ownerPhone: { number: phone, verifiedAt: new Date().toISOString() } });
+      return submit();
     }
     saveDraft();
     setStepIndex((i) => i + 1);
   };
-  const back = () => (stepIndex === 0 ? router.back() : setStepIndex((i) => i - 1));
+  const back = () => setStepIndex((i) => Math.max(0, i - 1));
+  // "× Save & exit": the draft as it is (status Draft), back to Settings › Your rentals.
+  const saveAndExit = () => {
+    if (d.type || d.city.trim() || d.photos.length) saveDraft();
+    router.push("/settings/rentals");
+  };
 
   const onPhotos = (files: FileList | null) => {
     if (!files) return;
@@ -227,10 +250,10 @@ export function ListPlace() {
   );
   const actions = (
     <Button onClick={next} disabled={!ok[step]}>
-      {step === "photos" ? (
+      {step === "verify" ? (
         <>
           <Check aria-hidden />
-          {editing && editing.listing?.status !== "draft" ? t("save") : ts("savePlace")}
+          {editing && editing.listing?.status !== "draft" ? t("save") : ts("sendForReview")}
         </>
       ) : (
         t("next")
@@ -239,43 +262,70 @@ export function ListPlace() {
   );
 
   return (
+    <>
+    <button type="button" onClick={saveAndExit} data-save-exit className="fixed left-(--page-gutter) top-[calc(var(--header-total)+12px)] z-30 inline-flex h-9 items-center gap-1.5 rounded-full bg-(--chip-bg) px-3.5 text-nav font-medium text-ink transition-colors hover:bg-(--chip-bg-hover)">
+      <X aria-hidden className="size-4" />
+      {ts("saveExit")}
+    </button>
     <FlowShell
       variant="steps"
       steps={STEPS.length}
       current={stepIndex}
       progressFill={stepIndex / STEPS.length}
       progressLabel={t("step", { n: stepIndex + 1, total: STEPS.length })}
-      onBack={stepIndex > 0 ? back : null}
+      onBack={stepIndex > 0 ? back : () => router.push("/settings/rentals")}
       backLabel={t("back")}
       actions={actions}
       stepHead={stepHead}
       className="create-flow animate-[fade-in_150ms_ease-out] motion-reduce:animate-none"
     >
       <div key={step} className="flex w-full flex-col gap-4 animate-[fade-in_200ms_ease-out] motion-reduce:animate-none">
-        {step === "phone" && (
+        {step === "verify" && (
           <>
             <label className="flex flex-col gap-2">
               <span className="text-small text-muted">{ts("phoneLabel")}</span>
               <div className="flex flex-wrap gap-2">
-                <Input
-                  value={phone}
+                <select
+                  value={dial}
                   onChange={(e) => {
-                    setPhone(e.target.value.slice(0, 20));
+                    setDial(e.target.value);
+                    setPhoneOk(false);
+                    setCodeSent(false);
+                    setCode("");
+                  }}
+                  aria-label={ts("dialCode")}
+                  className="h-10 shrink-0 rounded-full bg-(--create-field) px-3 text-body text-ink"
+                >
+                  {DIAL_CODES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                <Input
+                  value={local}
+                  onChange={(e) => {
+                    setLocal(e.target.value.replace(/[^\d\s()-]/g, "").slice(0, 16));
                     setPhoneOk(false);
                     setCodeSent(false);
                     setCode("");
                   }}
                   type="tel"
                   inputMode="tel"
-                  autoComplete="tel"
-                  placeholder="+49 151 2345678"
+                  autoComplete="tel-national"
+                  placeholder="151 2345678"
                   className="min-w-0 flex-1"
                 />
-                <Button variant="secondary" onClick={() => setCodeSent(true)} disabled={!phoneValid || phoneOk}>
-                  {codeSent ? ts("resend") : ts("sendCode")}
-                </Button>
+                {fromProfile ? (
+                  <Button variant="secondary" onClick={() => setPhoneOk(true)} disabled={phoneOk}>
+                    {ts("confirmPhone")}
+                  </Button>
+                ) : (
+                  <Button variant="secondary" onClick={() => setCodeSent(true)} disabled={!phoneValid || phoneOk}>
+                    {codeSent ? ts("resend") : ts("sendCode")}
+                  </Button>
+                )}
               </div>
-              <span className="text-small text-muted">{ts("phoneHint")}</span>
             </label>
             {codeSent && !phoneOk && (
               <label className="flex flex-col gap-2">
@@ -302,6 +352,13 @@ export function ListPlace() {
                 {ts("phoneConfirmed")}
               </p>
             )}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-(--card-radius) bg-(--group-bg) p-4">
+              <span className="flex items-center gap-2 text-body text-ink">
+                <ShieldCheck aria-hidden className="size-5 text-muted" />
+                {idOk ? ts("idDone") : ts("idRow")}
+              </span>
+              {idOk ? <Check aria-hidden className="size-5 text-ink" /> : <Button variant="secondary" onClick={() => setVerifying(true)}>{ts("idButton")}</Button>}
+            </div>
           </>
         )}
         {step === "basics" && (
@@ -387,6 +444,20 @@ export function ListPlace() {
         )}
       </div>
     </FlowShell>
+    <Sheet variant="panel" open={verifying} onClose={() => setVerifying(false)} title={ts("idTitle")}>
+      <div className="flex flex-col gap-4">
+        <p className="text-body text-muted">{ts("idText")}</p>
+        <PayoutOnboardingSlot
+          skipId={false}
+          prefill={{ name: me?.name ?? "", country: me?.country ?? "" }}
+          onDone={async () => {
+            setIdentity(true);
+            setVerifying(false);
+          }}
+        />
+      </div>
+    </Sheet>
+    </>
   );
 }
 

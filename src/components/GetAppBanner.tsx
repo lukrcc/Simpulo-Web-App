@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { useSyncExternalStore } from "react";
 import { openGetApp } from "@/components/GetAppDialog";
 import { Button } from "@/components/ui/ActionButton";
-import { useIsStandalone } from "@/lib/install";
+import { useHasApp } from "@/lib/install";
 
 export const GET_APP_BANNER_KEY = "simpulo:get-app-banner-dismissed";
 
@@ -32,7 +32,7 @@ let hiddenNow = false;
 
 export function GetAppBanner({ className }: { className?: string }) {
   const t = useTranslations("install");
-  const standalone = useIsStandalone();
+  const standalone = useHasApp();
   // Server and hydration: hidden (true) – shown only once the browser says it wasn't dismissed.
   const hidden = useSyncExternalStore(
     (l) => {
@@ -45,7 +45,7 @@ export function GetAppBanner({ className }: { className?: string }) {
   if (hidden || standalone) return null;
   return (
     <div data-get-app-banner className={className}>
-      <div className="flex items-center gap-4 rounded-(--card-radius) bg-(--surface) p-4 shadow-(--shadow-card)">
+      <div className="flex items-center gap-4 rounded-(--card-radius) bg-(--group-bg) p-4">
         <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-(--fill) text-ink">
           <Smartphone className="size-5" strokeWidth={1.75} />
         </span>

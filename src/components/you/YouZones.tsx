@@ -143,7 +143,7 @@ function NeedsYou({ lines, now }: { lines: NeedLine[]; now: string }) {
       <h2 id="needs-you-title" className="text-row text-ink">
         {t("needsYou")}
       </h2>
-      <div className="flex flex-1 flex-col rounded-(--card-radius) bg-(--surface) p-3 shadow-(--shadow-card)">
+      <div className="flex flex-1 flex-col rounded-(--card-radius) bg-(--group-bg) p-3">
         {lines.length === 0 ? (
           <p data-needs-empty className="px-2 py-4 text-body text-muted">
             {t("needsEmpty")}
@@ -214,7 +214,7 @@ function NowNext({ stay, isNow, lines, now }: { stay?: Stay; isNow: boolean; lin
       <h2 id="now-next-title" className="text-row text-ink">
         {stay ? (isNow ? t("now") : t("next")) : t("nextUp")}
       </h2>
-      <div className="flex flex-1 flex-col gap-4 rounded-(--card-radius) bg-(--surface) p-4 shadow-(--shadow-card)">
+      <div className="flex flex-1 flex-col gap-4 rounded-(--card-radius) bg-(--group-bg) p-4">
         {stay && (
           <div data-now-house className="relative flex items-center gap-4">
             <Link href={`/houses/${stay.id}`} aria-label={stay.title} className="absolute inset-0 rounded-2xl" />

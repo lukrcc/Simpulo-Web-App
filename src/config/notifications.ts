@@ -104,7 +104,7 @@ export const NOTIFY_CATALOG = {
   supportReply: account("lib/admin/actions › reply", "account", "/messages?id=support", { inApp: true }),
   // ── Terms and the account ──
   termsUpdate: account("consent/Agreements › TermsGate → store › announceTerms", "account", "/terms", { inApp: true }),
-  accountPaused: account("store › updateCurrentUser (paused)", "account", "/settings/privacy", { inApp: true }),
+  accountPaused: account("store › updateCurrentUser (paused)", "account", "/settings/general", { inApp: true }),
   accountDeleted: account("store › deleteAccount (email only – the account is gone)", "account", "/"),
 } satisfies Record<string, CatalogEntry>;
 
@@ -224,13 +224,16 @@ export const OPTIONAL_CATEGORIES: ReadonlyArray<{ key: OptionalCategory; push: b
 
 export type NotificationPrefs = Record<OptionalCategory, { push: boolean; email: boolean; inApp: boolean }>;
 
-/** Everyone starts here: chat by push (email only if asked), House tips in the app and by email, your people and searches by push, news off. */
+/**
+ * Everyone starts here (CLAUDE.md "Settings › Notifications – stark vereinfacht"): messages push + email (email only if unread after an hour),
+ * matches & searches push + email, your people push only, tips & news off. In-app is always on (no switch for it any more).
+ */
 export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
-  messages: { push: true, email: false, inApp: true },
-  arc: { push: false, email: true, inApp: true },
+  messages: { push: true, email: true, inApp: true },
+  arc: { push: false, email: false, inApp: true },
   people: { push: true, email: false, inApp: true },
   nearby: { push: true, email: true, inApp: true },
-  news: { push: false, email: false, inApp: false },
+  news: { push: false, email: false, inApp: true },
 };
 
 /** Quiet hours (Settings › Notifications): push waits until they end, in the device's local time; email and the app aren't held. */

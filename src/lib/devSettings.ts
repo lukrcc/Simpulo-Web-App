@@ -35,9 +35,11 @@ export interface DevSettings {
   notchSurface: "flat" | "gradient";
   /** The label after it: none · "search" in the app's type · "search" in script (Caveat) */
   searchLabel: "none" | "sans" | "script";
+  /** "Has app" (CLAUDE.md "Settings › Get the app entfernt"): the person has the app – every get-the-app hint hides, the push column works */
+  hasApp: boolean;
 }
 
-const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, viewAs: null, nowTile: "auto", hasPlaces: false, findResult: "auto", dataMode: "test", notchSurface: "flat", searchLabel: "sans" };
+const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, viewAs: null, nowTile: "auto", hasPlaces: false, findResult: "auto", dataMode: "test", notchSurface: "flat", searchLabel: "sans", hasApp: false };
 export const DEV_SETTINGS_KEY = "simpulo:dev";
 const DEV = APP_MODE === "dev";
 

@@ -1,7 +1,8 @@
 "use client";
 
 import { CountBadge } from "@/components/ui/CountBadge";
-import { SimpuloO } from "@/components/ui/SuggestedTab";
+import { SimpuloAvatar } from "@/components/chat/SimpuloAvatar";
+import { RAIL_OPEN_W, setRailExpanded, useRailExpanded } from "@/lib/messengerLayout";
 import { contactsUnlocked, maskContacts } from "@/lib/contactFilter";
 import { isSimpuloThread } from "@/lib/store";
 import { messagesBase, useMessagesScope } from "@/lib/messagesScope";
@@ -30,7 +31,8 @@ import { MEDIA } from "@/config/breakpoints";
 import { DIRECT_MESSAGE_POLICY } from "@/config/policies";
 import { shortNameOf } from "@/lib/shortName";
 import { messageRequestOf } from "@/lib/messageRequest";
-import { cn, housePhotos } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { HouseAvatar, houseAvatarSrc, houseInitials } from "@/components/chat/HouseAvatar";
 import { useNow } from "@/lib/useNow";
 
 interface ThreadRow {
@@ -127,7 +129,7 @@ function InboxContent({ selected }: { selected?: string }) {
       return [{ thread, title: person.name.split(" ")[0], subtitle: req ? t("messageRequest") : friend ? t("friend") : t("livedWithLine"), avatar: person, past: quiet }];
     }
     const over = stay.endDate !== "" && stay.endDate < today;
-    const cover = housePhotos(stay, findUser(store, stay.hostId))[0];
+    const cover = houseAvatarSrc(stay, findUser(store, stay.hostId));
     if (thread.type === "house") {
       return [{ thread, title: stay.title, cover, dates: f.shortRange(stay.startDate, stay.endDate), subtitle: t("houseLine", { dates: f.shortRange(stay.startDate, stay.endDate), filled: crewInOf(store, stay), total: stay.spotsTotal }), past: over }];
     }
@@ -338,16 +340,12 @@ function RowPicture({ row, size = 48, active = false, plain = false, round = fal
   const box = cn(size === 32 ? "size-8" : size === 40 ? "size-10" : size === 44 ? "size-11" : size === 52 ? "size-13" : size === 56 ? "size-14" : "size-12", active && "rounded-full ring-[1.5px] ring-(--text)/45 ring-offset-2 ring-offset-(--chat-bg)");
   // Simpulo Support and your Simpulo chat: the Simpulo mark on a neutral circle (CLAUDE.md "Messages – linke Spalte ruhig").
   // The one Simpulo chat: a black circle with an orange ring (CLAUDE.md "Messages – Seitenleiste klappt auf").
-  if (row.support)
-    return (
-      <span data-simpulo-mark className={cn("flex shrink-0 items-center justify-center rounded-full bg-(--surface-dark) ring-2 ring-(--accent) ring-inset", box)}>
-        <SimpuloO size={size >= 52 ? 22 : 18} />
-      </span>
-    );
+  // Simpulo (Support and its notices): the S avatar – a black circle with a white "S".
+  if (row.support) return <SimpuloAvatar size={size} className={box} />;
   if (avatar)
     return (
       // Questions: the person in a circle 48px, the House as a rounded-square badge 20px at the bottom right (a 2px edge in the list's ground).
-      <span className={cn("relative shrink-0", box)}>
+      <span className={cn("relative block shrink-0", box)}>
         <PersonPhoto src={avatar.photos[0]} alt={avatar.name} size={size} className={cn("bg-line", box)} />
         {cover && !plain && (
           // The House's badge: 16px, radius 4, no ring (CLAUDE.md "Messages – Person und House").
@@ -361,16 +359,10 @@ function RowPicture({ row, size = 48, active = false, plain = false, round = fal
   return <PictureFallback row={row} size={size} round={round} box={box} />;
 }
 
-/** A House's cover; if it fails to load, the full-size fallback (never an empty or tiny circle). */
+/** A House's cover through the one House avatar (getHouseCover; fails → initials on a neutral tone). A block box: inline, its size was
+ *  ignored in the rail and the link around it shrank to a dot with the badge on it. */
 function CoverPicture({ row, cover, size, round, box }: { row: ThreadRow; cover: string; size: number; round: boolean; box: string }) {
-  const [failed, setFailed] = useState<string | null>(null);
-  if (failed === cover) return <PictureFallback row={row} size={size} round={round} box={box} />;
-  return (
-    // House chats: the House's photo in a rounded square 48px (radius 12).
-    <span className={cn("relative shrink-0 overflow-hidden bg-line", round ? "rounded-full" : size >= 52 ? "rounded-[14px]" : "rounded-[10px]", box)}>
-      <Img src={cover} alt="" fill sizes={`${size}px`} onError={() => setFailed(cover)} className="object-cover" />
-    </span>
-  );
+  return <HouseAvatar src={cover} title={row.title} size={size} className={cn(round ? "rounded-full" : size >= 52 ? "rounded-[14px]" : "rounded-[10px]", box)} />;
 }
 
 /**
@@ -379,11 +371,11 @@ function CoverPicture({ row, cover, size, round, box }: { row: ThreadRow; cover:
  * that only its unread badge makes visible.
  */
 function PictureFallback({ row, size, round, box }: { row: ThreadRow; size: number; round: boolean; box: string }) {
-  const initials = row.title.split(/\s+/).filter((w) => /\p{L}|\p{N}/u.test(w)).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
+  const initials = houseInitials(row.title);
   const house = isSquare(row) || (!row.avatar && Boolean(row.thread.houseId));
   const Icon = house ? HomeIcon : UserIcon;
   return (
-    <span aria-hidden data-picture-fallback className={cn("flex shrink-0 items-center justify-center bg-(--avatar-tone-3) font-semibold text-white", isSquare(row) && !round ? (size >= 52 ? "rounded-[14px]" : "rounded-[10px]") : "rounded-full", box)} style={{ fontSize: Math.max(12, Math.round(size * 0.36)) }}>
+    <span aria-hidden data-picture-fallback className={cn("flex shrink-0 items-center justify-center font-semibold", house ? "bg-(--fill) text-ink" : "bg-(--avatar-tone-3) text-white", isSquare(row) && !round ? (size >= 52 ? "rounded-[14px]" : "rounded-[10px]") : "rounded-full", box)} style={{ fontSize: Math.max(12, Math.round(size * 0.36)) }}>
       {initials || <Icon className="size-[45%]" strokeWidth={1.75} />}
     </span>
   );
@@ -459,31 +451,54 @@ function ChatRail({ rows, activeId, open, setOpen, search, children }: { rows: T
       document.removeEventListener("pointerdown", onDown);
     };
   }, [open, setOpen]);
+  // Folded (avatars only) or open (~300px: avatar, name, last message, time, badge – scrolling); remembered in this browser.
+  const expanded = useRailExpanded();
+  // The fold button (CLAUDE.md "Messages – Ausklapp-Knopf, Lupe, Absender-Avatare"): 28px, round, the tile token with a 1px edge, centred ON
+  // the line between rail and chat at the search's height – it moves with the line.
+  const toggle = (
+    <button
+      type="button"
+      onClick={() => {
+        setOpen(false);
+        setRailExpanded(!expanded);
+      }}
+      aria-pressed={expanded}
+      aria-label={t(expanded ? "railCollapse" : "railExpand")}
+      data-rail-toggle
+      className="absolute right-0 top-[22px] z-40 grid size-7 translate-x-1/2 place-items-center rounded-full bg-(--surface-raised) text-ink shadow-[0_0_0_1px_var(--line)] transition-colors hover:bg-(--light-surface-hover)"
+    >
+      {expanded ? <ChevronLeft aria-hidden className="size-4" strokeWidth={2} /> : <ChevronRight aria-hidden className="size-4" strokeWidth={2} />}
+    </button>
+  );
+  const wide = open || expanded;
   return (
-    <div data-chat-rail data-open={open || undefined} className="relative z-30 w-[88px] shrink-0">
+    <div data-chat-rail data-open={open || undefined} data-expanded={expanded || undefined} style={{ width: expanded ? RAIL_OPEN_W : 88 }} className="relative z-30 shrink-0 transition-[width] duration-250 ease-out motion-reduce:transition-none">
       <div
         ref={boxRef}
         data-chat-sidebar
-        style={{ width: open ? width : 88 }}
+        style={{ width: expanded ? RAIL_OPEN_W : open ? width : 88 }}
         className={cn(
           "absolute inset-y-0 left-0 flex flex-col overflow-hidden border-r border-line transition-[width,background-color,box-shadow] duration-250 ease-out motion-reduce:transition-none",
-          open ? "bg-(--surface) shadow-(--shadow-md)" : "bg-transparent",
+          open && !expanded ? "bg-(--surface-elevated) shadow-(--surface-elevated-shadow)" : "bg-transparent",
         )}
       >
-        {open ? (
+        {wide ? (
           <>
-            <div className="flex h-16 shrink-0 items-center gap-2 px-3">
+            <div className="flex h-[72px] shrink-0 items-center gap-2 pl-3 pr-5">
               {search}
-              <button type="button" onClick={() => setOpen(false)} aria-label={t("collapse")} data-no-tooltip className="grid size-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-ink/5">
-                <ChevronLeft aria-hidden className="size-5" strokeWidth={2} />
-              </button>
+              {!expanded && (
+                <button type="button" onClick={() => setOpen(false)} aria-label={t("collapse")} data-no-tooltip className="grid size-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-ink/5">
+                  <ChevronLeft aria-hidden className="size-5" strokeWidth={2} />
+                </button>
+              )}
             </div>
             {children}
           </>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col items-center">
-            <button type="button" onClick={() => setOpen(true)} aria-expanded={false} aria-label={t("searchLabel")} data-tooltip-side="right" className="mt-4 grid size-14 shrink-0 place-items-center rounded-full bg-(--fill) text-ink transition-colors hover:bg-ink/10">
-              <Search aria-hidden className="size-[22px]" strokeWidth={1.75} />
+            {/* The search centred over the avatar column (the same axis as the circles). */}
+            <button type="button" onClick={() => setOpen(true)} aria-expanded={false} aria-label={t("searchLabel")} data-tooltip-side="right" className="mt-4 grid size-10 shrink-0 place-items-center rounded-full bg-(--fill) text-ink transition-colors hover:bg-ink/10">
+              <Search aria-hidden className="size-[18px]" strokeWidth={1.75} />
             </button>
             <ul className="no-scrollbar mt-3 flex min-h-0 w-full flex-1 flex-col items-center gap-3 overflow-y-auto overscroll-contain px-2 pb-[calc(var(--tabbar-safe)+12px)] pt-2 lg:pb-4">
               {rows.map((row) => (
@@ -495,6 +510,7 @@ function ChatRail({ rows, activeId, open, setOpen, search, children }: { rows: T
           </div>
         )}
       </div>
+      {toggle}
     </div>
   );
 }

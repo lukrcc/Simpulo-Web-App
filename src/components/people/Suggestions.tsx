@@ -209,7 +209,7 @@ function SuggestionCard({ s, line, blocked, today }: { s: Suggestion; line: stri
 const SPOTLIGHT_MAX = 12;
 /** One kind per reason: its symbol and its colour – only the plan (where they go) in orange, every other reason grey (CLAUDE.md "You-Tab" › Farben). */
 const REASON_LOOK: Record<SuggestionReason["kind"], { icon: LucideIcon; color: string }> = {
-  plans: { icon: Plane, color: "var(--card-icon-orange)" },
+  plans: { icon: Plane, color: "var(--text-muted)" },
   through: { icon: Users, color: "var(--text-muted)" },
   crossed: { icon: Milestone, color: "var(--text-muted)" },
   interest: { icon: Heart, color: "var(--text-muted)" },

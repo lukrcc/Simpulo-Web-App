@@ -2755,13 +2755,15 @@ export const ADMIN_DE = {
   zeitplan: {
     title: "Zeitplan",
     tabsLabel: "Ansicht",
-    tabs: { timeline: "Zeitleiste", code: "Code", marketing: "Marketing", prep: "Vorbereitung", launch: "Launch" },
+    tabs: { timeline: "Zeitleiste", code: "Code", marketing: "Marketing", prep: "Vorbereitung", launch: "Launch", platform: "Plattform-Strategie" },
     tabInfo: {
-      code: "Die Code-Meilensteine M1 UI fertig · M2 Backend · M3 Produkt fertig mit ihren Aufgaben.",
+      code: "Die Code-Meilensteine M1 Web-UI fertig · M2 Backend + Android · M3 Produkt fertig · M4 iOS-App mit ihren Aufgaben.",
       marketing: "Die vier Marketing-Phasen mit ihren Wochen-Aufgaben.",
       prep: "Die Fristen der Vorbereitung mit ihren To-dos.",
-      launch: "Der Launch – Datum noch offen –, seine Kriterien und die Ausweichregeln.",
+      launch: "Der Launch auf allen Plattformen – ca. August 2027, Datum noch offen –, seine Kriterien und die Ausweichregeln.",
+      platform: "Web, Android, iOS: welche Plattform wie gebaut wird und warum.",
     },
+    platform: { milestone: "{name} · bis {date} →" },
     weeks: "Woche {from}–{to}",
     lane: { own: "Eigene To-dos", dueState: "{done} von {total} erledigt · {open} offen" },
     timeline: {

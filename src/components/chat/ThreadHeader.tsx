@@ -3,7 +3,6 @@
 import { messagesBase, useMessagesScope } from "@/lib/messagesScope";
 import { useBack } from "@/components/ui/BackButton";
 import { BellOff, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
-import { SimpuloO } from "@/components/ui/SuggestedTab";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { openGetHelp } from "@/lib/support/feedback";
@@ -20,25 +19,26 @@ import { setChatInfoOpen, useChatInfoOpen } from "@/lib/messengerLayout";
 import { useToast } from "@/components/ui/Toast";
 import type { Stay, Thread, User } from "@/lib/types";
 import type { MoreMenuItem } from "@/components/ui/MoreMenu";
-import { cn, housePhotos } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { HouseAvatar, houseAvatarSrc } from "@/components/chat/HouseAvatar";
+import { SimpuloAvatar } from "@/components/chat/SimpuloAvatar";
+import { useFormatLocale } from "@/i18n/formatLocale";
+import { CHAT_HEADER_POSITION } from "@/config/chatHeader";
 
 /** What a chat's head shows (the phone's head row and, from 744px, the top bar's pill on /messages): the picture – a House a rounded square,
  *  a person a circle, Simpulo and Support their mark on a neutral ground –, the name, the context line, where a click leads. */
-function useChatHead({ thread, stay, other, size }: { thread?: Thread; stay?: Stay; other?: User; size: 28 | 40 }) {
+function useChatHead({ thread, stay, other, size }: { thread?: Thread; stay?: Stay; other?: User; size: 24 | 28 | 40 }) {
   const t = useTranslations("messages.thread");
   const tSupport = useTranslations("help.conversation");
   const f = useFormat();
   const store = useStore();
   const muted = thread ? (settingsOf(getCurrentUser(store)).mutedThreads ?? []).includes(thread.id) : false;
-  const dim = size === 28 ? "size-7" : "size-10";
+  const dim = size === 24 ? "size-6" : size === 28 ? "size-7" : "size-10";
   const box = cn("relative shrink-0 overflow-hidden bg-line", dim);
-  const square = size === 28 ? "rounded-[8px]" : "rounded-[10px]";
-  const mark = (
-    // The one Simpulo chat: a black circle with an orange ring (CLAUDE.md "Messages – Seitenleiste klappt auf").
-    <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-(--surface-dark) ring-2 ring-(--accent) ring-inset", dim)}>
-      <SimpuloO size={size === 28 ? 14 : 18} />
-    </span>
-  );
+  // 24px: the floating capsule – every picture round (CLAUDE.md "Messages – House-Kopfzeile als schwebende Kapsel").
+  const square = size === 24 ? "rounded-full" : size === 28 ? "rounded-[8px]" : "rounded-[10px]";
+  // Simpulo (Support, your Simpulo chat): the S avatar – a black circle with a white "S".
+  const mark = <SimpuloAvatar size={size} />;
   let picture: React.ReactNode = null;
   let name = "";
   let href: string | null = null;
@@ -59,10 +59,9 @@ function useChatHead({ thread, stay, other, size }: { thread?: Thread; stay?: St
       </span>
     );
   } else if (thread?.type === "house" && stay) {
-    const cover = housePhotos(stay, findUser(store, stay.hostId))[0];
     name = stay.title;
     href = `/house/${stay.slug}`;
-    picture = <span className={cn(box, square)}>{cover && <Img src={cover} alt="" fill sizes={`${size}px`} className="object-cover" />}</span>;
+    picture = <HouseAvatar src={houseAvatarSrc(stay, findUser(store, stay.hostId))} title={stay.title} size={size} className={square} />;
   } else if (other) {
     name = other.name.split(" ")[0];
     person = other;
@@ -81,42 +80,6 @@ function useChatHead({ thread, stay, other, size }: { thread?: Thread; stay?: St
       : [stay.title, place, f.stayDates(stay)].filter(Boolean).join(" · ")
     : null;
   return { picture, name, context, href, person, muted };
-}
-
-/**
- * The chat capsule (CLAUDE.md "Messages – Chat-Kapsel mit House-Panel", from 744px, only with a chat open): where "simpulo search" stands, from
- * the left edge to ~24px before the middle capsule; the same height, radius and glass. The round House photo (a person's avatar), the title, under
- * it "place · dates · N of M in" (a person: their name and the House you share), a chevron right. A click opens and closes the panel beside the
- * chat (ChatInfoPanel); Esc and its ✕ close it too.
- */
-export function ChatTopPill({ thread, stay, other }: { thread?: Thread; stay?: Stay; other?: User }) {
-  const t = useTranslations("messages.thread.info");
-  const store = useStore();
-  const open = useChatInfoOpen();
-  const { name } = useChatHead({ thread, stay, other, size: 28 });
-  // Round pictures always (a House's photo too). Only the name – no place, dates or head count (CLAUDE.md "House-Verwaltung als Kachel-Seite").
-  const cover = stay ? housePhotos(stay, findUser(store, stay.hostId))[0] : undefined;
-  return (
-    <button
-      type="button"
-      data-chat-top-pill
-      data-chat-capsule
-      aria-expanded={open}
-      aria-label={t(open ? "close" : "openFor", { name })}
-      onClick={() => setChatInfoOpen(!open)}
-      className="material float-press pointer-events-auto flex h-(--float-height) w-full min-w-0 max-w-[min(360px,40vw)] items-center gap-2.5 rounded-full pl-1.5 pr-3 text-left lg:max-w-none"
-    >
-      {other ? (
-        <PersonPhoto src={other.photos[0]} alt="" name={other.name} size={28} className="size-7 shrink-0" />
-      ) : (
-        <span className="relative size-7 shrink-0 overflow-hidden rounded-full bg-(--fill)">{cover && <Img src={cover} alt="" fill sizes="28px" className="object-cover" />}</span>
-      )}
-      <span className="flex min-w-0 flex-1 flex-col leading-tight">
-        <span className="truncate text-nav font-semibold text-ink">{name}</span>
-      </span>
-      <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted transition-transform duration-150", open && "rotate-90")} />
-    </button>
-  );
 }
 
 /**
@@ -220,4 +183,50 @@ export function CrewChatMenu({ stay, threadId, extraItems = [], top }: { stay: S
 /** The chat's "…" takes the tone of the chat: dark in dark mode (one calm background per mode – no chat backgrounds to pick any more). */
 function useChatMenu() {
   return { dark: useResolvedTheme() === "dark" };
+}
+
+/** The chat's context line: House "3 of 5 · Feb · Mayrhofen", Support "Support", a person none – the capsule's tooltip, the info panel's line. */
+export function useChatHeadLine({ thread, stay }: { thread?: Thread; stay?: Stay }): string | null {
+  const t = useTranslations("messages.thread");
+  const store = useStore();
+  const locale = useFormatLocale();
+  const simpulo = !thread || isSimpuloThread(thread) || thread.type === "support";
+  if (simpulo) return t("supportLine");
+  if (!(thread?.type === "house" && stay)) return null;
+  const place = stay.location.area || stay.location.city || stay.city;
+  const month = stay.startDate ? new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(new Date(`${stay.startDate.slice(0, 7)}-15T00:00:00Z`)) : "";
+  return place ? t("headLine", { in: crewInOf(store, stay), total: stay.spotsTotal, month, place }) : t("headLineNoPlace", { in: crewInOf(store, stay), total: stay.spotsTotal, month });
+}
+
+/**
+ * The chat's head from 744px (CLAUDE.md "Messages – House-Kopfzeile als schwebende Kapsel"): no bar, no fade, no background – a solid capsule
+ * floats on top of the chat area (CHAT_HEADER_POSITION: centred, or top left next to the rail's knob), the messages run underneath it.
+ * One line: a small round cover (24px) – a person: the avatar, Support: the S – the name, a chevron. "3 of 5 · Feb · Mayrhofen" only as its
+ * tooltip and in the info panel. A click opens and closes the info panel.
+ */
+export function ChatHead({ thread, stay, other }: { thread?: Thread; stay?: Stay; other?: User }) {
+  const t = useTranslations("messages.thread");
+  const tInfo = useTranslations("messages.thread.info");
+  const open = useChatInfoOpen();
+  const { picture, name } = useChatHead({ thread, stay, other, size: 24 });
+  const simpulo = !thread || isSimpuloThread(thread) || thread.type === "support";
+  const line = useChatHeadLine({ thread, stay });
+  const shown = simpulo ? t("simpuloName") : name;
+  return (
+    <div data-chat-head-bar className={cn("pointer-events-none flex pt-3", CHAT_HEADER_POSITION === "left" ? "justify-start pl-8 pr-16" : "justify-center px-16")}>
+      <button
+        type="button"
+        data-chat-head-capsule
+        aria-expanded={open}
+        aria-label={tInfo(open ? "close" : "openFor", { name: shown })}
+        data-tooltip-info={line ?? undefined}
+        onClick={() => setChatInfoOpen(!open)}
+        className="press pointer-events-auto flex h-10 min-w-0 max-w-full items-center gap-2 rounded-full bg-(--surface-raised) pl-2 pr-3 shadow-(--chat-capsule-shadow) transition-colors hover:bg-(--light-surface-hover)"
+      >
+        <span className="flex size-6 shrink-0 overflow-hidden rounded-full">{simpulo ? <SimpuloAvatar size={24} /> : picture}</span>
+        <span className="truncate text-body font-semibold text-ink">{shown}</span>
+        <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted transition-transform duration-150", open && "rotate-90")} />
+      </button>
+    </div>
+  );
 }

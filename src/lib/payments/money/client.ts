@@ -135,6 +135,13 @@ export function hostAccountOf(userId: string): HostPayoutAccount | null {
   return accounts.get(userId) ?? null;
 }
 
+/** The ONE payout status of a host (CLAUDE.md "Settings › Your rentals"): this visit's account, else what the profile knows. HostPayoutsCard and
+ *  Settings › Your rentals read only this. */
+export function payoutStatusOf(user: { id: string; verification?: { payoutStatus?: PayoutAccountStatus } } | undefined): PayoutAccountStatus {
+  if (!user) return "not_started";
+  return accounts.get(user.id)?.status ?? user.verification?.payoutStatus ?? "not_started";
+}
+
 async function refresh(userId: string) {
   const a = accounts.get(userId);
   if (!a?.providerRef) return;

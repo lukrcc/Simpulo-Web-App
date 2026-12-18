@@ -376,7 +376,8 @@
   --color-line: var(--line);
   --color-input-border: var(--input-border);
   --color-inverse: var(--text-inverse);
-  --color-accent: var(--signal);
+  --color-accent: var(--text);
+  --color-brand: var(--signal);
   --color-signal: var(--signal);
   --color-on-image: var(--on-image);
   --color-on-signal: var(--on-signal);
@@ -1228,7 +1229,7 @@ html.sim-standalone {
   right: 0;
   left: var(--row-inset, 16px);
   height: 1px;
-  background-color: var(--line);
+  background-color: var(--group-divider);
   pointer-events: none;
 }
 /* A choice in the filters (row, panel, their dropdowns): ink, white semibold text, a 1.5px orange edge – no orange fill. The counts stay
@@ -1325,7 +1326,7 @@ html.sim-standalone {
 }
 /* A detail page's section the link pointed at (?focus=): a soft orange edge that fades out once. */
 @keyframes focus-flash {
-  0%, 35% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--signal) 70%, transparent); }
+  0%, 35% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 35%, transparent); }
   100% { box-shadow: 0 0 0 2px transparent; }
 }
 [data-flash] {
@@ -1464,7 +1465,7 @@ html[data-at-top] .milk-glass {
   inset: 0;
   background-image:
     radial-gradient(ellipse 55% 42% at 50% 52%, var(--spot-glow), transparent 70%),
-    radial-gradient(ellipse 60% 45% at 50% 50%, color-mix(in srgb, var(--signal) 6%, transparent), transparent 70%);
+    radial-gradient(ellipse 60% 45% at 50% 50%, color-mix(in srgb, var(--text) 3%, transparent), transparent 70%);
 }
 
 html,
@@ -2617,10 +2618,10 @@ body:has([data-last-tone="dark"]) footer.footer-dark {
 /* Simpulo cards (CLAUDE.md "Messages – harte Kante oben"): white, dark the raised surface; orange only in the dot and the word "simpulo" –
    the accent, one step deeper in light mode so the 13px word holds 4.5 : 1 on white. */
 :root {
-  --arc-mark: var(--brand-action-fill);
+  --arc-mark: var(--text);
 }
 :root[data-theme="dark"] {
-  --arc-mark: var(--brand-action);
+  --arc-mark: var(--text);
 }
 /* Action cards (CLAUDE.md "Aktions-Karten eigene Fläche"): ONE faint blue surface for the whole card (light #EAF1FB, dark #1C2633), the inner
    parts (poll options, the preview, the fields, unchosen capsules) white – dark the raised surface. Ocean (a blue chat): a faint violet instead. */
@@ -2699,8 +2700,8 @@ body:has([data-last-tone="dark"]) footer.footer-dark {
     --header-pill: rgb(0 0 0 / 0.05);
     --header-pill-hover: rgb(0 0 0 / 0.08);
     --header-pill-active: rgb(0 0 0 / 0.1);
-    --menu-pick-bg: #3a3a3c;
-    --menu-pick-text: #ffffff;
+    --menu-pick-bg: transparent;
+    --menu-pick-text: var(--text);
     --panel-field: rgb(0 0 0 / 0.05);
     --panel-field-focus: rgb(0 0 0 / 0.08);
     --panel-action-bg: #3a3a3c;
@@ -2725,8 +2726,8 @@ body:has([data-last-tone="dark"]) footer.footer-dark {
     --header-pill: rgb(255 255 255 / 0.08);
     --header-pill-hover: rgb(255 255 255 / 0.12);
     --header-pill-active: rgb(255 255 255 / 0.16);
-    --menu-pick-bg: #f5f5f7;
-    --menu-pick-text: #1d1d1f;
+    --menu-pick-bg: transparent;
+    --menu-pick-text: var(--text);
     --panel-field: rgb(255 255 255 / 0.08);
     --panel-field-focus: rgb(255 255 255 / 0.12);
     --focus-ring: rgb(255 255 255 / 0.35);
@@ -2946,8 +2947,8 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   --page-ground: var(--bg);
 }
 :is(.create-flow, .house-area) {
-  --menu-pick-bg: var(--text);
-  --menu-pick-text: var(--text-inverse);
+  --menu-pick-bg: transparent;
+  --menu-pick-text: var(--text);
   --chip-bg: color-mix(in srgb, var(--text) 6%, transparent);
   --chip-bg-hover: color-mix(in srgb, var(--text) 10%, transparent);
   --create-option: var(--surface-raised);
@@ -4139,19 +4140,20 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
    muted brown-orange with light words), the others' white with a fine edge (dark mode dark grey); over every chat colour. */
 :root [data-chat-theme][data-chat-color][data-chat-color],
 :root [data-chat-theme][data-chat-theme] {
-  --bubble-own: #ffede4;
-  --bubble-own-text: #2b1f19;
-  --bubble-own-quote: rgba(196, 90, 40, 0.1);
-  --bubble-own-link: #a3401a;
+  /* Orange-Regel: your own bubble a very light neutral warm, no orange. */
+  --bubble-own: #efeae3;
+  --bubble-own-text: #1d1d1f;
+  --bubble-own-quote: rgba(0, 0, 0, 0.06);
+  --bubble-own-link: #1d1d1f;
   --bubble-other: var(--surface-elevated);
   --bubble-other-line: rgba(0, 0, 0, 0.09);
 }
 :root[data-theme="dark"] [data-chat-theme][data-chat-color][data-chat-color],
 :root[data-theme="dark"] [data-chat-theme][data-chat-theme] {
-  --bubble-own: #4a3226;
-  --bubble-own-text: #f6e7de;
+  --bubble-own: #3a3734;
+  --bubble-own-text: #f5f5f7;
   --bubble-own-quote: rgba(255, 255, 255, 0.08);
-  --bubble-own-link: #ffb48f;
+  --bubble-own-link: #f5f5f7;
   --bubble-other: #2c2c2e;
   --bubble-other-line: rgba(255, 255, 255, 0.08);
 }
@@ -4197,9 +4199,9 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 .search-panel {
   --line: rgb(0 0 0 / 0.12);
   --search-divider: rgb(0 0 0 / 0.08);
-  --opt-on-bg: #fde7dc;
+  --opt-on-bg: transparent;
   --opt-on-text: #1d1d1f;
-  --opt-on-edge: var(--accent);
+  --opt-on-edge: #1d1d1f;
   color: var(--search-panel-ink);
 }
 :root[data-theme="dark"] .search-panel,
@@ -4209,9 +4211,9 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   --line: rgb(255 255 255 / 0.18);
   --search-divider: rgb(255 255 255 / 0.1);
   --text-inverse: #1e1c1b;
-  --opt-on-bg: #ffffff;
-  --opt-on-text: #1e1c1b;
-  --opt-on-edge: transparent;
+  --opt-on-bg: transparent;
+  --opt-on-text: #ffffff;
+  --opt-on-edge: #ffffff;
   --focus-ring: rgb(255 255 255 / 0.5);
 }
 /* Inside the notch the panel takes the notch's ink (CLAUDE.md "Filter-Panel in der Notch") – identical to the closed bar. */
@@ -4377,12 +4379,9 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 
 /* Settings' sidebar, the chosen entry (CLAUDE.md "Light Mode – Notch-Kontur zurück"): light the raised white with its edge; dark as before
    (ink 8 %). */
-.settings-row-on {
-  background-color: var(--surface-raised);
-  box-shadow: var(--surface-raised-shadow);
-}
+.settings-row-on,
 :root[data-theme="dark"] .settings-row-on {
-  background-color: color-mix(in srgb, var(--text) 8%, transparent);
+  background-color: var(--settings-row-active);
   box-shadow: none;
 }
 
@@ -4447,7 +4446,7 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 :root [data-go] .panel-cap[data-on],
 :root [data-go] [data-interests] .panel-cap[data-on] {
   background-color: var(--find-pick-bg) !important;
-  box-shadow: inset 0 0 0 2px var(--brand-action) !important;
+  box-shadow: inset 0 0 0 1.5px var(--text) !important;
   color: var(--text) !important;
   font-weight: 600;
 }
@@ -4482,9 +4481,37 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 html:root:not([data-theme="dark"]) .panel-cap[data-on]:not([data-floating-header] *):not(:is(.bar-sheet, .bar-menu, .themes-menu) *),
 html:root:not([data-theme="dark"]) [data-light-pick][aria-pressed="true"] {
   background-color: var(--light-surface) !important;
-  box-shadow: inset 0 0 0 2px var(--brand-action) !important;
+  box-shadow: inset 0 0 0 1.5px var(--text) !important;
   color: var(--text) !important;
 }
 html:root:not([data-theme="dark"]) :is(.find-pick, [data-go] .panel-cap, [data-light-pick], .category-card):not([data-on]):not([aria-pressed="true"]):hover:not(:disabled) {
   background-color: var(--light-surface-hover) !important;
+}
+
+/* Messages – system cards light (CLAUDE.md "Messages – Kopfzeile, ausklappbare Leiste, System-Karten leichter"): Simpulo's cards, the action
+   cards (rent, place, polls, check-in …), the crew's place card and the pinned poll bar on the tile tokens – light the page's colour with a 1px
+   edge, dark the raised surface; normal words. Status colour only in the small icon and the progress bars. */
+.chat-card {
+  --action-card-inner: color-mix(in srgb, var(--text) 5%, transparent);
+  border-radius: 24px;
+  background-color: var(--surface-raised);
+  box-shadow: var(--surface-raised-shadow);
+  color: var(--text);
+}
+
+/* ── ORANGE-REGEL (CLAUDE.md "Orange-Regel – Orange nur noch sehr dezent"; tokens.css documents the rule) ──
+   Every picked state – filters, Find people, Start a House, settings, capsules, tiles, months, durations, languages: a 1.5px edge in the
+   text colour (light black, dark white), no fill, never orange. Tiles add their small tick (in ink). One block, last, so it wins. */
+html:root:root :is(
+  .panel-cap[data-on],
+  .pick-on,
+  .pick-option.pick-on,
+  .filters-capsule.panel-field[data-active],
+  [data-light-pick]:is([aria-pressed="true"], [aria-checked="true"]),
+  .find-pick:is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-on]),
+  [data-chip]:is([aria-pressed="true"], [aria-checked="true"])
+):not([data-top-bar] *) {
+  background-color: transparent !important;
+  box-shadow: inset 0 0 0 1.5px var(--text) !important;
+  color: var(--text) !important;
 }

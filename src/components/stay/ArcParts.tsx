@@ -197,6 +197,7 @@ export function useArcEmails(stay: Stay) {
         url: `/h/${stay.id}?tab=${d.step.tab}&arc=${d.step.id}`,
         prefs: settingsOf(user).notifications,
         quiet: settingsOf(user).quietHours,
+        timeZone: user?.timeZone,
       });
     }
   }, [arc, me, stay, t, store.users]);

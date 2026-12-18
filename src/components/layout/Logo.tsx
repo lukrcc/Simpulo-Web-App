@@ -13,7 +13,7 @@ const SIZE: Record<LogoSize, string> = { xs: "text-logo-xs", sm: "text-logo-sm",
 export function Wordmark({ size = "bar", className }: { size?: LogoSize; className?: string }) {
   return (
     <span className={cn("whitespace-nowrap text-ink", SIZE[size], className)}>
-      simpulo<span className="text-accent">.</span>
+      simpulo<span className="text-signal">.</span>
     </span>
   );
 }

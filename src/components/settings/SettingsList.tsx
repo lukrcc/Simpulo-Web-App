@@ -15,7 +15,7 @@ export function SettingsGroup({ title, footer, children, className }: { title?: 
   return (
     <section className={className}>
       {title && <h3 className="mb-2 px-4 text-nav font-semibold text-muted">{title}</h3>}
-      <ul className="settings-list overflow-hidden rounded-2xl bg-(--settings-group)">
+      <ul className="settings-list overflow-hidden rounded-2xl bg-(--group-bg)">
         {rows.map((row, i) => (
           <li key={i}>{row}</li>
         ))}
@@ -30,7 +30,7 @@ export function SettingsPanel({ id, title, description, children, className }: {
   return (
     <section id={id} className={cn("scroll-mt-[calc(var(--header-h)+32px)]", className)}>
       {title && <h3 className="mb-2 px-4 text-nav font-semibold text-muted">{title}</h3>}
-      <div className="space-y-5 rounded-2xl bg-(--settings-group) p-6">
+      <div className="space-y-5 rounded-2xl bg-(--group-bg) p-6">
         {description && <p className="text-small text-muted">{description}</p>}
         {children}
       </div>

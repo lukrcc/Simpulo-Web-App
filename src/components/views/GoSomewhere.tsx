@@ -52,6 +52,7 @@ import { stayInPlace } from "@/lib/savedSearches";
 import { SimpuloQR } from "@/components/SimpuloQR";
 import { appQrLink } from "@/lib/links";
 import { NATIVE_APP_URLS } from "@/config/app-links";
+import { useHasApp } from "@/lib/install";
 import { useRequireAuth } from "@/components/auth/AuthProvider";
 import { autoStartMatches, formingHouseOf } from "@/lib/autoStart";
 import { Sheet } from "@/components/ui/Sheet";
@@ -621,7 +622,7 @@ export function GoSomewhere() {
     const hasHouses = shownHouses.length > 0;
     const rowCards = hasHouses ? shownHouses.length : almost.length;
     const withGroup = Boolean(groupCard) && shownPeople.length >= GROUP_PROPOSAL_MIN_OTHERS;
-    const tile = "flex min-h-[9.5rem] flex-col gap-2 rounded-(--card-radius) bg-(--surface) p-4 shadow-(--shadow-sm)";
+    const tile = "flex min-h-[9.5rem] flex-col gap-2 rounded-(--card-radius) bg-(--group-bg) p-4";
     return (
       <>
         <div data-go data-find-result className="relative flex animate-[fade-in_200ms_ease-out] flex-col gap-(--section-gap) pb-(--tabbar-safe) pt-[clamp(16px,4dvh,48px)] motion-reduce:animate-none">
@@ -791,7 +792,7 @@ export function GoSomewhere() {
               <label className="find-pick flex min-h-12 w-full flex-wrap items-center gap-1.5 rounded-3xl px-3 py-1.5">
                 <Search aria-hidden className="ml-1 size-4 shrink-0 text-muted" />
                 {(places ?? []).map((p) => (
-                  <span key={p.placeId} data-place-chip className="inline-flex h-8 items-center gap-1 rounded-full bg-(--find-pick-bg) pl-3 pr-1.5 text-nav font-semibold text-ink shadow-[inset_0_0_0_2px_var(--brand-action)]">
+                  <span key={p.placeId} data-place-chip className="inline-flex h-8 items-center gap-1 rounded-full bg-(--find-pick-bg) pl-3 pr-1.5 text-nav font-semibold text-ink shadow-[inset_0_0_0_1.5px_var(--text)]">
                     {p.label}
                     <button type="button" onClick={() => setPlaces((places ?? []).filter((x) => x.placeId !== p.placeId))} aria-label={tf("removePlace", { place: p.label })} className="grid size-6 place-items-center rounded-full hover:bg-ink/8">
                       <X aria-hidden className="size-3.5" />
@@ -836,7 +837,7 @@ export function GoSomewhere() {
                         <Globe aria-hidden className="size-4" strokeWidth={1.75} />
                       </span>
                       <span className="min-w-0 flex-1 font-medium">{tf("anywhereRow")}</span>
-                      {anywhereOn && <Check aria-hidden className="size-4 text-(--brand-action)" strokeWidth={2.5} />}
+                      {anywhereOn && <Check aria-hidden className="size-4 text-ink" strokeWidth={2.5} />}
                     </button>
                   </li>
                 )}
@@ -857,7 +858,7 @@ export function GoSomewhere() {
                           <span className="block truncate font-medium">{p.name.split(",")[0]}</span>
                           {p.name.includes(",") && <span className="block truncate text-small text-muted">{p.name.split(",").slice(1).join(",").trim()}</span>}
                         </span>
-                        {on && <Check aria-hidden className="size-4 shrink-0 text-(--brand-action)" strokeWidth={2.5} />}
+                        {on && <Check aria-hidden className="size-4 shrink-0 text-ink" strokeWidth={2.5} />}
                       </button>
                     </li>
                   );
@@ -885,7 +886,7 @@ export function GoSomewhere() {
                         return (
                           <button key={m} type="button" aria-pressed={on} data-month={m} onClick={() => setMonths(on ? (months ?? []).filter((x) => x !== m) : [...(months ?? []), m])} className="find-pick relative flex min-h-12 basis-[calc((100%-1rem)/3)] items-center justify-center rounded-2xl px-3 text-body md:basis-[calc((100%-2.5rem)/6)]">
                             {monthName(m, "bare")}
-                            {on && <Check aria-hidden className="absolute right-1.5 top-1.5 size-3 text-(--brand-action)" strokeWidth={3} />}
+                            {on && <Check aria-hidden className="absolute right-1.5 top-1.5 size-3 text-ink" strokeWidth={3} />}
                           </button>
                         );
                       })}
@@ -913,7 +914,7 @@ export function GoSomewhere() {
                   <span className="text-body-lg font-semibold text-ink">{t(`durationTiles.${d.key}.title`)}</span>
                   <span className="text-small text-muted">{t(`durationTiles.${d.key}.sub`)}</span>
                   {duration === d.key && (
-                    <span aria-hidden className="absolute right-2.5 top-2.5 grid size-5 place-items-center rounded-full bg-(--brand-action) text-on-signal">
+                    <span aria-hidden className="absolute right-2.5 top-2.5 grid size-5 place-items-center rounded-full bg-ink text-inverse">
                       <Check className="size-3" strokeWidth={3} />
                     </span>
                   )}
@@ -1020,6 +1021,7 @@ function NotifyTile({ search, email, className }: { search?: FindSearch; email?:
   const tf = useTranslations("explore.go.find");
   const requireAuth = useRequireAuth();
   const appHref = NATIVE_APP_URLS.ios || "/app";
+  const hasApp = useHasApp();
   return (
     <div data-find-notify className={className}>
       <span className="text-nav font-semibold text-muted">{tf("notifyTitle")}</span>
@@ -1028,7 +1030,7 @@ function NotifyTile({ search, email, className }: { search?: FindSearch; email?:
           <span className="flex min-w-0 items-center gap-2 text-small text-ink">
             <Mail aria-hidden className="size-4 shrink-0 text-muted" />
             <span className="min-w-0 truncate">{email ?? tf("notifyEmail")}</span>
-            <Link href="/settings/account" className="shrink-0 font-semibold text-muted underline-offset-4 hover:text-ink hover:underline">
+            <Link href="/settings/signin" className="shrink-0 font-semibold text-muted underline-offset-4 hover:text-ink hover:underline">
               {tf("change")}
             </Link>
           </span>
@@ -1040,6 +1042,7 @@ function NotifyTile({ search, email, className }: { search?: FindSearch; email?:
           {tf("signInToNotify")}
         </button>
       )}
+      {!hasApp && (
       <div className="mt-auto flex items-center justify-between gap-3">
         <span className="flex min-w-0 items-center gap-2 text-small text-ink">
           <Bell aria-hidden className="size-4 shrink-0 text-muted" />
@@ -1058,6 +1061,7 @@ function NotifyTile({ search, email, className }: { search?: FindSearch; email?:
           </span>
         </span>
       </div>
+      )}
     </div>
   );
 }

@@ -19,7 +19,7 @@ export function stripeAppearance(): StripeAppearance {
   return {
     theme: dark ? "night" : "stripe",
     variables: {
-      colorPrimary: read("--brand-action"),
+      colorPrimary: read("--text"),
       colorBackground: read("--surface"),
       colorText: read("--text"),
       colorTextSecondary: read("--text-muted"),
@@ -31,7 +31,7 @@ export function stripeAppearance(): StripeAppearance {
     },
     rules: {
       ".Input": { border: `1px solid ${read("--input-border")}`, boxShadow: "none", padding: "13px 14px" },
-      ".Input:focus": { boxShadow: `0 0 0 3px color-mix(in srgb, ${read("--brand-action")} 15%, transparent)` },
+      ".Input:focus": { boxShadow: `0 0 0 3px color-mix(in srgb, ${read("--text")} 15%, transparent)` },
       ".Label": { color: read("--text-muted") },
     },
   };

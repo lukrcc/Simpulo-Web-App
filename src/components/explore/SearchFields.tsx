@@ -169,7 +169,7 @@ export function SearchField({
           {iconOnly ? (
             <>
               <Search aria-hidden className="size-[18px]" strokeWidth={1.75} />
-              {(placeName || monthFull) && <span aria-hidden className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-(--brand-action)" />}
+              {(placeName || monthFull) && <span aria-hidden className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-ink" />}
             </>
           ) : !placeName && !monthFull ? (
             <span className="truncate">{t("searchShort")}</span>
@@ -315,7 +315,7 @@ export function MonthOptions({ value, onPick, roomy = false }: { value: string |
   );
 }
 
-/** Short trips' mark: a filled, slim bolt (18px in the bar, --brand-action) – a little larger than the other icons. */
+/** Short trips' mark: a filled, slim bolt (18px in the bar, the text colour – Orange-Regel) – a little larger than the other icons. */
 export function SlimBolt() {
   return (
     <svg aria-hidden viewBox="0 0 24 24" fill="currentColor" className="slim-bolt">

@@ -14,6 +14,7 @@ import { useToast } from "@/components/ui/Toast";
 import { CardIcon, type CardTone } from "@/components/ui/CardIcon";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
+import { SimpuloAvatar } from "./SimpuloAvatar";
 import { useFormat } from "@/i18n/format";
 import { findUser, useStore } from "@/lib/store";
 import type { ChatCard, Message, Stay, Thread } from "@/lib/types";
@@ -26,6 +27,9 @@ import { tierOf } from "@/lib/payments/money/client";
 import { useRoomFactors } from "@/lib/houses/useRoomFactors";
 import { clockNow } from "@/lib/clock";
 import { memberIndex, membersOf, missed } from "@/lib/groupRequest";
+
+/** A card's ONE main button (CLAUDE.md "System-Karten leichter"): black with light words (dark mode the action colours); disabled 40 %. */
+const CARD_PRIMARY = "press inline-flex h-10 w-fit items-center justify-center rounded-full bg-(--action-bg) px-4 text-body font-semibold text-(--action-text) disabled:opacity-40 aria-disabled:opacity-40";
 
 export const KIND: Record<ChatCard["kind"], { icon: LucideIcon; tone: CardTone }> = {
   place: { icon: Home, tone: "orange" },
@@ -83,13 +87,21 @@ function ActionCard({ thread, message, mine, nested = false }: { thread: Thread;
     <div data-action-card={card.kind} data-mine={mine || undefined} className={cn("flex flex-col gap-2", nested ? "mt-2 ml-6" : "my-(--msg-gap-group) ml-10 w-[min(520px,70%)] max-md:w-[85%]")}>
       {/* The dark card (the dark band's ground, radius 24): the head with the kind's coloured square, the title, "by Simpulo" / the name and
           the time; the words light; colour only with meaning (money green, the leading option orange). */}
-      <section className={cn("band-dark chat-dark-card overflow-hidden text-ink", card.kind === "place" && card.notPicked && "opacity-60")}>
-        <header className="flex items-center gap-2.5 px-4 pb-1 pt-3">
-          <CardIcon icon={icon} tone={tone} />
-          {/* Rent says which time: "Rent · Mar 1–31" (the House's dates; without a House the month). */}
-          <span className="text-body font-semibold">{card.kind === "payment" ? t("payment.title", { period: stay ? f.stayDates(stay) : monthName(card.month ?? card.deadline.slice(0, 7)) }) : t(`kind.${card.kind}`)}</span>
-          <span className="truncate text-small text-muted">{sender ? t("by", { name: firstName(sender) }) : t("bySimpulo")}</span>
-          <span className="ml-auto shrink-0 text-small tabular-nums text-muted">{f.time(message.createdAt)}</span>
+      {/* CLAUDE.md "Messages – Kopfzeile, ausklappbare Leiste, System-Karten leichter": a light card (.chat-card – the tile tokens), the head
+          like a person's message: the S avatar (Simpulo) or the creator's avatar, the name, the time; under it the kind with its small
+          coloured icon – status colour only there and in the progress bars. */}
+      <section className={cn("chat-card overflow-hidden text-ink", card.kind === "place" && card.notPicked && "opacity-60")}>
+        <header className="flex flex-col gap-2 px-4 pb-1 pt-3">
+          <span className="flex items-center gap-2">
+            {sender ? <PersonPhoto src={sender.photos[0]} alt="" name={sender.name} size={24} className="size-6" /> : <SimpuloAvatar size={24} />}
+            <span className="truncate text-small font-semibold text-ink">{sender ? firstName(sender) : t("simpuloName")}</span>
+            <span className="ml-auto shrink-0 text-small tabular-nums text-muted">{f.time(message.createdAt)}</span>
+          </span>
+          <span className="flex items-center gap-2">
+            <CardIcon icon={icon} tone={tone} />
+            {/* Rent says which time: "Rent · Mar 1–31" (the House's dates; without a House the month). */}
+            <span className="text-body font-semibold">{card.kind === "payment" ? t("payment.title", { period: stay ? f.stayDates(stay) : monthName(card.month ?? card.deadline.slice(0, 7)) }) : t(`kind.${card.kind}`)}</span>
+          </span>
         </header>
         <div className="flex flex-col gap-3 p-4">
         {card.kind === "place" && <PlaceBody thread={thread} message={message} card={card} />}
@@ -211,7 +223,7 @@ function PollBody({ thread, message, card }: { thread: Thread; message: Message;
                 className={cn("relative flex min-h-10 w-full items-center gap-2 overflow-hidden rounded-xl bg-(--action-card-inner) px-3 text-left text-body transition-opacity hover:opacity-85 disabled:hover:opacity-100", mineVote && "font-semibold")}
               >
                 {/* The result as a bar in the option: the leading option orange, the others light grey (colour only with meaning). */}
-                <span aria-hidden className={cn("absolute inset-y-0 left-0", leading.has(o.id) ? "bg-(--brand-action)/45" : "bg-ink/12")} style={{ width: `${(o.votes.length / total) * 100}%` }} />
+                <span aria-hidden className={cn("absolute inset-y-0 left-0", leading.has(o.id) ? "bg-ink/25" : "bg-ink/12")} style={{ width: `${(o.votes.length / total) * 100}%` }} />
                 <span className="relative flex-1 truncate">{o.label}</span>
                 {mineVote && <Check aria-hidden className="relative size-4" />}
                 <span className="relative tabular-nums text-small text-ink">{o.votes.length}</span>
@@ -356,7 +368,7 @@ function RentBody({ thread, message, card }: { thread: Thread; message: Message;
             </button>
           ))
         ) : people.includes(me) && !isPaid(me) && stay ? (
-          <Link href={checkoutHref(stay, mine.rest)} className="panel-cap" data-on="">
+          <Link href={checkoutHref(stay, mine.rest)} className={CARD_PRIMARY}>
             {t("payment.pay", { amount })}
           </Link>
         ) : people.includes(me) ? (
@@ -394,7 +406,7 @@ function CostBody({ thread, message, card }: { thread: Thread; message: Message;
       <PayList done={open.length === 0} doneLabel={t("cost.everyoneSettled")} rows={card.split.map((x) => <PayRow key={x.userId} userId={x.userId} paid={isSettled(x.userId)} owes={money(x.amount)} />)} />
       <div className="flex flex-wrap gap-2">
         {mine && !isSettled(me) && (
-          <button type="button" className="panel-cap" data-on="" onClick={() => store.updateChatCard(thread.id, message.id, { ...card, settled: [...card.settled, me] })}>
+          <button type="button" className={CARD_PRIMARY} onClick={() => store.updateChatCard(thread.id, message.id, { ...card, settled: [...card.settled, me] })}>
             {t("cost.markPaid")}
           </button>
         )}
@@ -481,10 +493,10 @@ function PlanBody({ thread, message, card }: { thread: Thread; message: Message;
       {where && <p className="text-small text-ink">{where}</p>}
       {mineToAnswer ? (
         <div className="flex gap-2">
-          <button type="button" onClick={() => store.updateChatCard(thread.id, message.id, { ...card, answer: "in" })} className="press h-9 rounded-full bg-ink px-4 text-body font-semibold text-inverse">
+          <button type="button" onClick={() => store.updateChatCard(thread.id, message.id, { ...card, answer: "in" })} className={CARD_PRIMARY}>
             {t("plan.in")}
           </button>
-          <button type="button" onClick={() => store.updateChatCard(thread.id, message.id, { ...card, answer: "notNow" })} className="press h-9 rounded-full bg-(--action-card-inner) px-4 text-body font-semibold text-ink">
+          <button type="button" onClick={() => store.updateChatCard(thread.id, message.id, { ...card, answer: "notNow" })} className="panel-cap">
             {t("plan.notNow")}
           </button>
         </div>
@@ -492,7 +504,7 @@ function PlanBody({ thread, message, card }: { thread: Thread; message: Message;
         <>
           <p className="text-small font-semibold text-ink">{t("plan.yes", { name: other ? firstName(other) : "" })}</p>
           {me === message.senderId && (
-            <Link href={openHref} className="press inline-flex h-9 w-fit items-center rounded-full bg-ink px-4 text-body font-semibold text-inverse">
+            <Link href={openHref} className={CARD_PRIMARY}>
               {t("plan.open")}
             </Link>
           )}

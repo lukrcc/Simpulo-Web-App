@@ -87,7 +87,7 @@ export function MarketingContacts() {
                       {c.city && ` · ${c.city}`}
                     </span>
                   </span>
-                  <span className={cn("truncate text-small", late ? "text-(--brand-action-fill)" : "text-ink")}>
+                  <span className={cn("truncate text-small", late ? "text-adm-critical" : "text-ink")}>
                     {c.nextStep ? (
                       <>
                         {c.nextStep.text}

@@ -20,6 +20,7 @@ import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { useFormat } from "@/i18n/format";
 import { canSee, viewContextOf } from "@/lib/privacy";
 import { livingOf } from "@/config/living";
+import { useChatHeadLine } from "@/components/chat/ThreadHeader";
 import { crewInOf, findUser, getCrew, getCurrentUser, isCrewMember, settingsOf, useStore } from "@/lib/store";
 import type { ChatCard, Message, Stay, Thread, User } from "@/lib/types";
 import { cn, housePhotos } from "@/lib/utils";
@@ -88,7 +89,7 @@ export function ChatInfoPanel({ thread, stay, other }: { thread: Thread; stay?: 
     <aside
       aria-label={t("title")}
       data-chat-info
-      className="glass-float relative z-30 my-3 mr-3 flex w-[min(360px,40%)] shrink-0 flex-col overflow-hidden rounded-[24px] shadow-(--shadow-float) mb-[calc(var(--tabbar-safe)+12px)] lg:mb-3"
+      className="relative z-30 my-3 mr-3 flex w-[min(360px,40%)] shrink-0 flex-col overflow-hidden rounded-[24px] bg-(--group-bg) mb-[calc(var(--tabbar-safe)+12px)] lg:mb-3"
     >
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-ink/8 px-5">
         <h2 className="text-body font-semibold text-ink">{t("title")}</h2>
@@ -130,8 +131,11 @@ function HouseInfo({ thread, stay }: { thread: Thread; stay: Stay; onMedia: () =
   // The place's link only for the crew (host or in) – CLAUDE.md "Unterkunfts-Links": the URL never leaves the House.
   const inCrew = Boolean(me && (stay.hostId === me || isCrewMember(store, stay, me)));
   const { link, domain } = listingOf(stay);
+  // "3 of 5 · Feb · Mayrhofen" – the floating capsule shows it only as a tooltip (CLAUDE.md "Messages – House-Kopfzeile als schwebende Kapsel").
+  const headLine = useChatHeadLine({ thread, stay });
   return (
     <>
+      {headLine && <p data-info-headline className="text-small text-muted">{headLine}</p>}
       {/* The House page first (CLAUDE.md "House-Verwaltung als Kachel-Seite"). */}
       <Link href={hubHref(stay)} data-info-manage className="inline-flex w-fit items-center gap-1 text-body font-semibold text-ink hover:underline">
         {t("manageHouse")}

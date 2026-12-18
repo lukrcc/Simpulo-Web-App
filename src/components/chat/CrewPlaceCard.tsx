@@ -59,7 +59,7 @@ export function CrewPlaceCard({ groupId }: { groupId: string }) {
   const validUrl = /^https?:\/\/\S+\.\S+/.test(link.url.trim());
 
   return (
-    <section data-crew-place-card className="band-dark chat-dark-card pointer-events-auto mx-4 flex flex-col gap-3 rounded-[24px] px-5 py-4">
+    <section data-crew-place-card className="chat-card pointer-events-auto mx-4 flex flex-col gap-3 rounded-[24px] px-5 py-4">
       <div>
         <p className="text-body font-semibold text-ink">{vote.winner ? t("picked", { title: vote.winner.title }) : t("stepTitle")}</p>
         {!vote.winner && <p className="text-small text-muted">{hoursLeft !== null && vote.open ? t("endsIn", { hours: hoursLeft }) : t("stepSub")}</p>}

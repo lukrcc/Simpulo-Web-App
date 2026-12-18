@@ -14,7 +14,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useFormat } from "@/i18n/format";
 import { clockNow } from "@/lib/clock";
 import { useFeatureFlag } from "@/lib/featureFlags";
-import { finishHostOnboarding, hostAccountOf, moneyAct, resolveHostAccount } from "@/lib/payments/money/client";
+import { finishHostOnboarding, hostAccountOf, moneyAct, payoutStatusOf, resolveHostAccount } from "@/lib/payments/money/client";
 import { estimatedShare, type HouseMoney } from "@/lib/payments/money";
 import { FEE_MODEL } from "@/config/policies";
 import { useHouseMoney, useHouseMoneyCtx } from "@/lib/payments/money/useHouseMoney";
@@ -102,8 +102,8 @@ export function HostPayoutsCard({ hostId, compact = false }: { hostId: string; /
   const account = hostAccountOf(hostId);
   const me = findUser(store, hostId);
   const verification = verificationOf(me);
-  // The account from this visit's engine, else what the profile knows (mock data, an earlier setup).
-  const status = account?.status ?? verification.payoutStatus ?? "not_started";
+  // The one source (lib/payments/money/client.ts payoutStatusOf): this visit's account, else what the profile knows.
+  const status = payoutStatusOf(me);
   // "Verified" step 2 (CLAUDE.md "Verifizierung in zwei Stufen"): the profile follows the account – payouts_ready once it's ready.
   const isMe = store.currentUserId === hostId;
   const { updateCurrentUser } = store;

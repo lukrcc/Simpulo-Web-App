@@ -44,10 +44,10 @@ export function PeopleStep({ value, onChange }: { value: readonly PeopleKey[]; o
             disabled={!on && k !== "open" && full}
             data-people={k}
             onClick={() => onChange(pickCategory(value, k))}
-            className={cn("category-card", CARD_Q, on ? "border-(--brand-action)" : "border-transparent hover:shadow-(--shadow-md)")}
+            className={cn("category-card", CARD_Q, on ? "border-[1.5px] border-ink" : "border-transparent hover:shadow-(--shadow-md)")}
           >
             {on && (
-              <span aria-hidden className="absolute right-3 top-3 grid size-6 place-items-center rounded-full bg-(--brand-action) text-on-signal">
+              <span aria-hidden className="absolute right-3 top-3 grid size-6 place-items-center rounded-full bg-ink text-inverse">
                 <Check className="size-3.5" strokeWidth={3} />
               </span>
             )}

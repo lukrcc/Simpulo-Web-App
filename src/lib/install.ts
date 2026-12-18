@@ -1,6 +1,6 @@
 "use client";
 
-import { DEV_SETTINGS_KEY, readDevSetting, subscribeDevSettings } from "./devSettings";
+import { DEV_SETTINGS_KEY, readDevSetting, subscribeDevSettings, useDevSetting } from "./devSettings";
 import { useSyncExternalStore } from "react";
 import { track } from "./analytics";
 import { removeObsoleteStorage } from "./storage";
@@ -147,6 +147,16 @@ function subscribeStandalone(onChange: () => void) {
     media.removeEventListener("change", sync);
     off();
   };
+}
+
+/**
+ * Has the app (CLAUDE.md "Settings › Get the app entfernt"): installed (standalone) or – in dev – the flag "Has app". When true, every
+ * get-the-app hint hides (Settings card, the Notifications line, the Houses banner, Find people's block) and push can be switched.
+ */
+export function useHasApp(): boolean {
+  const standalone = useIsStandalone();
+  const flag = useDevSetting("hasApp");
+  return standalone || flag;
 }
 
 export function useIsStandalone(): boolean {

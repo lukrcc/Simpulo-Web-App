@@ -32,10 +32,15 @@
   /* The Spotlight's headline (CLAUDE.md 'Houses-Hero'): a horizontal text gradient, ink to the secondary grey. */
   --spot-title-from: #1d1d1f;
   --spot-title-to: #6e6e73;
+  /* ── ORANGE-REGEL (CLAUDE.md "Orange-Regel – Orange nur noch sehr dezent"): Orange ist die Markenfarbe, nicht für Bedienelemente. ──
+     --signal (= the brand orange #F0633A) only for: the logo's "o" / dot, the Verified tick (if ever coloured), at most ONE small accent per
+     page; mails, OG and share images keep their hex. Never for picked states, main buttons, sliders, progress bars, switches, chat bubbles.
+     Picked = a 1.5px edge in the text colour (light black, dark white), no fill (+ a small tick on tiles). Main buttons = black with light words
+     (dark: light with dark words, --action-bg / --action-text). Red count badges (--badge-red #FF3B30) are not orange and stay. */
   --signal: #f0633a;
-  /* THE accent (CLAUDE.md "Akzentfarbe Orange als System"): the orange of the logo's "o" – "where you are" and "new". Light and dark the same
-     orange (the logo's); every orange in the top bar, the tab bar and the badges reads it. */
-  --accent: var(--signal);
+  --brand: var(--signal);
+  /* --accent no longer orange: every control that read it (tabs' underline, sliders, dots, filter counts) follows the text colour. */
+  --accent: var(--text);
   --graphite: #48423e;
   --graphite-line: rgba(251, 247, 242, 0.08);
   /* The header's one bar: transparent graphite glass .40 over blur 28px + saturate 180 %, a 1px line white 10 % at its foot. Its words cream
@@ -50,8 +55,8 @@
   --header-pill-hover: rgba(255, 255, 255, 0.12);
   --header-pill-active: rgba(255, 255, 255, 0.16);
   /* A chosen capsule in the header's menus (Sort, Category, Length, Crew size, the months, a set dropdown): white, graphite words. */
-  --menu-pick-bg: #ffffff;
-  --menu-pick-text: var(--graphite);
+  --menu-pick-bg: transparent;
+  --menu-pick-text: var(--text);
   --graphite-glass: var(--header-bg);
   /* At the very top of a page (scrollY < 8): a little more opaque. Only this colour changes, in 200ms. */
   --graphite-glass-top: var(--header-bg);
@@ -114,6 +119,8 @@
   --surface-page: #faf8f5;
   --notch-ground: #e9e4dd;
   --surface-elevated: #f6f3ef;
+  /* The chat's background pattern (CLAUDE.md "Messages – Sidebar-Fehler + Chat-Muster"): about half of the former 6 %, the messages lead. */
+  --chat-pattern-opacity: 0.03;
   --surface-elevated-edge: rgba(0, 0, 0, 0.1);
   --surface-elevated-shadow: 0 0 0 1px var(--surface-elevated-edge), 0 8px 24px rgba(0, 0, 0, 0.08);
   --light-surface: var(--surface-page);
@@ -123,6 +130,8 @@
   --surface-raised: var(--light-surface);
   --surface-raised-edge: var(--light-surface-edge);
   --surface-raised-shadow: 0 0 0 1px var(--surface-raised-edge);
+  /* The chat's floating House capsule (CLAUDE.md "Messages – House-Kopfzeile als schwebende Kapsel"): the edge and a light shadow. */
+  --chat-capsule-shadow: 0 0 0 1px var(--surface-raised-edge), 0 2px 8px rgba(0, 0, 0, 0.06);
   /* Unpicked capsules (filters, the Houses tab's "Going 5"): the light surface with its edge, dark words; picked stay graphite. */
   --capsule-off-bg: var(--light-surface);
   --capsule-off-edge: var(--light-surface-edge);
@@ -135,6 +144,11 @@
   --tile-shadow: var(--surface-raised-shadow);
 }
 :root[data-theme="dark"] {
+  --chat-pattern-opacity: 0.035;
+  --surface-elevated: #1c1c1e;
+  --surface-elevated-edge: rgba(244, 238, 231, 0.08);
+  --surface-elevated-shadow: 0 0 0 1px var(--surface-elevated-edge), 0 8px 24px rgba(0, 0, 0, 0.35);
+  --light-surface-hover: color-mix(in srgb, var(--text) 6%, transparent);
   --plate: #ffffff;
   --dev-pick-bg: #ffffff;
   --switch-knob: #ffffff;
@@ -145,6 +159,7 @@
   --surface-raised: #1c1c1e;
   --surface-raised-edge: rgba(244, 238, 231, 0.08);
   --surface-raised-shadow: 0 0 0 1px var(--surface-raised-edge);
+  --chat-capsule-shadow: 0 0 0 1px var(--surface-raised-edge), 0 2px 8px rgba(0, 0, 0, 0.3);
   --capsule-off-bg: transparent;
   --capsule-off-edge: var(--line);
   --tile-bg: var(--fill);
@@ -172,8 +187,29 @@
 }
 /* Settings (CLAUDE.md "Settings wie iOS-Einstellungen"): the groups white on the page (dark: a raised graphite), Log out the system's red (the
    higher-contrast step: 5.3 : 1 on white), switches on in a neutral graphite instead of green. */
+/* Surface variant "group" (CLAUDE.md "Settings – aufräumen"): lists and groups on a soft warm fill, no outer edge, rows parted by a thin
+   line from where the text starts. Dark one step lighter than the page. Selection tiles keep their line style. */
 :root {
-  --settings-group: var(--surface-raised);
+  --group-bg: #f1ede7;
+  --group-divider: rgba(0, 0, 0, 0.07);
+  --settings-row-active: #f0ece6;
+}
+:root[data-theme="dark"] {
+  --group-bg: #1c1c1e;
+  --group-divider: rgba(255, 255, 255, 0.08);
+  --settings-row-active: #2c2c2e;
+}
+/* Settings › General › Appearance: the mini mockups of each theme – fixed in both modes (they show the theme, not the current one). */
+:root {
+  --preview-light-bg: #faf8f5;
+  --preview-light-bar: #e9e4dd;
+  --preview-light-ink: #d8d2ca;
+  --preview-dark-bg: #161617;
+  --preview-dark-bar: #2c2c2e;
+  --preview-dark-ink: #48484a;
+}
+:root {
+  --settings-group: var(--group-bg);
   --settings-danger: #d70015;
   --settings-switch-on: #3a3a3c;
 }
@@ -217,7 +253,7 @@
   --text-inverse: #f4eee7;
   --danger: #c4321f;
   --success: #2f7a4f;
-  --warn-bg: rgba(240, 99, 58, 0.08);
+  --warn-bg: rgba(0, 0, 0, 0.04);
   --warn-text: #8a3b1f;
   /* The primary button: ink, cream words; hover a shade lighter. */
   --action-hover: #3a3430;
@@ -249,8 +285,8 @@
   --profile-band: var(--surface-dark);
   --surface-dark: #1d1b1a;
   /* A chosen chip in the search's panels: dark with white words (dark mode: light with dark words). */
-  --chip-on-bg: #1d1d1f;
-  --chip-on-text: var(--on-dark);
+  --chip-on-bg: transparent;
+  --chip-on-text: var(--text);
   /* The Where field: a fine grey edge, darker on focus – no heavy black ring. */
   --search-field-edge: rgb(0 0 0 / 0.12);
   --search-field-edge-focus: rgb(0 0 0 / 0.28);
@@ -411,7 +447,7 @@
   --text-inverse: #221e1b;
   --danger: #ff8a75;
   --success: #7fcf9f;
-  --warn-bg: rgba(240, 99, 58, 0.14);
+  --warn-bg: rgba(255, 255, 255, 0.06);
   --warn-text: #ffb59c;
   --action-hover: #ffffff;
   /* On dark grounds the secondary button is an outline: 1px cream 25 %, hover cream 6 %. */
@@ -510,8 +546,8 @@
   --search-chip: rgb(255 255 255 / 0.1);
   --search-chip-hover: rgb(255 255 255 / 0.15);
   --search-field-on: rgb(255 255 255 / 0.08);
-  --chip-on-bg: #f5f5f7;
-  --chip-on-text: #1d1d1f;
+  --chip-on-bg: transparent;
+  --chip-on-text: var(--text);
   --search-field-edge: rgb(255 255 255 / 0.14);
   --search-field-edge-focus: rgb(255 255 255 / 0.32);
   /* The same gradient a step lighter than the dark page (#1A1715), so the strip still reads. */
@@ -542,7 +578,7 @@
   --text-inverse: #221e1b;
   --danger: #ff8a75;
   --success: #7fcf9f;
-  --warn-bg: rgba(240, 99, 58, 0.14);
+  --warn-bg: rgba(255, 255, 255, 0.06);
   --warn-text: #ffb59c;
   --action-hover: #ffffff;
   --secondary-bg: transparent;
@@ -635,19 +671,19 @@
   --action-text: var(--text-inverse);
   --sel-bg: color-mix(in srgb, var(--text) var(--sel-fill), transparent);
   --sel-border: color-mix(in srgb, var(--text) var(--sel-edge), transparent);
-  --pick-bg: var(--text);
-  --pick-text: var(--text-inverse);
-  --pick-edge: var(--signal);
+  --pick-bg: transparent;
+  --pick-text: var(--text);
+  --pick-edge: var(--text);
 }
 /* Graphite stays as it was (CLAUDE.md "Farb-Token neutral"): the primary button and the picked filter keep #221E1B on the light page (cream
    #F4EEE7 on the dark one) – the text became neutral, the action did not. Dark grounds (.ember, the header …) still derive their own above. */
 :root:not([data-theme="dark"]) {
   --action-bg: var(--surface-dark);
-  --pick-bg: #221e1b;
+  --pick-bg: transparent;
 }
 :root[data-theme="dark"] {
   --action-bg: #f4eee7;
-  --pick-bg: #f4eee7;
+  --pick-bg: transparent;
 }
 
 /* ── Painted grounds ── */
@@ -900,17 +936,19 @@
    same orange (--brand-action-fill, 4.7 : 1 with white; the logo orange itself is 3.2 : 1). Blue means trust – people (--card-host). Places
    show photos. Status colours stay small dots and signals. */
 :root {
-  --brand-action: var(--signal);
-  --brand-action-fill: #c84a24;
-  --brand-action-fill-hover: #b5401c;
+  /* Orange-Regel: "join in" is no longer orange – the main button is the black one (--action-bg). Kept as names so old reads follow it. */
+  --brand-action: var(--text);
+  --brand-action-fill: var(--action-bg);
+  --brand-action-fill-hover: var(--action-hover);
   /* The host tile without a photo: a lighter, slightly petrol blue on top to a calm indigo below – muted. */
   --card-host-top: #3e6c7d;
   --card-host-bottom: #3a3f6b;
   --card-host-deep: #2c3358;
   /* The spots tile, the strongest one: a lighter apricot orange on top to the full action orange below; ink words (white on the logo orange
      would hold only 3.2 : 1). */
-  --card-spots-top: #f8a77c;
-  --card-spots-bottom: var(--brand-action);
+  /* Orange-Regel: no longer orange – a calm warm neutral, ink words (both modes). */
+  --card-spots-top: #f3efea;
+  --card-spots-bottom: #e4ded6;
   /* The stage's light surface on the House page and Your houses: a light warm cream, lighter than the band. */
   --stage-cream: var(--surface-page);
 }
@@ -941,8 +979,8 @@
   --text-muted: var(--stage-bg);
   color: var(--stage-bg);
   background-image: linear-gradient(to bottom, var(--card-spots-top), var(--card-spots-bottom));
-  --tile-shadow: color-mix(in srgb, var(--brand-action) 35%, transparent);
-  --tile-shadow-hover: color-mix(in srgb, var(--brand-action) 45%, transparent);
+  --tile-shadow: rgba(0, 0, 0, 0.18);
+  --tile-shadow-hover: rgba(0, 0, 0, 0.26);
 }
 .card-place {
   --text-muted: rgba(255, 255, 255, 0.85);
@@ -1255,7 +1293,8 @@
    white with a fine shadow. Never orange. Light ground: off a mid grey (3.0 : 1 on --bg, 3.3 on --surface), on a deep sage (3.6 / 3.9). Dark grounds and dark
    mode: off white 18 % (the white knob carries the contrast there), on a lighter sage (≥ 5.8 : 1 on the dark floor). The admin sets its own. ── */
 :root {
-  --switch-on: #4e8a5d;
+  /* Orange-Regel: on = dark grey (light) / light grey (dark grounds), not sage or orange. */
+  --switch-on: #3a3a3c;
   --switch-off: #8f8983;
   --switch-knob: var(--surface-elevated);
   --switch-knob-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
@@ -1271,7 +1310,7 @@
 .chip-bar,
 [data-chat-theme="night"],
 :root[data-theme="dark"] {
-  --switch-on: #6aa97a;
+  --switch-on: #8e8e93;
   --switch-off: rgba(255, 255, 255, 0.18);
 }
 

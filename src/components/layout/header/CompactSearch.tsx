@@ -44,7 +44,7 @@ export function CompactSearch({ className }: { className?: string }) {
       className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-(--text-inverse)/8 transition-colors duration-150 hover:bg-(--text-inverse)/14"
     >
       <SlidersHorizontal aria-hidden className="size-4" />
-      {count > 0 && <span aria-hidden className="absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-accent text-eyebrow font-semibold text-on-signal">{count}</span>}
+      {count > 0 && <span aria-hidden className="absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-ink text-eyebrow font-semibold text-inverse">{count}</span>}
     </button>
   );
   return feed ? (

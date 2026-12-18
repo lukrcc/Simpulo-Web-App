@@ -263,7 +263,7 @@ export function ExploreSearchPanel({ filters, update, count, stays }: { filters:
         </button>
         {activeN > 0 && <span data-search-panel-count className="text-small text-muted">{tp("activeFilters", { count: activeN })}</span>}
       </span>
-      <button type="button" data-filters-show disabled={n.houses + n.ideas === 0} onClick={show} className="press inline-flex h-11 shrink-0 items-center rounded-full bg-ink px-5 text-body font-semibold text-(--text-inverse) disabled:opacity-40 md:bg-(--brand-action-fill) md:text-white">
+      <button type="button" data-filters-show disabled={n.houses + n.ideas === 0} onClick={show} className="press inline-flex h-11 shrink-0 items-center rounded-full bg-ink px-5 text-body font-semibold text-(--text-inverse) disabled:opacity-40">
         {n.ideas > 0 ? tp("showBoth", { count: n.houses + n.ideas }) : tp("show", { count: n.houses })}
       </button>
     </div>

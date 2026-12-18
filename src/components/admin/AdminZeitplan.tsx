@@ -13,6 +13,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { FALLBACK_RULES, LAUNCH_PHASES } from "@/config/marketing";
+import { PLATFORM_STRATEGY } from "@/config/admin/platformStrategy";
 import { CODE_MILESTONES, PAST_CODE_MILESTONES, PRODUCT_READY, TODO_DUES, TODO_STATUSES, type TodoStatus } from "@/config/roadmap";
 import { useAdminActions } from "@/lib/admin/actions";
 import { launchProgress } from "@/lib/admin/metrics";
@@ -30,8 +31,8 @@ import { AdminShell } from "./AdminShell";
 import { withUnits } from "./tileRoutes";
 
 type Lane = "code" | "marketing" | "prep" | "launch";
-type Tab = "timeline" | Lane;
-const TABS: readonly Tab[] = ["timeline", "code", "marketing", "prep", "launch"];
+type Tab = "timeline" | Lane | "platform";
+const TABS: readonly Tab[] = ["timeline", "code", "marketing", "prep", "launch", "platform"];
 
 /** Every to-do of every source, worded (the marketing numbers as tasks from the countdown's words). */
 export function usePlanTodos(): PlanTodo[] {
@@ -85,6 +86,8 @@ export function AdminZeitplan() {
         <PrepView />
       ) : tab === "launch" ? (
         <LaunchView />
+      ) : tab === "platform" ? (
+        <PlatformView />
       ) : (
         <LaneView lane={tab} focus={focus} />
       )}
@@ -263,6 +266,46 @@ function PrepView() {
         {own.length > 0 && <TodoList todos={own} />}
         <AddTodo onAdd={(text, dueDay, g) => actions.addOwnTodo(text, dueDay, weekStart(dueDay), g)} today={today} defaultGroup={PLAN_GROUPS[0].id} />
       </section>
+    </div>
+  );
+}
+
+// ── Plattform-Strategie: the decisions per platform (config/admin/platformStrategy.ts) ──────────────────────────────────────────
+
+function PlatformView() {
+  const t = useTranslations("admin.zeitplan");
+  const name = useMilestoneName();
+  const { today } = useAdminInputs();
+  const data = useAdminData();
+  const milestones = planMilestones(data, today);
+  return (
+    <div data-lane="platform" className="flex max-w-[880px] flex-col gap-(--adm-section)">
+      <p className="text-body-lg text-ink">{PLATFORM_STRATEGY.lead}</p>
+      <ul className="flex flex-col">
+        {PLATFORM_STRATEGY.decisions.map((d) => {
+          const m = "milestone" in d ? milestones.find((x) => x.id === d.milestone) : undefined;
+          return (
+            <li key={d.id} data-platform={d.id} className="grid gap-x-6 gap-y-1 border-b border-ink/8 py-4 md:grid-cols-[160px_minmax(0,1fr)]">
+              <span className="text-body font-semibold text-ink">{d.title}</span>
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className="text-body text-ink">{d.decision}</span>
+                <ul className="flex flex-col gap-1">
+                  {d.points.map((p) => (
+                    <li key={p} className="text-small text-muted">
+                      {p}
+                    </li>
+                  ))}
+                </ul>
+                {m && (
+                  <Link href={`/admin/zeitplan?tab=code&focus=${m.id}`} className="self-start text-small text-ink underline-offset-2 hover:underline">
+                    {t("platform.milestone", { name: name(m), date: day(m.date) })}
+                  </Link>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

@@ -24,7 +24,7 @@ const variants: Record<ButtonVariant, string> = {
   // The stage's other actions: a 1px outline in the words' colour at 25 %.
   creamOutline: "border border-ink/25 text-ink hover:-translate-y-px hover:bg-ink/6 disabled:translate-y-0 disabled:text-ink/50",
   // "Join in": the one orange button of an area (the House page's strip) – the action orange's deep step with white words (4.7 : 1).
-  brand: "bg-(--brand-action-fill) text-on-signal shadow-(--edge-highlight) hover:-translate-y-px hover:bg-(--brand-action-fill-hover) hover:shadow-[var(--edge-highlight),var(--shadow-lift)] disabled:translate-y-0 disabled:bg-ink/10 disabled:text-muted disabled:shadow-none",
+  brand: "bg-(--action-bg) text-(--action-text) shadow-(--edge-highlight) hover:-translate-y-px hover:bg-(--action-hover) hover:shadow-[var(--edge-highlight),var(--shadow-lift)] disabled:translate-y-0 disabled:bg-ink/10 disabled:text-muted disabled:shadow-none",
   // The header panels' main action ("Show N houses", CLAUDE.md "Kopfleisten-Panels einheitlich"): graphite – white words on the light glass,
   // near-black on light grey on the dark (--panel-action-*). No orange.
   graphite: "bg-(--panel-action-bg) text-(--panel-action-text) hover:bg-(--panel-action-bg-hover) disabled:bg-ink/10 disabled:text-muted",
@@ -104,4 +104,4 @@ export const headerActionStyles = cn(
 export const openHouseCapsule =
   "inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-(--glass-float-solid) py-1 pl-1 pr-3.5 text-nav font-semibold text-(--text)! no-underline [text-shadow:none] shadow-(--shadow-xs) transition-[scale,background-color] duration-150 ease-out hover:scale-[0.98] hover:bg-[color-mix(in_oklab,var(--glass-float-solid)_93%,var(--text))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) motion-reduce:hover:scale-100";
 /** The orange circle with the white plus at the start of "Open a House". */
-export const headerActionPlus = "flex size-9 shrink-0 items-center justify-center rounded-full bg-(--brand-action) text-on-signal [&_svg]:size-4";
+export const headerActionPlus = "flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-inverse [&_svg]:size-4";

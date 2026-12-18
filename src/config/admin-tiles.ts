@@ -285,7 +285,7 @@ export const ADMIN_PAGES: Readonly<Record<AdminPageKey, AdminPageDef>> = {
   // timeline opens its lane's capsule with its entry marked (?focus=).
   zeitplan: {
     path: "/admin/zeitplan",
-    capsules: capsAs(["timeline", null], ["code", "blue"], ["marketing", "green"], ["prep", "orange"], ["launch", "lilac"]),
+    capsules: capsAs(["timeline", null], ["code", "blue"], ["marketing", "green"], ["prep", "orange"], ["launch", "lilac"], ["platform", null]),
     tiles: {},
   },
   inbox: {

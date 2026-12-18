@@ -41,7 +41,7 @@ import { PlaceCard } from "./HouseDesktop";
 import { openRequestsOf } from "./HouseManageParts";
 
 type Card = ChatCard;
-const STATUS_DOT: Record<AreaStatus, string> = { planning: "bg-ink/30", confirmed: "bg-success", living: "bg-(--brand-action)", ended: "bg-ink/15" };
+const STATUS_DOT: Record<AreaStatus, string> = { planning: "bg-ink/30", confirmed: "bg-success", living: "bg-ink", ended: "bg-ink/15" };
 const DAY = 86_400_000;
 
 export function HouseOverview({ stay, crew, today, now, crewList }: { stay: Stay; crew: User[]; today: string; now: string; /** The crew's full list (the Crew card's window) */ crewList: ReactNode }) {

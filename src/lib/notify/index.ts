@@ -2,6 +2,7 @@
 // event takes and how its email goes out; the person's switches (Settings › Notifications) can turn off the optional groups, never the
 // always-on ones (bookings, account). Adapters as with lib/payments: channels/inapp (Messages › Updates), channels/push, channels/email –
 // mocks today, Firebase/Resend later.
+import { hhmmIn } from "@/lib/timeZone";
 import { ALWAYS_ON, DEFAULT_NOTIFICATION_PREFS, EVENT_OF, inQuietHours, NOTIFY_CATALOG, type CatalogId, type EmailTiming, type NotificationPrefs, type OptionalCategory, type QuietHours } from "@/config/notifications";
 import type { NotifyEventKey } from "@/lib/data/notifications";
 import { tEn } from "@/lib/i18n/translate";
@@ -29,6 +30,8 @@ export interface NotifyData extends Partial<inApp.InAppInput> {
   url?: string;
   /** The recipient's quiet hours: push waits until they end (email and the app don't) */
   quiet?: QuietHours;
+  /** The recipient's time zone (Settings › General › Region) – quiet hours are read in it; unset = the device's */
+  timeZone?: string;
   /** The email's body instead of the entry's (an admin's question to an applicant) */
   body?: string;
   /** Similar Houses to show in the email (up to three) */
@@ -48,7 +51,8 @@ export function channelsFor(id: CatalogId, prefs: NotificationPrefs = DEFAULT_NO
   if (ALWAYS_ON.includes(rule.category)) return { inApp: rule.inApp, push: rule.push, email: rule.email };
   const cat = rule.category as OptionalCategory;
   const own = { ...DEFAULT_NOTIFICATION_PREFS[cat], ...prefs[cat] };
-  return { inApp: rule.inApp && own.inApp, push: rule.push && own.push, email: rule.email && own.email ? rule.email : null };
+  // In-app is always on (Settings has no switch for it): only push and email follow the choice.
+  return { inApp: rule.inApp, push: rule.push && own.push, email: rule.email && own.email ? rule.email : null };
 }
 
 /** The words of an entry with this House (or "your House"). */
@@ -69,8 +73,7 @@ export function notify(userId: string, id: CatalogId, data: NotifyData): Channel
   if (channels.push) {
     // Push and the lock screen: only the kind and the House – never a message's content or a name (Regel).
     const message = { title: "Simpulo", body: words.short, url: data.url };
-    const now = new Date();
-    const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const hhmm = hhmmIn(data.timeZone);
     if (data.quiet && inQuietHours(data.quiet, hhmm)) push.hold(userId, message, data.quiet.to);
     else push.send(userId, message);
   }

@@ -159,7 +159,7 @@ export function ChoiceCard({ on, title, text, onClick, icon: Icon, find = false 
     return (
       <button type="button" role="radio" aria-checked={on} onClick={onClick} className="find-pick press relative flex min-h-[clamp(104px,18dvh,170px)] flex-col items-start gap-2 rounded-3xl p-6 text-left">
         {on && (
-          <span aria-hidden className="absolute right-3 top-3 grid size-6 place-items-center rounded-full bg-(--brand-action) text-on-signal">
+          <span aria-hidden className="absolute right-3 top-3 grid size-6 place-items-center rounded-full bg-ink text-inverse">
             <Check className="size-3.5" strokeWidth={3} />
           </span>
         )}
@@ -400,7 +400,7 @@ function DayCalendar({ start, end, min, startMonth, onPick }: { start: string; e
               aria-pressed={isEdge || inside}
               aria-label={format.dateTime(new Date(`${day}T00:00:00Z`), { day: "numeric", month: "long", timeZone: "UTC" })}
               onClick={() => pick(day)}
-              className={cn("h-[clamp(24px,3.6dvh,40px)] text-small tabular-nums transition-colors disabled:opacity-30", isEdge ? "rounded-full bg-(--chip-on-bg) font-semibold text-(--chip-on-text)" : inside ? "bg-(--search-chip) text-ink" : "rounded-full text-ink hover:bg-(--fill)")}
+              className={cn("h-[clamp(24px,3.6dvh,40px)] text-small tabular-nums transition-colors disabled:opacity-30", isEdge ? "rounded-full bg-(--chip-on-bg) font-semibold text-(--chip-on-text) shadow-[inset_0_0_0_1.5px_var(--text)]" : inside ? "bg-(--search-chip) text-ink" : "rounded-full text-ink hover:bg-(--fill)")}
             >
               {Number(day.slice(8))}
             </button>
@@ -959,7 +959,7 @@ function DraftStartCard({ draft, photo: photoProp }: { draft: StartDraft; /** Un
           <span className="truncate text-body font-semibold text-ink">{t("continuePrefix", { title })}</span>
           {place && <span className="truncate text-small text-muted">{place.split(",")[0]}</span>}
           <span role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={t("stepsLeft", { count: draft.stepsLeft })} className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-ink/10">
-            <span className="block h-full rounded-full bg-(--accent)" style={{ width: `${percent}%` }} />
+            <span className="block h-full rounded-full bg-ink" style={{ width: `${percent}%` }} />
           </span>
         </span>
       </button>

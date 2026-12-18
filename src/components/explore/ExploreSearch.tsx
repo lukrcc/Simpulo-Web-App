@@ -302,7 +302,7 @@ function clearFields(s: SearchState): SearchState {
 
 /** A chip in the panels: grey ground (black 6 %, dark white 10 %), hover a step darker, chosen dark with white words. */
 const CHIP =
-  "inline-flex h-10 items-center rounded-full bg-(--search-chip) px-4 text-nav font-medium text-ink transition-colors duration-150 hover:bg-(--search-chip-hover) data-on:bg-(--chip-on-bg) data-on:text-(--chip-on-text) focus-visible:outline-2 focus-visible:outline-(--focus-ring)";
+  "inline-flex h-10 items-center rounded-full bg-(--search-chip) px-4 text-nav font-medium text-ink transition-colors duration-150 hover:bg-(--search-chip-hover) data-on:bg-(--chip-on-bg) data-on:shadow-[inset_0_0_0_1.5px_var(--text)] data-on:text-(--chip-on-text) focus-visible:outline-2 focus-visible:outline-(--focus-ring)";
 
 /** Capsules with a ground, wrapping. */
 function Capsules({ items, onPick }: { items: Item[]; onPick: (item: Item) => void }) {
@@ -846,7 +846,7 @@ function MonthRange({ months, value, onChange }: { months: string[]; value: { fr
               aria-pressed={on}
               aria-label={monthName(m, true)}
               onClick={() => pick(m)}
-              className={cn("h-10 min-w-0 rounded-lg text-small font-medium transition-colors duration-150", on ? "bg-(--chip-on-bg) text-(--chip-on-text)" : "bg-(--search-chip) text-ink hover:bg-(--search-chip-hover)")}
+              className={cn("h-10 min-w-0 rounded-lg text-small font-medium transition-colors duration-150", on ? "bg-(--chip-on-bg) text-(--chip-on-text) shadow-[inset_0_0_0_1.5px_var(--text)]" : "bg-(--search-chip) text-ink hover:bg-(--search-chip-hover)")}
             >
               {monthName(m, "bare")}
             </button>
@@ -1067,12 +1067,12 @@ function LogoPill({ active, searchOpen, onClick }: { active: boolean; searchOpen
       <span className="flex h-8 items-center gap-1.5 whitespace-nowrap px-3.5">
         <span data-logo-text className="text-ink text-logo-xs">
           simpul
-          <span className="text-(--accent)">o</span>
+          <span className="text-signal">o</span>
         </span>
         <span data-pill-search-word className="text-nav font-normal text-(--text-muted)">{tRow("pillSearch")}</span>
         <span className="relative grid size-4 shrink-0 place-items-center">
           <Search aria-hidden className="size-4 text-(--text-muted)" strokeWidth={2} />
-          {active && <span aria-hidden data-logo-search-dot className="absolute -right-1 -top-1 size-2 rounded-full bg-(--accent)" />}
+          {active && <span aria-hidden data-logo-search-dot className="absolute -right-1 -top-1 size-2 rounded-full bg-ink" />}
         </span>
       </span>
     </button>

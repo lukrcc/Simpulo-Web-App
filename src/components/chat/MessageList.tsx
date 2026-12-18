@@ -1,5 +1,7 @@
 "use client";
 
+import { SUPPORT_SENDER } from "@/lib/support/conversation";
+
 import { ChatActionCard } from "./ChatActionCard";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -289,6 +291,7 @@ export function MessageList({ thread, emptyText, onReply, footer }: MessageListP
               key={row.key}
               message={message}
               author={findUser(store, message.senderId)}
+              simpulo={message.senderId === SUPPORT_SENDER}
               mine={message.senderId === me}
               first={row.first}
               last={row.last}

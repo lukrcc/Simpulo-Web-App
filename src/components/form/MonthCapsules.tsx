@@ -7,7 +7,7 @@ import { useMonthName } from "@/components/explore/SearchFields";
 import { cn } from "@/lib/utils";
 
 export const CHOICE = "flex min-h-12 items-center justify-center rounded-2xl px-3 text-body transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-(--focus-ring) disabled:cursor-not-allowed disabled:opacity-35";
-export const CHOICE_ON = "bg-(--chip-on-bg) text-(--chip-on-text) font-semibold";
+export const CHOICE_ON = "bg-(--chip-on-bg) text-(--chip-on-text) font-semibold shadow-[inset_0_0_0_1.5px_var(--text)]";
 export const CHOICE_OFF = "bg-(--search-chip) text-ink hover:bg-(--search-chip-hover)";
 
 export function MonthCapsules({ months, isOn, onPick, label, isDisabled, after, id, className }: { months: readonly string[]; isOn: (month: string) => boolean; onPick: (month: string) => void; label: string; isDisabled?: (month: string) => boolean; /** One more capsule in the grid (Find my people's "I'm flexible") */ after?: ReactNode; id?: string; className?: string }) {

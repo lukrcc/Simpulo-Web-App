@@ -8,7 +8,11 @@ import type { User, Verification } from "@/lib/types";
 /** The user's verification – from `verified` when the field isn't set (older data). */
 export function verificationOf(user: Pick<User, "verified" | "verification"> | undefined | null): Verification {
   if (!user) return { level: "none" };
-  return user.verification ?? (user.verified ? { level: "verified" } : { level: "none" });
+  const v = user.verification ?? (user.verified ? { level: "verified" } : { level: "none" });
+  // One source for the payout state (CLAUDE.md "Settings › Verification und Payments"): "payouts ready" only while the payout account itself
+  // is ready – an account that needs info (restricted) or is still in review never reads as ready (that was the "ready" vs "Needs info" clash).
+  if (v.level === "payouts_ready" && v.payoutStatus && v.payoutStatus !== "verified") return { ...v, level: "verified" };
+  return v;
 }
 export const isVerified = (user: Pick<User, "verified" | "verification"> | undefined | null) => verificationOf(user).level !== "none";
 

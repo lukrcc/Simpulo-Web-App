@@ -27,6 +27,7 @@ export const STORAGE: readonly StorageEntry[] = [
   // ── localStorage ──
   { name: "simpulo:mock:recent-searches:v1", kind: "localStorage", purpose: "Such-Panel: die letzten 3 Suchen (nur Mock, dev/demo)", necessary: true, scope: "mock" },
   { name: "simpulo:currency", kind: "localStorage", purpose: "Selbst gewählte Währung", necessary: true, scope: "product" },
+  { name: "simpulo:messages:rail-expanded", kind: "localStorage", purpose: "Chat-Leiste in Messages ausgeklappt oder eingeklappt", necessary: true, scope: "product" },
   { name: "simpulo:currency-hint", kind: "localStorage", purpose: "Hinweis „Prices in …“ schon gezeigt", necessary: true, scope: "product" },
   { name: "simpulo:owner-hint-seen", kind: "localStorage", purpose: "Hinweis „Your places live here now“ schon gesehen (nie wieder zeigen)", necessary: true, scope: "product" },
   { name: "simpulo:house-photo-hint", kind: "localStorage", purpose: "House-Seite: Hinweis „weitere Fotos“ (Bild gleitet kurz) schon gezeigt", necessary: true, scope: "product" },

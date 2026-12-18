@@ -174,7 +174,7 @@ export function MoneySimulator() {
               <li key={p.userId} className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-2">
                 <span className={cn("text-body", p.status === "in" ? "text-ink" : "text-muted line-through")}>
                   {p.userId} · {p.tier} · {p.from} → {p.to}
-                  {p.actionNeeded && <span className="ml-2 rounded-full bg-(--brand-action) px-2 py-0.5 text-small text-on-signal">{t("actionNeeded")}</span>}
+                  {p.actionNeeded && <span className="ml-2 rounded-full bg-ink px-2 py-0.5 text-small text-inverse">{t("actionNeeded")}</span>}
                 </span>
                 <span className="text-small tabular-nums text-muted">{t("personLine", { rent: money$(p.rent), hostFee: money$(p.hostFee), fees: money$(p.fees) })}</span>
                 <span className="flex gap-2">

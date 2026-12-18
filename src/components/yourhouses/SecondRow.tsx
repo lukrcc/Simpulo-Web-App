@@ -80,7 +80,7 @@ function HostingCard({ payOk, earnings, stats, hosting }: { payOk: boolean; earn
           <span className="text-small text-muted">{t("level")}</span>
           <span className="mt-2 flex gap-1.5" role="img" aria-label={tTop("dots", { done, goal })}>
             {Array.from({ length: goal }, (_, i) => (
-              <span key={i} className={cn("size-3 rounded-full", i >= done && "bg-ink/12")} style={i < done ? { backgroundColor: "var(--card-icon-orange)" } : undefined} />
+              <span key={i} className={cn("size-3 rounded-full", i >= done && "bg-ink/12")} style={i < done ? { backgroundColor: "var(--text)" } : undefined} />
             ))}
           </span>
           <span className="mt-2 block text-small text-ink">{stats.topHost ? tTop("reached") : done >= goal ? tTop("answerRate", { percent: Math.round(HOST_POLICY.topHostResponseRate * 100) }) : tTop("missing", { count: goal - done })}</span>
@@ -95,7 +95,7 @@ function HostingCard({ payOk, earnings, stats, hosting }: { payOk: boolean; earn
               <span className="relative size-8 shrink-0 overflow-hidden rounded-lg bg-ink/6">{photo && <Img src={photo} alt="" fill sizes="32px" className="object-cover" />}</span>
               <span className="w-32 shrink-0 truncate text-small font-medium text-ink">{shortNameOf(stay)}</span>
               <span aria-hidden className="block h-1.5 flex-1 overflow-hidden rounded-full bg-ink/8">
-                <span className="block h-full rounded-full" style={{ width: `${Math.min(100, (filled / Math.max(1, stay.spotsTotal)) * 100)}%`, backgroundColor: "var(--card-icon-orange)" }} />
+                <span className="block h-full rounded-full" style={{ width: `${Math.min(100, (filled / Math.max(1, stay.spotsTotal)) * 100)}%`, backgroundColor: "var(--text)" }} />
               </span>
               <span className="shrink-0 text-small tabular-nums text-muted">{t("of", { in: filled, total: stay.spotsTotal })}</span>
             </li>

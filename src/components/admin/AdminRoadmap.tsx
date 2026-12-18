@@ -12,7 +12,7 @@
 import { pageInset } from "@/lib/admin/inset";
 import { useTranslations } from "next-intl";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { CODE_MILESTONES, PRODUCT_READY, type TodoDue } from "@/config/roadmap";
+import { CODE_MILESTONES, LAUNCH_WINDOW, type TodoDue } from "@/config/roadmap";
 import { unitColorOf } from "@/config/admin-tiles";
 import { FALLBACK_RULES } from "@/config/marketing";
 import { isRunningSpan, launchProgress, strategyDates, strategyPhases } from "@/lib/admin/metrics";
@@ -205,10 +205,10 @@ export function RoadmapTimeline({ onOpen }: { onOpen: (lane: "code" | "marketing
     { key: "waitlist", label: tc("criteria.waitlist"), p: lp.waitlist, unit: "" },
   ];
   const met = criteria.filter((c) => c.p.ratio >= 1).length;
-  // The launch: date open – one dashed bar from after "Produkt fertig" to the range's end, no star, no date.
-  const launchFrom = addDays(PRODUCT_READY.date, MIN_BAR_DAYS);
+  // The launch: date open – one dashed bar from the launch window ("ca. Aug 2027", after the iOS app) to the range's end, no star, no date.
+  const launchFrom = LAUNCH_WINDOW.from;
   const launchTip = [
-    `${tz("now.launch")}: ${tz("now.launchOpen")} · ${t("criteriaMet", { met, total: criteria.length })}`,
+    `${tz("now.launch")}: ${LAUNCH_WINDOW.label} · ${tz("now.launchOpen")} · ${t("criteriaMet", { met, total: criteria.length })}`,
     ...criteria.map((c) => `${c.p.ratio >= 1 ? "✓" : "○"} ${c.label}: ${num(c.p.value)}${c.unit} / ${num(c.p.target)}${c.unit}`),
     `${t("fallback")}: ${FALLBACK_RULES.map((r) => r.text).join(" · ")}`,
   ].join(" · ");
@@ -270,7 +270,7 @@ export function RoadmapTimeline({ onOpen }: { onOpen: (lane: "code" | "marketing
         </Row>
 
         <Row name={t("rows.launch")}>
-          <Band id="launch" from={at(launchFrom)} to={endOf(range.to)} tone="launch" state="uncertain" label={`${tz("now.launch")} · ${tz("now.launchOpen")}`} labels={[tz("now.launchOpen")]} tip={launchTip} now={now} track={track} onClick={() => onOpen("launch", "launch")} />
+          <Band id="launch" from={at(launchFrom)} to={endOf(range.to)} tone="launch" state="uncertain" label={`${tz("now.launch")} · ${LAUNCH_WINDOW.label} · ${tz("now.launchOpen")}`} labels={[`${LAUNCH_WINDOW.label} · ${tz("now.launchOpen")}`, LAUNCH_WINDOW.label]} tip={launchTip} now={now} track={track} onClick={() => onOpen("launch", "launch")} />
         </Row>
 
       </div>

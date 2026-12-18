@@ -50,8 +50,8 @@ export const foundation = {
     { field: "Lebensumbrüche (Sabbatical, Neustart, neu in der Stadt)", when: "Kandidat, wenn der Kern trägt" },
     { field: "Lokal ohne Reise", when: "geparkt – ein House braucht mindestens eine Nacht" },
     { field: "Hub: Houses vor Ort verbinden (Events, House-Hopping)", when: "ab Phase 2" },
-    { field: "iOS-App (nativ, SwiftUI, ca. 10 Wochen)", when: "nach Launch", status: "Idee" },
-    { field: "Android-App", when: "erst bei Signal (Wachstum › Plattformen)", status: "Idee" },
+    // The iOS app is no longer parked – it's code milestone M4 before the launch (CLAUDE.md "Zeitplan – Plattform-Strategie").
+    { field: "Android-App nativ (statt PWA + TWA)", when: "erst bei Signal (Wachstum › Plattformen)", status: "Idee" },
   ],
   weg: {
     stufen: [

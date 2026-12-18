@@ -16,6 +16,7 @@ import { agreementOf, arcStateOf, crewDoneCount } from "@/lib/arc";
 import { getCrew, useStore } from "@/lib/store";
 import { KNOWN_FOR, KNOWN_FOR_PER_PERSON, type KnownForTag } from "@/config/living";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
+import { SimpuloAvatar } from "./SimpuloAvatar";
 import type { Stay } from "@/lib/types";
 import { AgreementPanel, ArrivedPanel, FirstNightPanel } from "@/components/stay/ArcArrival";
 import { DayMomentPanel, PeakPanel } from "@/components/stay/ArcMiddle";
@@ -29,6 +30,7 @@ const seenCards = new Set<string>();
 
 export function ArcChatCard({ stay, stepId, at, now }: { stay: Stay; stepId: string; at: number; now: number }) {
   const t = useTranslations("house.arc");
+  const tThread = useTranslations("messages.thread");
   const fmt = useFormat();
   const store = useStore();
   const step = ARC_STEPS.find((s) => s.id === stepId);
@@ -97,10 +99,13 @@ export function ArcChatCard({ stay, stepId, at, now }: { stay: Stay; stepId: str
     // CLAUDE.md "Messages: Simpulo-Mitteilungen und Aktions-Karten dunkel": the dark band's ground, radius 24, centred, at most 520px; the head
     // the wordmark "simpulo." (white, the orange dot – like the logo); title and text light, the main button white with dark text, "Skip" a
     // light text button, the progress ("1 of 3") in the light secondary colour.
-    <div data-arc-card={stepId} className="band-dark chat-dark-card mx-auto my-3 w-full max-w-[520px] p-5 text-center">
-      <p aria-label="Simpulo" className="text-body font-bold tracking-tight text-ink">
-        simpulo<span className="text-(--brand-action)">.</span>
-        <span className="ml-2 text-small font-normal tabular-nums text-muted">{fmt.time(new Date(at).toISOString())}</span>
+    // CLAUDE.md "Messages – Kopfzeile, ausklappbare Leiste, System-Karten leichter": a light card (.chat-card), the head like a person's
+    // message – the S avatar, "Simpulo", the time; no wordmark. ONE black main button, "Skip" a text button.
+    <div data-arc-card={stepId} className="chat-card mx-auto my-3 w-full max-w-[520px] p-5 text-center">
+      <p className="flex items-center justify-center gap-2 text-small font-semibold text-ink">
+        <SimpuloAvatar size={24} />
+        {tThread("simpuloName")}
+        <span className="font-normal tabular-nums text-muted">{fmt.time(new Date(at).toISOString())}</span>
       </p>
       <p className="mt-1.5 text-body font-semibold text-ink">{stepId === "chosen" && chosenTitle ? chosenTitle : t(`steps.${stepId}.title` as "steps.welcome.title", { title: stay.title })}</p>
       <p className="mt-0.5 text-small text-muted">{t(`steps.${stepId}.text` as "steps.welcome.text")}</p>

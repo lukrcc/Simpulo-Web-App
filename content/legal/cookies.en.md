@@ -25,6 +25,7 @@ Your browser keeps these on your device. They never leave it unless you send som
 | Name | What it's for | How long |
 | --- | --- | --- |
 | simpulo:currency | The currency you picked. | Until you clear it |
+| simpulo:messages:rail-expanded | Whether your chat list in Messages is open or folded. | Until you clear it |
 | simpulo:currency-hint | That we already told you which currency prices are in. | Until you clear it |
 | simpulo:owner-hint-seen | That you have seen the hint about where your places live, so it does not show again. | Until you clear it |
 | simpulo:house-photo-hint | That we already showed you, once, that a House's photo slides to the next one. | Until you clear it |

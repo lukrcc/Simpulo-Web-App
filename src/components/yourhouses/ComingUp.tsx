@@ -30,9 +30,9 @@ export function UpCircle({ icon: Icon, tone }: { icon: LucideIcon; tone: "action
       data-up-circle={tone}
       className={cn(
         "flex size-7 shrink-0 items-center justify-center rounded-full",
-        tone === "date" ? "bg-ink/8 text-muted" : "text-white",
+        tone === "date" ? "bg-ink/8 text-muted" : tone === "action" ? "bg-ink text-inverse" : "text-white",
       )}
-      style={tone === "date" ? undefined : { backgroundColor: tone === "money" ? "var(--card-icon-green)" : "var(--brand-action-fill)" }}
+      style={tone === "money" ? { backgroundColor: "var(--card-icon-green)" } : undefined}
     >
       <Icon className="size-4" strokeWidth={2} />
     </span>

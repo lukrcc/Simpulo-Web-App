@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils";
  * too, not only from colour. 44px high to tap; aria-checked; the focus ring shows on keyboard focus. The knob slides in 200ms (none with
  * reduced motion). Never orange (orange means "join in").
  */
-export function Switch({ on, label, onChange, disabled = false, noTooltip = false, className }: { on: boolean; label: string; onChange: (on: boolean) => void; disabled?: boolean; /** Its label stands right beside it: no tooltip repeating it */ noTooltip?: boolean; className?: string }) {
+export function Switch({ on, label, onChange, disabled = false, noTooltip = false, size = "md", className }: { on: boolean; label: string; onChange: (on: boolean) => void; disabled?: boolean; /** Its label stands right beside it: no tooltip repeating it */ noTooltip?: boolean; /** "sm": a compact 38 × 23 track for tables (Settings › Notifications) – still 44px to tap */ size?: "md" | "sm"; className?: string }) {
+  const sm = size === "sm";
   return (
     <button
       type="button"
@@ -18,13 +19,13 @@ export function Switch({ on, label, onChange, disabled = false, noTooltip = fals
       onClick={() => onChange(!on)}
       data-switch
       data-no-tooltip={noTooltip || undefined}
-      className={cn("group inline-flex h-11 w-[51px] shrink-0 items-center rounded-full disabled:cursor-not-allowed disabled:opacity-50", className)}
+      className={cn("group inline-flex h-11 shrink-0 items-center justify-center", sm ? "w-11" : "w-[51px]", "rounded-full disabled:cursor-not-allowed disabled:opacity-50", className)}
     >
-      <span aria-hidden className={cn("relative h-[31px] w-[51px] rounded-full transition-colors duration-200 motion-reduce:transition-none", on ? "bg-(--switch-on)" : "bg-(--switch-off)")}>
+      <span aria-hidden className={cn("relative rounded-full", sm ? "h-[23px] w-[38px]" : "h-[31px] w-[51px]", "transition-colors duration-200 motion-reduce:transition-none", on ? "bg-(--switch-on)" : "bg-(--switch-off)")}>
         <span
           className={cn(
-            "absolute left-0.5 top-0.5 size-[27px] rounded-full bg-(--switch-knob) shadow-(--switch-knob-shadow) transition-transform duration-200 ease-out motion-reduce:transition-none",
-            on ? "translate-x-5" : "translate-x-0",
+            "absolute left-0.5 top-0.5 rounded-full", sm ? "size-[19px]" : "size-[27px]", "bg-(--switch-knob) shadow-(--switch-knob-shadow) transition-transform duration-200 ease-out motion-reduce:transition-none",
+            on ? (sm ? "translate-x-[15px]" : "translate-x-5") : "translate-x-0",
           )}
         />
       </span>

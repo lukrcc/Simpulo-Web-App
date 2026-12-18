@@ -33,7 +33,7 @@ export function BudgetField({ value, onChange, shortStay = false, stay, prices, 
       {prices && prices.length >= histogramMin && <BudgetHistogram prices={prices} lo={range.lo} hi={range.hi} dim={flexible} />}
       <div className={cn("range-dual", flexible && "opacity-40")}>
         <span aria-hidden className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-ink/12" />
-        <span aria-hidden className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-(--brand-action)" style={{ left: `${pct(range.lo)}%`, right: `${100 - pct(range.hi)}%` }} />
+        <span aria-hidden className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-ink" style={{ left: `${pct(range.lo)}%`, right: `${100 - pct(range.hi)}%` }} />
         <input type="range" aria-label={t("min")} min={B.min} max={B.max} step={B.step} value={range.lo} onChange={(e) => set(Math.min(Number(e.target.value), range.hi - B.step), range.hi)} />
         <input type="range" aria-label={t("max")} min={B.min} max={B.max} step={B.step} value={range.hi} onChange={(e) => set(range.lo, Math.max(Number(e.target.value), range.lo + B.step))} />
       </div>

@@ -834,7 +834,7 @@ function StayCta({ stay, isHost, request, paymentDue, onPay, spotsLeft, invited,
   // Today only in the browser: the server (and the prerender) must not read the clock – "" there, so nothing has ended yet.
   const today = useSyncExternalStore(noSubscribe, todayIso, () => "");
   // Exactly one main action on the page: whichever state the CTA is in replaces "Request to join" (the default below). In the head's strip it's
-  // the one orange button ("join in", --brand-action), a second choice beside it a light outline; in the floating glass bar ink, the usual primary.
+  // the one main button (black, Orange-Regel), a second choice beside it a light outline; in the floating glass bar ink, the usual primary.
   const variant = big ? "brand" : "primary";
   const outline = big ? "creamOutline" : "secondary";
   const size = big ? "lg" : "md";
@@ -1214,7 +1214,7 @@ function RequestSheet({ waitlist = false, stay, photo, open, hostName, loggedIn,
                 </p>
               )}
               <ModalFooter onCancel={close} className={PHONE_FOOTER}>
-                <Button type="submit" size="md" className="max-md:bg-(--brand-action-fill) max-md:text-on-signal max-md:hover:bg-(--brand-action-fill-hover)">
+                <Button type="submit" size="md">
                   {loggedIn ? t("send") : t("continue")}
                 </Button>
               </ModalFooter>

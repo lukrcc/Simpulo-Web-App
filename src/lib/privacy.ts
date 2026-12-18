@@ -163,4 +163,4 @@ export function locationLabel(subject: Pick<User, "privacy" | "country">, ctx: V
 /** Whether a person may appear on someone else's profile (their face in "people you both know"): as Lived with only if they allow it (default
  *  off), as a friend unless they turned it off (default on). */
 export const appearsOnProfiles = (person: Pick<User, "privacy">, tie: "livedWith" | "friend") =>
-  tie === "friend" ? (person.privacy?.onProfilesFriends ?? person.privacy?.showOnProfiles ?? true) : (person.privacy?.onProfilesLived ?? false);
+  tie === "friend" ? (person.privacy?.onProfilesFriends ?? person.privacy?.showOnProfiles ?? true) : (person.privacy?.onProfilesLived ?? person.privacy?.showPeople ?? true);

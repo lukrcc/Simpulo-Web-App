@@ -149,7 +149,7 @@ export function FlowShell({
   if (stepsVariant && !noBar) {
     const progressBar = (phone: boolean) => (
       <div role="progressbar" aria-label={progressLabel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progressFill * 100)} className={cn("relative h-1.5 overflow-hidden rounded-full bg-ink/10", phone ? "w-20 shrink-0" : "w-[min(40%,480px)]", hideProgress && "invisible")}>
-        <span className="absolute inset-y-0 left-0 rounded-full bg-(--accent) transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${Math.round(Math.min(1, Math.max(0, progressFill)) * 100)}%` }} />
+        <span className="absolute inset-y-0 left-0 rounded-full bg-ink transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${Math.round(Math.min(1, Math.max(0, progressFill)) * 100)}%` }} />
       </div>
     );
     const pair = (
@@ -239,7 +239,7 @@ export function FlowShell({
       {stepsVariant && !noBar && (
         <div className="hidden shrink-0 justify-center py-(--flow-gap-s) md:flex">
           <div role="progressbar" aria-label={progressLabel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progressFill * 100)} className="relative h-1.5 w-[40%] overflow-hidden rounded-full bg-ink/10">
-            <span className="absolute inset-y-0 left-0 rounded-full bg-(--accent) transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${Math.round(Math.min(1, Math.max(0, progressFill)) * 100)}%` }} />
+            <span className="absolute inset-y-0 left-0 rounded-full bg-ink transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${Math.round(Math.min(1, Math.max(0, progressFill)) * 100)}%` }} />
           </div>
         </div>
       )}

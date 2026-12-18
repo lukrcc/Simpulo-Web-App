@@ -106,7 +106,7 @@ export const TEST_ROUTES: readonly TestRoute[] = [
   { route: "/go", key: "go", label: "Go somewhere (Intent)" },
   { route: "/invite", key: "invite-friends", label: "Invite friends", skip: "leitet auf /profile?invite=1 (das Fenster „Invite friends“)" },
   { route: "/settings", key: "settings", label: "Settings", core: true },
-  { route: "/settings/[...path]", key: "settings-bereich", label: "Settings › Bereich", example: "/settings/account" },
+  { route: "/settings/[...path]", key: "settings-bereich", label: "Settings › Bereich", example: "/settings/general" },
   // Only the onboarding (?setup=1) – without it the page leads to the profile's edit mode (/profile?edit=1).
   { route: "/settings/profile", key: "onboarding-profil", label: "Onboarding (Profil)", example: "/settings/profile?setup=1" },
   { route: "/profile", key: "profil-bearbeiten", label: "Profil bearbeiten", example: "/profile?edit=1" },

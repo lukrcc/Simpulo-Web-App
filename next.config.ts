@@ -6,7 +6,11 @@ import { assertTestRoutes } from "./scripts/check-test-routes";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
+import pkg from "./package.json";
+
 const nextConfig: NextConfig = {
+  // Settings › Help & contact shows "Simpulo · version …" from package.json.
+  env: { NEXT_PUBLIC_APP_VERSION: pkg.version },
   /* config options here */
   cacheComponents: true,
   // The Next.js dev indicator sat on top of the left nav rail / DevSwitcher – hide it (errors still surface).
@@ -54,7 +58,7 @@ const nextConfig: NextConfig = {
       { source: "/your-houses/earnings", destination: "/money", permanent: true },
       // Money in one place (CLAUDE.md "Geld an einem Ort"): Payouts/Earnings and Settings › Payments & payouts are the page /money now.
       { source: "/your-houses/payouts", destination: "/money", permanent: true },
-      { source: "/settings/payments", destination: "/money", permanent: true },
+      // /settings/payments is Settings › Payments again (CLAUDE.md "Settings aufräumen").
       { source: "/settings/payments/history", destination: "/money#history", permanent: true },
       // Admin: "Heute" and "Support" became the Posteingang.
       { source: "/admin/today", destination: "/admin/aufgaben", permanent: true },

@@ -361,7 +361,7 @@ function AddPanel({ links, anchor, onAdd, onClose }: { links: SocialLink[]; anch
           className="min-w-0 flex-1 bg-transparent text-body text-ink outline-none placeholder:text-muted"
         />
         {/* The visible confirm: greyed out and not clickable while empty or invalid, the accent orange once valid; Enter still works. */}
-        <button type="button" onClick={add} disabled={!valid} className={cn("inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-small font-semibold transition-colors duration-150", valid ? "bg-(--brand-action-fill) text-on-signal hover:bg-(--brand-action-fill-hover)" : "cursor-default bg-ink/8 text-muted")}>
+        <button type="button" onClick={add} disabled={!valid} className={cn("inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-small font-semibold transition-colors duration-150", valid ? "bg-ink text-inverse hover:opacity-90" : "cursor-default bg-ink/8 text-muted")}>
           <Check aria-hidden className="size-3.5" strokeWidth={2.5} />
           {t("addConfirm")}
         </button>

@@ -273,7 +273,7 @@ export function PanelSearch({ draft, setDraft, children, popular: showPopular = 
           {showPopular && popular.length > 0 && (
             <Row title={t("popularNow")}>
               {popular.map(([city, count]) => (
-                <button key={city} type="button" data-on={e.regions.includes(city) || undefined} onClick={() => set({ regions: e.regions.includes(city) ? e.regions.filter((r) => r !== city) : [...e.regions, city] })} className={cn(CHIP, "data-on:bg-(--chip-on-bg) data-on:text-(--chip-on-text)")}>
+                <button key={city} type="button" data-on={e.regions.includes(city) || undefined} onClick={() => set({ regions: e.regions.includes(city) ? e.regions.filter((r) => r !== city) : [...e.regions, city] })} className={cn(CHIP, "data-on:bg-(--chip-on-bg) data-on:shadow-[inset_0_0_0_1.5px_var(--text)] data-on:text-(--chip-on-text)")}>
                   {city}
                   <span className="text-muted">{count}</span>
                 </button>
@@ -282,7 +282,7 @@ export function PanelSearch({ draft, setDraft, children, popular: showPopular = 
           )}
           {soon && soon.count > 0 && (
             <Row title={t("startingSoon")}>
-              <button type="button" data-on={e.soon !== null || undefined} onClick={() => set({ soon: e.soon ? null : { from: soon.from, to: soon.to } })} className={cn(CHIP, "data-on:bg-(--chip-on-bg) data-on:text-(--chip-on-text)")}>
+              <button type="button" data-on={e.soon !== null || undefined} onClick={() => set({ soon: e.soon ? null : { from: soon.from, to: soon.to } })} className={cn(CHIP, "data-on:bg-(--chip-on-bg) data-on:shadow-[inset_0_0_0_1.5px_var(--text)] data-on:text-(--chip-on-text)")}>
                 {t("startingSoonCount", { count: soon.count, days: SOON_DAYS })}
               </button>
             </Row>

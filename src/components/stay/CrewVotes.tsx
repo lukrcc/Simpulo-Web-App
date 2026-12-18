@@ -51,7 +51,7 @@ function PinnedVotes({ stay, kinds }: { stay: Stay; kinds: VoteKind[] }) {
         const title = t(kind === "dates" ? "voteTitleDates" : "voteTitleAccommodation");
         const parts = [title, lead && lead.voterIds.length > 0 ? tp("leads", { option: label(lead) ?? "" }) : null, tp("votes", { count: votes }), vote.deadline ? tp("ends", { date: format.day(vote.deadline) }) : null].filter(Boolean);
         return (
-          <button key={kind} type="button" onClick={() => setOpen(kind)} data-pinned-vote={kind} className="band-dark flex h-12 w-full shrink-0 items-center gap-2.5 px-4 text-left text-small text-ink transition-[filter] duration-150 hover:brightness-110">
+          <button key={kind} type="button" onClick={() => setOpen(kind)} data-pinned-vote={kind} className="chat-card flex h-12 w-full shrink-0 items-center gap-2.5 rounded-2xl! px-4 text-left text-small text-ink transition-colors duration-150 hover:bg-(--light-surface-hover)">
             <VoteIcon aria-hidden className="size-4 shrink-0 text-(--card-icon-blue)" />
             <span className="min-w-0 flex-1 truncate">{parts.join(" · ")}</span>
             <ChevronDown aria-hidden className="size-4 shrink-0 text-muted" />

@@ -407,7 +407,12 @@ export type ProfilePatch = Partial<
     | "living"
     | "communityNeed"
     | "hostBusiness"
+    | "email"
+    | "phone"
     | "ownerPhone"
+    | "signInProviders"
+    | "timeZone"
+    | "otherDevicesLoggedOutAt"
   >
 >;
 
@@ -1670,7 +1675,7 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       const next = { ...state, users: state.users.map((u) => (u.id === me ? { ...u, ...action.patch } : u)) };
       // Paused just now (Settings › Your data): the account hears it (catalogue "accountPaused": in-app + email).
       const paused = action.patch.privacy?.paused === true && !before?.privacy?.paused;
-      return paused ? { ...next, notifications: notifyInApp(next, [me], "accountPaused", {}, `paused-${me}-${action.patch.privacy?.pausedAt ?? ""}`, undefined, undefined, { href: "/settings/privacy" }) } : next;
+      return paused ? { ...next, notifications: notifyInApp(next, [me], "accountPaused", {}, `paused-${me}-${action.patch.privacy?.pausedAt ?? ""}`, undefined, undefined, { href: "/settings/general" }) } : next;
     }
 
     case "createStay": {

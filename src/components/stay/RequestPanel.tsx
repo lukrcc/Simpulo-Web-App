@@ -177,7 +177,7 @@ export function RequestDialog({ stay, left, onSend, onClose }: { stay: Stay; lef
     <Shell title={t("titleHouse", { title: stay.title })} onClose={onClose}>
       {sent ? (
         <div className="flex flex-col items-center gap-2 py-6 text-center" role="status">
-          <span className="grid size-11 place-items-center rounded-full bg-(--brand-action-fill) text-white">
+          <span className="grid size-11 place-items-center rounded-full bg-ink text-inverse">
             <Check aria-hidden className="size-5" strokeWidth={2.5} />
           </span>
           <p className="text-h3 text-ink">{t("sentTitle")}</p>

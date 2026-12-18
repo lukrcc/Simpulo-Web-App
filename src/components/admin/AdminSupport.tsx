@@ -60,7 +60,7 @@ export function TicketDetail({ ticket, tickets, onBack, extrasOnly = false }: { 
         <span className="font-semibold text-ink">{t(`category.${ticket.category}`)}</span>
         {ticket.priority === "high" && (
           <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
-            <span aria-hidden className="size-2 rounded-full bg-signal" />
+            <span aria-hidden className="size-2 rounded-full bg-adm-critical" />
             {t("high")}
           </span>
         )}

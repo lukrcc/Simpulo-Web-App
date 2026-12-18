@@ -144,7 +144,15 @@ export interface User extends Attribution {
   savedStayIds?: string[];  // hearted Houses ("Saved" on the Houses page)
   hostAlerts?: string[];    // host ids: notify me when they open a House ("Notify me" on profiles; no counts anywhere)
   email?: string;           // account email (mock) – shown in Settings
+  /** The account phone (Settings › Profile & sign-in, set after a code) – never shown to others */
+  phone?: string;
   signInMethod?: 'apple' | 'google' | 'email';
+  /** Settings › General › Region › Time zone: the person's pick (IANA) – unset = the device's (lib/timeZone.ts); quiet hours follow it */
+  timeZone?: string;
+  /** Settings › Profile & sign-in › Connected: the ways in (at least one stays) – unset = just `signInMethod` */
+  signInProviders?: ('apple' | 'google' | 'email')[];
+  /** Settings › Devices › "Log out of all other devices": when (⚠ MOCK – the other sessions in lib/devices.ts drop out) */
+  otherDevicesLoggedOutAt?: string;
   settings?: UserSettings;  // unset = defaults (everything on, nobody blocked)
   /** Who sees them (config/privacy.ts): on House pages (default on), their age (default off) */
   /** Settings › Privacy (config/privacy.ts, lib/privacy.ts): House pages, age, the photo until accepted, the host page in search engines */

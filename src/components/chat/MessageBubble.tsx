@@ -6,6 +6,7 @@ import { contactsUnlocked, maskContacts } from "@/lib/contactFilter";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
+import { SimpuloAvatar } from "@/components/chat/SimpuloAvatar";
 import { useMessageText } from "@/i18n/events";
 import { useFormat } from "@/i18n/format";
 import { useStore } from "@/lib/store";
@@ -19,6 +20,8 @@ import { QUICK_REACTIONS } from "./chatUtils";
 interface MessageBubbleProps {
   message: Message;
   author?: User;
+  /** Sent by Simpulo (Support's replies): the S avatar as the sender */
+  simpulo?: boolean;
   mine: boolean;
   /** First / last message of a same-sender group: avatar + name on the first, the tighter tail corner on the last */
   first: boolean;
@@ -146,13 +149,29 @@ export function MessageBubble(props: MessageBubbleProps) {
   const ticks = mine && props.showRead && (props.read ? <CheckCheck aria-label={t("read")} className="size-3.5" strokeWidth={2.25} /> : <Check aria-label={t("sent")} className="size-3.5" strokeWidth={2.25} />);
   const hasBubble = !bigEmoji && Boolean(shownText || quote);
   const reactions = message.reactions ?? [];
+  // A column for the sender's avatar: others' messages in a group chat, and Simpulo's.
+  const avatarCol = !mine && Boolean((showName && author) || props.simpulo);
 
   return (
     <div
       id={`msg-${message.id}`}
       // One run of the same sender: 2px apart; a new run 12px down. The avatar only at a run's last message, the name only at its first.
-      className={cn("flex items-end gap-2", mine && "flex-row-reverse", first ? "mt-(--msg-gap-group)" : "mt-(--msg-gap-same)", reactions.length > 0 && "mb-2")}
+      className={cn("flex gap-2", avatarCol ? "items-start" : "items-end", mine && "flex-row-reverse", first ? "mt-(--msg-gap-group)" : "mt-(--msg-gap-same)", reactions.length > 0 && "mb-2")}
     >
+      {/* The sender's avatar (CLAUDE.md "Messages – Ausklapp-Knopf, Lupe, Absender-Avatare"): 32px left of the bubble, top-aligned with the name,
+          only at a run's first message – the bubbles under it keep the same indent (a 32px spacer). Your own messages have none. */}
+      {avatarCol &&
+        (first ? (
+          props.simpulo ? (
+            <SimpuloAvatar size={32} className="mt-0.5" />
+          ) : (
+            <ProfileTrigger userId={author!.id} className="mt-0.5 shrink-0 rounded-full">
+              <PersonPhoto src={author!.photos[0]} alt={author!.name} name={author!.name} size={32} className="size-8" />
+            </ProfileTrigger>
+          )
+        ) : (
+          <span aria-hidden className="w-8 shrink-0" />
+        ))}
 
       <div
         onPointerDown={onPointerDown}
@@ -164,9 +183,14 @@ export function MessageBubble(props: MessageBubbleProps) {
         className={cn("group relative flex min-w-0 flex-col", mine ? "items-end" : "items-start", hasCard ? "w-[min(420px,65%)] max-md:w-[80%]" : "max-w-[65%] max-md:max-w-[80%]")}
       >
         {/* Group chats (CLAUDE.md "Messages neu"): a small avatar and the name over a run's first message – a click opens the person's card. */}
+        {/* Simpulo's messages (Support's replies): the S avatar and "Simpulo" over a run's first message. */}
+        {first && !mine && props.simpulo && (
+          <span className="mb-1.5 px-1 text-small font-semibold text-ink">
+            {t("simpuloName")}
+          </span>
+        )}
         {first && showName && author && (
-          <ProfileTrigger userId={author.id} className="mb-1.5 flex items-center gap-1.5 px-1 text-small font-semibold text-ink hover:underline">
-            <PersonPhoto src={author.photos[0]} alt="" name={author.name} size={20} className="size-5" />
+          <ProfileTrigger userId={author.id} className="mb-1.5 px-1 text-small font-semibold text-ink hover:underline">
             {author.name.split(" ")[0]}
           </ProfileTrigger>
         )}

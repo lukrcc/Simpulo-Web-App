@@ -8,19 +8,16 @@ import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { cn } from "@/lib/utils";
 import { SearchX } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type ReactNode, use, useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, use, useEffect, useRef, useState } from "react";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { DoItAgainCard } from "@/components/chat/ChatCards";
 import { Composer, type ReplyDraft } from "@/components/chat/Composer";
 import { MessageList } from "@/components/chat/MessageList";
 import { DEFAULT_CHAT_COLOR, OwnChatColorContext, useChatColor, type ChatColor } from "@/lib/chatColors";
-import { ChatTitleBar, ChatTopPill, CrewChatMenu } from "@/components/chat/ThreadHeader";
+import { ChatHead, ChatTitleBar, CrewChatMenu } from "@/components/chat/ThreadHeader";
 import { ChatInfoPanel } from "@/components/chat/ChatInfoPanel";
 import { ChatPattern, chatPatternOf, type ChatPatternKind } from "@/components/chat/ChatPattern";
 import { setChatInfoOpen, useChatInfoOpen } from "@/lib/messengerLayout";
-import { createPortal } from "react-dom";
-import { useHeaderSlot } from "@/lib/headerSlot";
-import type { User } from "@/lib/types";
 import { SafetyMenu } from "@/components/safety/SafetyMenu";
 import { useRouter } from "next/navigation";
 import { useOfferInstall } from "@/components/installPromptContext";
@@ -90,7 +87,7 @@ function SupportContent({ embedded }: { embedded: boolean }) {
   return (
     <ThreadFrame
       embedded={embedded}
-      head={embedded ? <ChatTopSlot /> : <ChatTitleBar embedded={embedded} />}
+      head={embedded ? <ChatHead /> : <ChatTitleBar embedded={embedded} />}
       composer={
         <Composer
           threadId={SUPPORT_THREAD_ID}
@@ -187,16 +184,27 @@ function UpdatesContent({ thread, embedded }: { thread: Thread; embedded: boolea
  * open vote, a crew's place card, a message request), the messages filling the rest (they scroll on their own, new ones scroll to the end),
  * the input fixed at the foot with the messages' 24px edge. From 744px the right column under the top bar; phones its own full screen.
  */
-function ThreadFrame({ embedded, head, tabs, composer, children, color, aside, pattern = "dots" }: { embedded: boolean; /** The House theme's faint pattern behind the messages */ pattern?: ChatPatternKind; /** Over the chat (unused for now) */ aside?: ReactNode; /** The chat colour (lib/chatColors.ts) – own bubbles, send */ color?: ChatColor; head?: ReactNode; /** Later: a row under the head */ tabs?: ReactNode; composer?: ReactNode; children: ReactNode }) {
+function ThreadFrame({ embedded, head, tabs, composer, children, color, aside, pattern = "neutral" }: { embedded: boolean; /** The House theme's faint pattern behind the messages */ pattern?: ChatPatternKind; /** Over the chat (unused for now) */ aside?: ReactNode; /** The chat colour (lib/chatColors.ts) – own bubbles, send */ color?: ChatColor; head?: ReactNode; /** Later: a row under the head */ tabs?: ReactNode; composer?: ReactNode; children: ReactNode }) {
   // ONE calm background (CLAUDE.md "Messenger ruhig"): the "cream" tokens – light, and their dark variant in dark mode.
   const theme = "cream";
   // The mobile chat page follows the visual viewport (the keyboard); embedded (desktop column) it doesn't need to.
   useVisualViewport(!embedded);
+  // From 744px the head floats over the messages (CLAUDE.md "Messages – House-Kopfzeile als schwebende Kapsel"): no bar, the messages run
+  // underneath; its measured height is --chat-top, so the first message and the "↑ new" arrow start below the capsule (nothing cut off).
+  const headRef = useRef<HTMLDivElement>(null);
+  const [headH, setHeadH] = useState(0);
+  useEffect(() => {
+    const el = headRef.current;
+    if (!embedded || !el) return;
+    const ro = new ResizeObserver(() => setHeadH(Math.round(el.getBoundingClientRect().height)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [embedded]);
   const stage = (
-    <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden">
+    <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden" style={embedded ? ({ "--chat-top": `${headH}px` } as CSSProperties) : undefined}>
       <ChatPattern kind={pattern} />
       {(head || tabs) && (
-        <div data-chat-head className="relative z-20 shrink-0">
+        <div ref={headRef} data-chat-head className={cn("z-20", embedded ? "pointer-events-none absolute inset-x-0 top-0" : "relative shrink-0")}>
           {head}
           {tabs && <div data-chat-tabs>{tabs}</div>}
         </div>
@@ -284,7 +292,7 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
     ) : undefined;
   const requestBar =
     request && request.toId === me && request.state === "pending" ? (
-      <div data-message-request className="glass-float mx-4 mt-2 flex flex-wrap items-center justify-center gap-3 rounded-[24px] px-4 py-2.5 shadow-(--shadow-float)">
+      <div data-message-request className="chat-card pointer-events-auto mx-4 mt-2 flex flex-wrap items-center justify-center gap-3 px-4 py-2.5">
         <p className="text-body text-ink">{t("requestFrom", { name: fromName })}</p>
         <span className="flex gap-2">
           <PanelCapsule on onClick={() => store.answerMessageRequest(thread.id, true)}>
@@ -318,19 +326,18 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
       // From 744px the House or person, the crew, settings and "…" are the info bar under list and chat (ChatInfoBar); phones keep the head.
       head={
         <>
-          {/* From 744px no head row (CLAUDE.md "Messages – Chat-Info in der Top-Bar"): the chat's picture, name and context are the top bar's pill
-              on the left, the "…" floats top right in the chat. Phones keep their head row (no top bar there). */}
+          {/* From 744px no head row: the floating capsule (ChatHead), the "…" top right. Phones keep their head row. */}
           {embedded ? (
             <>
-              <ChatTopSlot thread={thread} stay={stay} other={other} />
-              {menu && <div data-chat-menu className="absolute right-4 top-3 z-30">{menu}</div>}
+              <ChatHead thread={thread} stay={stay} other={other} />
+              {menu && <div data-chat-menu className="pointer-events-auto absolute right-4 top-3 z-30">{menu}</div>}
             </>
           ) : (
             <ChatTitleBar thread={thread} stay={stay} other={other} embedded={embedded} menu={menu} />
           )}
-          {thread.type === "house" && stay && <div className={cn("w-full px-4 pt-2 empty:hidden", embedded && "pr-16")}>{<CrewVotes stay={stay} pinned />}</div>}
+          {thread.type === "house" && stay && <div className={cn("pointer-events-auto w-full px-4 pt-2 empty:hidden", embedded && "pr-16")}>{<CrewVotes stay={stay} pinned />}</div>}
           {/* A crew in the making: "Next step: pick a place" (CLAUDE.md "I'm in → Crew in the making"). */}
-          {thread.type === "crew" && thread.groupId && <div className={cn("w-full px-4 pt-2", embedded && "pr-16")}><CrewPlaceCard groupId={thread.groupId} /></div>}
+          {thread.type === "crew" && thread.groupId && <div className={cn("pointer-events-auto w-full px-4 pt-2", embedded && "pr-16")}><CrewPlaceCard groupId={thread.groupId} /></div>}
           {requestBar}
         </>
       }
@@ -357,11 +364,4 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
     </ThreadFrame>
     </OwnChatColorContext.Provider>
   );
-}
-
-/** From 744px: the open chat as the top bar's left pill (the search pill's place), portalled into the header's slot – GlobalBar steps back
- *  while something stands there. No chat open: nothing here, the search pill as everywhere. */
-function ChatTopSlot({ thread, stay, other }: { thread?: Thread; stay?: Stay; other?: User }) {
-  const slot = useHeaderSlot();
-  return slot ? createPortal(<ChatTopPill thread={thread} stay={stay} other={other} />, slot) : null;
 }

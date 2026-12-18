@@ -80,6 +80,7 @@ export function NotifyBridge() {
         text: text(n),
         prefs: settingsOf(findUser(store, n.userId)).notifications,
         quiet: settingsOf(findUser(store, n.userId)).quietHours,
+        timeZone: findUser(store, n.userId)?.timeZone,
         recorded: true,
         url: href ? `${linkBase()}${href}` : undefined,
         // Chat: read in Updates, or (for the person using this browser) the chat opened since.

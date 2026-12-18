@@ -1,43 +1,46 @@
-// The chat's faint background pattern (CLAUDE.md "Messages – Chat-Kapsel mit House-Panel"): by the House's theme – surf waves, ski/adventure
-// mountains, Bali/tropical palms, creators a camera/play – else Simpulo's neutral small circles; direct chats always the neutral one. One SVG
-// pattern in the text colour at ~6 % (light and dark follow --text), behind the messages, never catching the pointer.
+// The chat's faint background pattern (CLAUDE.md "Messages – Sidebar-Fehler + Chat-Muster"): ONE set in one style – the same 64px tile, the
+// same 1.5px stroke, two motifs per tile – mountain · waves · palms · city · neutral (two small rings, Simpulo's "o"). Which one a House gets:
+// config/chatPatterns.ts (its theme, then its place, then its title); direct chats and everything else the neutral one. In the text colour at
+// --chat-pattern-opacity (light and dark tuned apart, tokens.css), behind the messages, never catching the pointer.
+import { PATTERN_BY_PLACE, PATTERN_BY_THEME, PATTERN_BY_WORD, type ChatPatternKind } from "@/config/chatPatterns";
 import type { Stay } from "@/lib/types";
 
-export type ChatPatternKind = "waves" | "mountains" | "palms" | "camera" | "dots";
+export type { ChatPatternKind };
 
-/** Countries that read "tropical" (Bali and its neighbours). */
-const TROPICAL = new Set(["indonesia", "thailand", "vietnam", "philippines", "malaysia", "sri lanka", "costa rica", "brazil", "mexico", "colombia", "cambodia", "laos"]);
-
-/** The pattern of a House (undefined: a direct chat – the neutral one). The order: surf, ski/adventure, tropical, creators. */
+/** The pattern of a House (undefined: a direct chat – neutral). */
 export function chatPatternOf(stay: Stay | undefined): ChatPatternKind {
-  if (!stay) return "dots";
+  if (!stay) return "neutral";
+  const themes = [...(stay.people ?? []), ...(stay.activities ?? []), ...(stay.into ?? []), stay.vibe, ...(stay.moreVibes ?? [])].filter(Boolean).map(String);
+  for (const theme of themes) {
+    const kind = PATTERN_BY_THEME[theme];
+    if (kind) return kind;
+  }
+  const places = [stay.location?.city, stay.location?.area, stay.city, stay.location?.country].filter(Boolean).map((p) => String(p).toLowerCase());
+  for (const place of places) {
+    const kind = PATTERN_BY_PLACE[place];
+    if (kind) return kind;
+  }
   const text = `${stay.title} ${stay.customVibe ?? ""}`.toLowerCase();
-  const acts = stay.activities ?? [];
-  const themes = [stay.vibe, ...(stay.moreVibes ?? [])];
-  if (acts.includes("surf") || themes.includes("surf-water") || /\bsurf/.test(text)) return "waves";
-  if (acts.includes("adventure") || themes.includes("adventure") || /\b(ski|snow|alp|mountain)/.test(text)) return "mountains";
-  const country = (stay.location?.country ?? "").toLowerCase();
-  if (TROPICAL.has(country) || /\b(bali|canggu|ubud|uluwatu|tropic)/.test(`${text} ${stay.city ?? ""}`.toLowerCase())) return "palms";
-  if ((stay.people ?? []).includes("creators") || themes.includes("creator")) return "camera";
-  return "dots";
+  return PATTERN_BY_WORD.find(([re]) => re.test(text))?.[1] ?? "neutral";
 }
 
-const TILE: Record<ChatPatternKind, { size: number; path: string }> = {
-  waves: { size: 56, path: "M4 22c6-6 12-6 18 0s12 6 18 0 12-6 18 0M-24 50c6-6 12-6 18 0s12 6 18 0 12-6 18 0" },
-  mountains: { size: 64, path: "M6 40l12-16 8 10 6-7 14 13M38 62l10-12 6 7 5-5 9 10" },
-  palms: { size: 72, path: "M20 54c0-12 2-22 6-30M26 24c-6-4-14-4-18 2M26 24c6-5 14-4 18 1M26 24c-2-6-8-10-14-9M26 24c3-6 9-9 15-7M52 70c4-8 8-10 14-10" },
-  camera: { size: 64, path: "M10 22h8l3-4h10l3 4h8v16H10zM26 30m-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0M44 50l10 6-10 6z" },
-  dots: { size: 40, path: "M10 10m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M30 30m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0" },
+/** One tile size for all, two motifs each (top left, bottom right) – the same density everywhere. */
+const SIZE = 64;
+const PATHS: Record<ChatPatternKind, string> = {
+  mountain: "M6 30l10-13 7 9 5-6 10 10M30 58l10-13 7 9 5-6 10 10",
+  waves: "M6 22c5-5 10-5 15 0s10 5 15 0M30 50c5-5 10-5 15 0s10 5 15 0",
+  palms: "M14 32c0-7 1-11 4-15M18 17c-4-3-9-3-12 1M18 17c4-3 9-3 12 1M18 17c-1-4-5-6-9-5M46 60c0-7 1-11 4-15M50 45c-4-3-9-3-12 1M50 45c4-3 9-3 12 1M50 45c-1-4-5-6-9-5",
+  city: "M6 30v-9h5v9M11 30v-14h6v14M17 30v-7h5v7M4 30h20M38 58v-9h5v9M43 58v-14h6v14M49 58v-7h5v7M36 58h20",
+  neutral: "M16 16m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M48 48m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0",
 };
 
 export function ChatPattern({ kind }: { kind: ChatPatternKind }) {
-  const { size, path } = TILE[kind];
   const id = `chat-pattern-${kind}`;
   return (
-    <svg aria-hidden data-chat-pattern={kind} className="pointer-events-none absolute inset-0 -z-10 size-full text-ink opacity-[0.06]">
+    <svg aria-hidden data-chat-pattern={kind} className="pointer-events-none absolute inset-0 -z-10 size-full text-ink opacity-(--chat-pattern-opacity)">
       <defs>
-        <pattern id={id} width={size} height={size} patternUnits="userSpaceOnUse">
-          <path d={path} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+        <pattern id={id} width={SIZE} height={SIZE} patternUnits="userSpaceOnUse">
+          <path d={PATHS[kind]} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
         </pattern>
       </defs>
       <rect width="100%" height="100%" fill={`url(#${id})`} />

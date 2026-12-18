@@ -23,7 +23,7 @@ export function NextStepCard({ href, icon: Icon, title, line, row, onClick }: { 
           >
             {/* The wordmark (brand – the one place its words stay in code). */}
             <span className="text-nav font-bold tracking-tight text-ink">
-              simpulo<span className="text-(--brand-action)">.</span>
+              simpulo<span className="text-signal">.</span>
             </span>
           </div>
         }

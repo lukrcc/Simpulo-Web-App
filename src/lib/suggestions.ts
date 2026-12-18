@@ -39,7 +39,9 @@ export const NEW_PEOPLE_PER_DAY = 5;
 
 /** "Open to new crews" (Settings › Privacy): through your people – default on; same plans – default off. */
 export function openToNewCrews(user: Pick<User, "privacy">): { through: boolean; plans: boolean } {
-  return { through: user.privacy?.openToNewCrews?.through ?? true, plans: user.privacy?.openToNewCrews?.plans ?? false };
+  // Unset follows "People with the same plans can find me" (Settings › Privacy & safety, default on – lib/privacySettings.ts).
+  const found = user.privacy?.showPlans !== false;
+  return { through: user.privacy?.openToNewCrews?.through ?? found, plans: user.privacy?.openToNewCrews?.plans ?? found };
 }
 
 type Data = Parameters<typeof livedWithPeople>[0] & { inFor: readonly InFor[]; threads: readonly Thread[] };

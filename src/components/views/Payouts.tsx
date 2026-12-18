@@ -134,8 +134,8 @@ export function MonthChart({ earnings, today, pro }: { earnings: Earnings; today
                     animationDelay: `${i * 40}ms`,
                     background: orange
                       ? current
-                        ? "var(--signal)"
-                        : "linear-gradient(to bottom, var(--signal), color-mix(in srgb, var(--signal) 55%, transparent))"
+                        ? "var(--text)"
+                        : "linear-gradient(to bottom, var(--text), color-mix(in srgb, var(--text) 55%, transparent))"
                       : current
                         ? "var(--text)"
                         : "color-mix(in srgb, var(--text) 20%, transparent)",

@@ -60,6 +60,7 @@ function DevSwitcherInner() {
   const [confirmReset, setConfirmReset] = useState(false);
   const nowTileSim = useDevSetting("nowTile");
   const hasPlacesSim = useDevSetting("hasPlaces");
+  const hasAppSim = useDevSetting("hasApp");
   const myPlaces = useMyPlaces();
   const ownerLive = useOwnerLive();
   const identityOk = isIdentityVerified(getCurrentUser(store));
@@ -140,6 +141,10 @@ function DevSwitcherInner() {
                 {/* CLAUDE.md "Settings: List a place / Your places": the dev user's seeded places count. */}
                 <DevRow label={t("hasPlaces")}>
                   <DevCapsules label={t("hasPlaces")} value={hasPlacesSim ? "on" : "off"} onChange={(value) => setDevSetting("hasPlaces", value === "on")} options={noYes} />
+                </DevRow>
+                {/* CLAUDE.md "Settings › Get the app entfernt": the person has the app – hints hide, push works. */}
+                <DevRow label={t("hasApp")}>
+                  <DevCapsules label={t("hasApp")} value={hasAppSim ? "on" : "off"} onChange={(value) => setDevSetting("hasApp", value === "on")} options={noYes} />
                 </DevRow>
                 {/* CLAUDE.md "Eigentümer-Onboarding mit Identitätsprüfung": the owner's ID + bank check (mock). */}
                 <DevRow label={t("identityVerified")}>
