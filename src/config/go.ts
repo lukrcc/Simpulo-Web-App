@@ -29,7 +29,11 @@ export type GoDurationKey = (typeof GO_DURATIONS)[number]["key"];
 // The emotional order (CLAUDE.md "Find my people – emotionaler Ablauf"): who → (creator: formats, size) → what → how (creator: filming) →
 // when → how long → where (optional) → the result.
 // "What kind of crew?" (Same focus / Mix it up) right after "How do you like to live?" (CLAUDE.md "Interessen, Skills, Crew-Art").
-export const GO_STEPS = ["start", "people", "creatorFormats", "creatorSize", "activities", "vibe", "crewMix", "creatorFilming", "when", "long", "where", "result"] as const;
+// CLAUDE.md "Find people – Budget, Sprache, Zeitzone, Women only": Active's sports after "What do you love doing?", the budget right after
+// "How long", "A few details" (languages, women only, work hours – optional) the last step before the place.
+export const GO_STEPS = ["start", "people", "creatorFormats", "creatorSize", "activities", "sports", "vibe", "crewMix", "creatorFilming", "when", "long", "budget", "details", "where", "result"] as const;
+/** Only with the category Active. */
+export const GO_ACTIVE_STEPS = ["sports"] as const;
 /** The live counter shows a number only from this many matches – below, "We'll find them for you". */
 export const FIND_COUNTER_MIN = 10;
 export const GO_CREATOR_STEPS = ["creatorFormats", "creatorSize", "creatorFilming"] as const;

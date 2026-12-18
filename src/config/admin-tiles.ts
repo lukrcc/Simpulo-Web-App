@@ -3,7 +3,7 @@
 // sort set by the page) and, for a tile of another page, that page. Several tiles may lead to the same capsule. Structure only – the words
 // live in the pages' i18n (CLAUDE.md "Configs halten Struktur, keine Wörter").
 
-export type AdminPageKey = "overview" | "money" | "growth" | "analysis" | "houses" | "hosts" | "marketing" | "data" | "labs" | "funding" | "vision" | "inbox" | "system" | "zeitplan";
+export type AdminPageKey = "overview" | "money" | "growth" | "analysis" | "houses" | "hosts" | "marketing" | "data" | "labs" | "funding" | "vision" | "inbox" | "inquiries" | "system" | "zeitplan";
 
 /**
  * The unit palette (admin-tokens.css --adm-unit-*, CLAUDE.md "Ein Farbprofil"), in order: Blau · Grün · Gelb · Orange · Pink · Lila – six
@@ -290,6 +290,13 @@ export const ADMIN_PAGES: Readonly<Record<AdminPageKey, AdminPageDef>> = {
   inbox: {
     path: "/admin/aufgaben",
     capsules: plain("all", "houses", "hosts", "safety", "money", "questions"),
+    tiles: {},
+  },
+  // Anfragen (CLAUDE.md "Admin-Postfach" + "Eigentümer-Bereich – Grundgerüst"): the roles plain, "Places zur Prüfung" (only with
+  // PLACES_OWNER) its own unit colour.
+  inquiries: {
+    path: "/admin/anfragen",
+    capsules: [...plain("all", "crew", "host", "owner"), ...capsAs(["places", "orange"])],
     tiles: {},
   },
 };

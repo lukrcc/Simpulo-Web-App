@@ -31,7 +31,9 @@ export type AnalyticsEvent =
   /** Explore's cards (CLAUDE.md "Explore-Kuration"): seen, clicked, a plan saved from one – the House's id, the row and the position only */
   | "explore_card_seen"
   | "explore_card_click"
-  | "explore_plan_saved";
+  | "explore_plan_saved"
+  /** Start a House › "Find a place" (CLAUDE.md "vorgefilterte Unterkunfts-Links"): a platform's prefiltered search opened – the platform only */
+  | "place_link_click";
 
 const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? "";
 

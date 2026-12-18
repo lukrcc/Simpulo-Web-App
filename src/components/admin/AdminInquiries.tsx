@@ -12,6 +12,9 @@ import { useEffect, useState } from "react";
 import { AdminButton } from "./AdminButton";
 import { AdminListDetail, AdminSort, AdminTabs } from "./AdminLayout";
 import { AdminShell } from "./AdminShell";
+import { AdminPlaceReview } from "./AdminPlaceReview";
+import { withUnits } from "./tileRoutes";
+import { PLACES_OWNER } from "@/lib/flags";
 import { Textarea } from "@/components/ui/Input";
 import { useAdminActions } from "@/lib/admin/actions";
 import { INQUIRY_LATE_HOURS, inquiriesOf, isOpen, isUnread, waitedHours, type Inquiry } from "@/lib/admin/inquiries";
@@ -25,7 +28,7 @@ import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
 import { verificationOf } from "@/lib/verification";
 
-type RoleFilter = "all" | InquiryRole;
+type RoleFilter = "all" | InquiryRole | "places";
 type StatusFilter = "open" | "done";
 /** The answers that come up most – their words in en.ts contact.templates (they go to the person, in English). */
 const TEMPLATES = ["received", "payout", "address", "calendar", "listing"] as const;
@@ -42,9 +45,11 @@ export function AdminInquiries() {
   const [picked, setPicked] = useState<string | null>(null);
   const byStatus = all.filter((x) => (status === "open" ? isOpen(x) : !isOpen(x)));
   const list = byStatus.filter((x) => role === "all" || x.inquiry.role === role);
+  // "Places zur Prüfung" (CLAUDE.md "Eigentümer-Bereich – Grundgerüst"): every place an owner sent in, only with PLACES_OWNER.
+  const inReview = store.places.filter((p) => p.listing?.status === "in_review").length;
   const selected = list.find((x) => x.id === picked) ?? list[0] ?? null;
-  const count = (r: RoleFilter) => byStatus.filter((x) => r === "all" || x.inquiry.role === r).length;
-  const roles: RoleFilter[] = ["all", "crew", "host", ...(showOwners ? (["owner"] as const) : [])];
+  const count = (r: RoleFilter) => (r === "places" ? inReview : byStatus.filter((x) => r === "all" || x.inquiry.role === r).length);
+  const roles: RoleFilter[] = ["all", "crew", "host", ...(showOwners ? (["owner"] as const) : []), ...(PLACES_OWNER ? (["places"] as const) : [])];
   const age = (hours: number) => (hours < 1 ? t("ageNow") : hours < 24 ? t("ageHours", { count: Math.floor(hours) }) : t("ageDays", { count: Math.floor(hours / 24) }));
   const refOf = (x: Inquiry) => (x.inquiry.placeId ? store.places.find((p) => p.id === x.inquiry.placeId)?.name : x.inquiry.stayId ? store.stays.find((s) => s.id === x.inquiry.stayId)?.title : undefined) ?? t("noRef");
   const rows = list.map((x) => {
@@ -61,9 +66,12 @@ export function AdminInquiries() {
   return (
     <AdminShell
       title={t("title")}
-      tabs={<AdminTabs<RoleFilter> label={t("roleLabel")} value={role} onChange={(v) => (setRole(v), setPicked(null))} tabs={roles.map((r) => ({ value: r, label: t(`roleTabs.${r}`), count: count(r) }))} />}
-      aside={<AdminTabs<StatusFilter> label={t("statusLabel")} level="sub" value={status} onChange={(v) => (setStatus(v), setPicked(null))} tabs={[{ value: "open", label: t("status.open") }, { value: "done", label: t("status.done") }]} />}
+      tabs={<AdminTabs<RoleFilter> label={t("roleLabel")} value={role} onChange={(v) => (setRole(v), setPicked(null))} tabs={withUnits("inquiries", roles.map((r) => ({ value: r, label: t(`roleTabs.${r}`), count: count(r) })))} />}
+      aside={role === "places" ? undefined : <AdminTabs<StatusFilter> label={t("statusLabel")} level="sub" value={status} onChange={(v) => (setStatus(v), setPicked(null))} tabs={[{ value: "open", label: t("status.open") }, { value: "done", label: t("status.done") }]} />}
     >
+      {role === "places" ? (
+        <AdminPlaceReview onlyInReview />
+      ) : (
       <AdminListDetail
         calm
         listScroll
@@ -74,6 +82,7 @@ export function AdminInquiries() {
         empty={<p className="text-body text-muted">{status === "open" ? t("emptyOpen") : t("emptyDone")}</p>}
         detail={selected ? <InquiryDetail key={selected.id} item={selected} refName={refOf(selected)} /> : null}
       />
+      )}
     </AdminShell>
   );
 }

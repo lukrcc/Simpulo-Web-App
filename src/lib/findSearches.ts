@@ -36,6 +36,17 @@ export interface FindSearch {
   /** Only with the theme Creator (CLAUDE.md "Creator-Unterschritte"): the same shape as on a House */
   creator?: CreatorInfo;
   filming?: Filming;
+  /** CLAUDE.md "Find people – Budget, Sprache, Zeitzone, Women only": the budget a person a month in EUR (unset = flexible) */
+  budget?: import("@/lib/findPrefs").MonthlyBudget;
+  /** Languages one speaks / wants in the House (English preselected) */
+  languages?: string[];
+  /** Women only (only offered when the profile says woman) */
+  womenOnly?: boolean;
+  /** Remote workers: when they work, and the browser's time zone it's meant in */
+  workHours?: import("@/lib/findPrefs").WorkHours[];
+  timeZone?: string;
+  /** Active: the sports */
+  sports?: import("@/lib/findPrefs").Sport[];
   /** How many matches (Houses + people) were there when it was last opened – what's beyond is "new" */
   seenCount: number;
   /** Its life (CLAUDE.md "Find my people – Suche als Zustand"): searching · paused · found · expired – lib/searchLifecycle.ts works out the

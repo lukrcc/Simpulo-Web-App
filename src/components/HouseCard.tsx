@@ -540,6 +540,8 @@ function SimpleLines({ stay, badge }: { stay: Stay; badge?: string }) {
       {place && <p className="mt-0.5 truncate text-body text-on-image/90">{place}</p>}
       <p className="mt-2 flex min-w-0 items-center gap-2 text-small text-on-image/85">
         {theme && <span className="shrink-0 rounded-full bg-on-image/18 px-2 py-0.5 font-semibold text-on-image [text-shadow:none]">{theme}</span>}
+        {/* Women only (CLAUDE.md "Find people – Budget, Sprache, Zeitzone, Women only"): a badge beside the theme. */}
+        {(stay.who === "women" || stay.audience === "women") && <span className="shrink-0 rounded-full bg-on-image/18 px-2 py-0.5 font-semibold text-on-image [text-shadow:none]">{t("womenOnly")}</span>}
         <span className="truncate">{[month, length].filter(Boolean).join(" · ")}</span>
       </p>
     </>

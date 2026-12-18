@@ -20,6 +20,7 @@ import { Footer, SlimFooter } from "./Footer";
 import { FooterByRoute } from "./FooterByRoute";
 import { HouseTransitions } from "./HouseTransitions";
 import { HouseOriginTracker } from "@/lib/houseOrigin";
+import { OwnerLanding } from "@/components/owner/OwnerLanding";
 import { SiteHeader } from "./header/SiteHeader";
 import { MobileHeader } from "./MobileHeader";
 
@@ -42,6 +43,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* The page before a House's detail page – its contextual back (lib/houseOrigin.ts). */}
       <Suspense fallback={null}>
         <HouseOriginTracker />
+      </Suspense>
+      {/* Pure owners land in the owner view right after logging in (CLAUDE.md "Eigentümer-Bereich – Grundgerüst"). */}
+      <Suspense fallback={null}>
+        <OwnerLanding />
       </Suspense>
       {/* "Contact Simpulo": crews, hosts and owners ask with what it's about (lib/contactSimpulo.ts). */}
       <Suspense fallback={null}>

@@ -24,6 +24,16 @@ export const SUPPLY_FEES = {
 } as const satisfies Record<string, SupplyFee>;
 export type SupplyFeeKey = keyof typeof SUPPLY_FEES;
 
+/** Owners of Simpulo Places (CLAUDE.md "Eigentümer-Bereich – Grundgerüst"): founding owners pay nothing for their first
+ *  FOUNDING_OWNER_MONTHS months, later OWNER_FEE of the rent (a plan – SUPPLY_FEES above still shows 0 % for founding owners forever;
+ *  Lukas decides). Guests keep paying their 10 % service fee. Shares (0–1), not percent. */
+export const FOUNDING_OWNER_FEE = 0;
+export const FOUNDING_OWNER_MONTHS = 12;
+export const OWNER_FEE = 0.05;
+
+/** The owner's fee share for a payout `monthsSinceListing` months after the place went live. */
+export const ownerFeeRate = (monthsSinceListing: number): number => (monthsSinceListing < FOUNDING_OWNER_MONTHS ? FOUNDING_OWNER_FEE : OWNER_FEE);
+
 /** Tools for providers (calendar, listing, payouts) are free. */
 export const SUPPLY_TOOLS_FREE = true;
 

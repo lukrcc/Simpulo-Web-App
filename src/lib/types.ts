@@ -92,7 +92,7 @@ export type NewStayInput = Pick<
   | "interests"
   | "houseRules"
   | "hostNote"
-> & Partial<Pick<Stay, "waitlistMax" | "friendSpotsMax" | "verifiedGuestsOnly" | "accommodationPhoto" | "currency" | "customVibe" | "hostFeePerPerson" | "accommodationVote" | "datesVote" | "datesOpen" | "languages" | "photos" | "totalPrice" | "who" | "audience" | "ageRange" | "accommodationType" | "space" | "depth" | "placeId" | "simpuloPlaceId" | "placeChoice" | "moreVibes" | "houseType" | "offer" | "extras" | "lifestyle" | "tags" | "livingForm" | "photoInfo" | "listing" | "linkPreview" | "roomPlan" | "listingRef" | "houseVibe" | "crewMix" | "placeSource" | "placeStatus" | "roomPrices" | "kind" | "templateId" | "joinMode" | "cover">>;
+> & Partial<Pick<Stay, "crewBudget" | "waitlistMax" | "friendSpotsMax" | "verifiedGuestsOnly" | "accommodationPhoto" | "currency" | "customVibe" | "hostFeePerPerson" | "accommodationVote" | "datesVote" | "datesOpen" | "languages" | "photos" | "totalPrice" | "who" | "audience" | "ageRange" | "accommodationType" | "space" | "depth" | "placeId" | "simpuloPlaceId" | "placeChoice" | "moreVibes" | "houseType" | "offer" | "extras" | "lifestyle" | "tags" | "livingForm" | "photoInfo" | "listing" | "linkPreview" | "roomPlan" | "listingRef" | "houseVibe" | "crewMix" | "placeSource" | "placeStatus" | "roomPrices" | "kind" | "templateId" | "joinMode" | "cover">>;
 
 /**
  * "Host from your place": a place the host lives in and saved (Your houses › Your places). Each House opened from it is a "window" in
@@ -171,6 +171,18 @@ export interface PlaceListing {
   managedBySimpulo?: boolean;
   /** How the team reaches the owner of a team-listed place */
   ownerContact?: { whatsapp?: string; email?: string };
+  /** Max guests (the owners' onboarding asks for it; older listings: beds) */
+  maxGuests?: number;
+  /** Bathrooms (the onboarding's stepper; older listings: crew.bathrooms) */
+  bathrooms?: number;
+  /** "Import calendar" – an iCal link from Airbnb/Booking (mock: stored, never fetched) */
+  icalImportUrl?: string;
+  /** Payouts (mock status): set up in the onboarding's payouts step */
+  payoutStatus?: "none" | "pending" | "ready";
+  /** When the listing first went live (the founding-owner fee runs 12 months from here) */
+  liveSince?: string;
+  /** The review note from Simpulo (Admin › Anfragen › Places zur Prüfung) */
+  reviewNote?: string;
   /** "Auszahlungs-Link senden" (mock): when the payout onboarding link last went out */
   payoutLinkSentAt?: string;
   /** "Canggu, Bali" – the only place users see; never the exact address */

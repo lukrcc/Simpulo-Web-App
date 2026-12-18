@@ -8,7 +8,7 @@
 // In dev the Dev menu's "Phase" picks it (and the mock data set that goes with it: Pre-launch → the live Houses as examples, Beta → the
 // examples + 15 founding Houses, Live → the full data); in demo and production it is "live" until the real launch switch exists.
 import { useHydrated } from "@/lib/useHydrated";
-import { APP_MODE } from "@/lib/appMode";
+import { PLACES_OWNER } from "@/lib/placesOwner";
 import { PLATFORM_PHASES, readPlatformPhase, savePlatformPhase } from "@/lib/data";
 import type { PlatformPhase } from "@/lib/types";
 
@@ -60,7 +60,7 @@ export const depthChoiceEnabled = false;
  * owners, the role filter "Eigentümer" and owners' requests in Admin › Anfragen – show only with this switch, or for places the team listed
  * (`PlaceListing.createdByAdmin`). On in dev and demo (the mock's Owner view), off in production until decided.
  */
-export const OWNER_PLACES_ENABLED = APP_MODE !== "production";
+export const OWNER_PLACES_ENABLED = PLACES_OWNER;
 
 /** Whether the depth choice is on: the config alone. */
 export function useDepthChoice(): boolean {

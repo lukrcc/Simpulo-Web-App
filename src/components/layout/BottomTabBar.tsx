@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, CalendarDays, Inbox, MessageCircle, LogIn, Moon, Plus, Sun, Wallet, type LucideIcon } from "lucide-react";
+import { Building2, CalendarDays, Inbox, MessageCircle, LogIn, Moon, Plus, Sun, SunMedium, Wallet, type LucideIcon } from "lucide-react";
 import { useThemeToggle } from "@/components/settings/ThemeSwitch";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
 import Link from "next/link";
@@ -23,12 +23,14 @@ import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { useNow } from "@/lib/useNow";
 import { PLACE_REQUEST_HOURS } from "@/config/policies";
 
-/** Owner view (CLAUDE.md "Besitzer-Ansicht"): its five tabs in the same style – Messages is the one Messages page. */
-const OWNER_TABS: readonly { href: string; key: "places" | "calendar" | "requests" | "earnings" | "messages"; icon: LucideIcon }[] = [
-  { href: "/owner/places", key: "places", icon: Building2 },
+/** Owner view (CLAUDE.md "Eigentümer-Bereich – Grundgerüst"): Today · Calendar · Places · Requests · Payouts · Messages from 744px; phones
+ *  Today · Calendar · Requests · Profile (Places, Payouts, Messages stay reachable from Today and the profile). */
+const OWNER_TABS: readonly { href: string; key: "today" | "places" | "calendar" | "requests" | "payouts" | "messages"; icon: LucideIcon }[] = [
+  { href: "/owner/today", key: "today", icon: SunMedium },
   { href: "/owner/calendar", key: "calendar", icon: CalendarDays },
+  { href: "/owner/places", key: "places", icon: Building2 },
   { href: "/owner/requests", key: "requests", icon: Inbox },
-  { href: "/owner/earnings", key: "earnings", icon: Wallet },
+  { href: "/owner/payouts", key: "payouts", icon: Wallet },
 ];
 /** The owner's Messages (/owner/messages) – only the owner chats and Simpulo Support (CLAUDE.md "Owner view – Messages"). */
 const OWNER_MESSAGES = { href: "/owner/messages", key: "messages" as const, icon: MessageCircle };
@@ -163,10 +165,10 @@ export function BottomTabBar() {
       </li>
     );
   };
-  const ownerTab = ({ href, key, icon: Icon }: (typeof OWNER_TABS)[number], extra?: ReactNode) => {
+  const ownerTab = ({ href, key, icon: Icon }: (typeof OWNER_TABS)[number], extra?: ReactNode, tabletUp = false) => {
     const active = pathname === href || pathname.startsWith(`${href}/`) || (key === "places" && pathname.startsWith("/places/"));
     return (
-      <li key={href} className="flex-1 md:flex-none">
+      <li key={href} className={cn("flex-1 md:flex-none", tabletUp && "max-md:hidden")}>
         <Link href={href} aria-current={active ? "page" : undefined} data-tooltip={t(`owner.${key}`)} className={cn(CELL, active ? ON : OFF)}>
           <span className="relative flex">
             <Icon aria-hidden className="size-[22px] md:size-[18px]" strokeWidth={active ? 2.25 : 1.75} />
@@ -195,9 +197,21 @@ export function BottomTabBar() {
             <>
               {ownerTab(OWNER_TABS[0])}
               {ownerTab(OWNER_TABS[1])}
-              {ownerTab(OWNER_TABS[2], pendingRequests > 0 ? <UnreadBadge count={pendingRequests} /> : undefined)}
-              {ownerTab(OWNER_MESSAGES, ownerUnread > 0 ? <UnreadBadge count={ownerUnread} /> : undefined)}
-              {ownerTab(OWNER_TABS[3])}
+              {ownerTab(OWNER_TABS[2], undefined, true)}
+              {ownerTab(OWNER_TABS[3], pendingRequests > 0 ? <UnreadBadge count={pendingRequests} /> : undefined)}
+              {ownerTab(OWNER_TABS[4], undefined, true)}
+              {ownerTab(OWNER_MESSAGES, ownerUnread > 0 ? <UnreadBadge count={ownerUnread} /> : undefined, true)}
+              {/* Phones: Profile as the fourth tab (CLAUDE.md "Eigentümer-Bereich – Grundgerüst"). */}
+              {me && (
+                <li className="flex-1 md:hidden">
+                  <ProfileTrigger userId={me.id} data-tooltip={t("owner.profile")} className={cn(CELL, OFF)}>
+                    <span className="flex size-6 overflow-hidden rounded-full">
+                      <Avatar user={me} size="xs" className="max-w-none" />
+                    </span>
+                    <span className="bar-label">{t("owner.profile")}</span>
+                  </ProfileTrigger>
+                </li>
+              )}
             </>
           ) : (
           <>

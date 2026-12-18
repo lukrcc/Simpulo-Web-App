@@ -5,7 +5,9 @@
 // under it; in the flows none.
 // Right of ♡ the theme button (☾/☀) and the account: signed in the avatar (its menu), as a guest "Log in" and "Join" (the one filled capsule). Phones and tablets
 // below 1024px: nothing of this – they keep the tab bar.
-import { KeyRound, MessageCircle, Moon, Sun, UserRound } from "lucide-react";
+import { ArrowLeftRight, Building2, CalendarDays, Inbox, KeyRound, MessageCircle, Moon, Sun, SunMedium, UserRound, Wallet } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useSwitchView, useViewMode } from "@/lib/viewMode";
 import { useThemeToggle } from "@/components/settings/ThemeSwitch";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -57,6 +59,9 @@ export function DesktopNav() {
   const on = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
   const badges = useNavBadges();
   const signedIn = Boolean(useStore().currentUserId);
+  // The owner view (CLAUDE.md "Eigentümer-Bereich – Grundgerüst"): the same notch, other entries.
+  const owner = useOwnerNav(pathname);
+  if (owner) return <OwnerNav pathname={pathname} />;
   return (
     <nav data-desktop-nav aria-label={t("label")} className="flex h-full shrink-0 items-center gap-1 max-lg:hidden">
       <NavItem href="/" label={t("explore")} icon={<CompassTab aria-hidden active={false} strokeWidth={1.75} />} active={EXPLORE_RE.test(pathname)} />
@@ -68,6 +73,49 @@ export function DesktopNav() {
   );
 }
 
+/** In the owner view: signed in, and the view is "owner" or the page is under /owner. */
+function useOwnerNav(pathname: string): boolean {
+  const viewMode = useViewMode();
+  const signedIn = Boolean(useStore().currentUserId);
+  return signedIn && (viewMode === "owner" || pathname.startsWith("/owner"));
+}
+
+/** The owner's notch entries: Today · Calendar · Places · Requests · Payouts · Messages. */
+function OwnerNav({ pathname }: { pathname: string }) {
+  const t = useTranslations("nav.owner");
+  const on = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const entries = [
+    { href: "/owner/today", key: "today", icon: SunMedium },
+    { href: "/owner/calendar", key: "calendar", icon: CalendarDays },
+    { href: "/owner/places", key: "places", icon: Building2 },
+    { href: "/owner/requests", key: "requests", icon: Inbox },
+    { href: "/owner/payouts", key: "payouts", icon: Wallet },
+    { href: "/owner/messages", key: "messages", icon: MessageCircle },
+  ] as const;
+  return (
+    <nav data-desktop-nav aria-label={t("label")} className="flex h-full shrink-0 items-center gap-1 max-lg:hidden">
+      {entries.map(({ href, key, icon: Icon }) => (
+        <NavItem key={href} href={href} label={t(key)} icon={<Icon aria-hidden strokeWidth={1.75} />} active={on(href) || (key === "places" && pathname.startsWith("/places/"))} />
+      ))}
+    </nav>
+  );
+}
+
+/** Right in the owner view: "Switch to travelling" instead of Messages (Messages is in the notch then). */
+function OwnerSwitchRound() {
+  const t = useTranslations("nav.owner");
+  const router = useRouter();
+  const switchView = useSwitchView(router.push);
+  return (
+    <div data-round-zone className="pointer-events-auto flex shrink-0 items-center gap-2 max-lg:hidden">
+      <button type="button" data-account-capsule onClick={() => switchView("travel")} className="material float-press flex h-(--float-height) items-center gap-2 rounded-full px-4 text-nav font-medium text-ink">
+        <ArrowLeftRight aria-hidden className="size-4" />
+        {t("toTravel")}
+      </button>
+    </div>
+  );
+}
+
 /** Right: Messages and Manage as round buttons (signed in) – the icon grey, on their page the primary colour on a slightly darker circle. */
 export function DesktopRound() {
   const t = useTranslations("nav.desktop");
@@ -76,7 +124,9 @@ export function DesktopRound() {
   // The badges come from one hook (lib/useNavBadges.ts) – never worked out in the icons.
   const badges = useNavBadges();
   const me = store.currentUserId;
+  const owner = useOwnerNav(pathname);
   if (!me) return null;
+  if (owner) return <OwnerSwitchRound />;
   const round = (key: string, href: string, label: string, icon: ReactNode, active: boolean, badge: ReactNode) => (
     <Link
       key={key}

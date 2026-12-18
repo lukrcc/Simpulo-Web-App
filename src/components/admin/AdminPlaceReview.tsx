@@ -18,11 +18,11 @@ import { findUser, getCurrentUser, useStore } from "@/lib/store";
 import type { CrewCheck, Place, PlaceStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export function AdminPlaceReview() {
+export function AdminPlaceReview({ onlyInReview = false }: { /** Admin › Anfragen › Places zur Prüfung: only the places waiting for review */ onlyInReview?: boolean } = {}) {
   const t = useTranslations("admin.houses.placeReview");
   const store = useStore();
   const by = getCurrentUser(store)?.id ?? "unknown";
-  const listed = store.places.filter((p) => p.listing);
+  const listed = store.places.filter((p) => p.listing && (!onlyInReview || p.listing.status === "in_review"));
   const sorted = listed.toSorted((a, b) => Number(b.listing!.status === "in_review") - Number(a.listing!.status === "in_review") || b.createdAt.localeCompare(a.createdAt));
   const [picked, setPicked] = useState<string | null>(null);
   const selected = sorted.find((p) => p.id === picked) ?? sorted[0] ?? null;
@@ -38,8 +38,10 @@ export function AdminPlaceReview() {
       meta: [t(`status.${p.listing!.status}`), p.listing!.location.city, missing === 0 ? t("ready") : t("notReady", { count: missing })].join(" · "),
     };
   });
-  const decide = (place: Place, overrides: Partial<Record<CrewCheck, boolean>>, status?: PlaceStatus) => {
+  const decide = (place: Place, overrides: Partial<Record<CrewCheck, boolean>>, status?: PlaceStatus, note?: string) => {
     store.reviewPlace(place.id, overrides, status);
+    // The note to the owner and the day it went live (the founding-owner fee runs from here) – CLAUDE.md "Eigentümer-Bereich – Grundgerüst".
+    if (note !== undefined || (status === "live" && !place.listing?.liveSince)) store.adminUpdateListing(place.id, { ...(note !== undefined && { reviewNote: note }), ...(status === "live" && !place.listing?.liveSince && { liveSince: new Date().toISOString().slice(0, 10) }) });
     appendAdminLog("place_review", `${place.name}${status ? ` · ${t(`status.${status}`)}` : ""}`, by, place.id);
   };
   return (
@@ -57,7 +59,7 @@ export function AdminPlaceReview() {
   );
 }
 
-function ReviewDetail({ place, onDecide }: { place: Place; onDecide: (place: Place, overrides: Partial<Record<CrewCheck, boolean>>, status?: PlaceStatus) => void }) {
+function ReviewDetail({ place, onDecide }: { place: Place; onDecide: (place: Place, overrides: Partial<Record<CrewCheck, boolean>>, status?: PlaceStatus, note?: string) => void }) {
   const t = useTranslations("admin.houses.placeReview");
   const store = useStore();
   const l = place.listing!;
@@ -66,6 +68,7 @@ function ReviewDetail({ place, onDecide }: { place: Place; onDecide: (place: Pla
   const checks = crewChecks(place);
   const missing = CREW_CHECKS.filter((k) => !checks[k]).length;
   const owner = findUser(store, place.ownerId);
+  const [note, setNote] = useState(l.reviewNote ?? "");
   const toggle = (k: CrewCheck) => onDecide(place, { ...overrides, [k]: !checks[k] });
   const reset = (k: CrewCheck) => {
     const next = { ...overrides };
@@ -111,13 +114,19 @@ function ReviewDetail({ place, onDecide }: { place: Place; onDecide: (place: Pla
         <p className="text-body font-semibold text-ink">{missing === 0 ? t("ready") : t("notReady", { count: missing })}</p>
       </section>
       {l.createdByAdmin && <AdminListed place={place} />}
-      <div className="flex flex-wrap gap-2">
-        <AdminButton variant="primary" onClick={() => onDecide(place, overrides, "live")} disabled={l.status === "live"}>
+      <label className="flex flex-col gap-1.5">
+        <span className="text-small text-muted">{t("note")}</span>
+        <textarea value={note} onChange={(e) => setNote(e.target.value.slice(0, 500))} rows={3} placeholder={t("notePlaceholder")} className="rounded-xl bg-ink/5 px-3 py-2 text-body text-ink outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)" />
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <AdminButton variant="primary" onClick={() => onDecide(place, overrides, "live", note.trim())} disabled={l.status === "live"}>
           {t("approve")}
         </AdminButton>
-        <AdminButton variant="secondary" onClick={() => onDecide(place, overrides, "needs_changes")} disabled={l.status === "needs_changes"}>
-          {t("changes")}
+        {/* Decline with a note: the owner sees it and can send the place again (status "Needs changes"). */}
+        <AdminButton variant="secondary" onClick={() => onDecide(place, overrides, "needs_changes", note.trim())} disabled={l.status === "needs_changes" || !note.trim()}>
+          {t("decline")}
         </AdminButton>
+        {!note.trim() && <span className="text-small text-muted">{t("noteNeeded")}</span>}
       </div>
     </div>
   );

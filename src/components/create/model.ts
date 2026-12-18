@@ -91,7 +91,7 @@ export const DETAIL_STEPS = ["title", "photos", "why", "dates", "accommodation",
  */
 export const SOURCE_STEP = "source" as const;
 /** The new flow's own steps (config/open-house-steps.ts): the place's details after "I have a place", "When?" and "Price" on their own. */
-export const NEW_FLOW_ONLY = ["start", "placeSave", "houseType", "when", "price", "placeChoice", "placePick", "placeLink", "dateMode", "length", "whichMonth", "houseVibe", "activities", "creatorFormats", "creatorSize", "creatorFilming", "priceRooms", "finishTitle", "finishPhoto", "finishJoin", "finishOffer"] as const;
+export const NEW_FLOW_ONLY = ["start", "placeSave", "houseType", "when", "price", "bedrooms", "housePrefs", "placeChoice", "placePick", "placeLink", "dateMode", "length", "whichMonth", "houseVibe", "activities", "creatorFormats", "creatorSize", "creatorFilming", "priceRooms", "finishTitle", "finishPhoto", "finishJoin", "finishOffer"] as const;
 export const STEPS = [SOURCE_STEP, ...REQUIRED_STEPS, ...NEW_FLOW_ONLY, EXTRAS_STEP, INVITE_STEP, "ready", "details", ...DETAIL_STEPS] as const;
 export type StepKey = (typeof STEPS)[number];
 export type DetailKey = (typeof DETAIL_STEPS)[number];
@@ -180,6 +180,10 @@ export interface FormState {
   placeProposals: PlaceProposal[];
   accommodationDeadline: string;
   spotsTotal: number;
+  /** Bedrooms needed ("Anyone sharing a room?"); 0 = one per person (bedroomsNeededOf) */
+  bedroomsNeeded: number;
+  /** "House preferences" (optional): the crew's budget a person a month, EUR – null: none */
+  crewBudget: { min: number; max: number | null } | null;
   /** Places on the waitlist once the House is full, 0–5 (src/lib/waitlist.ts) */
   waitlistMax: number;
   /** Spots for friends per link, 0–3 (Stay.friendSpotsMax) */
@@ -335,6 +339,8 @@ export const initialForm: FormState = {
   placeProposals: [],
   accommodationDeadline: "",
   spotsTotal: 4,
+  bedroomsNeeded: 0,
+  crewBudget: null,
   waitlistMax: WAITLIST_MAX_DEFAULT,
   friendSpotsMax: INVITE_POLICY.maxSpotsPerLink,
   verifiedGuestsOnly: false,
@@ -797,6 +803,7 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
     depth: depthOn ? (form.depth ?? editing?.depth ?? suggestedDepth(form.vibe || null)) : editing?.depth,
     who: form.who,
     audience: form.who === "women" ? "women" : null,
+    ...(form.crewBudget && { crewBudget: form.crewBudget }),
     ageRange: form.ageKey ? AGE_RANGES[form.ageKey] : undefined,
     crewGroupUrl: normalizeGroupUrl(form.crewGroupUrl) || undefined,
     accommodationStatus: set ? "locked" : (editing?.accommodationStatus ?? "open"),
@@ -1361,12 +1368,14 @@ export function draftById(id: string): Draft | null {
 }
 
 /** Saves a draft (a new one, or over the one with its id). */
-/** Saves a draft – a new one only while the owner has fewer than MAX_DRAFTS (false: not saved, the list is full). */
+/** Saves a draft. At most MAX_DRAFTS (1) per owner (CLAUDE.md "Start a House – Einstiegsseite wie Explore"): a new one replaces the owner's
+ *  older one – step 0 asks first ("Continue your draft?"). */
 export function writeDraft(draft: Draft): boolean {
   const all = readDrafts();
-  const mine = all.filter((d) => d.id !== draft.id && (!d.ownerId || d.ownerId === draft.ownerId));
-  if (!all.some((d) => d.id === draft.id) && mine.length >= MAX_DRAFTS) return false;
-  storeDrafts([draft, ...all.filter((d) => d.id !== draft.id)]);
+  const others = all.filter((d) => d.id !== draft.id);
+  const mine = others.filter((d) => !d.ownerId || d.ownerId === draft.ownerId);
+  const keep = new Set(mine.slice(0, Math.max(0, MAX_DRAFTS - 1)).map((d) => d.id));
+  storeDrafts([draft, ...others.filter((d) => !mine.includes(d) || keep.has(d.id))]);
   return true;
 }
 
@@ -1744,4 +1753,10 @@ export function placeChoiceOf(form: Pick<FormState, "placeSource" | "simpuloPlac
 function userTextError(text: string, kind: UserTextKind): FieldError {
   const result = validateUserText(text, kind);
   return { key: "userText", problem: result.ok ? "characters" : result.problem, max: TEXT_LIMITS[kind] };
+}
+
+/** The bedrooms a House needs (CLAUDE.md "Start a House – vorgefilterte Unterkunfts-Links"): as set, never more than the people – unset one each. */
+export function bedroomsNeededOf(form: Pick<FormState, "spotsTotal"> & { bedroomsNeeded?: number }): number {
+  const people = Math.max(1, form.spotsTotal);
+  return form.bedroomsNeeded && form.bedroomsNeeded > 0 ? Math.min(form.bedroomsNeeded, people) : people;
 }

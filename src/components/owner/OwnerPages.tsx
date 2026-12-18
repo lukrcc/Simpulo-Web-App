@@ -7,6 +7,7 @@
 //  · Requests: crews asking for a place – confirm or decline within PLACE_REQUEST_HOURS; the crew's profiles in a panel.
 //  · Earnings: "You keep 100 %", paid out · pending · next payout, a line per House; the payout slot while the account is missing.
 import { ArrowLeftRight, CalendarSync, MapPinPlus, Plus, X } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -35,6 +36,8 @@ import { useNow } from "@/lib/useNow";
 import { cn, firstName } from "@/lib/utils";
 import { verificationOf } from "@/lib/verification";
 import { useSetViewMode, useSwitchView } from "@/lib/viewMode";
+import { FOUNDING_OWNER_MONTHS, OWNER_FEE } from "@/lib/fees";
+import { importedBlocksOf, ownerPayoutsOf } from "@/lib/data/ownerMock";
 
 const DAY_MS = 86_400_000;
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -115,12 +118,14 @@ export function OwnerPlaces() {
 
 // ── Calendar ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-type Span = { from: string; to: string; kind: "available" | "requested" | "booked"; label?: string };
+type Span = { from: string; to: string; kind: "available" | "requested" | "booked" | "imported"; label?: string };
 
 const SPAN_STYLE: Record<Span["kind"], string> = {
   available: "bg-(--card-icon-green)/25",
   requested: "bg-(--card-icon-orange)/60",
   booked: "bg-ink/75",
+  // Blocked by a booking elsewhere (the iCal import): its own colour, never mistaken for a Simpulo booking.
+  imported: "bg-(--card-icon-indigo)/55",
 };
 
 export function OwnerCalendar() {
@@ -148,13 +153,14 @@ export function OwnerCalendar() {
       ...l.availability.map((a) => ({ ...a, kind: "available" as const })),
       ...requests.map((r) => ({ from: r.from, to: r.to, kind: r.status === "confirmed" ? ("booked" as const) : ("requested" as const), label: r.houseTitle })),
       ...windows.map((s) => ({ from: s.startDate, to: s.endDate, kind: "booked" as const, label: s.title })),
+      ...importedBlocksOf(place.id).map((b) => ({ from: b.from, to: b.to, kind: "imported" as const, label: b.source === "airbnb" ? "Airbnb" : "Booking.com" })),
     ];
   };
 
   return (
     <OwnerFrame title={t("calendar.title")} sub={t("calendar.sub")}>
       <ul aria-label={t("calendar.legend")} className="mb-6 flex flex-wrap gap-4 text-small text-muted">
-        {(["available", "requested", "booked"] as const).map((kind) => (
+        {(["available", "requested", "booked", "imported"] as const).map((kind) => (
           <li key={kind} className="inline-flex items-center gap-2">
             <span aria-hidden className={cn("h-3 w-6 rounded-full", SPAN_STYLE[kind])} />
             {t(`calendar.${kind}`)}
@@ -170,9 +176,9 @@ export function OwnerCalendar() {
           ))}
         </div>
       )}
-      <div className="mt-10 flex items-center gap-3 rounded-(--card-radius) bg-(--fill) p-5 text-body text-muted" aria-disabled>
+      <div className="mt-10 flex items-center gap-3 rounded-(--card-radius) bg-(--fill) p-5 text-body text-muted">
         <CalendarSync aria-hidden className="size-5 shrink-0" />
-        <span>{t("calendar.ical")}</span>
+        <span>{t("calendar.icalMock")}</span>
       </div>
     </OwnerFrame>
   );
@@ -297,6 +303,12 @@ export function OwnerRequests() {
                     <span className="block truncate text-body font-semibold text-ink">{r.houseTitle}</span>
                     <span className="block truncate text-small text-muted">
                       {[placeOf(r)?.name, f.shortRange(r.from, r.to), t("people", { count: crew.length })].filter(Boolean).join(" · ")}
+                    </span>
+                    <span className="block text-small font-semibold text-ink tabular-nums">
+                      {(() => {
+                        const p = placeOf(r);
+                        return p ? f.price(windowRent(p, r.from, r.to), p.currency) : null;
+                      })()}
                     </span>
                     <span className={cn("block text-small", late ? "font-semibold text-(--brand-action-fill)" : open_(r) ? "text-ink" : "text-muted")}>
                       {open_(r) ? t("respondWithin", { hours: hoursLeft(r) }) : expired(r) ? t("status.expired") : t(`status.${r.status as "confirmed"}`)}
@@ -453,5 +465,144 @@ function Stat({ label, value, line }: { label: string; value: string; line: stri
       <dd className="text-h1 text-ink tabular-nums">{value}</dd>
       <dd className="text-small text-muted">{line}</dd>
     </div>
+  );
+}
+
+// ── Today (CLAUDE.md "Eigentümer-Bereich – Grundgerüst") ──────────────────────────────────────────────────────────────────────────────
+// Three compact tiles side by side – open requests, next arrivals, payouts – no scrolling from 1100px.
+
+export function OwnerToday() {
+  const t = useTranslations("owner.today");
+  const f = useFormat();
+  const store = useStore();
+  const today = useToday();
+  const { all, listed } = useOwnPlaces();
+  const requests = useOwnRequests();
+  const pending = requests.filter((r) => r.status === "pending").slice(0, 3);
+  const arrivals = requests.filter((r) => r.status === "confirmed" && today && r.from >= today).toSorted((a, b) => a.from.localeCompare(b.from)).slice(0, 3);
+  const payouts = today ? ownerPayoutsOf(listed, store.placeRequests, today) : [];
+  const next = payouts.filter((p) => p.status === "scheduled").toSorted((a, b) => a.date.localeCompare(b.date))[0];
+  const inReview = all.filter((p) => p.listing?.status === "in_review").length;
+  const placeOf = (r: PlaceRequest) => store.places.find((p) => p.id === r.placeId);
+  const crewOf = (r: PlaceRequest) => r.crewIds.flatMap((id) => findUser(store, id) ?? []);
+  if (all.length === 0)
+    return (
+      <OwnerFrame title={t("title")}>
+        <div className="flex flex-col items-start gap-4">
+          <p className="text-body text-muted">{t("empty")}</p>
+          <Link href="/places/new" className={buttonStyles("primary")}>
+            {t("list")}
+          </Link>
+        </div>
+      </OwnerFrame>
+    );
+  return (
+    <OwnerFrame title={t("title")} sub={t("sub")}>
+      {inReview > 0 && <p className="mb-5 text-body text-muted">{t("inReview", { count: inReview })}</p>}
+      <div className="grid gap-(--card-gap) split:grid-cols-3">
+        <TodayTile title={t("requests")} more={pending.length > 0 ? { href: "/owner/requests", label: t("seeRequests") } : undefined}>
+          {pending.length === 0 ? (
+            <p className="text-body text-muted">{t("requestsNone")}</p>
+          ) : (
+            pending.map((r) => (
+              <Link key={r.id} href="/owner/requests" className="flex items-center gap-3 rounded-xl p-1 hover:bg-ink/4">
+                <AvatarStack users={crewOf(r)} max={3} size="sm" />
+                <span className="min-w-0">
+                  <span className="block truncate text-body font-semibold text-ink">{r.houseTitle}</span>
+                  <span className="block truncate text-small text-muted">{[placeOf(r)?.name, f.shortRange(r.from, r.to)].filter(Boolean).join(" · ")}</span>
+                </span>
+              </Link>
+            ))
+          )}
+        </TodayTile>
+        <TodayTile title={t("arrivals")}>
+          {arrivals.length === 0 ? (
+            <p className="text-body text-muted">{t("arrivalsNone")}</p>
+          ) : (
+            arrivals.map((r) => (
+              <div key={r.id} className="flex items-center gap-3 p-1">
+                <AvatarStack users={crewOf(r)} max={3} size="sm" />
+                <span className="min-w-0">
+                  <span className="block truncate text-body font-semibold text-ink">{f.day(r.from)}</span>
+                  <span className="block truncate text-small text-muted">{[r.houseTitle, placeOf(r)?.name].filter(Boolean).join(" · ")}</span>
+                </span>
+              </div>
+            ))
+          )}
+        </TodayTile>
+        <TodayTile title={t("payouts")} more={payouts.length > 0 ? { href: "/owner/payouts", label: t("seePayouts") } : undefined}>
+          {next ? (
+            <>
+              <p className="text-h1 text-ink tabular-nums">{f.price(next.amount - next.fee, next.currency as never)}</p>
+              <p className="text-small text-muted">{t("payoutsNext", { house: next.title, date: f.day(next.date) })}</p>
+            </>
+          ) : (
+            <p className="text-body text-muted">{t("payoutsNone")}</p>
+          )}
+        </TodayTile>
+      </div>
+    </OwnerFrame>
+  );
+}
+
+function TodayTile({ title, children, more }: { title: string; children: ReactNode; more?: { href: string; label: string } }) {
+  return (
+    <section className="flex min-h-56 flex-col gap-3 rounded-(--card-radius) bg-(--surface) p-5 shadow-(--shadow-card)">
+      <h2 className="text-h3 text-ink">{title}</h2>
+      <div className="flex flex-1 flex-col gap-2">{children}</div>
+      {more && (
+        <Link href={more.href} className="text-small font-semibold text-ink hover:underline">
+          {more.label} →
+        </Link>
+      )}
+    </section>
+  );
+}
+
+// ── Payouts (CLAUDE.md "Eigentümer-Bereich – Grundgerüst") ────────────────────────────────────────────────────────────────────────────
+// A mock list: amount, fee, date, status – no real Stripe.
+
+export function OwnerPayouts() {
+  const t = useTranslations("owner.payouts");
+  const f = useFormat();
+  const store = useStore();
+  const today = useToday();
+  const { listed } = useOwnPlaces();
+  const rows = today ? ownerPayoutsOf(listed, store.placeRequests, today) : [];
+  return (
+    <OwnerFrame title={t("title")} sub={t("sub")} aside={ownerPartsAny(listed) ? <ContactSimpuloButton role="owner" placeId={listed[0]?.id} className="text-small" /> : undefined}>
+      <p className="mb-6 max-w-[680px] text-body text-muted">{t("founding", { months: FOUNDING_OWNER_MONTHS, later: Math.round(OWNER_FEE * 100), guest: FEE_MODEL.serviceFeePercent })}</p>
+      {rows.length === 0 ? (
+        <p className="text-body text-muted">{t("empty")}</p>
+      ) : (
+        <div className="max-w-[960px] overflow-x-auto rounded-(--card-radius) bg-(--surface) shadow-(--shadow-card)">
+          <table className="w-full min-w-[640px] text-left text-body">
+            <thead className="text-small text-muted">
+              <tr>
+                <th className="px-5 py-3 font-medium">{t("colHouse")}</th>
+                <th className="px-5 py-3 text-right font-medium">{t("colAmount")}</th>
+                <th className="px-5 py-3 text-right font-medium">{t("colFee")}</th>
+                <th className="px-5 py-3 font-medium">{t("colDate")}</th>
+                <th className="px-5 py-3 font-medium">{t("colStatus")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.key} className="border-t border-line">
+                  <td className="px-5 py-3">
+                    <span className="block font-semibold text-ink">{r.title}</span>
+                    <span className="block text-small text-muted">{[r.placeName, f.shortRange(r.from, r.to)].filter(Boolean).join(" · ")}</span>
+                  </td>
+                  <td className="px-5 py-3 text-right tabular-nums text-ink">{f.price(r.amount, r.currency as never)}</td>
+                  <td className="px-5 py-3 text-right tabular-nums text-muted">{f.price(r.fee, r.currency as never)}</td>
+                  <td className="px-5 py-3 text-muted">{f.day(r.date)}</td>
+                  <td className="px-5 py-3 text-muted">{t(`status.${r.status}`)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </OwnerFrame>
   );
 }

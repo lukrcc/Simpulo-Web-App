@@ -6,7 +6,10 @@
 import { useTranslations, useMessages } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { Container } from "@/components/layout/Container";
-import { Button } from "@/components/ui/ActionButton";
+import Link from "next/link";
+import { Button, buttonStyles } from "@/components/ui/ActionButton";
+import { PLACES_OWNER } from "@/lib/flags";
+import { cn } from "@/lib/utils";
 import { Input, Textarea } from "@/components/ui/Input";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { addOwnerLead } from "@/lib/admin/store";
@@ -16,7 +19,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function OwnersPage() {
   const t = useTranslations("ownersPage");
-  const messages = useMessages() as unknown as { ownersPage: { how: { steps: string[] }; get: { items: string[] }; look: { items: string[] } } };
+  const messages = useMessages() as unknown as { ownersPage: { hero: { benefits: { title: string; text: string }[] }; how: { steps: string[] }; get: { items: string[] }; look: { items: string[] } } };
   const m = messages.ownersPage;
   const cards = [
     { key: "how", title: t("how.title"), items: m.how.steps, ordered: true },
@@ -27,8 +30,24 @@ export function OwnersPage() {
     <Container className="pb-(--section-gap) pt-10 md:pt-16">
       <header className="max-w-[680px]">
         <h1 className="text-h1 text-ink">{t("title")}</h1>
-        <p className="mt-3 text-body-lg text-muted">{t("sub")}</p>
+        <p className="mt-3 text-body-lg text-muted">{PLACES_OWNER ? t("hero.line") : t("sub")}</p>
+        {/* The owners' area (CLAUDE.md "Eigentümer-Bereich – Grundgerüst"): straight into the onboarding – /places/new asks to log in first. */}
+        {PLACES_OWNER && (
+          <Link href="/places/new" className={cn(buttonStyles("primary"), "mt-6")}>
+            {t("hero.cta")}
+          </Link>
+        )}
       </header>
+      {PLACES_OWNER && (
+        <ul className="mt-(--section-gap) grid gap-(--card-gap) md:grid-cols-3">
+          {m.hero.benefits.map((b) => (
+            <li key={b.title} className="flex flex-col gap-2 rounded-(--card-radius) bg-(--surface) p-6 shadow-(--shadow-card)">
+              <h2 className="text-h3 text-ink">{b.title}</h2>
+              <p className="text-body text-muted">{b.text}</p>
+            </li>
+          ))}
+        </ul>
+      )}
       <ul className="mt-(--section-gap) grid gap-(--card-gap) md:grid-cols-3">
         {cards.map((c) => (
           <li key={c.key} className="flex flex-col gap-4 rounded-(--card-radius) bg-(--raised-plain) p-6">

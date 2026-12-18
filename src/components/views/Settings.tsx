@@ -4,7 +4,7 @@ import { useProfileModal } from "@/components/profile/ProfileModal";
 import { hidesPhotoUntilAccepted, hostPageInSearch, hostsPublicly, profileHref } from "@/lib/privacy";
 import { copyText } from "@/lib/clipboard";
 import { useMyApplication } from "@/components/platform/HostApply";
-import { ArrowUpRight, BadgeCheck, Bell, Check, ChevronLeft, HelpCircle, LifeBuoy, LayoutDashboard, CreditCard, Lock, Search, Settings2, ShieldCheck, Smartphone, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ArrowUpRight, Building2, BadgeCheck, Bell, Check, ChevronLeft, HelpCircle, LifeBuoy, LayoutDashboard, CreditCard, Lock, Search, Settings2, ShieldCheck, Smartphone, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useFeatureFlag } from "@/lib/featureFlags";
 import { Img } from "@/components/ui/Img";
@@ -37,7 +37,8 @@ import { openGetHelp, openShareIdea } from "@/lib/support/feedback";
 import { openContactSimpulo } from "@/lib/contactSimpulo";
 import { ownerPartsAny } from "@/lib/ownerParts";
 import { placesOf } from "@/lib/ownPlaces";
-import { useViewMode } from "@/lib/viewMode";
+import { useSetViewMode, useViewMode } from "@/lib/viewMode";
+import { PLACES_OWNER } from "@/lib/flags";
 import { VerificationArea } from "@/components/settings/VerificationArea";
 import { openToNewCrews } from "@/lib/suggestions";
 import { findUser, getCurrentUser, settingsOf, useStore } from "@/lib/store";
@@ -56,6 +57,8 @@ const ENTRY_ICONS: Record<SettingsIcon, LucideIcon> = {
   admin: LayoutDashboard,
   badge: BadgeCheck,
   phone: Smartphone,
+  building: Building2,
+  switch: ArrowLeftRight,
 };
 
 /** /settings (the list) and /settings/<area>[/<page>] (`path`, checked by the route). */
@@ -150,7 +153,10 @@ function SettingsContent({ me, path }: { me: User; path: string }) {
 function SettingsSidebar({ me, isAdmin, active }: { me: User; isAdmin: boolean; active: SettingsSection | null }) {
   const tu = useTranslations("settings.ui");
   const standalone = useIsStandalone();
-  const rows = SETTINGS_ENTRIES.filter((e) => (!e.adminOnly || isAdmin) && (!e.browserOnly || !standalone));
+  const store = useStore();
+  const hasPlaces = placesOf(store, me.id).length > 0;
+  const setViewMode = useSetViewMode();
+  const rows = SETTINGS_ENTRIES.filter((e) => (!e.adminOnly || isAdmin) && (!e.browserOnly || !standalone) && (!e.places || (PLACES_OWNER && (e.places === "some") === hasPlaces)));
   const row = (on: boolean) =>
     cn(
       "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-body text-ink transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)",
@@ -171,7 +177,7 @@ function SettingsSidebar({ me, isAdmin, active }: { me: User; isAdmin: boolean; 
           const on = active !== null && e.href === `/settings/${active}`;
           return (
             <li key={e.id}>
-              <Link href={e.href} aria-current={on ? "page" : undefined} className={row(on)}>
+              <Link href={e.href} aria-current={on ? "page" : undefined} onClick={e.action === "ownerView" ? () => setViewMode("owner") : undefined} className={row(on)}>
                 <IconTile>
                   <Icon aria-hidden strokeWidth={1.75} />
                 </IconTile>

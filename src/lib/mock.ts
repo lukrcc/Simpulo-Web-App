@@ -665,6 +665,8 @@ export interface Stay {
   allPaidAt?: string;
   /** Who the House is for; unset = mixed */
   who?: 'mixed' | 'women';
+  /** "House preferences" (CLAUDE.md "Find people – Budget, Sprache, Zeitzone, Women only"): the crew's budget a person a month in EUR (max null = open) */
+  crewBudget?: { min: number; max: number | null };
   /** An audience House: only people whose profile fits can ask (women only); null/unset = everyone */
   audience?: 'women' | null;
   /** Prepared on behalf of someone (admin): who it's for and the claim link. Kept after the claim, with claimedAt. */

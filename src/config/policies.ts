@@ -383,7 +383,8 @@ export const STAY_POLICY = { minNights: 1 } as const;
  *  before, Needs you says so; at most MAX_DRAFTS at a time. */
 export const DRAFT_EXPIRY_DAYS = 30;
 export const DRAFT_EXPIRY_WARN_DAYS = 3;
-export const MAX_DRAFTS = 3;
+/** One draft per person (CLAUDE.md "Start a House – Einstiegsseite wie Explore"). */
+export const MAX_DRAFTS = 1;
 export const DRAFT_POLICY = { keepDays: DRAFT_EXPIRY_DAYS } as const;
 
 /**

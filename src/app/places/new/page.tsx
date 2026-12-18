@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { PLACES_OWNER } from "@/lib/placesOwner";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { RequireLogin } from "@/components/auth/RequireLogin";
@@ -13,6 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** /places/new – "List your place" (CLAUDE.md "Simpulo Places"); ?edit=<place> edits a listing. Signed in only, never indexed. */
 export default async function ListPlaceRoute() {
+  // Behind its flag (CLAUDE.md "Eigentümer-Bereich – Grundgerüst").
+  if (!PLACES_OWNER) notFound();
   const t = await getTranslations("listPlace");
   return (
     <Suspense fallback={<PageSkeleton />}>

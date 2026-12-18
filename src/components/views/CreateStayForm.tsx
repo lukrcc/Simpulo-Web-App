@@ -2,14 +2,13 @@
 
 
 import { TemplatePublished } from "@/components/create/TemplatePublished";
-import { MAX_DRAFTS } from "@/config/policies";
 import { autoHouseImage } from "@/lib/data/houseImages";
 import { setFlowBack, useStepHistory } from "@/lib/flowSteps";
 import { FlowShell } from "@/components/flow/FlowShell";
 import { SimpuloPlacesStep } from "@/components/create/SimpuloPlacesStep";
 import { CreatorFilmingStep, CreatorFormatsStep, CreatorSizeStep } from "@/components/creator/CreatorSteps";
 import { hasCreatorTheme, sizeKey } from "@/lib/creator";
-import { type ReviewRow, DateModeStep, FinishJoinStep, FinishOfferStep, FinishPhotoStep, FinishTitleStep, HouseVibeStep, PlaceLinkStep, PlacePickStep, LengthStep, MonthStep, PlaceChoiceStep, PriceRoomsStep, ReviewStep, SourceLogo, StartStep, useAutoTitle, WherePickStep, YourCrewStep } from "@/components/create/NewFlowSteps";
+import { type ReviewRow, BedroomsStep, HousePrefsStep, FindPlaceLinks, DateModeStep, FinishJoinStep, FinishOfferStep, FinishPhotoStep, FinishTitleStep, HouseVibeStep, PlaceLinkStep, PlacePickStep, LengthStep, MonthStep, PlaceChoiceStep, PriceRoomsStep, ReviewStep, SourceLogo, StartStep, useAutoTitle, WherePickStep, YourCrewStep } from "@/components/create/NewFlowSteps";
 import { confirmContact, patchOnboarding } from "@/lib/admin/store";
 import { cleanSpace } from "@/config/space";
 import { useDepthChoice } from "@/config/platform";
@@ -408,9 +407,12 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     if (same && same.id !== draftId) clearDraft(same.id);
     writeDraft({ id: draftId, form, step, savedAt: new Date().toISOString(), ownerId });
   }, [form, step, restore, editing, openedId, ownerId, draftId, answered]);
-  // At most MAX_DRAFTS (CLAUDE.md "Start a House – Einstieg aufgeräumt"): a 4th can't be started – step 0 says so instead.
-  const [draftsFull, setDraftsFull] = useState(false);
-  const fullNow = () => readDrafts().filter((d) => !d.ownerId || d.ownerId === ownerId).length >= MAX_DRAFTS;
+  // At most ONE draft (CLAUDE.md "Start a House – Einstiegsseite wie Explore"): starting something new while a draft exists opens a small
+  // sheet "Continue your draft?" – Continue, or Start new (replaces the draft). Never silent.
+  const [pendingStart, setPendingStart] = useState<null | (() => void)>(null);
+  const myDrafts = () => readDrafts().filter((d) => !d.ownerId || d.ownerId === ownerId);
+  const fullNow = () => myDrafts().length >= 1;
+  const guarded = (action: () => void) => (fullNow() ? setPendingStart(() => action) : action());
 
   /** A fresh form under a new draft id (the open draft stays saved as it is). */
   function freshDraft(filled: FormState) {
@@ -674,17 +676,19 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   /** A template from step 0 (a Suggested House): place, month, how long, theme, vibe, crew, picture filled in – straight to the Review; Back goes
    *  through every step before it (all answered, all changeable). */
   function applyTemplate(template: Stay) {
-    if (fullNow()) return setDraftsFull(true);
-    // Always a new draft (the template brings everything).
-    freshDraft({ ...initialForm, ...templateForm(template, todayString()) });
-    open("ready");
+    guarded(() => {
+      // Always a new draft (the template brings everything).
+      freshDraft({ ...initialForm, ...templateForm(template, todayString()) });
+      open("ready");
+    });
   }
 
   /** "From scratch": always a new draft, no question – the one left behind stays as it was. */
   function fromScratch() {
-    if (fullNow()) return setDraftsFull(true);
-    if (hasContent(form)) freshDraft(initialForm);
-    goOn("start");
+    guarded(() => {
+      if (hasContent(form)) freshDraft(initialForm);
+      goOn("start");
+    });
   }
 
   /** On to the step after `from` in the flow (with what entering "Price" fills in). */
@@ -861,16 +865,14 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const hostAgain = step !== "start" || !me ? [] : store.stays
     .filter((s) => s.hostId === me.id && s.endDate < today && !s.isExample && !s.cancelledAt && !s.takenDownAt)
     .toSorted((a, b) => b.endDate.localeCompare(a.endDate))
-    .map((stay) => ({ stay, open: () => {
-      if (fullNow()) return setDraftsFull(true);
+    .map((stay) => ({ stay, open: () => guarded(() => {
       freshDraft(hostAgainForm(stay));
       open("ready");
-    } }));
+    }) }));
   /** ✕ on a draft card: gone at once, "Draft deleted · Undo" for 5s at the bottom – no question first. */
   function removeDraft(d: Draft) {
     clearDraft(d.id);
     setDrafts((all) => all.filter((x) => x.id !== d.id));
-    setDraftsFull(false);
     showToast(tStart("deleted"), "done", undefined, {
       placement: "bottom",
       ms: 5000,
@@ -912,7 +914,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
           ? [{ key: "creator" as const, value: [(form.creator?.formats ?? []).map((f) => tCreator(`formats.${f}`)).join(", "), form.creator?.size ? tCreator(`sizes.${sizeKey(form.creator.size)}`) : "", form.filming ? tCreator(`filming.${form.filming}.name`) : ""].filter(Boolean).join(" · "), onOpen: jumpTo(["creatorFormats", "creatorSize", "creatorFilming"]) }]
           : []),
         { key: "vibe", value: tHouseVibe(`vibes.${form.houseVibe}.name`), onOpen: jumpTo(["houseVibe"]) },
-        { key: "crew", value: format.people(form.spotsTotal), onOpen: jumpTo(["crew"]) },
+        { key: "crew", value: format.people(form.spotsTotal), onOpen: jumpTo(["crew", "bedrooms", "housePrefs"]) },
         {
           key: "place",
           value: form.placeSource === "simpulo" && simpuloPlace ? simpuloPlace.name : form.placeId && ownPlace ? ownPlace.name : form.placeSource === "link" ? tHouseVibe("crewPlace.picked") : tHouseVibe("crewPlace.crew"),
@@ -928,7 +930,32 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const body = (
     <>
       {step === SOURCE_STEP && <SourceStep {...stepProps} places={myPlaces} windows={windowCounts} />}
-      {step === "start" && <StartStep onScratch={fromScratch} onTemplate={applyTemplate} drafts={resume} hostAgain={hostAgain} full={draftsFull} />}
+      {step === "start" && <StartStep onScratch={fromScratch} onTemplate={applyTemplate} drafts={resume} hostAgain={hostAgain} />}
+      {step === "start" && pendingStart !== null && (() => {
+        const existing = myDrafts()[0];
+        return (
+          <Sheet open onClose={() => setPendingStart(null)} title={tStart("draftTitle")} subtitle={existing ? existing.form.title.trim() || existing.form.city.trim() || existing.form.region.trim() || tStart("untitled") : undefined} narrow>
+            <div className="flex flex-col gap-2">
+              <button type="button" onClick={() => { setPendingStart(null); if (existing) continueDraft(existing); }} className="press h-11 w-full rounded-full bg-ink text-body font-semibold text-inverse">
+                {tStart("continue")}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  for (const d of myDrafts()) clearDraft(d.id);
+                  setDrafts(readDrafts());
+                  const run = pendingStart;
+                  setPendingStart(null);
+                  run?.();
+                }}
+                className="press h-11 w-full rounded-full bg-(--fill) text-body font-semibold text-ink"
+              >
+                {tStart("startNew")}
+              </button>
+            </div>
+          </Sheet>
+        );
+      })()}
       {step === "vibe" && (editing ? <VibeStep {...stepProps} editing /> : (
         <div id={fieldId("vibe")} tabIndex={-1} className="w-full space-y-3 outline-none">
           <PeopleStep
@@ -963,6 +990,8 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       {step === "where" && !editing && <WherePickStep {...stepProps} today={today} onPicked={advanceSoon} />}
       {step === "cover" && editing && <CoverStep {...stepProps} suggestions={suggestions} />}
       {step === "crew" && !editing && <YourCrewStep {...stepProps} minSpots={minSpots} maxSpots={form.placeId && ownPlace ? maxCrewOf(ownPlace) : undefined} />}
+      {step === "bedrooms" && !editing && <BedroomsStep {...stepProps} />}
+      {step === "housePrefs" && !editing && <HousePrefsStep {...stepProps} isWoman={me?.gender === "woman"} />}
       {step === "placeChoice" && !editing && <PlaceChoiceStep {...stepProps} placeName={ownPlace?.name} onPicked={advanceSoon} />}
       {step === "placePick" && !editing && <PlacePickStep {...stepProps} onPicked={advanceSoon} />}
       {step === "placeLink" && !editing && <PlaceLinkStep {...stepProps} />}
@@ -1000,6 +1029,19 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
           rows={reviewRows}
           after={
             <div className="space-y-2">
+              {/* "Find a place" (CLAUDE.md "vorgefilterte Unterkunfts-Links"): only while no place is set – no Simpulo Place, own place or link. */}
+              {!editing && !form.simpuloPlaceId && !form.placeId && !form.listingUrl.trim() && (
+                <div className="pb-(--flow-gap)">
+                  <FindPlaceLinks
+                    form={form}
+                    onPaste={() => {
+                      patch({ placeSource: "link", placeId: "" });
+                      setJump(["placeLink"]);
+                      open("placeLink");
+                    }}
+                  />
+                </div>
+              )}
               <ProfileNote me={me} />
               {/* Voluntary: never a lock on publishing, only why it helps. */}
               {me && !me.verified && (
@@ -1203,6 +1245,9 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
           </>
         );
         if (editing) return <CreateLayout bar aside={aside}>{inner}</CreateLayout>;
+        // Step 0 is a page, not a flow step (CLAUDE.md "Start a House – Einstiegsseite wie Explore"): Explore's layout, a normal page height –
+        // FlowShell (one window, centred, height-limited) only from the first question on.
+        if (step === "start") return <div data-create-start className="animate-[fade-in_150ms_ease-out] motion-reduce:animate-none">{body}</div>;
         // A new House: the guided steps' frame (CLAUDE.md "Abläufe – ein Step-Gerüst") – segmented progress, Back · Next at the bottom, from
         // 744px one window without scrolling, full width on the page grid, the preview card on the right (as high as the window lets it).
         return (
@@ -1222,12 +1267,11 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
             backLabel={t("back")}
             actions={actions}
             stepHead={stepHeadNode}
-            aside={step === "start" ? undefined : aside}
-            noBar={step === "start"}
+            aside={aside}
             // Step 0's heading stands centred in its block (StartStep) – no head row (CLAUDE.md "Start a House – Einstieg aufgeräumt").
             head={undefined}
             // Step 0 only (CLAUDE.md "Start a House – Schritt 0"): the left margin of heading, line and card row = the gap between the cards.
-            className={cn("create-flow animate-[fade-in_150ms_ease-out] motion-reduce:animate-none", step === "start" && "[--page-gutter:var(--card-gap)]")}
+            className="create-flow animate-[fade-in_150ms_ease-out] motion-reduce:animate-none"
           >
             {inner}
           </FlowShell>

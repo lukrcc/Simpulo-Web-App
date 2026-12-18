@@ -2,7 +2,7 @@
 // sidebar's rows as data – a new entry is one line here, no UI change. The account card on top (Profile & sign-in) and Log out at the bottom
 // are fixed in the view. Words in en.ts `settings.ui.*`.
 
-export type SettingsIcon = "bell" | "shield" | "card" | "settings" | "help" | "admin" | "badge" | "phone";
+export type SettingsIcon = "bell" | "shield" | "card" | "settings" | "help" | "admin" | "badge" | "phone" | "building" | "switch";
 
 export interface SettingsEntry {
   id: string;
@@ -14,9 +14,14 @@ export interface SettingsEntry {
   adminOnly?: boolean;
   /** Not in the installed app (Get the app) */
   browserOnly?: boolean;
+  /** The owners' area (CLAUDE.md "Eigentümer-Bereich – Grundgerüst"), only with PLACES_OWNER: "none" – only without a place of one's own,
+   *  "some" – only with one */
+  places?: "none" | "some";
+  /** Not a link: switches the view (Switch to owner view) */
+  action?: "ownerView";
 }
 
-/** The sidebar's list under the account card, in this order. "List your place" and "Owner view" are not here (a later owners' area). */
+/** The sidebar's list under the account card, in this order. "List your place" / "Switch to owner view" only behind PLACES_OWNER. */
 export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: "notifications", title: "nav.notifications", icon: "bell", href: "/settings/notifications" },
   { id: "privacy", title: "nav.privacy", icon: "shield", href: "/settings/privacy" },
@@ -28,6 +33,8 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: "app", title: "nav.getApp", icon: "phone", href: "/settings/app", browserOnly: true },
   // Help, About and Contact Simpulo in one area.
   { id: "help", title: "nav.helpContact", icon: "help", href: "/settings/help" },
+  { id: "listPlace", title: "nav.listPlace", icon: "building", href: "/places/new", places: "none" },
+  { id: "ownerView", title: "nav.ownerView", icon: "switch", href: "/owner/today", places: "some", action: "ownerView" },
   { id: "admin", title: "general.admin", icon: "admin", href: "/admin", adminOnly: true },
 ];
 

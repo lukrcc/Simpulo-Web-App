@@ -3,27 +3,32 @@ import { ThemeIcon } from "@/components/creator/ThemeIcon";
 
 // Start a House – the new flow's own steps (CLAUDE.md "Start a House – vier Schritte"): Start (from scratch), "Where & when?" (place, month,
 // how long → the dates), "Crew & place" (people; a link or the crew decides) and the Review (title made by itself, join, "Offer something?").
-import { ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Globe, Link2, Minus, Plus, X } from "lucide-react";
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Globe, Link2, Minus, Plus, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { houseTemplates } from "@/lib/data/houseTemplates";
 import { Img } from "@/components/ui/Img";
 import { autoHouseImage, houseImagesFor, photoChoicesFor } from "@/lib/data/houseImages";
+import { Shelf } from "@/components/ui/Shelf";
+import { BudgetField, LanguagesField, WomenOnlyField } from "@/components/find/PreferenceFields";
 import { HouseCard } from "@/components/HouseCard";
 import { upcomingMonths } from "@/components/form/MonthChips";
 import { MonthCapsules } from "@/components/form/MonthCapsules";
 import { formInput } from "@/components/form/FormLayout";
 import { NEW_CREW_MAX, PEOPLE_MAX, PEOPLE_MIN } from "@/config/open-house-steps";
 import { DURATION_STEPS, nearestDurationStep } from "@/config/durations";
-import { MAX_DRAFTS } from "@/config/policies";
+
 import { useFormat } from "@/i18n/format";
+import { placeLinksFor } from "@/lib/placeLinks";
+import { track } from "@/lib/analytics";
+import { useFormatLocale } from "@/i18n/formatLocale";
 import type { Currency, Stay } from "@/lib/types";
 import { addDays, cn, VIBES } from "@/lib/utils";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { PlaceSearch } from "./PlaceSearch";
 import type { Vibe } from "@/lib/mock";
 import { ErrorLine, OfferFields, WhereStep, type StepProps } from "./HouseSteps";
-import { CUSTOM_VIBE_MAX, customIsMain, fieldId, formPlaceOf, mainThemeOf, monthBounds, simpuloPick, simpuloRent, TITLE_MAX_NEW, type FormState } from "./model";
+import { bedroomsNeededOf, CUSTOM_VIBE_MAX, customIsMain, fieldId, formPlaceOf, mainThemeOf, monthBounds, simpuloPick, simpuloRent, TITLE_MAX_NEW, type FormState } from "./model";
 import { freeFor } from "./SimpuloPlacesStep";
 import { PlaceCard } from "@/components/places/PlaceCard";
 import { publicPlaces, roomsOf } from "@/lib/simpuloPlaces";
@@ -63,53 +68,7 @@ export interface StartHostAgain {
   open: () => void;
 }
 
-/** One sideways row with round arrows (right from the start, left after the first scroll; each hides at its end). */
-function StartRow({ label, children, cardSelector, id }: { label: string; children: ReactNode; cardSelector: string; id?: string }) {
-  const tShelf = useTranslations("explore.collections");
-  const rowRef = useRef<HTMLDivElement>(null);
-  const [ends, setEnds] = useState({ prev: false, next: true });
-  const measure = () => {
-    const row = rowRef.current;
-    if (!row) return;
-    setEnds({ prev: row.scrollLeft > 4, next: row.scrollLeft + row.clientWidth < row.scrollWidth - 4 });
-  };
-  useEffect(() => {
-    const id = requestAnimationFrame(measure);
-    window.addEventListener("resize", measure);
-    return () => {
-      cancelAnimationFrame(id);
-      window.removeEventListener("resize", measure);
-    };
-  }, []);
-  const page = (dir: 1 | -1) => {
-    const row = rowRef.current;
-    if (!row) return;
-    const card = row.querySelector<HTMLElement>(cardSelector);
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    row.scrollBy({ left: dir * ((card?.offsetWidth ?? 300) + parseFloat(getComputedStyle(row).columnGap || "16")), behavior: reduce ? "auto" : "smooth" });
-  };
-  // The arrows stand in the margin beside the row (CLAUDE.md "Start a House – Einstieg-Fixes"), centred in it – never over a card. Phones and
-  // tablets swipe (the margin is too narrow there).
-  const arrow = "absolute top-1/2 z-20 hidden size-9 -translate-y-1/2 place-items-center rounded-full bg-(--surface) text-ink shadow-(--shadow-sm) transition-[opacity,filter] duration-150 hover:brightness-95 split:grid";
-  const side = "calc((100vw - var(--scrollbar-w, 0px) - var(--explore-w)) / 4 - 18px)";
-  return (
-    // No small label (CLAUDE.md "Start a House – Einstieg aufgeräumt") – the row keeps its name for screen readers.
-    <section id={id} aria-label={label} className="relative">
-      {/* The row's own frame: the content's edges (no bleed) – the cards start flush left, the last fully seen one ends at the right edge. */}
-      <div ref={rowRef} onScroll={measure} className="flex snap-x snap-mandatory gap-(--explore-gap) overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {children}
-      </div>
-      <button type="button" tabIndex={ends.prev ? undefined : -1} aria-hidden={!ends.prev} aria-label={tShelf("scrollBack")} onClick={() => page(-1)} style={{ right: `calc(100% + ${side})` }} className={cn(arrow, !ends.prev && "pointer-events-none opacity-0")}>
-        <ChevronLeft className="size-5" aria-hidden />
-      </button>
-      <button type="button" tabIndex={ends.next ? undefined : -1} aria-hidden={!ends.next} aria-label={tShelf("scrollOn")} onClick={() => page(1)} style={{ left: `calc(100% + ${side})` }} className={cn(arrow, !ends.next && "pointer-events-none opacity-0")}>
-        <ChevronRight className="size-5" aria-hidden />
-      </button>
-    </section>
-  );
-}
-
-export function StartStep({ onScratch, onTemplate, drafts = [], hostAgain = [], full = false }: { onScratch: () => void; onTemplate: (template: Stay) => void; drafts?: StartDraft[]; hostAgain?: StartHostAgain[]; /** A 4th draft was tried: "You have 3 drafts – finish or delete one first" */ full?: boolean }) {
+export function StartStep({ onScratch, onTemplate, drafts = [], hostAgain = [] }: { onScratch: () => void; onTemplate: (template: Stay) => void; drafts?: StartDraft[]; hostAgain?: StartHostAgain[] }) {
   const t = useTranslations("create.newFlow.start");
   // At most START_TEMPLATES, in the list's order.
   const templates = useMemo(() => houseTemplates().slice(0, START_TEMPLATES), []);
@@ -140,36 +99,32 @@ export function StartStep({ onScratch, onTemplate, drafts = [], hostAgain = [], 
     for (const h of hostAgain) out.set(h.stay.id, pick(h.stay.photos?.[0] ?? "", h.stay.location?.city || h.stay.city || ""));
     return out;
   }, [drafts, hostAgain]);
-  const hasContinue = drafts.length > 0 || hostAgain.length > 0;
-  // The ideas' cards exactly Explore's (CLAUDE.md "Start a House – Einstieg-Fixes"): its width (4 a row from 1280px, "From scratch" counted),
-  // 4:5; only on a very short window smaller, so nothing is ever cut off below.
-  const slide = { width: `min(var(--explore-card-w), calc((100dvh - var(--header-total) - ${hasContinue ? 380 : 220}px) * 0.8))` };
+  // At most ONE draft (CLAUDE.md "Start a House – Einstiegsseite wie Explore"): Host again first, then the draft.
+  const draft = drafts[0];
+  const hasContinue = Boolean(draft) || hostAgain.length > 0;
+  // The ideas' cards are Explore's own: the same Shelf, the same .explore-slide width (4 a row from 1280px, "From scratch" counted, phones
+  // Explore's phone width), the same HouseCard – nothing copied.
+  const slideClass = "explore-slide shrink-0";
   return (
-    // One block, centred in the height; the rows in Explore's frame (its width, its left edge), the heading centred over them.
-    <div className="mx-auto my-auto flex w-(--explore-w) max-w-full flex-col gap-[clamp(20px,4dvh,40px)] py-[clamp(12px,3dvh,40px)]">
+    // Explore's page layout (CLAUDE.md "Start a House – Einstiegsseite wie Explore"): the same container and margins, a normal page height
+    // (it scrolls when it must) – no FlowShell, no centred height-limited frame. The heading centred, a small gap on top.
+    <div data-start-page className="page-container explore-width flex flex-col pb-16 pt-[clamp(8px,2dvh,24px)]">
       <h1 className="text-center text-h1 text-ink">{t("heading")}</h1>
-      {full && (
-        <p role="status" className="text-center text-body text-ink">
-          {t("draftsFull", { count: MAX_DRAFTS })}{" "}
-          <a href="#start-drafts" className="font-semibold underline underline-offset-4">
-            {t("seeDrafts")}
-          </a>
-        </p>
-      )}
       {hasContinue && (
-        <StartRow id="start-drafts" label={t("continueRow")} cardSelector="[data-continue-card]">
-          {drafts.map((d) => (
-            <DraftStartCard key={d.id} draft={d} photo={continuePhotos.get(d.id)} />
-          ))}
-          {hostAgain.map((h) => (
-            <HostAgainCard key={h.stay.id} item={h} photo={continuePhotos.get(h.stay.id)} />
-          ))}
-        </StartRow>
+        <section aria-label={t("continueRow")} className="mt-4">
+          <Shelf variant="flat" top="mt-2">
+            {hostAgain.map((h) => (
+              <HostAgainCard key={h.stay.id} item={h} photo={continuePhotos.get(h.stay.id)} />
+            ))}
+            {draft && <DraftStartCard key={draft.id} draft={draft} photo={continuePhotos.get(draft.id)} />}
+          </Shelf>
+        </section>
       )}
-      <StartRow label={t("newRow")} cardSelector="[data-template-row-card]">
+      <section aria-label={t("newRow")} className="mt-2">
+      <Shelf variant="flat" top="mt-4">
         {/* From scratch: a card frame like the ideas' (4:5, the same proportional corner), its body starting under the tab's height – level
             with the ideas' bodies; light (white with a fine edge; dark #1C1C1E), the big orange ＋ in a soft circle, centred with its words. */}
-        <div data-template-row-card style={slide} className="notch-frame relative aspect-4/5 shrink-0 snap-start">
+        <div data-template-row-card className={cn("notch-frame relative aspect-4/5", slideClass)}>
           <button type="button" onClick={onScratch} data-scratch-card className="press absolute inset-x-0 bottom-0 top-(--card-tab-h) flex flex-col items-center justify-center gap-4 rounded-(--card-r) border border-(--category-tile-edge) bg-(--category-tile) p-6 text-center text-ink transition-shadow duration-150 hover:shadow-(--shadow-md)">
             <span aria-hidden className="grid size-20 place-items-center rounded-full bg-(--next-step-circle) text-(--brand-action)">
               <Plus className="size-10" strokeWidth={2} />
@@ -181,17 +136,18 @@ export function StartStep({ onScratch, onTemplate, drafts = [], hostAgain = [], 
           </button>
         </div>
         {templates.map((template) => (
-          <div key={template.id} data-template data-template-row-card style={slide} className="shrink-0 snap-start">
+          <div key={template.id} data-template data-template-row-card className={slideClass}>
             <HouseCard stay={template} variant="shelf" photos={covers.get(template.id)} onOpen={() => onTemplate(template)} plain />
           </div>
         ))}
-      </StartRow>
+      </Shelf>
+      </section>
     </div>
   );
 }
 
 /** The compact card of the Continue row: a small picture left, the words right; about half the ideas' height. */
-const CONTINUE_CARD = "relative flex h-[clamp(96px,14dvh,128px)] w-[clamp(260px,26vw,340px)] shrink-0 snap-start";
+const CONTINUE_CARD = "relative flex h-[clamp(112px,16dvh,148px)] w-[80vw] shrink-0 md:w-[clamp(280px,30vw,380px)]";
 
 /* ───────────────────────── 1 · Where & when ───────────────────────── */
 
@@ -475,6 +431,74 @@ export function YourCrewStep({ form, patch, errorOf, minSpots, maxSpots }: StepP
       <BigStepper id={fieldId("spotsTotal")} label={t("people")} value={form.spotsTotal} canDown={form.spotsTotal > min} canUp={form.spotsTotal < max} onDown={() => setPeople(form.spotsTotal - 1)} onUp={() => setPeople(form.spotsTotal + 1)} downLabel={t("fewer")} upLabel={t("more")} />
       <ErrorLine text={errorOf("spotsTotal")} />
     </div>
+  );
+}
+
+/** "Anyone sharing a room?" (CLAUDE.md "Start a House – vorgefilterte Unterkunfts-Links"): bedrooms needed, one per person by default, at least 1. */
+export function BedroomsStep({ form, patch }: StepProps) {
+  const t = useTranslations("create.newFlow.rooms");
+  const value = bedroomsNeededOf(form);
+  const set = (n: number) => patch({ bedroomsNeeded: n });
+  return <BigStepper id={fieldId("bedroomsNeeded")} label={t("bedrooms")} value={value} canDown={value > 1} canUp={value < form.spotsTotal} onDown={() => set(value - 1)} onUp={() => set(value + 1)} downLabel={t("fewerRooms")} upLabel={t("moreRooms")} />;
+}
+
+/**
+ * "House preferences" (CLAUDE.md "Find people – Budget, Sprache, Zeitzone, Women only"): optional – the crew's budget a person a month,
+ * the House's languages, "Women only House" (only when the host's profile says woman). The same fields as Find people.
+ */
+export function HousePrefsStep({ form, patch, isWoman }: StepProps & { isWoman: boolean }) {
+  return (
+    <div className="mx-auto flex w-full max-w-[36rem] flex-col gap-6">
+      <BudgetField value={form.crewBudget} onChange={(crewBudget) => patch({ crewBudget })} />
+      <LanguagesField value={form.languages.length ? form.languages : ["English"]} onChange={(languages) => patch({ languages })} />
+      {isWoman && <WomenOnlyField value={form.who === "women"} onChange={(on) => patch({ who: on ? "women" : "mixed" })} />}
+    </div>
+  );
+}
+
+/**
+ * "Find a place" (CLAUDE.md "Start a House – vorgefilterte Unterkunfts-Links"): one card per platform (lib/placeLinks.ts) with its logo and
+ * "Homes for 5 · ≥4 bedrooms · Feb", opening its prefiltered search in a new tab; each click logged (place_link_click, the platform only).
+ * Under them "Already have a link? Paste it" – the existing paste step. Phones: the cards under each other, full width.
+ */
+export function FindPlaceLinks({ form, onPaste }: { form: FormState; onPaste: () => void }) {
+  const t = useTranslations("create.newFlow.findPlace");
+  const today = todayOf(useNow());
+  const locale = useFormatLocale();
+  const format = useFormat();
+  const location = form.city.trim() || form.region.split(",")[0].trim();
+  if (!location) return null;
+  const flexible = form.datesMode !== "exact";
+  // Flexible: the month's first to last day; exact: the dates.
+  const bounds = flexible && form.month && today ? monthBounds(form.month, today) : null;
+  const checkin = flexible ? (bounds?.start ?? "") : form.startDate;
+  const checkout = flexible ? (bounds?.end ?? "") : form.endDate;
+  const bedrooms = bedroomsNeededOf(form);
+  const when = flexible ? (form.month ? new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(new Date(`${form.month}-15T00:00:00Z`)) : "") : (format.shortRange(checkin, checkout) ?? "");
+  const links = placeLinksFor({ location, checkin, checkout, guests: form.spotsTotal, bedrooms });
+  return (
+    <section aria-label={t("title")} data-find-place className="space-y-3">
+      <h2 className="text-small font-semibold text-muted">{t("title")}</h2>
+      <ul className="grid gap-2 md:grid-cols-3">
+        {links.map(({ platform, href }) => (
+          <li key={platform.id}>
+            <a href={href} target="_blank" rel="noopener noreferrer" onClick={() => track("place_link_click", { platform: platform.id })} className="flex w-full items-center gap-3 rounded-2xl bg-(--create-option) px-4 py-3 transition-colors duration-150 hover:bg-(--fill)">
+              <SourceLogo logo={platform.logo} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-body font-semibold text-ink">{platform.name}</span>
+                <span className="block truncate text-small text-muted">{platform.bedroomFilter ? t("line", { people: form.spotsTotal, bedrooms, when }) : t("lineNoBedrooms", { people: form.spotsTotal, when })}</span>
+              </span>
+              <ArrowUpRight aria-hidden className="size-4 shrink-0 text-muted" />
+              <span className="sr-only">{t("newTab")}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p className="text-small text-muted">
+        {t("haveLink")}{" "}
+        <button type="button" onClick={onPaste} className="font-semibold text-ink underline-offset-4 hover:underline">{t("paste")}</button>
+      </p>
+    </section>
   );
 }
 
@@ -890,7 +914,7 @@ function DraftStartCard({ draft, photo: photoProp }: { draft: StartDraft; /** Un
           <Img src={photo} alt="" fill sizes="128px" className="object-cover" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col justify-center gap-1">
-          <span className="truncate text-body font-semibold text-ink">{title}</span>
+          <span className="truncate text-body font-semibold text-ink">{t("continuePrefix", { title })}</span>
           {place && <span className="truncate text-small text-muted">{place.split(",")[0]}</span>}
           <span role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={t("stepsLeft", { count: draft.stepsLeft })} className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-ink/10">
             <span className="block h-full rounded-full bg-(--accent)" style={{ width: `${percent}%` }} />

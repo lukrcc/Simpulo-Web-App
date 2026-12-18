@@ -339,7 +339,7 @@ const en = {
     "itemUnreadCount": "{label}, {count} unread",
     "compactLabel": "Main",
     "yourSimpulo": "Your Simpulo",
-    "owner": { "places": "Places", "calendar": "Calendar", "requests": "Requests", "messages": "Messages", "earnings": "Earnings" },
+    "owner": { "today": "Today", "places": "Places", "calendar": "Calendar", "requests": "Requests", "messages": "Messages", "earnings": "Earnings", "payouts": "Payouts", "profile": "Profile", "toTravel": "Switch to travelling", "label": "Owner" },
     "notifications": "Notifications",
     "itemNew": "{label} – {count, plural, one {# new request} other {# new requests}}",
     "openFilters": "Show categories",
@@ -418,7 +418,7 @@ const en = {
         "howHosting": "How hosting works",
         "hostFromPlace": "Host from your place",
         "listPlace": "List your place – 0 % fees",
-        "owners": "Apply as an owner",
+        "owners": "For owners",
         "hostFaq": "Host FAQ",
         "about": "About",
         "howItWorks": "How it works",
@@ -2003,6 +2003,9 @@ const en = {
           "where": { "title": "Any place in mind?", "sub": "Pick up to 3 – or go anywhere." },
           "when": { "title": "When are you free?", "sub": "Pick the months that work for you." },
           "long": { "title": "For how long?", "sub": "Roughly how long you'd like to stay." },
+          "budget": { "title": "What's your budget?", "sub": "A person a month, for the place – or keep it flexible." },
+          "details": { "title": "A few details", "sub": "Optional – skip what doesn't matter to you." },
+          "sports": { "title": "Which sports?", "sub": "Pick everything you'd do together." },
           "themes": { "title": "What's it about?", "sub": "Pick up to 3." },
           "creatorFormats": { "title": "What do you create?", "sub": "Pick everything you make." },
           "creatorSize": { "title": "Your size", "sub": "Roughly, across your channels." },
@@ -2454,6 +2457,7 @@ const en = {
   },
   "house": {
     "model": {
+      "womenOnly": "Women only",
       "type": { "crew": "Crew House", "hosted": "Hosted House" },
       "lifestyles": {
         "focus": { "name": "Focus", "line": "deep work, quiet" },
@@ -4068,6 +4072,8 @@ const en = {
       "creatorSize": "Roughly, across your channels.",
       "creatorFilming": "So everyone knows before they join.",
       "howMany": "Including you.",
+      "bedroomsNeeded": "Couples or friends can share.",
+      "housePrefs": "Optional – who fits your crew. Change it any time.",
       "thePlace": "Do you already have a place?",
       "findPlace": "Pick one on Simpulo or bring a link.",
       "placePick": "Places on Simpulo in your spot – or bring your own.",
@@ -4124,6 +4130,8 @@ const en = {
       "creatorSize": "Your size",
       "creatorFilming": "Filming in the House?",
       "howMany": "How many people?",
+      "bedroomsNeeded": "Anyone sharing a room?",
+      "housePrefs": "House preferences",
       "priceRooms": "Price & rooms",
       "findPlace": "Find a place",
       "placePick": "Which place?",
@@ -4262,7 +4270,9 @@ const en = {
         "scratch": "From scratch",
         "scratchText": "Place, month, theme – takes a minute.",
         "heading": "What House do you want to open?",
-        "draftsFull": "You have {count} drafts – finish or delete one first.",
+        "draftTitle": "Continue your draft?",
+        "startNew": "Start new (replaces draft)",
+        "continuePrefix": "Continue: {title}",
         "seeDrafts": "Your drafts",
         "useTemplate": "Start from “{title}”",
         "continue": "Continue",
@@ -4372,7 +4382,18 @@ const en = {
         "budgetTo": "To",
         "crewNote": "On the card it says “Place: crew decides”."
       },
+      "findPlace": {
+        "title": "Find a place",
+        "line": "Homes for {people} · ≥{bedrooms} bedrooms · {when}",
+        "lineNoBedrooms": "Homes for {people} · {when}",
+        "newTab": "(opens in a new tab)",
+        "haveLink": "Already have a link?",
+        "paste": "Paste it"
+      },
       "rooms": {
+        "bedrooms": "Bedrooms needed",
+        "fewerRooms": "Fewer bedrooms",
+        "moreRooms": "More bedrooms",
         "people": "People, including you",
         "fewer": "Fewer people",
         "more": "More people",
@@ -7080,7 +7101,8 @@ const en = {
         "language": "Language",
         "help": "Help",
         "about": "About",
-        "listPlace": "List your place"
+        "listPlace": "List your place",
+        "ownerView": "Switch to owner view"
       },
       "account": {
         "groupSignIn": "Sign-in",
@@ -9471,7 +9493,37 @@ const en = {
       "remove": "Remove period",
       "problemOrder": "The end has to come after the start.",
       "problemShort": "A period needs at least {weeks, plural, one {# week} other {# weeks}} – your minimum stay.",
-      "ical": "Sync with Airbnb (iCal) – coming soon"
+      "ical": "Sync with Airbnb (iCal) – coming soon",
+      "imported": "Booked elsewhere (iCal)",
+      "icalMock": "Bookings from Airbnb and Booking.com come in through your iCal link – add it in your place's settings. (Preview: nothing is synced yet.)"
+    },
+    "today": {
+      "title": "Today",
+      "sub": "What needs you across your places.",
+      "requests": "Open requests",
+      "requestsNone": "Nothing waiting for you",
+      "seeRequests": "See all requests",
+      "arrivals": "Next arrivals",
+      "arrivalsNone": "No crew moving in yet",
+      "payouts": "Payouts",
+      "payoutsNext": "{house} · paid out {date}",
+      "payoutsNone": "Your first payout comes the day after a crew moves in.",
+      "seePayouts": "See payouts",
+      "inReview": "{count, plural, one {# place in review} other {# places in review}} – we check every place within 48 h.",
+      "empty": "List your first place to see crews, arrivals and payouts here.",
+      "list": "List your place"
+    },
+    "payouts": {
+      "title": "Payouts",
+      "sub": "Paid out the day after a crew moves in.",
+      "colHouse": "House",
+      "colAmount": "Amount",
+      "colFee": "Fee",
+      "colDate": "Date",
+      "colStatus": "Status",
+      "founding": "Founding owner: 0 % for your first {months} months, then {later} %. Guests pay their {guest} % service fee on top.",
+      "status": { "paid": "Paid out", "scheduled": "Scheduled" },
+      "empty": "Your first payout comes the day after a crew moves in."
     },
     "requests": {
       "title": "Requests",
@@ -9531,6 +9583,40 @@ const en = {
       "airbnb": { "q": "Can I list on Airbnb too?", "a": "Yes. Keep your calendars in sync yourself for now – calendar sync is coming." },
       "cancel": { "q": "What if I need to cancel?", "a": "Tell us as early as you can. The crew gets everything back, and we help them find another place." }
     }
+  },
+  "matching": {
+    "reasons": {
+      "placeMonth": "Both in {place} in {month}",
+      "place": "Both want {place}",
+      "month": "Both free in {month}",
+      "open": "Open to all – good company",
+      "category": { "remote": "Both remote workers", "creators": "Both creators", "founders": "Both founders", "students": "Both students", "wellness": "Both into wellness", "active": "Both active", "adventurers": "Both adventurers" },
+      "vibe": { "own": "Both like their own space", "balanced": "Same rhythm at home", "together": "Both love doing things together" },
+      "activity": { "surf": "You both surf", "fitness": "You both train", "wellness": "You both love wellness", "adventure": "You both love adventure", "culture": "You both love culture", "nightlife": "You both go out", "food": "You both love food" },
+      "sport": { "surf": "You both surf", "gym": "You both go to the gym", "running": "You both run", "yoga": "You both do yoga", "martialArts": "You both do martial arts", "cycling": "You both cycle", "climbing": "You both climb", "hiking": "You both hike", "diving": "You both dive", "football": "You both play football" },
+      "creatorSize": "Similar audience size",
+      "creatorFormat": "You make the same kind of content",
+      "workHours": "Your work hours overlap"
+    }
+  },
+  "findPrefs": {
+    "budget": {
+      "flexible": "Flexible",
+      "range": "{from} – {to}",
+      "from": "{price}+",
+      "top": "{price}+",
+      "min": "Lowest budget a person a month",
+      "max": "Highest budget a person a month",
+      "shortNote": "Your stay is shorter than a month – we work your share out from this monthly budget."
+    },
+    "languages": "Languages",
+    "addLanguage": "Add",
+    "womenOnly": "Women only House",
+    "womenOnlySub": "Only women can join.",
+    "workHours": "Your work hours",
+    "workHoursIn": "Your work hours · {zone}",
+    "hours": { "morning": "Morning", "daytime": "Daytime", "evening": "Evening", "night": "Night" },
+    "sports": { "surf": "Surf", "gym": "Gym", "running": "Running", "yoga": "Yoga", "martialArts": "Martial arts", "cycling": "Cycling", "climbing": "Climbing", "hiking": "Hiking", "diving": "Diving", "football": "Football" }
   },
   "simpuloPlaces": {
     "filters": {
@@ -9729,6 +9815,15 @@ const en = {
     "categories": { "platform": "Platforms", "villa": "Villa sites", "coliving": "Coliving", "manager": "Property managers", "community": "Communities" }
   },
   "ownersPage": {
+    "hero": {
+      "line": "Rent to groups for a month · 0 % for founding owners",
+      "cta": "List your place",
+      "benefits": [
+        { "title": "Whole months", "text": "One crew takes the whole place for a month – no weekly turnover." },
+        { "title": "0 % to start", "text": "Founding owners pay nothing for their first 12 months. Guests pay their own service fee." },
+        { "title": "Checked people", "text": "Every guest is verified, and you see the crew before you say yes." }
+      ]
+    },
     "metaTitle": "List your home on Simpulo – groups for whole months",
     "metaDescription": "Rent your house or apartment to small groups of remote workers for whole months. 0 % fee for owners, paid monthly – fill your low season.",
     "title": "List your home on Simpulo",
@@ -9779,15 +9874,46 @@ const en = {
       "type": "What kind of place is it?",
       "location": "Where is it?",
       "photos": "Add photos",
-      "rooms": "Rooms and beds",
+      "rooms": "How big is it?",
       "work": "Work setup",
       "availability": "When can a House stay?",
-      "price": "Price",
+      "calendar": "When is it free?",
+      "price": "Price a month",
+      "payouts": "Connect payouts",
       "live": "Do you live there?",
       "license": "One last thing",
       "review": "Check and send"
     },
-    "types": { "villa": "Villa", "apartment": "Apartment", "coliving": "Coliving", "house": "House", "loft": "Loft" },
+    "subtitles": {
+      "type": "Crews rent the whole place – no single rooms to strangers.",
+      "location": "Only the area shows publicly; the exact address after a booking.",
+      "rooms": "Bedrooms, bathrooms and how many people can stay.",
+      "photos": "At least 5 – drag to put the best one first.",
+      "price": "The whole place for one month. Crews stay at least your minimum.",
+      "calendar": "Whole periods, never single nights. Keep other calendars in sync with iCal.",
+      "payouts": "Rent goes straight to your bank – Simpulo never holds your money.",
+      "review": "Simpulo checks every place before it goes live – usually within 48 hours."
+    },
+    "types": { "villa": "Villa", "apartment": "Large apartment", "coliving": "Coliving", "house": "Whole house", "loft": "Loft" },
+    "bedrooms": "Bedrooms",
+    "maxGuests": "Max guests",
+    "cover": "Cover",
+    "moveEarlier": "Move earlier",
+    "moveLater": "Move later",
+    "dragHint": "Drag photos to change the order – the first is the cover.",
+    "pricePerMonth": "Price a month",
+    "feeHint": "Founding owners: 0 % for the first {months} months, then {later} %. Guests pay their {guest} % service fee on top.",
+    "icalImport": "Import calendar (iCal link from Airbnb or Booking)",
+    "icalExport": "Your Simpulo calendar link",
+    "icalNote": "Paste it into Airbnb or Booking so a Simpulo booking blocks those dates there too. (Preview: nothing syncs yet.)",
+    "copy": "Copy",
+    "copied": "Copied",
+    "payoutsReady": "Payouts connected",
+    "payoutsMissing": "Not connected yet",
+    "payoutsLater": "You can also do this later – before your first payout.",
+    "roomsLine2": "{rooms, plural, one {# bedroom} other {# bedrooms}} · {baths, plural, one {# bathroom} other {# bathrooms}} · up to {guests} guests",
+    "minStayShort": "min. {weeks, plural, one {# week} other {# weeks}}",
+    "reviewNote": "After you send it, your place is “In review” – we'll tell you when it's live.",
     "titleLabel": "Title",
     "titlePlaceholder": "Berawa villa with pool",
     "city": "City",
@@ -9848,7 +9974,7 @@ const en = {
     "liveHint": "Booked only as a House – a crew takes the whole place, never single guests.",
     "license": "I'm allowed to rent this place for stays of 2+ weeks.",
     "licenseHint": "Your landlord or local rules may need to allow it – Simpulo doesn't check this for you.",
-    "review": { "place": "Place", "location": "Location", "photos": "Photos", "rooms": "Rooms", "work": "Work setup", "availability": "Availability", "price": "Price", "live": "You live there" },
+    "review": { "place": "Place", "location": "Location", "photos": "Photos", "rooms": "Rooms", "work": "Work setup", "availability": "Availability", "price": "Price", "live": "You live there", "payouts": "Payouts" },
     "roomsLine": "{rooms, plural, one {# room} other {# rooms}} · {beds, plural, one {# bed} other {# beds}}",
     "workLine": "{wifi} Mbps · {desks, plural, one {# desk} other {# desks}}",
     "payoutsTitle": "Payouts",

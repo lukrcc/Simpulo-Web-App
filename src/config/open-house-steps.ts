@@ -10,7 +10,7 @@ export type OpenHousePart = (typeof OPEN_HOUSE_PARTS)[number];
 export const BAR_PARTS = ["where", "about", "crew", "review"] as const;
 
 export interface OpenHouseStep {
-  id: "start" | "where" | "dateMode" | "length" | "whichMonth" | "vibe" | "activities" | "creatorFormats" | "creatorSize" | "creatorFilming" | "houseVibe" | "crew" | "placeChoice" | "placePick" | "placeLink" | "priceRooms" | "depth" | "finishTitle" | "finishPhoto" | "finishJoin" | "finishOffer" | "ready";
+  id: "start" | "where" | "dateMode" | "length" | "whichMonth" | "vibe" | "activities" | "creatorFormats" | "creatorSize" | "creatorFilming" | "houseVibe" | "crew" | "bedrooms" | "housePrefs" | "placeChoice" | "placePick" | "placeLink" | "priceRooms" | "depth" | "finishTitle" | "finishPhoto" | "finishJoin" | "finishOffer" | "ready";
   part: OpenHousePart;
   /** Key under create.questions */
   title: string;
@@ -44,6 +44,10 @@ export const OPEN_HOUSE_STEPS: readonly OpenHouseStep[] = [
   // Hidden for now (the field `filming` stays, default unset = "none").
   { id: "creatorFilming", part: "about", title: "creatorFilming", required: true, component: "CreatorFilmingStep", when: "hidden", autoAdvance: true },
   { id: "crew", part: "crew", title: "howMany", required: true, component: "YourCrewStep" },
+  // "Anyone sharing a room?" – bedrooms needed, one per person unless couples or friends share (the searches ask for at least that many).
+  { id: "bedrooms", part: "crew", title: "bedroomsNeeded", required: false, component: "BedroomsStep" },
+  // "House preferences" (CLAUDE.md "Find people – Budget, Sprache, Zeitzone, Women only"): the crew's budget, languages, women only – optional.
+  { id: "housePrefs", part: "crew", title: "housePrefs", required: false, component: "HousePrefsStep" },
   { id: "placeChoice", part: "crew", title: "thePlace", required: true, component: "PlaceChoiceStep", autoAdvance: true },
   // 3.3 Simpulo Places in exactly this place + "Bring my own link" · 3.4 the link (open a site, copy, paste) · 3.5 price & rooms – only with a place.
   { id: "placePick", part: "crew", title: "placePick", required: true, component: "PlacePickStep", when: "hasPlace", autoAdvance: true },

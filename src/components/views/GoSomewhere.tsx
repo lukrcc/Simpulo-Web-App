@@ -26,7 +26,7 @@ import { Switch } from "@/components/ui/Switch";
 import { useToast } from "@/components/ui/Toast";
 import { askIntoOnce } from "@/lib/intoPrompt";
 import { CREW_MIX, type CrewMix } from "@/lib/crewProfile";
-import { FIND_COUNTER_MIN, GO_CREATOR_STEPS, GO_DURATIONS, GO_HIDDEN_STEPS, GO_MAX_PLACES, GO_STEPS, type GoDurationKey } from "@/config/go";
+import { FIND_COUNTER_MIN, GO_ACTIVE_STEPS, GO_CREATOR_STEPS, GO_DURATIONS, GO_HIDDEN_STEPS, GO_MAX_PLACES, GO_STEPS, type GoDurationKey } from "@/config/go";
 import { ActivitiesStep, PeopleStep } from "@/components/creator/TaxonomySteps";
 import { legacyVibesOf, migrateThemes, taxonomyOf, type ActivityKey, type PeopleKey } from "@/lib/data/taxonomy";
 import { CreatorFilmingStep, CreatorFormatsStep, CreatorSizeStep } from "@/components/creator/CreatorSteps";
@@ -39,7 +39,7 @@ import { getVisibleHouses } from "@/lib/data/visibleHouses";
 import { ALL_PLACES, placeById } from "@/lib/data/places";
 import { useIsStandalone } from "@/lib/install";
 import { useDevSetting } from "@/lib/devSettings";
-import { matchingHouses, matchingSeekers, resultOf, type FindResult } from "@/lib/findMatch";
+import { matchedHouses, matchedSeekers, matchingHouses, matchingSeekers, resultOf, type FindResult } from "@/lib/findMatch";
 import { useSearchStates } from "@/lib/searchLifecycle";
 import { Shelf } from "@/components/ui/Shelf";
 import { newFindSearchId, saveFindSearch, useFindSearches, type FindSearch } from "@/lib/findSearches";
@@ -50,6 +50,8 @@ import { getCrew, useStore } from "@/lib/store";
 import { useHydrated } from "@/lib/useHydrated";
 import { useNow } from "@/lib/useNow";
 import { cn, openSpots } from "@/lib/utils";
+import { BudgetField, LanguagesField, SportsField, WomenOnlyField, WorkHoursField } from "@/components/find/PreferenceFields";
+import { browserTimeZone, SHORT_STAY_WEEKS, type MonthlyBudget, type Sport, type WorkHours } from "@/lib/findPrefs";
 
 type Step = (typeof GO_STEPS)[number];
 type HouseVibe = "own" | "balanced" | "together";
@@ -104,6 +106,21 @@ export function GoSomewhere() {
   const [creator, setCreator] = useState<CreatorInfo | null>(null);
   const [filming, setFilming] = useState<Filming | null>(null);
   const isCreator = peopleSel.includes("creators");
+  // CLAUDE.md "Find people – Budget, Sprache, Zeitzone, Women only": the monthly budget (null = flexible), languages (English preselected),
+  // women only (only for a profile that says woman), Remote workers' work hours, Active's sports.
+  const [budget, setBudget] = useState<MonthlyBudget | null>(null);
+  const [languages, setLanguages] = useState<string[]>(["English"]);
+  const [womenOnly, setWomenOnly] = useState(false);
+  const [workHours, setWorkHours] = useState<WorkHours[]>([]);
+  const [sports, setSports] = useState<Sport[]>([]);
+  const isActive = peopleSel.includes("active");
+  const isRemote = peopleSel.includes("remote");
+  const isWoman = store.users.find((u) => u.id === store.currentUserId)?.gender === "woman";
+  const [timeZone, setTimeZone] = useState("");
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setTimeZone(browserTimeZone()));
+    return () => cancelAnimationFrame(id);
+  }, []);
   /** Your people picked – taking Creators off clears the creator answers. */
   const pickPeople = (next: PeopleKey[]) => {
     setPeopleSel(next);
@@ -113,6 +130,8 @@ export function GoSomewhere() {
       setCreator(null);
       setFilming(null);
     }
+    if (!next.includes("active")) setSports([]);
+    if (!next.includes("remote")) setWorkHours([]);
   };
   // This run's search (its id from the start – a saved one opened takes its own).
   const [searchId, setSearchId] = useState<string>(() => newFindSearchId());
@@ -143,7 +162,9 @@ export function GoSomewhere() {
   );
   const today = now === null ? "" : new Date(now).toISOString().slice(0, 10);
   const dur = GO_DURATIONS.find((d) => d.key === duration);
-  const part = { location: { placeIds: (places ?? []).map((p) => p.placeId), labels: (places ?? []).map((p) => p.label) }, months: months ?? [], themes, people: peopleSel, activities: acts, vibe: houseVibe ?? undefined, crewMix: crewMix ?? undefined, creator: isCreator ? (creator ?? undefined) : undefined, filming: isCreator ? (filming ?? undefined) : undefined };
+  const part = { location: { placeIds: (places ?? []).map((p) => p.placeId), labels: (places ?? []).map((p) => p.label) }, months: months ?? [], themes, people: peopleSel, activities: acts, vibe: houseVibe ?? undefined, crewMix: crewMix ?? undefined, creator: isCreator ? (creator ?? undefined) : undefined, filming: isCreator ? (filming ?? undefined) : undefined, durationStep: dur?.step ?? null, budget: budget ?? undefined, languages, womenOnly, workHours, sports };
+  const myGender = store.users.find((u) => u.id === me)?.gender ?? null;
+  const genderOf = (id: string) => store.users.find((u) => u.id === id)?.gender ?? null;
 
   // The live count: everyone who wants what's answered so far – the saved plans, the mock crowd and the seekers (one each, never oneself).
   const match = useMemo(() => {
@@ -158,8 +179,13 @@ export function GoSomewhere() {
   }, [hydrated, places, months, dur, themes, intents, me, launch, seekers]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The result: the Houses and the seekers that fit (or what the Dev menu forces).
-  const houses = useMemo(() => (today ? matchingHouses(getVisibleHouses(store.stays, platformPhase), part, today) : []), [store.stays, platformPhase, today, places, months, peopleSel, acts, houseVibe, crewMix, creator, filming]); // eslint-disable-line react-hooks/exhaustive-deps
-  const people = useMemo(() => matchingSeekers(seekers, part, me), [seekers, places, months, peopleSel, acts, houseVibe, crewMix, creator, filming, me]); // eslint-disable-line react-hooks/exhaustive-deps
+  const houseMatches = useMemo(() => (today ? matchedHouses(getVisibleHouses(store.stays, platformPhase), part, today, myGender) : []), [store.stays, platformPhase, today, places, months, peopleSel, acts, houseVibe, crewMix, creator, filming, duration, budget, languages, womenOnly, workHours, sports, myGender]);
+  const houses = houseMatches.map((m) => m.item);
+  // The reasons under each suggestion (CLAUDE.md "Matching-Logik zentral"): 1–2 short lines from the one matching function.
+  const reasonsOf = new Map(houseMatches.map((m) => [m.item.id, m.match.reasons.slice(0, 2)])); // eslint-disable-line react-hooks/exhaustive-deps
+  const peopleMatches = useMemo(() => matchedSeekers(seekers, part, me, genderOf, myGender), [seekers, places, months, peopleSel, acts, houseVibe, crewMix, creator, filming, duration, budget, languages, womenOnly, workHours, sports, me, myGender]);
+  const people = peopleMatches.map((m) => m.item);
+  const peopleReasons = peopleMatches[0]?.match.reasons.slice(0, 2) ?? []; // eslint-disable-line react-hooks/exhaustive-deps
   // "Not for me": this search's hidden Houses (kept on the search).
   const current = saved.find((x) => x.id === searchId);
   const hidden = useMemo(() => new Set(current?.hiddenHouseIds ?? []), [current?.hiddenHouseIds]);
@@ -169,7 +195,7 @@ export function GoSomewhere() {
   const shownPeople = people.length ? people : result === "b" ? seekers.filter((k) => k.userId !== me).slice(0, 3) : [];
 
   // Steps: start only with saved searches; each its own address – the browser's back goes step by step.
-  const order: Step[] = GO_STEPS.filter((s) => s !== "start" && !GO_HIDDEN_STEPS.includes(s) && (isCreator || !(GO_CREATOR_STEPS as readonly string[]).includes(s)));
+  const order: Step[] = GO_STEPS.filter((s) => s !== "start" && !GO_HIDDEN_STEPS.includes(s) && (isCreator || !(GO_CREATOR_STEPS as readonly string[]).includes(s)) && (isActive || !(GO_ACTIVE_STEPS as readonly string[]).includes(s)));
   const index = order.indexOf(step);
   const stepBack = useStepHistory(step, (raw) => {
     if ((GO_STEPS as readonly string[]).includes(raw)) setStep(raw as Step);
@@ -297,6 +323,11 @@ export function GoSomewhere() {
       vibe: houseVibe ?? "balanced",
       ...(crewMix && { crewMix }),
       ...(isCreator && creator && { creator, filming: filming ?? "none" }),
+      ...(budget && { budget }),
+      languages,
+      ...(isWoman && womenOnly && { womenOnly: true }),
+      ...(isRemote && workHours.length > 0 && { workHours, timeZone }),
+      ...(isActive && sports.length > 0 && { sports }),
       seenCount: total,
       notify: prev?.notify ?? { email: true, push: false },
     });
@@ -325,6 +356,11 @@ export function GoSomewhere() {
     setFilming(s.filming ?? null);
     setHouseVibe(s.vibe);
     setCrewMix(s.crewMix ?? null);
+    setBudget(s.budget ?? null);
+    setLanguages(s.languages ?? ["English"]);
+    setWomenOnly(Boolean(s.womenOnly));
+    setWorkHours(s.workHours ?? []);
+    setSports(s.sports ?? []);
     setSearchId(s.id);
     go(edit ? "people" : "result");
   };
@@ -356,6 +392,7 @@ export function GoSomewhere() {
     go("people");
   };
   // What a step needs before Next (the single choices have no Next – it keeps its room).
+  // budget and details are optional – Next always (details says "Skip" until something is set).
   const valid = step === "where" ? (places?.length ?? 0) > 0 : step === "when" ? months !== null : step === "long" ? duration !== null : step === "people" ? peopleSel.length > 0 : step === "creatorFormats" ? (creator?.formats.length ?? 0) > 0 : step === "creatorSize" ? Boolean(creator?.size) : step === "creatorFilming" ? filming !== null : step === "vibe" ? true : step === "crewMix" ? crewMix !== null : true;
   // The vibe is optional (CLAUDE.md "Karten radikal vereinfacht"): Next stays, "Skip" without a pick.
   const autoStep = step === "long" || (step === "vibe" && houseVibe !== null) || step === "crewMix" || step === "creatorSize" || step === "creatorFilming" || step === "start" || step === "result";
@@ -452,7 +489,7 @@ export function GoSomewhere() {
           </span>
         ) : (
         <Button onClick={next} aria-hidden={autoStep || undefined} tabIndex={autoStep ? -1 : undefined} aria-disabled={!valid || undefined} className={cn("shrink-0 aria-disabled:cursor-not-allowed aria-disabled:bg-ink/10 aria-disabled:text-muted aria-disabled:hover:bg-ink/10", autoStep && "invisible")}>
-          {(step === "activities" && acts.length === 0) || (step === "vibe" && houseVibe === null) ? tf("skip") : t("next")}
+          {(step === "activities" && acts.length === 0) || (step === "vibe" && houseVibe === null) || (step === "sports" && sports.length === 0) || (step === "details" && !womenOnly && workHours.length === 0 && languages.length === 1 && languages[0] === "English") ? tf("skip") : t("next")}
         </Button>
         )
       }
@@ -591,6 +628,19 @@ export function GoSomewhere() {
         {/* Who · what (CLAUDE.md "Themes in drei Ebenen") – the same tiles as Start a House. */}
         {step === "people" && <PeopleStep value={peopleSel} onChange={pickPeople} />}
         {step === "activities" && <ActivitiesStep value={acts} onChange={setActs} />}
+        {step === "sports" && <SportsField value={sports} onChange={setSports} />}
+        {step === "budget" && (
+          <div className="mx-auto w-full max-w-[32rem]">
+            <BudgetField value={budget} onChange={setBudget} shortStay={dur !== undefined && dur.weeks.max < SHORT_STAY_WEEKS} />
+          </div>
+        )}
+        {step === "details" && (
+          <div className="mx-auto flex w-full max-w-[36rem] flex-col gap-6">
+            <LanguagesField value={languages} onChange={setLanguages} />
+            {isWoman && <WomenOnlyField value={womenOnly} onChange={setWomenOnly} />}
+            {isRemote && <WorkHoursField value={workHours} onChange={setWorkHours} timeZone={timeZone} />}
+          </div>
+        )}
 
         {/* The creator steps – the same components as Start a House. */}
         {step === "creatorFormats" && <CreatorFormatsStep value={creator?.formats ?? []} onChange={(formats) => setCreator({ formats, size: creator?.size ?? null })} />}
@@ -682,6 +732,7 @@ export function GoSomewhere() {
                     return (
                       <div key={stay.id} data-fit-house={stay.id} className="explore-slide relative shrink-0">
                         {host && <HouseCard variant="shelf" stay={stay} host={host} crew={getCrew(store, stay)} noSave />}
+                        <MatchReasons reasons={reasonsOf.get(stay.id) ?? []} />
                         <button type="button" data-not-for-me onClick={() => notForMe(stay)} aria-label={tf("notForMe")} data-tooltip={tf("notForMe")} className="absolute right-3 top-3 z-20 grid size-9 place-items-center rounded-full bg-(--image-badge) text-on-image backdrop-blur-md">
                           <X aria-hidden className="size-4" />
                         </button>
@@ -700,7 +751,10 @@ export function GoSomewhere() {
                         return <PersonPhoto key={k.id} src={u?.photos[0]} alt="" name={u?.name} size={40} className="size-10 rounded-full ring-2 ring-(--surface)" />;
                       })}
                     </span>
-                    <p className="text-h3 text-ink">{tf("lookingToo", { count: shownPeople.length })}</p>
+                    <div className="min-w-0">
+                      <p className="text-h3 text-ink">{tf("lookingToo", { count: shownPeople.length })}</p>
+                      {people.length > 0 && <MatchReasons reasons={peopleReasons} />}
+                    </div>
                   </div>
                   <Button href={createHref}>{tf("startTogether")}</Button>
                 </div>
@@ -781,5 +835,15 @@ function ListNote({ search, onNeedsApp }: { search?: FindSearch; onNeedsApp: () 
         <Switch on={installed && search.notify.push} label={tf("notifyPush")} onChange={(on) => (on && !installed ? onNeedsApp() : set("push", on))} />
       </div>
     </div>
+  );
+}
+
+/** 1–2 short reasons under a suggestion ("Both in Canggu in Feb · Both founders"). */
+function MatchReasons({ reasons }: { reasons: readonly string[] }) {
+  if (reasons.length === 0) return null;
+  return (
+    <p data-match-reasons className="mt-2 truncate text-small text-muted">
+      {reasons.join(" · ")}
+    </p>
   );
 }
