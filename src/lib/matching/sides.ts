@@ -2,7 +2,7 @@
 // which matchScore compares. Pure – only data in, data out.
 import { placeById } from "@/lib/data/places";
 import type { Seeker } from "@/lib/data/seekers";
-import { taxonomyOf } from "@/lib/data/taxonomy";
+import { interestsOf, taxonomyOf } from "@/lib/data/taxonomy";
 import type { FindSearch } from "@/lib/findSearches";
 import type { Stay } from "@/lib/mock";
 import { stayInPlace } from "@/lib/savedSearches";
@@ -10,7 +10,7 @@ import { lengthLevelOfNights, lengthLevelOfStep, type MatchSide } from "./score"
 
 /** What a search brings (older searches: only place, months, themes). */
 export type SearchPart = Pick<FindSearch, "location" | "months" | "themes"> &
-  Partial<Pick<FindSearch, "creator" | "filming" | "people" | "activities" | "vibe" | "crewMix" | "durationStep" | "budget" | "languages" | "womenOnly" | "workHours" | "sports">>;
+  Partial<Pick<FindSearch, "creator" | "filming" | "people" | "activities" | "vibe" | "crewMix" | "durationStep" | "budget" | "languages" | "womenOnly" | "workHours" | "sports" | "interests">>;
 
 const DAY = 86_400_000;
 const nightsOf = (from: string, to: string) => Math.max(0, Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY));
@@ -46,6 +46,8 @@ export function searchSide(s: SearchPart, gender: MatchSide["gender"] = null): M
     people: t.people,
     activities: t.activities,
     sports: s.sports ?? [],
+    // The tags – older searches' sports count as tags too.
+    interests: interestsOf([...(s.interests ?? []), ...(s.sports ?? [])]),
     vibe: t.vibe ?? s.vibe ?? null,
     creator: s.creator ? { formats: s.creator.formats, size: s.creator.size } : null,
     workHours: s.workHours ?? [],
@@ -74,6 +76,8 @@ export function houseSide(st: Stay, against?: Pick<SearchPart, "location">): Mat
     womenOnly: st.who === "women" || st.audience === "women",
     people: t.people,
     activities: t.activities,
+    // The House's tags ("What's the House into?") and its older free interest words, mapped onto the same tags.
+    interests: interestsOf([...(st.into ?? []), ...(st.interests ?? [])]),
     vibe: t.vibe ?? null,
     creator: st.creator ? { formats: st.creator.formats, size: st.creator.size } : null,
   };

@@ -17,7 +17,8 @@ export interface SupplyFee {
 
 /** Providers (Anbieter), now | later: everyone at 0 % today; the later ranges are only a plan. */
 export const SUPPLY_FEES = {
-  founding_owner: { current: 0, planned: 0, forever: true },
+  // CLAUDE.md "Eigentümer-Onboarding": founding owners 0 % for FOUNDING_OWNER_MONTHS, then OWNER_FEE (below).
+  founding_owner: { current: 0, planned: 5 },
   private_owner: { current: 0, planned: { min: 0, max: 3 } },
   villa_manager: { current: 0, planned: { min: 3, max: 5 } },
   furnished_city: { current: 0, planned: { min: 2, max: 3 } },

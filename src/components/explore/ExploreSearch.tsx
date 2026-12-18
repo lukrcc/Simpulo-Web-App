@@ -386,16 +386,6 @@ interface ToolsProps {
   count: (s: SearchState) => number;
 }
 
-function CountBadge({ n }: { n: number }) {
-  return (
-    // The one badge (CLAUDE.md "Akzentfarbe Orange als System"): from 744px --accent, a white number, no ring; its centre exactly on the
-    // round end's edge at 45° top right (CLAUDE.md "Geteilte Kapsel als Yin-Yang" › Badge) – half in, half out; the same on every round button.
-    <span aria-hidden className="absolute -right-1.5 -top-1.5 md:right-auto md:left-[calc(100%-0.1464*var(--float-height))] md:top-[calc(0.1464*var(--float-height))] md:-translate-x-1/2 md:-translate-y-1/2 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-(--brand-action-fill) md:bg-(--accent) px-1 text-badge font-semibold leading-none tabular-nums text-on-signal shadow-[0_0_0_2px_var(--plate)] md:shadow-[0_0_0_1.5px_var(--float-surface)]">
-      {n}
-    </span>
-  );
-}
-
 /** The header's capsule (from 744px): three fields and ⚙. */
 export function ExploreBar({ view, state, onApply, count, detailOpen, setDetailOpen, detailMode = "search", flow, global = false }: ToolsProps & { detailOpen: boolean; setDetailOpen: (open: boolean) => void; /** What the panel shows: the search (simpulo search) or the detail filters (Explore's "Filters") */ detailMode?: PanelMode; setDetailMode?: (mode: PanelMode) => void; /** In a flow: its own capsule does nothing */ flow?: "go" | "create"; /** GlobalBar's: steps back for a page's own */ global?: boolean }) {
   const t = useTranslations("explore.searchBar");

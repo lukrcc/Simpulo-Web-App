@@ -154,6 +154,8 @@ export interface User extends Attribution {
   friendIds?: string[];
   deletedAt?: string;       // mock "Delete account"
   suspendedAt?: string;     // Admin › Posteingang › Sicherheit "Konto sperren" (moderation)
+  /** CLAUDE.md "Eigentümer-Onboarding": the owner's phone, confirmed by SMS (mock code) – only the team sees it */
+  ownerPhone?: { number: string; verifiedAt: string };
   /** 'admin' opens /admin (lib/admin/access.ts useIsAdmin); unset = 'user'. ⚠ Real protection comes in phase 4: a Firebase custom claim,
    *  Security Rules and a check in every Function – this field only decides what the UI shows. */
   role?: 'user' | 'admin';
@@ -566,6 +568,8 @@ export interface Stay {
   /** The crew's shared to-dos (Plan › Tasks): anyone in adds one, takes it on, ticks it off */
   tasks?: HouseTodo[];
   interests: string[];
+  /** "What's the House into?" (CLAUDE.md "Find people – Schritt 1 quer, ein Interessen-Schritt") – tag keys or own words */
+  into?: string[];
   status: StayStatus;
   acceptingRequests: boolean; // host's "Taking requests" switch – never flipped automatically
   featured: boolean;        // shown in Spotlight (later: boosted)

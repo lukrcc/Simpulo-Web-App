@@ -353,6 +353,7 @@ type StoreAction =
   | { type: "answerPlaceRequest"; id: string; answer: "confirmed" | "declined" }
   | { type: "reviewPlace"; id: string; overrides: Partial<Record<CrewCheck, boolean>>; status?: PlaceStatus }
   | { type: "adminUpdateListing"; id: string; patch: Partial<PlaceListing> }
+  | { type: "adminBlockOwner"; ownerId: string }
   | { type: "toggleSavedPerson"; userId: string }
   | { type: "toggleSavedPlace"; placeId: string }
   | { type: "toggleWantToGo"; placeId: string }
@@ -402,6 +403,7 @@ export type ProfilePatch = Partial<
     | "living"
     | "communityNeed"
     | "hostBusiness"
+    | "ownerPhone"
   >
 >;
 
@@ -673,6 +675,8 @@ interface StoreActions {
   reviewPlace: (id: string, overrides: Partial<Record<CrewCheck, boolean>>, status?: PlaceStatus) => void;
   /** Admin: a team-listed place's admin fields (managedBySimpulo, the owner's contact, the payout link sent). Admin only (the page checks). */
   adminUpdateListing: (id: string, patch: Partial<PlaceListing>) => void;
+  /** Admin: block an owner – the account suspended, all their places paused (mock). */
+  adminBlockOwner: (ownerId: string) => void;
   /** "Save" on a profile – or unsave. Private, nobody is told. */
   toggleSavedPerson: (userId: string) => void;
   /** "Save" on a Simpulo Place's page – private, like a saved House */
@@ -1843,6 +1847,16 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       };
     }
 
+    case "adminBlockOwner": {
+      // Admin (after a crew's "Report a problem"): the owner's account suspended and every one of their places paused and blocked.
+      const at = new Date().toISOString();
+      return {
+        ...state,
+        users: state.users.map((u) => (u.id === action.ownerId ? { ...u, suspendedAt: u.suspendedAt ?? at } : u)),
+        places: state.places.map((p) => (p.ownerId === action.ownerId && p.listing ? { ...p, listing: { ...p.listing, status: "paused", blockedAt: at } } : p)),
+      };
+    }
+
     case "adminUpdateListing":
       return { ...state, places: state.places.map((p) => (p.id === action.id && p.listing ? { ...p, listing: { ...p.listing, ...action.patch } } : p)) };
 
@@ -1858,7 +1872,7 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
 
     case "approvePlaces":
       // Dev only (Dev menu › "Places: approve"): your places in review go live – the review itself is the team's, later.
-      return { ...state, places: state.places.map((p) => (p.ownerId === me && p.listing?.status === "in_review" ? { ...p, listing: { ...p.listing, status: "live" } } : p)) };
+      return { ...state, places: state.places.map((p) => (p.ownerId === me && p.listing?.status === "in_review" ? { ...p, listing: { ...p.listing, status: "live", liveSince: p.listing.liveSince ?? new Date().toISOString() } } : p)) };
 
     case "toggleSavedPlace": {
       if (!me) return state;
@@ -4315,6 +4329,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const removeInFor = useCallback((id: string) => dispatch({ type: "removeInFor", id }), []);
   const updatePlace = useCallback((id: string, patch: Partial<Place>, listing?: Partial<PlaceListing>) => dispatch({ type: "updatePlace", id, patch, listing }), []);
   const approvePlaces = useCallback(() => dispatch({ type: "approvePlaces" }), []);
+  const adminBlockOwner = useCallback((ownerId: string) => dispatch({ type: "adminBlockOwner", ownerId }), []);
   const adminUpdateListing = useCallback((id: string, patch: Partial<PlaceListing>) => dispatch({ type: "adminUpdateListing", id, patch }), []);
   const reviewPlace = useCallback((id: string, overrides: Partial<Record<CrewCheck, boolean>>, status?: PlaceStatus) => dispatch({ type: "reviewPlace", id, overrides, status }), []);
   const answerPlaceRequest = useCallback((id: string, answer: "confirmed" | "declined") => dispatch({ type: "answerPlaceRequest", id, answer }), []);
@@ -4563,6 +4578,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       answerPlaceRequest,
       reviewPlace,
       adminUpdateListing,
+      adminBlockOwner,
       toggleSavedPerson,
       toggleSavedPlace,
       toggleWantToGo,
@@ -4605,7 +4621,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       decideAppeal,
       decideReport,
     }),
-    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, answerGroupInvite, removeGroupMember, addGroupLink, continueGroupAlone, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, patchHouse, claimSharePaid, confirmSharePaid, addHouseTask, updateHouseTask, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
+    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, answerGroupInvite, removeGroupMember, addGroupLink, continueGroupAlone, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, patchHouse, claimSharePaid, confirmSharePaid, addHouseTask, updateHouseTask, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, adminBlockOwner, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

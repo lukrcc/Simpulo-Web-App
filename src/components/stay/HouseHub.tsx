@@ -6,6 +6,8 @@
 // Crew · Costs · Votes · Tasks · House rules · The place. Host and crew see the same page; the crew may start votes and add tasks, suggest a
 // rule change (it becomes a vote); asking for shares, taking requests, removing people and the settings are the host's. An empty tile says one
 // sentence and offers its action. ?focus=<tile> (or pay/requests/invite/booking) scrolls to a tile and lights it up; pay opens the pay sheet.
+import { openContactSimpulo } from "@/lib/contactSimpulo";
+import { PLACES_OWNER } from "@/lib/placesOwner";
 import { Check, ChevronDown, MessageCircle, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -113,9 +115,13 @@ export function HouseHub({ stay, role }: { stay: Stay; role: Role }) {
   const [confirm, setConfirm] = useState(false);
   const cover = housePhotos(stay, findUser(store, stay.hostId))[0];
   const place = stay.location.area || stay.location.city || stay.city;
+  const ownerPlace = PLACES_OWNER ? store.places.find((p) => p.listing && (p.id === stay.simpuloPlaceId || p.id === stay.placeId)) : undefined;
   const menu: MoreMenuItem[] = grouped(
     isHost ? [{ label: t("menu.settings"), onSelect: () => setSettingsOpen(true) }, { label: t("menu.share"), onSelect: share.open }] : [],
     thread ? [{ label: muted ? t("menu.unmute") : t("menu.mute"), onSelect: () => store.toggleMuteThread(thread.id) }] : [],
+    // "Report a problem" (CLAUDE.md "Eigentümer-Onboarding mit Identitätsprüfung"): the crew of a House on an owner's place tells Simpulo – it
+    // lands in Admin › Anfragen (crew › "A problem with the place"); the team can block the owner and all their places.
+    !isHost && ownerPlace ? [{ label: t("menu.report"), onSelect: () => openContactSimpulo({ role: "crew", stayId: stay.id, placeId: ownerPlace.id, topic: "place" }) }] : [],
     [{ label: isHost ? t("menu.close") : t("menu.leave"), onSelect: () => setConfirm(true), danger: true }],
   );
 

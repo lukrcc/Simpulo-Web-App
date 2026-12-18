@@ -31,7 +31,6 @@ import { useYourPeople } from "@/lib/useYourPeople";
 import type { Stay } from "@/lib/types";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { MEDIA } from "@/config/breakpoints";
-import { useDevSetting } from "@/lib/devSettings";
 import { registerNotchPanel, useNotchPanelSlot } from "@/lib/headerSlot";
 import { cn, firstName, housePhotos } from "@/lib/utils";
 
@@ -60,7 +59,7 @@ export function ExploreSearchPanel({ filters, update, count, stays }: { filters:
   // The notch's panel (from 1024px with the hanging bar); everywhere else the sheet from below.
   const slot = useNotchPanelSlot();
   const belowLg = useMediaQuery(MEDIA.belowLg);
-  const notch = useDevSetting("navStyle") === "notch" && !belowLg && slot !== null;
+  const notch = !belowLg && slot !== null;
   const phone = !notch;
   const whereRef = useRef<HTMLInputElement>(null);
   const monthName = useMonthName();

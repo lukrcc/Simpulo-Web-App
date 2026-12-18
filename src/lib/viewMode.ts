@@ -8,6 +8,8 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { placesOf } from "./ownPlaces";
 import { useStore } from "./store";
+import { USES_MOCK_DATA } from "./appMode";
+import { useDevSetting } from "./devSettings";
 
 export type ViewMode = "travel" | "owner";
 
@@ -56,9 +58,24 @@ export function useSetViewMode(): (mode: ViewMode) => void {
 }
 
 /** At least one place of one's own (a draft counts). */
-export function useHasPlaces(): boolean {
+/** One's own places as the owner view sees them. Mock: the person's seeded places (ids "pl-<user>-…") count only with Dev › "Has places" –
+ *  the standard user starts without one; places created in the session always count. */
+export function useMyPlaces() {
   const store = useStore();
-  return store.currentUserId !== null && placesOf(store, store.currentUserId).length > 0;
+  const seeded = useDevSetting("hasPlaces");
+  const me = store.currentUserId;
+  if (me === null) return [];
+  return placesOf(store, me).filter((p) => !USES_MOCK_DATA || seeded || !p.id.startsWith(`pl-${me}-`));
+}
+
+export function useHasPlaces(): boolean {
+  return useMyPlaces().length > 0;
+}
+
+/** At least one of one's places is live (a place without a listing – "Host from your place" – counts). Without: "In review" (CLAUDE.md
+ *  "Eigentümer-Onboarding vereinfacht") – Requests and Payouts wait. */
+export function useOwnerLive(): boolean {
+  return useMyPlaces().some((p) => !p.listing || p.listing.status === "live" || p.listing.status === "paused");
 }
 
 /** The view that counts: owner only when stored AND there's a place – otherwise travel. */

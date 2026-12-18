@@ -51,3 +51,5 @@ export { FEE_MODEL as PLACE_FEES } from "@/config/policies";
 export const MIN_STAY_WEEKS = 2;
 /** At least this many photos. */
 export const MIN_PLACE_PHOTOS = 5;
+/** The onboarding asks for at least this many (CLAUDE.md "Eigentümer-Onboarding"); more come in "Finish your setup" (up to MIN_PLACE_PHOTOS). */
+export const MIN_LISTING_PHOTOS = 3;

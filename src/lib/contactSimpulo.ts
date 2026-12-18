@@ -9,6 +9,8 @@ export interface ContactPrefill {
   role: InquiryRole;
   stayId?: string;
   placeId?: string;
+  /** The topic to start with ("Report a problem" → crew › place) */
+  topic?: import("./types").InquiryTopic;
 }
 
 let current: ContactPrefill | null = null;

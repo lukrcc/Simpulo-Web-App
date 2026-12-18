@@ -45,7 +45,9 @@ export interface FindSearch {
   /** Remote workers: when they work, and the browser's time zone it's meant in */
   workHours?: import("@/lib/findPrefs").WorkHours[];
   timeZone?: string;
-  /** Active: the sports */
+  /** "What are you into?" – tag keys (lib/data/taxonomy INTERESTS) or own words */
+  interests?: string[];
+  /** Active: the sports (older searches – no longer asked; they count as tags) */
   sports?: import("@/lib/findPrefs").Sport[];
   /** How many matches (Houses + people) were there when it was last opened – what's beyond is "new" */
   seenCount: number;

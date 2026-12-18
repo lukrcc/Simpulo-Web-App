@@ -4,7 +4,8 @@ import { useProfileModal } from "@/components/profile/ProfileModal";
 import { hidesPhotoUntilAccepted, hostPageInSearch, hostsPublicly, profileHref } from "@/lib/privacy";
 import { copyText } from "@/lib/clipboard";
 import { useMyApplication } from "@/components/platform/HostApply";
-import { ArrowLeftRight, ArrowUpRight, Building2, BadgeCheck, Bell, Check, ChevronLeft, HelpCircle, LifeBuoy, LayoutDashboard, CreditCard, Lock, Search, Settings2, ShieldCheck, Smartphone, type LucideIcon } from "lucide-react";
+import { HouseKey } from "@/components/ui/HouseKey";
+import { ArrowUpRight, HousePlus, BadgeCheck, Bell, Check, ChevronLeft, HelpCircle, LifeBuoy, LayoutDashboard, CreditCard, Lock, Search, Settings2, ShieldCheck, Smartphone, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useFeatureFlag } from "@/lib/featureFlags";
 import { Img } from "@/components/ui/Img";
@@ -48,7 +49,7 @@ import { ThemeSwitch } from "@/components/settings/ThemeSwitch";
 import { SETTINGS_ALIASES, SETTINGS_ENTRIES, SETTINGS_SECTIONS, SETTINGS_SUBPAGES, type SettingsIcon, type SettingsSection, type SettingsSubpage } from "@/config/settings";
 
 /** The sidebar's symbols (config/settings.ts names them). */
-const ENTRY_ICONS: Record<SettingsIcon, LucideIcon> = {
+const ENTRY_ICONS: Record<SettingsIcon, LucideIcon | typeof HouseKey> = {
   bell: Bell,
   shield: ShieldCheck,
   card: CreditCard,
@@ -57,8 +58,8 @@ const ENTRY_ICONS: Record<SettingsIcon, LucideIcon> = {
   admin: LayoutDashboard,
   badge: BadgeCheck,
   phone: Smartphone,
-  building: Building2,
-  switch: ArrowLeftRight,
+  housePlus: HousePlus,
+  houseKey: HouseKey,
 };
 
 /** /settings (the list) and /settings/<area>[/<page>] (`path`, checked by the route). */
@@ -160,7 +161,7 @@ function SettingsSidebar({ me, isAdmin, active }: { me: User; isAdmin: boolean; 
   const row = (on: boolean) =>
     cn(
       "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-body text-ink transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)",
-      on ? "bg-ink/8 font-semibold" : "hover:bg-ink/4",
+      on ? "settings-row-on font-semibold" : "hover:bg-ink/4",
     );
   return (
     <nav aria-label={tu("sidebarTitle")} className="flex flex-col gap-4">

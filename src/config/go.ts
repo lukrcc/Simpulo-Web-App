@@ -31,12 +31,12 @@ export type GoDurationKey = (typeof GO_DURATIONS)[number]["key"];
 // "What kind of crew?" (Same focus / Mix it up) right after "How do you like to live?" (CLAUDE.md "Interessen, Skills, Crew-Art").
 // CLAUDE.md "Find people – Budget, Sprache, Zeitzone, Women only": Active's sports after "What do you love doing?", the budget right after
 // "How long", "A few details" (languages, women only, work hours – optional) the last step before the place.
-export const GO_STEPS = ["start", "people", "creatorFormats", "creatorSize", "activities", "sports", "vibe", "crewMix", "creatorFilming", "when", "long", "budget", "details", "where", "result"] as const;
-/** Only with the category Active. */
-export const GO_ACTIVE_STEPS = ["sports"] as const;
+// CLAUDE.md "Find people – Schritt 1 quer, ein Interessen-Schritt": the categories' own extra questions (creator formats and size, the
+// sports) are gone – ONE optional step "What are you into?" (the tags) right after the categories replaces them and "What do you love doing?".
+export const GO_STEPS = ["start", "people", "into", "vibe", "crewMix", "creatorFilming", "when", "long", "budget", "details", "where", "result"] as const;
 /** The live counter shows a number only from this many matches – below, "We'll find them for you". */
 export const FIND_COUNTER_MIN = 10;
-export const GO_CREATOR_STEPS = ["creatorFormats", "creatorSize", "creatorFilming"] as const;
+export const GO_CREATOR_STEPS = ["creatorFilming"] as const;
 /** Hidden for now (CLAUDE.md "Karten radikal vereinfacht"): "What kind of crew?" and "Filming" – the fields stay in the data with their defaults. */
 export const GO_HIDDEN_STEPS: readonly string[] = ["crewMix", "creatorFilming"];
 /** At most this many places, and themes. */

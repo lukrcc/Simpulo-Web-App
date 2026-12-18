@@ -5,6 +5,7 @@
 //   right ONE card "Now" + "Next up" (the House you're in or the next one, the next 3 dates as a timeline, "See all N →").
 //   Zone 2 "Your Houses" – Going · Hosting · Searching · Drafts as capsules with their number, one row of Explore-sized cards running to the
 //   right edge, a last "+ New" card; "€ Money →" with a short line beside the tabs. Payments stand only under Needs you, never on a card.
+import { CountBadge } from "@/components/ui/CountBadge";
 import { IDEA_HOST_THRESHOLD, interestedOf } from "@/lib/ideas";
 import { startHref } from "@/lib/startSuggested";
 import { Clock, Lightbulb } from "lucide-react";
@@ -116,11 +117,7 @@ export function ChatButton({ label, unread = 0, onClick, href, tone = "image" }:
       )}
     >
       <MessageCircle aria-hidden className="size-[18px]" strokeWidth={1.9} />
-      {unread > 0 && (
-        <span aria-hidden className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-(--accent) px-1 text-badge font-semibold tabular-nums text-white">
-          {unread > 9 ? "9+" : unread}
-        </span>
-      )}
+      <CountBadge count={unread} />
     </button>
   );
 }
@@ -165,7 +162,7 @@ function NeedsYou({ lines, now }: { lines: NeedLine[]; now: string }) {
                     {l.house && <span className="block truncate text-small text-muted">{l.house}</span>}
                   </span>
                   {l.badge ? (
-                    <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-(--fill) px-1.5 text-small font-semibold tabular-nums text-ink">{l.badge > 9 ? "9+" : l.badge}</span>
+                    <CountBadge count={l.badge} inline />
                   ) : (
                     due && (
                       <span data-due-tone={due.tone} className={cn("shrink-0 text-small font-semibold", due.tone === "red" ? "text-(--danger)" : due.tone === "orange" ? "text-(--brand-action)" : "text-muted")}>
@@ -307,7 +304,6 @@ function YouHouseCard({ item, now }: { item: YouHouseItem; now: string }) {
   const statusText = useStatusText();
   const taskLabel = useTaskLabel();
   const taskOf = useCardTask();
-  const chatOf = useChatOf();
   const { stay, request } = item;
   const today = now.slice(0, 10);
   const hosting = stay.hostId === store.currentUserId;
@@ -325,7 +321,6 @@ function YouHouseCard({ item, now }: { item: YouHouseItem; now: string }) {
   // Hosting and Going open the House page directly (CLAUDE.md "Zentrale House-Seite"), on the tab of a task when there is one.
   const focus = task ? focusOfTask(task.kind) : undefined;
   const href = hosting || going ? hubHref(stay, tabOfFocus(focus), focus) : `/house/${stay.slug}`;
-  const chat = chatOf(stay);
   return (
     <HouseCard
       variant="shelf"
@@ -336,7 +331,6 @@ function YouHouseCard({ item, now }: { item: YouHouseItem; now: string }) {
       notch={hosting ? "you" : "host"}
       href={href}
       status={task ? <CardStatusAction onClick={() => router.push(href)}>{taskLabel(task, now)}</CardStatusAction> : hosting || going ? <CardStatusChip>{t("manage")}</CardStatusChip> : <CardStatusChip>{status}</CardStatusChip>}
-      menu={chat ? <ChatButton label={t("chatWith", { house: shortNameOf(stay) })} unread={chat.unread} href={chat.href} /> : undefined}
     />
   );
 }
@@ -507,12 +501,13 @@ function YourHousesZone({ going, hosting, drafts, money, now }: { going: YouHous
         <Shelf variant="flat" hoverArrows top="mt-0">
           {[
             ...cards.map((c) => (
-              <div key={c.key} data-house-kind={c.kind} className="explore-slide flex shrink-0 flex-col gap-2">
-                {/* The status badge – what this card is to you. */}
-                <span data-house-badge className="w-fit rounded-full border border-(--line) px-2.5 py-0.5 text-small font-medium text-ink">
+              <div key={c.key} data-house-kind={c.kind} className="explore-slide relative shrink-0">
+                {c.node}
+                {/* The status – what this card is to you – as a small calm badge on the photo, top right (CLAUDE.md "Badges vereinheitlicht");
+                    beside the "···" of a search or a draft. No chat button on these cards: unread is in Needs you and the notch. */}
+                <span data-house-badge className={cn("pointer-events-none absolute top-3 z-20 rounded-full bg-(--image-badge) px-2.5 py-1 text-small font-semibold text-on-image backdrop-blur-md", c.kind === "searching" || c.kind === "draft" ? "right-14" : "right-3")}>
                   {t(`badge.${c.kind}`)}
                 </span>
-                {c.node}
               </div>
             )),
             <div key="new" className="explore-slide shrink-0">

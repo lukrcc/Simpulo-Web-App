@@ -3,7 +3,6 @@
 // Agreements (CLAUDE.md "Zustimmungen", config/consent.ts): what a person agreed to, which version, when – and whether they have to agree
 // (again). The one place that compares versions; the store only appends records (store.agree).
 import { CONSENT_DOCS, type ConsentKind, type VersionedConsent } from "@/config/consent";
-import { useDevSetting } from "./devSettings";
 import { settingsOf } from "./store";
 import type { ConsentRecord, User } from "./types";
 
@@ -18,7 +17,8 @@ export function nextVersion(version: string): string {
 
 /** The versions in force – in dev the Dev menu can simulate a new one (Data & look › Agreements: New Terms · New guidelines). */
 export function useConsentVersions(): ConsentVersions {
-  const bump = useDevSetting("consentBump");
+  // The Dev menu's simulated new versions are gone (CLAUDE.md "Dev-Menü entschlackt"): always the versions in force.
+  const bump = null as "terms" | "code" | null;
   const code = bump === "code";
   return {
     terms: bump === "terms" ? nextVersion(CONSENT_DOCS.terms.version) : CONSENT_DOCS.terms.version,

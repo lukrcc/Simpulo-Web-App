@@ -18,7 +18,6 @@ import { HeaderBack } from "@/components/layout/HeaderBack";
 import { setActionZoneSlot, setHeaderSlot, setNotchPanelSlot, useNotchPanelMounted } from "@/lib/headerSlot";
 import { useExploreSearchOpen } from "@/lib/exploreSearchPanel";
 import { cn } from "@/lib/utils";
-import { useDevSetting } from "@/lib/devSettings";
 import { useResolvedTheme } from "@/lib/theme";
 
 /** Too narrow (CLAUDE.md "Top-Navigation als eine Gruppe"): first the pill's word "search" goes (data-compact 1), then the capsule's words
@@ -71,12 +70,10 @@ const NOTCH_GROW = "height 300ms cubic-bezier(0.32, 0.72, 0, 1)";
 /** Its look by theme – set right on the elements, never only through a variable that might not have loaded. Light: white (the surface
  *  AND its flares), dark words, the outline a drop-shadow that follows the whole shape; dark: a step lighter than the page, light words. */
 const NOTCH_LOOK = {
-  light: { fill: "#ffffff", outline: "drop-shadow(0 1px 0 rgba(0, 0, 0, 0.25)) drop-shadow(1px 0 0 rgba(0, 0, 0, 0.25)) drop-shadow(-1px 0 0 rgba(0, 0, 0, 0.25))", text: "#1e1c1b", muted: "#6b6662", inverse: "#ffffff" },
+  // Light (CLAUDE.md "Light Mode – Notch-Kontur zurück"): the warm light grey of the token with the fine dark outline – a filter on the
+  // surface, so it follows the flares and the panel growing out of it.
+  light: { fill: "var(--notch-ground)", outline: "drop-shadow(0 1px 0 rgba(0, 0, 0, 0.25)) drop-shadow(1px 0 0 rgba(0, 0, 0, 0.25)) drop-shadow(-1px 0 0 rgba(0, 0, 0, 0.25))", text: "#1e1c1b", muted: "#6b6662", inverse: "#ffffff" },
   dark: { fill: "#242220", outline: "none", text: "#ffffff", muted: "#c9c4bf", inverse: "#1e1c1b" },
-  // The light-mode variants to test (CLAUDE.md "Light-Mode-Varianten testen"): swap a warm light grey without outline on a white page,
-  // island the near-black of the dark mode with light words on a white page.
-  swap: { fill: "#f3f0ec", outline: "none", text: "#1e1c1b", muted: "#6b6662", inverse: "#ffffff" },
-  island: { fill: "#111111", outline: "none", text: "#ffffff", muted: "#c9c4bf", inverse: "#1e1c1b" },
 } as const;
 
 /** The surface behind the bar's content (the way the dark notch worked): opaque, square on top (flush with the window's edge), rounded
@@ -102,21 +99,9 @@ function NotchSurface({ look }: { look: (typeof NOTCH_LOOK)[keyof typeof NOTCH_L
 
 export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: ReactNode }) {
   const barRef = useCompactBar();
-  // The top navigation's style (CLAUDE.md "Top-Navigation als hängende Leiste – Experiment"): read after the mount (the server snapshot is
-  // the default), on <html> as data-nav-style – capsules = none. The Dev menu's switch changes it at once (useSyncExternalStore).
-  const navStyle = useDevSetting("navStyle");
-  useEffect(() => {
-    if (navStyle === "capsules") delete document.documentElement.dataset.navStyle;
-    else document.documentElement.dataset.navStyle = navStyle;
-  }, [navStyle]);
+  // The notch is the only navigation (CLAUDE.md "Messages-Badge = Kopie des Houses-Badge") – no style switch, no data-nav-style.
   const theme = useResolvedTheme();
-  const lightTheme = useDevSetting("lightTheme");
-  // The light theme variant on <html> (tokens.css reads data-light-theme – the page's colour; "current" = none). Read after the mount.
-  useEffect(() => {
-    if (lightTheme === "current") delete document.documentElement.dataset.lightTheme;
-    else document.documentElement.dataset.lightTheme = lightTheme;
-  }, [lightTheme]);
-  const look = navStyle === "notch" ? NOTCH_LOOK[theme === "dark" ? "dark" : lightTheme === "current" ? "light" : lightTheme] : null;
+  const look = NOTCH_LOOK[theme === "dark" ? "dark" : "light"];
   // The notch is the panel: open while Explore's search is open and its panel sits in the notch's slot (Explore, from 1024px).
   const searchOpen = useExploreSearchOpen();
   const panelMounted = useNotchPanelMounted();
@@ -165,6 +150,8 @@ export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: 
       // From 1024px ONE compact group centred in the window (CLAUDE.md "Top-Navigation als eine Gruppe"): pill · capsule · round buttons,
       // 12px apart; the buttons 8px among themselves.
       className="pointer-events-none relative mx-auto flex w-fit max-w-[calc(100vw-32px)] flex-nowrap items-center gap-2 lg:max-w-none lg:gap-3 lg:px-0"
+      // The badges' thin ring in the notch's own colour (CLAUDE.md "Notch-Badges endgültig vereinheitlicht").
+      style={{ ["--badge-ring" as string]: look.fill }}
     >
       {look && <NotchSurface look={look} />}
       {/* The panel's room in the notch (CLAUDE.md "Filter-Panel in der Notch"): under the navigation row, the notch's full width, clipped by
@@ -173,7 +160,7 @@ export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: 
         <div
           ref={setNotchPanelSlot}
           data-notch-panel-slot
-          data-tone={look.fill === NOTCH_LOOK.light.fill || look.fill === NOTCH_LOOK.swap.fill ? "light" : "dark"}
+          data-tone={look === NOTCH_LOOK.light ? "light" : "dark"}
           className="pointer-events-auto absolute inset-x-0 bottom-0 hidden overflow-hidden lg:flex lg:flex-col"
           style={{ top: NOTCH_H, ["--notch-panel-ground" as string]: look.fill }}
         />

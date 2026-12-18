@@ -12,6 +12,8 @@ export const MATCH_POINTS = {
   vibeNeighbour: 7,
   /** Each shared activity (and each shared sport) */
   activity: 5,
+  /** Each shared tag of "What are you into?" (Surf, Startups, Yoga …) */
+  interest: 5,
   /** The same or a neighbouring creator size */
   creatorSize: 15,
   /** At least one shared creator format */

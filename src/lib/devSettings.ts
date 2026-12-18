@@ -19,39 +19,23 @@ export interface DevSettings {
   arcDay: number | null;
   /** "Clock" (time travel for deadlines, lib/clock.ts): hours added to now – requests, payments, reminders, countdowns; 0 = real time */
   clockHours: number;
-  /** "Simulate offline": the app behaves as without a connection (lib/useOnline.ts – the banner, the error pages) */
-  simOffline: boolean;
-  /** "Agreements" (lib/consent.ts): simulate a new version of the Terms or of the community guidelines – everyone has to agree again */
-  consentBump: "terms" | "code" | null;
   /** "View as" (lib/privacy.ts canSee): someone else's profile seen from this context; null = the real one */
   viewAs: "anonymous" | "signedIn" | "host" | "crew" | "friend" | null;
   /** "Now tile" (Manage, CLAUDE.md "Manage – Now-Zustände"): force a) now · b) next · c) none; "auto" = the real one */
   nowTile: "auto" | "now" | "next" | "none";
+  /** "Has places" (CLAUDE.md "Settings: List a place / Your places"): the mock's seeded places of the signed-in person count – off (default): they don't,
+   *  so "List a place" shows; places one creates in the session always count. */
+  hasPlaces: boolean;
   /** "Find people result" (CLAUDE.md "Find my people – Ablauf und Ergebnis"): force A Houses · B people · C nobody; "auto" = the real one */
   findResult: "auto" | "a" | "b" | "c";
-  /** "Find people: found" (CLAUDE.md "Find my people – Suche und Gefunden"): play the "found" moment before the result (for later, testable now) */
-  findFound: boolean;
   /** "Daten" (CLAUDE.md "Daten: Test / Launch", replaces the platform phase's switch): Test = the full mock (Houses, hosts, crews, chats,
    *  money, network); Launch = the release day as a newly registered person sees it – no invented people, no Houses, nothing of their own. */
   dataMode: "test" | "launch";
-  /** "Manage: empty state" (CLAUDE.md "Manage überarbeitet"): show Manage as for someone with no Houses, plans or tasks */
-  /** The search capsule's wordmark (CLAUDE.md "Logo-Varianten"): A "simpulo" + the orange dot · B the last "o" orange, no dot */
   /** The label after it: none · "search" in the app's type · "search" in script (Caveat) */
   searchLabel: "none" | "sans" | "script";
-  /** The floating bars' material (CLAUDE.md "Material der schwebenden Leisten"): solid (default) · glass – top bar and tab bar alike */
-  barMaterial: "solid" | "glass";
-  /** The top navigation (CLAUDE.md "Top-Navigation als hängende Leiste – Experiment"): the capsules, or one hanging bar with a notch –
-   *  for now "notch" by default (light or dark by the theme; also outside dev, where the defaults always apply) */
-  navStyle: "capsules" | "notch";
-  /** The nav style was picked by hand in the menu – only then a stored navStyle counts (an older default "capsules" was saved along with
-   *  every other setting and would hide the new default) */
-  navStylePicked: boolean;
-  /** Light mode only (CLAUDE.md "Light-Mode-Varianten testen"): current (white notch with outline, page #EFECE8) · swap (white page, warm
-   *  light-grey notch, no outline) · island (white page, a near-black notch with light words) */
-  lightTheme: "current" | "swap" | "island";
 }
 
-const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, simOffline: false, consentBump: null, viewAs: null, nowTile: "auto", findResult: "auto", findFound: false, dataMode: "test", searchLabel: "sans", barMaterial: "solid", navStyle: "notch", navStylePicked: false, lightTheme: "current" };
+const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, viewAs: null, nowTile: "auto", hasPlaces: false, findResult: "auto", dataMode: "test", searchLabel: "sans" };
 export const DEV_SETTINGS_KEY = "simpulo:dev";
 const DEV = APP_MODE === "dev";
 
@@ -62,10 +46,6 @@ function read(): DevSettings {
   if (current) return current;
   try {
     const stored = JSON.parse(localStorage.getItem(DEV_SETTINGS_KEY) ?? "{}") as Partial<DevSettings>;
-    // A navStyle saved before it was picked by hand (the old default "capsules", saved with every other setting) is ignored once.
-    if (stored.navStylePicked !== true) delete stored.navStyle;
-    // The theme picks light or dark now (one "notch"): an older "notch-light" / "notch-dark" is "notch".
-    if (typeof stored.navStyle === "string" && stored.navStyle.startsWith("notch")) stored.navStyle = "notch";
     current = { ...DEFAULTS, ...stored };
   } catch {
     current = DEFAULTS;
@@ -87,7 +67,7 @@ function applyInstalledApp(on: boolean) {
 }
 
 export function setDevSetting<K extends keyof DevSettings>(key: K, value: DevSettings[K]) {
-  current = { ...read(), [key]: value, ...(key === "navStyle" && { navStylePicked: true }) };
+  current = { ...read(), [key]: value };
   try {
     localStorage.setItem(DEV_SETTINGS_KEY, JSON.stringify(current));
   } catch {

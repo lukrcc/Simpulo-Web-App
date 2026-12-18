@@ -294,6 +294,11 @@ export const CREW_READY = { minBedroomsWithDoor: 3, maxPeoplePerBathroom: 2, min
 
 /** Owner view › Requests (CLAUDE.md "Besitzer-Ansicht"): an owner answers a crew's request for their place within this many hours. */
 export const PLACE_REQUEST_HOURS = 48;
+/** CLAUDE.md "Eigentümer-Onboarding" › money safety: an owner's payout leaves this many hours after the crew moves in – new owners always. */
+export const PAYOUT_DELAY_HOURS = 48;
+/** After this many completed stays an owner is trusted: the payout may come earlier (TRUSTED_PAYOUT_DELAY_HOURS). */
+export const TRUSTED_OWNER_AFTER_STAYS = 3;
+export const TRUSTED_PAYOUT_DELAY_HOURS = 24;
 /** Under this many hours left the deadline shows in orange. */
 export const PLACE_REQUEST_URGENT_HOURS = 2;
 /** The owner's payout currency (mock: EUR for everyone; later the payout account's) – Owner view › Earnings shows every amount in it. */

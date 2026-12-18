@@ -22,7 +22,8 @@ import { useAdminData } from "@/lib/admin/store";
 import { tEn } from "@/lib/i18n/translate";
 import { ownerPartsAny } from "@/lib/ownerParts";
 import { ProfileTrigger } from "@/components/profile/ProfileModal";
-import { findUser, useStore } from "@/lib/store";
+import { findUser, getCurrentUser, useStore } from "@/lib/store";
+import { appendAdminLog } from "@/lib/admin/store";
 import type { InquiryRole } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
@@ -199,6 +200,23 @@ function InquiryDetail({ item, refName }: { item: Inquiry; refName: string }) {
           )}
         </Fact>
         <Fact label={t("ctx.payment")}>{payment}</Fact>
+        {/* A crew's report about a place: block its owner – account suspended, all their places paused. */}
+        {place && item.inquiry.role === "crew" && (
+          <Fact label={t("ctx.owner")}>
+            {place.listing?.blockedAt ? (
+              <span className="text-adm-critical">{t("ctx.blocked")}</span>
+            ) : (
+              <AdminButton
+                onClick={() => {
+                  store.adminBlockOwner(place.ownerId);
+                  appendAdminLog("place_review", `${findUser(store, place.ownerId)?.name ?? place.ownerId} · ${t("ctx.block")}`, getCurrentUser(store)?.id ?? "unknown", place.id);
+                }}
+              >
+                {t("ctx.block")}
+              </AdminButton>
+            )}
+          </Fact>
+        )}
         <Fact label={t("ctx.actions")}>
           {lastActions.length === 0 ? (
             <span className="text-muted">{t("ctx.noActions")}</span>

@@ -343,6 +343,10 @@
   --text-nav--font-weight: 500;
   /* The admin side list: its group headings (uppercase) and badges – 11px. */
   --text-nav-group: 11px;
+  /* The category cards' title (CLAUDE.md "Find people – Schritt 1 quer") */
+  --text-category: 18px;
+  --text-category--line-height: 1.25;
+  --text-category--font-weight: 600;
   /* The tab bar's unread badge (BottomTabBar): 10px, line height 1 so the number sits exactly in the middle. */
   --text-badge: 10px;
   --text-badge--line-height: 1;
@@ -2586,6 +2590,17 @@ body:has([data-last-tone="dark"]) footer.footer-dark {
 .panel-cap:hover {
   background-color: var(--chip-bg-hover);
 }
+/* Light mode (CLAUDE.md "Light Mode – Notch-Kontur zurück"): an unpicked capsule on white – white with a 1px edge (black 10 %), dark words;
+   hover the edge a step darker. Picked stays graphite. Dark untouched. */
+:root:not([data-theme="dark"]) .panel-cap:not([data-on]) {
+  background-color: var(--capsule-off-bg);
+  box-shadow: inset 0 0 0 1px var(--capsule-off-edge);
+  color: var(--text);
+}
+:root:not([data-theme="dark"]) .panel-cap:not([data-on]):hover {
+  background-color: var(--capsule-off-bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent);
+}
 .panel-cap[data-on] {
   background-color: var(--menu-pick-bg, var(--text));
   color: var(--menu-pick-text, var(--text-inverse));
@@ -2934,10 +2949,10 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   --menu-pick-text: var(--text-inverse);
   --chip-bg: color-mix(in srgb, var(--text) 6%, transparent);
   --chip-bg-hover: color-mix(in srgb, var(--text) 10%, transparent);
-  --create-option: #ffffff;
-  --create-option-hover: #fbfbfa;
-  --create-field: #ffffff;
-  --raised-plain: #ffffff;
+  --create-option: var(--surface-raised);
+  --create-option-hover: #fafafa;
+  --create-field: var(--surface-raised);
+  --raised-plain: var(--surface-raised);
 }
 :root[data-theme="dark"] :is(.create-flow, .house-area) {
   --create-option: #1c1c1e;
@@ -3462,21 +3477,6 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   backdrop-filter: none;
   box-shadow: var(--float-ring), var(--float-shadow);
 }
-/* Material der schwebenden Leisten (CLAUDE.md): "glass" (Dev menu › Testing › Bar material, html[data-bar-material]) – the top bar's capsules
-   and circles and the tab bar alike: a translucent surface + blur; the hairline and --float-shadow as in solid. Without backdrop-filter they
-   stay solid. Not the search panel or any other surface. The hover tint and the dark states (open search capsule, active ♡) keep working. */
-@media (min-width: 46.5rem) {
-  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-    html[data-bar-material="glass"] :is([data-floating-header] .material:not([aria-expanded="true"], [aria-pressed="true"]), [data-tab-bar]) {
-      background-color: var(--float-glass) !important;
-      -webkit-backdrop-filter: var(--float-glass-filter) !important;
-      backdrop-filter: var(--float-glass-filter) !important;
-    }
-    html[data-bar-material="glass"] [data-floating-header] .float-press.float-press:not([aria-expanded="true"], [aria-pressed="true"]):hover {
-      background-color: var(--float-glass-hover) !important;
-    }
-  }
-}
 /* Interaktion schwebende Elemente (CLAUDE.md): the top bar (search capsule, Find my people, Open a House, ♡, ✕/←) and the tab bar's entries
    – ONE behaviour, no exceptions: hover only a light tint of the surface (--float-hover: light black ≈ 4 %, dark white ≈ 6 %, 120ms), no
    scale, no shadow change; pressed scale 0.98 only while held (100ms), back on release; no bounce. From 744px (phones as they were). */
@@ -3523,6 +3523,11 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   }
   [data-floating-header] :is([data-search-toggle], [data-action-capsule], [data-saved-toggle], [data-header-back], [data-flow-close], [data-account-capsule]) {
     zoom: var(--float-top-zoom, 1.1);
+  }
+  /* The badge's icon box inside a zoomed button (Messages is a [data-account-capsule]) is zoomed back (CLAUDE.md "Notch-Badges pixelgenau"):
+     24 × 24 and the badge 16px for real – exactly as Houses in the nav capsule, which has no zoom. */
+  [data-floating-header] :is([data-search-toggle], [data-action-capsule], [data-saved-toggle], [data-header-back], [data-flow-close], [data-account-capsule]) [data-badge-box] {
+    zoom: calc(1 / var(--float-top-zoom, 1.1));
   }
 }
 /* The ♡ "Saved Houses" (CLAUDE.md "Saved-Herz als runder Button"): hover a touch lighter like the other capsules; active (?saved=1) the dark
@@ -4078,7 +4083,7 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 /* The lighter page (CLAUDE.md "Seitenhintergrund heller", light only): on #F8F8F9 the white surfaces without a shadow token of their own –
    Settings' groups, the plain raised cards, the flows' option cards – get the same fine 1px edge the shadow tokens now carry. Dark untouched. */
 :root:not([data-theme="dark"]) :is([class*="bg-(--settings-group)"], [class*="bg-(--raised-plain)"], [class*="bg-(--create-option)"]) {
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06);
+  box-shadow: var(--surface-raised-shadow);
 }
 
 /* Explore's head (CLAUDE.md "Explore-Kopf aufgeräumt"): the headline a step smaller (38 → 32px) – it shares its row with the people chips. */
@@ -4128,8 +4133,8 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
 /* The Houses tab (CLAUDE.md "You-Tab → Houses"): every capsule on the page – not picked transparent with a fine edge, picked dark filled; no
    grey surface capsules. */
 :root [data-you-page] .panel-cap:not([data-on]) {
-  background-color: transparent;
-  box-shadow: inset 0 0 0 1px var(--line);
+  background-color: var(--capsule-off-bg);
+  box-shadow: inset 0 0 0 1px var(--capsule-off-edge);
 }
 :root [data-you-page] .panel-cap:not([data-on]):hover {
   background-color: transparent;
@@ -4146,7 +4151,8 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
    anthracite as before – white words, grey titles, dividers white 10 %, the options' edge white 18 %, chosen = white filled with dark words.
    The shadow on the whole outline (drop-shadow follows the concave corner). The pill takes the panel's ground while it is open. */
 :root {
-  --search-panel-ground: #fbf8f5;
+  /* Light: the notch's warm grey (CLAUDE.md "Light Mode – Farben getauscht"). */
+  --search-panel-ground: var(--notch-ground);
   --search-panel-ink: #1d1d1f;
   --search-panel-shadow: drop-shadow(0 1px 2px rgb(0 0 0 / 0.1)) drop-shadow(0 18px 44px rgb(0 0 0 / 0.16));
 }
@@ -4277,27 +4283,72 @@ html[data-footer="none"] main:not(:has([data-app-pane])) > .page-container:last-
   }
 }
 
-/* Experiment – the top navigation as ONE hanging bar with a notch (CLAUDE.md "Top-Navigation als hängende Leiste – Experiment"), from
-   1024px, html[data-nav-style="notch"] (light or dark by the theme) (Dev menu › Design › Top navigation; capsules = no attribute, unchanged).
+/* The top navigation as ONE hanging bar with a notch – the only navigation (CLAUDE.md "Messages-Badge = Kopie des Houses-Badge": the
+   capsules variant and the data-nav-style switch are gone; ":root:root" keeps the specificity the attribute gave), from 1024px.
    TopBar fixes the bar at the window's top edge and draws its surface ([data-notch-surface], flares in tokens.css); the pill, the nav
    capsule and the round buttons lose their own glass, frame and shadow – the groups apart only by room. */
 @media (min-width: 64rem) {
-  :root[data-nav-style^="notch"] [data-floating-header] [data-top-bar] {
+  :root:root [data-floating-header] [data-top-bar] {
     --topbar-frame: transparent;
   }
-  :root[data-nav-style^="notch"] [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-logo-home], [data-saved-toggle], [data-nav-capsule], [data-chat-top-pill]):not([data-avatar-button]),
-  :root[data-nav-style^="notch"][data-theme="dark"] [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-logo-home], [data-saved-toggle], [data-nav-capsule], [data-chat-top-pill]):not([data-avatar-button]) {
+  :root:root [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-logo-home], [data-saved-toggle], [data-nav-capsule], [data-chat-top-pill]):not([data-avatar-button]),
+  :root:root[data-theme="dark"] [data-floating-header] [data-top-bar] :is(.material, [data-account-capsule], [data-logo-home], [data-saved-toggle], [data-nav-capsule], [data-chat-top-pill]):not([data-avatar-button]) {
     background: transparent !important;
     box-shadow: none !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
     filter: none !important;
   }
-  :root[data-nav-style^="notch"] [data-floating-header] [data-top-bar] [data-avatar-button],
-  :root[data-nav-style^="notch"] [data-floating-header] [data-top-bar] [data-avatar-button]::after {
+  :root:root [data-floating-header] [data-top-bar] [data-avatar-button],
+  :root:root [data-floating-header] [data-top-bar] [data-avatar-button]::after {
     box-shadow: none !important;
   }
-  :root[data-nav-style^="notch"] [data-floating-header] [data-nav-item][data-on] {
+  :root:root [data-floating-header] [data-nav-item][data-on] {
     font-weight: 700;
   }
+}
+
+/* The avatar in the notch, active in Settings (CLAUDE.md "Aktiver Avatar – Ring nach innen"): the ring is the ::after over the photo, inset
+   2px – never an outline or border outside, no padding; the circle stays exactly its size, nothing in the bar moves. 150ms soft. */
+:root { --avatar-active-ring: var(--text); }
+:root[data-theme="dark"] { --avatar-active-ring: rgb(255 255 255 / 0.9); }
+:root [data-avatar-button] {
+  position: relative;
+}
+:root [data-avatar-button]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  transition: box-shadow 150ms ease-out !important;
+}
+:root [data-floating-header] [data-top-bar] [data-avatar-button][data-active]::after,
+:root [data-avatar-button][data-active]::after {
+  box-shadow: inset 0 0 0 2px var(--avatar-active-ring);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root [data-avatar-button]::after { transition: none !important; }
+}
+
+/* Notch-Badges endgültig vereinheitlicht (CLAUDE.md): a badge's thin ring (CountBadge, 1.5px) is the colour of the bar it sits on – the notch
+   sets --badge-ring itself (TopBar); the tab bar here: the phones' graphite surface, from 744px the floating surface. */
+[data-tab-bar] {
+  --badge-ring: var(--header-surface-mobile);
+}
+@media (min-width: 46.5rem) {
+  [data-tab-bar] {
+    --badge-ring: var(--float-surface);
+  }
+}
+
+/* Settings' sidebar, the chosen entry (CLAUDE.md "Light Mode – Notch-Kontur zurück"): light the raised white with its edge; dark as before
+   (ink 8 %). */
+.settings-row-on {
+  background-color: var(--surface-raised);
+  box-shadow: var(--surface-raised-shadow);
+}
+:root[data-theme="dark"] .settings-row-on {
+  background-color: color-mix(in srgb, var(--text) 8%, transparent);
+  box-shadow: none;
 }

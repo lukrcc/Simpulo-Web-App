@@ -107,7 +107,7 @@ import {
   mainThemeOf,
   withLayers,
 } from "@/components/create/model";
-import { ActivitiesStep, PeopleStep, useTaxonName } from "@/components/creator/TaxonomySteps";
+import { InterestsStep, PeopleStep, useTaxonName } from "@/components/creator/TaxonomySteps";
 import { availableMonthsOf } from "@/lib/simpuloPlaces";
 import { ENTRY_PARAM, isOpenEntry, type OpenEntry } from "@/config/open-house-entries";
 import { copyText } from "@/lib/clipboard";
@@ -969,7 +969,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
           {errorOf("vibe") && <p role="alert" className="text-small text-danger">{errorOf("vibe")}</p>}
         </div>
       ))}
-      {step === "activities" && !editing && <ActivitiesStep value={form.activities} onChange={(activities) => patch({ activities })} />}
+      {step === "activities" && !editing && <InterestsStep value={form.into} onChange={(into) => patch({ into })} people={form.people} />}
       {step === "creatorFormats" && !editing && <CreatorFormatsStep value={form.creator?.formats ?? []} onChange={(formats) => patch({ creator: { formats, size: form.creator?.size ?? null } })} />}
       {step === "creatorSize" && !editing && <CreatorSizeStep value={form.creator?.size ?? null} onPick={(size) => { patch({ creator: { formats: form.creator?.formats ?? [], size } }); advanceSoon(); }} />}
       {step === "creatorFilming" && !editing && <CreatorFilmingStep value={form.filming} onPick={(filming) => { patch({ filming }); advanceSoon(); }} />}
@@ -1138,7 +1138,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
         const hidden = !editing && Boolean(flowStep?.autoAdvance) && !isDetail(step) && !fromList;
         return (
           <Button size="md" onClick={next} aria-hidden={hidden || undefined} tabIndex={hidden ? -1 : undefined} aria-disabled={!stepValid || undefined} className={cn("aria-disabled:cursor-not-allowed aria-disabled:bg-ink/10 aria-disabled:text-muted aria-disabled:hover:bg-ink/10", hidden && "invisible")}>
-            {(isDetail(step) && !(step === "space" && !editing)) || fromList ? tDetails("done") : step === "houseVibe" && !vibePicked && !editing ? tFlow("skip") : t("next")}
+            {(isDetail(step) && !(step === "space" && !editing)) || fromList ? tDetails("done") : (step === "houseVibe" && !vibePicked && !editing) || (step === "activities" && !editing && form.into.length === 0) ? tFlow("skip") : t("next")}
           </Button>
         );
       })()}

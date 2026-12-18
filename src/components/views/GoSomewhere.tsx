@@ -26,10 +26,10 @@ import { Switch } from "@/components/ui/Switch";
 import { useToast } from "@/components/ui/Toast";
 import { askIntoOnce } from "@/lib/intoPrompt";
 import { CREW_MIX, type CrewMix } from "@/lib/crewProfile";
-import { FIND_COUNTER_MIN, GO_ACTIVE_STEPS, GO_CREATOR_STEPS, GO_DURATIONS, GO_HIDDEN_STEPS, GO_MAX_PLACES, GO_STEPS, type GoDurationKey } from "@/config/go";
-import { ActivitiesStep, PeopleStep } from "@/components/creator/TaxonomySteps";
+import { FIND_COUNTER_MIN, GO_CREATOR_STEPS, GO_DURATIONS, GO_HIDDEN_STEPS, GO_MAX_PLACES, GO_STEPS, type GoDurationKey } from "@/config/go";
+import { InterestsStep, PeopleStep } from "@/components/creator/TaxonomySteps";
 import { legacyVibesOf, migrateThemes, taxonomyOf, type ActivityKey, type PeopleKey } from "@/lib/data/taxonomy";
-import { CreatorFilmingStep, CreatorFormatsStep, CreatorSizeStep } from "@/components/creator/CreatorSteps";
+import { CreatorFilmingStep } from "@/components/creator/CreatorSteps";
 import type { CreatorInfo, Filming } from "@/lib/creator";
 import { usePlatformPhase } from "@/config/platform";
 import { USES_MOCK_DATA } from "@/lib/appMode";
@@ -50,7 +50,7 @@ import { getCrew, useStore } from "@/lib/store";
 import { useHydrated } from "@/lib/useHydrated";
 import { useNow } from "@/lib/useNow";
 import { cn, openSpots } from "@/lib/utils";
-import { BudgetField, LanguagesField, SportsField, WomenOnlyField, WorkHoursField } from "@/components/find/PreferenceFields";
+import { BudgetField, LanguagesField, WomenOnlyField, WorkHoursField } from "@/components/find/PreferenceFields";
 import { browserTimeZone, SHORT_STAY_WEEKS, type MonthlyBudget, type Sport, type WorkHours } from "@/lib/findPrefs";
 
 type Step = (typeof GO_STEPS)[number];
@@ -112,8 +112,10 @@ export function GoSomewhere() {
   const [languages, setLanguages] = useState<string[]>(["English"]);
   const [womenOnly, setWomenOnly] = useState(false);
   const [workHours, setWorkHours] = useState<WorkHours[]>([]);
+  // Older searches' sports are kept (not asked any more – they count as tags in the matching).
   const [sports, setSports] = useState<Sport[]>([]);
-  const isActive = peopleSel.includes("active");
+  // "What are you into?" – the tags (CLAUDE.md "Find people – Schritt 1 quer, ein Interessen-Schritt").
+  const [into, setInto] = useState<string[]>([]);
   const isRemote = peopleSel.includes("remote");
   const isWoman = store.users.find((u) => u.id === store.currentUserId)?.gender === "woman";
   const [timeZone, setTimeZone] = useState("");
@@ -145,7 +147,8 @@ export function GoSomewhere() {
   // Before the result (CLAUDE.md "Find my people – Suche und Gefunden"): the search (~2s radar), then – Dev menu, for later – the "found"
   // moment; with "reduce motion" only a short fade.
   const [phase, setPhase] = useState<"search" | "found" | "fade" | null>(null);
-  const foundDemo = useDevSetting("findFound");
+  // The "found" moment (FoundTogether) stays for later – no Dev switch any more (CLAUDE.md "Dev-Menü entschlackt").
+  const foundDemo = false;
   const [query, setQuery] = useState("");
   const autoRef = useRef<number | undefined>(undefined);
   const gatherRef = useRef<number | undefined>(undefined);
@@ -162,7 +165,7 @@ export function GoSomewhere() {
   );
   const today = now === null ? "" : new Date(now).toISOString().slice(0, 10);
   const dur = GO_DURATIONS.find((d) => d.key === duration);
-  const part = { location: { placeIds: (places ?? []).map((p) => p.placeId), labels: (places ?? []).map((p) => p.label) }, months: months ?? [], themes, people: peopleSel, activities: acts, vibe: houseVibe ?? undefined, crewMix: crewMix ?? undefined, creator: isCreator ? (creator ?? undefined) : undefined, filming: isCreator ? (filming ?? undefined) : undefined, durationStep: dur?.step ?? null, budget: budget ?? undefined, languages, womenOnly, workHours, sports };
+  const part = { location: { placeIds: (places ?? []).map((p) => p.placeId), labels: (places ?? []).map((p) => p.label) }, months: months ?? [], themes, people: peopleSel, activities: acts, vibe: houseVibe ?? undefined, crewMix: crewMix ?? undefined, creator: isCreator ? (creator ?? undefined) : undefined, filming: isCreator ? (filming ?? undefined) : undefined, durationStep: dur?.step ?? null, budget: budget ?? undefined, languages, womenOnly, workHours, sports, interests: into };
   const myGender = store.users.find((u) => u.id === me)?.gender ?? null;
   const genderOf = (id: string) => store.users.find((u) => u.id === id)?.gender ?? null;
 
@@ -179,12 +182,12 @@ export function GoSomewhere() {
   }, [hydrated, places, months, dur, themes, intents, me, launch, seekers]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The result: the Houses and the seekers that fit (or what the Dev menu forces).
-  const houseMatches = useMemo(() => (today ? matchedHouses(getVisibleHouses(store.stays, platformPhase), part, today, myGender) : []), [store.stays, platformPhase, today, places, months, peopleSel, acts, houseVibe, crewMix, creator, filming, duration, budget, languages, womenOnly, workHours, sports, myGender]);
-  const houses = houseMatches.map((m) => m.item);
+  const houseMatches = useMemo(() => (today ? matchedHouses(getVisibleHouses(store.stays, platformPhase), part, today, myGender) : []), [store.stays, platformPhase, today, places, months, peopleSel, acts, houseVibe, crewMix, creator, filming, duration, budget, languages, womenOnly, workHours, sports, into, myGender]);
+  const houses = useMemo(() => houseMatches.map((m) => m.item), [houseMatches]);
   // The reasons under each suggestion (CLAUDE.md "Matching-Logik zentral"): 1–2 short lines from the one matching function.
   const reasonsOf = new Map(houseMatches.map((m) => [m.item.id, m.match.reasons.slice(0, 2)])); // eslint-disable-line react-hooks/exhaustive-deps
-  const peopleMatches = useMemo(() => matchedSeekers(seekers, part, me, genderOf, myGender), [seekers, places, months, peopleSel, acts, houseVibe, crewMix, creator, filming, duration, budget, languages, womenOnly, workHours, sports, me, myGender]);
-  const people = peopleMatches.map((m) => m.item);
+  const peopleMatches = useMemo(() => matchedSeekers(seekers, part, me, genderOf, myGender), [seekers, places, months, peopleSel, acts, houseVibe, crewMix, creator, filming, duration, budget, languages, womenOnly, workHours, sports, into, me, myGender]);
+  const people = useMemo(() => peopleMatches.map((m) => m.item), [peopleMatches]);
   const peopleReasons = peopleMatches[0]?.match.reasons.slice(0, 2) ?? []; // eslint-disable-line react-hooks/exhaustive-deps
   // "Not for me": this search's hidden Houses (kept on the search).
   const current = saved.find((x) => x.id === searchId);
@@ -195,7 +198,7 @@ export function GoSomewhere() {
   const shownPeople = people.length ? people : result === "b" ? seekers.filter((k) => k.userId !== me).slice(0, 3) : [];
 
   // Steps: start only with saved searches; each its own address – the browser's back goes step by step.
-  const order: Step[] = GO_STEPS.filter((s) => s !== "start" && !GO_HIDDEN_STEPS.includes(s) && (isCreator || !(GO_CREATOR_STEPS as readonly string[]).includes(s)) && (isActive || !(GO_ACTIVE_STEPS as readonly string[]).includes(s)));
+  const order: Step[] = GO_STEPS.filter((s) => s !== "start" && !GO_HIDDEN_STEPS.includes(s) && (isCreator || !(GO_CREATOR_STEPS as readonly string[]).includes(s)));
   const index = order.indexOf(step);
   const stepBack = useStepHistory(step, (raw) => {
     if ((GO_STEPS as readonly string[]).includes(raw)) setStep(raw as Step);
@@ -327,7 +330,8 @@ export function GoSomewhere() {
       languages,
       ...(isWoman && womenOnly && { womenOnly: true }),
       ...(isRemote && workHours.length > 0 && { workHours, timeZone }),
-      ...(isActive && sports.length > 0 && { sports }),
+      ...(sports.length > 0 && { sports }),
+      ...(into.length > 0 && { interests: into }),
       seenCount: total,
       notify: prev?.notify ?? { email: true, push: false },
     });
@@ -361,6 +365,7 @@ export function GoSomewhere() {
     setWomenOnly(Boolean(s.womenOnly));
     setWorkHours(s.workHours ?? []);
     setSports(s.sports ?? []);
+    setInto(s.interests ?? []);
     setSearchId(s.id);
     go(edit ? "people" : "result");
   };
@@ -393,9 +398,9 @@ export function GoSomewhere() {
   };
   // What a step needs before Next (the single choices have no Next – it keeps its room).
   // budget and details are optional – Next always (details says "Skip" until something is set).
-  const valid = step === "where" ? (places?.length ?? 0) > 0 : step === "when" ? months !== null : step === "long" ? duration !== null : step === "people" ? peopleSel.length > 0 : step === "creatorFormats" ? (creator?.formats.length ?? 0) > 0 : step === "creatorSize" ? Boolean(creator?.size) : step === "creatorFilming" ? filming !== null : step === "vibe" ? true : step === "crewMix" ? crewMix !== null : true;
+  const valid = step === "where" ? (places?.length ?? 0) > 0 : step === "when" ? months !== null : step === "long" ? duration !== null : step === "people" ? peopleSel.length > 0 : step === "creatorFilming" ? filming !== null : step === "vibe" ? true : step === "crewMix" ? crewMix !== null : true;
   // The vibe is optional (CLAUDE.md "Karten radikal vereinfacht"): Next stays, "Skip" without a pick.
-  const autoStep = step === "long" || (step === "vibe" && houseVibe !== null) || step === "crewMix" || step === "creatorSize" || step === "creatorFilming" || step === "start" || step === "result";
+  const autoStep = step === "long" || (step === "vibe" && houseVibe !== null) || step === "crewMix" || step === "creatorFilming" || step === "start" || step === "result";
   const next = () => {
     if (!valid || step === "result" || step === "start") return;
     go(order[index + 1]);
@@ -489,7 +494,7 @@ export function GoSomewhere() {
           </span>
         ) : (
         <Button onClick={next} aria-hidden={autoStep || undefined} tabIndex={autoStep ? -1 : undefined} aria-disabled={!valid || undefined} className={cn("shrink-0 aria-disabled:cursor-not-allowed aria-disabled:bg-ink/10 aria-disabled:text-muted aria-disabled:hover:bg-ink/10", autoStep && "invisible")}>
-          {(step === "activities" && acts.length === 0) || (step === "vibe" && houseVibe === null) || (step === "sports" && sports.length === 0) || (step === "details" && !womenOnly && workHours.length === 0 && languages.length === 1 && languages[0] === "English") ? tf("skip") : t("next")}
+          {(step === "into" && into.length === 0) || (step === "vibe" && houseVibe === null) || (step === "details" && !womenOnly && workHours.length === 0 && languages.length === 1 && languages[0] === "English") ? tf("skip") : t("next")}
         </Button>
         )
       }
@@ -627,8 +632,7 @@ export function GoSomewhere() {
 
         {/* Who · what (CLAUDE.md "Themes in drei Ebenen") – the same tiles as Start a House. */}
         {step === "people" && <PeopleStep value={peopleSel} onChange={pickPeople} />}
-        {step === "activities" && <ActivitiesStep value={acts} onChange={setActs} />}
-        {step === "sports" && <SportsField value={sports} onChange={setSports} />}
+        {step === "into" && <InterestsStep value={into} onChange={setInto} people={peopleSel} />}
         {step === "budget" && (
           <div className="mx-auto w-full max-w-[32rem]">
             <BudgetField value={budget} onChange={setBudget} shortStay={dur !== undefined && dur.weeks.max < SHORT_STAY_WEEKS} />
@@ -642,17 +646,6 @@ export function GoSomewhere() {
           </div>
         )}
 
-        {/* The creator steps – the same components as Start a House. */}
-        {step === "creatorFormats" && <CreatorFormatsStep value={creator?.formats ?? []} onChange={(formats) => setCreator({ formats, size: creator?.size ?? null })} />}
-        {step === "creatorSize" && (
-          <CreatorSizeStep
-            value={creator?.size ?? null}
-            onPick={(size) => {
-              setCreator({ formats: creator?.formats ?? [], size });
-              autoNext("creatorSize");
-            }}
-          />
-        )}
         {step === "creatorFilming" && (
           <CreatorFilmingStep
             value={filming}

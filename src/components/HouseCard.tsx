@@ -161,7 +161,8 @@ export function HouseCard({ stay, onOpen, host, crew = [], notch = "host", foote
   const depthCapsule = depthOn && DEPTH_CAPSULE.includes(depth) ? tDepth(depth) : undefined;
   // "Host from your place" (lib/ownPlaces.ts): "Host lives here" in the same slot, after the urgency and before the depth – never in the
   // Spotlight (like the depth capsule).
-  const homeCapsule = hostLivesHere(stay) ? tPlatform("ownPlace.capsule") : undefined;
+  // Not on one's own cards (footer "status" – the Houses tab, CLAUDE.md "Badges vereinheitlicht": minimal cards); Explore unchanged.
+  const homeCapsule = footer === "explore" && hostLivesHere(stay) ? tPlatform("ownPlace.capsule") : undefined;
   // A real last spot (from the bookings, never an example): "Last spot" top left on every card, in the grid and the shelves too – the one
   // hint; the footer stays the usual "3 of 4 in" (CLAUDE.md "Explore – breite Karte nur für echten letzten Platz").
   // Since "Explore – Karussell, All Houses mit Einschüben" there is no own "Last spots" row: one or two free spots are a badge on the card.

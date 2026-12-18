@@ -411,12 +411,11 @@ function ThreadRowLink({ row, active, onPick }: { row: ThreadRow; active: boolea
         <span className="flex shrink-0 flex-col items-end gap-1 self-stretch justify-center">
           <span className="text-caption tabular-nums text-muted">{time ?? ""}</span>
           {unread ? (
-            <span data-row-unread className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-(--accent) px-1.5 text-badge font-semibold tabular-nums text-on-signal">
-              <span className="sr-only">{t("unreadCount", { count: unreadCount })}</span>
-              <span aria-hidden>{unreadCount > 99 ? "99+" : unreadCount}</span>
+            <span data-row-unread className="inline-flex">
+              <CountBadge count={unreadCount} inline label={t("unreadCount", { count: unreadCount })} />
             </span>
           ) : (
-            <span aria-hidden className="h-5" />
+            <span aria-hidden className="h-4" />
           )}
         </span>
       </span>
@@ -522,7 +521,7 @@ function RailCircle({ row, active, href }: { row: ThreadRow; active: boolean; hr
       {unread && (
         <>
           <span className="sr-only">{t("unreadCount", { count: unreadCount })}</span>
-          <CountBadge count={unreadCount} />
+          <CountBadge count={unreadCount} side="right" />
         </>
       )}
     </Link>

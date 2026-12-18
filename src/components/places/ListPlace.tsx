@@ -1,85 +1,77 @@
 "use client";
 
-// "List your place" (CLAUDE.md "Eigentümer-Bereich – Grundgerüst"): Start a House's FlowShell, one question a screen, no scrolling, a progress
-// bar – Type → Location → Bedrooms, bathrooms, max guests → Photos (at least 5, drag to order) → Price a month + minimum stay → Calendar
-// (periods, an iCal import link, the place's own Simpulo iCal link – mock) → Payouts (the embedded Connect onboarding's slot, mock) → Review
-// & send → "In review" (Simpulo checks every place). Earlier (CLAUDE.md "Simpulo Places"): an owner lists a place – booked only ever as a House (Crew or Hosted), never alone, no
-// night calendar, no single guests. Calm steps on one page, the progress on top (Open a House's look, .create-flow): Place type → Location →
-// Photos (at least 5) → Rooms & beds → Work setup → Availability (periods) → Price (a month for the whole place or per room; 0 % for owners,
-// "Crews pay …" live, the Airbnb tip) → Do you live there? (→ a Hosted House) → "I'm allowed to rent this place for stays of 2+ weeks" (required) →
-// Review (the payout slot, prepared). Sent: status "in review", the card in Owner view › Places (the flow switches to the Owner view – CLAUDE.md "Besitzer-Ansicht"). Mock – no real payments.
+// "Rent out a place" – the owner onboarding in FOUR steps (CLAUDE.md "Eigentümer-Onboarding mit Identitätsprüfung"): Start a House's
+// FlowShell, one group of questions a screen, no scrolling. ⓪ Phone + SMS code (mock: 123456) ① Type + location (+ an optional link to the place's listing elsewhere) ② Bedrooms, bathrooms,
+// max guests, price a month, minimum stay (1 month by default) ③ Photos (at least 3) + the owner's promise + an optional registration
+// number → "Save place": a draft until the owner's identity is checked (then "In review"), straight to the owner dashboard. The title is suggested ("Villa in Canggu · 4 bedrooms"), changeable later.
+// Calendar import, payouts, more photos, house rules and filming live in Today's "Finish your setup". Mock – no real payments.
 import { Check, ChevronLeft, ChevronRight, Minus, Plus, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
-import { PayoutOnboardingSlot } from "@/components/payments/Slots";
 import { Button } from "@/components/ui/ActionButton";
 import { FlowShell } from "@/components/flow/FlowShell";
-import { copyText } from "@/lib/clipboard";
-import { simpuloIcalUrl } from "@/lib/data/ownerMock";
 import { Img } from "@/components/ui/Img";
 import { Input } from "@/components/ui/Input";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { useToast } from "@/components/ui/Toast";
 import { useFormat } from "@/i18n/format";
-import { MIN_PLACE_PHOTOS, MIN_STAY_WEEKS, placeById, placeFromListing } from "@/lib/ownPlaces";
+import { MIN_LISTING_PHOTOS, placeById, placeFromListing } from "@/lib/ownPlaces";
 import { useStore } from "@/lib/store";
-import type { Currency, PlaceExtra, PlaceListing, PlaceType } from "@/lib/types";
+import type { Currency, PlaceListing, PlaceType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useSetViewMode } from "@/lib/viewMode";
-import { feeForMonth, FIRST_MONTH_FEE_PERCENT, FOUNDING_OWNER_MONTHS, OWNER_FEE } from "@/lib/fees";
+import { getCurrentUser } from "@/lib/store";
+import { isIdentityVerified } from "@/lib/ownerIdentity";
+import { feeForMonth } from "@/lib/fees";
 
-const STEPS = ["type", "location", "rooms", "photos", "price", "calendar", "payouts", "review"] as const;
+const STEPS = ["phone", "basics", "details", "photos"] as const;
+/** The mock SMS code (no real SMS). */
+const MOCK_SMS_CODE = "123456";
 type Step = (typeof STEPS)[number];
-/** Whole house · Villa · Large apartment (CLAUDE.md "Eigentümer-Bereich – Grundgerüst"); older listings may carry loft or coliving. */
-const TYPES: readonly PlaceType[] = ["house", "villa", "apartment"];
+/** Whole house · Villa · Large apartment · Other; older listings may carry loft or coliving. */
+const TYPES: readonly PlaceType[] = ["house", "villa", "apartment", "other"];
 /** The kind of place in config/accommodation.ts for each listing type. */
-const ACCOMMODATION_OF: Record<PlaceType, string> = { villa: "villa", apartment: "large-apartment", coliving: "coliving", house: "house", loft: "large-apartment" };
-const DAY_MS = 86_400_000;
+const ACCOMMODATION_OF: Record<PlaceType, string> = { villa: "villa", apartment: "large-apartment", coliving: "coliving", house: "house", loft: "large-apartment", other: "house" };
+/** A month on the minimum-stay stepper, in the listing's weeks. */
+const WEEKS_A_MONTH = 4;
 
 interface Draft {
-  title: string;
   type: PlaceType | null;
   city: string;
   area: string;
   country: string;
-  photos: string[];
-  roomKinds: ("private" | "shared")[];
-  beds: number;
-  wifi: string;
-  desks: number;
-  extras: string[];
-  minStayWeeks: number;
-  availability: { from: string; to: string }[];
-  priceMode: "month" | "room";
+  listedUrl: string;
+  bedrooms: number;
+  bathrooms: number;
+  guests: number;
   amount: string;
   currency: Currency;
-  ownerHosts: boolean | null;
+  minStayMonths: number;
+  photos: string[];
   license: boolean;
-  // Crew-ready (CLAUDE.md "Crew-ready-Standard")
-  entireUnit: boolean | null;
-  bedroomsWithDoor: number;
-  bathrooms: number;
-  commonArea: boolean;
-  kitchen: boolean;
-  photosPerBedroom: boolean;
-  crewExtras: PlaceExtra[];
-  icalImport: string;
-  payoutStatus: "none" | "pending" | "ready";
+  registration: string;
 }
 
-const EMPTY: Draft = { title: "", type: null, city: "", area: "", country: "", photos: [], roomKinds: ["private", "private", "private"], beds: 3, wifi: "", desks: 2, extras: [], minStayWeeks: 4, availability: [{ from: "", to: "" }], priceMode: "month", amount: "", currency: "EUR", ownerHosts: false, license: false, entireUnit: true, bedroomsWithDoor: 3, bathrooms: 2, commonArea: true, kitchen: true, photosPerBedroom: false, crewExtras: [], icalImport: "", payoutStatus: "none" };
+const EMPTY: Draft = { type: null, city: "", area: "", country: "", listedUrl: "", bedrooms: 3, bathrooms: 2, guests: 4, amount: "", currency: "EUR", minStayMonths: 1, photos: [], license: false, registration: "" };
+const isUrl = (s: string) => /^https?:\/\/\S+\.\S+/.test(s.trim());
 
-/** A period is long enough: at least the minimum stay. */
-const periodOk = (p: { from: string; to: string }, weeks: number) => Boolean(p.from && p.to) && (Date.parse(p.to) - Date.parse(p.from)) / DAY_MS >= weeks * 7;
+/** The next twelve months from the first of next month – the onboarding has no calendar; the owner changes it in Calendar. */
+function defaultAvailability(): { from: string; to: string }[] {
+  const now = new Date();
+  const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+  const to = new Date(Date.UTC(now.getUTCFullYear() + 1, now.getUTCMonth() + 1, 0));
+  return [{ from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) }];
+}
 
 export function ListPlace() {
   const t = useTranslations("listPlace");
+  const ts = useTranslations("listPlace.short");
   const store = useStore();
   const router = useRouter();
   const showToast = useToast();
   const f = useFormat();
-  // Listing a place (also straight after signing in on /list-your-place): you're in the Owner view from here on.
+  // Listing a place: you're in the Owner view from here on.
   const setViewMode = useSetViewMode();
   useEffect(() => setViewMode("owner"), [setViewMode]);
   // ?edit=<place> (Edit on the place's page): the steps filled from the listing, saving keeps its status.
@@ -91,95 +83,120 @@ export function ListPlace() {
   const [d, setD] = useState<Draft>(() => {
     const l = editing?.listing;
     if (!editing || !l) return EMPTY;
-    return { title: editing.name, type: l.type, city: l.location.city, area: l.location.area, country: l.location.country, photos: editing.photos, roomKinds: l.roomKinds, beds: l.beds, wifi: l.workspace.wifiMbps ? String(l.workspace.wifiMbps) : "", desks: l.workspace.desks, extras: l.extras, minStayWeeks: l.minStayWeeks, availability: l.availability, priceMode: l.price.mode, amount: String(l.price.mode === "room" ? l.price.amount * l.roomKinds.length : l.price.amount), currency: editing.currency, ownerHosts: l.ownerHosts, license: l.licenseConfirmed, entireUnit: l.crew?.entireUnit ?? null, bedroomsWithDoor: l.crew?.bedroomsWithDoor ?? l.roomKinds.length, bathrooms: l.bathrooms ?? l.crew?.bathrooms ?? 1, commonArea: l.crew?.commonArea ?? false, kitchen: l.crew?.kitchen ?? false, photosPerBedroom: l.crew?.photosPerBedroom ?? false, crewExtras: l.crew?.extras ?? [], icalImport: l.icalImportUrl ?? "", payoutStatus: l.payoutStatus ?? "none" };
+    return {
+      type: l.type,
+      city: l.location.city,
+      area: l.location.area,
+      country: l.location.country,
+      listedUrl: l.listedUrl ?? "",
+      bedrooms: l.roomKinds.length,
+      bathrooms: l.bathrooms ?? l.crew?.bathrooms ?? 1,
+      guests: l.maxGuests ?? l.beds,
+      amount: String(l.price.mode === "room" ? l.price.amount * l.roomKinds.length : l.price.amount),
+      currency: editing.currency,
+      minStayMonths: Math.max(1, Math.round(l.minStayWeeks / WEEKS_A_MONTH)),
+      photos: editing.photos,
+      license: l.licenseConfirmed,
+      registration: l.registrationNumber ?? "",
+    };
   });
-  const [stepIndex, setStepIndex] = useState(0);
+  // ⓪ The phone (once per account – a confirmed number is kept on the profile; only the team sees it).
+  const me = getCurrentUser(store);
+  const [phone, setPhone] = useState(me?.ownerPhone?.number ?? "");
+  const [codeSent, setCodeSent] = useState(false);
+  const [code, setCode] = useState("");
+  const [phoneOk, setPhoneOk] = useState(Boolean(me?.ownerPhone));
+  const phoneValid = /^\+?[\d\s()-]{7,20}$/.test(phone.trim());
+  const [stepIndex, setStepIndex] = useState(() => (me?.ownerPhone ? 1 : 0));
   const step: Step = STEPS[stepIndex];
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
   const amount = Number(d.amount.replace(/[^\d]/g, "")) || 0;
+  const linkBad = d.listedUrl.trim() !== "" && !isUrl(d.listedUrl);
 
   const ok: Record<Step, boolean> = {
-    type: d.type !== null && d.title.trim().length > 0,
-    location: d.city.trim().length > 0 && d.country.trim().length > 0,
-    rooms: d.roomKinds.length > 0 && d.beds >= d.roomKinds.length,
-    photos: d.photos.length >= MIN_PLACE_PHOTOS,
-    price: amount > 0,
-    calendar: d.availability.length > 0 && d.availability.every((p) => periodOk(p, d.minStayWeeks)) && (!d.icalImport || /^https?:\/\//.test(d.icalImport)),
-    // Payouts can come later – the place goes to review either way.
-    payouts: true,
-    review: d.license,
+    phone: phoneOk,
+    basics: d.type !== null && d.city.trim().length > 0 && d.country.trim().length > 0 && !linkBad,
+    details: amount > 0 && d.guests >= 1,
+    photos: d.photos.length >= MIN_LISTING_PHOTOS && d.license,
   };
 
-  const listing = (draft = false): PlaceListing => ({
-    type: d.type ?? "house",
-    location: { city: d.city.trim(), area: d.area.trim(), country: d.country.trim() },
-    roomKinds: d.roomKinds,
-    beds: d.beds,
-    workspace: { wifiMbps: Number(d.wifi) || null, desks: d.desks },
-    extras: d.extras,
-    minStayWeeks: d.minStayWeeks,
-    availability: d.availability.toSorted((a, b) => a.from.localeCompare(b.from)),
-    price: { mode: "month", amount },
-    ownerHosts: Boolean(d.ownerHosts),
-    // Sent again after "Needs changes": back in review.
-    // A draft while filling in; sent: "In review" (also after "Needs changes" and from a draft); an edit keeps live / paused.
-    status: draft ? "draft" : editing?.listing && !["needs_changes", "draft"].includes(editing.listing.status) ? editing.listing.status : "in_review",
-    licenseConfirmed: d.license,
-    crew: { entireUnit: Boolean(d.entireUnit), bedroomsWithDoor: d.bedroomsWithDoor, bathrooms: d.bathrooms, commonArea: d.commonArea, kitchen: d.kitchen, photosPerBedroom: d.photosPerBedroom, extras: d.crewExtras },
-    maxGuests: d.beds,
-    bathrooms: d.bathrooms,
-    ...(d.icalImport && { icalImportUrl: d.icalImport }),
-    payoutStatus: d.payoutStatus,
-    ...(editing?.listing?.review && { review: editing.listing.review }),
-    ...(editing?.listing?.createdByAdmin && { createdByAdmin: true }),
-  });
+  // The suggested title (changeable later on the place's page): "Villa in Canggu · 4 bedrooms".
+  const title = d.type && d.city.trim() ? ts("autoTitle", { type: t(`types.${d.type}`), city: d.city.trim(), rooms: d.bedrooms }) : "";
 
-  // The draft (CLAUDE.md "Einstieg für Besitzer"): saved from the first step on – the view switch appears with it, and it's in Owner › Places.
+  const listing = (draft = false): PlaceListing => {
+    const l = editing?.listing;
+    return {
+      type: d.type ?? "house",
+      location: { city: d.city.trim(), area: d.area.trim(), country: d.country.trim() },
+      roomKinds: Array.from({ length: d.bedrooms }, (_, i) => l?.roomKinds[i] ?? ("private" as const)),
+      beds: Math.max(d.guests, d.bedrooms),
+      workspace: l?.workspace ?? { wifiMbps: null, desks: 0 },
+      extras: l?.extras ?? [],
+      minStayWeeks: d.minStayMonths * WEEKS_A_MONTH,
+      availability: l?.availability?.length ? l.availability : defaultAvailability(),
+      price: { mode: "month", amount },
+      ownerHosts: l?.ownerHosts ?? false,
+      // A draft while filling in; saved: "In review" once the owner's identity is checked, else a draft that waits for it (`submittedAt`);
+      // an edit keeps live / paused.
+      status: draft ? "draft" : l && !["needs_changes", "draft"].includes(l.status) ? l.status : isIdentityVerified(me) ? "in_review" : "draft",
+      ...(!draft && { submittedAt: l?.submittedAt ?? new Date().toISOString() }),
+      licenseConfirmed: d.license,
+      crew: { entireUnit: true, bedroomsWithDoor: d.bedrooms, bathrooms: d.bathrooms, commonArea: l?.crew?.commonArea ?? true, kitchen: l?.crew?.kitchen ?? true, photosPerBedroom: l?.crew?.photosPerBedroom ?? false, extras: l?.crew?.extras ?? [] },
+      maxGuests: d.guests,
+      bathrooms: d.bathrooms,
+      ...(d.listedUrl.trim() && isUrl(d.listedUrl) && { listedUrl: d.listedUrl.trim() }),
+      ...(d.registration.trim() && { registrationNumber: d.registration.trim().slice(0, 60) }),
+      ...(l?.icalImportUrl && { icalImportUrl: l.icalImportUrl }),
+      payoutStatus: l?.payoutStatus ?? "none",
+      ...(l?.houseRules && { houseRules: l.houseRules }),
+      ...(l?.filmingAllowed !== undefined && { filmingAllowed: l.filmingAllowed }),
+      ...(l?.proofFile && { proofFile: l.proofFile }),
+      ...(l?.review && { review: l.review }),
+      ...(l?.createdByAdmin && { createdByAdmin: true }),
+    };
+  };
+
+  // The draft (CLAUDE.md "Einstieg für Besitzer"): saved from the first step on – "Your rentals" appears with it.
   const [draftId, setDraftId] = useState<string | null>(null);
   const placeOf = (l: PlaceListing, id: string) =>
-    placeFromListing({ id, ownerId: store.currentUserId ?? "", name: d.title.trim(), accommodationType: ACCOMMODATION_OF[l.type], photos: d.photos, currency: d.currency, createdAt: editing?.createdAt ?? new Date().toISOString() }, l);
-  const saveDraft = () => {
-    // A live or paused listing being edited isn't a draft – it's saved on "Save".
-    if (editing && editing.listing?.status !== "draft") return;
-    const l = listing(true);
-    const id = editing?.id ?? draftId;
-    if (id) return store.updatePlace(id, { ...placeOf(l, id), id, ownerId: store.currentUserId ?? "" });
+    placeFromListing({ id, ownerId: store.currentUserId ?? "", name: editing?.name ?? title, accommodationType: ACCOMMODATION_OF[l.type], photos: d.photos, currency: d.currency, createdAt: editing?.createdAt ?? new Date().toISOString() }, l);
+  const addNew = (l: PlaceListing) => {
     const { id: _id, ownerId: _owner, createdAt: _at, ...draft } = placeOf(l, "");
     void _id;
     void _owner;
     void _at;
-    const added = store.addPlace(draft);
+    return store.addPlace(draft);
+  };
+  const saveDraft = () => {
+    if (editing && editing.listing?.status !== "draft") return;
+    const l = listing(true);
+    const id = editing?.id ?? draftId;
+    if (id) return store.updatePlace(id, { ...placeOf(l, id), id, ownerId: store.currentUserId ?? "" });
+    const added = addNew(l);
     if (added) setDraftId(added);
   };
 
   const submit = () => {
     const l = listing();
-    if (draftId) {
-      store.updatePlace(draftId, { ...placeOf(l, draftId), id: draftId, ownerId: store.currentUserId ?? "" });
-      showToast(t("sent"));
-      router.push("/owner/places");
+    const id = editing?.id ?? draftId;
+    if (id) {
+      store.updatePlace(id, { ...placeOf(l, id), id, ownerId: editing?.ownerId ?? store.currentUserId ?? "" });
+      showToast(editing && editing.listing?.status !== "draft" ? t("saved") : t("sent"));
+      router.push(editing && editing.listing?.status !== "draft" ? `/places/${id}` : "/owner/today");
       return;
     }
-    const base = { id: editing?.id ?? "", ownerId: store.currentUserId ?? "", name: d.title.trim(), accommodationType: ACCOMMODATION_OF[l.type], photos: d.photos, currency: d.currency, createdAt: editing?.createdAt ?? new Date().toISOString() };
-    const place = placeFromListing(base, l);
-    if (editing) {
-      store.updatePlace(editing.id, { ...place, id: editing.id, ownerId: editing.ownerId });
-      showToast(t("saved"));
-      router.push(`/places/${editing.id}`);
-      return;
-    }
-    const { id: _id, ownerId: _owner, createdAt: _at, ...draft } = place;
-    void _id;
-    void _owner;
-    void _at;
-    const id = store.addPlace(draft);
-    if (!id) return;
+    if (!addNew(l)) return;
     showToast(t("sent"));
-    router.push("/owner/places");
+    // Straight into the owner dashboard – "In review" with its setup checklist.
+    router.push("/owner/today");
   };
 
   const next = () => {
     if (stepIndex === STEPS.length - 1) return submit();
+    if (step === "phone") {
+      if (!me?.ownerPhone || me.ownerPhone.number !== phone.trim()) store.updateCurrentUser({ ownerPhone: { number: phone.trim(), verifiedAt: new Date().toISOString() } });
+      return setStepIndex(1);
+    }
     saveDraft();
     setStepIndex((i) => i + 1);
   };
@@ -191,12 +208,6 @@ export function ListPlace() {
     const urls = [...files].filter((file) => file.type.startsWith("image/")).map((file) => URL.createObjectURL(file));
     set({ photos: [...d.photos, ...urls].slice(0, 20) });
   };
-
-  // What crews pay: the owner's price plus the guests' service fee (the owner pays nothing – CLAUDE.md "List your place").
-  const crewsPay = Math.round(amount + feeForMonth(1, amount));
-
-  // Drag to reorder the photos (the first is the cover) – HTML5 drag and drop, plus ← → buttons for touch and keyboards.
-  const [dragFrom, setDragFrom] = useState<number | null>(null);
   const movePhoto = (from: number, to: number) => {
     if (from === to || to < 0 || to >= d.photos.length) return;
     const list = [...d.photos];
@@ -204,21 +215,22 @@ export function ListPlace() {
     list.splice(to, 0, moved);
     set({ photos: list });
   };
-  const ical = simpuloIcalUrl(editing?.id ?? draftId ?? "new-place");
-  const [copied, setCopied] = useState(false);
+
+  // What crews pay: the owner's price plus the guests' service fee.
+  const crewsPay = Math.round(amount + feeForMonth(1, amount));
 
   const stepHead = (
     <div key={step} className="animate-[fade-in_200ms_ease-out] motion-reduce:animate-none">
-      <h1 className="text-h1 text-ink">{t(`questions.${step}`)}</h1>
-      {t.has(`subtitles.${step}` as "subtitles.type") && <p className="mt-2 max-w-[60ch] text-body text-muted">{t(`subtitles.${step}` as "subtitles.type")}</p>}
+      <h1 className="text-h1 text-ink">{ts(`questions.${step}`)}</h1>
+      <p className="mt-2 max-w-[60ch] text-body text-muted">{ts(`subtitles.${step}`)}</p>
     </div>
   );
   const actions = (
     <Button onClick={next} disabled={!ok[step]}>
-      {step === "review" ? (
+      {step === "photos" ? (
         <>
           <Check aria-hidden />
-          {editing ? t("save") : t("submit")}
+          {editing && editing.listing?.status !== "draft" ? t("save") : ts("savePlace")}
         </>
       ) : (
         t("next")
@@ -239,86 +251,89 @@ export function ListPlace() {
       stepHead={stepHead}
       className="create-flow animate-[fade-in_150ms_ease-out] motion-reduce:animate-none"
     >
-        <div key={step} className="flex w-full flex-col gap-5 animate-[fade-in_200ms_ease-out] motion-reduce:animate-none">
-          {step === "type" && (
-            <>
-              <div className="grid gap-2 sm:grid-cols-3">
-                {TYPES.map((type) => (
-                  <button key={type} type="button" onClick={() => set({ type })} aria-pressed={d.type === type} className={cn("flex h-20 items-center justify-center rounded-(--card-radius) px-4 text-body font-semibold transition-colors", d.type === type ? "bg-ink text-(--text-inverse)" : "bg-(--create-option) text-ink hover:bg-ink/6")}>
-                    {t(`types.${type}`)}
-                  </button>
-                ))}
+      <div key={step} className="flex w-full flex-col gap-4 animate-[fade-in_200ms_ease-out] motion-reduce:animate-none">
+        {step === "phone" && (
+          <>
+            <label className="flex flex-col gap-2">
+              <span className="text-small text-muted">{ts("phoneLabel")}</span>
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  value={phone}
+                  onChange={(e) => {
+                    setPhone(e.target.value.slice(0, 20));
+                    setPhoneOk(false);
+                    setCodeSent(false);
+                    setCode("");
+                  }}
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="+49 151 2345678"
+                  className="min-w-0 flex-1"
+                />
+                <Button variant="secondary" onClick={() => setCodeSent(true)} disabled={!phoneValid || phoneOk}>
+                  {codeSent ? ts("resend") : ts("sendCode")}
+                </Button>
               </div>
+              <span className="text-small text-muted">{ts("phoneHint")}</span>
+            </label>
+            {codeSent && !phoneOk && (
               <label className="flex flex-col gap-2">
-                <span className="text-small text-muted">{t("titleLabel")}</span>
-                <Input value={d.title} onChange={(e) => set({ title: e.target.value.slice(0, 60) })} placeholder={t("titlePlaceholder")} />
+                <span className="text-small text-muted">{ts("codeLabel")}</span>
+                <Input
+                  value={code}
+                  onChange={(e) => {
+                    const v = e.target.value.replace(/\D/g, "").slice(0, 6);
+                    setCode(v);
+                    if (v === MOCK_SMS_CODE) setPhoneOk(true);
+                  }}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  placeholder="123456"
+                  aria-invalid={code.length === 6 && code !== MOCK_SMS_CODE ? true : undefined}
+                  className="max-w-[200px] tracking-widest"
+                />
+                <span className={cn("text-small", code.length === 6 && code !== MOCK_SMS_CODE ? "text-danger" : "text-muted")}>{code.length === 6 && code !== MOCK_SMS_CODE ? ts("codeWrong") : ts("codeMock", { code: MOCK_SMS_CODE })}</span>
               </label>
-            </>
-          )}
-          {step === "location" && (
-            <>
+            )}
+            {phoneOk && (
+              <p className="flex items-center gap-2 text-body font-medium text-ink">
+                <Check aria-hidden className="size-4" />
+                {ts("phoneConfirmed")}
+              </p>
+            )}
+          </>
+        )}
+        {step === "basics" && (
+          <>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {TYPES.map((type) => (
+                <button key={type} type="button" onClick={() => set({ type })} aria-pressed={d.type === type} className={cn("flex h-16 items-center justify-center rounded-(--card-radius) px-3 text-body font-semibold transition-colors", d.type === type ? "bg-ink text-(--text-inverse)" : "bg-(--create-option) text-ink hover:bg-ink/6")}>
+                  {t(`types.${type}`)}
+                </button>
+              ))}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
               <Field label={t("city")} value={d.city} onChange={(city) => set({ city })} placeholder="Canggu" />
               <Field label={t("area")} value={d.area} onChange={(area) => set({ area })} placeholder="Berawa" />
               <Field label={t("country")} value={d.country} onChange={(country) => set({ country })} placeholder="Indonesia" />
-            </>
-          )}
-          {step === "rooms" && (
-            <>
-              <Stepper label={t("bedrooms")} value={d.roomKinds.length} min={1} max={20} onChange={(n) => set({ roomKinds: Array.from({ length: n }, (_, i) => d.roomKinds[i] ?? ("private" as const)), bedroomsWithDoor: n, beds: Math.max(d.beds, n) })} />
-              <Stepper label={t("crew.bathrooms")} value={d.bathrooms} min={1} max={20} onChange={(bathrooms) => set({ bathrooms })} />
-              <Stepper label={t("maxGuests")} value={d.beds} min={d.roomKinds.length} max={40} onChange={(beds) => set({ beds })} />
-              <div className="flex flex-wrap gap-2 pt-2">
-                <PanelCapsule on={d.commonArea} onClick={() => set({ commonArea: !d.commonArea })}>{t("crew.commonArea")}</PanelCapsule>
-                <PanelCapsule on={d.kitchen} onClick={() => set({ kitchen: !d.kitchen })}>{t("crew.kitchen")}</PanelCapsule>
-              </div>
-            </>
-          )}
-          {step === "photos" && (
-            <>
-              <p className="text-body text-muted">{t("photosHint", { min: MIN_PLACE_PHOTOS, count: d.photos.length })}</p>
-              <ul className="grid grid-cols-4 gap-2">
-                {d.photos.map((src, i) => (
-                  <li
-                    key={src}
-                    draggable
-                    onDragStart={() => setDragFrom(i)}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={() => {
-                      if (dragFrom !== null) movePhoto(dragFrom, i);
-                      setDragFrom(null);
-                    }}
-                    className={cn("relative aspect-square cursor-grab overflow-hidden rounded-2xl bg-ink/5", dragFrom === i && "opacity-50")}
-                  >
-                    <Img src={src} alt="" fill sizes="160px" className="pointer-events-none object-cover" unoptimized={src.startsWith("blob:")} />
-                    {i === 0 && <span className="absolute left-2 top-2 rounded-full bg-(--image-badge) px-2 py-0.5 text-small font-semibold text-on-image backdrop-blur-[12px]">{t("cover")}</span>}
-                    <button type="button" onClick={() => set({ photos: d.photos.filter((_, j) => j !== i) })} aria-label={t("removePhoto")} className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-(--image-badge) text-on-image backdrop-blur-[12px]">
-                      <X aria-hidden className="size-3.5" />
-                    </button>
-                    <div className="absolute inset-x-2 bottom-2 flex justify-between">
-                      <button type="button" onClick={() => movePhoto(i, i - 1)} disabled={i === 0} aria-label={t("moveEarlier")} className="grid size-7 place-items-center rounded-full bg-(--image-badge) text-on-image backdrop-blur-[12px] disabled:opacity-0">
-                        <ChevronLeft aria-hidden className="size-3.5" />
-                      </button>
-                      <button type="button" onClick={() => movePhoto(i, i + 1)} disabled={i === d.photos.length - 1} aria-label={t("moveLater")} className="grid size-7 place-items-center rounded-full bg-(--image-badge) text-on-image backdrop-blur-[12px] disabled:opacity-0">
-                        <ChevronRight aria-hidden className="size-3.5" />
-                      </button>
-                    </div>
-                  </li>
-                ))}
-                <li>
-                  <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-ink/25 text-small text-muted transition-colors hover:border-ink/50 hover:text-ink">
-                    <Plus aria-hidden className="size-5" />
-                    {t("addPhotos")}
-                    <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => onPhotos(e.target.files)} />
-                  </label>
-                </li>
-              </ul>
-              <p className="text-small text-muted">{t("dragHint")}</p>
-            </>
-          )}
-          {step === "price" && (
-            <>
+            </div>
+            <label className="flex flex-col gap-2">
+              <span className="text-small text-muted">{ts("listedLabel")}</span>
+              <Input value={d.listedUrl} onChange={(e) => set({ listedUrl: e.target.value.slice(0, 300) })} inputMode="url" placeholder="https://www.airbnb.com/rooms/…" aria-invalid={linkBad || undefined} />
+              <span className={cn("text-small", linkBad ? "text-danger" : "text-muted")}>{linkBad ? ts("listedInvalid") : ts("listedHint")}</span>
+            </label>
+          </>
+        )}
+        {step === "details" && (
+          <>
+            <Stepper label={t("bedrooms")} value={d.bedrooms} min={1} max={20} onChange={(bedrooms) => set({ bedrooms, guests: Math.max(d.guests, bedrooms) })} />
+            <Stepper label={t("crew.bathrooms")} value={d.bathrooms} min={1} max={20} onChange={(bathrooms) => set({ bathrooms })} />
+            <Stepper label={t("maxGuests")} value={d.guests} min={1} max={40} onChange={(guests) => set({ guests })} />
+            <div className="flex flex-col gap-2 pt-1">
+              <span className="text-small text-muted">{t("pricePerMonth")}</span>
               <div className="flex flex-wrap items-center gap-2">
-                <Input value={d.amount} onChange={(e) => set({ amount: e.target.value.replace(/[^\d]/g, "").slice(0, 10) })} inputMode="numeric" placeholder="3000" aria-label={t("pricePerMonth")} className="max-w-[220px]" />
+                <Input value={d.amount} onChange={(e) => set({ amount: e.target.value.replace(/[^\d]/g, "").slice(0, 10) })} inputMode="numeric" placeholder="3000" aria-label={t("pricePerMonth")} className="max-w-[200px]" />
                 <div className="flex gap-1.5">
                   {(["EUR", "USD", "THB", "IDR"] as const).map((c) => (
                     <PanelCapsule key={c} on={d.currency === c} onClick={() => set({ currency: c })}>
@@ -327,109 +342,64 @@ export function ListPlace() {
                   ))}
                 </div>
               </div>
-              {amount > 0 && <p className="text-body text-ink">{t("crewsPay", { price: f.price(crewsPay, d.currency), you: f.price(amount, d.currency) })}</p>}
-              <Stepper label={t("minStay")} value={d.minStayWeeks} min={MIN_STAY_WEEKS} max={52} onChange={(minStayWeeks) => set({ minStayWeeks })} suffix={t("weeks")} />
-              <p className="text-small text-muted">{t("feeHint", { months: FOUNDING_OWNER_MONTHS, later: Math.round(OWNER_FEE * 100), guest: FIRST_MONTH_FEE_PERCENT })}</p>
-            </>
-          )}
-          {step === "calendar" && (
-            <>
-              <ul className="flex flex-col gap-3">
-                {d.availability.map((p, i) => (
-                  <li key={i} className="flex flex-wrap items-end gap-2">
-                    <label className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="text-small text-muted">{t("from")}</span>
-                      <Input type="date" value={p.from} onChange={(e) => set({ availability: d.availability.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)) })} />
-                    </label>
-                    <label className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="text-small text-muted">{t("to")}</span>
-                      <Input type="date" value={p.to} min={p.from || undefined} onChange={(e) => set({ availability: d.availability.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)) })} />
-                    </label>
-                    {d.availability.length > 1 && (
-                      <button type="button" onClick={() => set({ availability: d.availability.filter((_, j) => j !== i) })} aria-label={t("removePeriod")} className="grid size-10 place-items-center rounded-full text-muted hover:bg-ink/5 hover:text-ink">
-                        <X aria-hidden className="size-4" />
-                      </button>
-                    )}
-                    {p.from && p.to && !periodOk(p, d.minStayWeeks) && <p className="w-full text-small text-danger">{t("periodTooShort", { weeks: d.minStayWeeks })}</p>}
-                  </li>
-                ))}
-              </ul>
-              <button type="button" onClick={() => set({ availability: [...d.availability, { from: "", to: "" }] })} className="inline-flex items-center gap-1 self-start text-body font-medium text-ink hover:underline">
-                <Plus aria-hidden className="size-4" />
-                {t("addPeriod")}
-              </button>
-              <Field label={t("icalImport")} value={d.icalImport} onChange={(icalImport) => set({ icalImport: icalImport.trim().slice(0, 300) })} placeholder="https://www.airbnb.com/calendar/ical/…" />
-              <div className="flex flex-col gap-2">
-                <span className="text-small text-muted">{t("icalExport")}</span>
-                <div className="flex items-center gap-2">
-                  <Input value={ical} readOnly aria-label={t("icalExport")} className="min-w-0 flex-1" />
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={async () => {
-                      await copyText(ical);
-                      setCopied(true);
-                    }}
-                  >
-                    {copied ? t("copied") : t("copy")}
-                  </Button>
-                </div>
-                <p className="text-small text-muted">{t("icalNote")}</p>
-              </div>
-            </>
-          )}
-          {step === "payouts" && (
-            <>
-              <p className="text-body text-muted">{t("payoutsText")}</p>
-              {d.payoutStatus === "ready" ? (
-                <p className="flex items-center gap-2 text-h3 text-ink">
-                  <Check aria-hidden className="size-5" />
-                  {t("payoutsReady")}
-                </p>
-              ) : (
-                <PayoutOnboardingSlot onDone={async () => set({ payoutStatus: "ready" })} only="bank" />
-              )}
-              <p className="text-small text-muted">{t("payoutsLater")}</p>
-            </>
-          )}
-          {step === "review" && (
-            <>
-              <ul className="flex flex-col divide-y divide-ink/8">
-                <Row label={t("review.place")} value={`${d.title} · ${d.type ? t(`types.${d.type}`) : ""}`} onEdit={() => setStepIndex(STEPS.indexOf("type"))} />
-                <Row label={t("review.location")} value={[d.area, d.city, d.country].filter(Boolean).join(", ")} onEdit={() => setStepIndex(STEPS.indexOf("location"))} />
-                <Row label={t("review.rooms")} value={t("roomsLine2", { rooms: d.roomKinds.length, baths: d.bathrooms, guests: d.beds })} onEdit={() => setStepIndex(STEPS.indexOf("rooms"))} />
-                <Row label={t("review.photos")} value={t("photosCount", { count: d.photos.length })} onEdit={() => setStepIndex(STEPS.indexOf("photos"))} />
-                <Row label={t("review.price")} value={`${f.price(amount, d.currency)} ${t("priceSuffix.month")} · ${t("minStayShort", { weeks: d.minStayWeeks })}`} onEdit={() => setStepIndex(STEPS.indexOf("price"))} />
-                <Row label={t("review.availability")} value={d.availability.map((p) => f.longRange(p.from, p.to) ?? "").join(" · ")} onEdit={() => setStepIndex(STEPS.indexOf("calendar"))} />
-                <Row label={t("review.payouts")} value={d.payoutStatus === "ready" ? t("payoutsReady") : t("payoutsMissing")} onEdit={() => setStepIndex(STEPS.indexOf("payouts"))} />
-              </ul>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-small text-muted">{t("questions.live")}</span>
-                <PanelCapsule on={d.ownerHosts === true} onClick={() => set({ ownerHosts: true })}>{t("liveYes")}</PanelCapsule>
-                <PanelCapsule on={d.ownerHosts !== true} onClick={() => set({ ownerHosts: false })}>{t("liveNo")}</PanelCapsule>
-              </div>
-              <label className="flex cursor-pointer items-start gap-3 text-body text-ink">
-                <input type="checkbox" checked={d.license} onChange={(e) => set({ license: e.target.checked })} className="mt-1 size-5 shrink-0 accent-(--text)" />
-                <span>{t("license")}</span>
-              </label>
-              <p className="text-small text-muted">{t("reviewNote")}</p>
-            </>
-          )}
-        </div>
+              {amount > 0 && <p className="text-small text-ink">{t("crewsPay", { price: f.price(crewsPay, d.currency), you: f.price(amount, d.currency) })}</p>}
+            </div>
+            <Stepper label={t("minStay")} value={d.minStayMonths} min={1} max={12} onChange={(minStayMonths) => set({ minStayMonths })} display={ts("minStayMonths", { count: d.minStayMonths })} />
+            <p className="text-small text-muted">{t("feeHint")}</p>
+          </>
+        )}
+        {step === "photos" && (
+          <>
+            <p className="text-body text-muted">{ts("photosHint", { min: MIN_LISTING_PHOTOS, count: d.photos.length })}</p>
+            <ul className="grid grid-cols-4 gap-2 sm:grid-cols-5">
+              {d.photos.map((src, i) => (
+                <li key={src} className="relative aspect-square overflow-hidden rounded-2xl bg-ink/5">
+                  <Img src={src} alt="" fill sizes="140px" className="pointer-events-none object-cover" unoptimized={src.startsWith("blob:")} />
+                  {i === 0 && <span className="absolute left-2 top-2 rounded-full bg-(--image-badge) px-2 py-0.5 text-small font-semibold text-on-image backdrop-blur-[12px]">{t("cover")}</span>}
+                  <button type="button" onClick={() => set({ photos: d.photos.filter((_, j) => j !== i) })} aria-label={t("removePhoto")} className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-(--image-badge) text-on-image backdrop-blur-[12px]">
+                    <X aria-hidden className="size-3.5" />
+                  </button>
+                  <div className="absolute inset-x-2 bottom-2 flex justify-between">
+                    <button type="button" onClick={() => movePhoto(i, i - 1)} disabled={i === 0} aria-label={t("moveEarlier")} className="grid size-7 place-items-center rounded-full bg-(--image-badge) text-on-image backdrop-blur-[12px] disabled:opacity-0">
+                      <ChevronLeft aria-hidden className="size-3.5" />
+                    </button>
+                    <button type="button" onClick={() => movePhoto(i, i + 1)} disabled={i === d.photos.length - 1} aria-label={t("moveLater")} className="grid size-7 place-items-center rounded-full bg-(--image-badge) text-on-image backdrop-blur-[12px] disabled:opacity-0">
+                      <ChevronRight aria-hidden className="size-3.5" />
+                    </button>
+                  </div>
+                </li>
+              ))}
+              <li>
+                <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-ink/25 text-small text-muted transition-colors hover:border-ink/50 hover:text-ink">
+                  <Plus aria-hidden className="size-5" />
+                  {t("addPhotos")}
+                  <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => onPhotos(e.target.files)} />
+                </label>
+              </li>
+            </ul>
+            <label className="flex cursor-pointer items-start gap-3 text-body text-ink">
+              <input type="checkbox" checked={d.license} onChange={(e) => set({ license: e.target.checked })} className="mt-1 size-5 shrink-0 accent-(--text)" />
+              <span>{ts("license")}</span>
+            </label>
+            <Field label={ts("registration")} value={d.registration} onChange={(registration) => set({ registration: registration.slice(0, 60) })} />
+            {title && !editing && <p className="text-small text-muted">{ts("titleNote", { title })}</p>}
+          </>
+        )}
+      </div>
     </FlowShell>
   );
 }
 
-function Field({ label, value, onChange, placeholder, inputMode }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; inputMode?: "numeric" }) {
+function Field({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
   return (
-    <label className="flex flex-col gap-2">
+    <label className="flex min-w-0 flex-col gap-2">
       <span className="text-small text-muted">{label}</span>
-      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} inputMode={inputMode} />
+      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
     </label>
   );
 }
 
-function Stepper({ label, value, min, max, onChange, suffix }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void; suffix?: string }) {
+function Stepper({ label, value, min, max, onChange, display }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void; display?: string }) {
   const round = "grid size-10 place-items-center rounded-full bg-(--create-field) text-ink transition-colors hover:bg-ink/8 disabled:opacity-40";
   return (
     <div className="flex items-center justify-between gap-4">
@@ -438,29 +408,11 @@ function Stepper({ label, value, min, max, onChange, suffix }: { label: string; 
         <button type="button" onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} aria-label={`${label} −`} className={round}>
           <Minus aria-hidden className="size-4" />
         </button>
-        <span className="min-w-12 text-center text-body font-semibold tabular-nums text-ink">
-          {value}
-          {suffix ? ` ${suffix}` : ""}
-        </span>
+        <span className="min-w-16 text-center text-body font-semibold tabular-nums text-ink">{display ?? value}</span>
         <button type="button" onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} aria-label={`${label} +`} className={round}>
           <Plus aria-hidden className="size-4" />
         </button>
       </div>
     </div>
-  );
-}
-
-function Row({ label, value, onEdit }: { label: string; value: string; onEdit: () => void }) {
-  const t = useTranslations("listPlace");
-  return (
-    <li className="flex items-center justify-between gap-4 py-3">
-      <span className="min-w-0">
-        <span className="block text-small text-muted">{label}</span>
-        <span className={cn("block text-body text-ink")}>{value}</span>
-      </span>
-      <button type="button" onClick={onEdit} className="shrink-0 text-small font-semibold text-ink hover:underline">
-        {t("edit")}
-      </button>
-    </li>
   );
 }

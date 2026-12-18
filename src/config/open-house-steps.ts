@@ -35,9 +35,11 @@ export const OPEN_HOUSE_STEPS: readonly OpenHouseStep[] = [
   // The three layers (CLAUDE.md "Themes in drei Ebenen"): who (people, step id "vibe" – the old theme step's place) · with creators the
   // creator steps · what (activities, optional) · how (the House vibe) · with creators: filming.
   { id: "vibe", part: "about", title: "whoFor", required: true, component: "PeopleStep" },
-  { id: "creatorFormats", part: "about", title: "creatorFormats", required: true, component: "CreatorFormatsStep", when: "creator" },
-  { id: "creatorSize", part: "about", title: "creatorSize", required: true, component: "CreatorSizeStep", when: "creator", autoAdvance: true },
-  { id: "activities", part: "about", title: "activities", required: false, component: "ActivitiesStep" },
+  // The creator questions are no longer asked (CLAUDE.md "Find people – Schritt 1 quer, ein Interessen-Schritt": the size comes later from
+  // connected social accounts); the data stays. "What's the House into?" (the tags, optional) keeps the old step id "activities" – drafts.
+  { id: "creatorFormats", part: "about", title: "creatorFormats", required: true, component: "CreatorFormatsStep", when: "hidden" },
+  { id: "creatorSize", part: "about", title: "creatorSize", required: true, component: "CreatorSizeStep", when: "hidden", autoAdvance: true },
+  { id: "activities", part: "about", title: "houseInto", required: false, component: "InterestsStep" },
   // The vibe block also asks "What kind of crew?" (CLAUDE.md "Interessen, Skills, Crew-Art") – two choices on one screen, so Next stays.
   // Optional with "Skip" (CLAUDE.md "Karten radikal vereinfacht"); "What kind of crew?" under it is hidden.
   { id: "houseVibe", part: "about", title: "houseVibe", required: false, component: "HouseVibeStep" },

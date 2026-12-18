@@ -1,5 +1,6 @@
 "use client";
 
+import { CountBadge } from "@/components/ui/CountBadge";
 import { Building2, CalendarDays, Inbox, MessageCircle, LogIn, Moon, Plus, Sun, SunMedium, Wallet, type LucideIcon } from "lucide-react";
 import { useThemeToggle } from "@/components/settings/ThemeSwitch";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
@@ -18,7 +19,7 @@ import { filledIconOf } from "./header/FilledNavIcons";
 import { CompassTab, HouseTab, PlaceTab } from "@/components/ui/AccentIcons";
 import { useNavBadges } from "@/lib/useNavBadges";
 import { hidesTabBar, isNavActive, NAV_ITEMS, type NavItem } from "./nav";
-import { useViewMode } from "@/lib/viewMode";
+import { useOwnerLive, useViewMode } from "@/lib/viewMode";
 import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { useNow } from "@/lib/useNow";
 import { PLACE_REQUEST_HOURS } from "@/config/policies";
@@ -60,29 +61,6 @@ export const OFF = "font-medium text-muted hover:text-ink";
  *    over an open panel, sheet or dialog.
  * Pages end above it (--tabbar-clear, globals.css). Not on focus flows or an open chat (nav.ts hidesTabBar). Render inside Suspense.
  */
-/**
- * Unread chats on Messages, like iOS (CLAUDE.md "Messages-Badge wie bei iOS", "Badge kleiner und sauber"): a small capsule at the icon's top
- * right, overlapping it a little, never reaching the word – 14px high, at least 14px wide (one digit: a circle); neutral, no red (CLAUDE.md
- * "Badge minimalistisch und neutral"): graphite with a white number (light), light grey with a dark one (dark) – --badge-bg / --badge-fg; no
- * ring, no shadow; 10px semibold, tabular figures, exactly centred; from 10 "9+". None without unread chats.
- */
-function UnreadBadge({ count }: { count: number }) {
-  return (
-    <span
-      aria-hidden
-      data-unread-badge
-      className={cn(
-        // 14px high; one digit a circle, "9+" a capsule with 4px each side; the number exactly centred (flex, line height 1 – text-badge).
-        // From 744px the one badge (CLAUDE.md "Akzentfarbe Orange als System"): --accent, a white number, no ring, nudged into the icon.
-        "absolute -right-[5px] -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-(--badge-bg) text-badge font-semibold text-(--badge-fg) tabular-nums md:-right-1 md:-top-0.5 md:h-4 md:min-w-4 md:bg-(--accent) md:text-on-signal",
-        count > 9 && "px-1",
-      )}
-    >
-      {count > 9 ? "9+" : count}
-    </span>
-  );
-}
-
 export function BottomTabBar() {
   const pathname = usePathname();
   const store = useStore();
@@ -101,6 +79,8 @@ export function BottomTabBar() {
   const hidden = hidesTabBar(pathname, Boolean(me));
   const hydrated = useHydrated();
   const viewMode = useViewMode();
+  const ownerLive = useOwnerLive();
+  const tLocked = useTranslations("owner.today");
   const owner = Boolean(me) && (viewMode === "owner" || pathname.startsWith("/owner"));
   // Unread owner chats (the travel badge counts the other chats).
   const ownerUnread = store.threads.filter((th) => th.type === "owner" && Boolean(me) && th.participantIds.includes(me?.id ?? "") && isThreadUnread(store, th)).length;
@@ -144,7 +124,7 @@ export function BottomTabBar() {
     return (
       <li key={href} className={cn("flex-1 md:flex-none", liClass)}>
         <Link href={href} aria-current={active ? "page" : undefined} aria-label={extra ? t("itemUnreadCount", { label, count: unread }) : undefined} data-tooltip={wide ?? label} className={cn(CELL, active ? ON : OFF, !active && wideActive && "md:font-semibold md:text-ink")}>
-          <span className="relative flex">
+          <span data-badge-box className="relative grid size-6 shrink-0 place-items-center">
             {explore && <CompassTab aria-hidden active={wideActive} className="size-[22px] max-md:hidden md:size-[18px]" strokeWidth={wideActive ? 1.5 : 1.75} />}
             {Accent ? (
               <Accent aria-hidden active={active} className={cn("size-[22px] md:size-[18px]", explore && "md:hidden")} strokeWidth={active ? 1.5 : 1.75} />
@@ -166,11 +146,13 @@ export function BottomTabBar() {
     );
   };
   const ownerTab = ({ href, key, icon: Icon }: (typeof OWNER_TABS)[number], extra?: ReactNode, tabletUp = false) => {
+    // In review (CLAUDE.md "Eigentümer-Onboarding vereinfacht"): Requests and Payouts greyed until a place is live.
+    const locked = !ownerLive && (key === "requests" || key === "payouts");
     const active = pathname === href || pathname.startsWith(`${href}/`) || (key === "places" && pathname.startsWith("/places/"));
     return (
       <li key={href} className={cn("flex-1 md:flex-none", tabletUp && "max-md:hidden")}>
-        <Link href={href} aria-current={active ? "page" : undefined} data-tooltip={t(`owner.${key}`)} className={cn(CELL, active ? ON : OFF)}>
-          <span className="relative flex">
+        <Link href={href} aria-current={active ? "page" : undefined} data-tooltip={locked ? tLocked("locked") : t(`owner.${key}`)} className={cn(CELL, active ? ON : OFF, locked && "opacity-45")}>
+          <span data-badge-box className="relative grid size-6 shrink-0 place-items-center">
             <Icon aria-hidden className="size-[22px] md:size-[18px]" strokeWidth={active ? 2.25 : 1.75} />
             {extra}
           </span>
@@ -198,9 +180,9 @@ export function BottomTabBar() {
               {ownerTab(OWNER_TABS[0])}
               {ownerTab(OWNER_TABS[1])}
               {ownerTab(OWNER_TABS[2], undefined, true)}
-              {ownerTab(OWNER_TABS[3], pendingRequests > 0 ? <UnreadBadge count={pendingRequests} /> : undefined)}
+              {ownerTab(OWNER_TABS[3], pendingRequests > 0 ? <CountBadge count={pendingRequests} /> : undefined)}
               {ownerTab(OWNER_TABS[4], undefined, true)}
-              {ownerTab(OWNER_MESSAGES, ownerUnread > 0 ? <UnreadBadge count={ownerUnread} /> : undefined, true)}
+              {ownerTab(OWNER_MESSAGES, ownerUnread > 0 ? <CountBadge count={ownerUnread} /> : undefined, true)}
               {/* Phones: Profile as the fourth tab (CLAUDE.md "Eigentümer-Bereich – Grundgerüst"). */}
               {me && (
                 <li className="flex-1 md:hidden">
@@ -218,11 +200,11 @@ export function BottomTabBar() {
           {/* Unread notices about your plans (CLAUDE.md "Benachrichtigungen bei Intent-Treffern"): a badge on Houses and Manage. */}
           {/* From 744px (CLAUDE.md "Navigation umbauen"): Explore · Manage · Messages · Profile – Places lives in the top bar; phones keep "Houses"
               and their Places tab. */}
-          {tab("/", t("items.explore"), me && plansUnread > 0 ? <UnreadBadge count={plansUnread} /> : undefined, "md:order-1", t("items.exploreWide"))}
+          {tab("/", t("items.explore"), me && plansUnread > 0 ? <CountBadge count={plansUnread} /> : undefined, "md:order-1", t("items.exploreWide"))}
           {me ? (
             <>
               {/* You (CLAUDE.md "You-Tab": Manage and Network in one): Explore · You · Messages · Profile; its badge the open tasks. */}
-              {tab("/you", t("items.you"), youBadge > 0 ? <UnreadBadge count={youBadge} /> : undefined, "md:order-2")}
+              {tab("/you", t("items.you"), youBadge > 0 ? <CountBadge count={youBadge} /> : undefined, "md:order-2")}
               {/* Open a House: phones and tablets only (their header has none) – in the middle, never orange. */}
               <li className="flex flex-1 items-center justify-center split:hidden md:order-5 md:flex-none">
                 <Link href={openEntry.href} aria-label={openEntry.allowed ? t("openHouse") : openEntry.label} className="press flex h-10 w-14 items-center justify-center rounded-full bg-(--header-pill-active) text-ink md:h-8 md:w-11 transition-colors duration-150 active:bg-(--header-pill-hover)">
@@ -232,7 +214,7 @@ export function BottomTabBar() {
               {tab(
                 "/messages",
                 t("items.messages"),
-                unread > 0 ? <UnreadBadge count={unread} /> : undefined,
+                unread > 0 ? <CountBadge count={unread} /> : undefined,
                 "md:order-3",
               )}
               {/* Profile: your own card as the pop-up over this page – no navigation (CLAUDE.md "Profil als Pop-up"). */}

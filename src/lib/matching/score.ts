@@ -2,6 +2,7 @@
 // Function. Two sides (a search and a search, or a search and a House) in one shape, MatchSide; adapters build it (lib/matching/sides.ts).
 // Hard filters first (ok = false if one fails), then points (config/matching.ts), then short human reasons, the strongest first.
 import { DURATION_STEP_LEVEL, LENGTH_LEVELS, MATCH_POINTS as P, MAX_REASONS } from "@/config/matching";
+import { isInterestKey } from "@/lib/data/taxonomy";
 import { tEn } from "@/lib/i18n/translate";
 
 export type Vibe3 = "own" | "balanced" | "together";
@@ -26,6 +27,8 @@ export interface MatchSide {
   people: string[];
   activities: string[];
   sports?: string[];
+  /** "What are you into?" – tag keys (lib/data/taxonomy INTERESTS) or own words */
+  interests?: string[];
   vibe?: Vibe3 | null;
   creator?: { formats: string[]; size: string | null } | null;
   workHours?: string[];
@@ -90,6 +93,12 @@ export function matchScore(a: MatchSide, b: MatchSide): MatchResult {
   const acts = shared(a.activities, b.activities);
   for (const k of acts) add(P.activity, tEn(`matching.reasons.activity.${k}` as "matching.reasons.activity.food"));
   for (const k of shared(a.sports, b.sports)) add(P.activity, tEn(`matching.reasons.sport.${k}` as "matching.reasons.sport.surf"));
+  // The tags (sports counted above are left out here, so nothing scores twice).
+  const sportsShared = shared(a.sports, b.sports) as string[];
+  for (const k of shared(a.interests, b.interests)) {
+    if (sportsShared.includes(k)) continue;
+    add(P.interest, isInterestKey(k) ? tEn(`matching.reasons.into.${k}`) : tEn("matching.reasons.intoCustom", { interest: k }));
+  }
   if (a.creator?.size && b.creator?.size && Math.abs(SIZES.indexOf(a.creator.size) - SIZES.indexOf(b.creator.size)) <= 1) add(P.creatorSize, tEn("matching.reasons.creatorSize"));
   if (shared(a.creator?.formats, b.creator?.formats).length > 0) add(P.creatorFormat, tEn("matching.reasons.creatorFormat"));
   if (shared(a.workHours, b.workHours).length > 0) add(P.workHours, tEn("matching.reasons.workHours"));

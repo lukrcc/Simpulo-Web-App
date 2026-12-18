@@ -168,3 +168,67 @@ export function taxonomyScore(a: Taxonomy, b: Taxonomy): number {
   const open = a.people.includes("open") || b.people.includes("open") ? 1 : 0;
   return open + 3 * overlapCount(a.people, b.people) + (a.vibe && b.vibe && a.vibe === b.vibe ? 2 : 0) + overlapCount(a.activities, b.activities);
 }
+
+// "What are you into?" (CLAUDE.md "Find people – Schritt 1 quer, ein Interessen-Schritt"): ONE tag list for Find people and Start a House –
+// it replaces the categories' own extra questions (creator formats and size, the sports). Each tag names the categories it belongs to, so the
+// step shows the picked categories' tags first ("open" = for anyone). Words in en.ts `taxonomy.interests`, reasons `matching.reasons.into`.
+// `aliases`: older free words (a House's `interests`, profiles) that mean the same tag. A new tag = one line here + its word + its reason.
+export const INTERESTS = [
+  { key: "streaming", cats: ["creators"], aliases: ["irl streaming", "twitch"] },
+  { key: "vlogging", cats: ["creators"], aliases: ["content", "youtube"] },
+  { key: "photography", cats: ["creators", "adventurers"], aliases: ["photo", "photos"] },
+  { key: "podcasting", cats: ["creators"], aliases: ["podcast"] },
+  { key: "editing", cats: ["creators"], aliases: [] },
+  { key: "startup", cats: ["founders"], aliases: ["startups", "founder"] },
+  { key: "ecommerce", cats: ["founders"], aliases: [] },
+  { key: "ai", cats: ["founders", "remote"], aliases: [] },
+  { key: "coding", cats: ["remote", "founders"], aliases: ["gamedev", "dev"] },
+  { key: "design", cats: ["remote", "creators"], aliases: [] },
+  { key: "writing", cats: ["remote", "creators"], aliases: [] },
+  { key: "studying", cats: ["students"], aliases: ["study"] },
+  { key: "languages", cats: ["students", "adventurers"], aliases: ["language exchange"] },
+  { key: "surf", cats: ["active", "adventurers"], aliases: ["surfing"] },
+  { key: "gym", cats: ["active"], aliases: ["fitness", "crossfit"] },
+  { key: "running", cats: ["active"], aliases: [] },
+  { key: "yoga", cats: ["wellness", "active"], aliases: ["pilates"] },
+  { key: "martialArts", cats: ["active"], aliases: ["muay thai", "bjj", "boxing"] },
+  { key: "climbing", cats: ["active", "adventurers"], aliases: [] },
+  { key: "diving", cats: ["active", "adventurers"], aliases: ["snorkeling"] },
+  { key: "cycling", cats: ["active"], aliases: [] },
+  { key: "hiking", cats: ["adventurers", "active"], aliases: ["walking"] },
+  { key: "roadTrips", cats: ["adventurers"], aliases: ["scooters"] },
+  { key: "meditation", cats: ["wellness"], aliases: [] },
+  { key: "sauna", cats: ["wellness"], aliases: ["recovery"] },
+  { key: "healthyFood", cats: ["wellness"], aliases: ["healthy food", "nutrition"] },
+  { key: "food", cats: ["open"], aliases: ["street food", "seafood", "markets", "night markets", "dinners", "late dinners"] },
+  { key: "cooking", cats: ["open"], aliases: [] },
+  { key: "nightlife", cats: ["open"], aliases: ["party"] },
+  { key: "culture", cats: ["open"], aliases: ["temples", "city walks", "art"] },
+  { key: "music", cats: ["open"], aliases: [] },
+  { key: "coffee", cats: ["open", "remote"], aliases: [] },
+  { key: "gaming", cats: ["open", "creators"], aliases: ["cozy games", "chess"] },
+  { key: "reading", cats: ["open", "students"], aliases: ["books"] },
+  { key: "beach", cats: ["open"], aliases: ["beaches", "sunsets"] },
+  { key: "boardGames", cats: ["open"], aliases: [] },
+] as const satisfies readonly { key: string; cats: readonly PeopleKey[]; aliases: readonly string[] }[];
+export type InterestKey = (typeof INTERESTS)[number]["key"];
+/** At most this many tags; the step first shows this many, the rest behind "Show more". */
+export const INTERESTS_MAX = 10;
+export const INTERESTS_SHOWN = 20;
+
+export const isInterestKey = (k: string): k is InterestKey => INTERESTS.some((i) => i.key === k);
+
+/** A word (a tag key, an alias, or something typed) → its tag key; anything else stays as typed (lower case, trimmed). */
+export function interestOf(word: string): string {
+  const w = word.trim().toLowerCase();
+  const hit = INTERESTS.find((i) => i.key.toLowerCase() === w || (i.aliases as readonly string[]).includes(w));
+  return hit ? hit.key : w;
+}
+/** Words into tags, each once (a House's old `interests`, a search's tags). */
+export const interestsOf = (words: readonly string[] = []): string[] => [...new Set(words.map(interestOf).filter(Boolean))];
+
+/** The step's order: the tags of the picked categories first (in list order), then the rest. "Anyone" picked: the "open" tags first. */
+export function orderedInterests(people: readonly PeopleKey[]): InterestKey[] {
+  const first = INTERESTS.filter((i) => (i.cats as readonly PeopleKey[]).some((c) => people.includes(c)));
+  return [...first, ...INTERESTS.filter((i) => !first.includes(i))].map((i) => i.key);
+}

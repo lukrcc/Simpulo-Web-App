@@ -6,7 +6,7 @@
 //  · Calendar: a row per listed place, the next 12 months across; available · requested · booked; periods added and removed here.
 //  · Requests: crews asking for a place – confirm or decline within PLACE_REQUEST_HOURS; the crew's profiles in a panel.
 //  · Earnings: "You keep 100 %", paid out · pending · next payout, a line per House; the payout slot while the account is missing.
-import { ArrowLeftRight, CalendarSync, MapPinPlus, Plus, X } from "lucide-react";
+import { ArrowLeft, CalendarSync, Check, ChevronDown, Lock, MapPinPlus, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -20,7 +20,7 @@ import { NextStepCard } from "@/components/yourhouses/NextStepCard";
 import { Button, buttonStyles } from "@/components/ui/ActionButton";
 import { AvatarStack } from "@/components/ui/Avatar";
 import { Img } from "@/components/ui/Img";
-import { Input } from "@/components/ui/Input";
+import { Input, Textarea } from "@/components/ui/Input";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { Sheet } from "@/components/ui/Sheet";
 import { livingOf } from "@/config/living";
@@ -35,7 +35,10 @@ import type { Place, PlaceRequest, User } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 import { cn, firstName } from "@/lib/utils";
 import { verificationOf } from "@/lib/verification";
-import { useSetViewMode, useSwitchView } from "@/lib/viewMode";
+import { useMyPlaces, useOwnerLive, useSetViewMode, useSwitchView } from "@/lib/viewMode";
+import { MIN_PLACE_PHOTOS } from "@/lib/ownPlaces";
+import { awaitsIdentity, isIdentityVerified, useSetOwnerIdentity } from "@/lib/ownerIdentity";
+import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { FOUNDING_OWNER_MONTHS, OWNER_FEE } from "@/lib/fees";
 import { importedBlocksOf, ownerPayoutsOf } from "@/lib/data/ownerMock";
 
@@ -68,7 +71,7 @@ function OwnerFrame({ title, sub, children, aside }: { title: string; sub?: stri
           <OwnerSwitchHintInline />
           {aside}
           <button type="button" onClick={() => switchView("travel")} className={cn(buttonStyles("secondary", "sm"), "md:hidden")}>
-            <ArrowLeftRight aria-hidden className="size-4" />
+            <ArrowLeft aria-hidden className="size-4" />
             {t("toTravel")}
           </button>
         </div>
@@ -80,15 +83,14 @@ function OwnerFrame({ title, sub, children, aside }: { title: string; sub?: stri
 
 /** The current user's places, and the listed ones among them. */
 function useOwnPlaces(): { all: Place[]; listed: Place[] } {
-  const store = useStore();
-  const all = placesOf(store, store.currentUserId);
+  const all = useMyPlaces();
   return { all, listed: all.filter((p) => p.listing) };
 }
 
 /** The requests for one's own places, open ones first, then the newest. */
 function useOwnRequests(): PlaceRequest[] {
   const store = useStore();
-  const own = new Set(placesOf(store, store.currentUserId).map((p) => p.id));
+  const own = new Set(useMyPlaces().map((p) => p.id));
   return store.placeRequests
     .filter((r) => own.has(r.placeId))
     .toSorted((a, b) => (a.status === "pending" ? 0 : 1) - (b.status === "pending" ? 0 : 1) || b.createdAt.localeCompare(a.createdAt));
@@ -176,7 +178,7 @@ export function OwnerCalendar() {
           ))}
         </div>
       )}
-      <div className="mt-10 flex items-center gap-3 rounded-(--card-radius) bg-(--fill) p-5 text-body text-muted">
+      <div className="mt-10 flex items-center gap-3 rounded-(--card-radius) bg-(--tile-bg) p-5 text-body text-muted shadow-(--tile-shadow)">
         <CalendarSync aria-hidden className="size-5 shrink-0" />
         <span>{t("calendar.icalMock")}</span>
       </div>
@@ -285,6 +287,9 @@ export function OwnerRequests() {
   const ordered = requests.toSorted((a, b) => Number(expired(a)) - Number(expired(b)));
   const shown = open ? (requests.find((r) => r.id === open.id) ?? open) : null;
   const answer = (r: PlaceRequest, a: "confirmed" | "declined") => store.answerPlaceRequest(r.id, a);
+  // In review (CLAUDE.md "Eigentümer-Onboarding vereinfacht"): nothing to answer until a place is live.
+  const live = useOwnerLive();
+  if (!live) return <Locked title={t("title")} />;
 
   return (
     <OwnerFrame title={t("title")} sub={t("sub", { count: pending })}>
@@ -365,7 +370,7 @@ function CrewCard({ user, host }: { user: User; host: boolean }) {
   const living = canSee(store, user, "living", viewContextOf(store, user.id, me)) ? livingOf(user) : {};
   const chips = [living.rhythm && tl(`rhythm.${living.rhythm}`), living.order && tl(`order.${living.order}`), living.social && tl(`social.${living.social}`)].filter((c): c is string => Boolean(c));
   return (
-    <li className="flex flex-col gap-3 rounded-(--card-radius) bg-(--fill) p-4">
+    <li className="flex flex-col gap-3 rounded-(--card-radius) bg-(--tile-bg) p-4 shadow-(--tile-shadow)">
       <div className="flex items-center gap-3">
         <PersonPhoto src={user.photos[0]} alt="" name={user.name} size={48} className="size-12 shrink-0" />
         <span className="min-w-0">
@@ -420,7 +425,7 @@ export function OwnerEarnings() {
     <OwnerFrame title={t("title")} aside={ownerPartsAny(listed) ? <ContactSimpuloButton role="owner" placeId={listed[0]?.id} className="text-small" /> : undefined}>
       <div className="flex flex-col gap-1">
         <p className="text-display text-ink">{t("keep")}</p>
-        <p className="text-body text-muted">{t("keepLine", { percent: FEE_MODEL.serviceFeePercent })}</p>
+        <p className="text-body text-muted">{t("keepLine")}</p>
       </div>
       <dl className="mt-8 grid gap-(--card-gap) md:grid-cols-3">
         <Stat label={t("paid")} value={f.price(sum(paid), PAYOUT_CURRENCY)} line={t("houses", { count: paid.length })} />
@@ -483,6 +488,7 @@ export function OwnerToday() {
   const payouts = today ? ownerPayoutsOf(listed, store.placeRequests, today) : [];
   const next = payouts.filter((p) => p.status === "scheduled").toSorted((a, b) => a.date.localeCompare(b.date))[0];
   const inReview = all.filter((p) => p.listing?.status === "in_review").length;
+  const live = useOwnerLive();
   const placeOf = (r: PlaceRequest) => store.places.find((p) => p.id === r.placeId);
   const crewOf = (r: PlaceRequest) => r.crewIds.flatMap((id) => findUser(store, id) ?? []);
   if (all.length === 0)
@@ -498,9 +504,11 @@ export function OwnerToday() {
     );
   return (
     <OwnerFrame title={t("title")} sub={t("sub")}>
-      {inReview > 0 && <p className="mb-5 text-body text-muted">{t("inReview", { count: inReview })}</p>}
+      <PlaceStateBanner places={all} live={live} />
+      {live && inReview > 0 && <p className="mb-5 text-body text-muted">{t("inReview", { count: inReview })}</p>}
+      <FinishSetup places={listed} />
       <div className="grid gap-(--card-gap) split:grid-cols-3">
-        <TodayTile title={t("requests")} more={pending.length > 0 ? { href: "/owner/requests", label: t("seeRequests") } : undefined}>
+        <TodayTile locked={!live} title={t("requests")} more={pending.length > 0 ? { href: "/owner/requests", label: t("seeRequests") } : undefined}>
           {pending.length === 0 ? (
             <p className="text-body text-muted">{t("requestsNone")}</p>
           ) : (
@@ -530,7 +538,7 @@ export function OwnerToday() {
             ))
           )}
         </TodayTile>
-        <TodayTile title={t("payouts")} more={payouts.length > 0 ? { href: "/owner/payouts", label: t("seePayouts") } : undefined}>
+        <TodayTile locked={!live} title={t("payouts")} more={payouts.length > 0 ? { href: "/owner/payouts", label: t("seePayouts") } : undefined}>
           {next ? (
             <>
               <p className="text-h1 text-ink tabular-nums">{f.price(next.amount - next.fee, next.currency as never)}</p>
@@ -545,12 +553,190 @@ export function OwnerToday() {
   );
 }
 
-function TodayTile({ title, children, more }: { title: string; children: ReactNode; more?: { href: string; label: string } }) {
+/** Today's banner by the places' state (CLAUDE.md "Eigentümer-Onboarding mit Identitätsprüfung"), the most pressing first: Rejected (the
+ *  team's note + "Edit and resubmit") · Draft waiting for the identity check ("Verify your identity …" + the embedded check, mock) · In review. */
+function PlaceStateBanner({ places, live }: { places: readonly Place[]; live: boolean }) {
+  const t = useTranslations("owner.today");
+  const store = useStore();
+  const setIdentity = useSetOwnerIdentity();
+  const [verifying, setVerifying] = useState(false);
+  const rejected = places.find((p) => p.listing?.status === "needs_changes");
+  const waiting = places.find(awaitsIdentity);
+  const inReview = places.some((p) => p.listing?.status === "in_review");
+  const box = "mb-5 flex flex-wrap items-center justify-between gap-3 rounded-(--card-radius) bg-(--surface) px-5 py-4 shadow-(--shadow-card)";
+  if (rejected)
+    return (
+      <div data-rejected-banner role="status" className={box}>
+        <div className="min-w-0">
+          <p className="text-body font-medium text-ink">{t("rejectedBanner", { place: rejected.name })}</p>
+          {rejected.listing?.reviewNote && <p className="mt-1 text-body text-muted">“{rejected.listing.reviewNote}”</p>}
+        </div>
+        <Link href={`/places/new?edit=${rejected.id}`} className={buttonStyles("primary", "sm")}>
+          {t("resubmit")}
+        </Link>
+      </div>
+    );
+  if (waiting && !isIdentityVerified(getCurrentUser(store)))
+    return (
+      <>
+        <div data-verify-banner role="status" className={box}>
+          <p className="min-w-0 text-body font-medium text-ink">{t("verifyBanner")}</p>
+          <Button size="sm" onClick={() => setVerifying(true)}>
+            {t("verifyButton")}
+          </Button>
+        </div>
+        {/* The embedded identity check (ID + selfie + bank account) – a placeholder for Stripe's, mock status only. */}
+        <Sheet variant="panel" open={verifying} onClose={() => setVerifying(false)} title={t("verifyTitle")}>
+          <div className="flex flex-col gap-4">
+            <p className="text-body text-muted">{t("verifyText")}</p>
+            <PayoutOnboardingSlot
+              skipId={false}
+              onDone={async () => {
+                setIdentity(true);
+                setVerifying(false);
+              }}
+            />
+          </div>
+        </Sheet>
+      </>
+    );
+  if (!live && inReview)
+    return (
+      <p data-review-banner role="status" className={cn(box, "text-body font-medium text-ink")}>
+        {t("reviewBanner")}
+      </p>
+    );
+  return null;
+}
+
+/** The owner view's pages that wait for a live place: a calm note instead of their content. */
+function Locked({ title }: { title: string }) {
+  const t = useTranslations("owner.today");
   return (
-    <section className="flex min-h-56 flex-col gap-3 rounded-(--card-radius) bg-(--surface) p-5 shadow-(--shadow-card)">
+    <OwnerFrame title={title}>
+      <p data-owner-locked className="flex items-center gap-2 text-body text-muted">
+        <Lock aria-hidden className="size-4" />
+        {t("locked")}
+      </p>
+    </OwnerFrame>
+  );
+}
+
+// ── Finish your setup (CLAUDE.md "Eigentümer-Onboarding vereinfacht") ───────────────────────────────────────────────────────────────────
+// What the short onboarding left out, as a checklist on Today: calendar import · payouts · more photos · house rules · filming. Each row opens
+// in place; done rows show a tick. Gone when everything is done. Mock – the iCal link is stored, never fetched.
+
+type SetupKey = "calendar" | "photos" | "rules" | "filming" | "proof";
+const SETUP_KEYS: readonly SetupKey[] = ["calendar", "photos", "rules", "filming", "proof"];
+
+function FinishSetup({ places }: { places: readonly Place[] }) {
+  const t = useTranslations("owner.today.setup");
+  const store = useStore();
+  // The newest listed place is the one being set up.
+  const place = places.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const [open, setOpen] = useState<SetupKey | null>(null);
+  const [ical, setIcal] = useState("");
+  const [rules, setRules] = useState("");
+  const l = place?.listing;
+  if (!place || !l) return null;
+  const done: Record<SetupKey, boolean> = {
+    calendar: Boolean(l.icalImportUrl),
+    photos: place.photos.length >= MIN_PLACE_PHOTOS,
+    rules: Boolean(l.houseRules),
+    filming: l.filmingAllowed !== undefined,
+    proof: Boolean(l.proofFile),
+  };
+  const count = SETUP_KEYS.filter((k) => done[k]).length;
+  if (count === SETUP_KEYS.length) return null;
+  const save = (listing: Partial<typeof l>) => {
+    store.updatePlace(place.id, {}, listing);
+    setOpen(null);
+  };
+  const addPhotos = (files: FileList | null) => {
+    if (!files) return;
+    // Mock: the photos only live in this browser (object URLs); TODO(storage) upload.
+    const urls = [...files].filter((file) => file.type.startsWith("image/")).map((file) => URL.createObjectURL(file));
+    store.updatePlace(place.id, { photos: [...place.photos, ...urls].slice(0, 20) });
+  };
+  return (
+    <section data-finish-setup aria-labelledby="finish-setup" className="mb-(--card-gap) rounded-(--card-radius) bg-(--surface) p-5 shadow-(--shadow-card)">
+      <div className="mb-3 flex items-baseline justify-between gap-4">
+        <h2 id="finish-setup" className="text-h3 text-ink">
+          {t("title")}
+        </h2>
+        <span className="text-small text-muted">{t("progress", { done: count, total: SETUP_KEYS.length })}</span>
+      </div>
+      <ul className="flex flex-col">
+        {SETUP_KEYS.map((k) => (
+          <li key={k} className="border-t border-line first:border-t-0">
+            <button type="button" onClick={() => setOpen(open === k ? null : k)} aria-expanded={open === k} className="flex w-full items-center gap-3 py-3 text-left">
+              <span aria-hidden className={cn("grid size-6 shrink-0 place-items-center rounded-full", done[k] ? "bg-ink text-(--text-inverse)" : "border border-ink/25")}>{done[k] && <Check className="size-3.5" />}</span>
+              <span className={cn("min-w-0 flex-1 text-body", done[k] ? "text-muted" : "font-medium text-ink")}>{t(`${k}.title`)}</span>
+              <ChevronDown aria-hidden className={cn("size-4 text-muted transition-transform", open === k && "rotate-180")} />
+            </button>
+            {open === k && (
+              <div className="flex flex-col gap-3 pb-4 pl-9">
+                <p className="text-small text-muted">{k === "photos" ? t("photos.text", { min: MIN_PLACE_PHOTOS, count: place.photos.length }) : t(`${k}.text`)}</p>
+                {k === "calendar" && (
+                  <div className="flex flex-wrap gap-2">
+                    <Input value={ical || l.icalImportUrl || ""} onChange={(e) => setIcal(e.target.value.slice(0, 300))} inputMode="url" placeholder={t("calendar.placeholder")} className="min-w-0 flex-1" />
+                    <Button size="sm" disabled={!/^https?:\/\//.test(ical)} onClick={() => save({ icalImportUrl: ical.trim() })}>
+                      {t("save")}
+                    </Button>
+                  </div>
+                )}
+                {k === "proof" && (
+                  <label className={cn(buttonStyles("secondary", "sm"), "self-start cursor-pointer")}>
+                    <Plus aria-hidden />
+                    {l.proofFile ?? t("proof.upload")}
+                    {/* Mock: only the file's name is kept; TODO(storage) upload, private to the team. */}
+                    <input type="file" accept="image/*,application/pdf" className="sr-only" onChange={(e) => e.target.files?.[0] && save({ proofFile: e.target.files[0].name.slice(0, 120) })} />
+                  </label>
+                )}
+                {k === "photos" && (
+                  <label className={cn(buttonStyles("secondary", "sm"), "self-start cursor-pointer")}>
+                    <Plus aria-hidden />
+                    {t("photos.title")}
+                    <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => addPhotos(e.target.files)} />
+                  </label>
+                )}
+                {k === "rules" && (
+                  <div className="flex flex-col gap-2">
+                    <Textarea rows={3} value={rules || l.houseRules || ""} onChange={(e) => setRules(e.target.value.slice(0, 500))} placeholder={t("rules.placeholder")} />
+                    <Button size="sm" className="self-start" disabled={!rules.trim()} onClick={() => save({ houseRules: rules.trim() })}>
+                      {t("save")}
+                    </Button>
+                  </div>
+                )}
+                {k === "filming" && (
+                  <div className="flex gap-2">
+                    <PanelCapsule on={l.filmingAllowed === true} onClick={() => save({ filmingAllowed: true })}>{t("filming.yes")}</PanelCapsule>
+                    <PanelCapsule on={l.filmingAllowed === false} onClick={() => save({ filmingAllowed: false })}>{t("filming.no")}</PanelCapsule>
+                  </div>
+                )}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function TodayTile({ title, children, more, locked = false }: { title: string; children: ReactNode; more?: { href: string; label: string }; /** In review: greyed, "Available once your place is live" */ locked?: boolean }) {
+  const t = useTranslations("owner.today");
+  return (
+    <section aria-disabled={locked || undefined} className={cn("flex min-h-56 flex-col gap-3 rounded-(--card-radius) bg-(--surface) p-5 shadow-(--shadow-card)", locked && "opacity-55")}>
       <h2 className="text-h3 text-ink">{title}</h2>
-      <div className="flex flex-1 flex-col gap-2">{children}</div>
-      {more && (
+      {locked ? (
+        <p className="flex flex-1 items-start gap-2 text-body text-muted">
+          <Lock aria-hidden className="mt-1 size-4 shrink-0" />
+          {t("locked")}
+        </p>
+      ) : (
+        <div className="flex flex-1 flex-col gap-2">{children}</div>
+      )}
+      {more && !locked && (
         <Link href={more.href} className="text-small font-semibold text-ink hover:underline">
           {more.label} →
         </Link>
@@ -569,9 +755,11 @@ export function OwnerPayouts() {
   const today = useToday();
   const { listed } = useOwnPlaces();
   const rows = today ? ownerPayoutsOf(listed, store.placeRequests, today) : [];
+  const live = useOwnerLive();
+  if (!live) return <Locked title={t("title")} />;
   return (
     <OwnerFrame title={t("title")} sub={t("sub")} aside={ownerPartsAny(listed) ? <ContactSimpuloButton role="owner" placeId={listed[0]?.id} className="text-small" /> : undefined}>
-      <p className="mb-6 max-w-[680px] text-body text-muted">{t("founding", { months: FOUNDING_OWNER_MONTHS, later: Math.round(OWNER_FEE * 100), guest: FEE_MODEL.serviceFeePercent })}</p>
+      <p className="mb-6 max-w-[680px] text-body text-muted">{t("founding")}</p>
       {rows.length === 0 ? (
         <p className="text-body text-muted">{t("empty")}</p>
       ) : (

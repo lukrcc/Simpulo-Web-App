@@ -17,6 +17,8 @@ import { CREW_CHECKS, crewChecks, crewChecksOf } from "@/lib/crewReady";
 import { findUser, getCurrentUser, useStore } from "@/lib/store";
 import type { CrewCheck, Place, PlaceStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useFormat } from "@/i18n/format";
+import { isIdentityVerified } from "@/lib/ownerIdentity";
 
 export function AdminPlaceReview({ onlyInReview = false }: { /** Admin › Anfragen › Places zur Prüfung: only the places waiting for review */ onlyInReview?: boolean } = {}) {
   const t = useTranslations("admin.houses.placeReview");
@@ -69,6 +71,16 @@ function ReviewDetail({ place, onDecide }: { place: Place; onDecide: (place: Pla
   const missing = CREW_CHECKS.filter((k) => !checks[k]).length;
   const owner = findUser(store, place.ownerId);
   const [note, setNote] = useState(l.reviewNote ?? "");
+  const by = getCurrentUser(store)?.id ?? "unknown";
+  // The team's checks (CLAUDE.md "Eigentümer-Onboarding mit Identitätsprüfung"): "Approve" only with at least 2.
+  const adminChecks = l.adminChecks ?? {};
+  const checkedCount = REVIEW_CHECKS.filter((k) => adminChecks[k]).length;
+  const toggleCheck = (k: (typeof REVIEW_CHECKS)[number]) => {
+    store.adminUpdateListing(place.id, { adminChecks: { ...adminChecks, [k]: !adminChecks[k] } });
+    appendAdminLog("place_review", `${place.name} · ${t(`reviewChecks.${k}`)} ${adminChecks[k] ? "✗" : "✓"}`, by, place.id);
+  };
+  const [blocking, setBlocking] = useState(false);
+  const f = useFormat();
   const toggle = (k: CrewCheck) => onDecide(place, { ...overrides, [k]: !checks[k] });
   const reset = (k: CrewCheck) => {
     const next = { ...overrides };
@@ -84,6 +96,46 @@ function ReviewDetail({ place, onDecide }: { place: Place; onDecide: (place: Pla
           <p className="text-small text-muted">{[t(`status.${l.status}`), [l.location.area, l.location.city, l.location.country].filter(Boolean).join(", "), owner && `${t("owner")}: ${owner.name}`].filter(Boolean).join(" · ")}</p>
         </div>
       </div>
+      {place.photos.length > 0 && (
+        <ul className="flex gap-2 overflow-x-auto pb-1">
+          {place.photos.map((src) => (
+            <li key={src} className="relative size-24 shrink-0 overflow-hidden rounded-lg bg-ink/5">
+              <Img src={src} alt="" fill sizes="96px" className="object-cover" unoptimized={src.startsWith("blob:")} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-body text-ink">{t("facts", { rooms: l.roomKinds.length, baths: l.bathrooms ?? 1, guests: l.maxGuests ?? l.beds, price: f.price(l.price.amount, place.currency), weeks: l.minStayWeeks })}</p>
+      <dl className="grid gap-x-6 gap-y-2 text-body sm:grid-cols-2">
+        <Fact label={t("owner")}>{owner?.name ?? t("none")}</Fact>
+        <Fact label={t("phone")}>{owner?.ownerPhone ? `${owner.ownerPhone.number} · ${t("phoneOk")}` : t("phoneMissing")}</Fact>
+        <Fact label={t("identity")}>{isIdentityVerified(owner) ? t("identityOk") : t("identityMissing")}</Fact>
+        <Fact label={t("listingLink")}>
+          {l.listedUrl ? (
+            <a href={l.listedUrl} target="_blank" rel="noreferrer" className="break-all underline-offset-4 hover:underline">
+              {l.listedUrl}
+            </a>
+          ) : (
+            t("none")
+          )}
+        </Fact>
+        <Fact label={t("registration")}>{l.registrationNumber ?? t("none")}</Fact>
+        <Fact label={t("proof")}>{l.proofFile ?? t("none")}</Fact>
+      </dl>
+      <section className="flex flex-col gap-2">
+        <h3 className="text-eyebrow uppercase text-muted">{t("review")}</h3>
+        <ul className="flex flex-col">
+          {REVIEW_CHECKS.map((k) => (
+            <li key={k}>
+              <label className="flex cursor-pointer items-center gap-3 py-1.5 text-body text-ink">
+                <input type="checkbox" checked={Boolean(adminChecks[k])} onChange={() => toggleCheck(k)} className="size-4 accent-(--text)" />
+                {t(`reviewChecks.${k}`)}
+              </label>
+            </li>
+          ))}
+        </ul>
+        <p className="text-small text-muted">{t("reviewHint")}</p>
+      </section>
       <section className="flex flex-col gap-2">
         <h3 className="text-eyebrow uppercase text-muted">{t("checklist")}</h3>
         <ul className="flex flex-col divide-y divide-ink/8">
@@ -119,7 +171,7 @@ function ReviewDetail({ place, onDecide }: { place: Place; onDecide: (place: Pla
         <textarea value={note} onChange={(e) => setNote(e.target.value.slice(0, 500))} rows={3} placeholder={t("notePlaceholder")} className="rounded-xl bg-ink/5 px-3 py-2 text-body text-ink outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)" />
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <AdminButton variant="primary" onClick={() => onDecide(place, overrides, "live", note.trim())} disabled={l.status === "live"}>
+        <AdminButton variant="primary" onClick={() => onDecide(place, overrides, "live", note.trim())} disabled={l.status === "live" || checkedCount < 2}>
           {t("approve")}
         </AdminButton>
         {/* Decline with a note: the owner sees it and can send the place again (status "Needs changes"). */}
@@ -128,6 +180,44 @@ function ReviewDetail({ place, onDecide }: { place: Place; onDecide: (place: Pla
         </AdminButton>
         {!note.trim() && <span className="text-small text-muted">{t("noteNeeded")}</span>}
       </div>
+      {/* Block the owner (e.g. after a crew's report): the account suspended, every place paused. */}
+      <div className="flex flex-wrap items-center gap-2">
+        {l.blockedAt ? (
+          <span className="text-small font-semibold text-adm-critical">{t("blocked")}</span>
+        ) : blocking ? (
+          <>
+            <span className="text-small text-ink">{t("blockConfirm")}</span>
+            <AdminButton
+              variant="primary"
+              onClick={() => {
+                store.adminBlockOwner(place.ownerId);
+                appendAdminLog("place_review", `${owner?.name ?? place.ownerId} · ${t("block")}`, by, place.id);
+                setBlocking(false);
+              }}
+            >
+              {t("block")}
+            </AdminButton>
+            <AdminButton variant="secondary" onClick={() => setBlocking(false)}>
+              ✕
+            </AdminButton>
+          </>
+        ) : (
+          <AdminButton variant="secondary" onClick={() => setBlocking(true)}>
+            {t("block")}
+          </AdminButton>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const REVIEW_CHECKS = ["listingReviews", "videoTour", "imageSearch", "proof"] as const;
+
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-small text-muted">{label}</dt>
+      <dd className="text-body text-ink">{children}</dd>
     </div>
   );
 }

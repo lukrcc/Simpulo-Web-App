@@ -133,7 +133,7 @@ export interface Place {
   wantToGo?: string[];
 }
 
-export type PlaceType = "villa" | "apartment" | "coliving" | "house" | "loft";
+export type PlaceType = "villa" | "apartment" | "coliving" | "house" | "loft" | "other";
 /** One room of a listed place (CLAUDE.md "Places für Nutzer"): its price a month in the place's currency. */
 export interface PlaceRoom {
   id: string;
@@ -183,6 +183,22 @@ export interface PlaceListing {
   liveSince?: string;
   /** The review note from Simpulo (Admin › Anfragen › Places zur Prüfung) */
   reviewNote?: string;
+  /** CLAUDE.md "Eigentümer-Onboarding": the place's listing elsewhere (Airbnb …) – the team fills in details from it */
+  listedUrl?: string;
+  /** A registration / licence number, where local rules ask for one */
+  registrationNumber?: string;
+  /** "Finish your setup": house rules in a few lines */
+  houseRules?: string;
+  /** "Finish your setup": filming & streaming allowed (unset = not answered yet) */
+  filmingAllowed?: boolean;
+  /** "Save place" pressed: the onboarding is done – a draft with this waits only for the owner's identity check, then goes "In review" */
+  submittedAt?: string;
+  /** "Finish your setup" (optional): the proof – deed, utility bill or management contract (mock: the file's name only) */
+  proofFile?: string;
+  /** Admin › Anfragen › Places zur Prüfung: the team's checks – at least 2 before "Approve" */
+  adminChecks?: Partial<Record<"listingReviews" | "videoTour" | "imageSearch" | "proof", boolean>>;
+  /** The team blocked the owner (and all their places) after a crew's report */
+  blockedAt?: string;
   /** "Auszahlungs-Link senden" (mock): when the payout onboarding link last went out */
   payoutLinkSentAt?: string;
   /** "Canggu, Bali" – the only place users see; never the exact address */
@@ -477,7 +493,7 @@ export interface SupportTicket {
 export type InquiryRole = "crew" | "host" | "owner";
 /** "Contact Simpulo": the topics per role (en.ts contact.topics.<role>.<topic>). */
 export const INQUIRY_TOPICS = {
-  crew: ["booking", "payment", "house", "other"],
+  crew: ["booking", "payment", "house", "place", "other"],
   host: ["payout", "crew", "listing", "other"],
   owner: ["listing", "calendar", "payout", "other"],
 } as const satisfies Record<InquiryRole, readonly string[]>;

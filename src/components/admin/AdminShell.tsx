@@ -1,5 +1,6 @@
 "use client";
 
+import { CountBadge } from "@/components/ui/CountBadge";
 import { useStore } from "@/lib/store";
 import { useAdminInputs } from "@/lib/admin/useAdminInputs";
 import { APP_MODE } from "@/lib/appMode";
@@ -421,13 +422,9 @@ function AdminSideList({ item, needs, fit = false }: { item: (a: Area) => SideNa
   );
 }
 
-function NavBadge({ count, label, urgent = false }: { count: number; label: string; /** A safety report is open: red instead of ember */ urgent?: boolean }) {
-  return (
-    <span className={cn("flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full px-1.5 text-nav-group tabular-nums tracking-normal text-on-signal", urgent ? "bg-danger" : "bg-adm-critical")}>
-      <span aria-hidden>{count}</span>
-      <span className="sr-only">{label}</span>
-    </span>
-  );
+function NavBadge({ count, label }: { count: number; label: string; /** A safety report is open (the one badge is red anyway) */ urgent?: boolean }) {
+  // The one counter badge (CLAUDE.md "Badges vereinheitlicht"), in the row's flow.
+  return <CountBadge count={count} inline label={label} />;
 }
 
 /**

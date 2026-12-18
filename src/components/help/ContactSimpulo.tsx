@@ -45,7 +45,7 @@ function ContactForm({ prefill }: { prefill: ContactPrefill }) {
   const phase = usePlatformPhase();
   const router = useRouter();
   const topics = INQUIRY_TOPICS[prefill.role];
-  const [topic, setTopic] = useState<InquiryTopic>(topics[0]);
+  const [topic, setTopic] = useState<InquiryTopic>(prefill.topic && (topics as readonly string[]).includes(prefill.topic) ? prefill.topic : topics[0]);
   const [message, setMessage] = useState("");
   const [file, setFile] = useState<{ name: string; size: number } | null>(null);
   const [sent, setSent] = useState(false);

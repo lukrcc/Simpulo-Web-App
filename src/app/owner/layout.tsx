@@ -4,6 +4,7 @@ import { PLACES_OWNER } from "@/lib/placesOwner";
 import { Suspense, type ReactNode } from "react";
 import { OwnerPageActions } from "@/components/owner/OwnerPageActions";
 import { OwnerSwitchHint } from "@/components/owner/OwnerSwitchHint";
+import { OwnerGuard } from "@/components/owner/OwnerGuard";
 import { PRIVATE_ROBOTS } from "@/lib/seo";
 
 /** The Owner view (CLAUDE.md "Besitzer-Ansicht"): signed in only, never indexed. */
@@ -17,6 +18,7 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
       {children}
       {/* "⇄ Travel view" · Settings beside the tab bar; usePathname inside – its own Suspense boundary, fixed, so the empty fallback moves nothing. */}
       <Suspense fallback={null}>
+        <OwnerGuard />
         <OwnerPageActions />
         <OwnerSwitchHint />
       </Suspense>

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { MATCH_POINTS as P } from "../../config/matching";
+import { interestsOf } from "../data/taxonomy";
 import { lengthLevelOfNights, lengthLevelOfStep, matchScore, type MatchSide } from "./score";
 
 const base = (x: Partial<MatchSide> = {}): MatchSide => ({ kind: "search", placeIds: [], months: [], lengthLevel: null, people: [], activities: [], ...x });
@@ -89,5 +90,18 @@ describe("length levels", () => {
     assert.equal(lengthLevelOfNights(200), 4);
     assert.equal(lengthLevelOfStep("m1"), 2);
     assert.equal(lengthLevelOfStep(null), null);
+  });
+});
+
+describe("matchScore – tags (What are you into?)", () => {
+  it("a shared tag scores and says why; own words too", () => {
+    const r = matchScore(base({ interests: ["surf", "pottery"] }), base({ kind: "house", interests: ["surf", "pottery", "yoga"] }));
+    assert.equal(r.ok, true);
+    assert.equal(r.score, 10);
+    assert.ok(r.reasons.includes("You both surf"));
+    assert.ok(r.reasons.includes("You're both into pottery"));
+  });
+  it("old free words map onto the tags", () => {
+    assert.deepEqual(interestsOf(["Surfing", "muay thai", "street food", "Pottery"]), ["surf", "martialArts", "food", "pottery"]);
   });
 });

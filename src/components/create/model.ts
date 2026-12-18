@@ -139,6 +139,8 @@ export interface FormState {
    *  `vibe` / `moreVibes` follow from them (legacyVibesOf, `withLayers`) for the older parts. */
   people: PeopleKey[];
   activities: ActivityKey[];
+  /** "What's the House into?" – tag keys (lib/data/taxonomy INTERESTS) or own words, optional, at most 10 */
+  into: string[];
   /** "" = not picked yet */
   vibe: Vibe | "";
   placeMode: PlaceMode;
@@ -313,6 +315,7 @@ export interface FormState {
 export const initialForm: FormState = {
   people: [],
   activities: [],
+  into: [],
   vibe: "",
   // Start a House: the crew decides the place by default (CLAUDE.md "Start a House – vier Schritte"), the price follows from it.
   placeMode: "together",
@@ -818,6 +821,7 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
     // A Simpulo place (Simpulo Places): booked through Simpulo – no outside platform; its owner hosts when they live there (the store).
     simpuloPlaceId: form.simpuloPlaceId || editing?.simpuloPlaceId || undefined,
     interests: editing?.interests ?? [],
+    ...(form.into.length > 0 ? { into: form.into } : editing?.into ? { into: editing.into } : {}),
     houseRules: form.rulesText.split("\n").map((rule) => rule.trim()).filter(Boolean),
     // The new flow (CLAUDE.md "Open-a-House-Flow neu"): the vibe, where the place comes from, its honest status (never "booked" on opening),
     // the rooms with rent and what each pays.

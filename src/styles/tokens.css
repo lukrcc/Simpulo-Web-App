@@ -107,14 +107,36 @@
 /* ONE page ground in light mode (CLAUDE.md "Ein einheitlicher Seitenhintergrund", "Farb-Token neutral"): --surface-page, fixed. Every product page, the stages beside the photos, Messages, the header's glass and its panels take it; raised
    surfaces (menus, popovers, dropdowns) are pure white with a soft shadow. Dark mode sets its own --bg and never reads this. */
 :root {
-  /* CLAUDE.md "Helle Notch – dunkle Umsetzung wiederverwendet": the page #EFECE8 (light only), visibly apart from the white notch; cards and
-     other white surfaces stay white and keep their fine 1px edge in their shadow tokens. */
-  --surface-page: #efece8;
+  /* CLAUDE.md "Light Mode – Farben getauscht" / "Notch-Kontur zurück" (light only, dark untouched): the page white; the notch a warm light
+     grey with its fine dark outline (--notch-ground, TopBar reads it, also its flares and the panel growing out of it – nothing else uses
+     it as a surface); everything raised on the page – tiles, list cards, panels, drafts, Needs you, Settings groups – white with a 1px edge
+     (black 8 %) and a whisper of shadow. */
+  --surface-page: #ffffff;
+  --notch-ground: #f3f0ec;
+  --surface-raised: #ffffff;
+  --surface-raised-edge: rgba(0, 0, 0, 0.08);
+  --surface-raised-shadow: 0 0 0 1px var(--surface-raised-edge), 0 1px 2px rgba(0, 0, 0, 0.04);
+  /* Unpicked capsules (filters, the Houses tab's "Going 5"): white with a 1px edge (black 10 %), dark words; picked stay graphite. */
+  --capsule-off-bg: #ffffff;
+  --capsule-off-edge: rgba(0, 0, 0, 0.1);
+  /* Tiles that are grey fills in dark mode (the owner dashboard): raised white in light. */
+  --tile-bg: var(--surface-raised);
+  --tile-shadow: var(--surface-raised-shadow);
+}
+:root[data-theme="dark"] {
+  --notch-ground: #242220;
+  --surface-raised: #1c1c1e;
+  --surface-raised-edge: rgba(244, 238, 231, 0.08);
+  --surface-raised-shadow: 0 0 0 1px var(--surface-raised-edge);
+  --capsule-off-bg: transparent;
+  --capsule-off-edge: var(--line);
+  --tile-bg: var(--fill);
+  --tile-shadow: none;
 }
 /* Your houses' next-step cards (CLAUDE.md "Simpulo-Karten ruhig"): a warm off-white (dark #2A2622), a fine 1px edge (black 6 % / white 8 %),
    no gradient, no shadow; the symbol's circle the accent at about 10 % (hover 16 %). */
 :root {
-  --next-step-bg: #fcfaf8;
+  --next-step-bg: var(--surface-raised);
   --next-step-edge: rgba(0, 0, 0, 0.06);
   --next-step-circle: color-mix(in srgb, var(--brand-action) 10%, transparent);
   --next-step-circle-hover: color-mix(in srgb, var(--brand-action) 16%, transparent);
@@ -132,7 +154,7 @@
 /* Settings (CLAUDE.md "Settings wie iOS-Einstellungen"): the groups white on the page (dark: a raised graphite), Log out the system's red (the
    higher-contrast step: 5.3 : 1 on white), switches on in a neutral graphite instead of green. */
 :root {
-  --settings-group: #ffffff;
+  --settings-group: var(--surface-raised);
   --settings-danger: #d70015;
   --settings-switch-on: #3a3a3c;
 }
@@ -149,7 +171,8 @@
   --bg: var(--surface-page);
   /* CLAUDE.md "Farb-Token neutral" (Apple-neutral): raised (cards, sheets, the chat card) pure white; filled (the others' bubble, filled
      fields) #E9E9EB; a quote inside a bubble #DCDCE0 with a 3px bar in the secondary text colour. */
-  --surface: #ffffff;
+  /* Raised surfaces sit on the white page as the warm off-white (CLAUDE.md "Light Mode – Farben getauscht"). */
+  --surface: var(--surface-raised);
   --surface-2: #e9e9eb;
   --fill: #e7e7ea;
   --quote-bg: #dcdce0;
@@ -247,9 +270,10 @@
    (shadow-(--shadow-sm) …), never an rgba() of their own. ── */
 :root {
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-sm: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-sm: var(--surface-raised-shadow);
   --shadow-md: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 10px 28px rgba(0, 0, 0, 0.09);
-  --shadow-card: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.05), 0 10px 28px rgba(0, 0, 0, 0.07);
+  /* Cards on the white page: the fine edge and a whisper of shadow (--surface-raised-shadow). */
+  --shadow-card: var(--surface-raised-shadow);
   --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.12);
   --shadow-raised: 0 2px 10px rgba(34, 30, 27, 0.14);
   /* A button lifting on hover, a floating button. */
@@ -334,6 +358,8 @@
   /* The Messages badge (BottomTabBar): neutral – graphite with a white number; dark mode light grey with a dark one. */
   --badge-bg: #3a3a3c;
   --badge-fg: #ffffff;
+  /* THE counter badge (CLAUDE.md "Badges vereinheitlicht"): iOS red with a white number – never orange. */
+  --badge-red: #ff3b30;
   /* The compact crew's ring on a photo (HouseCard). */
   --image-ring: rgba(20, 16, 14, 0.85);
   /* Where a dark strip or band meets the floor: nothing on the light page (its hard edge is enough), a fine light line in dark mode. */
@@ -459,6 +485,7 @@
   --hdr-item-on: #f5f5f7;
   --badge-bg: #e5e5ea;
   --badge-fg: #1c1c1e;
+  --badge-red: #ff453a;
   --filter-chip-bg: rgb(255 255 255 / 0.08);
   --filter-chip-bg-hover: rgb(255 255 255 / 0.12);
   --search-chip: rgb(255 255 255 / 0.1);
@@ -1481,7 +1508,7 @@
    edge; dark #1C1C1E with a light edge; picked a breath of orange (#FFF4EE, dark orange 12 %). The pastel circle behind each icon: its
    category's colour (lib/data/taxonomy.ts CATEGORY_COLOR, set on the element); dark mode tints it from the icon colour instead. */
 :root {
-  --category-tile: #ffffff;
+  --category-tile: var(--surface-raised);
   --category-tile-edge: rgb(0 0 0 / 0.08);
   --category-tile-on: #fff4ee;
 }
@@ -1496,6 +1523,23 @@
 }
 :root[data-theme="dark"] .category-dot {
   background: color-mix(in srgb, var(--cat-ink) 30%, transparent);
+  color: color-mix(in srgb, var(--cat-soft) 85%, white);
+}
+
+/* The landscape category cards (CLAUDE.md "Find people – Schritt 1 quer"): a soft diagonal gradient in the category's own colour (its pastel
+   into a lighter one) instead of white; dark mode a muted one tinted from the icon colour. The icon sits in a white circle (dark: a step up). */
+.category-card {
+  background: linear-gradient(135deg, var(--cat-soft) 0%, color-mix(in srgb, var(--cat-soft) 40%, white) 100%);
+}
+:root[data-theme="dark"] .category-card {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--cat-ink) 34%, #1c1c1e) 0%, color-mix(in srgb, var(--cat-ink) 14%, #1c1c1e) 100%);
+}
+.category-icon {
+  background: #ffffff;
+  color: var(--cat-ink);
+}
+:root[data-theme="dark"] .category-icon {
+  background: color-mix(in srgb, white 12%, #1c1c1e);
   color: color-mix(in srgb, var(--cat-soft) 85%, white);
 }
 
@@ -1520,20 +1564,20 @@
     right: calc(-1 * var(--notch-flare, 18px));
     background: radial-gradient(circle at 100% 100%, transparent var(--notch-flare, 18px), var(--notch-bg) calc(var(--notch-flare, 18px) + 0.5px));
   }
-  :root[data-nav-style^="notch"] {
+  :root:root {
     --header-float-h: 68px;
   }
   /* The notch as the panel (CLAUDE.md "Filter-Panel in der Notch"): when it grows, its navigation row stays where it was – the three groups
      keep the closed bar's 52px at the top (they'd otherwise centre in the taller surface). */
-  :root[data-nav-style^="notch"] [data-top-bar] > :is([data-top-start], [data-top-center], [data-top-end]) {
+  :root:root [data-top-bar] > :is([data-top-start], [data-top-center], [data-top-end]) {
     align-self: flex-start;
     height: 52px;
   }
-  :root[data-nav-style^="notch"] [data-top-bar] {
+  :root:root [data-top-bar] {
     align-items: flex-start !important;
   }
   /* The magnifier pill's active state while the panel is open: a soft fill in the notch's ink. */
-  :root[data-nav-style^="notch"] [data-top-bar] [data-logo-home][aria-expanded="true"] {
+  :root:root [data-top-bar] [data-logo-home][aria-expanded="true"] {
     background-color: color-mix(in srgb, currentColor 10%, transparent) !important;
   }
   /* The panel's content inside the notch: hidden while closed (the height clips it anyway), in after the growing. */
@@ -1549,14 +1593,6 @@
     visibility: visible;
     transition: opacity 200ms ease-out 120ms;
   }
-}
-
-/* Light-mode variants to test (CLAUDE.md "Light-Mode-Varianten testen", Dev menu › Design › Light theme; light only, dark untouched):
-   "swap" and "island" put the page on white. Everything reading the page's colour follows – the cards' host tabs (their notch shows the
-   page), the stages, the notch's flares (they take the notch's own fill from TopBar). "current" = no attribute (#EFECE8). */
-:root[data-light-theme="swap"]:not([data-theme="dark"]),
-:root[data-light-theme="island"]:not([data-theme="dark"]) {
-  --surface-page: #ffffff;
 }
 
 /* Explore's row icons (CLAUDE.md "Explore-Reihen mit Linien-Icons"): hidden lines until their row first scrolls into view, then drawn once
