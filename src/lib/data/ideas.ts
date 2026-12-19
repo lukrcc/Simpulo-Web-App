@@ -1,4 +1,4 @@
-// The curated ideas (CLAUDE.md "Kuratierte Ideas mit festem Bild + adaptives Explore"): exactly 100 Suggested Houses – balanced over the eight
+// The curated ideas (CLAUDE.md "Kuratierte Ideas mit festem Bild + adaptives Explore", "Explore – Reihen nach Themen"): today 100 (room for ~150–200) Suggested Houses – balanced over the eight
 // categories (12–13 each) and the main places (16) – each with a title, place, category, start month, length, a price estimate (the place's
 // budget per person) and its OWN cover picture (`coverImage`: picture, focal point, source – lib/data/ideaCovers.json; Admin › Explore swaps
 // it per idea). The generator (lib/data/generate.ts) stays in the code but no longer feeds Explore.
@@ -205,3 +205,55 @@ export const IDEAS: readonly Stay[] = ROWS.map(([id, category, placeKey, title, 
 
 /** Ideas the shelves pin, by their old keys ("bangkok-5" …). */
 export const IDEA_KEYS: Record<string, string> = { "bangkok-5": "sg-002", "lisbon-3": "sg-010", "chiangmai-1": "sg-009", "canggu-11": "sg-003" };
+
+/**
+ * The ideas as plain entries (CLAUDE.md "Explore – Reihen nach Themen"): prepared for ~150–200 – a new idea is one line in ROWS (above) and,
+ * once its picture is there, one entry in ideaCovers.json whose `src` lies under public/ideas/ (local, own or licensed). Until then the idea
+ * shows a placeholder (a borrowed mock photo or none) and is `imagePending` – Admin › Explore-Kuration lists them ("Ideas ohne Bild").
+ */
+export interface IdeaEntry {
+  id: string;
+  /** The category (the eight people keys, "active" included) */
+  category: PeopleKey;
+  title: string;
+  /** The place's key and its city */
+  place: string;
+  city: string;
+  /** Start month YYYY-MM */
+  month: string;
+  /** Length in months */
+  duration: number;
+  /** Price estimate per person a month (the place's budget, EUR) */
+  priceEstimate: { min: number; max: number };
+  /** The picture's local path (under public/ideas/ once final) */
+  image: string | null;
+  imageSource: string | null;
+  photographer: string | null;
+  /** True while the picture is a placeholder (not under /ideas/) */
+  imagePending: boolean;
+}
+
+/** Where final idea pictures live (public/ideas/<id>.jpg). */
+export const IDEA_IMAGE_DIR = "/ideas/";
+
+export const IDEA_ENTRIES: readonly IdeaEntry[] = ROWS.map(([id, category, placeKey, title, , , , , month, months]) => {
+  const cover = IDEA_COVERS[id];
+  const image = cover?.src ?? null;
+  return {
+    id,
+    category,
+    title,
+    place: placeKey,
+    city: PLACES[placeKey].city,
+    month,
+    duration: months,
+    priceEstimate: { min: PLACES[placeKey].budget[0], max: PLACES[placeKey].budget[1] },
+    image,
+    imageSource: cover?.source ?? null,
+    photographer: cover?.photographer ?? null,
+    imagePending: !image || !image.startsWith(IDEA_IMAGE_DIR),
+  };
+});
+
+/** The ideas whose picture is still a placeholder (Admin › Explore-Kuration › Ideas ohne Bild). */
+export const pendingIdeaImages = () => IDEA_ENTRIES.filter((e) => e.imagePending);

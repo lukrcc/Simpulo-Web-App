@@ -4,7 +4,7 @@
 // handed to the share dialog) · More… (the system share, where there is one). Every link carries ?ref={you}&src={channel} (lib/growth.ts
 // shareUrl), so a visit that comes from it is attributed – Admin › Wachstum (Kanäle, Empfehler). Opened from the House page, the House area
 // and after a request.
-import { Link2, Loader2, MessageCircle, Share } from "lucide-react";
+import { Download, Link2, Loader2, MessageCircle, Share } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { SiInstagram, SiWhatsapp } from "react-icons/si";
@@ -67,7 +67,8 @@ export function HouseShareSheet({ stay, open, onClose }: { stay: Stay; open: boo
     done("messages");
     onClose();
   }
-  async function story() {
+  /** The story image (1080×1920): handed to the share dialog where there is one (Instagram), else – or with `save` – downloaded. */
+  async function story(save = false) {
     setBusy(true);
     try {
       const meta = [f.stayDatesLong(stay), f.placeName(stay), spots > 0 && tStory("spotsOpen", { count: spots })].filter(Boolean).join(" · ");
@@ -83,7 +84,7 @@ export function HouseShareSheet({ stay, open, onClose }: { stay: Stay; open: boo
       });
       const file = new File([blob], `simpulo-${stay.slug}-story.png`, { type: "image/png" });
       // Phones: straight into the share dialog (Instagram is there); elsewhere the image is saved.
-      if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
+      if (!save && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
         await navigator.share({ files: [file], title: t("storyShareText", { title: stay.title }) }).catch(() => undefined);
       } else {
         downloadBlob(blob, file.name);
@@ -108,11 +109,13 @@ export function HouseShareSheet({ stay, open, onClose }: { stay: Stay; open: boo
     }
   }
 
+  // CLAUDE.md "Marketing-Maschine": Instagram Story · WhatsApp · Copy link first, then Messages, the story image as a download, More….
   const rows: { key: string; icon: ReactNode; label: string; hint?: string; onClick: () => void }[] = [
-    { key: "copy", icon: <Link2 className="size-5" />, label: t("menu.copy"), onClick: () => void copy() },
-    { key: "whatsapp", icon: <SiWhatsapp className="size-5 text-[#25D366]" />, label: t("menu.whatsapp"), onClick: whatsapp },
-    { key: "messages", icon: <MessageCircle className="size-5" />, label: t("menu.messages"), onClick: messages },
     { key: "story", icon: busy ? <Loader2 className="size-5 animate-spin" /> : <SiInstagram className="size-5 text-[#E4405F]" />, label: t("menu.story"), hint: t("menu.storyHint"), onClick: () => void story() },
+    { key: "whatsapp", icon: <SiWhatsapp className="size-5 text-[#25D366]" />, label: t("menu.whatsapp"), onClick: whatsapp },
+    { key: "copy", icon: <Link2 className="size-5" />, label: t("menu.copy"), onClick: () => void copy() },
+    { key: "messages", icon: <MessageCircle className="size-5" />, label: t("menu.messages"), onClick: messages },
+    { key: "download", icon: <Download className="size-5" />, label: t("menu.download"), hint: t("menu.downloadHint"), onClick: () => void story(true) },
     ...(canNative ? [{ key: "more", icon: <Share className="size-5" />, label: t("menu.more"), onClick: () => void more() }] : []),
   ];
 

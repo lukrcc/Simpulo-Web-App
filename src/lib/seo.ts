@@ -2,7 +2,7 @@
 // Server-safe – no client imports.
 import { tEn } from "@/lib/i18n/translate";
 import type { Metadata } from "next";
-import { previewGateOn } from "@/config/preview";
+import { previewGateOn, SEARCH_INDEXING } from "@/config/preview";
 import { APP_MODE } from "./appMode";
 
 const DEFAULT_SITE_URL = "https://simpulo.app";
@@ -23,9 +23,10 @@ export function absoluteUrl(path: string): string {
   return new URL(path, SITE_URL).toString();
 }
 
-/** The demo, or the preview gate is on (config/preview.ts): nothing gets indexed. The password is runtime-only – read it per request. */
+/** The demo, the preview gate is on, or indexing is still off before the launch (config/preview.ts SEARCH_INDEXING): nothing gets indexed.
+ *  The password is runtime-only – read it per request. */
 export function siteIsGated(): boolean {
-  return APP_MODE === "demo" || previewGateOn();
+  return APP_MODE === "demo" || previewGateOn() || !SEARCH_INDEXING;
 }
 
 interface PageMetadataInput {

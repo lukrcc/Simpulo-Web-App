@@ -1584,6 +1584,15 @@ export function prefillOf(search: string, today: string, places: readonly Place[
  * description, tags, vibe, lifestyle, city, dates (a past one moves on month by month, datesFromTemplate), spots and the budget range per person
  * ("est."); the place is picked after publishing, alone or with the crew.
  */
+/**
+ * The House's cover (CLAUDE.md "Start a House – eigenes Cover statt Stock"): the host's own uploaded photo, or – started from an idea – the
+ * idea's picture, as long as it's the first photo. Without one a draft saves, but the House doesn't open.
+ */
+export function hasCoverPhoto(form: Pick<FormState, "photos" | "coverImage" | "templateId">): boolean {
+  const cover = form.coverImage;
+  return Boolean(cover?.src && form.photos[0] === cover.src && (cover.source === "upload" || form.templateId));
+}
+
 export function templateForm(template: Stay, today: string, spots = 0): Partial<FormState> {
   const named = placeByName(template.location?.city ?? template.city ?? "");
   const where = named && placeKindOf(named.id) !== "world" ? formPlaceOf(named) : { region: template.region ?? "", city: template.city ?? "" };
@@ -1594,6 +1603,11 @@ export function templateForm(template: Stay, today: string, spots = 0): Partial<
     templateId: template.id,
     title: template.title,
     ...(template.photos?.length && { photos: template.photos.slice(0, 8) }),
+    // The idea's picture is the cover, chosen and publishable; the host's own photo replaces it (CLAUDE.md "Start a House – eigenes Cover").
+    ...((): Partial<FormState> => {
+      const src = template.coverImage?.src ?? template.photos?.[0];
+      return src ? { photos: [src, ...(template.photos ?? []).filter((p) => p !== src)].slice(0, 8), photoPicked: true, coverImage: template.coverImage ?? { src } } : {};
+    })(),
     whyText: template.whyText || template.description || "",
     tags: (template.tags ?? []).slice(0, 3),
     // The three layers (CLAUDE.md "Themes in drei Ebenen"); the old theme follows from them.

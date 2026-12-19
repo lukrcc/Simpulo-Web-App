@@ -341,6 +341,10 @@ function CrewTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: Sta
   const crew = getCrew(store, stay);
   const free = Math.max(0, stay.spotsTotal - crewInOf(store, stay));
   const requests = isHost ? openRequestsOf(store, stay).requests.length : 0;
+  const inCount = crewInOf(store, stay);
+  // "Fill your spots" (CLAUDE.md "Marketing-Maschine"): host and members, while spots are free – progress and the share sheet (every link
+  // carries ?ref={you}&src={channel}, later the creator code).
+  const share = useHouseShareSheet(stay);
   return (
     <TileBox
       id={id}
@@ -359,6 +363,19 @@ function CrewTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: Sta
         ))}
       </button>
       <p className="text-small text-muted">{free > 0 ? t("spotsLeft", { count: free }) : t("full")}</p>
+      {free > 0 && canInvite && (
+        <div data-fill-spots className="flex flex-col gap-2 rounded-2xl bg-(--group-bg) p-3">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-body font-semibold text-ink">{t("fill")}</span>
+            <SmallAction onClick={share.open}>{t("fillShare")}</SmallAction>
+          </div>
+          <div role="progressbar" aria-valuemin={0} aria-valuemax={stay.spotsTotal} aria-valuenow={inCount} aria-label={t("fillProgress", { in: inCount, total: stay.spotsTotal })} className="h-1.5 overflow-hidden rounded-full bg-ink/10">
+            <div className="h-full rounded-full bg-ink" style={{ width: `${Math.round((inCount / Math.max(1, stay.spotsTotal)) * 100)}%` }} />
+          </div>
+          <span className="text-small text-muted">{t("fillProgress", { in: inCount, total: stay.spotsTotal })}</span>
+          {share.sheet}
+        </div>
+      )}
       {isHost && requests > 0 && (
         <div data-hub-requests className="border-t border-(--line) pt-3">
           <p className="mb-2 text-small font-semibold text-ink">{t("requestsCount", { count: requests })}</p>

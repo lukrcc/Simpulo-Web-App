@@ -67,6 +67,12 @@ export function MarketingStrategy() {
   return (
     <div className="flex flex-col gap-(--adm-section)">
       <Overview />
+      <p className="-mt-4 text-small text-muted">
+        Die Bausteine als Haus – House Stories, vier Säulen, Phasen:{" "}
+        <Link href="/admin/marketing?topic=foundation" className="text-ink underline-offset-4 hover:underline">
+          Marketing-Fundament →
+        </Link>
+      </p>
       <div className="grid gap-(--adm-grid-gap) md:grid-cols-2 split:grid-cols-3">
         {STRATEGY_CARDS.map((card) => (
           <Card key={card.id} card={card}>

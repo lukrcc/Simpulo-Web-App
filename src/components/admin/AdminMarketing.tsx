@@ -1,4 +1,6 @@
 "use client";
+import { MarketingFoundation } from "./MarketingFoundation";
+import { MarketingPostDrafts } from "./MarketingPostDrafts";
 import { contentMix, MarketingAudiences } from "./MarketingAudiences";
 import { numberPool, TopicCards, TopicHeader } from "./AdminTopics";
 import { MarketingStrategy } from "./MarketingStrategy";
@@ -83,9 +85,9 @@ import { useMemorySrc } from "@/lib/memoryMedia";
 import type { HouseMemory } from "@/lib/types";
 import { copyText } from "@/lib/clipboard";
 
-type Tab = "overview" | "stairs" | "motors" | "countdown" | "pipeline" | "partners" | "content" | "levers" | "akquise" | "channels" | "email" | "search" | "audiences" | "strategy" | "contacts" | "exploreSystem" | "creators";
+type Tab = "overview" | "stairs" | "motors" | "countdown" | "pipeline" | "partners" | "content" | "levers" | "akquise" | "channels" | "email" | "search" | "audiences" | "strategy" | "foundation" | "postDrafts" | "contacts" | "exploreSystem" | "creators";
 /** Überblick first and by default (CLAUDE.md "Überblick zuerst"); deep links (?tab=pipeline|partners|content) open their tab. */
-const TABS: readonly Tab[] = ["overview", "stairs", "motors", "countdown", "pipeline", "partners", "content", "levers", "akquise", "channels", "email", "search", "audiences", "strategy", "contacts", "exploreSystem", "creators"];
+const TABS: readonly Tab[] = ["overview", "stairs", "motors", "countdown", "pipeline", "partners", "content", "levers", "akquise", "channels", "email", "search", "audiences", "strategy", "foundation", "postDrafts", "contacts", "exploreSystem", "creators"];
 const STATUSES: readonly MarketingContactStatus[] = ["open", "replied", "demo", "house", "later"];
 const WAYS: readonly MarketingContactWay[] = ["email", "dm", "form"];
 const DAY_MS = 86_400_000;
@@ -274,6 +276,8 @@ export function AdminMarketing() {
       )}
       {/* Every capsule but Überblick: its mini tiles on top, the chosen tile's detail under them (CLAUDE.md "Kapsel-Ansicht"). */}
       {tab === "strategy" && <MarketingStrategy />}
+      {tab === "foundation" && <MarketingFoundation />}
+      {tab === "postDrafts" && <MarketingPostDrafts />}
       {tab === "contacts" && <MarketingContacts />}
       {tab === "exploreSystem" && <MarketingExploreSystem />}
       {tab === "creators" && <MarketingCreators />}
@@ -281,7 +285,7 @@ export function AdminMarketing() {
       {tab === "motors" && <MarketingMotors />}
       {tab === "email" && <MarketingEmail />}
       {tab === "search" && <MarketingSearch />}
-      {tab !== "overview" && tab !== "strategy" && tab !== "contacts" && tab !== "exploreSystem" && tab !== "creators" && tab !== "stairs" && tab !== "motors" && tab !== "email" && tab !== "search" && (
+      {tab !== "overview" && tab !== "strategy" && tab !== "foundation" && tab !== "postDrafts" && tab !== "contacts" && tab !== "exploreSystem" && tab !== "creators" && tab !== "stairs" && tab !== "motors" && tab !== "email" && tab !== "search" && (
         <MarketingOverview
           onOpen={(next) => {
             setTab(next);

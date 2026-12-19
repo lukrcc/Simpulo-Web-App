@@ -13,8 +13,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { HouseCard } from "@/components/HouseCard";
 import { IdeaPanel } from "@/components/explore/IdeasRows";
-import { IdeasGrid } from "@/components/explore/IdeasGrid";
-import { EXPLORE_GRID_THRESHOLD } from "@/config/explore";
+import { IDEAS_ROW_THRESHOLD } from "@/config/explore";
 import { PlaceCard } from "@/components/places/PlaceCard";
 import { Shelf } from "@/components/ui/Shelf";
 import { realThenIdeas } from "@/lib/exploreMix";
@@ -127,24 +126,33 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
   const peopleIds = useMemo(() => new Set(people.map((p) => p.user.id)), [people]);
   const byChips = useMemo(() => (s: Stay) => chips.length === 0 || chips.some((k) => taxonomyOf(s).people.includes(k)), [chips]);
 
-  // The inserts, in their order, each once; empty ones skipped.
+  // Ideas in the theme rows or as their own last row (CLAUDE.md "Explore – Reihen nach Themen"): while real open Houses are under
+  // IDEAS_ROW_THRESHOLD of all cards (real + active upcoming ideas), every row shows its real Houses first, then its fitting ideas, and there's
+  // no "Ideas to start"; from the threshold on the ideas leave the theme rows and "Ideas to start" comes last.
+  const realOpenCount = today === null ? 0 : real.filter((s) => s.status === "published" && s.acceptingRequests && s.startDate >= today).length;
+  const ideaCount = today === null ? 0 : ideas.filter((s) => s.endDate >= today).length;
+  const mixIdeas = realOpenCount + ideaCount === 0 || realOpenCount / (realOpenCount + ideaCount) < IDEAS_ROW_THRESHOLD;
+
+  // The inserts, in their order, each once; empty ones skipped ("Your people are in" and Places only with content).
   const places = useMemo(() => publicPlaces(store.places), [store.places]);
   const inserts = useMemo(() => {
     if (today === null) return [];
     const ctx = { today, chips, openSpots, inNetwork: (s: Stay) => (s.isExample ? (s.interestedIds ?? []).some((id) => peopleIds.has(id)) : peopleSignal(store, s, people) !== null) };
     return EXPLORE_SHELVES.filter((shelf) => shelf.id !== "forYou").flatMap((shelf) => {
-      if (shelf.filter.places) return chips.length > 0 || places.length < SHELF_MIN_SHOWN ? [] : [{ shelf, stays: [] as Stay[] }];
-      const stays = fillShelf(shelf, real, ideas, ctx);
-      return stays.length >= SHELF_MIN_SHOWN ? [{ shelf, stays }] : [];
+      if (shelf.filter.places) return chips.length > 0 || places.length === 0 ? [] : [{ shelf, stays: [] as Stay[] }];
+      if (shelf.filter.ideasOnly && mixIdeas) return [];
+      const stays = fillShelf(shelf, real, ideas, ctx, mixIdeas);
+      const min = shelf.filter.network ? 1 : SHELF_MIN_SHOWN;
+      return stays.length >= min ? [{ shelf, stays }] : [];
     });
-  }, [today, chips, real, ideas, people, peopleIds, store, places]);
+  }, [today, chips, real, ideas, people, peopleIds, store, places, mixIdeas]);
 
   const forYouShelf = EXPLORE_SHELVES.find((shelf) => shelf.id === "forYou");
   // The carousel: its real Houses first, then all fitting ideas (pinned first; the chips apply, upcoming only).
   const carousel = useMemo(() => {
     if (today === null) return [];
-    return realThenIdeas(forYou.filter((s) => !s.isExample), [...forYou.filter((s) => s.isExample), ...ideas.filter((s) => s.endDate >= today && byChips(s))]).slice(0, FOR_YOU_MAX);
-  }, [forYou, ideas, today, byChips]);
+    return realThenIdeas(forYou.filter((s) => !s.isExample), mixIdeas ? [...forYou.filter((s) => s.isExample), ...ideas.filter((s) => s.endDate >= today && byChips(s))] : []).slice(0, FOR_YOU_MAX);
+  }, [forYou, ideas, today, byChips, mixIdeas]);
 
   // Every House and idea that fits the chips (the Spotlight's "See all N").
   const everything = useMemo(() => {
@@ -152,11 +160,6 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
     const upcoming = (s: Stay) => s.endDate >= today;
     return realThenIdeas(real.filter((s) => upcoming(s) && byChips(s)), ideas.filter((s) => upcoming(s) && byChips(s)));
   }, [today, real, ideas, byChips]);
-
-  // Adaptive (CLAUDE.md "Kuratierte Ideas mit festem Bild + adaptives Explore"): under EXPLORE_GRID_THRESHOLD real open Houses the page is
-  // "Where to next" (the real Houses as a row, only with at least one) and the ideas as a grid; from the threshold on, the rows below.
-  const realOpen = today === null ? [] : real.filter((s) => s.status === "published" && s.acceptingRequests && s.startDate >= today && byChips(s)).toSorted((a, b) => a.startDate.localeCompare(b.startDate));
-  const gridMode = realOpen.length < EXPLORE_GRID_THRESHOLD;
 
   if (today === null) return null;
 
@@ -199,17 +202,6 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
         : row(stays.slice(0, SHELF_MAX), true),
       <SeeAllCard key="see-all" href={seeAllOf(shelf)} label={t("seeAllCount", { count: shelf.filter.places ? places.length : stays.length })} />,
     );
-
-  if (gridMode && forYouShelf) {
-    const gridIdeas = realThenIdeas([], ideas.filter((s) => s.endDate >= today && byChips(s)));
-    return (
-      <div data-explore-shelves data-explore-mode="grid" className="page-container explore-width pb-16">
-        {realOpen.length > 0 &&
-          carouselRow("forYou", { title: me ? t("forYouName", { name: firstName(me) }) : t("forYou"), icon: forYouShelf.icon, href: seeAllOf(forYouShelf) }, row(realOpen.slice(0, SHELF_MAX), true), realOpen.length > SHELF_MAX ? <SeeAllCard key="see-all" href={seeAllOf(forYouShelf)} label={t("seeAllCount", { count: realOpen.length })} /> : null)}
-        <IdeasGrid ideas={gridIdeas} title={t("ideasGrid")} sub={t("ideasGridSub")} />
-      </div>
-    );
-  }
 
   return (
     <div data-explore-shelves data-explore-mode="rows" className="page-container explore-width pb-16">

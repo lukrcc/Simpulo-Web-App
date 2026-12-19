@@ -6,6 +6,10 @@ import type { CardDef } from "./types";
 export const MARKETING_CARDS: readonly CardDef[] = [
   // Strategie (CLAUDE.md "Marketing › Strategie"): the strategy, read only (lib/data/marketingStrategy.ts) – the eleventh card, first.
   { topic: "strategy", icon: "Compass", tab: "strategy", main: "strategyMotors", subs: ["strategyFocus", "strategyPhase"], target: false },
+  // Marketing-Fundament (CLAUDE.md "Marketing › Marketing-Fundament"): the marketing as a house – read only, topic row only (no own card).
+  { topic: "foundation", icon: "Landmark", tab: "foundation", main: "strategyMotors", subs: [], target: false, hideCard: true },
+  // Post drafts (CLAUDE.md "Marketing-Maschine"): drafts generated from the data – topic row only (no own card).
+  { topic: "postDrafts", icon: "Megaphone", tab: "postDrafts", main: "strategyMotors", subs: [], target: false, hideCard: true },
   // Kontakte (CLAUDE.md "Marketing › Kontakte"): the mini CRM – in the topic row only (no own card; the cards stay eleven).
   { topic: "contacts", icon: "Contact", tab: "contacts", main: "strategyMotors", subs: [], target: false, hideCard: true },
   // Creators (CLAUDE.md "Marketing › Creators"): who makes content and could live in a House – per platform, the pipeline, Creator Houses.

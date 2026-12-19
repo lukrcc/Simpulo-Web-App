@@ -1,11 +1,11 @@
 "use client";
 import { CardCover } from "@/components/HouseCard";
-import { coverChoicesOf, coverSuggestionsOf } from "@/lib/covers/getHouseCover";
+import { coverChoicesOf } from "@/lib/covers/getHouseCover";
 import { ThemeIcon } from "@/components/creator/ThemeIcon";
 
 // Start a House – the new flow's own steps (CLAUDE.md "Start a House – vier Schritte"): Start (from scratch), "Where & when?" (place, month,
 // how long → the dates), "Crew & place" (people; a link or the crew decides) and the Review (title made by itself, join, "Offer something?").
-import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Globe, Link2, Lock, Minus, Plus, UserCheck, X, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Globe, ImagePlus, Link2, Lock, Minus, Plus, UserCheck, X, type LucideIcon } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { houseTemplates } from "@/lib/data/houseTemplates";
@@ -30,7 +30,7 @@ import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { PlaceSearch } from "./PlaceSearch";
 import type { Vibe } from "@/lib/mock";
 import { ErrorLine, OfferFields, WhereStep, type StepProps } from "./HouseSteps";
-import { bedroomsNeededOf, CUSTOM_VIBE_MAX, customIsMain, fieldId, formPlaceOf, mainThemeOf, monthBounds, simpuloPick, simpuloRent, TITLE_MAX_NEW, type FormState } from "./model";
+import { bedroomsNeededOf, CUSTOM_VIBE_MAX, customIsMain, fieldId, hasCoverPhoto, formPlaceOf, mainThemeOf, monthBounds, simpuloPick, simpuloRent, TITLE_MAX_NEW, type FormState } from "./model";
 import { freeFor } from "./SimpuloPlacesStep";
 import { PlaceCard } from "@/components/places/PlaceCard";
 import { publicPlaces, roomsOf } from "@/lib/simpuloPlaces";
@@ -806,57 +806,63 @@ export function FinishTitleStep({ form, patch, errorOf, touch, autoTitle }: Step
 }
 
 /**
- * 4.2 "Pick a photo": the place's pictures from the House picture collection (never a listing's) – a tap picks it and moves on. A pick stays,
- * whatever the theme or place does afterwards.
+ * 4.2 "Add a photo" (CLAUDE.md "Start a House – eigenes Cover statt Stock"): the host's own photo – dropped or chosen – shown at once in the
+ * card's format (the live preview card). No stock or API picks for hosts. Started from an idea: its picture is chosen and publishable; an
+ * own photo replaces it. Optional for the draft; the House opens only with a cover (hasCoverPhoto).
  */
-export function FinishPhotoStep({ form, patch, photo, onPicked }: Pick<StepProps, "form" | "patch"> & { photo?: string; onPicked: () => void }) {
-  const t = useTranslations("create.newFlow.review");
-  // "Pick a cover" (CLAUDE.md "Explore-Karten = soziales Titelbild"): 6 suggestions by the same rule as the cards – people doing something
-  // together, by category and the place's climate (never its name) – from getHouseCover's coverSuggestionsOf; an upload is optional.
-  const place = form.city || form.region;
-  const images = coverSuggestionsOf({ id: `draft-${place}`, photos: [], city: form.city, region: form.region, people: form.people, activities: form.activities, into: form.into, vibe: form.vibe ?? undefined } as unknown as Stay, 6).map((c) => ({ src: c.src, alt: c.query ?? "", cover: c }));
-  const upload = (file: File | undefined) => {
+const COVER_MAX_MB = 8;
+const COVER_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+export function FinishPhotoStep({ form, patch, card }: Pick<StepProps, "form" | "patch"> & { card: ReactNode }) {
+  const t = useTranslations("create.newFlow.review.addPhoto");
+  const [over, setOver] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const own = form.coverImage?.source === "upload" && form.photos[0] === form.coverImage.src;
+  const fromIdea = !own && hasCoverPhoto(form);
+  const take = (file: File | undefined) => {
     if (!file) return;
+    if (!COVER_TYPES.includes(file.type)) return setProblem(t("wrongType"));
+    if (file.size > COVER_MAX_MB * 1024 * 1024) return setProblem(t("tooBig"));
+    setProblem(null);
     const reader = new FileReader();
     reader.onload = () => {
       const src = String(reader.result);
-      patch({ photos: [src], photoPicked: true, cover: null, coverImage: { src, source: "upload" }, photoSources: {} });
-      onPicked();
+      // The upload goes first; a place's own photos stay behind it (they're the House page's gallery). TODO(storage): upload to Storage.
+      const rest = form.photos.filter((p) => !p.startsWith("data:") && p !== form.coverImage?.src);
+      patch({ photos: [src, ...rest].slice(0, 8), photoPicked: true, cover: null, coverImage: { src, source: "upload" }, photoSources: {} });
     };
     reader.readAsDataURL(file);
   };
   return (
-    <div className="mx-auto flex max-w-[34rem] flex-col gap-3">
-      <div role="radiogroup" aria-label={t("changePhoto")} className="grid grid-cols-3 gap-3">
-        {images.map((image) => {
-          const on = image.src === photo;
-          return (
-            <button
-              key={image.src}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              aria-label={image.alt}
-              onClick={() => {
-                patch({ photos: [image.src], photoPicked: true, cover: null, coverImage: image.cover, photoSources: {} });
-                onPicked();
-              }}
-              className={cn("press relative aspect-4/5 w-full overflow-hidden rounded-2xl bg-(--fill) outline-offset-2", on && "outline-2 outline-(--text)")}
-            >
-              <Img src={image.src} alt="" fill sizes="180px" className="object-cover" />
-              {on && (
-                <span aria-hidden className="absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-(--text) text-(--text-inverse)">
-                  <Check className="size-3.5" strokeWidth={3} />
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-      <label className="panel-cap mx-auto cursor-pointer">
-        {t("uploadCover")}
-        <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => upload(e.target.files?.[0])} />
+    <div className="mx-auto grid w-full max-w-[44rem] items-center gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
+      <label
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          take(e.dataTransfer.files?.[0]);
+        }}
+        data-cover-drop
+        data-over={over || undefined}
+        className="flex min-h-56 cursor-pointer flex-col items-center justify-center gap-3 rounded-3xl border-[1.5px] border-dashed border-line bg-(--create-field) p-6 text-center transition-colors data-over:border-(--text)"
+      >
+        <ImagePlus aria-hidden className="size-8 text-muted" strokeWidth={1.5} />
+        <span className="text-body-lg font-semibold text-ink">{own || fromIdea ? t("replace") : t("drop")}</span>
+        <span className="text-small text-muted">{t("or")}</span>
+        <span className="panel-cap">{t("choose")}</span>
+        <input type="file" accept={COVER_TYPES.join(",")} className="sr-only" onChange={(e) => take(e.target.files?.[0])} />
+        <span className="text-small text-muted">{t("formats")}</span>
+        {(own || fromIdea) && <span className="text-small text-ink">{own ? t("yours") : t("fromIdea")}</span>}
+        {problem && <span role="alert" className="text-small text-danger">{problem}</span>}
       </label>
+      {/* The preview in the card's format: exactly the live House card. */}
+      <div aria-label={t("preview")} className="mx-auto w-full max-w-64">
+        {card}
+      </div>
     </div>
   );
 }

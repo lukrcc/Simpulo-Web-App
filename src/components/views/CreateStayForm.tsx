@@ -2,7 +2,6 @@
 
 
 import { TemplatePublished } from "@/components/create/TemplatePublished";
-import { autoHouseImage } from "@/lib/data/houseImages";
 import { setFlowBack, useStepHistory } from "@/lib/flowSteps";
 import { FlowShell } from "@/components/flow/FlowShell";
 import { SimpuloPlacesStep } from "@/components/create/SimpuloPlacesStep";
@@ -49,7 +48,7 @@ import {
   useTitleSuggestions,
   type StepProps,
 } from "@/components/create/HouseSteps";
-import {
+import { hasCoverPhoto,
   AGAIN_PARAM,
   answeredSteps,
   WITH_PARAM,
@@ -103,7 +102,6 @@ import {
   type HouseTemplate,
   type StepKey,
   isLink,
-  customIsMain,
   mainThemeOf,
   withLayers,
 } from "@/components/create/model";
@@ -494,7 +492,9 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       }
       // Another place: a picture from the library ("Change photo") belongs to the old place – the card takes the new place's again. An own
       // uploaded photo (data:/blob:) stays.
-      if (placeMoved && next.photoPicked && (next.photos[0] ?? "").startsWith("/") && !next.simpuloPlaceId && !next.placeId) next = { ...next, photoPicked: false, photos: [] };
+      if (placeMoved && next.photoPicked && (next.photos[0] ?? "").startsWith("/") && !next.simpuloPlaceId && !next.placeId && !hasCoverPhoto(next)) next = { ...next, photoPicked: false, photos: [] };
+      // The cover (an upload or the idea's picture) stays first, whatever a place pick does to the photos (CLAUDE.md "Start a House – eigenes Cover").
+      if (!editing && hasCoverPhoto(f) && next.coverImage?.src === f.coverImage?.src && next.photos[0] !== f.photos[0]) next = { ...next, photoPicked: true, photos: [f.photos[0], ...next.photos.filter((p) => p !== f.photos[0])] };
       // The title made by itself (a template's too) follows place, theme and length until it's typed (CLAUDE.md "Start a House – Review").
       const shapes: (keyof FormState)[] = ["city", "region", "people", "activities", "vibe", "customVibe", "ownThemeFirst", "durationStep", "datesMode", "startDate", "endDate"];
       if (!editing && !next.titleEdited && next.title && shapes.some((k) => k in changes && changes[k] !== f[k])) next = { ...next, title: "" };
@@ -586,11 +586,13 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   }
 
   function publish() {
-    if (!profileReady || !validateAll()) return;
+    // No own photo (and no idea picture): the draft is kept, the House doesn't open (CLAUDE.md "Start a House – eigenes Cover statt Stock").
+    // A House built for someone else (admin mode) is a draft for them – it may go without a photo; they add theirs after claiming.
+    if (!profileReady || (!coverReady && !claimFor) || !validateAll()) return;
     // Logged out: log in first, then publish – the draft is still in state, nothing is lost.
     // Built for someone else (admin mode): a prepared House with a claim link, assigned to the contact – not the admin's.
     if (claimFor) {
-      const { id } = store.createStay(withCover(input()), [], { invite: [], claimFor: { name: claimFor.name, photoUrl: "", contactId: claimFor.contactId } });
+      const { id } = store.createStay(input(), [], { invite: [], claimFor: { name: claimFor.name, photoUrl: "", contactId: claimFor.contactId } });
       patchOnboarding(claimFor.contactId, { status: "draftBuilt", stayId: id });
       clearDraft(draftId);
       showToast(t("builtFor", { name: claimFor.name }));
@@ -600,7 +602,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     requireAuth((userId) => hostCode.gate(userId, () => requireVerified(() => {
       // "I live here": the place is saved to Your places first (only with the host's statement), and this House is its first window.
       const savedPlaceId = form.placeMode === "set" && form.savePlace && !form.placeId && form.allowedToHost ? savePlace() : null;
-      const { id, linkToken } = store.createStay({ ...withCover(input()), ...(savedPlaceId && { placeId: savedPlaceId }) }, [], { invite: [], againFrom: form.againFrom || undefined, link: false, ...(entry && { entry }) });
+      const { id, linkToken } = store.createStay({ ...input(), ...(savedPlaceId && { placeId: savedPlaceId }) }, [], { invite: [], againFrom: form.againFrom || undefined, link: false, ...(entry && { entry }) });
       // Their Founding-Link (path A): the badge, and the contact „Bestätigt“ in Akquise.
       if (founding) {
         store.setFoundingHost(userId, true);
@@ -793,10 +795,11 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const rentNote = rentSource && windowNights > 0 ? tHome("fromRent", { rent: format.price(rentSource.monthlyRent, ownPlace?.currency ?? previewStay.currency), nights: windowNights }) : undefined;
   // The picture (CLAUDE.md "Start a House – Bild automatisch"): picked by hand ("Change photo") or brought by a Simpulo Place / the host's own
   // place, it stays; otherwise it follows the place and the theme by itself (lib/data/houseImages.ts – never a listing's photos).
-  const fixedPhoto = !editing && (form.photoPicked || Boolean(form.simpuloPlaceId || form.placeId)) ? form.photos[0] : undefined;
-  const previewImage = editing ? undefined : (fixedPhoto ?? autoHouseImage(form.city || form.region, customIsMain(form) ? "" : form.vibe).src);
-  // A new House opens with exactly the picture its preview shows.
-  const withCover = <T extends { photos?: string[] }>(i: T): T => (editing || !previewImage || fixedPhoto ? i : { ...i, photos: [previewImage] });
+  // No stock picture for hosts any more (CLAUDE.md "Start a House – eigenes Cover statt Stock"): the preview shows the own photo / the idea's
+  // picture, else a place's own photos, else the placeholder; a House opens only with a cover, and with exactly that picture first.
+  const coverReady = editing ? true : hasCoverPhoto(form);
+  const fixedPhoto = !editing && (coverReady || Boolean(form.simpuloPlaceId || form.placeId)) ? form.photos[0] : undefined;
+  const previewImage = editing ? undefined : fixedPhoto;
   // The preview of a new House builds itself up from the answers; editing shows the House as it is.
   // The live preview (CLAUDE.md "Start a House – Draft automatisch" › Vorschau-Karte): exactly Explore's House card (HouseCard, one feed
   // column wide – .explore-slide), not a variant of its own. Until there's a photo or a title: the kind's or the theme's picture, a suggested title.
@@ -922,7 +925,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
         },
         { key: "price", value: format.priceLabel(previewStay), onOpen: jumpTo(flowSteps0.includes("priceRooms") ? ["priceRooms"] : placeSteps) },
         { key: "title", value: form.title.trim() || autoTitle, onOpen: jumpTo(["finishTitle"]) },
-        { key: "photo", value: tReview(form.photoPicked ? "photoOwn" : "photoAuto"), onOpen: jumpTo(["finishPhoto"]) },
+        { key: "photo", value: tReview(!coverReady ? "photoMissing" : form.coverImage?.source === "upload" ? "photoOwn" : "photoIdea"), onOpen: jumpTo(["finishPhoto"]) },
         { key: "join", value: tReview(form.joinMode === "open" ? "anyone" : form.joinMode === "private" ? "private" : "request"), onOpen: jumpTo(["finishJoin"]) },
         // "Offer something" only behind its flag (off): no row, no step (CLAUDE.md "Interessen, Skills, Crew-Art").
         ...(offerOn ? [{ key: "offer" as const, value: form.houseType === "hosted" ? form.offerText.trim() || tReview("offerYes") : tReview("offerNo"), onOpen: jumpTo(["finishOffer"]) }] : []),
@@ -996,7 +999,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       {step === "placePick" && !editing && <PlacePickStep {...stepProps} onPicked={advanceSoon} />}
       {step === "placeLink" && !editing && <PlaceLinkStep {...stepProps} />}
       {step === "finishTitle" && !editing && <FinishTitleStep {...stepProps} autoTitle={autoTitle} />}
-      {step === "finishPhoto" && !editing && <FinishPhotoStep {...stepProps} photo={previewImage} onPicked={advanceSoon} />}
+      {step === "finishPhoto" && !editing && <FinishPhotoStep {...stepProps} card={card} />}
       {step === "finishJoin" && !editing && <FinishJoinStep {...stepProps} onPicked={advanceSoon} />}
       {step === "finishOffer" && !editing && <FinishOfferStep {...stepProps} currency={previewStay.currency} />}
       {step === "crew" && editing && <CrewStep {...stepProps} currency={previewStay.currency} locked={locked} minSpots={minSpots} editing={Boolean(editing)} rentNote={rentNote} maxSpots={form.placeId && ownPlace ? maxCrewOf(ownPlace) : undefined} />}
@@ -1114,10 +1117,18 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       )
     ) : null
   ) : step === "start" ? null : step === "ready" ? (
-    <Button size="md" onClick={publish} disabled={!profileReady}>
-      {/* Guests ran the whole flow (CLAUDE.md "Gäste"): they join here – the draft stays and is opened right after signing in. */}
-      {store.currentUserId ? t("publish.button") : t("publish.joinToOpen")}
-    </Button>
+    <>
+      {/* Without a cover the button waits, with its reason beside it (CLAUDE.md "Start a House – eigenes Cover statt Stock"). */}
+      {!coverReady && !claimFor && (
+        <button type="button" onClick={() => open("finishPhoto")} className="text-small text-muted underline-offset-4 hover:text-ink hover:underline">
+          {t("publish.needsPhoto")}
+        </button>
+      )}
+      <Button size="md" onClick={publish} disabled={!profileReady || (!coverReady && !claimFor)}>
+        {/* Guests ran the whole flow (CLAUDE.md "Gäste"): they join here – the draft stays and is opened right after signing in. */}
+        {store.currentUserId ? t("publish.button") : t("publish.joinToOpen")}
+      </Button>
+    </>
   ) : (
     <>
       {/* "About the space": Skip goes on without it (whatever was answered stays). */}

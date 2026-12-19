@@ -6,6 +6,12 @@
  */
 export const PREVIEW_GATE = true;
 
+/**
+ * Search engines (CLAUDE.md "Marketing-Maschine"): every public House and city page has its own indexable page (title, description,
+ * structured data) – but until the launch the whole site stays noindex (meta robots + robots.txt "Disallow: /"). At launch: true.
+ */
+export const SEARCH_INDEXING = false;
+
 /** How long the door stays open on a device once the password was right (one cookie, signed, never the password). */
 export const PREVIEW_COOKIE_DAYS = 90;
 

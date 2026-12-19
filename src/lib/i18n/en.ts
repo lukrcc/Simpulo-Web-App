@@ -1013,6 +1013,9 @@ const en = {
       "invite": "Invite",
       "seeAll": "See the whole crew",
       "spotsLeft": "{count, plural, one {# spot left} other {# spots left}}",
+      "fill": "Fill your spots",
+      "fillProgress": "{in} of {total} in",
+      "fillShare": "Share",
       "full": "Full – everyone's in.",
       "requestsCount": "{count, plural, one {# request} other {# requests}}"
     },
@@ -2339,7 +2342,9 @@ const en = {
       "open": "Good company",
       "creators": "Creator Houses",
       "creatorsSub": "IRL · Stream · Video",
-      "founders": "Founder & Focus Houses",
+      "founders": "Founders & Focus",
+      "active": "Active & Fitness",
+      "wellness": "Wellness & Slow life",
       "network": "Your people are in",
       "places": "Places waiting for a crew",
       "idea": "Idea"
@@ -3259,7 +3264,19 @@ const en = {
       },
       "detail": {
         "back": "Back",
+        "tags": "What the House is into",
+        "placeTitle": "The place",
+        "rulesTitle": "House rules",
+        "costsTitle": "Costs",
+        "crewList": {
+          "title": "The crew · {in} of {total}",
+          "host": "Host",
+          "verified": "Verified",
+          "member": "Crew member",
+          "openSpot": "Open spot"
+        },
         "placeLine": {
+          "rooms": "{count, plural, one {# room} other {# rooms}}",
           "kindOf": "{kind}",
           "kindOpen": "Place to be picked",
           "ownRoom": "own room",
@@ -3756,6 +3773,7 @@ const en = {
     "publish": {
       "button": "Open House",
       "joinToOpen": "Join to open your House",
+      "needsPhoto": "Add a photo to open your House",
       "inviteCrew": "Invite {count, plural, one {# person} other {# people}} you lived with",
       "saveTemplate": "Save as template",
       "profile": {
@@ -4087,7 +4105,7 @@ const en = {
       "placePick": "Places on Simpulo in your spot – or bring your own.",
       "placeLink": "Find it on a site you like, then paste its link.",
       "finishTitle": "We suggested one – change it if you like.",
-      "finishPhoto": "It shows the vibe of the place, not the place itself.",
+      "finishPhoto": "You with people, doing the thing. No screenshots, no text.",
       "finishJoin": "You can change this later.",
       "finishOffer": "Lessons, coaching, a programme – people pay you for it.",
       "priceRooms": "What the place costs and what it has.",
@@ -4146,7 +4164,7 @@ const en = {
       "placePick": "Which place?",
       "placeLink": "Paste the link",
       "finishTitle": "Name your House",
-      "finishPhoto": "Pick a cover",
+      "finishPhoto": "Add a photo",
       "finishJoin": "Who can join?",
       "finishOffer": "Offer something?",
       "review": "Review",
@@ -4369,7 +4387,21 @@ const en = {
         "offerYes": "Yes, I offer something",
         "offerYesText": "A Hosted House – people pay you for what you offer.",
         "photoAuto": "Picked for you",
-        "photoOwn": "Your pick",
+        "photoOwn": "Your photo",
+        "photoIdea": "From the idea",
+        "photoMissing": "Missing – add one to open",
+        "addPhoto": {
+          "drop": "Drop a photo here",
+          "or": "or",
+          "choose": "Choose a photo",
+          "replace": "Replace photo",
+          "fromIdea": "The idea's picture – your own photo replaces it.",
+          "yours": "Your photo is the cover.",
+          "formats": "JPG, PNG or WebP · up to 8 MB",
+          "tooBig": "That photo is over 8 MB – pick a smaller one.",
+          "wrongType": "Only JPG, PNG or WebP.",
+          "preview": "How your House card looks"
+        },
         "rows": { "label": "Your House", "where": "Where", "when": "When", "themes": "Themes", "creator": "Creator", "vibe": "Vibe", "crew": "Crew", "place": "Place", "price": "Price", "title": "Title", "photo": "Photo", "join": "Join", "offer": "Offer", "edit": "Change {what}" }
       },
       "dates": "Dates",
@@ -8104,6 +8136,8 @@ const en = {
         "messages": "Messages",
         "story": "Instagram Story",
         "storyHint": "Saves the story image with a QR code",
+        "download": "Download story image",
+        "downloadHint": "1080 × 1920 PNG – for any story",
         "more": "More…"
       },
       "storyShareText": "{title} on Simpulo",
@@ -10426,6 +10460,7 @@ const en = {
     "house": {
       "alt": "A House on Simpulo: cover, title, dates, place, price, crew and free spots",
       "crewLine": "{in} of {total} in · {spots}",
+      "spotsLine": "{open, plural, =0 {Full} other {{open} of {total} spots left}} · {place} · {month}",
       "hostedBy": "Hosted by {name}"
     },
     "coLiving": {

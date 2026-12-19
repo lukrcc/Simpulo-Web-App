@@ -151,6 +151,8 @@ export interface AdminData {
   contentSprints?: ContentSprint[];
   /** Content-Plan: the posts (start grid and weekly plan) – Firestore contentPieces */
   contentPieces?: ContentPiece[];
+  /** Marketing › Post drafts (CLAUDE.md "Marketing-Maschine"): per generated draft (its key) the status and an edited text – Firestore postDrafts */
+  postDrafts?: Record<string, { status: "draft" | "approved" | "scheduled" | "posted"; text?: string }>;
   /** Content-Plan › Quellen: UGC creators – Firestore ugcCreators */
   ugcCreators?: UgcCreator[];
   /** Content-Plan › Quellen: b-roll clips in stock, by place */

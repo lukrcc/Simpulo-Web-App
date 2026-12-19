@@ -15,7 +15,7 @@ import { notify, notifyByEmail } from "@/lib/notify";
 import { tEn } from "@/lib/i18n/translate";
 import { waitlistStatus } from "@/lib/types";
 import type { ApplicationStatus, HostHelpItem, HostTier, HostApplication, PlatformPhase, Report, ReportOutcome, Stay, SupportTicket, TicketStatus } from "@/lib/types";
-import { addContentHouse, addHouseAction, addTeamMessage, markNudged, addMarketingContact, addMarketingPartner, deleteMarketingContact, deleteMarketingPartner, patchMarketingContact, patchMarketingPartner, setHouseDone, setMarketingClips, setMarketingStep, patchRoadmapTodo, setRoadmapReached, addCostEntry, deleteCostEntry, setLaunchTask, patchPrelaunchBoard, patchOwnerLead, addFoundOwnerLead, setPlaceSources, setOwnerTemplate, addLaunchCustomTask, deleteLaunchCustomTask, addOwnTodo, patchRoadmapMilestone, addContentPost, patchContentPost, deleteContentPost, addContentPiece, patchContentPiece, deleteContentPiece, setGridOrder } from "./store";
+import { addContentHouse, addHouseAction, addTeamMessage, markNudged, addMarketingContact, addMarketingPartner, deleteMarketingContact, deleteMarketingPartner, patchMarketingContact, patchMarketingPartner, setHouseDone, setMarketingClips, setMarketingStep, patchRoadmapTodo, setRoadmapReached, addCostEntry, deleteCostEntry, setLaunchTask, patchPrelaunchBoard, patchOwnerLead, addFoundOwnerLead, setPlaceSources, setOwnerTemplate, addLaunchCustomTask, deleteLaunchCustomTask, addOwnTodo, patchRoadmapMilestone, addContentPost, patchContentPost, deleteContentPost, addContentPiece, patchContentPiece, deleteContentPiece, setGridOrder, patchPostDraft } from "./store";
 import { claimToken } from "@/lib/growth";
 import type { AcquisitionOnboarding } from "@/lib/acquisition";
 import type { ChannelAccount } from "@/config/channels";
@@ -640,6 +640,11 @@ export function useAdminActions() {
     updateContentPiece(piece: ContentPiece, patch: Partial<Omit<ContentPiece, "id">>, what: string) {
       patchContentPiece(piece.id, patch);
       appendAdminLog("content_piece", `${patch.title ?? piece.title} · ${what}`, by);
+    },
+    /** Marketing › Post drafts: status or text of a generated draft. */
+    setPostDraft(key: string, title: string, patch: { status?: "draft" | "approved" | "scheduled" | "posted"; text?: string }, what: string) {
+      patchPostDraft(key, patch);
+      appendAdminLog("post_draft", `${title} · ${what}`, by);
     },
     deleteContentPiece(piece: ContentPiece) {
       deleteContentPiece(piece.id);

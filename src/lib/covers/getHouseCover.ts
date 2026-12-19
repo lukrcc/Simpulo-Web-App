@@ -9,6 +9,8 @@
 //  ③ the pool of its main category
 //  ④ the "together" pool
 // The pick is deterministic from the House id (same on server and browser). A listing link's preview image is NEVER a public cover.
+// CLAUDE.md "Start a House – eigenes Cover statt Stock": no stock or API pick for hosts any more – a House's cover is its own photo, then the
+// idea's picture (stored as `coverImage`); the pools below only fill in for mock data (USES_MOCK_DATA), never in production.
 // Within a row (Explore, Start a House) the caller walks `coverChoicesOf` so no picture shows twice.
 import candidatesJson from "@/lib/data/coverCandidates.json";
 import { COVER_POOLS, INTEREST_POOL, SOURCE_NAME, type CoverCandidate, type CoverPoolId } from "@/lib/data/coverPools";
@@ -16,12 +18,13 @@ import { interestsOf, taxonomyOf, type PeopleKey } from "@/lib/data/taxonomy";
 import { climateOf, fitsClimate, type ClimateRegion } from "@/lib/data/regions";
 import { SOCIAL_CANDIDATES, type SocialCandidate } from "@/lib/data/socialCovers";
 import type { Stay } from "@/lib/mock";
+import { USES_MOCK_DATA } from "@/lib/appMode";
 
 const CANDIDATES = candidatesJson as CoverCandidate[];
 
 /** The photo pools (CLAUDE.md "Karten: ein großes Foto"): on – every card shows one photo. With false getHouseCover / coverChoicesOf return
  *  only a stored cover and Admin › System › Bilder is hidden. */
-export const COVER_PHOTO_POOLS = true;
+export const COVER_PHOTO_POOLS = USES_MOCK_DATA;
 
 /** ① for a Simpulo Place's own photos – prepared, off until the places have real photos. */
 export const PLACE_PHOTOS_AS_COVER = false;

@@ -402,6 +402,7 @@ export type AdminAction =
   | "payment_flow"
   | "cover_review"
   | "content_piece"
+  | "post_draft"
   | "lab_test"
   | "acq_contact"
   | "acq_status"

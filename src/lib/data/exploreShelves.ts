@@ -1,7 +1,7 @@
 // Explore's thematic rows (CLAUDE.md "Explore als thematische Reihen"): ONE array, its order = the order on the page. Each row mixes real
 // Houses and ideas (Suggested Houses): the fitting real ones first (by start date), then its pinned ideas, then further fitting ideas, until
 // `minCards`; a row with fewer than 3 cards is left out. The people chips over the first row filter every row (empty ones go).
-import { Coffee, House, Lightbulb, Rocket, Sparkles, Users, Video, type LucideIcon } from "lucide-react";
+import { Coffee, Dumbbell, House, Leaf, Lightbulb, Rocket, Sparkles, Users, Video, type LucideIcon } from "lucide-react";
 import type { Filming } from "@/lib/creator";
 import { suggestedIdOf } from "@/lib/data/suggestedHouses";
 import { taxonomyOf, type ActivityKey, type PeopleKey } from "@/lib/data/taxonomy";
@@ -48,15 +48,21 @@ const ids = (...keys: string[]) => keys.flatMap((k) => suggestedIdOf(k) ?? []);
 
 // The order of the inserts in "All Houses" (CLAUDE.md "Explore – Karussell, All Houses mit Einschüben"): after every 3 grid rows the next one;
 // empty ones are skipped. All cards the normal Explore size – no "large" rows, no own "Last spots" row (a last spot is a badge on its card).
+// The order (CLAUDE.md "Explore – Reihen nach Themen"): Where to next (a mix of every theme, later personal) · Creator Houses · Founders & Focus ·
+// Active & Fitness · Wellness & Slow life · Good company; "Your people are in" and "Places waiting for a crew" only with content; "Ideas to
+// start" only once real Houses reach IDEAS_ROW_THRESHOLD (config/explore.ts) – then last.
 export const EXPLORE_SHELVES: readonly ExploreShelf[] = [
   { id: "forYou", titled: true, icon: Sparkles, size: "normal", filter: {}, minCards: 6 },
   { id: "creators", titled: true, icon: Video, subtitle: true, size: "normal", filter: { people: ["creators"], filming: ["stream"] }, pinnedIdeaIds: ids("bangkok-5", "lisbon-3"), minCards: 6 },
-  { id: "founders", titled: true, icon: Rocket, size: "normal", filter: { people: ["founders"] }, pinnedIdeaIds: ids("chiangmai-1", "canggu-11"), minCards: 6 },
+  // Founders & Focus: founders and remote workers (focus).
+  { id: "founders", titled: true, icon: Rocket, size: "normal", filter: { people: ["founders", "remote"] }, pinnedIdeaIds: ids("chiangmai-1", "canggu-11"), minCards: 6 },
+  { id: "active", titled: true, icon: Dumbbell, size: "normal", filter: { people: ["active"] }, minCards: 6 },
+  { id: "wellness", titled: true, icon: Leaf, size: "normal", filter: { people: ["wellness"] }, minCards: 6 },
   // Houses "Open to all" (CLAUDE.md "Find my people – 8 Kategorien"): any mix, good company.
   { id: "open", titled: true, icon: Coffee, size: "normal", filter: { people: ["open"] }, minCards: 6 },
   { id: "network", titled: true, icon: Users, size: "normal", filter: { network: true }, minCards: 6 },
-  { id: "ideasStart", titled: true, icon: Lightbulb, size: "normal", filter: { ideasOnly: true }, minCards: 3 },
   { id: "places", titled: true, icon: House, size: "normal", filter: { places: true }, minCards: 3 },
+  { id: "ideasStart", titled: true, icon: Lightbulb, size: "normal", filter: { ideasOnly: true }, minCards: 3 },
 ];
 
 /** A row needs at least this many cards to show. */
@@ -126,14 +132,14 @@ function fits(stay: Stay, filter: ShelfFilter, ctx: ShelfContext, city: string |
  * One row's cards (CLAUDE.md "Ideen: Reihenfolge, active, pinned"): all its fitting real Houses (by start date), then all its fitting ideas –
  * the row's own pinned ones (`pinnedIdeaIds`) first, then the globally pinned, then the rest. No limit on the ideas.
  */
-export function fillShelf(shelf: ExploreShelf, real: readonly Stay[], ideas: readonly Stay[], ctx: ShelfContext): Stay[] {
+export function fillShelf(shelf: ExploreShelf, real: readonly Stay[], ideas: readonly Stay[], ctx: ShelfContext, withIdeas = true): Stay[] {
   const city = shelf.filter.location === "top" ? topCityNow(real, ctx.today) : null;
   const upcoming = (s: Stay) => s.endDate >= ctx.today;
   const own = shelf.filter.ideasOnly ? [] : real.filter((s) => upcoming(s) && fits(s, shelf.filter, ctx, city, false)).toSorted((a, b) => a.startDate.localeCompare(b.startDate));
   const shown = orderIdeas(ideas);
   const rowPinned = (shelf.pinnedIdeaIds ?? []).flatMap((id) => shown.filter((s) => s.id === id && (ctx.chips.length === 0 || ctx.chips.some((k) => taxonomyOf(s).people.includes(k)))));
   const fitting = shown.filter((s) => !rowPinned.includes(s) && upcoming(s) && fits(s, shelf.filter, ctx, city, true));
-  return [...own, ...rowPinned, ...fitting];
+  return withIdeas || shelf.filter.ideasOnly ? [...own, ...rowPinned, ...fitting] : own;
 }
 
 /** A row's first SHELF_MAX cards (the rest behind "See all N →"). */

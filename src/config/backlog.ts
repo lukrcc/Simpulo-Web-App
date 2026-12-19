@@ -66,5 +66,7 @@ export const BACKLOG: readonly BacklogItem[] = [
   { id: "day-house", title: "Day House / Nearby / City Circle", description: "Houses ohne Übernachtung, Treffen in der Nähe – geparkt: ein House hat mindestens eine Nacht", phase: "afterLaunch", status: "parked" },
   { id: "crew-reunion", title: "Wiedersehen bestehender Crews als Netzwerk-Funktion", description: "Frühere Crews sehen sich wieder – als Funktion im Netzwerk", phase: "afterLaunch", status: "open" },
   { id: "simpulo-base", title: "Simpulo Base", description: "Später", phase: "afterLaunch", status: "open" },
+  { id: "memberCoverPhotos", title: "Mitglieder ergänzen Fotos", description: "Crew-Mitglieder fügen dem House eigene Fotos hinzu (Cover-Vorschläge)", phase: "beforeLaunch", status: "open" },
+  { id: "coverModeration", title: "Moderation der House-Fotos", description: "Prüfung hochgeladener Cover (Februar)", phase: "backend", status: "open" },
   { id: "liveHouseStreamers", title: "Live House für Streamer", description: "Kennzeichnung, Zustimmung je Gast, kamerafreie Zonen und Zeiten", phase: "afterLaunch", status: "open" },
 ];

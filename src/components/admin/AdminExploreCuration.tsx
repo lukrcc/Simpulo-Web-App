@@ -15,6 +15,7 @@ import { resetExploreCuration, saveExploreCuration, useExploreCuration } from "@
 import { buildRow, CURATION_THEMES, ROW_RULE_TYPES, ROW_SORTS, SPOTLIGHT_PIN_MAX, type CuratedRow, type ExploreCuration, type RowKind, type RowRule, type RowRuleType } from "@/lib/data/exploreCuration";
 import { getVisibleHouses } from "@/lib/data/visibleHouses";
 import { SUGGESTED_HOUSES } from "@/lib/data/suggestedHouses";
+import { IDEA_IMAGE_DIR, pendingIdeaImages } from "@/lib/data/ideas";
 import { useStore } from "@/lib/store";
 import type { Stay } from "@/lib/types";
 import { housePhotos } from "@/lib/utils";
@@ -202,6 +203,7 @@ export function AdminExploreCuration() {
           </ol>
         </section>
         <IdeaCovers />
+        <PendingIdeaImages />
       </div>
     </AdminShell>
   );
@@ -367,5 +369,39 @@ function Preview({ stays, empty, label }: { stays: Stay[]; empty: string; label:
         </ul>
       )}
     </div>
+  );
+}
+
+/**
+ * Admin › Explore › Ideas ohne Bild (CLAUDE.md "Explore – Reihen nach Themen"): every idea whose picture is still a placeholder (not yet a
+ * local file under public/ideas/) – title, category, place, month; the final picture goes to public/ideas/<id>.jpg and into ideaCovers.json.
+ */
+function PendingIdeaImages() {
+  const t = useTranslations("admin.curation.pendingImages");
+  const pending = pendingIdeaImages();
+  return (
+    <section aria-labelledby="pending-idea-images" className="flex flex-col gap-3">
+      <div>
+        <h2 id="pending-idea-images" className="adm-page-title text-body-lg font-semibold">
+          {t("title")} · {pending.length}
+        </h2>
+        <p className="text-small text-muted">{t("hint", { dir: IDEA_IMAGE_DIR })}</p>
+      </div>
+      {pending.length === 0 ? (
+        <p className="text-body text-muted">{t("none")}</p>
+      ) : (
+        <ul className="grid gap-x-6 md:grid-cols-2 split:grid-cols-3">
+          {pending.map((e) => (
+            <li key={e.id} className="flex min-w-0 items-baseline justify-between gap-3 border-b border-line py-2">
+              <span className="min-w-0 truncate text-body text-ink">{e.title}</span>
+              <span className="shrink-0 text-small text-muted">
+                {e.category} · {e.city} · {e.month}
+                {e.image ? ` · ${t("placeholder")}` : ` · ${t("noImage")}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

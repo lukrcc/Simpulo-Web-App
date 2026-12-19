@@ -58,7 +58,7 @@ export const OPEN_HOUSE_STEPS: readonly OpenHouseStep[] = [
   { id: "depth", part: "crew", title: "depth", required: true, component: "DepthStep", when: "depth" },
   // 4 Finish (CLAUDE.md "Start a House – Finish in Einzelschritten"): title · photo · who may join · offer something? · the review.
   { id: "finishTitle", part: "review", title: "finishTitle", required: false, component: "FinishTitleStep" },
-  { id: "finishPhoto", part: "review", title: "finishPhoto", required: false, component: "FinishPhotoStep", autoAdvance: true },
+  { id: "finishPhoto", part: "review", title: "finishPhoto", required: false, component: "FinishPhotoStep" },
   { id: "finishJoin", part: "review", title: "finishJoin", required: false, component: "FinishJoinStep", autoAdvance: true },
   { id: "finishOffer", part: "review", title: "finishOffer", required: false, component: "FinishOfferStep", when: "offer" },
   { id: "ready", part: "review", title: "review", required: false, component: "ReviewStep" },

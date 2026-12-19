@@ -195,7 +195,7 @@ export const ADMIN_PAGES: Readonly<Record<AdminPageKey, AdminPageDef>> = {
     path: "/admin/marketing",
     // The six units; Zielgruppen, Strategie, Kontakte, Explore-System and Creators are topic-row capsules without a unit of their own
     // (CLAUDE.md "Admin: Kapseln vollständig definiert") – neutral, so dev doesn't report them as "Kapsel ohne Farbe".
-    capsules: [...caps("overview", "countdown", "pipeline", "partners", "content", "levers", "akquise"), ...neutral("audiences", "strategy", "contacts", "exploreSystem", "creators")],
+    capsules: [...caps("overview", "countdown", "pipeline", "partners", "content", "levers", "akquise"), ...neutral("audiences", "strategy", "foundation", "postDrafts", "contacts", "exploreSystem", "creators")],
     tiles: {
       launch: { tab: "countdown" },
       levers: { tab: "levers" },
