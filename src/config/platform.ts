@@ -79,9 +79,9 @@ export const examples = {
 
 /** The launch, as the pages say it. */
 export const launch = {
-  targetLabel: "Opening May 2027",
-  /** "Real Houses open in May." – the launch at the start of May 2027 (config/roadmap.ts LAUNCH). */
-  targetMonth: "May",
+  targetLabel: "Opening August 2027",
+  /** "Real Houses open in August." – the launch ca. August 2027 (config/roadmap.ts LAUNCH_WINDOW, Plan B). */
+  targetMonth: "August",
 } as const;
 
 /** Whether example Houses are shown at all in this phase. */

@@ -19,14 +19,14 @@ export const PLAN_PHASES: readonly PlanPhase[] = [
   {
     key: "prep",
     title: "Vorbereitung",
-    short: "Jan–Feb",
+    short: "Jan–Mai",
     from: "2027-01-04",
-    to: "2027-02-28",
+    to: "2027-06-06",
     tasks: [
       { id: "film", text: "Nur filmen – Material sammeln, noch nichts posten" },
       { id: "cutter", text: "Cutter finden" },
       { id: "targets", text: "300 Ziele recherchieren" },
-      { id: "accounts", text: "Ende Februar: Accounts starten" },
+      { id: "accounts", text: "Ende Mai: Accounts starten" },
       { id: "offerKit", text: "Founding-Angebot und Host-Kit fertig" },
     ],
   },
@@ -34,8 +34,8 @@ export const PLAN_PHASES: readonly PlanPhase[] = [
     key: "w1",
     title: "Fundament",
     short: "W1–2",
-    from: "2027-03-02",
-    to: "2027-03-15",
+    from: "2027-06-07",
+    to: "2027-06-20",
     tasks: [
       { id: "messages", text: "100 Nachrichten (Stufe A + B)" },
       { id: "ownHouse", text: "Eigenes House eröffnen" },
@@ -45,8 +45,8 @@ export const PLAN_PHASES: readonly PlanPhase[] = [
     key: "w3",
     title: "Founding Hosts",
     short: "W3–4",
-    from: "2027-03-16",
-    to: "2027-03-29",
+    from: "2027-06-21",
+    to: "2027-07-04",
     tasks: [
       { id: "calls", text: "Videocalls mit Interessierten" },
       { id: "together", text: "Houses gemeinsam eröffnen" },
@@ -57,8 +57,8 @@ export const PLAN_PHASES: readonly PlanPhase[] = [
     key: "w5",
     title: "Beweis",
     short: "W5–6",
-    from: "2027-03-30",
-    to: "2027-04-12",
+    from: "2027-07-05",
+    to: "2027-07-18",
     tasks: [
       { id: "fullHouses", text: "Erste volle Houses dokumentieren" },
       { id: "stageC", text: "Stufe C vor Ort" },
@@ -68,8 +68,8 @@ export const PLAN_PHASES: readonly PlanPhase[] = [
     key: "w7",
     title: "Countdown",
     short: "W7–8",
-    from: "2027-04-13",
-    to: "2027-04-26",
+    from: "2027-07-19",
+    to: "2027-08-01",
     tasks: [
       { id: "links", text: "Hosts teilen ihre Links" },
       { id: "waitlist", text: "Warteliste füllen" },
@@ -78,7 +78,8 @@ export const PLAN_PHASES: readonly PlanPhase[] = [
   },
 ];
 
-export const PLAN_LAUNCH = { date: "2027-05-03", bufferTo: "2027-05-17", label: "Launch", bufferLabel: "Puffer" } as const;
+// Plan B (CLAUDE.md "Zeitplan – Plan B"): the launch ca. August – W1 starts with MARKETING_START (7 June), W7–8 end the day before.
+export const PLAN_LAUNCH = { date: "2027-08-02", bufferTo: "2027-08-16", label: "Launch", bufferLabel: "Puffer" } as const;
 
 // ─── 2 Pipeline: drei Stufen mit Ziel ───────────────────────────────────────────────────────────────────────────────────────────────────
 

@@ -31,9 +31,10 @@ export const STRATEGY_CARDS: readonly StrategyCard[] = [
   },
   {
     id: "softLaunch",
-    title: "Soft Launch",
+    title: "Geschlossene Beta + Launch",
     rows: [
-      { label: "Start", text: "Seite geht gefüllt online mit ca. 100 Suggested Houses (~60 Hubs, ~40 breit, 1–3 Monate)." },
+      { label: "Kein Soft Launch", text: "Kein Soft Launch vor fertiger iOS-App (Plan B): im Juli eine geschlossene Beta mit 20–30 Personen, der Launch ca. August auf allen Plattformen." },
+      { label: "Start", text: "Seite geht zum Launch gefüllt online mit ca. 100 Suggested Houses (~60 Hubs, ~40 breit, 1–3 Monate)." },
       { label: "Übergang", text: "Suggested werden nach und nach durch echte Houses ersetzt, kein großer Launch-Tag." },
       { label: "Landingpage", text: "Jeder Suggested House ist Landingpage für Videos und Posts." },
     ],

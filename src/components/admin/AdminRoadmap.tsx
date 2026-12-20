@@ -12,7 +12,7 @@
 import { pageInset } from "@/lib/admin/inset";
 import { useTranslations } from "next-intl";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { CODE_MILESTONES, LAUNCH_WINDOW, type TodoDue } from "@/config/roadmap";
+import { CODE_MILESTONES, LAUNCH_WINDOW, MARKETING_LIGHT, type TodoDue } from "@/config/roadmap";
 import { unitColorOf } from "@/config/admin-tiles";
 import { FALLBACK_RULES } from "@/config/marketing";
 import { isRunningSpan, launchProgress, strategyDates, strategyPhases } from "@/lib/admin/metrics";
@@ -243,6 +243,8 @@ export function RoadmapTimeline({ onOpen }: { onOpen: (lane: "code" | "marketing
         </Row>
 
         <Row name={t("rows.marketing")}>
+          {/* The side track „Marketing light" (~1 h a week) until marketing starts – dashed, no phase (CLAUDE.md "Zeitplan – Plan B"). */}
+          <Band id="light" from={at(MARKETING_LIGHT.from)} to={endOf(MARKETING_LIGHT.to)} tone="marketing" state="uncertain" dashed label={tz("light.band")} tip={`${tz("light.title")} · ${tz("light.line", { hours: MARKETING_LIGHT.hoursPerWeek, from: day(MARKETING_LIGHT.from), to: day(MARKETING_LIGHT.to) })}`} now={now} track={track} onClick={() => onOpen("marketing", "light")} />
           {phases.map((p, i) => (
             <Band key={p.key} id={p.key} from={at(p.from)} to={endOf(p.to)} tone="marketing" state={stateOf(p.key, p.from, p.to)} label={String(i + 1)} tip={`${tz("weeks", { from: p.weeks.from, to: p.weeks.to })} · ${p.label} · ${day(p.from)} – ${day(p.to)}`} now={now} track={track} onClick={() => onOpen("marketing", p.key)} />
           ))}

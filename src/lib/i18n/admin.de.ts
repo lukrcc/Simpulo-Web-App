@@ -458,7 +458,7 @@ export const ADMIN_DE = {
         applications: "Host-Bewerbungen, die neu sind oder auf Rückfrage warten (heute).",
         milestone: "Der nächste Meilenstein aus dem Zeitplan, der noch nicht erreicht ist.",
         reports: "Gemeldete Inhalte und Personen ohne Entscheidung (heute) – gut ist 0, jede Meldung binnen 24 h.",
-        launch: "Tage bis „Produkt fertig“ am 1. Mai 2027 (Zeitplan). Das Launch-Datum ist bewusst noch offen.",
+        launch: "Tage bis „Produkt fertig“ am 30. Juni 2027 (Zeitplan, Plan B: alle Plattformen am Backend). Danach Beta im Juli, Launch ca. August.",
         pipeline: "Angeschriebene Kontakte und wie viele davon ein House eröffnet haben (Marketing › Pipeline) – gut sind 2–4 %.",
         partners: "Partner mit aktiver Vereinbarung (Marketing › Partner).",
         shorts: "Veröffentlichte Shorts in dieser Kalenderwoche gegen das Wochenziel 3 (Marketing › Content).",
@@ -1885,7 +1885,7 @@ export const ADMIN_DE = {
     schedule: {
       phases: "Phasen",
       now: "jetzt",
-      weeks: "Wochenplan März bis Launch",
+      weeks: "Wochenplan Juni bis Launch",
       week: "Woche ab {date}",
       focus: "Fokus: {focus}",
       done: "{done}/{total}",
@@ -2780,7 +2780,7 @@ export const ADMIN_DE = {
     tabsLabel: "Ansicht",
     tabs: { timeline: "Zeitleiste", code: "Code", marketing: "Marketing", prep: "Vorbereitung", launch: "Launch", platform: "Plattform-Strategie" },
     tabInfo: {
-      code: "Die Code-Meilensteine M1 Web-UI fertig · M2 Backend + Android · M3 Produkt fertig · M4 iOS-App mit ihren Aufgaben.",
+      code: "Plan B: M1 Desktop · M2 Mobile Web + Datenmodell · M3 iOS-App · M4 PWA · M5 Backend + Anbindung · M6 Beta – mit ihren Aufgaben.",
       marketing: "Die vier Marketing-Phasen mit ihren Wochen-Aufgaben.",
       prep: "Die Fristen der Vorbereitung mit ihren To-dos.",
       launch: "Der Launch auf allen Plattformen – ca. August 2027, Datum noch offen –, seine Kriterien und die Ausweichregeln.",
@@ -2789,6 +2789,8 @@ export const ADMIN_DE = {
     platform: { milestone: "{name} · bis {date} →" },
     weeks: "Woche {from}–{to}",
     lane: { own: "Eigene To-dos", dueState: "{done} von {total} erledigt · {open} offen" },
+    light: { title: "Nebenher: Marketing light", line: "~{hours} h/Woche · {from} – {to}", band: "Marketing light" },
+    principles: "Grundsätze",
     timeline: {
       rows: { code: "Code", marketing: "Marketing", prep: "Vorbereitung", launch: "Launch" },
       prepLabel: "{label} · {count} offen",

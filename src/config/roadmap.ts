@@ -22,10 +22,11 @@ export const MARKETING_START: RoadmapDate = { date: "2027-06-07", uncertain: tru
  * internal planning anchor only for the marketing maths (config/marketing.ts, prelaunch) and the drawing of the timeline's open launch bar.
  */
 export const LAUNCH: RoadmapDate & { open: true } = { date: "2027-08-02", uncertain: true, open: true };
-/** The launch window: "ca. August 2027" – every platform at once (web, Android, iOS), after the iOS app. Its date stays open. */
+/** The launch window: "ca. August 2027" – every platform at once (web, Android, iOS), after the closed beta. Its date stays open. */
 export const LAUNCH_WINDOW = { from: "2027-08-01", label: "ca. Aug 2027" } as const;
-/** Product ready (M3): web + Android, backend, payments, mails, test and live environment done. The overview card counts down to it. */
-export const PRODUCT_READY: RoadmapDate = { date: "2027-05-01" };
+/** Product ready (Plan B, CLAUDE.md "Zeitplan – Plan B"): every platform – web, iOS app, Android PWA – on the finished backend, both
+ *  environments live. The overview card counts down to it; then the closed beta (July) and the launch (ca. August). */
+export const PRODUCT_READY: RoadmapDate = { date: "2027-06-30" };
 /** Leaving Germany, about mid-January. */
 export const DEPARTURE: RoadmapDate = { date: "2027-01-15" };
 
@@ -48,70 +49,116 @@ export interface CodeMilestone {
 }
 
 /**
- * Code (CLAUDE.md "Zeitplan – Plattform-Strategie"): M1 Web-UI fertig (mock data) → UI-Freeze · M2 Backend + Android (PWA + Trusted Web
- * Activity) · M3 Produkt fertig (web + Android) · M4 iOS app (native SwiftUI against the finished backend, TestFlight). The launch – every
- * platform at once – around August 2027, its date open. New ids (ui · backend · product · ios), so marks for the old M1–M6 never count.
+ * Code – Plan B „Frontend komplett zuerst" (CLAUDE.md "Zeitplan – Plan B"): Desktop-UI (Dez) → Mobile Web + Datenmodell + Test-Datensatz
+ * (Jan) → iOS-App nativ mit denselben Mockdaten (Feb–Mär, fest 8 Wochen) → PWA-Schicht für Android (Apr) → Backend und Anbindung aller
+ * Plattformen (Apr–Jun) → geschlossene Beta (Jul) → Launch ca. August. New ids, so marks for the earlier plans never count.
  */
 export const CODE_MILESTONES: readonly CodeMilestone[] = [
   {
-    id: "ui",
+    id: "bDesktop",
     label: "M1",
-    title: "Web-UI fertig",
+    title: "Desktop-UI fertig",
     from: "2026-12-01",
-    date: "2027-01-31",
-    goal: "Web-UI fertig auf Desktop, Tablet und Mobile – mit Mockdaten. Danach UI-Freeze: nur noch Bugfixes, neue Design-Ideen auf „Nach dem Launch“.",
+    date: "2026-12-31",
+    goal: "Desktop-UI fertig mit Mockdaten – alle Seiten und Abläufe abgenommen.",
     tasks: [
-      { id: "desktop", title: "Desktop abnehmen" },
-      { id: "tablet", title: "Tablet (iPad hochkant und quer) abnehmen" },
-      { id: "phone", title: "Mobile in Safari und als Web-App abnehmen" },
-      { id: "widthTest", title: "Breiten-Test grün über alle Seiten" },
-      { id: "freeze", title: "UI-Freeze: ab jetzt nur Bugfixes, Ideen auf „Nach dem Launch“" },
+      { id: "desktop", title: "Desktop abnehmen (alle Seiten, hell und dunkel)" },
+      { id: "widthTest", title: "Breiten-Test grün für die Desktop-Breiten" },
     ],
   },
   {
-    id: "backend",
+    id: "bMobile",
     label: "M2",
-    title: "Backend + Android",
-    from: "2027-02-01",
-    date: "2027-04-30",
-    goal: "Firebase, Login, Stripe Connect, Tests – zwei Umgebungen (Test + Live = zwei Firebase-Projekte). Android als PWA + Trusted Web Activity im Play Store.",
+    title: "Mobile Web + Datenmodell",
+    from: "2027-01-01",
+    date: "2027-01-31",
+    goal: "Mobile Web fertig. Datenmodell als TypeScript-Typen (House, Member, Payment, Search …) und ein gemeinsamer Test-Datensatz als JSON festgelegt – später der Seed fürs Backend.",
     tasks: [
-      { id: "firebase", title: "Firebase: Datenbank (Firestore, Security Rules)" },
-      { id: "login", title: "Firebase: Login (Magic Link, Passkey)" },
-      { id: "stripe", title: "Stripe Connect: Bezahlen und Auszahlen" },
-      { id: "emails", title: "E-Mails: Versand und Vorlagen" },
-      { id: "testing", title: "Testen über alle Abläufe" },
-      { id: "envTest", title: "Test-Umgebung (eigenes Firebase-Projekt)" },
-      { id: "envLaunch", title: "Live-Umgebung (eigenes Firebase-Projekt)" },
-      { id: "playAccount", title: "Google-Play-Konto früh anlegen (ggf. Testphase mit Testern vor der Freigabe beachten)" },
-      { id: "twa", title: "Android: PWA + Trusted Web Activity bauen und im Play Store einreichen" },
+      { id: "phone", title: "Mobile in Safari und als Web-App abnehmen" },
+      { id: "tablet", title: "Tablet (iPad hochkant und quer) abnehmen" },
+      { id: "types", title: "Datenmodell festlegen: TypeScript-Typen House, Member, Payment, Search …" },
+      { id: "seed", title: "Gemeinsamer Test-Datensatz als JSON (Seed fürs Backend, Quelle für iOS)" },
+      { id: "freeze", title: "UI-Freeze Web: ab jetzt nur Bugfixes" },
     ],
   },
   {
-    id: "product",
+    id: "bIos",
     label: "M3",
-    title: "Produkt fertig (Web + Android)",
-    from: "2027-05-01",
-    date: PRODUCT_READY.date,
-    goal: "Web und Android sind fertig. Danach folgt die iOS-App gegen das fertige Backend.",
-    tasks: [],
+    title: "iOS-App nativ",
+    from: "2027-02-01",
+    date: "2027-03-31",
+    goal: "iOS-App nativ (SwiftUI, Universal iPhone + iPad) mit Mockdaten aus derselben JSON – fest 8 Wochen.",
+    tasks: [
+      { id: "swiftui", title: "SwiftUI-App Universal (iPhone + iPad) mit den Mockdaten aus der JSON" },
+      { id: "parity", title: "Alle Abläufe wie im Web (Explore, House, Find people, Start a House, Messages, Houses, Profil)" },
+      { id: "appleAccount", title: "Apple-Developer-Konto anlegen" },
+    ],
   },
   {
-    id: "ios",
+    id: "bPwa",
     label: "M4",
-    title: "iOS-App",
-    from: "2027-05-02",
-    date: "2027-07-31",
-    uncertain: true,
-    goal: "iOS-App nativ (SwiftUI, Universal iPhone + iPad) gegen das fertige Backend; TestFlight-Beta mit 10–20 Seed-Houses. Danach der Launch auf allen Plattformen (ca. August, Datum offen).",
+    title: "PWA für Android",
+    from: "2027-04-01",
+    date: "2027-04-30",
+    goal: "PWA-Schicht für Android: Manifest, Installation, Offline; Push folgt mit dem Backend. Testgerät Samsung Galaxy A35/A55.",
     tasks: [
-      { id: "swiftui", title: "SwiftUI-App (Universal iPhone + iPad) gegen die Cloud Functions" },
-      { id: "push", title: "Push für Chat und Fristen (APNs)" },
-      { id: "testflight", title: "TestFlight-Beta mit 10–20 Seed-Houses" },
+      { id: "manifest", title: "Manifest und Installation (Android Chrome)" },
+      { id: "offline", title: "Offline: Service Worker, Fallback-Seite" },
+      { id: "device", title: "Testgerät Samsung Galaxy A35/A55 besorgen und testen" },
+    ],
+  },
+  {
+    id: "bBackend",
+    label: "M5",
+    title: "Backend + Anbindung",
+    from: "2027-04-01",
+    date: "2027-06-30",
+    goal: "Firebase, Login, Stripe Connect, Cloud Functions in TypeScript, zwei Umgebungen (Test/Live), Emulator Suite lokal. Web, iOS und PWA angebunden; Universal Links / App Links; Testplan Links & Plattformen.",
+    tasks: [
+      { id: "firebase", title: "Firebase: Firestore, Security Rules, Emulator Suite lokal" },
+      { id: "login", title: "Login (Magic Link, Apple, Google)" },
+      { id: "functions", title: "Cloud Functions in TypeScript (Geschäftslogik nur im Backend)" },
+      { id: "stripe", title: "Stripe Connect: Bezahlen und Auszahlen" },
+      { id: "envs", title: "Zwei Umgebungen: Test und Live (je ein Firebase-Projekt)" },
+      { id: "connect", title: "Web, iOS und PWA anbinden (Seed aus der JSON)" },
+      { id: "push", title: "Push: APNs (iOS) und Web-Push (PWA)" },
+      { id: "links", title: "Universal Links (iOS) und App Links (Android)" },
+      { id: "testplan", title: "Testplan Links & Plattformen durchlaufen" },
+    ],
+  },
+  {
+    id: "bBeta",
+    label: "M6",
+    title: "Geschlossene Beta",
+    from: "2027-07-01",
+    date: "2027-07-31",
+    goal: "Geschlossene Beta 2–4 Wochen mit 20–30 Personen: TestFlight und Einladung für Web/Android. Danach der Launch (ca. August).",
+    tasks: [
+      { id: "testers", title: "20–30 Beta-Personen einladen (TestFlight, Web/Android-Link)" },
+      { id: "feedback", title: "Rückmeldungen sammeln und Fehler beheben" },
       { id: "appReview", title: "App-Store-Prüfung einplanen" },
     ],
   },
 ];
+
+/** Plan B's principles (CLAUDE.md "Zeitplan – Plan B"): shown in Zeitplan › Plattform-Strategie. */
+export const PLAN_PRINCIPLES: readonly string[] = [
+  "Kein Soft Launch vor fertiger iOS-App – alle Plattformen starten gemeinsam.",
+  "Kein paralleles Entwickeln nach dem Launch geplant: danach Fokus Marketing.",
+  "Nach dem Launch ~20 % der Zeit als Puffer für Fehler in den ersten 4–6 Wochen.",
+];
+
+/** After the launch: the buffer for fixes (weeks) and its share of the time. */
+export const AFTER_LAUNCH = { bufferWeeks: { from: 4, to: 6 }, bufferShare: 0.2 } as const;
+
+/** The side track „Marketing light" (~1 h a week) until marketing starts: contacts on site, the creator list, building in public. */
+export const MARKETING_LIGHT = {
+  from: "2026-12-01",
+  /** Until the day before MARKETING_START */
+  to: "2027-06-06",
+  hoursPerWeek: 1,
+  points: ["Kontakte vor Ort (Bangkok, Bali)", "Creator-Liste anlegen und pflegen", "Building in public (kurze Updates)"],
+} as const;
 
 /**
  * The former milestones, kept as history (Zeitplan › Code „Frühere Meilensteine“): done or superseded by the plan above. Their to-dos
@@ -125,6 +172,10 @@ export const PAST_CODE_MILESTONES: readonly { label: string; title: string; date
   { label: "M5", title: "Stripe Connect (Test)", date: "2027-02-21", outcome: "superseded" },
   { label: "M6", title: "PWA, Puffer, Code fertig", date: "2027-02-28", outcome: "superseded" },
   { label: "M3", title: "Produkt fertig (nur Web), Launch Anfang Mai", date: "2027-05-01", outcome: "superseded" },
+  { label: "M1", title: "Web-UI fertig (Desktop, Tablet, Mobile)", date: "2027-01-31", outcome: "superseded" },
+  { label: "M2", title: "Backend + Android (PWA + TWA)", date: "2027-04-30", outcome: "superseded" },
+  { label: "M3", title: "Produkt fertig (Web + Android), 1. Mai", date: "2027-05-01", outcome: "superseded" },
+  { label: "M4", title: "iOS-App nach dem Backend (Mai–Jul)", date: "2027-07-31", outcome: "superseded" },
 ];
 
 /** A milestone's state (Zeitplan › Meilensteine): open · läuft (today in its stretch) · erreicht (marked) · verschoben (marked). */
@@ -146,7 +197,7 @@ export const ROADMAP_IDEAS: readonly { id: string; title: string; date: string; 
 export type TodoDue = "beforeDeparture" | "beforeLanding" | "beforeStripeLive" | "beforeFirstHouse" | "beforeLaunch" | "later";
 export const TODO_DUES: readonly { id: TodoDue; label: string; date: RoadmapDate | null }[] = [
   { id: "beforeDeparture", label: "vor Abreise", date: DEPARTURE },
-  { id: "beforeStripeLive", label: "vor Stripe live", date: { date: "2027-04-30", uncertain: true } },
+  { id: "beforeStripeLive", label: "vor Stripe live", date: { date: "2027-06-30", uncertain: true } },
   { id: "beforeLanding", label: "vor öffentlicher Landingpage", date: MARKETING_START },
   // The first Houses come with the phase "Founding Hosts" (week 3 from the marketing start).
   { id: "beforeFirstHouse", label: "vor erstem House", date: { date: "2027-06-21", uncertain: true } },

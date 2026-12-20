@@ -59,13 +59,13 @@ export function nextMilestone(today: string, admin: Pick<AdminData, "roadmapReac
   return next ? { ...next, days: daysBetween(today, next.date) } : null;
 }
 
-/** The current code milestone (M1 UI fertig, M2 Backend, M3 Produkt fertig): the first not reached that hasn't ended. */
+/** The current code milestone (Plan B: M1 Desktop … M6 Beta): the first not reached that hasn't ended. */
 export function currentCodeMilestone(today: string, admin: Pick<AdminData, "roadmapReached" | "roadmapMilestones"> = {}) {
   const next = planMilestones(admin, today).find((m) => m.kind === "code" && m.status !== "reached" && m.date >= today);
   return next ? { ...next, days: daysBetween(today, next.date) } : null;
 }
 
-/** Days to "Produkt fertig" (1 May 2027). */
+/** Days to "Produkt fertig" (30 June 2027, PRODUCT_READY). */
 export const daysToProductReady = (today: string) => daysBetween(today, PRODUCT_READY.date);
 
 /** Admin › Zeitplan › Zeitleiste: from the first day of today's month to the last day of December of the following year (Nov 2026 – Dez 2027). */

@@ -2314,9 +2314,9 @@ const en = {
     "all": "All",
     "spotlightShow": "Show {title}",
     "prelaunch": {
-      "eyebrow": "Opening May 2027",
+      "eyebrow": "Opening August 2027",
       "title": "Share a place. Find your people.",
-      "text": "The first Houses open in May. Where do you want to go?"
+      "text": "The first Houses open in August. Where do you want to go?"
     },
     "spotlightIntro": {
       "first": "Share a place.",

@@ -16,8 +16,8 @@ export const MARKETING_FOUNDATION = {
   ground: { title: "Find your people", text: "Remote Worker · Creator · Hosts · Eigentümer" },
   loop: "Jedes House liefert eine Story, jede Story bringt das nächste House.",
   phases: [
-    { id: "now", label: "Jetzt – Apr", cells: { social: "Building in public (1 h/Woche)", search: "–", network: "Leute in Bangkok/Bali, Creator-Liste", linkedin: "Profil umstellen, 1 Post/Monat" } },
-    { id: "soft", label: "Soft Launch Mai – Jul", cells: { social: "Erste House Stories", search: "Stadt-Seiten für 1–2 Fokus-Orte", network: "10–20 Creators persönlich", linkedin: "Updates mit Zahlen" } },
+    { id: "now", label: "Jetzt – Jun (Marketing light)", cells: { social: "Building in public (1 h/Woche)", search: "–", network: "Leute in Bangkok/Bali, Creator-Liste", linkedin: "Profil umstellen, 1 Post/Monat" } },
+    { id: "soft", label: "Geschlossene Beta Jul", cells: { social: "Erste House Stories aus der Beta", search: "Stadt-Seiten für 1–2 Fokus-Orte", network: "10–20 Creators persönlich", linkedin: "Updates mit Zahlen" } },
     { id: "launch", label: "Launch ~Aug", cells: { social: "Simpulo-Account, Kooperationsposts", search: "House-Seiten indexiert", network: "Creator-Programm selbstständig", linkedin: "Angels, Teams-Angebot" } },
     { id: "growth", label: "Wachstum", cells: { social: "Wöchentliche Stories", search: "Neue Städte = neue Seiten", network: "Coworkings als Partner", linkedin: "Eigentümer gewinnen" } },
   ] satisfies readonly { id: string; label: string; cells: Record<FoundationPillar, string> }[],

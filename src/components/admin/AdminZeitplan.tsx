@@ -14,7 +14,7 @@ import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { FALLBACK_RULES, LAUNCH_PHASES } from "@/config/marketing";
 import { PLATFORM_STRATEGY } from "@/config/admin/platformStrategy";
-import { CODE_MILESTONES, PAST_CODE_MILESTONES, PRODUCT_READY, TODO_DUES, TODO_STATUSES, type TodoStatus } from "@/config/roadmap";
+import { CODE_MILESTONES, MARKETING_LIGHT, PAST_CODE_MILESTONES, PLAN_PRINCIPLES, PRODUCT_READY, TODO_DUES, TODO_STATUSES, type TodoStatus } from "@/config/roadmap";
 import { useAdminActions } from "@/lib/admin/actions";
 import { launchProgress } from "@/lib/admin/metrics";
 import { useAdminData } from "@/lib/admin/store";
@@ -147,6 +147,18 @@ function LaneView({ lane, focus }: { lane: "code" | "marketing"; focus: string |
       {milestones.map((m) => (
         <MilestoneBlock key={m.id} m={m} todos={todos.filter((x) => x.milestone === m.id)} marked={focus === m.id} />
       ))}
+      {lane === "marketing" && (
+        // The side track until marketing starts (CLAUDE.md "Zeitplan – Plan B"): ~1 h a week, no milestone of its own.
+        <section aria-label={t("light.title")} data-milestone="light" data-focus-key="light" data-marked={focus === "light" || undefined} className="flex flex-col gap-2 border-b border-ink/8 pb-3">
+          <h2 className="text-body font-semibold text-ink">{t("light.title")}</h2>
+          <p className="text-small text-muted">{t("light.line", { hours: MARKETING_LIGHT.hoursPerWeek, from: day(MARKETING_LIGHT.from), to: day(MARKETING_LIGHT.to) })}</p>
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-small text-ink">
+            {MARKETING_LIGHT.points.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       {lane === "code" && (
         // The former milestones as history: done or superseded by the plan up to "Produkt fertig".
         <section aria-label={t("past.title")} data-past-milestones className="flex flex-col gap-2">
@@ -281,6 +293,15 @@ function PlatformView() {
   return (
     <div data-lane="platform" className="flex max-w-[880px] flex-col gap-(--adm-section)">
       <p className="text-body-lg text-ink">{PLATFORM_STRATEGY.lead}</p>
+      {/* Plan B's principles (CLAUDE.md "Zeitplan – Plan B"). */}
+      <section aria-label={t("principles")} data-plan-principles className="flex flex-col gap-2">
+        <h2 className="text-eyebrow uppercase text-(--adm-label)">{t("principles")}</h2>
+        <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-ink">
+          {PLAN_PRINCIPLES.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      </section>
       <ul className="flex flex-col">
         {PLATFORM_STRATEGY.decisions.map((d) => {
           const m = "milestone" in d ? milestones.find((x) => x.id === d.milestone) : undefined;

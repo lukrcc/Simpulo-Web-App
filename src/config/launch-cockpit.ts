@@ -18,12 +18,14 @@ export interface LaunchPhaseDef {
   goals: readonly LaunchGoalDef[];
 }
 
+// Plan B (CLAUDE.md "Zeitplan – Plan B"): product until 30 June (all platforms on the backend), the Bali acquisition the eight weeks before
+// the launch (from MARKETING_START), the launch ca. August.
 export const LAUNCH_PHASES: readonly LaunchPhaseDef[] = [
-  { id: "product", no: 0, from: "2026-11-30", to: "2027-02-28", goals: [{ id: "desktop" }, { id: "mobile" }, { id: "firebase" }, { id: "stripe" }, { id: "foundingLink" }] },
+  { id: "product", no: 0, from: "2026-11-30", to: "2027-06-30", goals: [{ id: "desktop" }, { id: "mobile" }, { id: "firebase" }, { id: "stripe" }, { id: "foundingLink" }] },
   { id: "bangkok", no: 1, from: "2027-01-15", to: "2027-02-28", goals: [{ id: "events", target: 3 }, { id: "hosts", target: 10 }, { id: "profiles", target: 5 }, { id: "videos", target: 3 }] },
-  { id: "bali", no: 2, from: "2027-03-01", to: "2027-04-26", goals: [{ id: "dms", target: DM_DAILY_TARGET }, { id: "dinners", target: 2 }, { id: "founding", target: 50 }] },
-  { id: "launch", no: 3, from: "2027-05-15", to: "2027-05-15", goals: [{ id: "launchKit" }, { id: "allPosted" }] },
-  { id: "machine", no: 4, from: "2027-05-16", to: null, goals: [{ id: "condition" }, { id: "freelancer" }, { id: "series" }, { id: "ads" }] },
+  { id: "bali", no: 2, from: "2027-06-07", to: "2027-08-01", goals: [{ id: "dms", target: DM_DAILY_TARGET }, { id: "dinners", target: 2 }, { id: "founding", target: 50 }] },
+  { id: "launch", no: 3, from: "2027-08-02", to: "2027-08-02", goals: [{ id: "launchKit" }, { id: "allPosted" }] },
+  { id: "machine", no: 4, from: "2027-08-03", to: null, goals: [{ id: "condition" }, { id: "freelancer" }, { id: "series" }, { id: "ads" }] },
 ];
 
 /** The machine starts once ONE of these holds (editable in Admin › Launch › Fahrplan, AdminData.machineCondition). */
