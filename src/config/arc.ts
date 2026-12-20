@@ -59,7 +59,8 @@ export interface ArcStep {
   priority: number;
   /**
    * The one exception to "one card a day" (Regel): the first evening's card has a slot of its own, so the arrival day can carry both
-   * "I'm here" (morning) and "First night" (19:00). No other step may set it.
+   * "I'm here" (morning) and "First night" (19:00) – and the last evening its group photo (18:00) next to the closing circle. No other step
+   * may set it.
    */
   ownSlot?: true;
 }
@@ -96,6 +97,9 @@ export const ARC_STEPS: readonly ArcStep[] = [
   { id: "peakVote", phase: "together", when: { at: "peak", hour: 10 }, audience: GUESTS, channels: ["card", "area"], tab: "plan", action: "vote", visibility: "crew", priority: 75 },
   // The last evening: the closing circle – three questions out loud (QuestionDeck "closing"), nothing saved; then, optional, a few written
   // words for the crew (Moments). A Pro host who leads it themselves (Stay.closingLed): no card.
+  // The last evening, before the circle: "Group photo time" (CLAUDE.md "Andenken-Gruppenfoto") – take it or upload it, tag who's in it, each
+  // confirms; then a Memory in the House and on everyone's profile. The second exception to "one card a day" (its own slot, like the first night).
+  { id: "groupPhoto", phase: "goodbye", when: { at: "day", day: -1, hour: 18, fromEnd: true }, audience: ALL, channels: ["card", "area"], tab: "moments", action: "moment", visibility: "crew", priority: 99, ownSlot: true },
   { id: "closing", phase: "goodbye", when: { at: "day", day: -1, hour: 19, fromEnd: true }, audience: ALL, channels: ["card", "area"], tab: "plan", action: "talk", visibility: "spoken", priority: 100 },
   // The day after: private – who you'd live with again (only mutual choices ever show), your intention reached?, the House's rating (guests),
   // one tip for the next crew (public only when ticked), one idea for your next House (private, a signal for matching).

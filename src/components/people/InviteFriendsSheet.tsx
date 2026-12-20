@@ -3,6 +3,11 @@
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
+import { useShare } from "@/components/share/ShareCardSheet";
+import { useShareCards } from "@/components/share/shareCards";
+import { REFERRAL_CAP, REFERRAL_SHARE } from "@/config/referral";
+import { referralCreditOf } from "@/lib/referral";
+import { useFormat } from "@/i18n/format";
 import { Button } from "@/components/ui/ActionButton";
 import { Sheet } from "@/components/ui/Sheet";
 import { SimpuloQR } from "@/components/SimpuloQR";
@@ -26,6 +31,11 @@ export function InviteFriendsSheet() {
   const pathname = usePathname();
   const hydrated = useHydrated();
   const canShare = hydrated && typeof navigator.share === "function";
+  const tc = useTranslations("shareCards");
+  const f = useFormat();
+  const cards = useShareCards();
+  const friendShare = useShare(me ? cards.friend() : null);
+  const store = useStore();
 
   useEffect(() => {
     if (pathname !== "/profile" && pathname !== "/you") return;
@@ -37,6 +47,7 @@ export function InviteFriendsSheet() {
   }, [pathname]);
 
   if (!me) return null;
+  const credit = referralCreditOf(store, me.id, new Date().toISOString().slice(0, 10));
   const link = simpuloInviteLink(me.id);
   const copy = async () => {
     try {
@@ -78,6 +89,17 @@ export function InviteFriendsSheet() {
           </Button>
         )}
       </div>
+      {/* The friend card (CLAUDE.md "Teilen aus der App"): the same link as a picture; both get REFERRAL_CREDIT when the friend joins (mock). */}
+      <div className="mt-8 flex flex-col gap-3 rounded-(--card-radius) bg-(--group-bg) p-4">
+        <p className="text-body text-ink">{tc("friendBoth", { share: `${Math.round(REFERRAL_SHARE * 100)} %`, cap: f.price(REFERRAL_CAP, "EUR") })}</p>
+        {hydrated && credit.available > 0 && <p className="text-small text-muted">{tc("credit", { credit: f.price(credit.available, "EUR") })}</p>}
+        <div>
+          <Button size="sm" onClick={friendShare.share}>
+            {tc("friendCard")}
+          </Button>
+        </div>
+      </div>
+      {friendShare.sheet}
     </Sheet>
   );
 }

@@ -106,7 +106,6 @@ export function PlaceCard({ place, photo: photoProp, onSelect, selected = false,
         <div ref={clipRef} data-notch-clip data-surface="dark" className="relative h-full w-full overflow-hidden rounded-(--card-r) rounded-tl-none bg-surface">
           <Link href={href} aria-label={place.name} role={onSelect ? "radio" : undefined} aria-checked={onSelect ? selected : undefined} onClick={onSelect ? (e) => (e.preventDefault(), onSelect()) : undefined} className="absolute inset-0 block outline-none">
             {photo && <Img src={photo} alt={t("photoAlt", { name: place.name, number: 1 })} fill sizes={CARD_SIZES} loading="lazy" className="object-cover" />}
-            {photo && [1, 2, 3, 4].map((level) => <Img key={level} src={photo} alt="" aria-hidden fill sizes={CARD_SIZES} className={`card-blur-img card-blur-img-${level} object-cover`} />)}
             {photo && <span aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: shadeOf() }} />}
           </Link>
 

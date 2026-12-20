@@ -8,6 +8,7 @@
 // per field (lib/privacy.ts).
 import { BadgeCheck, Camera, MessageCircle, Pencil, Plus, X } from "lucide-react";
 import Link from "next/link";
+import { useFormat } from "@/i18n/format";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { use, useEffect, useRef, useState, type ReactNode } from "react";
@@ -321,6 +322,8 @@ export function ProfileCard({ user, isMe, editing = false, onEdit, onEditDone, o
               </ul>
             </section>
           )}
+          {/* Memories (CLAUDE.md "Andenken-Gruppenfoto"): the group photos this person confirmed – only those of Houses the viewer lived in too. */}
+          <ProfileMemories user={user} />
           {/* Someone else's card: one row – "Message" (⅓, light) and "Find a House together" (⅔, the primary), the same height, 8px apart. */}
           {!isMe && (
             <div data-profile-actions className="grid grid-cols-[1fr_2fr] gap-2">
@@ -360,6 +363,32 @@ const PLACEHOLDER = { id: "", name: "", photos: [], languages: [] } as unknown a
  * "Message" (the action row's left third): the crew chat of the latest House you both were in, else a direct chat (Lived with and Friends straight away, anyone
  * else a request); logged out first the sign-in.
  */
+function ProfileMemories({ user }: { user: User }) {
+  const tg = useTranslations("groupPhoto");
+  const store = useStore();
+  const f = useFormat();
+  const stays = store.stays.filter((s) => s.groupPhoto?.confirmed.includes(user.id) && isCrewMember(store, s, store.currentUserId)).toSorted((a, b) => b.startDate.localeCompare(a.startDate));
+  if (stays.length === 0) return null;
+  return (
+    <section aria-labelledby="profile-card-memories" data-profile-memories>
+      <h3 id="profile-card-memories" className={EYEBROW}>
+        {tg("memories")}
+      </h3>
+      <ul className="mt-2.5 grid grid-cols-2 gap-2">
+        {stays.slice(0, 4).map((s) => (
+          <li key={s.id}>
+            <Link href={`/houses/${s.id}`} className="block overflow-hidden rounded-xl bg-(--group-bg)">
+              {/* eslint-disable-next-line @next/next/no-img-element -- the crew's own photo (a data URL in the mock) */}
+              <img src={s.groupPhoto!.src} alt={tg("alt", { place: s.location?.city || s.city })} className="aspect-[4/3] w-full object-cover" />
+              <span className="block truncate px-2 py-1.5 text-small text-muted">{[s.location?.city || s.city, f.stayDates(s)].join(" · ")}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function MessageButton({ user }: { user: User }) {
   const t = useTranslations("profile.card");
   const store = useStore();

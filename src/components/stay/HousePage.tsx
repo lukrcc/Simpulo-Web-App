@@ -17,7 +17,7 @@ import { interestOf } from "@/lib/data/taxonomy";
 import { useInterestName } from "@/components/creator/TaxonomySteps";
 import { priceForMember } from "@/lib/pricing";
 import { ShareBreakdown } from "@/components/ui/ShareBreakdown";
-import { BadgeCheck, ChevronLeft, Globe, Lock, MessageCircle, Share, TriangleAlert, UserCheck } from "lucide-react";
+import { BadgeCheck, ChevronLeft, Globe, Lock, MessageCircle, Share, Repeat, TriangleAlert, UserCheck, Video } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -43,6 +43,8 @@ import type { Stay, User } from "@/lib/types";
 import { isVerified } from "@/lib/verification";
 import { cn, firstName, housePhotos, openSpots, stayNights } from "@/lib/utils";
 import { LivedHere } from "./HouseDesktop";
+import { EarlierSeasons } from "./EarlierSeasons";
+import { useFormatCredit } from "@/components/formats/useFormatCredit";
 import { ManageRequestDialog, RequestDialog, type RequestPanelSend } from "./RequestPanel";
 import { confirmedCount, isGroup, membersOf, missed } from "@/lib/groupRequest";
 import { useNow } from "@/lib/useNow";
@@ -126,6 +128,7 @@ export function HousePage({ archive = false, stay, host, crew, cta, onRequest, o
           <AboutHouse stay={stay} />
           <PlaceSection stay={stay} />
           <HouseRulesSection stay={stay} />
+          <EarlierSeasons stay={stay} />
           {!archive && <CostsSection stay={stay} />}
           {extras}
         </div>
@@ -238,6 +241,8 @@ function BookingCapsule({ stay, cta, onRequest, onOpenRequest, onSendRequest }: 
     // The centred pop-up (phones: a bottom sheet) – after sign-in, quick intro and ID check; without it the old sheet.
     if (mode === "open") {
       // Open: straight in – the same gates (sign-in, quick intro, ID) and then the join, no request.
+      // A Content house asks "I'm OK being filmed in shared spaces" first – through the pop-up, which then joins.
+      if (onOpenRequest && stay.contentHouse && onSendRequest) return onOpenRequest(() => setPanel(true));
       if (onOpenRequest) return onOpenRequest(() => store.joinOpenHouse(stay.id));
       return onRequest?.();
     }
@@ -335,7 +340,7 @@ function BookingCapsule({ stay, cta, onRequest, onOpenRequest, onSendRequest }: 
     <div data-house-capsule role="region" aria-label={t("request")} className="material flex h-12 max-w-full items-center gap-3 overflow-x-auto rounded-full p-1 shadow-(--float-shadow) [scrollbar-width:none] md:h-(--float-top-h) md:overflow-visible">
       {body}
       <CurrencySheet open={currency} onClose={() => setCurrency(false)} />
-      {panel && onSendRequest && <RequestDialog stay={stay} left={left} onSend={onSendRequest} onClose={closePanel} />}
+      {panel && onSendRequest && <RequestDialog stay={stay} left={left} onSend={mode === "open" ? (_req, done) => { store.joinOpenHouse(stay.id); done(); } : onSendRequest} onClose={closePanel} />}
       {manage && mine && isGroup(mine) && <ManageRequestDialog stay={stay} request={mine} onClose={() => setManage(false)} />}
     </div>
   );
@@ -350,6 +355,7 @@ function BookingCapsule({ stay, cta, onRequest, onOpenRequest, onSendRequest }: 
 function HouseHero({ stay, conflict, capsule }: { stay: Stay; conflict?: ReactNode; capsule: ReactNode }) {
   const t = useTranslations("house.page.detail");
   const tModel = useTranslations("house.model");
+  const credit = useFormatCredit();
   const tCommon = useTranslations("common");
   const tPlace = useTranslations("house.page.detail.placeLine");
   const format = useFormat();
@@ -406,6 +412,20 @@ function HouseHero({ stay, conflict, capsule }: { stay: Stay; conflict?: ReactNo
               </li>
             ))}
           </ul>
+        )}
+        {stay.formatHostId && (
+          <p data-format-credit className="flex items-center gap-2 text-small text-muted">
+            <Repeat aria-hidden className="size-4 shrink-0" />
+            {credit(stay.formatHostId)}
+          </p>
+        )}
+        {stay.contentHouse && (
+          <p data-content-house className="flex items-start gap-2 text-small text-muted">
+            <Video aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <span>
+              <span className="font-semibold text-ink">{tModel("contentHouse")}</span> · {tModel("contentHouseNote")}
+            </span>
+          </p>
         )}
         {conflict && (
           <p data-house-conflict className="flex items-center gap-2 text-small text-muted">

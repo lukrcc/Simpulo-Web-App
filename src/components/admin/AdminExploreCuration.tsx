@@ -16,7 +16,9 @@ import { buildRow, CURATION_THEMES, ROW_RULE_TYPES, ROW_SORTS, SPOTLIGHT_PIN_MAX
 import { getVisibleHouses } from "@/lib/data/visibleHouses";
 import { SUGGESTED_HOUSES } from "@/lib/data/suggestedHouses";
 import { IDEA_IMAGE_DIR, pendingIdeaImages } from "@/lib/data/ideas";
-import { useStore } from "@/lib/store";
+import { findUser, useStore } from "@/lib/store";
+import { formatsOf } from "@/lib/formats";
+import { useNow } from "@/lib/useNow";
 import type { Stay } from "@/lib/types";
 import { housePhotos } from "@/lib/utils";
 import { cn } from "@/lib/utils";
@@ -203,6 +205,7 @@ export function AdminExploreCuration() {
           </ol>
         </section>
         <IdeaCovers />
+        <CommunityFormats />
         <PendingIdeaImages />
       </div>
     </AdminShell>
@@ -376,6 +379,48 @@ function Preview({ stays, empty, label }: { stays: Stay[]; empty: string; label:
  * Admin › Explore › Ideas ohne Bild (CLAUDE.md "Explore – Reihen nach Themen"): every idea whose picture is still a placeholder (not yet a
  * local file under public/ideas/) – title, category, place, month; the final picture goes to public/ideas/<id>.jpg and into ideaCovers.json.
  */
+/** Community formats (CLAUDE.md "Community-Formate"): every shared format, with "Ausblenden" (ExploreCuration.hiddenFormats). */
+function CommunityFormats() {
+  const t = useTranslations("admin.curation.formats");
+  const store = useStore();
+  const curation = useExploreCuration();
+  const now = useNow();
+  const hidden = curation.hiddenFormats ?? [];
+  if (now === null) return null;
+  const today = new Date(now).toISOString().slice(0, 10);
+  const all = formatsOf(store, today, now);
+  const toggle = (id: string) => saveExploreCuration({ ...curation, hiddenFormats: hidden.includes(id) ? hidden.filter((x) => x !== id) : [...hidden, id] });
+  return (
+    <section aria-labelledby="community-formats" className="flex flex-col gap-3">
+      <div>
+        <h2 id="community-formats" className="adm-page-title text-body-lg font-semibold">
+          {t("title")} · {all.length}
+        </h2>
+        <p className="text-small text-muted">{t("hint")}</p>
+      </div>
+      {all.length === 0 ? (
+        <p className="text-body text-muted">{t("none")}</p>
+      ) : (
+        <ul className="flex flex-col">
+          {all.map((f) => {
+            const off = hidden.includes(f.id);
+            return (
+              <li key={f.id} data-admin-format={f.id} className="flex min-w-0 items-center justify-between gap-3 border-b border-line py-2">
+                <span className={cn("min-w-0 truncate text-body", off ? "text-muted" : "text-ink")}>
+                  {f.title} <span className="text-small text-muted">· {t("by", { host: findUser(store, f.hostId)?.name.split(" ")[0] ?? "" })} · {t("seasons", { count: f.seasons })} · {t(`image.${f.image.kind}`)}{off ? ` · ${t("hidden")}` : ""}</span>
+                </span>
+                <AdminButton variant="secondary" onClick={() => toggle(f.id)}>
+                  {off ? t("show") : t("hide")}
+                </AdminButton>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function PendingIdeaImages() {
   const t = useTranslations("admin.curation.pendingImages");
   const pending = pendingIdeaImages();

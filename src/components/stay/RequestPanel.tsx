@@ -126,6 +126,9 @@ export function RequestDialog({ stay, left, onSend, onClose }: { stay: Stay; lef
   const [query, setQuery] = useState("");
   const [note, setNote] = useState("");
   const [sent, setSent] = useState(false);
+  // A Content house (CLAUDE.md "Content house"): joining needs the OK to be filmed in shared spaces.
+  const [filmOk, setFilmOk] = useState(false);
+  const needsFilmOk = Boolean(stay.contentHouse) && !filmOk;
   const latestClose = useRef(onClose);
   useEffect(() => {
     latestClose.current = onClose;
@@ -250,11 +253,20 @@ export function RequestDialog({ stay, left, onSend, onClose }: { stay: Stay; lef
             <p className="mt-1 text-right text-small text-muted tabular-nums">{note.length} / {NOTE_MAX}</p>
           </section>
           <p className="text-small text-muted">{t("moneyGroup", { spots, host: hostName })}</p>
-          <button type="button" onClick={() => onSend({ message: note, friends, links }, () => {
+          {stay.contentHouse && (
+            <label data-film-consent className="flex cursor-pointer items-start gap-3 text-body text-ink">
+              <input type="checkbox" checked={filmOk} onChange={(e) => setFilmOk(e.target.checked)} className="mt-1 size-4 shrink-0 accent-(--text)" />
+              <span>
+                {t("filmConsent")}
+                <span className="block text-small text-muted">{t("filmConsentNote")}</span>
+              </span>
+            </label>
+          )}
+          <button type="button" disabled={needsFilmOk} onClick={() => onSend({ message: note, friends, links }, () => {
                 setSent(true);
                 // The first request to join: "What are you into?" once (CLAUDE.md "Interessen, Skills, Crew-Art") – after the confirmation.
                 window.setTimeout(askIntoOnce, 1800);
-              })} className={cn(buttonStyles("brand", "md"), "w-full")} data-preview-action>
+              })} className={cn(buttonStyles("brand", "md"), "w-full", needsFilmOk && "pointer-events-none opacity-40")} data-preview-action>
             {t("send")} →
           </button>
         </div>

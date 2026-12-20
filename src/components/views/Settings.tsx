@@ -1,5 +1,7 @@
 "use client";
 
+import { referralCreditOf } from "@/lib/referral";
+import { openInviteFriends } from "@/lib/inviteFriends";
 import { useProfileModal } from "@/components/profile/ProfileModal";
 import { hostPageInSearch, hostsPublicly, profileHref } from "@/lib/privacy";
 import { HouseKey } from "@/components/ui/HouseKey";
@@ -568,6 +570,26 @@ function NotificationsArea({ me }: { me: User }) {
  * 0), the methods (the default marked; adding one only says "comes with live payments" – a toast, no footer), the last five receipts in your
  * currency (General › Currency, default EUR) with "All receipts", each opening its receipt, then Costs and the currency.
  */
+function ReferralCreditGroup({ me, today }: { me: User; today: string }) {
+  const tc = useTranslations("shareCards");
+  const store = useStore();
+  const f = useFormat();
+  const credit = referralCreditOf(store, me.id, today);
+  return (
+    <SettingsGroup title={tc("creditTitle")}>
+      <SettingsRow
+        title={credit.available > 0 ? tc("creditAvailable", { amount: f.price(credit.available, "EUR") }) : tc("creditNone")}
+        subtitle={credit.pending > 0 ? tc("creditPending", { amount: f.price(credit.pending, "EUR") }) : undefined}
+        control={
+          <Button size="sm" variant="secondary" className="-mr-1" onClick={openInviteFriends}>
+            {tc("friendCard")}
+          </Button>
+        }
+      />
+    </SettingsGroup>
+  );
+}
+
 function PaymentsArea({ me }: { me: User }) {
   const tNav = useTranslations("settings.ui.nav");
   const tp = useTranslations("settings.ui.pay");
@@ -601,6 +623,8 @@ function PaymentsArea({ me }: { me: User }) {
         <SettingsRow title={tp("applePay")} />
         <SettingsRow title={tp("addMethod")} chevron onClick={() => showToast(tp("addSoon"))} />
       </SettingsGroup>
+      {/* Referral credit (CLAUDE.md "Teilen aus der App – Freund einladen"): earned once a friend's first stay began, offset at checkout (mock). */}
+      {now !== null && <ReferralCreditGroup me={me} today={today} />}
       <ReceiptsGroup me={me} limit={5} />
       <SettingsGroup>
         <SettingsRow title={tp("costs")} subtitle={tp("costsSub")} chevron href="/houses/costs" />
@@ -1026,6 +1050,7 @@ function GeneralArea({ me }: { me: User }) {
   const [exportState, setExportState] = useState<"idle" | "preparing" | "ready">("idle");
   const tr = useTranslations("settings.ui.region");
   const tya = useTranslations("settings.ui.yourAccount");
+  const tShare = useTranslations("shareCards");
   const { automatic, current } = useCurrencyState(me);
   const deviceZone = useDeviceTimeZone();
   const blockers = today ? deletionBlockers(store, me.id, today) : [];
@@ -1062,6 +1087,13 @@ function GeneralArea({ me }: { me: User }) {
         <SettingsRow title={tr("language")} subtitle={tr("languageSoon")} value={tu("general.english")} />
         <SettingsRow title={tr("currency")} subtitle={tr("currencySub")} value={automatic ? tu("general.automaticValue", { label: currencyLabel(current) }) : currencyLabel(current)} chevron href="/settings/general/currency" />
         <SettingsRow title={tr("timeZone")} subtitle={tr("timeZoneSub")} value={me.timeZone ?? (deviceZone ? tr("auto", { zone: deviceZone }) : undefined)} chevron href="/settings/general/timezone" />
+      </SettingsGroup>
+      <SettingsGroup>
+        <SettingsRow
+          title={tShare("settingsLabel")}
+          subtitle={tShare("settingsNote")}
+          control={<Switch on={!settingsOf(me).sharePromptsOff} label={tShare("settingsLabel")} onChange={(on) => (store.setSharePromptsOff(!on), saved())} />}
+        />
       </SettingsGroup>
       <SettingsGroup title={tya("title")}>
         <SettingsRow

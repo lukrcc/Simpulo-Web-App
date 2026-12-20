@@ -14,14 +14,14 @@ import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { FALLBACK_RULES, LAUNCH_PHASES } from "@/config/marketing";
 import { PLATFORM_STRATEGY } from "@/config/admin/platformStrategy";
-import { CODE_MILESTONES, MARKETING_LIGHT, PAST_CODE_MILESTONES, PLAN_PRINCIPLES, PRODUCT_READY, TODO_DUES, TODO_STATUSES, type TodoStatus } from "@/config/roadmap";
+import { CODE_MILESTONES, LAUNCH, MARKETING_LIGHT, PAST_CODE_MILESTONES, PLAN_PRINCIPLES, PRODUCT_READY, TODO_DUES, TODO_STATUSES, type TodoStatus } from "@/config/roadmap";
 import { useAdminActions } from "@/lib/admin/actions";
 import { launchProgress } from "@/lib/admin/metrics";
 import { useAdminData } from "@/lib/admin/store";
 import { useAdminInputs } from "@/lib/admin/useAdminInputs";
 import { setAdminSearch, useAdminSearch, useAdminTab } from "@/lib/admin/urlState";
 import { day, num } from "@/lib/i18n/adminFormat";
-import { daysBetween, daysToProductReady, dueProgress, isOpenTodo, isOverdue, nextMilestone, PLAN_GROUPS, planGroupLabel, planMilestones, planTodos, roadmapTodos, weekStart, type PlanGroup, type PlanMilestone, type PlanTodo } from "@/lib/roadmap";
+import { daysBetween, daysToLaunch, daysToProductReady, dueProgress, isOpenTodo, isOverdue, nextMilestone, PLAN_GROUPS, planGroupLabel, planMilestones, planTodos, roadmapTodos, weekStart, type PlanGroup, type PlanMilestone, type PlanTodo } from "@/lib/roadmap";
 import { cn } from "@/lib/utils";
 import { CapsuleGroup } from "@/components/ui/CapsuleGroup";
 import { StatusDot } from "./AdminCharts";
@@ -58,7 +58,7 @@ function useSetTodoStatus() {
 }
 
 /** The lane a milestone belongs to (an old ?milestone= link). */
-const laneOf = (id: string): Lane => (CODE_MILESTONES.some((m) => m.id === id) ? "code" : id === "launch" ? "launch" : "marketing");
+const laneOf = (id: string): Lane => (id === "launch" ? "launch" : CODE_MILESTONES.some((m) => m.id === id) ? "code" : "marketing");
 
 export function AdminZeitplan() {
   const t = useTranslations("admin.zeitplan");
@@ -108,11 +108,12 @@ function CountdownLine() {
   const name = useMilestoneName();
   const next = nextMilestone(today, data);
   const ready = daysToProductReady(today);
+  const toLaunch = daysToLaunch(today);
   const parts = [
     next && { key: "next", text: `${t("now.next")} ${t("inDays", { days: next.days })}`, tip: `${name(next)} · ${day(next.date)}` },
-    // "Produkt fertig" counts down; the launch has no date yet – no countdown (CLAUDE.md "Zeitplan – Meilensteine bis Produkt fertig").
-    { key: "ready", text: `${t("now.productReady")} ${t("inDays", { days: Math.max(0, ready) })}`, tip: day(PRODUCT_READY.date) },
-    { key: "launch", text: `${t("now.launch")}: ${t("now.launchOpen")}`, tip: t("now.launchOpenTip") },
+    // Backend ready (30 June) is the most important stage; the launch on 8 Sep counts down too.
+    ready >= 0 && { key: "ready", text: `${t("now.productReady")} ${t("inDays", { days: ready })}`, tip: day(PRODUCT_READY.date) },
+    { key: "launch", text: toLaunch > 0 ? t("now.launchIn", { days: toLaunch }) : t("now.launched"), tip: `${day(LAUNCH.date)} · ${t("timeline.quiet")}` },
   ].filter((p): p is { key: string; text: string; tip: string } => Boolean(p));
   return (
     <p data-countdowns className="text-small whitespace-nowrap text-muted">
@@ -131,7 +132,8 @@ function CountdownLine() {
 
 // ── Code · Marketing: the lane's milestones, each with its to-dos ───────────────────────────────────────────────────────────
 
-const STATUS_DOT = { open: null, running: null, reached: "good", postponed: "warning" } as const;
+/** The status light per stage: offen grey · läuft amber · erledigt green · verschoben red. */
+const STATUS_DOT = { open: null, running: "warning", reached: "good", postponed: "critical" } as const;
 
 function LaneView({ lane, focus }: { lane: "code" | "marketing"; focus: string | null }) {
   const t = useTranslations("admin.zeitplan");
@@ -160,7 +162,7 @@ function LaneView({ lane, focus }: { lane: "code" | "marketing"; focus: string |
         </section>
       )}
       {lane === "code" && (
-        // The former milestones as history: done or superseded by the plan up to "Produkt fertig".
+        // The former milestones as history: done or superseded by the final plan to 8 Sep 2027.
         <section aria-label={t("past.title")} data-past-milestones className="flex flex-col gap-2">
           <h2 className="text-eyebrow uppercase text-(--adm-label)">{t("past.title")}</h2>
           <ul className="flex flex-col">
@@ -197,29 +199,23 @@ function MilestoneBlock({ m, todos, marked }: { m: PlanMilestone; todos: readonl
   const label = name(m);
   const goal = (() => {
     if (m.goal) return m.goal;
-    const phase = m.kind === "launch" ? LAUNCH_PHASES.at(-1)! : LAUNCH_PHASES.find((p) => p.key === m.id);
+    const phase = LAUNCH_PHASES.find((p) => p.key === m.id);
     if (!phase) return null;
-    return m.kind === "launch" ? t("milestones.goalLaunch", { houses: num(phase.targets.housesOpened), waitlist: num(phase.targets.waitlist) }) : t("milestones.goalMarketing", { contacts: num(phase.targets.contacts), houses: num(phase.targets.housesOpened), waitlist: num(phase.targets.waitlist) });
+    return t("milestones.goalMarketing", { contacts: num(phase.targets.contacts), houses: num(phase.targets.housesOpened), waitlist: num(phase.targets.waitlist) });
   })();
   return (
     <section data-milestone={m.id} data-milestone-status={m.status} data-focus-key={m.id} data-marked={marked || undefined} aria-label={label} className="flex flex-col gap-2">
       <div className={cn("grid gap-x-6 gap-y-2 border-b border-ink/8 pb-3 lg:grid-cols-[132px_minmax(0,1fr)_minmax(0,260px)_auto]", m.status === "reached" && "opacity-70")}>
         <div className="text-small">
-          {/* The launch: date open on purpose – no date, no countdown. */}
-          {m.kind === "launch" ? (
-            <p className="font-semibold text-ink">{t("now.launchOpen")}</p>
-          ) : (
-            <>
-              <p className="font-semibold text-ink tabular-nums">
-                {day(m.date)}
-                {m.uncertain && ` (${t("todos.approx")})`}
-              </p>
-              <p className="text-muted">{m.status === "reached" ? t("milestones.reachedOn", { date: day(m.reachedAt!.slice(0, 10)) }) : days >= 0 ? t("inDays", { days }) : t("ago", { days: -days })}</p>
-            </>
-          )}
+          <p className="font-semibold text-ink tabular-nums">
+            {m.from === m.date ? day(m.date) : `${day(m.from)} – ${day(m.date)}`}
+            {m.uncertain && ` (${t("todos.approx")})`}
+          </p>
+          <p className="text-muted">{m.status === "reached" ? t("milestones.reachedOn", { date: day(m.reachedAt!.slice(0, 10)) }) : days >= 0 ? t("inDays", { days }) : t("ago", { days: -days })}</p>
         </div>
         <div className="min-w-0">
           <p className="text-body font-semibold text-ink">{label}</p>
+          {m.place && <p data-stage-place className="text-small text-ink">{m.place}</p>}
           {goal && <p className="text-small text-muted">{goal}</p>}
           <p className="mt-1 text-small text-muted">{todos.length === 0 ? t("milestones.noTodos") : t("milestones.todos", { done, total: todos.length })}</p>
         </div>

@@ -10,6 +10,9 @@ export const MARKETING_CARDS: readonly CardDef[] = [
   { topic: "foundation", icon: "Landmark", tab: "foundation", main: "strategyMotors", subs: [], target: false, hideCard: true },
   // Post drafts (CLAUDE.md "Marketing-Maschine"): drafts generated from the data – topic row only (no own card).
   { topic: "postDrafts", icon: "Megaphone", tab: "postDrafts", main: "strategyMotors", subs: [], target: false, hideCard: true },
+  { topic: "share", icon: "Megaphone", tab: "share", main: "strategyMotors", subs: [], target: false, hideCard: true },
+  { topic: "roadmapPlan", icon: "Megaphone", tab: "roadmapPlan", main: "strategyMotors", subs: [], target: false, hideCard: true },
+  { topic: "creatorList", icon: "Megaphone", tab: "creatorList", main: "strategyMotors", subs: [], target: false, hideCard: true },
   // Kontakte (CLAUDE.md "Marketing › Kontakte"): the mini CRM – in the topic row only (no own card; the cards stay eleven).
   { topic: "contacts", icon: "Contact", tab: "contacts", main: "strategyMotors", subs: [], target: false, hideCard: true },
   // Creators (CLAUDE.md "Marketing › Creators"): who makes content and could live in a House – per platform, the pipeline, Creator Houses.

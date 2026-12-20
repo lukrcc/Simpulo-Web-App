@@ -456,6 +456,7 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
     ...(filters.soon ? [{ key: "soon", label: tSearch("detail.startingSoon"), patch: { soon: null } }] : []),
     ...(filters.depth ? [{ key: "depth", label: `${tf("depth")} · ${tf(`depthOptions.${filters.depth}`)}`, patch: { depth: null } }] : []),
     ...(filters.friendsInside ? [{ key: "friends", label: tSearch("detail.friendsInside"), patch: { friendsInside: false } }] : []),
+    ...(filters.contentOnly ? [{ key: "content", label: tSearch("detail.contentHouses"), patch: { contentOnly: false } }] : []),
     ...filters.houseTypes.map((k) => ({ key: `type-${k}`, label: tSearch(`detail.${k}`), patch: { houseTypes: filters.houseTypes.filter((x) => x !== k) } })),
     ...filters.regions.map((r) => ({ key: `region-${r}`, label: r, patch: { regions: filters.regions.filter((x) => x !== r) } })),
     ...(filters.when ? [{ key: "when", label: filters.when.from === filters.when.to ? monthName(filters.when.from, true) : tSearch("detail.monthRange", { from: monthName(filters.when.from, true), to: monthName(filters.when.to, true) }), patch: { when: null } }] : []),

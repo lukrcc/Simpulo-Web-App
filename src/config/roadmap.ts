@@ -1,5 +1,5 @@
 // Admin › Zeitplan – the one source for the schedule: code milestones (with their tasks and goals), the marketing start and the launch,
-// the journey, ideas, and the due milestones of the preparation to-dos (config/setup-todos.ts). config/marketing.ts reads the marketing start
+// the stays abroad, ideas, and the due milestones of the preparation to-dos (config/setup-todos.ts). config/marketing.ts reads the marketing start
 // and the launch from here (never twice). German like every admin text. `uncertain` = still open – drawn dashed. Every to-do's status, note
 // and cost and every milestone's state are stored through the adapter (AdminData.roadmapTodos, roadmapReached, roadmapMilestones).
 
@@ -9,55 +9,62 @@ export interface RoadmapDate {
   uncertain?: boolean;
 }
 
-/** The timeline's span (Gantt, Nov 2026 – Dec 2027: through the iOS app and the launch around August). */
-export const ROADMAP_RANGE = { from: "2026-11-01", to: "2027-12-31" } as const;
+/** The timeline's span (Dez 2026 – Dez 2027: through the launch on 8 Sep and the loud start Oct–Nov). */
+export const ROADMAP_RANGE = { from: "2026-12-01", to: "2027-12-31" } as const;
 
 /**
- * Marketing starts – its four phases follow in weeks (config/marketing.ts LAUNCH_PHASES) and end in the week before the launch. Moved with
- * the launch from March to June 2027 (CLAUDE.md "Zeitplan – Plattform-Strategie"): eight weeks before an August launch.
+ * The launch: 8 September 2027 (Wednesday) – quiet online on every platform (CLAUDE.md "Zeitplan – finale Timeline bis Launch 8. September
+ * 2027"). The loud start follows in Oct–Nov (stage E10). Zeitplan counts down to it ("Tage bis Launch").
  */
-export const MARKETING_START: RoadmapDate = { date: "2027-06-07", uncertain: true };
+export const LAUNCH: RoadmapDate = { date: "2027-09-08" };
 /**
- * The launch: date OPEN on purpose (CLAUDE.md "Zeitplan – Meilensteine bis Produkt fertig") – never shown, no countdown. `date` stays as an
- * internal planning anchor only for the marketing maths (config/marketing.ts, prelaunch) and the drawing of the timeline's open launch bar.
+ * Marketing's four phases (config/marketing.ts LAUNCH_PHASES, eight weeks) end the day before the launch – so they start eight weeks before
+ * it. Until then the side track „Marketing light" runs (MARKETING_LIGHT).
  */
-export const LAUNCH: RoadmapDate & { open: true } = { date: "2027-08-02", uncertain: true, open: true };
-/** The launch window: "ca. August 2027" – every platform at once (web, Android, iOS), after the closed beta. Its date stays open. */
-export const LAUNCH_WINDOW = { from: "2027-08-01", label: "ca. Aug 2027" } as const;
-/** Product ready (Plan B, CLAUDE.md "Zeitplan – Plan B"): every platform – web, iOS app, Android PWA – on the finished backend, both
- *  environments live. The overview card counts down to it; then the closed beta (July) and the launch (ca. August). */
+export const MARKETING_START: RoadmapDate = { date: "2027-07-14", uncertain: true };
+/** The launch window as words: "8. Sep 2027". */
+export const LAUNCH_WINDOW = { from: LAUNCH.date, label: "8. Sep 2027" } as const;
+/** Backend ready (stage E5, 30 June 2027) – the most important stage; the overview card counts down to it. */
 export const PRODUCT_READY: RoadmapDate = { date: "2027-06-30" };
-/** Leaving Germany, about mid-January. */
-export const DEPARTURE: RoadmapDate = { date: "2027-01-15" };
+/** Leaving Germany: end of January (flight to Bangkok). */
+export const DEPARTURE: RoadmapDate = { date: "2027-01-31" };
 
-/** A task of a code milestone (Zeitplan › To-dos, source „Code“) – due on its milestone's date. */
+/** A task of a stage (Zeitplan › Etappen) – due on its stage's date, ticked off like every to-do. */
 export interface MilestoneTask {
   id: string;
   title: string;
 }
 
-/** A code milestone: its stretch (`from` → `date`), one sentence goal, its tasks (Zeitplan › Code, to-dos due on its date). */
+/** A stage of the plan to the launch: its stretch (`from` → `date`), the place, one sentence goal, its task checklist. */
 export interface CodeMilestone {
   id: string;
   label: string;
   title: string;
+  /** Where Lukas is during the stage */
+  place: string;
   from: string;
   date: string;
   uncertain?: boolean;
   goal: string;
   tasks: readonly MilestoneTask[];
+  /** The launch itself (Zeitplan › Launch, its own row on the timeline) */
+  launch?: true;
+  /** After the launch (marketing, no code) */
+  after?: true;
 }
 
 /**
- * Code – Plan B „Frontend komplett zuerst" (CLAUDE.md "Zeitplan – Plan B"): Desktop-UI (Dez) → Mobile Web + Datenmodell + Test-Datensatz
- * (Jan) → iOS-App nativ mit denselben Mockdaten (Feb–Mär, fest 8 Wochen) → PWA-Schicht für Android (Apr) → Backend und Anbindung aller
- * Plattformen (Apr–Jun) → geschlossene Beta (Jul) → Launch ca. August. New ids, so marks for the earlier plans never count.
+ * The final plan to the launch on 8 September 2027 (CLAUDE.md "Zeitplan – finale Timeline bis Launch 8. September 2027"): ten stages with
+ * date, place and task checklist – Desktop (Dez) → Mobile Web + Datenmodell (Jan) → iOS (Feb–Mär) → PWA (Apr) → Backend (Apr–Jun, the
+ * most important stage) → Organisation in Deutschland (Jul) → Puffer + Launch vorbereiten (Aug) → leise online (8. Sep) → Creators
+ * (Sep–Okt) → lauter Start (Okt–Nov). New ids (s…), so ticks of the earlier plans never count.
  */
 export const CODE_MILESTONES: readonly CodeMilestone[] = [
   {
-    id: "bDesktop",
-    label: "M1",
+    id: "sDesktop",
+    label: "E1",
     title: "Desktop-UI fertig",
+    place: "Deutschland",
     from: "2026-12-01",
     date: "2026-12-31",
     goal: "Desktop-UI fertig mit Mockdaten – alle Seiten und Abläufe abgenommen.",
@@ -67,97 +74,174 @@ export const CODE_MILESTONES: readonly CodeMilestone[] = [
     ],
   },
   {
-    id: "bMobile",
-    label: "M2",
+    id: "sMobile",
+    label: "E2",
     title: "Mobile Web + Datenmodell",
+    place: "Deutschland → Ende Jan Abflug Bangkok",
     from: "2027-01-01",
     date: "2027-01-31",
-    goal: "Mobile Web fertig. Datenmodell als TypeScript-Typen (House, Member, Payment, Search …) und ein gemeinsamer Test-Datensatz als JSON festgelegt – später der Seed fürs Backend.",
+    goal: "Mobile Web fertig, UI-Freeze am 31.01.; Datenmodell und gemeinsamer Test-Datensatz festgelegt.",
     tasks: [
-      { id: "phone", title: "Mobile in Safari und als Web-App abnehmen" },
-      { id: "tablet", title: "Tablet (iPad hochkant und quer) abnehmen" },
-      { id: "types", title: "Datenmodell festlegen: TypeScript-Typen House, Member, Payment, Search …" },
+      { id: "mobile", title: "Mobile Web fertig (Safari und Web-App, Tablet)" },
+      { id: "freeze", title: "UI-Freeze 31.01.: ab jetzt nur Bugfixes" },
+      { id: "types", title: "Datenmodell festlegen: TypeScript-Typen (House, Member, Payment, Search …)" },
       { id: "seed", title: "Gemeinsamer Test-Datensatz als JSON (Seed fürs Backend, Quelle für iOS)" },
-      { id: "freeze", title: "UI-Freeze Web: ab jetzt nur Bugfixes" },
+      { id: "trademarkCheck", title: "Marke „Simpulo“ kurz prüfen (DPMA- und EUIPO-Register)" },
     ],
   },
   {
-    id: "bIos",
-    label: "M3",
+    id: "sIos",
+    label: "E3",
     title: "iOS-App nativ",
+    place: "Bangkok",
     from: "2027-02-01",
     date: "2027-03-31",
-    goal: "iOS-App nativ (SwiftUI, Universal iPhone + iPad) mit Mockdaten aus derselben JSON – fest 8 Wochen.",
+    goal: "iOS-App nativ (SwiftUI, Universal iPhone + iPad) mit Mockdaten aus derselben JSON – fertig 31.03.",
     tasks: [
       { id: "swiftui", title: "SwiftUI-App Universal (iPhone + iPad) mit den Mockdaten aus der JSON" },
       { id: "parity", title: "Alle Abläufe wie im Web (Explore, House, Find people, Start a House, Messages, Houses, Profil)" },
-      { id: "appleAccount", title: "Apple-Developer-Konto anlegen" },
     ],
   },
   {
-    id: "bPwa",
-    label: "M4",
+    id: "sPwa",
+    label: "E4",
     title: "PWA für Android",
+    place: "Bangkok / Bali oder Da Nang",
     from: "2027-04-01",
     date: "2027-04-30",
-    goal: "PWA-Schicht für Android: Manifest, Installation, Offline; Push folgt mit dem Backend. Testgerät Samsung Galaxy A35/A55.",
+    goal: "PWA-Schicht für Android (Manifest, Installation, Offline) – fertig 30.04.",
     tasks: [
       { id: "manifest", title: "Manifest und Installation (Android Chrome)" },
       { id: "offline", title: "Offline: Service Worker, Fallback-Seite" },
-      { id: "device", title: "Testgerät Samsung Galaxy A35/A55 besorgen und testen" },
+      { id: "appleProgram", title: "Apple Developer Program anmelden" },
+      { id: "device", title: "Samsung Galaxy A35/A55 als Testgerät besorgen und testen" },
     ],
   },
   {
-    id: "bBackend",
-    label: "M5",
+    id: "sBackend",
+    label: "E5",
     title: "Backend + Anbindung",
+    place: "Bali oder Da Nang",
     from: "2027-04-01",
     date: "2027-06-30",
-    goal: "Firebase, Login, Stripe Connect, Cloud Functions in TypeScript, zwei Umgebungen (Test/Live), Emulator Suite lokal. Web, iOS und PWA angebunden; Universal Links / App Links; Testplan Links & Plattformen.",
+    goal: "Backend fertig 30.06. – die wichtigste Etappe; ist sie früher erreicht, ist ein früherer Start möglich.",
     tasks: [
-      { id: "firebase", title: "Firebase: Firestore, Security Rules, Emulator Suite lokal" },
-      { id: "login", title: "Login (Magic Link, Apple, Google)" },
-      { id: "functions", title: "Cloud Functions in TypeScript (Geschäftslogik nur im Backend)" },
-      { id: "stripe", title: "Stripe Connect: Bezahlen und Auszahlen" },
-      { id: "envs", title: "Zwei Umgebungen: Test und Live (je ein Firebase-Projekt)" },
-      { id: "connect", title: "Web, iOS und PWA anbinden (Seed aus der JSON)" },
-      { id: "push", title: "Push: APNs (iOS) und Web-Push (PWA)" },
+      { id: "firebase", title: "Firebase: Auth, Firestore, Storage, Cloud Functions in TypeScript" },
+      { id: "stripe", title: "Stripe Connect im Testmodus" },
+      { id: "emulator", title: "Emulator Suite lokal" },
+      { id: "envs", title: "Zwei Umgebungen: Test und Live" },
+      { id: "seedScript", title: "Seed-Skript aus dem Test-Datensatz" },
+      { id: "connect", title: "Web, iOS und PWA anbinden" },
+      { id: "push", title: "Push (FCM)" },
       { id: "links", title: "Universal Links (iOS) und App Links (Android)" },
+      { id: "monitoring", title: "Fehler-Überwachung (Crashlytics, Sentry)" },
+      { id: "budget", title: "Budget-Warnung in Firebase einrichten" },
+    ],
+  },
+  {
+    id: "sOrga",
+    label: "E6",
+    title: "Organisation",
+    place: "Deutschland",
+    from: "2027-07-01",
+    date: "2027-07-31",
+    goal: "Firma, Geld, Recht und Stores bereit; geschlossene Beta im kleinen Kreis.",
+    tasks: [
+      { id: "taxAdvisor", title: "Steuerberater: Einzelgewerbe oder GmbH/UG; Auslandstage 2027 (Steuer, Sozialversicherung) prüfen" },
+      { id: "company", title: "Gewerbe ummelden bzw. Firma gründen; Geschäftskonto" },
+      { id: "stripeLive", title: "Stripe live schalten (Marktplatz-Prüfung einplanen)" },
+      { id: "legal", title: "AGB, Datenschutz, Impressum, Cookie-Einstellungen (Anwalt oder Rechtstexte-Dienst)" },
+      { id: "trademark", title: "Marke „Simpulo“ anmelden" },
+      { id: "appReview", title: "App an Apple zur Prüfung (spätestens Mitte August)" },
+      { id: "playStore", title: "Play-Store-Konto + TWA" },
+      { id: "beta", title: "Geschlossene Beta (kleiner Kreis)" },
       { id: "testplan", title: "Testplan Links & Plattformen durchlaufen" },
     ],
   },
   {
-    id: "bBeta",
-    label: "M6",
-    title: "Geschlossene Beta",
-    from: "2027-07-01",
-    date: "2027-07-31",
-    goal: "Geschlossene Beta 2–4 Wochen mit 20–30 Personen: TestFlight und Einladung für Web/Android. Danach der Launch (ca. August).",
+    id: "sBuffer",
+    label: "E7",
+    title: "Puffer + Launch vorbereiten",
+    place: "Ausland",
+    from: "2027-08-01",
+    date: "2027-08-31",
+    goal: "Puffer für Fehler und Rückfragen von Apple und Stripe; der Launch ist vorbereitet.",
     tasks: [
-      { id: "testers", title: "20–30 Beta-Personen einladen (TestFlight, Web/Android-Link)" },
-      { id: "feedback", title: "Rückmeldungen sammeln und Fehler beheben" },
-      { id: "appReview", title: "App-Store-Prüfung einplanen" },
+      { id: "fixes", title: "Puffer: Fehler, Rückfragen Apple/Stripe, Feinschliff" },
+      { id: "video", title: "Erklärvideo" },
+      { id: "posts", title: "Profil-Posts" },
+      { id: "creatorPage", title: "Creator-Seite (simpulo.com/c/<name>)" },
+      { id: "contentKit", title: "Content-Kit" },
+      { id: "agreement", title: "Creator-Vereinbarung" },
     ],
+  },
+  {
+    id: "launch",
+    label: "E8",
+    title: "Leise online",
+    place: "Ausland",
+    from: "2027-09-08",
+    date: "2027-09-08",
+    goal: "Web + Android (PWA/Play Store) + iOS (App Store) live – ohne große Ankündigung.",
+    tasks: [
+      { id: "live", title: "Web, Android (PWA/Play Store) und iOS (App Store) live" },
+      { id: "birthdayPost", title: "Geburtstags-Post auf dem eigenen Profil" },
+    ],
+    launch: true,
+  },
+  {
+    id: "sCreators",
+    label: "E9",
+    title: "Creators ansprechen",
+    place: "Ausland",
+    from: "2027-09-08",
+    date: "2027-10-31",
+    goal: "Creators von der Liste ansprechen und onboarden; erste Creator-Houses.",
+    tasks: [
+      { id: "outreach", title: "Creators von der Liste ansprechen" },
+      { id: "onboard", title: "Onboarden: Konto, Code" },
+      { id: "firstHouses", title: "Erste Creator-Houses" },
+    ],
+    after: true,
+  },
+  {
+    id: "sLoud",
+    label: "E10",
+    title: "Lauter Start",
+    place: "Ausland (z. B. Bali)",
+    from: "2027-10-15",
+    date: "2027-11-30",
+    uncertain: true,
+    goal: "Founding Creators posten gemeinsam, Beginn der Hochsaison – Fokus Marketing, ~20 % Zeit-Puffer für Fehler.",
+    tasks: [
+      { id: "jointPosts", title: "Founding Creators posten gemeinsam" },
+      { id: "marketing", title: "Fokus Marketing" },
+      { id: "buffer", title: "~20 % Zeit-Puffer für Fehler" },
+    ],
+    after: true,
   },
 ];
 
-/** Plan B's principles (CLAUDE.md "Zeitplan – Plan B"): shown in Zeitplan › Plattform-Strategie. */
+/** The launch stage (E8, 8 Sep 2027). */
+export const LAUNCH_STAGE = CODE_MILESTONES.find((m) => m.launch)!;
+
+/** The plan's principles (CLAUDE.md "Zeitplan – finale Timeline"): shown in Zeitplan › Plattform-Strategie. */
 export const PLAN_PRINCIPLES: readonly string[] = [
-  "Kein Soft Launch vor fertiger iOS-App – alle Plattformen starten gemeinsam.",
-  "Kein paralleles Entwickeln nach dem Launch geplant: danach Fokus Marketing.",
-  "Nach dem Launch ~20 % der Zeit als Puffer für Fehler in den ersten 4–6 Wochen.",
+  "Kein Launch vor fertiger iOS-App – alle Plattformen gehen am 8. September gemeinsam online.",
+  "Erst leise online (8. Sep), der laute Start mit den Founding Creators folgt Okt–Nov.",
+  "Backend bis 30.06. ist die wichtigste Etappe – wird sie früher fertig, ist ein früherer Start möglich.",
+  "Nach dem Launch Fokus Marketing, ~20 % der Zeit als Puffer für Fehler.",
 ];
 
 /** After the launch: the buffer for fixes (weeks) and its share of the time. */
 export const AFTER_LAUNCH = { bufferWeeks: { from: 4, to: 6 }, bufferShare: 0.2 } as const;
 
-/** The side track „Marketing light" (~1 h a week) until marketing starts: contacts on site, the creator list, building in public. */
+/** The side track „Marketing light" (Jan–Aug, alongside): the creator list, a few posts and the explainer video on the own profile. */
 export const MARKETING_LIGHT = {
-  from: "2026-12-01",
-  /** Until the day before MARKETING_START */
-  to: "2027-06-06",
+  from: "2027-01-01",
+  to: "2027-08-31",
   hoursPerWeek: 1,
-  points: ["Kontakte vor Ort (Bangkok, Bali)", "Creator-Liste anlegen und pflegen", "Building in public (kurze Updates)"],
+  points: ["Creator-Liste im Dashboard füllen (Admin › Marketing › Creator-Liste)", "Ein paar Beiträge und das Erklärvideo auf dem eigenen Profil", "Bio: „Founder @simpulo · Find your people.“"],
 } as const;
 
 /**
@@ -176,16 +260,18 @@ export const PAST_CODE_MILESTONES: readonly { label: string; title: string; date
   { label: "M2", title: "Backend + Android (PWA + TWA)", date: "2027-04-30", outcome: "superseded" },
   { label: "M3", title: "Produkt fertig (Web + Android), 1. Mai", date: "2027-05-01", outcome: "superseded" },
   { label: "M4", title: "iOS-App nach dem Backend (Mai–Jul)", date: "2027-07-31", outcome: "superseded" },
+  { label: "M6", title: "Plan B: Geschlossene Beta im Juli, Launch ca. August (Datum offen)", date: "2027-08-02", outcome: "superseded" },
 ];
 
 /** A milestone's state (Zeitplan › Meilensteine): open · läuft (today in its stretch) · erreicht (marked) · verschoben (marked). */
 export type MilestoneStatus = "open" | "running" | "reached" | "postponed";
 
-/** The journey. */
+/** Where Lukas is – the row „Aufenthalte" above the timeline. */
 export const TRAVEL: readonly { id: string; label: string; from: string; to: string; uncertain?: boolean }[] = [
-  { id: "de", label: "Deutschland", from: ROADMAP_RANGE.from, to: DEPARTURE.date },
-  { id: "bangkok", label: "Bangkok", from: DEPARTURE.date, to: "2027-03-15" },
-  { id: "bali", label: "Bali", from: "2027-03-15", to: ROADMAP_RANGE.to, uncertain: true },
+  { id: "de1", label: "Deutschland", from: "2026-12-01", to: "2027-01-31" },
+  { id: "abroad1", label: "Ausland · Bangkok, dann Bali / Da Nang", from: "2027-02-01", to: "2027-06-30" },
+  { id: "de2", label: "Deutschland", from: "2027-07-01", to: "2027-07-31" },
+  { id: "abroad2", label: "Ausland", from: "2027-08-01", to: "2027-11-30", uncertain: true },
 ];
 
 /** Ideas as markers (dashed). */
@@ -197,10 +283,10 @@ export const ROADMAP_IDEAS: readonly { id: string; title: string; date: string; 
 export type TodoDue = "beforeDeparture" | "beforeLanding" | "beforeStripeLive" | "beforeFirstHouse" | "beforeLaunch" | "later";
 export const TODO_DUES: readonly { id: TodoDue; label: string; date: RoadmapDate | null }[] = [
   { id: "beforeDeparture", label: "vor Abreise", date: DEPARTURE },
-  { id: "beforeStripeLive", label: "vor Stripe live", date: { date: "2027-06-30", uncertain: true } },
+  { id: "beforeStripeLive", label: "vor Stripe live", date: { date: "2027-07-31", uncertain: true } },
   { id: "beforeLanding", label: "vor öffentlicher Landingpage", date: MARKETING_START },
-  // The first Houses come with the phase "Founding Hosts" (week 3 from the marketing start).
-  { id: "beforeFirstHouse", label: "vor erstem House", date: { date: "2027-06-21", uncertain: true } },
+  // The first Houses come with the creators after the quiet launch (stage E9).
+  { id: "beforeFirstHouse", label: "vor erstem House", date: { date: "2027-10-31", uncertain: true } },
   { id: "beforeLaunch", label: "vor Launch", date: LAUNCH },
   { id: "later", label: "später", date: null },
 ];

@@ -188,7 +188,7 @@ export function mockGrowthEvents({ stays }: { stays: Stay[]; joinRequests: JoinR
       });
     }
   }
-  events.push(...mockNoResults(from, to), ...mockEntries(from, to));
+  events.push(...mockNoResults(from, to), ...mockEntries(from, to), ...mockShareCards(from, to));
   return events.toSorted((a, b) => a.at.localeCompare(b.at));
 }
 
@@ -318,6 +318,48 @@ export function mockEntries(from: number, to: number): GrowthEvent[] {
       const at = from + (h % days) * DAY_MS + ((h >>> 5) % 86_400_000);
       out.push({ id: `ev-oe-${entry}-${i}`, name: "open_house_entry", at: new Date(at).toISOString(), entry, seed: true });
       if ((h >>> 9) % 1000 < rate * 1000) out.push({ id: `ev-oe-${entry}-${i}-p`, name: "house_published", at: new Date(at + 3_600_000).toISOString(), entry, seed: true });
+    }
+  }
+  return out;
+}
+
+/**
+ * Share cards (CLAUDE.md "Teilen aus der App", Admin › Marketing › Teilen), the last 90 days: per card the prompts shown a month (friend has no
+ * prompt – its shares come from the invite sheet), the share rate, the visitors per shared link and the signups per visitor. Each visit and
+ * signup carries the card (shareCard) and the channel the link went out on.
+ */
+const SHARE_CARD_RATES: ReadonlyArray<[card: string, prompts: number, rate: number, visits: number, signup: number]> = [
+  ["house", 60, 0.42, 6, 0.08],
+  ["going", 90, 0.18, 3, 0.1],
+  ["memory", 30, 0.35, 7, 0.07],
+  ["friend", 0, 0, 2, 0.3],
+];
+const FRIEND_SHARES_PER_MONTH = 24;
+const SHARE_CARD_CHANNELS: ShareChannel[] = ["whatsapp", "story", "copy", "whatsapp", "messages"];
+function mockShareCards(from: number, to: number): GrowthEvent[] {
+  const out: GrowthEvent[] = [];
+  const start = Math.max(from, to - 90 * DAY_MS);
+  const days = Math.max(1, Math.round((to - start) / DAY_MS));
+  for (const [card, prompts, rate, visits, signup] of SHARE_CARD_RATES) {
+    const shown = Math.round((prompts * days) / 30.4);
+    for (let i = 0; i < shown; i++) {
+      const h = hash(`sp-${card}-${i}`);
+      out.push({ id: `ev-sp-${card}-${i}`, name: "share_prompt_shown", at: new Date(start + (h % days) * DAY_MS + ((h >>> 5) % 86_400_000)).toISOString(), card, seed: true });
+    }
+    const shares = card === "friend" ? Math.round((FRIEND_SHARES_PER_MONTH * days) / 30.4) : Math.round(shown * rate);
+    for (let i = 0; i < shares; i++) {
+      const h = hash(`ss-${card}-${i}`);
+      const at = start + (h % days) * DAY_MS + ((h >>> 5) % 86_400_000);
+      const channel = SHARE_CARD_CHANNELS[(h >>> 3) % SHARE_CARD_CHANNELS.length];
+      out.push({ id: `ev-ss-${card}-${i}`, name: "link_shared", at: new Date(at).toISOString(), card, channel, seed: true });
+      const n = Math.max(0, visits - 2 + ((h >>> 7) % 5));
+      for (let v = 0; v < n; v++) {
+        const hv = hash(`sv-${card}-${i}-${v}`);
+        const vat = at + (1 + (hv % 72)) * 3_600_000;
+        if (vat > to) continue;
+        out.push({ id: `ev-sv-${card}-${i}-${v}`, name: "share_visit", at: new Date(vat).toISOString(), card, shareCard: card, utmSource: channel, seed: true });
+        if ((hv >>> 9) % 1000 < signup * 1000) out.push({ id: `ev-su-${card}-${i}-${v}`, name: "auth_completed", at: new Date(vat + 600_000).toISOString(), shareCard: card, utmSource: channel, seed: true });
+      }
     }
   }
   return out;

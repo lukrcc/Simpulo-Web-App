@@ -3,6 +3,7 @@
 // A Simpulo card in the House chat (CLAUDE.md "Bogen"): an arc step that's due (config/arc.ts, lib/arc.ts) – sender "Simpulo", title, a short
 // text, its action (opens the tab that keeps the result, ?tab=…&arc=…) and "Skip". Done: "Done · 4 of 5". Never stored as a message: the
 // list adds it when it's due. Signals only (seen, done, skipped) – never what anyone wrote.
+import { GroupPhotoForm, MemoryCard } from "@/components/stay/GroupPhoto";
 import { againHref } from "@/components/create/model";
 import Link from "next/link";
 import { withEntry } from "@/config/open-house-entries";
@@ -63,6 +64,8 @@ export function ArcChatCard({ stay, stepId, at, now }: { stay: Stay; stepId: str
       <DayMomentPanel stay={stay} at={at} />
     ) : stepId === "peakVote" ? (
       <PeakPanel stay={stay} isHost={isHost} compact />
+    ) : stepId === "groupPhoto" ? (
+      stay.groupPhoto ? <MemoryCard stay={stay} /> : <GroupPhotoForm stay={stay} compact />
     ) : stepId === "closing" ? (
       <ClosingPanel stay={stay} isHost={isHost} compact />
     ) : stepId === "chosen" ? (

@@ -11,6 +11,7 @@ export type {
   ArcThirty,
   ArcIntention,
   HouseMemory,
+  GroupPhoto,
   HostHelpItem,
   StayPractical,
   HouseTodo,
@@ -92,7 +93,7 @@ export type NewStayInput = Pick<
   | "interests"
   | "houseRules"
   | "hostNote"
-> & Partial<Pick<Stay, "crewBudget" | "waitlistMax" | "friendSpotsMax" | "verifiedGuestsOnly" | "accommodationPhoto" | "currency" | "customVibe" | "hostFeePerPerson" | "accommodationVote" | "datesVote" | "datesOpen" | "languages" | "photos" | "totalPrice" | "who" | "audience" | "ageRange" | "accommodationType" | "space" | "depth" | "placeId" | "simpuloPlaceId" | "placeChoice" | "moreVibes" | "houseType" | "offer" | "extras" | "lifestyle" | "tags" | "livingForm" | "photoInfo" | "listing" | "linkPreview" | "roomPlan" | "listingRef" | "houseVibe" | "crewMix" | "placeSource" | "placeStatus" | "roomPrices" | "kind" | "templateId" | "joinMode" | "cover" | "coverImage">>;
+> & Partial<Pick<Stay, "crewBudget" | "waitlistMax" | "friendSpotsMax" | "verifiedGuestsOnly" | "accommodationPhoto" | "currency" | "customVibe" | "hostFeePerPerson" | "accommodationVote" | "datesVote" | "datesOpen" | "languages" | "photos" | "totalPrice" | "who" | "audience" | "ageRange" | "accommodationType" | "space" | "depth" | "placeId" | "simpuloPlaceId" | "placeChoice" | "moreVibes" | "houseType" | "offer" | "extras" | "lifestyle" | "tags" | "livingForm" | "photoInfo" | "listing" | "linkPreview" | "roomPlan" | "listingRef" | "houseVibe" | "crewMix" | "placeSource" | "placeStatus" | "roomPrices" | "kind" | "templateId" | "joinMode" | "cover" | "coverImage" | "seriesId" | "seasonNumber" | "contentHouse" | "formatFrom" | "formatHostId">>;
 
 /**
  * "Host from your place": a place the host lives in and saved (Your houses › Your places). Each House opened from it is a "window" in

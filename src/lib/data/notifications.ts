@@ -38,6 +38,7 @@ export const TYPE_CATEGORY: Record<NotificationType, NotificationCategory> = {
 /** The events the app sends; each is shown as its translation messages.notify.{key}. */
 export type NotifyEventKey =
   | "newRequest"
+  | "formatRun"
   | "accepted"
   | "declined"
   | "crewFull"
@@ -156,6 +157,7 @@ export const KEY_TYPE: Record<NotifyEventKey, NotificationType> = {
   autoStarted: "crew_invite",
   searchOpened: "house_opened_in_place",
   crewInvite: "crew_invite",
+  formatRun: "crew_invite",
   houseInvite: "crew_invite",
   inviteAccepted: "request_accepted",
   doItAgain: "do_it_again",

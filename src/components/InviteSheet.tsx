@@ -23,6 +23,8 @@ import { shareUrl } from "@/lib/growth";
 import type { HouseInvite, Stay, User } from "@/lib/types";
 import { cn, firstName, housePhotos, openSpots } from "@/lib/utils";
 import { copyText } from "@/lib/clipboard";
+import { SharePrompt } from "@/components/share/SharePrompt";
+import { useShareCards } from "@/components/share/shareCards";
 
 const isTouchDevice = () => "ontouchstart" in window || navigator.maxTouchPoints > 0;
 
@@ -334,9 +336,11 @@ export function OpenedInvite({ stay, preselect = [], head, onStory, storyBusy = 
   const [qr, setQr] = useState(false);
   const send = useSendInvites(stay, () => setSelected([]));
   const held = invite?.spots ?? 1;
+  const shareCards = useShareCards();
   return (
     <div className="flex flex-col gap-10">
       {head}
+      <SharePrompt kind="house" id={stay.id} spec={shareCards.house(stay)} />
       <section className="space-y-4">
         <div role="group" aria-label={t("shareTitle")} className="flex flex-wrap items-center gap-2">
           <Button size="md" onClick={canShare ? share : copy}>

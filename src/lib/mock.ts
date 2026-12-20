@@ -4,6 +4,7 @@ import { withMockListing } from "./mock-listings";
 import { withHouseDetail } from "./mock-houseDetail";
 import { withFoundation } from "./mock-foundation";
 import { withCreatorInfo, withTaxonomy } from "./mock-creator";
+import { withSeries } from "./data/series";
 import { withRoomPlan } from "./mock-roomPlans";
 import type { HouseSpace } from "@/config/space";
 
@@ -55,6 +56,8 @@ export type RequestStatus = 'pending' | 'accepted' | 'declined' | 'expired' | 'i
  */
 export interface Attribution {
   refUserId?: string;
+  /** A share card's link (?card=, CLAUDE.md "Teilen aus der App"): which card it came from – house · going · crew · recap · friend */
+  shareCard?: string;
   utmSource?: string;
   utmMedium?: string;
   utmCampaign?: string;
@@ -314,6 +317,13 @@ export interface UserSettings {
   consents?: ConsentRecord[];
   /** One-time hints this person has seen ("chatTheme": "New: pick your chat background") – never shown again, on any device */
   seenHints?: string[];
+  /** CLAUDE.md "Teilen aus der App": "Don't suggest sharing" – no share prompts any more (Settings › General too) */
+  sharePromptsOff?: boolean;
+  /** "Invite a friend": credit from friends who signed up through the personal link (EUR, mock – config/referral.ts) */
+  /** "Invite a friend": who brought this account (their link, ?src=friend) – set once at sign-up (lib/referral.ts) */
+  referredBy?: string;
+  /** Referral credit spent at checkout, EUR (mock) */
+  creditUsed?: number;
   /** Light or dark: System (none) · Light · Dark – Settings › Appearance; on every device (this device also keeps it in a cookie, lib/theme.ts) */
   appearance?: ThemePref;
   /** The interface language (i18n/config.ts locales; none = "en"). Prepared, not shown in Settings yet (SHOW_LANGUAGE_SETTING). */
@@ -491,6 +501,19 @@ export interface StayPractical {
 
 import type { CreatorInfo, Filming } from "@/lib/creator";
 import type { ActivityKey, PeopleKey } from "@/lib/data/taxonomy";
+/** The memory group photo (CLAUDE.md "Andenken-Gruppenfoto"): taken or uploaded by one of the crew, the people in it tagged; each tagged
+ * person confirms (or declines – then they aren't part of the memory). Private by default: the crew sees it in the House and on their
+ * own profiles; sharing it is a choice (the memory share card, only when everyone tagged has confirmed). */
+export interface GroupPhoto {
+  /** Mock: a data URL (scaled, no location data); TODO(storage): the House's private folder */
+  src: string;
+  by: string;
+  at: string;
+  tagged: string[];
+  confirmed: string[];
+  declined: string[];
+}
+
 export interface Stay {
   id: string;
   /** Stripe: the transfer of the crew's money to the host (tr_…) – set by the backend; Admin › Geld › Auszahlungen links to it (config/tools.ts) */
@@ -590,6 +613,16 @@ export interface Stay {
   /** A real House started from a Suggested House ("Start this House"): the proposal's id. While their dates overlap, Explore shows this House
    *  instead of the proposal (lib/data/visibleHouses.ts), and the proposal's page points here. */
   templateId?: string;
+  /** CLAUDE.md "Houses als Serien": the series this House is a season of (lib/data/series.ts) and its number (1 = the first). Unset: a single House. */
+  seriesId?: string;
+  seasonNumber?: number;
+  /** CLAUDE.md "Community-Formate": the host lets others run this format (a House, or every season of its series). Unset: off. */
+  formatShared?: boolean;
+  /** A House run from someone's format ("Run this"): the format's id and its original host – "Format by <Host>" on card and page. */
+  formatFrom?: string;
+  formatHostId?: string;
+  /** CLAUDE.md "Content house": the House films or streams – a badge on card and page, joining needs "I'm OK being filmed in shared spaces". */
+  contentHouse?: boolean;
   /** The cover (CLAUDE.md "Cover-Bilder"): where it comes from – Unsplash (hotlinked, the photographer credited), an upload or a fallback. Its
    *  url is also photos[0]. Unset: the House's own photos as before. */
   cover?: import("./data/coverFallbacks").HouseCover;
@@ -750,6 +783,8 @@ export interface Stay {
   peak?: { hostText?: string; hostDate?: string; votes?: Record<string, boolean> };
   /** The Pro host leads the closing circle themselves: no "Closing circle" card */
   closingLed?: boolean;
+  /** The memory group photo of the last evening (CLAUDE.md "Andenken-Gruppenfoto") – only the crew sees it */
+  groupPhoto?: GroupPhoto;
   /** A Pro host's programme (Manage › Programme): the day plan, in the host's order; guests see it in full from 2 days before */
   program?: ProgramItem[];
   /** "Leave a few words for the crew" after the closing circle: written, only the crew sees it (Moments) */
@@ -2199,11 +2234,14 @@ const mockConsents = (user: User): User => {
   return { ...user, settings: { ...settings, consents } };
 };
 
+/** Mock referrals (CLAUDE.md "Teilen aus der App – Freund einladen"): who joined through whose link – the credit follows their first stay. */
+const MOCK_REFERRALS: Record<string, string> = { u4: "u1", u5: "u1" };
+
 export const users: User[] = [
   ...coreUsers.map((user) => mockConsents(mockPrivacy({ ...user, isPro: false, canChargeHostFee: user.verified }))),
   ...extraHosts.map((host) => mockConsents(mockPrivacy(hostToUser(host)))),
   ...mockFriendUsers().map((user) => mockConsents(mockPrivacy(user))),
-];
+].map((u): User => (MOCK_REFERRALS[u.id] ? ({ ...u, settings: { ...u.settings, referredBy: MOCK_REFERRALS[u.id] } } as User) : u));
 
 /** Mock prices are written in EUR; a House stores its own country's currency (Bali IDR, London GBP, Dubai AED), rounded to two figures. */
 const roundLocal = (n: number) => { if (n <= 0) return n; const step = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1); return Math.round(n / step) * step; };
@@ -2253,7 +2291,7 @@ const withPriceCap = (stay: Stay): Stay => (stay.accommodationStatus !== 'locked
   base.minRoomsToStart = 5;
 }
 
-export const stays: Stay[] = withUniqueNames([...coreStays, ...extraHouses.map(houseToStay)].map(withFoundation).map(withPriceCap).map(inLocalCurrency).map((stay) => ({ ...stay, shortName: stay.shortName ?? shortNameOf(stay) })).map(withMockListing).map(withRoomPlan).map(withHouseDetail).map(withCreatorInfo).map(withTaxonomy).map(withStoredCover).map((s) => (s.spotsFilled > s.spotsTotal ? { ...s, spotsFilled: s.spotsTotal } : s)));
+export const stays: Stay[] = withUniqueNames([...coreStays, ...extraHouses.map(houseToStay)].map(withFoundation).map(withPriceCap).map(inLocalCurrency).map((stay) => ({ ...stay, shortName: stay.shortName ?? shortNameOf(stay) })).map(withMockListing).map(withRoomPlan).map(withHouseDetail).map(withCreatorInfo).map(withTaxonomy).map(withStoredCover).map(withSeries).map((s) => (s.filming === "stream" && s.contentHouse === undefined ? { ...s, contentHouse: true } : s)).map((s) => (s.spotsFilled > s.spotsTotal ? { ...s, spotsFilled: s.spotsTotal } : s)));
 
 // "ID verified" on the profile card (CLAUDE.md "Profil als Karte"): hosts mostly yes, everyone else mixed – deterministic per person.
 {

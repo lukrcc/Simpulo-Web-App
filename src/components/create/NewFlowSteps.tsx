@@ -30,9 +30,10 @@ import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { PlaceSearch } from "./PlaceSearch";
 import type { Vibe } from "@/lib/mock";
 import { ErrorLine, OfferFields, WhereStep, type StepProps } from "./HouseSteps";
-import { bedroomsNeededOf, CUSTOM_VIBE_MAX, customIsMain, fieldId, hasCoverPhoto, formPlaceOf, mainThemeOf, monthBounds, simpuloPick, simpuloRent, TITLE_MAX_NEW, type FormState } from "./model";
+import { bedroomsNeededOf, CONTENT_HOUSE_RULES, CUSTOM_VIBE_MAX, customIsMain, fieldId, hasCoverPhoto, formPlaceOf, mainThemeOf, monthBounds, simpuloPick, simpuloRent, TITLE_MAX_NEW, type FormState } from "./model";
 import { freeFor } from "./SimpuloPlacesStep";
 import { PlaceCard } from "@/components/places/PlaceCard";
+import { Switch } from "@/components/ui/Switch";
 import { publicPlaces, roomsOf } from "@/lib/simpuloPlaces";
 import { checkPlaceLink, countryOfPlace, sourceHref, sourcesForCountry } from "@/lib/data/placeSearchSources";
 import { currencySymbol } from "@/lib/currency";
@@ -885,6 +886,28 @@ export function FinishJoinStep({ form, patch, onPicked }: StepProps & { onPicked
   );
 }
 
+/**
+ * "This House films or streams" (CLAUDE.md "Content house"): on – the badge on card and page, joining needs "I'm OK being filmed in shared
+ * spaces", and the House rules start with CONTENT_HOUSE_RULES (off again takes those lines out, the host's own rules stay).
+ */
+export function ContentHouseSwitch({ form, patch }: Pick<StepProps, "form" | "patch">) {
+  const t = useTranslations("create.contentHouse");
+  const lines = form.rulesText.split("\n").map((l) => l.trim()).filter(Boolean);
+  const set = (on: boolean) => {
+    const own = lines.filter((l) => !(CONTENT_HOUSE_RULES as readonly string[]).includes(l));
+    patch({ contentHouse: on, rulesText: (on ? [...CONTENT_HOUSE_RULES, ...own] : own).join("\n") });
+  };
+  return (
+    <div className="flex items-start justify-between gap-4 rounded-(--card-radius) bg-(--group-bg) p-4">
+      <div className="min-w-0">
+        <p className="text-body font-semibold text-ink">{t("label")}</p>
+        <p className="text-small text-muted">{form.contentHouse ? t("onNote") : t("offNote")}</p>
+      </div>
+      <Switch on={form.contentHouse} label={t("label")} onChange={set} noTooltip />
+    </div>
+  );
+}
+
 /** 4.4 "Offer something?": No (a Crew House) or Yes – then the short fields (what, its price per person, a link to one's work). */
 export function FinishOfferStep(props: StepProps & { currency: Currency }) {
   const { form, patch, errorOf, touch, currency } = props;
@@ -908,6 +931,7 @@ export function FinishOfferStep(props: StepProps & { currency: Currency }) {
           <p className="text-small text-muted">{t("verifyNote")}</p>
         </div>
       )}
+      <ContentHouseSwitch form={form} patch={patch} />
     </div>
   );
 }

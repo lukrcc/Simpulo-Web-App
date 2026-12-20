@@ -1,7 +1,7 @@
 "use client";
 
 // Houses tab › "Your people" (CLAUDE.md "You-Tab → Houses"): tabs Heading your way · Do it again; everyone else behind "See all N →" on
-// /houses/people (with a search). On the tab at most 8 people. Each person: how you know them ("Lived together · Bali '26" or "Via Aisha"),
+// /houses/people (with a search). On the tab at most 8 people. Each person: how you know them ("Lived with · Bali '26" or "Via Aisha"),
 // the next trip (orange), a chat button → the direct chat. Do it again: one card per past crew (faces, the House's name) with "Invite all to a
 // new House" → Start a House filled in with the crew. The one banner stays: "2 people go to Koh Phangan in Dec – start together?".
 import { ChevronRight, Search } from "lucide-react";
@@ -44,7 +44,7 @@ function usePeopleRows(me: string, today: string) {
   const suggestions = suggestionsFor(store, me, today);
   const placeName = (id: string, fallback = id) => placeById(id)?.name.split(",")[0] ?? fallback;
   const past = livedInOf(store, me, today);
-  // How you know them: the newest House you shared ("Lived together · Bali '26"), else who you share ("Via Aisha"), else met in person.
+  // How you know them: the newest House you shared ("Lived with · Bali '26"), else who you share ("Via Aisha"), else met in person (a real level: Connect by QR or link, User.friendIds – CLAUDE.md "Your people statt Friends").
   const relationOf = (user: User): string => {
     const shared = past.find((s) => s.hostId === user.id || isCrewMember(store, s, user.id));
     if (shared) return t("livedTogether", { place: placeShortOf(shared) || shared.city, year: shared.startDate.slice(2, 4) });

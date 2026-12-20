@@ -34,8 +34,8 @@ export const PLAN_PHASES: readonly PlanPhase[] = [
     key: "w1",
     title: "Fundament",
     short: "W1–2",
-    from: "2027-06-07",
-    to: "2027-06-20",
+    from: "2027-07-14",
+    to: "2027-07-27",
     tasks: [
       { id: "messages", text: "100 Nachrichten (Stufe A + B)" },
       { id: "ownHouse", text: "Eigenes House eröffnen" },
@@ -45,8 +45,8 @@ export const PLAN_PHASES: readonly PlanPhase[] = [
     key: "w3",
     title: "Founding Hosts",
     short: "W3–4",
-    from: "2027-06-21",
-    to: "2027-07-04",
+    from: "2027-07-28",
+    to: "2027-08-10",
     tasks: [
       { id: "calls", text: "Videocalls mit Interessierten" },
       { id: "together", text: "Houses gemeinsam eröffnen" },
@@ -57,8 +57,8 @@ export const PLAN_PHASES: readonly PlanPhase[] = [
     key: "w5",
     title: "Beweis",
     short: "W5–6",
-    from: "2027-07-05",
-    to: "2027-07-18",
+    from: "2027-08-11",
+    to: "2027-08-24",
     tasks: [
       { id: "fullHouses", text: "Erste volle Houses dokumentieren" },
       { id: "stageC", text: "Stufe C vor Ort" },
@@ -68,8 +68,8 @@ export const PLAN_PHASES: readonly PlanPhase[] = [
     key: "w7",
     title: "Countdown",
     short: "W7–8",
-    from: "2027-07-19",
-    to: "2027-08-01",
+    from: "2027-08-25",
+    to: "2027-09-07",
     tasks: [
       { id: "links", text: "Hosts teilen ihre Links" },
       { id: "waitlist", text: "Warteliste füllen" },
@@ -78,8 +78,9 @@ export const PLAN_PHASES: readonly PlanPhase[] = [
   },
 ];
 
-// Plan B (CLAUDE.md "Zeitplan – Plan B"): the launch ca. August – W1 starts with MARKETING_START (7 June), W7–8 end the day before.
-export const PLAN_LAUNCH = { date: "2027-08-02", bufferTo: "2027-08-16", label: "Launch", bufferLabel: "Puffer" } as const;
+// The final plan (CLAUDE.md "Zeitplan – finale Timeline"): quiet launch on 8 Sep 2027 – W1 starts with MARKETING_START (14 July), W7–8 end
+// the day before.
+export const PLAN_LAUNCH = { date: "2027-09-08", bufferTo: "2027-09-22", label: "Launch", bufferLabel: "Puffer" } as const;
 
 // ─── 2 Pipeline: drei Stufen mit Ziel ───────────────────────────────────────────────────────────────────────────────────────────────────
 

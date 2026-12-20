@@ -986,6 +986,8 @@ const en = {
     "next": "Next payout: {amount} on {date} · {house}"
   },
   "houseHub": {
+    "runAgain": "Run it again",
+    "runAgainHint": "A new season – theme, rules and cover carry over, your crew is asked first",
     "roleHost": "Host",
     "roleGoing": "Going",
     "inOf": "{in} of {total} in",
@@ -1582,7 +1584,90 @@ const en = {
     },
     "streamHouse": "Stream House"
   },
+  "shareCards": {
+    "subtitle": "A picture is made for you – your photo and faces first, Simpulo small at the bottom.",
+    "downloadHint": "The story and the link preview",
+    "house": {
+      "sheet": "Invite people to this House",
+      "kicker": "Come live with us",
+      "spots": "{count, plural, one {# spot left} other {# spots left}}",
+      "full": "Crew complete",
+      "text": "Come with us to {title} in {place}? {url}"
+    },
+    "going": {
+      "sheet": "Tell people where you're going",
+      "kicker": "I'm going",
+      "title": "{label} – who's in?",
+      "text": "I'm going: {label} – who's in? {url}"
+    },
+    "memory": {
+      "sheet": "Share your memory",
+      "kicker": "A memory",
+      "text": "Our House in {place}: {url}"
+    },
+    "friend": {
+      "sheet": "Invite a friend",
+      "kicker": "From {name}",
+      "title": "Find your people. Live somewhere together.",
+      "line": "Join with my link – after your first stay we both get up to {cap} credit.",
+      "text": "Join me on Simpulo – after your first stay we both get up to {cap} credit: {url}"
+    },
+    "prompt": {
+      "house": "Your House is open – invite people with a card made for you.",
+      "going": "Saved. Share your search – someone might come along.",
+      "memory": "Your memory is ready. Share it if you like – it stays private otherwise.",
+      "share": "Share",
+      "notNow": "Not now",
+      "off": "Don't suggest sharing"
+    },
+    "settingsLabel": "Share suggestions",
+    "settingsNote": "A card to share after you open a House, save a search and take your group photo. Once each.",
+    "credit": "Your credit: {credit}",
+    "friendBoth": "Invite a friend: after their first stay you both get {share} of its Simpulo service as credit, up to {cap}.",
+    "friendCard": "Share",
+    "copyLink": "Copy link",
+    "downloadImage": "Download image",
+    "creditTitle": "Referral credit",
+    "creditAvailable": "{amount} available",
+    "creditPending": "{amount} after a friend's first stay begins",
+    "creditNone": "Invite a friend – after their first stay you both get credit.",
+    "creditCheckout": "Your credit",
+    "creditToday": "Today {amount} after your credit"
+  },
+  "groupPhoto": {
+    "timeTitle": "Group photo time – one photo of the whole crew, as a memory.",
+    "take": "Take photo",
+    "upload": "Upload",
+    "retake": "Retake",
+    "whoIsIn": "Who's in the photo?",
+    "save": "Save the memory",
+    "privateNote": "Only your crew sees it. Everyone tagged confirms first.",
+    "areYouIn": "You're in the photo – OK?",
+    "confirm": "Confirm",
+    "notMe": "Not me",
+    "remove": "Remove photo",
+    "failed": "Couldn't read that photo – try another one.",
+    "memory": "Memory",
+    "alt": "Group photo in {place}",
+    "waiting": "{count, plural, one {Waiting for # person to confirm} other {Waiting for # people to confirm}}",
+    "private": "Private – only your crew sees it",
+    "memories": "Memories"
+  },
+  "formats": {
+    "by": "Format by {host}",
+    "seasons": "{count, plural, one {# season} other {# seasons}}",
+    "runThis": "Run this",
+    "share": "Let others run this format",
+    "shareNote": "Others can start their own House from your theme, rules and flow – with “Format by” you on it. You hear when someone does.",
+    "shareLocked": "Available after your first finished season."
+  },
   "you": {
+    "series": {
+      "title": "Your series",
+      "count": "{count, plural, one {# season} other {# seasons}}",
+      "season": "Season {n}",
+      "runAgain": "Run it again"
+    },
     "needsYou": "Needs you",
     "yourHouses": "Your Houses",
     "yourPeople": "Your people",
@@ -1643,9 +1728,9 @@ const en = {
       "search": "Search people",
       "trip": "{place} · {month}",
       "livedWithYou": "Lived with you",
-      "livedTogether": "Lived together · {place} ’{year}",
+      "livedTogether": "Lived with · {place} ’{year}",
       "via": "Via {name}",
-      "seeAll": "See all {count} →",
+      "seeAll": "See all {count}",
       "allTitle": "Your people",
       "inviteAll": "Invite all to a new House",
       "metInPerson": "Met in person",
@@ -2173,6 +2258,7 @@ const en = {
         "crewReadyOnly": "Crew-ready only",
         "people": "People",
         "friendsInside": "Friends inside",
+        "contentHouses": "Content houses",
         "verifiedHost": "Verified host",
         "where": "Where",
         "when": "When",
@@ -2328,6 +2414,7 @@ const en = {
     "shelves": {
       "forYou": "Where to next?",
       "forYouName": "Where to next, {name}?",
+      "formats": "Formats from the community",
       "forYouEnd": "Not your vibe? Tell us what you want →",
       "seeAllCount": "See all {count} →",
       "allHouses": "All Houses",
@@ -2452,9 +2539,16 @@ const en = {
     }
   },
   "house": {
+    "seasons": {
+      "title": "Earlier seasons",
+      "season": "Season {n}",
+      "crew": "{count, plural, one {# person} other {# people}}"
+    },
     "forming": { "title": "Forming · only your crew sees this", "line": "Your searches matched, so this House started itself. Open it to take requests and show it on Explore.", "open": "Open it" },
     "model": {
       "womenOnly": "Women only",
+      "contentHouse": "Content house",
+      "contentHouseNote": "This House films or streams in shared spaces. Never in bedrooms, only with everyone's OK.",
       "type": { "crew": "Crew House", "hosted": "Hosted House" },
       "lifestyles": {
         "focus": { "name": "Focus", "line": "deep work, quiet" },
@@ -2588,6 +2682,7 @@ const en = {
         "halftime": { "title": "Halftime", "text": "Half the House is behind you. A private check-in – only you see it.", "action": "Check in" },
         "peakPlan": { "title": "Your highlight", "text": "Set the one thing your crew does together in the second half – or leave it to a vote.", "action": "Set the highlight" },
         "peakVote": { "title": "The highlight", "text": "One thing to do together before the end – are you in?", "action": "Vote" },
+        "groupPhoto": { "title": "Group photo time", "text": "Last evening together – take one photo of the whole crew. It stays private to you.", "action": "Take the photo" },
         "closing": { "title": "Closing circle", "text": "Last evening: three questions, asked out loud. Nothing is saved.", "action": "Open the cards" },
         "again": { "title": "The day after", "text": "Who you'd live with again, how it went, one tip for the next crew. Only you see your answers.", "action": "Answer" },
         "whoLived": { "title": "Who lived here?", "text": "Everyone's ticked – untick anyone who wasn't really there. The rest become Lived with.", "action": "Check the crew" },
@@ -3223,6 +3318,8 @@ const en = {
         "fullShort": "Full"
       },
       "requestPanel": {
+        "filmConsent": "I'm OK being filmed in shared spaces",
+        "filmConsentNote": "This is a Content house. Never in bedrooms, only with everyone's OK.",
         "title": "Request to join",
         "titleHouse": "Request to join {title}",
         "manageTitle": "Your request for {title}",
@@ -3644,6 +3741,11 @@ const en = {
     "notePlaceholder": "Anything {name} should know, or a question?"
   },
   "create": {
+    "contentHouse": {
+      "label": "This House films or streams",
+      "offNote": "Turn on if you'll film, stream or post from the House.",
+      "onNote": "A “Content house” badge shows on the card. Everyone agrees to be filmed in shared spaces when joining. Rules added: no filming in bedrooms, only with everyone's OK, camera-free hours."
+    },
     "loved": {
       "title": "Places crews loved in {place}",
       "full": "{count, plural, one {# full House} other {# full Houses}}",
@@ -6023,6 +6125,7 @@ const en = {
       "systemVerify": "Verify your ID to get the badge hosts look for",
       "systemPhoto": "Add a face photo – hosts accept people they can see",
       "crewInvite": "{name} is opening a new House – you're invited: {title}",
+      "formatRun": "{name} is running your format – {title}",
       "inviteAccepted": "{name} accepted your invite to {title}",
       "doItAgain": "{title} is over – your House and the chat are still there",
       "houseInvite": "{name} invited you to {title}",
@@ -8688,6 +8791,7 @@ const en = {
       "requestAccepted": { "subject": "You're in: {house}", "short": "Good news about {house}", "body": "The host said yes. You pay your share once the crew is complete.", "action": "Open your House" },
       "requestDeclined": { "subject": "About {house}", "short": "News about {house}", "body": "This one didn't work out. There are similar Houses with free spots.", "action": "See similar Houses" },
       "requestExpired": { "subject": "Your request for {house} ran out", "short": "News about {house}", "body": "The time to answer has passed. There are similar Houses with free spots.", "action": "See similar Houses" },
+      "formatRun": { "subject": "Someone is running your format: {house}", "short": "Your format runs again", "body": "A host opened a House from your format. It carries “Format by” you.", "action": "See the House" },
       "invited": { "subject": "A spot for you in {house}", "short": "A spot for you in {house}", "body": `The spot is held for ${H.invite} hours – accept it before it's free again.`, "action": "See the invite" },
       "hostReminder": { "subject": "Requests are waiting: {house}", "short": "Requests are waiting for {house}", "body": "Answer them before they run out – people plan around your answer.", "action": "Answer requests" },
       "friendSpots": { "subject": "Spots for friends are free again: {house}", "short": "Update on {house}", "body": `The ${H.invite} hours have passed – the spots you held are open to everyone again.`, "action": "Open your House" },

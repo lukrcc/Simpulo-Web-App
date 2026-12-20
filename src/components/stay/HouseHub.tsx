@@ -11,7 +11,9 @@ import { priceForMember } from "@/lib/pricing";
 import { JOIN_MODES, joinModeOf } from "@/lib/houseModel";
 import { openContactSimpulo } from "@/lib/contactSimpulo";
 import { PLACES_OWNER } from "@/lib/placesOwner";
-import { Check, ChevronDown, MessageCircle, Plus } from "lucide-react";
+import { Check, ChevronDown, MessageCircle, Plus, RotateCcw } from "lucide-react";
+import { runAgainHref } from "@/components/create/model";
+import { ShareFormatSwitch } from "@/components/formats/ShareFormatSwitch";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
@@ -19,6 +21,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDismiss } from "@/components/explore/Filters";
 import { InviteSheet } from "@/components/InviteSheet";
 import { useHouseShareSheet } from "@/components/share/HouseShare";
+import { SharePrompt } from "@/components/share/SharePrompt";
+import { memoryShareable, useShareCards } from "@/components/share/shareCards";
+import { GroupPhotoForm, MemoryCard } from "./GroupPhoto";
 import { ConfirmSheet } from "@/components/ui/ConfirmSheet";
 import { Img } from "@/components/ui/Img";
 import { Input, Textarea } from "@/components/ui/Input";
@@ -79,6 +84,8 @@ export function HouseHub({ stay, role }: { stay: Stay; role: Role }) {
   const tile = tileOf(focus);
   const arcStep = params.get("arc");
   const today = new Date().toISOString().slice(0, 10);
+  const shareCards = useShareCards();
+  const tGroup = useTranslations("groupPhoto");
   const thread = getCrewThread(store, stay.id);
   const chatHref = thread ? `/messages/${crewThreadId(stay.id)}` : "/messages";
   // Old ?tab=chat links go to the House chat in Messages.
@@ -145,6 +152,13 @@ export function HouseHub({ stay, role }: { stay: Stay; role: Role }) {
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            {/* "Run it again" (CLAUDE.md "Houses als Serien"): the host, once the House has started or ended – the next season. */}
+            {isHost && stay.startDate <= today && (
+              <Link href={runAgainHref(stay.id)} data-run-again title={t("runAgainHint")} className="press inline-flex h-10 items-center gap-2 rounded-full border border-(--line) px-4 text-nav font-semibold text-ink transition-colors hover:bg-ink/5">
+                <RotateCcw aria-hidden className="size-4" />
+                {t("runAgain")}
+              </Link>
+            )}
             <Link href={chatHref} data-hub-chat className="press inline-flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-nav font-semibold text-(--text-inverse) transition-opacity hover:opacity-90">
               <MessageCircle aria-hidden className="size-4" />
               {t("openChat")}
@@ -156,6 +170,15 @@ export function HouseHub({ stay, role }: { stay: Stay; role: Role }) {
           <div className="max-w-[760px]">
             <ArcStepPanel key={arcStep} stay={stay} stepId={arcStep} />
           </div>
+        )}
+        {/* The memory group photo (CLAUDE.md "Andenken-Gruppenfoto"): from the last evening on – take it, confirm it, then the Memory; the
+            share prompt once, and only when everyone tagged has confirmed. */}
+        {(stay.groupPhoto || today >= stay.endDate) && (
+          <section data-hub-memory className="flex max-w-[760px] flex-col gap-3">
+            {stay.groupPhoto ? <MemoryCard stay={stay} /> : <p className="text-body text-ink">{tGroup("timeTitle")}</p>}
+            <GroupPhotoForm stay={stay} />
+            {stay.groupPhoto && memoryShareable(stay) && <SharePrompt kind="memory" id={stay.id} spec={shareCards.memory(stay)} />}
+          </section>
         )}
         {/* The tiles – everything at a glance. */}
         <div data-hub-tiles className="grid items-start gap-(--card-gap) split:grid-cols-3">
@@ -685,6 +708,7 @@ function SettingsBody({ stay }: { stay: Stay }) {
           ))}
         </div>
       </section>
+      <ShareFormatSwitch stay={stay} />
     </div>
   );
 }

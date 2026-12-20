@@ -1,6 +1,8 @@
 "use client";
 
 
+import { newSeriesId, nextSeasonNumber, seasonBaseTitle, seriesOf } from "@/lib/data/series";
+import { formatsOf } from "@/lib/formats";
 import { TemplatePublished } from "@/components/create/TemplatePublished";
 import { setFlowBack, useStepHistory } from "@/lib/flowSteps";
 import { FlowShell } from "@/components/flow/FlowShell";
@@ -52,6 +54,9 @@ import { hasCoverPhoto,
   AGAIN_PARAM,
   answeredSteps,
   WITH_PARAM,
+  SEASON_PARAM,
+  runAgainForm,
+  formatForm,
   EDIT_REQUIRED_STEPS,
   EXTRAS,
   EXTRAS_STEP,
@@ -269,6 +274,9 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   // after hydration), over any draft.
   const [againId, setAgainId] = useState<string | null>(null);
   const [againApplied, setAgainApplied] = useState(false);
+  const [runSeason, setRunSeason] = useState(false);
+  const [formatId, setFormatId] = useState<string | null>(null);
+  const [formatApplied, setFormatApplied] = useState(false);
   // …with ?with=a,b: only those of the old crew picked (the mutual choices).
   const [againWith, setAgainWith] = useState<string[] | null>(null);
   // "Invite to a House" from People (/create?invite=<user>): that person is invited on publish, once they're known.
@@ -291,6 +299,8 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     }
     setAgainId(params.get(AGAIN_PARAM));
     setAgainWith(params.get(WITH_PARAM)?.split(",").filter(Boolean) ?? null);
+    setRunSeason(params.get(SEASON_PARAM) === "1");
+    setFormatId(params.get("format"));
     setInviteIds(params.get(INVITE_PARAM)?.split(",").filter(Boolean) ?? []);
     const from = params.get(ENTRY_PARAM);
     if (isOpenEntry(from) && from !== entry && !editing) {
@@ -358,11 +368,28 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       .map((u) => u.id)
       .filter((id) => id !== me?.id && (!againWith || againWith.includes(id)) && invitePeople.some((p) => p.user.id === id));
     // Everything of the old House but the dates – the flow starts at "Where and when".
-    const filled = againForm(againSource, crewIds);
+    // "Run it again" (CLAUDE.md "Houses als Serien"): the next season – its series (a new one when the House had none), "<Series> · Season N".
+    const series = runSeason ? seriesOf(store.stays, againSource.seriesId) : null;
+    const filled = runSeason
+      ? runAgainForm(againSource, crewIds, series?.title ?? seasonBaseTitle(againSource.title), againSource.seriesId ?? newSeriesId(againSource), nextSeasonNumber(store.stays, againSource.seriesId))
+      : againForm(againSource, crewIds);
     setForm(filled);
     setContinuing(null);
     setSkip(new Set(answeredBy(filled)));
     setStep(startFor(filled));
+  }
+  // "Run this" (CLAUDE.md "Community-Formate"): ?format=<id> – theme, rules, flow and kind of place from the format; place and dates new.
+  if (formatId && !formatApplied && today) {
+    const format = formatsOf(store, today, Date.parse(`${today}T12:00:00Z`)).find((f) => f.id === formatId);
+    const source = format && store.stays.find((s) => s.id === format.sourceId);
+    if (format && source) {
+      setFormatApplied(true);
+      const filled = formatForm(source, format);
+      setForm(filled);
+      setContinuing(null);
+      setSkip(new Set(answeredBy(filled)));
+      setStep(startFor(filled));
+    }
   }
   const windowPlace = windowId && me ? myPlaces.find((p) => p.id === windowId) : undefined;
   if (windowPlace && !windowApplied) {

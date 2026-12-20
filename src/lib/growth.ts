@@ -7,9 +7,11 @@ export type { Attribution };
 /** Channels a share link can be made for (the share sheet). `story` is the downloadable story image's QR code. */
 export const SHARE_CHANNELS = ["whatsapp", "instagram", "tiktok", "twitch", "copy"] as const;
 /** Plus the host tools (story image) and the system share dialog (navigator.share). */
-export type ShareChannel = (typeof SHARE_CHANNELS)[number] | "story" | "native" | "messages" | "invite" | "hostkit" | "hostref";
+export type ShareChannel = (typeof SHARE_CHANNELS)[number] | "story" | "native" | "messages" | "invite" | "hostkit" | "hostref" | "friend";
 
 export const REF_PARAM = "ref";
+/** A share card (CLAUDE.md "Teilen aus der App"): ?card=house|going|memory|friend – Admin › Marketing › Teilen counts by it. */
+export const CARD_PARAM = "card";
 export const SRC_PARAM = "src";
 const UTM_PARAMS = { utmSource: "utm_source", utmMedium: "utm_medium", utmCampaign: "utm_campaign" } as const;
 
@@ -36,6 +38,7 @@ export function attributionFromUrl(url: URL): Attribution | null {
     utmSource: clean(url.searchParams.get(UTM_PARAMS.utmSource) ?? url.searchParams.get(SRC_PARAM)) ?? (contactRef ? "creator-demo" : partnerRef ? "partner" : undefined),
     utmMedium: clean(url.searchParams.get(UTM_PARAMS.utmMedium)),
     utmCampaign: clean(url.searchParams.get(UTM_PARAMS.utmCampaign)) ?? (contactRef || partnerRef ? ref : undefined),
+    shareCard: clean(url.searchParams.get(CARD_PARAM)),
   };
   return Object.values(attribution).some(Boolean) ? withoutEmpty(attribution) : null;
 }
@@ -62,7 +65,7 @@ export function firstTouch(): Attribution {
 export function stripAttributionParams() {
   try {
     const url = new URL(window.location.href);
-    const keys = [REF_PARAM, ...Object.values(UTM_PARAMS)];
+    const keys = [REF_PARAM, CARD_PARAM, ...Object.values(UTM_PARAMS)];
     if (!keys.some((key) => url.searchParams.has(key))) return;
     for (const key of keys) url.searchParams.delete(key);
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
@@ -95,10 +98,11 @@ export function siteOrigin(): string {
  */
 export function shareUrl(
   path: string,
-  { refUserId, channel, medium, campaign }: { refUserId: string | null; channel: ShareChannel; medium?: string; campaign?: string },
+  { refUserId, channel, medium, campaign, card }: { refUserId: string | null; channel: ShareChannel; medium?: string; campaign?: string; card?: string },
 ): string {
   const url = new URL(path, siteOrigin() || "https://simpulo.app");
   if (refUserId) url.searchParams.set(REF_PARAM, refUserId);
+  if (card) url.searchParams.set(CARD_PARAM, card);
   url.searchParams.set(SRC_PARAM, channel);
   if (medium) url.searchParams.set(UTM_PARAMS.utmMedium, medium);
   if (campaign) url.searchParams.set(UTM_PARAMS.utmCampaign, campaign);
@@ -116,6 +120,9 @@ export type GrowthEventName =
   | "payment_completed"
   | "house_published"
   | "link_shared"
+  /** CLAUDE.md "Teilen aus der App": a share prompt shown (card), and a page load that came through a share card's link (once per load) */
+  | "share_prompt_shown"
+  | "share_visit"
   /** iOS web: the install hint ("Get messages from your crew") shown, and taken (the way to the home screen opened) */
   | "install_hint_shown"
   | "install_hint_accepted"
@@ -156,6 +163,8 @@ export interface GrowthEvent extends Attribution {
   userId?: string;
   /** link_shared: where it was shared to */
   channel?: ShareChannel;
+  /** link_shared · share_prompt_shown: which share card (house · going · crew · recap · friend) */
+  card?: string;
   /** payment_completed: what the guest paid, and Simpulo's part of it (guest fee + 10 % of the host programme) */
   amount?: number;
   revenue?: number;

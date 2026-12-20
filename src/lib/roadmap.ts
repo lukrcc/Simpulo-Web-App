@@ -3,7 +3,7 @@
 // tasks of the strategy, config/marketing.ts) and own to-dos (added by hand – in Zeitplan or in the Marketing countdown). Every status,
 // note and cost is stored in AdminData.roadmapTodos (older ticks of the countdown – launchTasks, marketingSteps – are still read). Pure, no
 // clock (today comes in).
-import { CODE_MILESTONES, DEPARTURE, LAUNCH, PRODUCT_READY, TODO_DUES, type MilestoneStatus, type TodoDue, type TodoStatus } from "@/config/roadmap";
+import { CODE_MILESTONES, DEPARTURE, LAUNCH, PRODUCT_READY, ROADMAP_RANGE, TODO_DUES, type MilestoneStatus, type TodoDue, type TodoStatus } from "@/config/roadmap";
 import { SETUP_GROUPS, SETUP_TODOS, type SetupGroup, type SetupTodo } from "@/config/setup-todos";
 import { MARKETING_NEXT_STEPS, STRATEGY_WEEK_TASKS } from "@/config/marketing";
 import { strategyDates, strategyPhases, weekTarget } from "@/lib/admin/metrics";
@@ -27,22 +27,23 @@ export interface PlanMilestone {
   from: string;
   date: string;
   uncertain?: boolean;
-  /** One sentence – null: written by the page from the numbers (marketing phases, launch) */
+  /** Where Lukas is (stages E1–E10) */
+  place?: string;
+  /** One sentence – null: written by the page from the numbers (marketing phases) */
   goal: string | null;
   status: MilestoneStatus;
   reachedAt: string | null;
   note: string;
 }
 
-/** M1–M6, the marketing phases (weeks 1–2 … 7–8) and the launch, in date order, each with its state (reached · postponed · running · open). */
+/** The stages E1–E10 (E8 is the launch), the marketing phases (weeks 1–2 … 7–8), in date order, each with its state (reached · postponed · running · open). */
 export function planMilestones(admin: Pick<AdminData, "roadmapReached" | "roadmapMilestones">, today: string): PlanMilestone[] {
   const reached = admin.roadmapReached ?? {};
   const stored = admin.roadmapMilestones ?? {};
   const phases = strategyPhases(strategyDates().start);
   const raw: Omit<PlanMilestone, "status" | "reachedAt" | "note">[] = [
-    ...CODE_MILESTONES.map((m) => ({ id: m.id, kind: "code" as const, label: m.label, title: m.title, from: m.from, date: m.date, uncertain: m.uncertain, goal: m.goal })),
+    ...CODE_MILESTONES.map((m) => ({ id: m.id, kind: m.launch ? ("launch" as const) : ("code" as const), label: m.label, title: m.title, place: m.place, from: m.from, date: m.date, uncertain: m.uncertain, goal: m.goal })),
     ...phases.map((p) => ({ id: p.key, kind: "marketing" as const, label: "", title: p.label, weeks: p.weeks, from: p.from, date: p.to, goal: null })),
-    { id: "launch", kind: "launch" as const, label: "", title: "", from: addDays(phases.at(-1)!.to, 1), date: LAUNCH.date, uncertain: LAUNCH.uncertain, goal: null },
   ];
   return raw
     .map((m) => {
@@ -53,25 +54,25 @@ export function planMilestones(admin: Pick<AdminData, "roadmapReached" | "roadma
     .toSorted((a, b) => a.date.localeCompare(b.date));
 }
 
-/** The next milestone not reached, on or after today (a postponed one counts – it's still ahead); null after all. The launch's date is open – never "next". */
+/** The next stage not reached, on or after today (a postponed one counts – it's still ahead); null after all. */
 export function nextMilestone(today: string, admin: Pick<AdminData, "roadmapReached" | "roadmapMilestones"> = {}) {
-  const next = planMilestones(admin, today).find((m) => m.kind !== "launch" && m.status !== "reached" && m.date >= today);
+  const next = planMilestones(admin, today).find((m) => m.kind !== "marketing" && m.status !== "reached" && m.date >= today);
   return next ? { ...next, days: daysBetween(today, next.date) } : null;
 }
 
-/** The current code milestone (Plan B: M1 Desktop … M6 Beta): the first not reached that hasn't ended. */
+/** The current stage before the launch (E1 Desktop … E7 Puffer): the first not reached that hasn't ended. */
 export function currentCodeMilestone(today: string, admin: Pick<AdminData, "roadmapReached" | "roadmapMilestones"> = {}) {
   const next = planMilestones(admin, today).find((m) => m.kind === "code" && m.status !== "reached" && m.date >= today);
   return next ? { ...next, days: daysBetween(today, next.date) } : null;
 }
 
-/** Days to "Produkt fertig" (30 June 2027, PRODUCT_READY). */
+/** Days to "Backend fertig" (30 June 2027, PRODUCT_READY – the most important stage). */
 export const daysToProductReady = (today: string) => daysBetween(today, PRODUCT_READY.date);
 
-/** Admin › Zeitplan › Zeitleiste: from the first day of today's month to the last day of December of the following year (Nov 2026 – Dez 2027). */
+/** Admin › Zeitplan › Zeitleiste: the plan's span (Dez 2026 – Dez 2027, ROADMAP_RANGE) – from today's month once that is later. */
 export function timelineRange(today: string): { from: string; to: string } {
-  const year = Number(today.slice(0, 4));
-  return { from: `${today.slice(0, 7)}-01`, to: `${year + 1}-12-31` };
+  const month = `${today.slice(0, 7)}-01`;
+  return { from: month > ROADMAP_RANGE.from && month < ROADMAP_RANGE.to ? month : ROADMAP_RANGE.from, to: ROADMAP_RANGE.to };
 }
 
 /** Days to the departure (negative once gone). */

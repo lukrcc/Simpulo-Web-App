@@ -77,6 +77,8 @@ export const NOTIFY_CATALOG = {
   doItAgain: tip("stay/ArcParts › useArcEmails (doItAgain)", "arc"),
   thirtyDays: tip("stay/ArcParts › useArcEmails (thirtyDays)", "arc"),
   yourPeople: tip("stay/ArcParts › useArcEmails (chosen)", "people", "/profile"),
+  // CLAUDE.md "Community-Formate": someone ran the host's shared format – a note to the original host.
+  formatRun: tip("store › createStay (a House run from a community format)", "people", "/you", { to: "host" }),
   anniversary: tip("stay/ArcParts › useArcEmails (anniversary)", "arc"),
   // ── Chat, searches, news ──
   chatMessage: { trigger: "store › sendMessage", to: "crew", category: "messages", mandatory: false, email: "unreadAfter", push: true, inApp: true, path: "/messages" },
@@ -125,6 +127,7 @@ export const EVENT_OF: Record<NotifyEventKey, CatalogId> = {
   guestRemindedHost: "hostReminder",
   reminderBookingUpload: "hostReminder",
   crewInvite: "invited",
+  formatRun: "formatRun",
   groupInvite: "invited",
   groupConfirmed: "requestSent",
   groupDeclined: "requestSent",

@@ -1,6 +1,7 @@
 "use client";
 
 // You (CLAUDE.md "You-Tab – drei Zonen"): three zones, nothing twice.
+//   Order (CLAUDE.md "Houses als Serien"): Needs you · Your Houses · Your series · Your people.
 //   1 Now – Needs you (left) · Now + Next up (right)   2 Your Houses – Going · Hosting · Searching · Drafts, "€ Money →"   (both from
 //   YourHouses embedded, components/you/YouZones.tsx)   3 Your people – Heading your way · Do it again · All (components/you/YouPeople.tsx).
 // With a trip from Find my people in the address (?place=&month=…) it shows that's results (as /network did).
@@ -8,6 +9,7 @@ import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { YouPeople, YouPeopleAll } from "@/components/you/YouPeople";
+import { YourSeries } from "@/components/you/YourSeries";
 import { BackText } from "@/components/ui/BackButton";
 import { FindPeople } from "@/components/views/FindPeople";
 import { YourHouses } from "@/components/views/YourHouses";
@@ -36,6 +38,7 @@ function YouContent() {
   return (
     <div data-you-page className="flex flex-col gap-(--section-gap) pb-(--section-gap) pt-6">
       <YourHouses embedded />
+      <YourSeries me={me} />
       {today && <YouPeople me={me} today={today} />}
     </div>
   );

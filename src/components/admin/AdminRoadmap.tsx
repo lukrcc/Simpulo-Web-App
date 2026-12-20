@@ -1,25 +1,24 @@
 "use client";
 
-// Admin › Zeitplan › Zeitleiste (the page's first capsule, CLAUDE.md "Zeitplan"): a clean Gantt over the whole screen – from this month to
-// December of the next year (timelineRange; every month shown, the year at the start and at the turn), a fixed name column left (220px),
-// the time axis right, FOUR rows that share the window's remaining height evenly: Code (M1–M6) · Marketing (phases 1–4) · Vorbereitung (one
-// bar per due date, from the one before to it: "{Frist} · x offen", the done share filled, the rest tinted) · Launch (the launch window: the
-// star and its date on 3 May, two weeks of buffer dashed after it – the fallback rule). Each row in its capsule's unit colour (config/
-// admin-tiles.ts "zeitplan"); a click on a bar opens that capsule with the entry marked (?focus=). The journey (config/roadmap.ts TRAVEL)
-// stays in the config but isn't shown. Nothing overlaps: a label never crosses today's place. German, the admin's tokens.
-// Milestones up to "Produkt fertig" (CLAUDE.md "Zeitplan – Meilensteine bis Produkt fertig"): bars only on the time axis – no today line, no
-// grid lines –, the current code milestone highlighted (stronger fill, a ring); the launch row one open dashed bar "Datum offen", no date.
+// Admin › Zeitplan › Zeitleiste (the page's first capsule, CLAUDE.md "Zeitplan – finale Timeline bis Launch 8. September 2027"): a clean
+// Gantt over the whole screen – Dez 2026 to Dez 2027 (timelineRange), a fixed name column left (220px), the time axis right, FIVE rows that
+// share the window's remaining height evenly: Aufenthalte (Deutschland · Ausland, config/roadmap.ts TRAVEL) · Etappen (E1–E7 and E9–E10 with
+// their status light; two that overlap share the row in halves) · Marketing („Marketing light" Jan–Aug, then the four phases) · Vorbereitung
+// (one bar per due date: "{Frist} · x offen", the done share filled) · Launch (E8, 8 Sep 2027, and the days to it). Each row in its capsule's
+// unit colour (config/admin-tiles.ts "zeitplan"); a click on a bar opens that capsule with the entry marked (?focus=). The current stage
+// highlighted (stronger fill, a ring). Nothing overlaps: a label never crosses today's place. German, the admin's tokens.
 import { pageInset } from "@/lib/admin/inset";
 import { useTranslations } from "next-intl";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { CODE_MILESTONES, LAUNCH_WINDOW, MARKETING_LIGHT, type TodoDue } from "@/config/roadmap";
+import { CODE_MILESTONES, LAUNCH, MARKETING_LIGHT, TRAVEL, type TodoDue } from "@/config/roadmap";
 import { unitColorOf } from "@/config/admin-tiles";
 import { FALLBACK_RULES } from "@/config/marketing";
 import { isRunningSpan, launchProgress, strategyDates, strategyPhases } from "@/lib/admin/metrics";
 import { useAdminData } from "@/lib/admin/store";
 import { useAdminInputs } from "@/lib/admin/useAdminInputs";
 import { day, month, num } from "@/lib/i18n/adminFormat";
-import { currentCodeMilestone, dueProgress, isOpenTodo, roadmapTodos, timelineRange, type PlanMilestone } from "@/lib/roadmap";
+import { currentCodeMilestone, daysToLaunch, dueProgress, isOpenTodo, roadmapTodos, timelineRange, type PlanMilestone } from "@/lib/roadmap";
+import { StatusDot } from "./AdminCharts";
 import { cn } from "@/lib/utils";
 
 const ms = (d: string) => Date.parse(`${d}T00:00:00Z`);
@@ -35,8 +34,8 @@ const AXIS_H = 60;
 /** What stays under the legend: the page's bottom padding. */
 /** Each row at least this high – below it the page may scroll rather than squeeze. */
 const MIN_ROW = 64;
-/** The rows: Code · Marketing · Vorbereitung · Launch. */
-const ROWS = 4;
+/** The rows: Aufenthalte · Etappen · Marketing · Vorbereitung · Launch. */
+const ROWS = 5;
 /** Due dates closer than this (days) share one preparation bar – a bar of a day or two would carry no label. */
 const MERGE_DAYS = 7;
 /** A one-day milestone (M3 Produkt fertig) is drawn a week wide – a bar of a day would carry nothing. */
@@ -60,13 +59,13 @@ const fitting = (labels: readonly string[], px: number) => labels.find((l) => la
 export function useMilestoneName() {
   const t = useTranslations("admin.zeitplan");
   return (m: Pick<PlanMilestone, "kind" | "label" | "title" | "weeks">) =>
-    m.kind === "code" ? `${m.label} ${m.title}` : m.kind === "marketing" ? `${t("weeks", { from: m.weeks!.from, to: m.weeks!.to })} · ${m.title}` : `${t("launchLabel")} · ${t("launchTitle")}`;
+    m.kind === "marketing" ? `${t("weeks", { from: m.weeks!.from, to: m.weeks!.to })} · ${m.title}` : `${m.label} ${m.title}`;
 }
 
-type Tone = "code" | "marketing" | "prep" | "launch";
+type Tone = "code" | "marketing" | "prep" | "launch" | "stay";
 type State = "open" | "running" | "reached" | "uncertain";
 /** Each row's colour: its capsule's unit colour (config/admin-tiles.ts "zeitplan"). */
-const TONE: Record<Tone, string> = { code: unitColorOf("zeitplan", "code")!, marketing: unitColorOf("zeitplan", "marketing")!, prep: unitColorOf("zeitplan", "prep")!, launch: unitColorOf("zeitplan", "launch")! };
+const TONE: Record<Tone, string> = { stay: "var(--adm-label)", code: unitColorOf("zeitplan", "code")!, marketing: unitColorOf("zeitplan", "marketing")!, prep: unitColorOf("zeitplan", "prep")!, launch: unitColorOf("zeitplan", "launch")! };
 /** A band's look in its row's colour (--tone): edge + light fill; reached filled (inverse text); running dashed over a fainter fill; uncertain dashed, no fill. */
 const BAND: Record<State, string> = {
   open: "border-(--tone) bg-[color-mix(in_srgb,var(--tone)_24%,var(--bg))] text-ink",
@@ -100,10 +99,10 @@ function Row({ name, children }: { name: string; children: ReactNode }) {
 }
 
 /** A band on the track: one section, its short label inside (kept off the today line), the full text in the tooltip; a button when it opens something. */
-function Band({ id, from, to, tone, state, label, labels, tip, now, track, onClick, dashed = false, done, current = false, children }: { id: string; from: number; to: number; tone: Tone; state: State; label: string; /** Shorter labels to fall back on when `label` doesn't fit */ labels?: readonly string[]; tip: string; now: number | null; track: number; onClick?: () => void; /** A dashed edge while keeping its fill (an uncertain due date) */ dashed?: boolean; /** The done share (0–1): filled in the full colour, the rest stays tinted (Vorbereitung) */ done?: number; /** The current milestone: stronger fill and a ring */ current?: boolean; children?: ReactNode }) {
+function Band({ id, from, to, tone, state, label, labels, tip, now, track, onClick, dashed = false, done, current = false, slot, children }: { /** Two bands overlapping in one row: the upper (0) or the lower (1) half */ slot?: 0 | 1; id: string; from: number; to: number; tone: Tone; state: State; label: string; /** Shorter labels to fall back on when `label` doesn't fit */ labels?: readonly string[]; tip: string; now: number | null; track: number; onClick?: () => void; /** A dashed edge while keeping its fill (an uncertain due date) */ dashed?: boolean; /** The done share (0–1): filled in the full colour, the rest stays tinted (Vorbereitung) */ done?: number; /** The current milestone: stronger fill and a ring */ current?: boolean; children?: ReactNode }) {
   const centre = labelCentre(from, to, now);
   const shown = label ? fitting([label, ...(labels ?? [])], ((to - from) / 100) * track) : null;
-  const className = cn("absolute top-1/2 h-(--band-h) -translate-y-1/2 overflow-hidden rounded-lg border-[1.5px] text-body font-semibold", BAND[state], dashed && "border-dashed", current && "border-solid bg-[color-mix(in_srgb,var(--tone)_45%,var(--bg))] ring-2 ring-(--tone) ring-offset-2 ring-offset-(--bg)", onClick && "adm-press cursor-pointer");
+  const className = cn("absolute h-(--band-h) -translate-y-1/2 overflow-hidden", slot === undefined ? "top-1/2" : slot === 0 ? "top-[28%] h-[calc(var(--row-h)*0.4)]" : "top-[72%] h-[calc(var(--row-h)*0.4)]", "rounded-lg border-[1.5px] text-body font-semibold", BAND[state], dashed && "border-dashed", current && "border-solid bg-[color-mix(in_srgb,var(--tone)_45%,var(--bg))] ring-2 ring-(--tone) ring-offset-2 ring-offset-(--bg)", onClick && "adm-press cursor-pointer");
   const style = { left: `${from}%`, width: `calc(${to - from}% - 2px)`, "--tone": TONE[tone] } as CSSProperties;
   // Over a partly filled bar the label sits on a small plate of the ground, so it reads on both parts.
   const inner = (
@@ -205,13 +204,26 @@ export function RoadmapTimeline({ onOpen }: { onOpen: (lane: "code" | "marketing
     { key: "waitlist", label: tc("criteria.waitlist"), p: lp.waitlist, unit: "" },
   ];
   const met = criteria.filter((c) => c.p.ratio >= 1).length;
-  // The launch: date open – one dashed bar from the launch window ("ca. Aug 2027", after the iOS app) to the range's end, no star, no date.
-  const launchFrom = LAUNCH_WINDOW.from;
+  // The launch (E8, 8 Sep 2027): its day drawn a week wide, the days to it in the label; the tooltip with the criteria and how many are met.
+  const toLaunch = daysToLaunch(today);
   const launchTip = [
-    `${tz("now.launch")}: ${LAUNCH_WINDOW.label} · ${tz("now.launchOpen")} · ${t("criteriaMet", { met, total: criteria.length })}`,
+    `${tz("now.launch")}: ${day(LAUNCH.date)} · ${t("quiet")} · ${toLaunch > 0 ? tz("inDays", { days: toLaunch }) : tz("now.launched")} · ${t("criteriaMet", { met, total: criteria.length })}`,
     ...criteria.map((c) => `${c.p.ratio >= 1 ? "✓" : "○"} ${c.label}: ${num(c.p.value)}${c.unit} / ${num(c.p.target)}${c.unit}`),
     `${t("fallback")}: ${FALLBACK_RULES.map((r) => r.text).join(" · ")}`,
   ].join(" · ");
+  // The stages before and after the launch (the launch has its own row). Two that overlap (PWA + Backend in April, Creators + loud start in
+  // October) share the row in two halves; one alone stays centred.
+  const stages = CODE_MILESTONES.filter((m) => !m.launch);
+  const ends: string[] = [];
+  const slotOf = new Map<string, 0 | 1>();
+  for (const m of stages.toSorted((a, b) => a.from.localeCompare(b.from))) {
+    const slot = ends.findIndex((e) => e < m.from);
+    const i = slot === -1 ? ends.length : slot;
+    ends[i] = m.date;
+    slotOf.set(m.id, i === 0 ? 0 : 1);
+  }
+  const overlaps = (m: (typeof stages)[number]) => stages.some((o) => o.id !== m.id && o.from <= m.date && m.from <= o.date);
+  const dotOf = (s: State) => (s === "reached" ? "good" : s === "running" ? "warning" : null);
 
   return (
     <div data-roadmap-timeline className="flex flex-col" style={sizes}>
@@ -235,10 +247,22 @@ export function RoadmapTimeline({ onOpen }: { onOpen: (lane: "code" | "marketing
           </div>
         </div>
 
+        {/* Where Lukas is (config/roadmap.ts TRAVEL): Deutschland · Ausland · Deutschland · Ausland. */}
+        <Row name={t("rows.stays")}>
+          {TRAVEL.map((x) => (
+            <Band key={x.id} id={`stay-${x.id}`} from={at(x.from)} to={endOf(x.to)} tone="stay" state="uncertain" dashed={x.uncertain} label={x.label} labels={[x.label.split(" · ")[0]]} tip={`${x.label} · ${day(x.from)} – ${day(x.to)}`} now={now} track={track} />
+          ))}
+        </Row>
+
         <Row name={t("rows.code")}>
-          {CODE_MILESTONES.map((m) => {
+          {stages.map((m) => {
             const to = m.from === m.date ? addDays(m.date, MIN_BAR_DAYS - 1) : m.date;
-            return <Band key={m.id} id={m.id} from={at(m.from)} to={endOf(to)} tone="code" state={m.uncertain ? "uncertain" : stateOf(m.id, m.from, to)} current={m.id === currentMs} label={`${m.label} ${m.title}`} labels={[m.label]} tip={`${m.label} ${m.title} · ${m.from === m.date ? day(m.date) : `${day(m.from)} – ${day(m.date)}`}`} now={now} track={track} onClick={() => onOpen("code", m.id)} />;
+            const state = stateOf(m.id, m.from, to);
+            return (
+              <Band key={m.id} id={m.id} from={at(m.from)} to={endOf(to)} tone="code" state={state} dashed={m.uncertain && state !== "reached"} slot={overlaps(m) ? slotOf.get(m.id) : undefined} current={m.id === currentMs} label={`${m.label} ${m.title}`} labels={[m.label]} tip={`${m.label} ${m.title} · ${m.place} · ${m.from === m.date ? day(m.date) : `${day(m.from)} – ${day(m.date)}`} · ${tz(`milestones.status.${state === "uncertain" ? "open" : state}`)}`} now={now} track={track} onClick={() => onOpen("code", m.id)}>
+                <StatusDot status={dotOf(state)} className="absolute top-1/2 left-1.5 -translate-y-1/2 ring-1 ring-(--bg)" />
+              </Band>
+            );
           })}
         </Row>
 
@@ -272,7 +296,12 @@ export function RoadmapTimeline({ onOpen }: { onOpen: (lane: "code" | "marketing
         </Row>
 
         <Row name={t("rows.launch")}>
-          <Band id="launch" from={at(launchFrom)} to={endOf(range.to)} tone="launch" state="uncertain" label={`${tz("now.launch")} · ${LAUNCH_WINDOW.label} · ${tz("now.launchOpen")}`} labels={[`${LAUNCH_WINDOW.label} · ${tz("now.launchOpen")}`, LAUNCH_WINDOW.label]} tip={launchTip} now={now} track={track} onClick={() => onOpen("launch", "launch")} />
+          <Band id="launch" from={at(LAUNCH.date)} to={endOf(addDays(LAUNCH.date, MIN_BAR_DAYS - 1))} tone="launch" state={stateOf("launch", LAUNCH.date, LAUNCH.date)} label={`${tz("now.launch")} · ${day(LAUNCH.date)}`} labels={[day(LAUNCH.date)]} tip={launchTip} now={now} track={track} onClick={() => onOpen("launch", "launch")} />
+          {toLaunch > 0 && (
+            <span data-launch-days className="absolute top-1/2 -translate-y-1/2 pl-3 text-body font-semibold text-ink whitespace-nowrap" style={{ left: `${endOf(addDays(LAUNCH.date, MIN_BAR_DAYS - 1))}%` }}>
+              {t("daysToLaunch", { days: toLaunch })}
+            </span>
+          )}
         </Row>
 
       </div>

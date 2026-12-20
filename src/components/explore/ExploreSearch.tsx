@@ -256,6 +256,8 @@ function useDetailSections(view: SearchView, state: SearchState): Section[] {
         items: [
           { key: "friends", label: t("friendsInside"), on: e.friendsInside, patch: ex({ friendsInside: !e.friendsInside }) },
           { key: "verified", label: t("verifiedHost"), on: e.verifiedOnly, patch: ex({ verifiedOnly: !e.verifiedOnly }) },
+          // CLAUDE.md "Content house": Houses that film or stream.
+          { key: "content", label: t("contentHouses"), on: e.contentOnly, patch: ex({ contentOnly: !e.contentOnly }) },
         ],
       },
       // Who: just me (a free spot) or with a friend (two) – the spots filter (lib/exploreFilters, at least n open spots).
@@ -282,7 +284,7 @@ function useDetailSections(view: SearchView, state: SearchState): Section[] {
 export function detailCount(view: SearchView, s: SearchState): number {
   if (view === "places") return placeDetailCount(s.pf);
   const e = s.ex;
-  return [e.regions.length > 0, e.when !== null, e.host !== null, e.durations.length > 0, e.work.length > 0, e.free.length > 0, e.budget !== null, e.spots !== null, e.houseTypes.length > 0, e.languages.length > 0, e.who !== null, e.age !== null, e.accommodation !== null, e.hostExperience !== null, e.verifiedOnly, e.lifestyles.length > 0 || e.vibes.length > 0, e.hostOffers, e.soon !== null, e.depth !== null, e.crewSizes.length > 0, e.friendsInside].filter(Boolean).length;
+  return [e.regions.length > 0, e.when !== null, e.host !== null, e.durations.length > 0, e.work.length > 0, e.free.length > 0, e.budget !== null, e.spots !== null, e.houseTypes.length > 0, e.languages.length > 0, e.who !== null, e.age !== null, e.accommodation !== null, e.hostExperience !== null, e.verifiedOnly, e.lifestyles.length > 0 || e.vibes.length > 0, e.hostOffers, e.soon !== null, e.depth !== null, e.crewSizes.length > 0, e.friendsInside, e.contentOnly].filter(Boolean).length;
 }
 
 /** The ⚙ filters cleared (the fields stay). */

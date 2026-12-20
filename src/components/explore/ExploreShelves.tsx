@@ -15,6 +15,9 @@ import { HouseCard } from "@/components/HouseCard";
 import { IdeaPanel } from "@/components/explore/IdeasRows";
 import { IDEAS_ROW_THRESHOLD } from "@/config/explore";
 import { PlaceCard } from "@/components/places/PlaceCard";
+import { FormatCard } from "@/components/formats/FormatCard";
+import { useExploreCuration } from "@/lib/admin/exploreCurationStore";
+import { formatsOf, type CommunityFormat } from "@/lib/formats";
 import { Shelf } from "@/components/ui/Shelf";
 import { realThenIdeas } from "@/lib/exploreMix";
 import { houseImagesFor } from "@/lib/data/houseImages";
@@ -135,17 +138,24 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
 
   // The inserts, in their order, each once; empty ones skipped ("Your people are in" and Places only with content).
   const places = useMemo(() => publicPlaces(store.places), [store.places]);
+  // Community formats (CLAUDE.md "Community-Formate"): their own row, and in the theme rows after the real Houses (like ideas); hidden ones
+  // (Admin › Explore-Kuration › Formate) never show.
+  const hiddenFormats = useExploreCuration().hiddenFormats;
+  const formats = useMemo(() => (today === null || now === null ? [] : formatsOf(store, today, now, hiddenFormats ?? []).filter((f) => chips.length === 0 || chips.includes(f.category))), [store, today, now, hiddenFormats, chips]);
   const inserts = useMemo(() => {
     if (today === null) return [];
     const ctx = { today, chips, openSpots, inNetwork: (s: Stay) => (s.isExample ? (s.interestedIds ?? []).some((id) => peopleIds.has(id)) : peopleSignal(store, s, people) !== null) };
     return EXPLORE_SHELVES.filter((shelf) => shelf.id !== "forYou").flatMap((shelf) => {
-      if (shelf.filter.places) return chips.length > 0 || places.length === 0 ? [] : [{ shelf, stays: [] as Stay[] }];
+      if (shelf.filter.places) return chips.length > 0 || places.length === 0 ? [] : [{ shelf, stays: [] as Stay[], formats: [] as CommunityFormat[] }];
+      if (shelf.filter.formats) return formats.length === 0 ? [] : [{ shelf, stays: [] as Stay[], formats }];
       if (shelf.filter.ideasOnly && mixIdeas) return [];
       const stays = fillShelf(shelf, real, ideas, ctx, mixIdeas);
       const min = shelf.filter.network ? 1 : SHELF_MIN_SHOWN;
-      return stays.length >= min ? [{ shelf, stays }] : [];
+      // A theme row mixes in the formats of its categories.
+      const mixed = shelf.filter.people ? formats.filter((f) => shelf.filter.people!.includes(f.category)) : [];
+      return stays.length + mixed.length >= min ? [{ shelf, stays, formats: mixed }] : [];
     });
-  }, [today, chips, real, ideas, people, peopleIds, store, places, mixIdeas]);
+  }, [today, chips, real, ideas, people, peopleIds, store, places, mixIdeas, formats]);
 
   const forYouShelf = EXPLORE_SHELVES.find((shelf) => shelf.id === "forYou");
   // The carousel: its real Houses first, then all fitting ideas (pinned first; the chips apply, upcoming only).
@@ -180,8 +190,8 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
   };
   // A sideways row (CLAUDE.md "Explore – sauberes Karussell"): the normal House cards on the light page, on the page edge, running out to the
   // right, arrows and swipe; a small head (title, icon right beside it, "See all →" or the greeting right on its height).
-  const carouselRow = (id: string, head: { title: string; icon?: LucideIcon; href: string }, cards: ReactNode, total: ReactNode): ReactNode => (
-    <section key={id} data-shelf={id} aria-labelledby={`shelf-${id}`} className="py-6 md:py-7">
+  const carouselRow = (id: string, head: { title: string; icon?: LucideIcon; href?: string }, cards: ReactNode, total: ReactNode): ReactNode => (
+    <section key={id} data-shelf={id} aria-labelledby={`shelf-${id}`} className="explore-row-cv py-6 md:py-7">
       <ExploreSectionHead id={`shelf-${id}`} title={head.title} icon={head.icon} href={head.href} />
       <Shelf variant="flat" top="mt-4">
         {cards}
@@ -189,18 +199,35 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
       </Shelf>
     </section>
   );
-  const insertRow = ({ shelf, stays }: (typeof inserts)[number]): ReactNode =>
+  const formatCard = (f: CommunityFormat) => (
+    <div key={`format-${f.id}`} data-shelf-card="format" className="explore-slide shrink-0">
+      <FormatCard format={f} />
+    </div>
+  );
+  // A theme row: its real Houses, then the mixed-in formats, then its ideas – at most SHELF_MAX cards.
+  const themeRow = (stays: readonly Stay[], mixed: readonly CommunityFormat[]): ReactNode[] => {
+    const own = stays.filter((s) => !s.isExample);
+    const rest = stays.filter((s) => s.isExample);
+    const shownOwn = own.slice(0, SHELF_MAX);
+    const shownFormats = mixed.slice(0, Math.max(0, SHELF_MAX - shownOwn.length));
+    const shownIdeas = rest.slice(0, Math.max(0, SHELF_MAX - shownOwn.length - shownFormats.length));
+    const covers = rowCovers([...shownOwn, ...shownIdeas], photosOf);
+    return [...shownOwn.map((s) => card(s, true, covers)), ...shownFormats.map(formatCard), ...shownIdeas.map((s) => card(s, true, covers))];
+  };
+  const insertRow = ({ shelf, stays, formats: mixed }: (typeof inserts)[number]): ReactNode =>
     carouselRow(
       shelf.id,
-      { title: t(shelf.id as "creators"), icon: shelf.icon, href: seeAllOf(shelf) },
+      { title: t(shelf.id as "creators"), icon: shelf.icon, href: shelf.filter.formats ? undefined : seeAllOf(shelf) },
       shelf.filter.places
         ? places.slice(0, SHELF_MAX).map((place) => (
             <div key={place.id} className="explore-slide shrink-0">
               <PlaceCard place={place} />
             </div>
           ))
-        : row(stays.slice(0, SHELF_MAX), true),
-      <SeeAllCard key="see-all" href={seeAllOf(shelf)} label={t("seeAllCount", { count: shelf.filter.places ? places.length : stays.length })} />,
+        : shelf.filter.formats
+          ? mixed.slice(0, SHELF_MAX).map(formatCard)
+          : themeRow(stays, mixed),
+      shelf.filter.formats ? null : <SeeAllCard key="see-all" href={seeAllOf(shelf)} label={t("seeAllCount", { count: shelf.filter.places ? places.length : stays.length + mixed.length })} />,
     );
 
   return (

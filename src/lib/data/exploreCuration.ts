@@ -49,6 +49,8 @@ export interface ExploreCuration {
   rows: CuratedRow[];
   /** An idea's cover swapped in Admin › Explore (CLAUDE.md "Kuratierte Ideas mit festem Bild"): picture URL or upload + focal point, by idea id */
   ideaCovers?: Record<string, { src: string; focal?: { x: number; y: number } }>;
+  /** Community formats hidden from Explore (CLAUDE.md "Community-Formate", Admin › Explore-Kuration › Formate) – format ids */
+  hiddenFormats?: string[];
 }
 
 /**

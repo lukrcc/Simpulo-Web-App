@@ -84,10 +84,13 @@ import { memoriesStats } from "@/lib/memories";
 import { useMemorySrc } from "@/lib/memoryMedia";
 import type { HouseMemory } from "@/lib/types";
 import { copyText } from "@/lib/clipboard";
+import { MarketingShare } from "./MarketingShare";
+import { MarketingRoadmap } from "./MarketingRoadmap";
+import { MarketingCreatorList } from "./MarketingCreatorList";
 
-type Tab = "overview" | "stairs" | "motors" | "countdown" | "pipeline" | "partners" | "content" | "levers" | "akquise" | "channels" | "email" | "search" | "audiences" | "strategy" | "foundation" | "postDrafts" | "contacts" | "exploreSystem" | "creators";
+type Tab = "overview" | "stairs" | "motors" | "countdown" | "pipeline" | "partners" | "content" | "levers" | "akquise" | "channels" | "email" | "search" | "audiences" | "strategy" | "foundation" | "postDrafts" | "contacts" | "exploreSystem" | "creators" | "share" | "roadmapPlan" | "creatorList";
 /** Überblick first and by default (CLAUDE.md "Überblick zuerst"); deep links (?tab=pipeline|partners|content) open their tab. */
-const TABS: readonly Tab[] = ["overview", "stairs", "motors", "countdown", "pipeline", "partners", "content", "levers", "akquise", "channels", "email", "search", "audiences", "strategy", "foundation", "postDrafts", "contacts", "exploreSystem", "creators"];
+const TABS: readonly Tab[] = ["overview", "stairs", "motors", "countdown", "pipeline", "partners", "content", "levers", "akquise", "channels", "email", "search", "audiences", "strategy", "foundation", "postDrafts", "contacts", "exploreSystem", "creators", "share", "roadmapPlan", "creatorList"];
 const STATUSES: readonly MarketingContactStatus[] = ["open", "replied", "demo", "house", "later"];
 const WAYS: readonly MarketingContactWay[] = ["email", "dm", "form"];
 const DAY_MS = 86_400_000;
@@ -285,7 +288,10 @@ export function AdminMarketing() {
       {tab === "motors" && <MarketingMotors />}
       {tab === "email" && <MarketingEmail />}
       {tab === "search" && <MarketingSearch />}
-      {tab !== "overview" && tab !== "strategy" && tab !== "foundation" && tab !== "postDrafts" && tab !== "contacts" && tab !== "exploreSystem" && tab !== "creators" && tab !== "stairs" && tab !== "motors" && tab !== "email" && tab !== "search" && (
+      {tab === "share" && <MarketingShare />}
+      {tab === "roadmapPlan" && <MarketingRoadmap />}
+      {tab === "creatorList" && <MarketingCreatorList />}
+      {tab !== "overview" && tab !== "strategy" && tab !== "foundation" && tab !== "postDrafts" && tab !== "contacts" && tab !== "exploreSystem" && tab !== "creators" && tab !== "stairs" && tab !== "motors" && tab !== "email" && tab !== "search" && tab !== "share" && tab !== "roadmapPlan" && tab !== "creatorList" && (
         <MarketingOverview
           onOpen={(next) => {
             setTab(next);

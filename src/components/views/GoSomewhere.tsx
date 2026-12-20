@@ -64,6 +64,9 @@ import type { IntentWhere } from "@/lib/intents/types";
 import { getCrew, useStore } from "@/lib/store";
 import { useHydrated } from "@/lib/useHydrated";
 import { useNow } from "@/lib/useNow";
+import { SharePrompt } from "@/components/share/SharePrompt";
+import { HUB_LOCATIONS } from "@/config/hubs";
+import { useShareCards } from "@/components/share/shareCards";
 import { cn, openSpots } from "@/lib/utils";
 import { BudgetField, LanguagesField, WomenOnlyField, WorkHoursField } from "@/components/find/PreferenceFields";
 import { browserTimeZone, SHORT_STAY_WEEKS, type MonthlyBudget, type Sport, type WorkHours } from "@/lib/findPrefs";
@@ -308,14 +311,18 @@ export function GoSomewhere() {
       .sort((a, b) => Number(!a.name.toLowerCase().startsWith(q)) - Number(!b.name.toLowerCase().startsWith(q)))
       .slice(0, 6);
   }, [query]);
-  // Without typing (CLAUDE.md "Find my people – Ort-Schritt"): the 5 cities with the most Houses.
+  // Without typing (CLAUDE.md "Find my people – Ort-Schritt", "Marketing-Fahrplan › Grundsätze"): the hub places first (config/hubs.ts
+  // HUB_LOCATIONS – early searches overlap), then the cities with the most Houses; 7 in all.
   const popularPlaces = useMemo(() => {
+    const byName = (name: string) => ALL_PLACES.find((p) => !p.id.startsWith("world:") && p.name.split(",")[0].trim().toLowerCase() === name.toLowerCase());
+    const hubs = HUB_LOCATIONS.flatMap((h) => byName(h) ?? []);
     const counts = new Map<string, number>();
     for (const st of getVisibleHouses(store.stays, platformPhase)) counts.set(st.location.city, (counts.get(st.location.city) ?? 0) + 1);
-    return [...counts.entries()]
+    const rest = [...counts.entries()]
       .sort((a, b) => b[1] - a[1])
-      .flatMap(([city]) => ALL_PLACES.find((p) => p.name.split(",")[0].trim().toLowerCase() === city.toLowerCase()) ?? [])
-      .slice(0, 5);
+      .flatMap(([city]) => byName(city) ?? [])
+      .filter((p) => !hubs.some((h) => h.id === p.id));
+    return [...hubs, ...rest].slice(0, 7);
   }, [store.stays, platformPhase]);
   const [placeActive, setPlaceActive] = useState(0);
   const togglePlace = (p: (typeof ALL_PLACES)[number]) => {
@@ -617,6 +624,7 @@ export function GoSomewhere() {
   // outside the fixed flow frame – a header row, an info bar of 3 equal tiles, then the rows (Fits you / Almost a fit, Ideas to start), each
   // running edge to edge to the window's right edge.
   const liveList = states.filter((x) => x.status === "searching");
+  const shareCards = useShareCards();
   const doneHref = `/you?tab=searching&search=${encodeURIComponent(dupOf?.id ?? searchId)}`;
   if (step === "result" && phase === null) {
     const hasHouses = shownHouses.length > 0;
@@ -647,6 +655,11 @@ export function GoSomewhere() {
               <Button href={doneHref}>{tf("done")}</Button>
             </div>
           </div>
+          {current && !dupOf && (
+            <div className="page-grid">
+              <SharePrompt kind="going" id={current.id} spec={shareCards.going({ placeId: current.location.placeIds[0], place: current.location.labels[0] ?? "", month: [...current.months].sort()[0] })} />
+            </div>
+          )}
           {/* b) The info bar: 3 compact tiles of one height. */}
           <div className="page-grid grid items-stretch gap-(--card-gap) md:grid-cols-3">
             <div data-live-tile className={tile}>

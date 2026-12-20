@@ -2,6 +2,7 @@
 
 // The arc in the House area (CLAUDE.md "Bogen"): the Arc bar on top of Plan (Before · Arrival · Together · Goodbye · After, the current phase
 // lit, the next step with its date) and the step panel a Simpulo card opens (?arc=step): title, text, who sees it, its action, Skip.
+import { GroupPhotoForm } from "./GroupPhoto";
 import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
@@ -65,7 +66,7 @@ export function ArcBar({ stay, selected, onSelect }: { stay: Stay; selected?: Ar
 }
 
 /** Steps with their own form in the tab (below the panel). */
-const FORM_STEPS: readonly string[] = ["intention", "gettingThere", "hostCheckIn", "arrive", "firstNight", "agreement", "moment", "halftime", "peakPlan", "peakVote", "closing", "again", "chosen", "albumReady", "doItAgain", "thirtyDays"];
+const FORM_STEPS: readonly string[] = ["intention", "gettingThere", "hostCheckIn", "arrive", "firstNight", "agreement", "moment", "halftime", "peakPlan", "peakVote", "closing", "groupPhoto", "again", "chosen", "albumReady", "doItAgain", "thirtyDays"];
 
 /** The step a card opened (?arc=step): its words, who sees what comes of it, and its action – Done (a private note for "write") or Skip. */
 export function ArcStepPanel({ stay, stepId }: { stay: Stay; stepId: string }) {
@@ -93,6 +94,11 @@ export function ArcStepPanel({ stay, stepId }: { stay: Stay; stepId: string }) {
       <h2 className="mt-1 text-h3 text-ink">{t(`steps.${stepId}.title` as "steps.welcome.title", { title: stay.title })}</h2>
       <p className="mt-1 text-body text-muted">{t(`steps.${stepId}.text` as "steps.welcome.text")}</p>
       <p className="mt-2 text-small text-muted">{t(`visibility.${step.visibility}`)}</p>
+      {stepId === "groupPhoto" && (
+        <div className="mt-4">
+          <GroupPhotoForm stay={stay} />
+        </div>
+      )}
       {state === "open" && formInTab ? (
         <div className="mt-4">
           <Button

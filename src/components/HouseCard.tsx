@@ -1,4 +1,5 @@
 "use client";
+import { useFormatCredit } from "@/components/formats/useFormatCredit";
 import { Img } from "@/components/ui/Img";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { useCrewFaceOf } from "@/components/ui/useCrewFaces";
@@ -384,6 +385,7 @@ function SimpleLines({ stay, badge }: { stay: Stay; badge?: string }) {
   const tIdeas = useTranslations("houseIdeas");
   const formatter = useFormatter();
   const taxonName = useTaxonName();
+  const credit = useFormatCredit();
   // ONE theme badge, current taxonomy only (CLAUDE.md "Explore-Kopf aufgeräumt ohne Kapseln").
   const taxon = badgeTaxonOf(stay);
   const theme = badge ?? (taxon ? taxonName(taxon) : null);
@@ -394,10 +396,14 @@ function SimpleLines({ stay, badge }: { stay: Stay; badge?: string }) {
   return (
     <>
       {place && <p className="mt-0.5 truncate text-body text-on-image/90">{place}</p>}
+      {/* A House run from someone's format (CLAUDE.md "Community-Formate"): the credit. */}
+      {stay.formatHostId && <p data-format-credit className="mt-0.5 truncate text-small text-on-image/80">{credit(stay.formatHostId)}</p>}
       <p className="mt-2 flex min-w-0 items-center gap-2 text-small text-on-image/85">
         {theme && <span className="shrink-0 rounded-full bg-on-image/18 px-2 py-0.5 font-semibold text-on-image [text-shadow:none]">{theme}</span>}
         {/* Women only (CLAUDE.md "Find people – Budget, Sprache, Zeitzone, Women only"): a badge beside the theme. */}
         {(stay.who === "women" || stay.audience === "women") && <span className="shrink-0 rounded-full bg-on-image/18 px-2 py-0.5 font-semibold text-on-image [text-shadow:none]">{t("womenOnly")}</span>}
+        {/* CLAUDE.md "Content house": the House films or streams. */}
+        {stay.contentHouse && <span data-content-house className="shrink-0 rounded-full bg-on-image/18 px-2 py-0.5 font-semibold text-on-image [text-shadow:none]">{t("contentHouse")}</span>}
         <span className="truncate">{[month, length].filter(Boolean).join(" · ")}</span>
       </p>
     </>

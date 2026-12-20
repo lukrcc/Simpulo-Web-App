@@ -68,6 +68,7 @@ import type {
   ArcThirty,
   ArcIntention,
   HouseMemory,
+  GroupPhoto,
   StayPractical,
   HouseTodo,
   Attachment,
@@ -265,6 +266,9 @@ type StoreAction =
   | { type: "markThreadRead"; threadId: string; at: string }
   | { type: "setChatTheme"; threadId: string | null; theme: ChatThemeId | null }
   | { type: "markHintSeen"; hint: string }
+  | { type: "setSharePromptsOff"; off: boolean }
+  | { type: "recordReferral"; otherId: string }
+  | { type: "spendCredit"; amount: number }
   | { type: "addFriend"; otherId: string }
   | { type: "agree"; records: ConsentRecord[] }
   | { type: "reportContent"; report: Report }
@@ -324,6 +328,8 @@ type StoreAction =
   | { type: "setAfter"; houseId: string; after: Omit<ArcAfter, "at"> }
   | { type: "setClosingLed"; stayId: string; led: boolean }
   | { type: "setCrewWords"; stayId: string; text: string }
+  | { type: "setGroupPhoto"; stayId: string; src: string | null; tagged: string[] }
+  | { type: "answerGroupPhoto"; stayId: string; yes: boolean }
   | { type: "addMemories"; items: HouseMemory[] }
   | { type: "setThirty"; houseId: string; thirty: Omit<ArcThirty, "at"> }
   | { type: "removeMemory"; memory: HouseMemory; at: string }
@@ -382,7 +388,7 @@ type StoreAction =
 
 /** The profile bits Edit profile, the Create flow's "About you" step and the photo sheet can change. */
 /** What the host changes on the House page (CLAUDE.md "Zentrale House-Seite"). */
-export type HousePatch = Partial<Pick<Stay, "title" | "joinMode" | "houseRules" | "votesBy">>;
+export type HousePatch = Partial<Pick<Stay, "title" | "joinMode" | "houseRules" | "votesBy" | "formatShared">>;
 
 export type ProfilePatch = Partial<
   Pick<
@@ -461,7 +467,7 @@ interface StoreActions {
   /** `reserveOnly` (beta, nothing is paid): the spot is reserved like "Reserve a spot" – no payment, no chat yet */
   redeemHouseInvite: (token: string, options?: { reserveOnly?: boolean }) => Promise<"joined" | "invalid">;
   /** Analytics: records an event with the browser's first-touch attribution (and logs it to the console). */
-  track: (name: GrowthEventName, props?: { houseId?: string; channel?: ShareChannel; userId?: string; query?: string; country?: string; way?: EmptyWay; entry?: OpenEntry }) => void;
+  track: (name: GrowthEventName, props?: { houseId?: string; channel?: ShareChannel; userId?: string; query?: string; country?: string; way?: EmptyWay; entry?: OpenEntry; card?: string }) => void;
   /** "Notify me" on an empty Explore. */
   addAlert: (alert: Pick<DemandAlert, "email" | "region" | "from" | "to">) => void;
   /** "Notify me": saved for this account or email, once (the same search again changes nothing). */
@@ -551,6 +557,12 @@ interface StoreActions {
   markHintSeen: (hint: string) => void;
   /** Friends (CLAUDE.md "Profil als Netzwerk-Seite"): connect the signed-in person with `otherId`, both ways – a sign-up through their invite link */
   addFriend: (otherId: string) => void;
+  /** CLAUDE.md "Teilen aus der App": share prompts off / on again */
+  setSharePromptsOff: (off: boolean) => void;
+  /** A new account signed up through a friend's link: remember who brought it – the credit follows the first stay (lib/referral.ts) */
+  recordReferral: (otherId: string) => void;
+  /** Referral credit spent at checkout, EUR (mock) */
+  spendCredit: (amount: number) => void;
   /** Agreements (lib/consent.ts): append these records to the current user's – the history stays (config/consent.ts) */
   agree: (records: ConsentRecord[]) => void;
   /** Dev only: forget the current user's agreements (to test sign-up and the first request) */
@@ -632,6 +644,9 @@ interface StoreActions {
   removeMemory: (memory: HouseMemory) => void;
   /** "Leave a few words for the crew" (empty removes them) */
   setCrewWords: (stayId: string, text: string) => void;
+  /** The memory group photo: set (or, null, remove) by one of the crew – the tagged people confirm it (CLAUDE.md "Andenken-Gruppenfoto") */
+  setGroupPhoto: (stayId: string, src: string | null, tagged: string[]) => void;
+  answerGroupPhoto: (stayId: string, yes: boolean) => void;
   /** Mutual "with you again" once revealed: both become Your people (Lived with, confirmed both ways). TODO(backend): a Function at the reveal. */
   revealChosen: (houseId: string, otherIds: string[], endedAt: string) => void;
   /** Light or dark on the account (Settings › Appearance; lib/theme.ts applies it on the device) */
@@ -1123,7 +1138,7 @@ const GROWTH_KEY = "simpulo:growth";
  * The whole mock state, per data state, so a reload keeps requests, payments, messages (the login has its own key). Versioned: a new
  * MOCK_VERSION drops what an older build saved. Dev menu › "Reset mock data" clears it (resetMockData).
  */
-const MOCK_VERSION = 75;
+const MOCK_VERSION = 78;
 const MOCK_PREFIX = "simpulo:mock:";
 const mockKey = (phase: PlatformPhase) => `${MOCK_PREFIX}v${MOCK_VERSION}:${phase}`;
 /** Saved before the phases, under the data state's old name (launch → beta, full → live): moved over once. */
@@ -1706,7 +1721,11 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
         : [];
       const withInvites: StoreState = {
         ...state,
-        notifications: notifyInApp(state, invited, "crewInvite", { name: firstNameOf(state, me), title: created.title }, `${created.id}-crew`, created.id),
+        notifications: [
+          ...notifyInApp(state, invited, "crewInvite", { name: firstNameOf(state, me), title: created.title }, `${created.id}-crew`, created.id),
+          // "Run this" (CLAUDE.md "Community-Formate"): the format's original host hears about it.
+          ...(created.formatHostId && created.formatHostId !== me ? notifyInApp({ ...state, notifications: [] }, [created.formatHostId], "formatRun", { name: firstNameOf(state, me), title: created.title }, `${created.id}-format`, created.id) : []),
+        ],
       };
       const announced = announceToSearches({ ...withInvites, notifications: notifyHostAlerts(withInvites, me, created) }, { ...created, hostId: me });
       // A Simpulo place whose owner lives there (CLAUDE.md "Open a House – Place aus Simpulo Places"): a Hosted House – the owner is the host
@@ -1717,7 +1736,8 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       const opener: JoinRequest[] = ownerHosts ? [{ id: `own-${created.id}-${me}`, stayId: created.id, userId: me, message: "", status: "accepted", createdAt: created.createdAt }] : [];
       return {
         ...state,
-        stays: withReservedSpots([{ ...opened, ...(invited.length > 0 && { spotsInvited: invited.length }) }, ...state.stays], [...announced.houseInvites, ...link]),
+        // "Run it again" (CLAUDE.md "Houses als Serien"): a House that had no series becomes Season 1 of the new one.
+        stays: withReservedSpots([{ ...opened, ...(invited.length > 0 && { spotsInvited: invited.length }) }, ...state.stays.map((s) => (created.seriesId && s.id === created.duplicatedFrom && s.hostId === me && !s.seriesId ? { ...s, seriesId: created.seriesId, seasonNumber: 1 } : s))], [...announced.houseInvites, ...link]),
         joinRequests: [...state.joinRequests, ...invites, ...opener],
         // Links put on the shortlist while opening the House (stayId null) belong to it now.
         foundPlaces: state.foundPlaces.map((f) => (f.stayId === null && f.addedBy === me ? { ...f, stayId: created.id } : f)),
@@ -2804,6 +2824,29 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, crewWords: words } : s)) };
     }
 
+    case "setGroupPhoto": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (!stay || !me || !getCrew(state, stay).some((u) => u.id === me)) return state;
+      if (action.src === null) {
+        if (stay.groupPhoto && stay.groupPhoto.by !== me) return state;
+        return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, groupPhoto: undefined } : s)) };
+      }
+      const crewIds = new Set(getCrew(state, stay).map((u) => u.id));
+      const tagged = [...new Set(action.tagged.filter((id) => crewIds.has(id)))];
+      const photo: GroupPhoto = { src: action.src, by: me, at: new Date().toISOString(), tagged, confirmed: tagged.includes(me) ? [me] : [], declined: [] };
+      return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, groupPhoto: photo } : s)) };
+    }
+
+    case "answerGroupPhoto": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      const photo = stay?.groupPhoto;
+      if (!stay || !photo || !me || !photo.tagged.includes(me)) return state;
+      const confirmed = photo.confirmed.filter((id) => id !== me);
+      const declined = photo.declined.filter((id) => id !== me);
+      const next: GroupPhoto = { ...photo, confirmed: action.yes ? [...confirmed, me] : confirmed, declined: action.yes ? declined : [...declined, me] };
+      return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, groupPhoto: next } : s)) };
+    }
+
     case "revealChosen": {
       if (!me || action.otherIds.length === 0) return state;
       const pairs = action.otherIds.flatMap((other) => [
@@ -2845,7 +2888,9 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       const stay = state.stays.find((s) => s.id === action.stayId);
       if (!stay || !me || stay.hostId !== me) return state;
       const patch = { ...action.patch, ...(action.patch.title !== undefined && { title: action.patch.title.trim() || stay.title }) };
-      return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, ...patch } : s)) };
+      // "Let others run this format" (CLAUDE.md "Community-Formate") is the series' – every season of it, the host's own only.
+      const sameFormat = (s: Stay) => action.patch.formatShared !== undefined && Boolean(stay.seriesId) && s.seriesId === stay.seriesId && s.hostId === me;
+      return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, ...patch } : sameFormat(s) ? { ...s, formatShared: action.patch.formatShared } : s)) };
     }
 
     case "claimSharePaid": {
@@ -3032,6 +3077,22 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       if (!me || me === action.otherId || !state.users.some((u) => u.id === action.otherId)) return state;
       const add = (list: string[] | undefined, id: string) => (list?.includes(id) ? list : [...(list ?? []), id]);
       return { ...state, users: state.users.map((u) => (u.id === me ? { ...u, friendIds: add(u.friendIds, action.otherId) } : u.id === action.otherId ? { ...u, friendIds: add(u.friendIds, me) } : u)) };
+    }
+
+    case "setSharePromptsOff": {
+      if (!me) return state;
+      return { ...state, users: state.users.map((u) => (u.id === me ? { ...u, settings: { ...settingsOf(u), sharePromptsOff: action.off } } : u)) };
+    }
+
+    case "recordReferral": {
+      if (!me || me === action.otherId || !state.users.some((u) => u.id === action.otherId)) return state;
+      if (settingsOf(state.users.find((u) => u.id === me)).referredBy) return state;
+      return { ...state, users: state.users.map((u) => (u.id === me ? { ...u, settings: { ...settingsOf(u), referredBy: action.otherId } } : u)) };
+    }
+
+    case "spendCredit": {
+      if (!me || !(action.amount > 0)) return state;
+      return { ...state, users: state.users.map((u) => (u.id === me ? { ...u, settings: { ...settingsOf(u), creditUsed: Math.round(((settingsOf(u).creditUsed ?? 0) + action.amount) * 100) / 100 } } : u)) };
     }
 
     case "markHintSeen": {
@@ -3481,6 +3542,7 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
         dayMoments: undefined,
         peak: undefined,
         crewWords: undefined,
+        groupPhoto: undefined,
         isExample: undefined,
         isFounding: undefined,
       };
@@ -4019,7 +4081,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [houseInvites, stays, currentUserId],
   );
   const track = useCallback(
-    (name: GrowthEventName, props: { houseId?: string; channel?: ShareChannel; userId?: string; query?: string; country?: string; way?: EmptyWay; entry?: OpenEntry } = {}) => {
+    (name: GrowthEventName, props: { houseId?: string; channel?: ShareChannel; userId?: string; query?: string; country?: string; way?: EmptyWay; entry?: OpenEntry; card?: string } = {}) => {
       // A search without results keeps only the place and the country – no id, no attribution (CLAUDE.md "Analyse › Orte").
       if (name === "search_no_results") {
         dispatch({ type: "track", event: { id: makeId("ev"), name, at: new Date().toISOString(), ...(props.query && { query: props.query }), ...(props.country && { country: props.country }), ...(props.way && { way: props.way }) } });
@@ -4263,6 +4325,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
   const markHintSeen = useCallback((hint: string) => dispatch({ type: "markHintSeen", hint }), []);
   const addFriend = useCallback((otherId: string) => dispatch({ type: "addFriend", otherId }), []);
+  const setSharePromptsOff = useCallback((off: boolean) => dispatch({ type: "setSharePromptsOff", off }), []);
+  const recordReferral = useCallback((otherId: string) => dispatch({ type: "recordReferral", otherId }), []);
+  const spendCredit = useCallback((amount: number) => dispatch({ type: "spendCredit", amount }), []);
   const agree = useCallback((records: ConsentRecord[]) => dispatch({ type: "agree", records }), []);
   const resetConsents = useCallback(() => dispatch({ type: "resetConsents" }), []);
   const setArcStep = useCallback((houseId: string, stepId: string, state: "done" | "skipped" | "open", note?: string) => dispatch({ type: "setArcStep", houseId, stepId, state, note }), []);
@@ -4298,6 +4363,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const addMemories = useCallback((items: HouseMemory[]) => dispatch({ type: "addMemories", items }), []);
   const removeMemory = useCallback((memory: HouseMemory) => dispatch({ type: "removeMemory", memory, at: new Date().toISOString() }), []);
   const setCrewWords = useCallback((stayId: string, text: string) => dispatch({ type: "setCrewWords", stayId, text }), []);
+  const setGroupPhoto = useCallback((stayId: string, src: string | null, tagged: string[]) => dispatch({ type: "setGroupPhoto", stayId, src, tagged }), []);
+  const answerGroupPhoto = useCallback((stayId: string, yes: boolean) => dispatch({ type: "answerGroupPhoto", stayId, yes }), []);
   const revealChosen = useCallback((houseId: string, otherIds: string[], endedAt: string) => dispatch({ type: "revealChosen", houseId, otherIds, endedAt, at: new Date().toISOString() }), []);
   const setAppearance = useCallback((appearance: ThemePref) => dispatch({ type: "setAppearance", appearance }), []);
   const setChatTheme = useCallback((threadId: string | null, theme: ChatThemeId | null) => dispatch({ type: "setChatTheme", threadId, theme }), []);
@@ -4564,6 +4631,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setChatTheme,
       markHintSeen,
       addFriend,
+      setSharePromptsOff,
+      recordReferral,
+      spendCredit,
       agree,
       resetConsents,
       setArcStep,
@@ -4596,6 +4666,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setAfter,
       setClosingLed,
       setCrewWords,
+      setGroupPhoto,
+      answerGroupPhoto,
       addMemories,
       removeMemory,
       setThirty,
@@ -4669,7 +4741,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       decideAppeal,
       decideReport,
     }),
-    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, answerGroupInvite, removeGroupMember, addGroupLink, continueGroupAlone, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, joinOpenHouse, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, patchHouse, autoStartHouse, openFormingHouse, claimSharePaid, confirmSharePaid, addHouseTask, updateHouseTask, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, adminBlockOwner, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
+    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, answerGroupInvite, removeGroupMember, addGroupLink, continueGroupAlone, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, joinOpenHouse, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, patchHouse, autoStartHouse, openFormingHouse, claimSharePaid, confirmSharePaid, addHouseTask, updateHouseTask, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, spendCredit, recordReferral, setGroupPhoto, answerGroupPhoto, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, adminBlockOwner, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
@@ -4725,6 +4797,9 @@ export function settingsOf(user: Pick<User, "settings"> | undefined): UserSettin
     chatTheme: user?.settings?.chatTheme,
     chatThemes: user?.settings?.chatThemes ?? {},
     seenHints: user?.settings?.seenHints ?? [],
+    sharePromptsOff: user?.settings?.sharePromptsOff,
+    referredBy: user?.settings?.referredBy,
+    creditUsed: user?.settings?.creditUsed,
     appearance: user?.settings?.appearance,
     language: user?.settings?.language,
     arc: user?.settings?.arc,

@@ -25,7 +25,7 @@ export interface StoryContent {
   url: string;
 }
 
-function loadImage(src: string): Promise<HTMLImageElement | null> {
+export function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
@@ -36,7 +36,7 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
 }
 
 /** Draws `img` like object-fit: cover into the box (default: the whole story). */
-function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x = 0, y = 0, boxW = STORY_WIDTH, boxH = STORY_HEIGHT) {
+export function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x = 0, y = 0, boxW = STORY_WIDTH, boxH = STORY_HEIGHT) {
   const scale = Math.max(boxW / img.naturalWidth, boxH / img.naturalHeight);
   const w = img.naturalWidth * scale;
   const h = img.naturalHeight * scale;
@@ -44,7 +44,7 @@ function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x = 0, 
 }
 
 /** The wordmark: "simpulo" + the orange dot, baseline at y. */
-function drawWordmark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, font: string, color: string) {
+export function drawWordmark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, font: string, color: string) {
   ctx.fillStyle = color;
   ctx.font = `700 ${size}px ${font}`;
   ctx.fillText("simpulo", x, y);
@@ -54,7 +54,7 @@ function drawWordmark(ctx: CanvasRenderingContext2D, x: number, y: number, size:
 }
 
 /** Splits text into lines that fit `maxWidth`, at most `maxLines` (the last one ellipsised). */
-function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
+export function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
   const lines: string[] = [];
   let line = "";
   for (const word of text.split(/\s+/).filter(Boolean)) {

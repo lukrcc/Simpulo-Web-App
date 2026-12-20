@@ -225,6 +225,14 @@ export interface FormState {
   inviteLink: boolean;
   /** "Open again": the completed House this one repeats ("" = a new one) */
   againFrom: string;
+  /** CLAUDE.md "Houses als Serien": "Run it again" – the series ("" = none; new ones get `sr-<source id>`) and the season this House is */
+  seriesId: string;
+  seasonNumber: number;
+  /** CLAUDE.md "Content house": "This House films or streams" */
+  contentHouse: boolean;
+  /** CLAUDE.md "Community-Formate": "Run this" – the format and its original host ("" = none) */
+  formatFrom: string;
+  formatHostId: string;
   /** "Host from your place": the first step's answer – "own" a saved place, "new" a new one; "" = not asked (no saved places) or not answered */
   source: "" | "own" | "new";
   /** The saved place this House is a window of ("" = none) – Stay.placeId */
@@ -369,6 +377,11 @@ export const initialForm: FormState = {
   inviteIds: [],
   inviteLink: false,
   againFrom: "",
+  seriesId: "",
+  seasonNumber: 0,
+  contentHouse: false,
+  formatFrom: "",
+  formatHostId: "",
   source: "",
   placeId: "",
   simpuloPlaceId: "",
@@ -440,6 +453,9 @@ export function formFromStay(stay: Stay): FormState {
     placeProposals: placeVote?.options.map((o) => ({ id: o.id, link: o.link ?? "", price: String(o.pricePerPerson ?? "") })) ?? [],
     accommodationDeadline: placeVote?.deadline ?? "",
     rulesText: stay.houseRules.join("\n"),
+    contentHouse: Boolean(stay.contentHouse),
+    seriesId: stay.seriesId ?? "",
+    seasonNumber: stay.seasonNumber ?? 0,
     space: stay.space ?? {},
     roomTiers: stay.roomPlan?.map((r) => r.tier) ?? [],
     photos: stay.photos ?? [],
@@ -521,6 +537,47 @@ export function againForm(source: Stay, crewIds: string[]): FormState {
     againFrom: source.id,
   };
 }
+
+/**
+ * "Run it again" (CLAUDE.md "Houses als Serien"): the next season of a series – theme, rules, kind of place, cover taken over, new dates,
+ * the earlier crew picked first in "Fill your House" ("Join Season N?"), the title "<Series> · Season N".
+ */
+export function runAgainForm(source: Stay, crewIds: string[], seriesTitle: string, seriesId: string, season: number): FormState {
+  const base = againForm(source, crewIds);
+  const suffix = ` · Season ${season}`;
+  return { ...base, title: `${seriesTitle.slice(0, TITLE_MAX_NEW - suffix.length).trimEnd()}${suffix}`, titleEdited: true, seriesId, seasonNumber: season, photoPicked: true, contentHouse: Boolean(source.contentHouse) };
+}
+
+/**
+ * "Run this" (CLAUDE.md "Community-Formate"): a House from someone's format – theme, rules, flow, kind of place, the format's title; place,
+ * dates and crew chosen new; the format's picture as cover (a typographic card has none – then the host adds a photo). Credit "Format by".
+ */
+export function formatForm(source: Stay, format: { id: string; title: string; hostId: string; image: { kind: string; src?: string } }): FormState {
+  const base = againForm(source, []);
+  const src = format.image.kind !== "type" ? format.image.src : undefined;
+  return {
+    ...base,
+    title: format.title.slice(0, TITLE_MAX_NEW),
+    titleEdited: true,
+    region: "",
+    city: "",
+    placeId: "",
+    simpuloPlaceId: "",
+    placeMode: "together",
+    inviteIds: [],
+    againFrom: "",
+    seriesId: "",
+    seasonNumber: 0,
+    photos: src ? [src] : [],
+    coverImage: src ? { src } : null,
+    photoPicked: Boolean(src),
+    formatFrom: format.id,
+    formatHostId: format.hostId,
+  };
+}
+
+/** The rules a Content house starts with (CLAUDE.md "Content house") – the host can change them. */
+export const CONTENT_HOUSE_RULES = ["No filming in bedrooms", "Filming only with everyone's OK", "Camera-free hours: 22:00–09:00"] as const;
 
 /** "Host again" on step 0 (CLAUDE.md "Start a House – Schritt 0 in zwei Reihen"): a past House the person hosted, copied as a new draft – the
  *  dates and the crew empty, everything else taken over (its own title too). */
@@ -840,6 +897,10 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
     ...(hasCreatorTheme([form.vibe, ...form.moreVibes]) && form.creator ? { creator: form.creator, filming: form.filming ?? "none" } : { creator: undefined, filming: undefined }),
     // From a Suggested House: a real House that remembers its proposal (Explore then shows it instead of the proposal for its dates).
     ...(form.templateId && { kind: "real" as const, templateId: form.templateId }),
+    // "Run it again" (CLAUDE.md "Houses als Serien"): the season of a series.
+    ...(form.seriesId && form.seasonNumber > 0 && { seriesId: form.seriesId, seasonNumber: form.seasonNumber }),
+    contentHouse: form.contentHouse || undefined,
+    ...(form.formatFrom && form.formatHostId && { formatFrom: form.formatFrom, formatHostId: form.formatHostId }),
     joinMode: form.joinMode,
     placeSource: form.placeSource || editing?.placeSource || (form.simpuloPlaceId ? "simpulo" : form.placeId ? "own" : form.placeMode === "together" ? "crew" : form.placeMode === "set" ? "link" : undefined),
     placeStatus: editing?.placeStatus ?? (form.placeMode === "together" || form.placeSource === "crew" ? "crew_decides" : form.placeMode === "set" ? "chosen" : undefined),
@@ -1468,6 +1529,13 @@ export function againHref(stayId: string, withIds?: readonly string[]): string {
 }
 
 export const AGAIN_PARAM = "again";
+/** "Run it again" (CLAUDE.md "Houses als Serien"): ?again=<id>&season=1 – the next season of the House's series. */
+export const SEASON_PARAM = "season";
+
+/** "Run it again" → /create?again=<House>&season=1 */
+export function runAgainHref(stayId: string): string {
+  return `${againHref(stayId)}&${SEASON_PARAM}=1`;
+}
 /** "Open the next one together" (the arc's Do it again): only these of the old crew are picked in "Fill your House" – the ones you chose each other with. */
 export const WITH_PARAM = "with";
 
@@ -1588,9 +1656,11 @@ export function prefillOf(search: string, today: string, places: readonly Place[
  * The House's cover (CLAUDE.md "Start a House – eigenes Cover statt Stock"): the host's own uploaded photo, or – started from an idea – the
  * idea's picture, as long as it's the first photo. Without one a draft saves, but the House doesn't open.
  */
-export function hasCoverPhoto(form: Pick<FormState, "photos" | "coverImage" | "templateId">): boolean {
+export function hasCoverPhoto(form: Pick<FormState, "photos" | "coverImage" | "templateId" | "seriesId" | "formatFrom">): boolean {
   const cover = form.coverImage;
-  return Boolean(cover?.src && form.photos[0] === cover.src && (cover.source === "upload" || form.templateId));
+  if (cover?.src && form.photos[0] === cover.src && (cover.source === "upload" || form.templateId || form.formatFrom)) return true;
+  // "Run it again": the series keeps its cover (the earlier season's first photo).
+  return Boolean(form.seriesId && form.photos[0]);
 }
 
 export function templateForm(template: Stay, today: string, spots = 0): Partial<FormState> {

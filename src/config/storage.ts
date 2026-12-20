@@ -49,6 +49,7 @@ export const STORAGE: readonly StorageEntry[] = [
   { name: "simpulo:mock:explore-curation:v1", kind: "localStorage", purpose: "Admin › Explore-Kuration: Spotlight und Reihen von Explore (Mock, lib/admin/exploreCurationStore.ts)", necessary: true, scope: "mock" },
   { name: "simpulo:mock:crm-contacts:v1", kind: "localStorage", purpose: "Admin › Marketing › Kontakte: das Mini-CRM (Mock, lib/admin/contactsStore.ts)", necessary: true, scope: "mock" },
   { name: "simpulo:mock:creators:v1", kind: "localStorage", purpose: "Admin › Marketing › Creators: Creator-Liste, Status und Format-Steckbriefe (Mock, lib/admin/creatorsStore.ts)", necessary: true, scope: "mock" },
+  { name: "simpulo:mock:creator-list:v1", kind: "localStorage", purpose: "Admin › Marketing › Creator-Liste: die Ansprache-Tabelle (Mock, lib/admin/creatorListStore.ts)", necessary: true, scope: "mock" },
   { name: "simpulo:mock:intents:v1", kind: "localStorage", purpose: "Intents und Groups forming (Mock, lib/intents/store.ts)", necessary: true, scope: "mock" },
   { name: "simpulo:view-mode:{userId}", kind: "localStorage", purpose: "Zuletzt genutzte Ansicht je Konto: Besitzer oder Reise (Mock; später am Konto)", necessary: true, scope: "mock" },
   { name: "simpulo:mock:outbox:v1", kind: "localStorage", purpose: "Mock-Postausgang: alle „gesendeten“ E-Mails (Dev-Menü, Admin › Marketing › E-Mail)", necessary: true, scope: "mock" },

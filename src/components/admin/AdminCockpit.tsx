@@ -27,8 +27,8 @@ import { useAdminActions } from "@/lib/admin/actions";
 import { useAdminInputs } from "@/lib/admin/useAdminInputs";
 import { useAdminTasks } from "@/lib/admin/useAdminTasks";
 import { taskArea, taskCounts } from "@/lib/admin/tasks";
-import { currentCodeMilestone, daysToProductReady, nextMilestone } from "@/lib/roadmap";
-import { PRODUCT_READY } from "@/config/roadmap";
+import { currentCodeMilestone, daysToLaunch, daysToProductReady, nextMilestone } from "@/lib/roadmap";
+import { LAUNCH, PRODUCT_READY } from "@/config/roadmap";
 import { getLiveVisitors, getPlatformPayouts } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { useNow } from "@/lib/useNow";
@@ -209,7 +209,7 @@ export function AdminCockpit() {
           ),
           href: "/admin/market-cap",
         },
-        { key: "launch", group: "plan", label: t("tiles.launch"), info: t("tiles.info.launch"), value: toReady >= 0 ? t("tiles.inDays", { days: toReady }) : t("tiles.launched"), small: true, details: lines(codeMs ? td("currentMilestone", { name: codeMs.title, date: shortDate(codeMs.date) }) : null, td("productReadyOn", { date: shortDate(PRODUCT_READY.date) }), td("launchOpen")), href: "/admin/zeitplan" },
+        { key: "launch", group: "plan", label: t("tiles.launch"), info: t("tiles.info.launch"), value: toReady >= 0 ? t("tiles.inDays", { days: toReady }) : t("tiles.launched"), small: true, details: lines(codeMs ? td("currentMilestone", { name: codeMs.title, date: shortDate(codeMs.date) }) : null, td("productReadyOn", { date: shortDate(PRODUCT_READY.date) }), td("launchOpen", { date: shortDate(LAUNCH.date), inDays: t("tiles.inDays", { days: Math.max(0, daysToLaunch(inputs.today)) }) })), href: "/admin/zeitplan" },
         {
           key: "pipeline",
           group: "plan",
@@ -356,9 +356,9 @@ export function AdminCockpit() {
     replyRate: { label: ts("replyRate"), value: acq.replyRate === null ? "–" : pct(Math.round(acq.replyRate * 100)) },
     readiness: { label: ts("readiness"), value: `${num(ready.met)} / ${num(ready.total)}` },
     criteria: { label: ts("criteria"), value: `${num(critMet)} / 4` },
-    // The current code milestone, "UI fertig · 31.01." – never the launch (its date is open).
+    // The current stage, "Mobile Web + Datenmodell · 31.01."; the launch on 8 Sep with the days to it.
     nextMilestone: codeMsCard ? { label: ts("nextMilestone"), value: `${codeMsCard.title} · ${shortDate(codeMsCard.date)}` } : null,
-    launchOpen: { label: ts("launchOpen"), value: ts("launchOpenValue") },
+    launchOpen: { label: ts("launchOpen"), value: ts("launchOpenValue", { date: shortDate(LAUNCH.date), days: Math.max(0, daysToLaunch(inputs.today)) }) },
   });
 
   return (

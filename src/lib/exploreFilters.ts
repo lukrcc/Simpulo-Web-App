@@ -118,6 +118,8 @@ export interface ExploreFilters {
   free: FreeKey[];
   /** Only Houses with someone from Your people inside (?friends=1) – who's inside comes from the caller (matchesFilters' `friendHouses`) */
   friendsInside: boolean;
+  /** Only Content houses – Houses that film or stream (?content=1, CLAUDE.md "Content house") */
+  contentOnly: boolean;
   /** Only the Houses you saved (?saved=1, the ♡ beside the header's search) – which ones comes from the caller (matchesFilters' `savedHouses`) */
   savedOnly: boolean;
   /** A row's "See all" (?shelf=, CLAUDE.md "Explore nur aus Reihen"): the results page under the row's name – "all" every House and idea,
@@ -126,7 +128,7 @@ export interface ExploreFilters {
   sort: SortKey;
 }
 
-export const EMPTY_FILTERS: ExploreFilters = { taxa: [], houseVibe: null, filming: [], vibes: [], place: null, month: null, months: [], languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, lifestyles: [], hostOffers: false, depth: null, sub: null, text: null, host: null, houseTypes: [], regions: [], when: null, durations: [], work: [], soon: null, free: [], friendsInside: false, savedOnly: false, shelf: null, sort: "forYou" };
+export const EMPTY_FILTERS: ExploreFilters = { taxa: [], houseVibe: null, filming: [], vibes: [], place: null, month: null, months: [], languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, lifestyles: [], hostOffers: false, depth: null, sub: null, text: null, host: null, houseTypes: [], regions: [], when: null, durations: [], work: [], soon: null, free: [], friendsInside: false, contentOnly: false, savedOnly: false, shelf: null, sort: "forYou" };
 
 /** "Bali, Indonesia" → "Indonesia" */
 /** A House's country: its location's country (the region's last part only as a fallback – "Bali" alone named an island, not a country:
@@ -180,6 +182,7 @@ export function parseFilters(params: URLSearchParams, knownVibes: readonly strin
       return from && to && /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) && to >= from ? { from, to } : null;
     })(),
     friendsInside: params.get("friends") === "1",
+    contentOnly: params.get("content") === "1",
     savedOnly: params.get("saved") === "1",
     shelf: params.get("shelf") || null,
     sort: SORT_KEYS.find((key) => key === params.get("sort")) ?? "forYou",
@@ -223,6 +226,7 @@ export function withFilters(params: URLSearchParams, filters: ExploreFilters): s
   set("work", filters.work);
   set("free", filters.free);
   set("friends", filters.friendsInside ? ["1"] : []);
+  set("content", filters.contentOnly ? ["1"] : []);
   set("saved", filters.savedOnly ? ["1"] : []);
   set("shelf", filters.shelf ? [filters.shelf] : []);
   set("sort", filters.sort === "forYou" ? [] : [filters.sort]);
@@ -264,6 +268,7 @@ export function activeCount(filters: ExploreFilters): number {
     filters.work.length +
     filters.free.length +
     (filters.friendsInside ? 1 : 0) +
+    (filters.contentOnly ? 1 : 0) +
     (filters.savedOnly ? 1 : 0) +
     (filters.shelf ? 1 : 0)
   );
@@ -383,6 +388,7 @@ export function matchesFilters(stay: Stay, filters: ExploreFilters, except?: Fil
   if (except !== "depth" && filters.depth && (stay.depth ?? DEFAULT_DEPTH) !== filters.depth) return false;
   if (except !== "host" && filters.host && stay.hostId !== filters.host) return false;
   if (except !== "friendsInside" && filters.friendsInside && friendHouses && !friendHouses.has(stay.id)) return false;
+  if (filters.contentOnly && !stay.contentHouse) return false;
   if (except !== "savedOnly" && filters.savedOnly && !savedHouses?.has(stay.id)) return false;
   if (except !== "houseTypes" && filters.houseTypes.length > 0 && !filters.houseTypes.includes(houseTypeOf(stay))) return false;
   if (except !== "regions" && filters.regions.length > 0 && !filters.regions.includes(regionOfStay(stay))) return false;

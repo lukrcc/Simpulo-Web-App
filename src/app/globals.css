@@ -4515,3 +4515,15 @@ html:root:root :is(
   box-shadow: inset 0 0 0 1.5px var(--text) !important;
   color: var(--text) !important;
 }
+
+/* Safari memory (CLAUDE.md "Safari-Speicher"): rows below the fold aren't rendered until they come near (their images stay lazy, no
+   layers, no decode); a row's size is remembered once it was shown, so nothing jumps. The cards in a row skip rendering off-screen too. */
+.explore-row-cv {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 560px;
+}
+.explore-row-cv .explore-slide {
+  content-visibility: auto;
+  /* A card is exactly 4:5 – a skipped one keeps its true size */
+  contain-intrinsic-size: auto var(--explore-card-w, 320px) auto calc(var(--explore-card-w, 320px) * 1.25);
+}

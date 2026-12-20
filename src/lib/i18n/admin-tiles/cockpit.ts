@@ -90,8 +90,8 @@ export const TILES_COCKPIT = {
   // Planen
   launchOn: "am {date}",
   currentMilestone: "{name} · {date}",
-  productReadyOn: "Produkt fertig {date}",
-  launchOpen: "Launch: Datum offen",
+  productReadyOn: "Backend fertig {date}",
+  launchOpen: "Launch {date} · {inDays}",
   marketingOn: "Marketing ab {date}",
   partnersActive: "Partner aktiv {active} von {all}",
   launchDate: "{date} · Marketing-Start {start}",

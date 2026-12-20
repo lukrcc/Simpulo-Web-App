@@ -34,7 +34,7 @@ interface CardTabProps {
 }
 
 /**
- * Host tab in the top-left notch of a card. The card cuts the notch out of itself (useNotchClip – a real mask: clip-path and mask-image
+ * Host tab in the top-left notch of a card. The card cuts the notch out of itself (useNotchClip – a real clip-path; no mask-image since CLAUDE.md "Safari-Speicher"
  * of one path around the tab), so the tab has no background of its own: it sits on the page (CLAUDE.md "Aussparung der House-Karten ist
  * eine echte Maske"). Until the mask is measured (server render, before hydration) the card leaves its top 40px out (globals.css).
  */

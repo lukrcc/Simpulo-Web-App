@@ -38,6 +38,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const touch = firstTouch();
     if (touch?.refUserId && touch.utmSource === "friend" && touch.refUserId !== currentUserId) addFriend(touch.refUserId);
   }, [currentUserId, addFriend]);
+  // A page load through a share card's link (?card=…, CLAUDE.md "Teilen aus der App"): one share_visit per load – Admin › Marketing › Teilen
+  // counts visitors per shared link. Waits for the session, so a signed-in visitor carries their id.
+  const { track } = store;
+  const sharedVisit = useRef(false);
+  useEffect(() => {
+    if (!store.sessionRestored || sharedVisit.current) return;
+    const card = firstTouch().shareCard;
+    if (!card) return;
+    sharedVisit.current = true;
+    track("share_visit", { card });
+  }, [store.sessionRestored, track]);
   const [pending, setPending] = useState<PendingAction | null>(null);
   const router = useRouter();
   // Not signed in yet, came through someone's QR code or link (met_in_person): ask to sign in once – afterwards you're connected both
@@ -77,7 +88,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // A new account that came through a friend's invite link (?ref={them}&src=friend): you're friends now, both ways (CLAUDE.md "Profil als
           // Netzwerk-Seite").
           const touch = info?.registered ? firstTouch() : null;
-          if (touch?.refUserId && touch.utmSource === "friend") store.addFriend(touch.refUserId);
+          if (touch?.refUserId && touch.utmSource === "friend") {
+            store.addFriend(touch.refUserId);
+            // "Invite a friend" (CLAUDE.md "Teilen aus der App – Freund einladen"): who brought you – the credit comes with your first stay.
+            store.recordReferral(touch.refUserId);
+          }
           // A new account signing in for nothing else (no request, no House waiting): the onboarding (CLAUDE.md "Onboarding").
           if (info?.registered && !action) router.push("/settings/profile?setup=1");
         }}

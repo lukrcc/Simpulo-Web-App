@@ -1,7 +1,7 @@
 // Explore's thematic rows (CLAUDE.md "Explore als thematische Reihen"): ONE array, its order = the order on the page. Each row mixes real
 // Houses and ideas (Suggested Houses): the fitting real ones first (by start date), then its pinned ideas, then further fitting ideas, until
 // `minCards`; a row with fewer than 3 cards is left out. The people chips over the first row filter every row (empty ones go).
-import { Coffee, Dumbbell, House, Leaf, Lightbulb, Rocket, Sparkles, Users, Video, type LucideIcon } from "lucide-react";
+import { Coffee, Dumbbell, House, Leaf, Lightbulb, Repeat, Rocket, Sparkles, Users, Video, type LucideIcon } from "lucide-react";
 import type { Filming } from "@/lib/creator";
 import { suggestedIdOf } from "@/lib/data/suggestedHouses";
 import { taxonomyOf, type ActivityKey, type PeopleKey } from "@/lib/data/taxonomy";
@@ -28,6 +28,8 @@ export interface ShelfFilter {
   places?: boolean;
   /** Ideas only, no real House ("Ideas to start") */
   ideasOnly?: boolean;
+  /** Not Houses: community formats ("Formats from the community", CLAUDE.md "Community-Formate") */
+  formats?: boolean;
 }
 
 export interface ExploreShelf {
@@ -60,6 +62,8 @@ export const EXPLORE_SHELVES: readonly ExploreShelf[] = [
   { id: "wellness", titled: true, icon: Leaf, size: "normal", filter: { people: ["wellness"] }, minCards: 6 },
   // Houses "Open to all" (CLAUDE.md "Find my people – 8 Kategorien"): any mix, good company.
   { id: "open", titled: true, icon: Coffee, size: "normal", filter: { people: ["open"] }, minCards: 6 },
+  // CLAUDE.md "Community-Formate": Houses other hosts let you run – their own row; they also mix into the theme rows like ideas.
+  { id: "formats", titled: true, icon: Repeat, size: "normal", filter: { formats: true }, minCards: 1 },
   { id: "network", titled: true, icon: Users, size: "normal", filter: { network: true }, minCards: 6 },
   { id: "places", titled: true, icon: House, size: "normal", filter: { places: true }, minCards: 3 },
   { id: "ideasStart", titled: true, icon: Lightbulb, size: "normal", filter: { ideasOnly: true }, minCards: 3 },

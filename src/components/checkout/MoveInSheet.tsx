@@ -1,5 +1,7 @@
 "use client";
 
+import { referralCreditOf } from "@/lib/referral";
+import { convert, isCurrency } from "@/lib/currency";
 import { Confetti } from "@/components/ui/Confetti";
 import type { RoomTier } from "@/config/houses";
 import { useRoomFactors } from "@/lib/houses/useRoomFactors";
@@ -109,12 +111,15 @@ function MoveInFlow({ stay, rest, onClose }: { stay: Stay; rest: boolean; onClos
     depositPercent: mq.depositPercent,
     ...(room && { room }),
   };
+  // Referral credit (CLAUDE.md "Teilen aus der App – Freund einladen", mock): offset against today's payment, in the House's currency.
+  const creditEur = referralCreditOf(store, me, today).available;
+  const credit = isCurrency(quote.currency) && creditEur > 0 ? Math.min(quote.deposit, Math.floor(convert(creditEur, "EUR", quote.currency))) : 0;
   if (rest) return <RestFlow money={money} payment={payment} step={step} setStep={setStep} />;
   if (payment?.status === "paid" || money.state.members.some((m) => m.userId === me && m.status === "in")) return <p className="text-body text-muted">{t("alreadyPaid")}</p>;
   if (step === "pay")
     return (
       <PayStep
-        cta={t("moveInPay", { amount: f.price(quote.deposit, quote.currency) })}
+        cta={t("moveInPay", { amount: f.price(quote.deposit - credit, quote.currency) })}
         onBack={() => setStep("intro")}
         onSubmit={async (paidWith) => {
           armFailure("createGuestPayment");
@@ -123,6 +128,7 @@ function MoveInFlow({ stay, rest, onClose }: { stay: Stay; rest: boolean; onClos
           if (!r.ok) return t("declined");
           const ref = money.state.ledger.findLast((e) => e.userId === me && e.type === "deposit")?.providerRef ?? "";
           store.payDeposit(stay.id, recordOf(quote, ref, paidWith));
+          if (credit > 0 && isCurrency(quote.currency)) store.spendCredit(convert(credit, quote.currency, "EUR"));
           setStep("done");
           return null;
         }}
@@ -133,6 +139,7 @@ function MoveInFlow({ stay, rest, onClose }: { stay: Stay; rest: boolean; onClos
     <Intro
       stay={stay}
       quote={quote}
+      credit={credit}
       rooms={roomOptions.length > 1 ? { options: roomOptions, chosen: chosenRoom?.id ?? null, pick: setRoomId } : undefined}
       extras={extras.length ? { list: extras, chosen: addOns, toggle: (id, on) => setAddOns((list) => (on ? [...list, id] : list.filter((x) => x !== id))) } : undefined}
       onNext={() => requireVerified(() => setStep("pay"))}
@@ -190,7 +197,7 @@ type ExtrasChoice = { list: StayExtra[]; chosen: readonly string[]; toggle: (id:
  * pick, the cheapest free room first), "Make it yours" (the House's optional extras, all off), "Included: …", then "Your share" counting
  * along, "How it adds up", today's deposit, "Move in".
  */
-function Intro({ stay, quote, rooms, extras, onNext }: { stay: Stay; quote: Quote; rooms?: { options: RoomOption[]; chosen: string | null; pick: (id: string) => void }; extras?: ExtrasChoice; onNext: () => void }) {
+function Intro({ stay, quote, credit, rooms, extras, onNext }: { stay: Stay; quote: Quote; credit: number; rooms?: { options: RoomOption[]; chosen: string | null; pick: (id: string) => void }; extras?: ExtrasChoice; onNext: () => void }) {
   const t = useTranslations("moveIn");
   const f = useFormat();
   const { people, names, me } = useCrew(stay);
@@ -199,6 +206,7 @@ function Intro({ stay, quote, rooms, extras, onNext }: { stay: Stay; quote: Quot
   const pronoun = host?.gender === "woman" ? "she" : host?.gender === "man" ? "he" : "other";
   const included = includedOfferOf(stay);
   const shown = useAnimatedNumber(quote.total);
+  const tCredit = useTranslations("shareCards");
   return (
     <div className="flex flex-col gap-5" data-move-in="intro">
       <Faces people={people} me={me} />
@@ -223,6 +231,12 @@ function Intro({ stay, quote, rooms, extras, onNext }: { stay: Stay; quote: Quot
       </div>
       <AddsUp stay={stay} quote={quote} host={host} extras={extras ? extras.list.filter((x) => extras.chosen.includes(x.id)) : []} />
       <p className="text-center text-body text-ink">{quote.rest > 0 ? t("todayOnly", { amount: money(quote.deposit), date: f.day(quote.restOn) }) : t("todayAll", { amount: money(quote.deposit) })}</p>
+      {credit > 0 && (
+        <div data-move-in-credit className="flex flex-col gap-1">
+          <Line label={tCredit("creditCheckout")} value={`−${money(credit)}`} />
+          <p className="text-center text-small text-muted">{tCredit("creditToday", { amount: money(quote.deposit - credit) })}</p>
+        </div>
+      )}
       <Button variant="brand" className="w-full" onClick={onNext} data-move-in-next>
         {t("moveIn")}
       </Button>
