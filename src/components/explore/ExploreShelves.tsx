@@ -105,13 +105,23 @@ export function ExploreSectionHead({ id, title, icon, sub, href, aside }: { id: 
   );
 }
 
-// The stack's three places, drawn back to front: the farthest (+7°, 90 %, a little darker), the middle one (−7°, 95 %, slightly darker), the
-// front one in the middle (0°). Poses and motion live in globals.css ("Explore end card – the fan"): hover, press, touch, reduced motion.
-// The previews fill front, middle, back; a place without one is a plain silhouette in the card's tone.
+// The stack's three places, drawn back to front (the two fanned ones behind, the front one on top – all three show). Every pose lives in the
+// component's own classes – not in globals.css (the dev server serves that file one save late; with the poses missing the three cards sat on
+// top of each other and only the front one showed). Rest: back +7°, 90 %, −16 % · middle −7°, 95 %, −8 % · front 0°. Hover (Tailwind's hover
+// only applies with a real pointer, `hover: hover`) ±12°, the back cards 9px further out, the front one 3px up; touch (data-fanned, set once)
+// ±10°; reduced motion: no change of pose (motion-safe), only the arrow moves. Only transform animates, 260ms cubic-bezier(.2,.8,.2,1).
 const STACK = [
-  { slot: 2, pose: "back", tone: "--see-all-stack-1" },
-  { slot: 1, pose: "mid", tone: "--see-all-stack-2" },
-  { slot: 0, pose: "front", tone: "--see-all-stack-3" },
+  {
+    slot: 2,
+    tone: "--see-all-stack-1",
+    cls: "z-0 brightness-[0.84] [transform:translateX(24%)_rotate(7deg)_scale(0.9)] motion-safe:group-hover:[transform:translateX(calc(24%_+_9px))_rotate(12deg)_scale(0.9)] motion-safe:group-data-[fanned]:[transform:translateX(calc(24%_+_6px))_rotate(10deg)_scale(0.9)]",
+  },
+  {
+    slot: 1,
+    tone: "--see-all-stack-2",
+    cls: "z-[1] brightness-[0.92] [transform:translateX(-24%)_rotate(-7deg)_scale(0.95)] motion-safe:group-hover:[transform:translateX(calc(-24%_-_9px))_rotate(-12deg)_scale(0.95)] motion-safe:group-data-[fanned]:[transform:translateX(calc(-24%_-_6px))_rotate(-10deg)_scale(0.95)]",
+  },
+  { slot: 0, tone: "--see-all-stack-3", cls: "z-[2] [transform:translateY(0)] motion-safe:group-hover:[transform:translateY(-3px)]" },
 ] as const;
 
 /**
@@ -147,7 +157,7 @@ function SeeAllCard({ href, more, kind, previews }: { href: string; more: number
     <div className="explore-slide shrink-0">
       <Link ref={linkRef} href={href} data-row-end data-see-all data-fanned={fanned || undefined} aria-label={t("moreLabel", { count: more })} className="group block w-full">
         <NotchedCard
-          className="see-all-frame aspect-4/5 w-full"
+          className="aspect-4/5 w-full"
           clipClassName="rounded-(--card-r) bg-(--see-all-bg)"
           tab={
             <CardTab
@@ -161,7 +171,7 @@ function SeeAllCard({ href, more, kind, previews }: { href: string; more: number
           }
         >
           {/* The hover's darker ground: a layer that fades in (opacity only – no colour animation). */}
-          <span aria-hidden className="see-all-hover absolute inset-0 bg-(--see-all-bg-hover)" />
+          <span aria-hidden className="absolute inset-0 bg-(--see-all-bg-hover) opacity-0 transition-opacity duration-[260ms] group-hover:opacity-100" />
           <span className="relative flex h-full flex-col">
             {/* Room for the tab, then the stack centred between tab and number. */}
             <span aria-hidden className="h-(--card-tab-h) shrink-0" />
@@ -172,11 +182,14 @@ function SeeAllCard({ href, more, kind, previews }: { href: string; more: number
                 {STACK.map((place) => {
                   const preview = previews[place.slot];
                   return (
-                    // A print's border (2.5px in the print tone) and a soft two-layer shadow; the larger hover shadow fades in (::after).
+                    // A print's thin light border (2.5px in the print tone) and only the small card shadow – no halo around the stack.
                     <span
                       key={preview ? preview.id : `empty-${place.slot}`}
-                      data-stack-card={place.pose}
-                      className="absolute inset-0 rounded-[calc(var(--card-r)*0.45)] bg-(--see-all-print) p-[2.5px] shadow-(--see-all-stack-shadow)"
+                      data-stack-card={place.slot}
+                      className={cn(
+                        "absolute inset-0 rounded-[calc(var(--card-r)*0.45)] bg-(--see-all-print) p-[2.5px] shadow-(--see-all-stack-shadow) transition-transform duration-[260ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none",
+                        place.cls,
+                      )}
                     >
                       <span className="relative block size-full overflow-hidden rounded-[calc(var(--card-r)*0.45-2.5px)]" style={{ background: `var(${place.tone})` }}>
                         {preview && <Img src={preview.src} alt="" fill sizes="200px" loading="lazy" className="object-cover opacity-85" />}
@@ -190,7 +203,7 @@ function SeeAllCard({ href, more, kind, previews }: { href: string; more: number
               <span className="text-card-title font-normal tabular-nums text-ink">{more}</span>
               <span className="mt-0.5 flex items-center gap-1.5 text-small text-(--see-all-muted)">
                 <span className="min-w-0 truncate">{t("moreUnit", { kind, count: more })}</span>
-                <ArrowRight aria-hidden className="see-all-arrow size-3.5 shrink-0" />
+                <ArrowRight aria-hidden className="size-3.5 shrink-0 transition-transform duration-[260ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] group-hover:translate-x-[3px]" />
               </span>
             </span>
           </span>

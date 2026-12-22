@@ -202,17 +202,15 @@
   --see-all-stack-1: color-mix(in oklab, var(--see-all-bg), var(--text) 4%);
   --see-all-stack-2: color-mix(in oklab, var(--see-all-bg), var(--text) 7%);
   --see-all-stack-3: color-mix(in oklab, var(--see-all-bg), var(--text) 10%);
-  /* The stack's cards look like prints: a thin light warm border (no pure white) and a soft two-layer shadow. */
+  /* The stack's cards look like prints: a thin light warm border (no pure white) and a small two-layer shadow per card (no halo around the stack). */
   --see-all-print: #faf8f5;
-  --see-all-stack-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.12);
-  --see-all-stack-shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.09), 0 11px 30px rgba(0, 0, 0, 0.14);
+  --see-all-stack-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 6px 16px rgba(0, 0, 0, 0.1);
 }
 :root[data-theme="dark"] {
   --see-all-muted: #a1a1a6;
   /* Dark: the border a surface step above the card, the shadow a deeper darkening instead of a light glow. */
   --see-all-print: #2c2c2e;
-  --see-all-stack-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 8px 24px rgba(0, 0, 0, 0.55);
-  --see-all-stack-shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.5), 0 11px 30px rgba(0, 0, 0, 0.62);
+  --see-all-stack-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.45);
 }
 :root {
   --group-bg: #f1ede7;
