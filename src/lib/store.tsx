@@ -1,5 +1,7 @@
 "use client";
 
+import { openRequestsOf } from "@/lib/invites/group";
+import { acceptedInviteStatus, canWithdrawInvite, inviteRoom } from "./invites/spots";
 import { joinModeOf } from "@/lib/houseModel";
 import type { OpenEntry } from "@/config/open-house-entries";
 import type { EmptyWay } from "@/config/search-empty";
@@ -24,7 +26,7 @@ import { yourPeople } from "./yourPeople";
 import { canAddInFor, type InFor, type InForDraft } from "./inFor";
 import { mockInFor } from "./mock-inFor";
 import { MOCK_PLACE_REQUESTS, mockOwnerThreads } from "./mock-places";
-import { CLAIM_LINK_DAYS, DEADLINES, INVITE_POLICY, LIVED_WITH_MIN_DAYS, MANUAL_REMINDERS, STAY_POLICY, type DeadlineFlow } from "@/config/policies";
+import { CLAIM_LINK_DAYS, DEADLINES, INVITE_POLICY, LIVED_WITH_MIN_DAYS, MANUAL_REMINDERS, MAX_OPEN_REQUESTS, STAY_POLICY, type DeadlineFlow } from "@/config/policies";
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import { MOCK_USER_KEY, OPEN_AS_PARAM, TAB_USER_KEY } from "./authHint";
 import { APP_MODE, USES_MOCK_DATA } from "./appMode";
@@ -221,6 +223,7 @@ type StoreAction =
   | { type: "respondToInvite"; stayId: string; accept: boolean; systemMessage: Pick<Message, "id" | "createdAt"> }
   | { type: "completeStay"; stayId: string; at: string }
   | { type: "inviteToStay"; stayId: string; userId: string; at: string }
+  | { type: "withdrawInvite"; stayId: string; userId: string }
   | { type: "createHouseInvite"; invite: HouseInvite }
   | { type: "resendHouseInvite"; token: string; at: string }
   | { type: "cancelHouseInvite"; token: string }
@@ -396,7 +399,7 @@ type StoreAction =
 
 /** The profile bits Edit profile, the Create flow's "About you" step and the photo sheet can change. */
 /** What the host changes on the House page (CLAUDE.md "Zentrale House-Seite"). */
-export type HousePatch = Partial<Pick<Stay, "title" | "joinMode" | "houseRules" | "votesBy" | "formatShared">>;
+export type HousePatch = Partial<Pick<Stay, "title" | "joinMode" | "houseRules" | "votesBy" | "formatShared" | "linkVisibility" | "formatCover">>;
 
 export type ProfilePatch = Partial<
   Pick<
@@ -461,6 +464,8 @@ interface StoreActions {
    * "Don't invite me again" to you.
    */
   inviteToStay: (stayId: string, userId: string) => InviteResult;
+  /** The one who invited (or the host): an open invite back – its spot is free again. */
+  withdrawInvite: (stayId: string, userId: string) => void;
   /** Host: an invite link for someone by name or email – reserves a spot for 48h; with an email it's mailed (mock). */
   /** `spots`: "Spots for friends" – how many the link holds (1–3, never more than are open) */
   createHouseInvite: (stayId: string, to: { name?: string; email?: string; spots?: number }) => HouseInvite | null;
@@ -1158,7 +1163,7 @@ const GROWTH_KEY = "simpulo:growth";
  * The whole mock state, per data state, so a reload keeps requests, payments, messages (the login has its own key). Versioned: a new
  * MOCK_VERSION drops what an older build saved. Dev menu › "Reset mock data" clears it (resetMockData).
  */
-const MOCK_VERSION = 81;
+const MOCK_VERSION = 82;
 const MOCK_PREFIX = "simpulo:mock:";
 const mockKey = (phase: PlatformPhase) => `${MOCK_PREFIX}v${MOCK_VERSION}:${phase}`;
 /** Saved before the phases, under the data state's old name (launch → beta, full → live): moved over once. */
@@ -1846,6 +1851,15 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
         };
       }
       const name = firstNameOf(state, me);
+      // A crew member's invite (CLAUDE.md "Open spot – einladen"): yes makes a request – the host still decides; the hold ends here.
+      if (acceptedInviteStatus(invite, stay.hostId) === "pending") {
+        return {
+          ...state,
+          joinRequests: state.joinRequests.map((r) => (r.id === invite.id ? { ...r, status: "pending", reservedUntil: undefined, createdAt: action.systemMessage.createdAt } : r)),
+          stays: state.stays.map((s) => (s.id === stay.id ? { ...s, spotsInvited } : s)),
+          notifications: notifyInApp(state, [stay.hostId], "newRequest", { name, title: stay.title }, action.systemMessage.id, stay.id),
+        };
+      }
       const systemMessage = { ...action.systemMessage, threadId: crewThreadId(stay.id) };
       const spotsFilled = stay.spotsFilled + 1;
       return {
@@ -1872,7 +1886,8 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
 
     case "inviteToStay": {
       const stay = state.stays.find((s) => s.id === action.stayId);
-      if (!stay || !me || !isCrewMember(state, stay, me) || (stay.status !== "published" && stay.status !== "booked") || openSpots(stay) === 0) return state;
+      // Never more open invites and requests than free spots (lib/invites/spots.ts inviteRoom).
+      if (!stay || !me || !isCrewMember(state, stay, me) || (stay.status !== "published" && stay.status !== "booked") || inviteRoom(stay, state.joinRequests, stay.id) === 0) return state;
       if (inviteBlock(state, me, action.userId, action.at)) return state;
       // Already in, already asking (answer the request instead) or already invited: nothing to send.
       const existing = state.joinRequests.find((r) => r.stayId === stay.id && r.userId === action.userId && !didntWorkOut(r));
@@ -1884,6 +1899,18 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
         joinRequests: [...state.joinRequests.filter((r) => !(r.stayId === stay.id && r.userId === action.userId)), invite],
         stays: state.stays.map((s) => (s.id === stay.id ? { ...s, spotsInvited: (s.spotsInvited ?? 0) + 1 } : s)),
         notifications: notifyInApp(state, [action.userId], "houseInvite", { name: firstNameOf(state, me), title: stay.title }, invite.id, stay.id),
+      };
+    }
+
+    case "withdrawInvite": {
+      // The one who invited (or the host) takes an open invite back: the held spot is free again, the invite goes away quietly.
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      const invite = stay && state.joinRequests.find((r) => r.stayId === stay.id && r.userId === action.userId && r.status === "invited");
+      if (!stay || !invite || !canWithdrawInvite({ invitedBy: invite.invitedBy ?? null }, me, stay.hostId)) return state;
+      return {
+        ...state,
+        joinRequests: state.joinRequests.filter((r) => r.id !== invite.id),
+        stays: state.stays.map((s) => (s.id === stay.id ? { ...s, spotsInvited: Math.max(0, (s.spotsInvited ?? 0) - 1) || undefined } : s)),
       };
     }
 
@@ -2432,7 +2459,9 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       const wrongAudience = stay ? audienceFit(stay, state.users.find((u) => u.id === me)) === "blocked" : false;
       // Blocked by the host (from a direct chat's "…"): no request to their House.
       const blockedByHost = stay ? settingsOf(state.users.find((u) => u.id === stay.hostId)).blockedUserIds.includes(me) : false;
-      if (!stay || stay.hostId === me || alreadyAsked || !stay.acceptingRequests || unverified || wrongAudience || blockedByHost) return state;
+      // At most MAX_OPEN_REQUESTS open requests per person across all Houses (CLAUDE.md "House-Detailseite: Crew first").
+      const tooMany = openRequestCount(state.joinRequests, me) >= MAX_OPEN_REQUESTS;
+      if (!stay || stay.hostId === me || alreadyAsked || !stay.acceptingRequests || unverified || wrongAudience || blockedByHost || tooMany) return state;
       const { id, stayId, message, status, createdAt, withFriend, pairedWith, roomId, from, to, members } = action.request;
       const attribution = attributionFor(state, me, action.request);
       // A group request (CLAUDE.md "Gemeinsam beitreten = Gruppen-Anfrage"): the requester first and confirmed; never more than the free spots.
@@ -4149,7 +4178,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (stayId: string, userId: string): InviteResult => {
       const at = new Date().toISOString();
       const stay = stays.find((s) => s.id === stayId);
-      if (!stay || !currentUserId || !isCrewMember(state, stay, currentUserId) || openSpots(stay) === 0) return "invalid";
+      if (!stay || !currentUserId || !isCrewMember(state, stay, currentUserId) || inviteRoom(stay, state.joinRequests, stay.id) === 0) return "invalid";
       const blocked = inviteBlock(state, currentUserId, userId, at);
       if (blocked) return blocked;
       dispatch({ type: "inviteToStay", stayId, userId, at });
@@ -4157,6 +4186,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     [state, stays, currentUserId],
   );
+  const withdrawInvite = useCallback((stayId: string, userId: string) => dispatch({ type: "withdrawInvite", stayId, userId }), []);
   const createHouseInvite = useCallback(
     (stayId: string, to: { name?: string; email?: string; spots?: number }): HouseInvite | null => {
       const stay = stays.find((s) => s.id === stayId);
@@ -4711,6 +4741,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       respondToInvite,
       completeStay,
       inviteToStay,
+      withdrawInvite,
       createHouseInvite,
       resendHouseInvite,
       cancelHouseInvite,
@@ -4871,7 +4902,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       decideAppeal,
       decideReport,
     }),
-    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, answerGroupInvite, removeGroupMember, addGroupLink, continueGroupAlone, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, joinOpenHouse, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, patchHouse, autoStartHouse, openFormingHouse, claimSharePaid, confirmSharePaid, addHouseTask, updateHouseTask, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, spendCredit, recordReferral, setGroupPhoto, answerGroupPhoto, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, adminBlockOwner, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
+    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, withdrawInvite, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, answerGroupInvite, removeGroupMember, addGroupLink, continueGroupAlone, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, joinOpenHouse, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, patchHouse, autoStartHouse, openFormingHouse, claimSharePaid, confirmSharePaid, addHouseTask, updateHouseTask, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, spendCredit, recordReferral, setGroupPhoto, answerGroupPhoto, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, adminBlockOwner, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
@@ -4966,6 +4997,12 @@ export function getCurrentUser(store: Pick<StoreState, "users" | "currentUserId"
 /** How many are in: the host counts (never "0 of 4"), plus the accepted members – never less than the stored spotsFilled. Every "N of M" uses it. */
 /** "N of M in" and the mosaic: only the confirmed – the host and the accepted members (CLAUDE.md "Beitritts-Modus pro House"); no open
  *  request, invite or held spot counts. */
+/** A person's open requests across all Houses: waiting for the host or on a waitlist (CLAUDE.md "House-Detailseite: Crew first"). */
+/** Open requests per person – own ones and the group requests they're in (lib/invites/group.ts). */
+export function openRequestCount(requests: readonly JoinRequest[], userId: string): number {
+  return openRequestsOf(requests, userId);
+}
+
 export function crewInOf(store: StoreData, stay: Stay): number {
   // Never "7 of 6": at most the House's spots.
   return Math.min(Math.max(getCrew(store, stay).length, 1), Math.max(1, stay.spotsTotal));

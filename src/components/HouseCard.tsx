@@ -229,10 +229,10 @@ export function HouseCard({ stay, photos, onOpen, host, notch = "host", footer =
 
         {/* The Spotlight: black over the whole card, the further from the centre the more (set per frame). */}
 
-        {/* The heart (CLAUDE.md "Herz auf House-Karten"): only on the House page's card (gallery) – from 744px no other card has one, in no
-            state; saving lives on the House page. Phones unchanged. */}
+        {/* The heart = "watch this House" (CLAUDE.md "Merken als Beobachten"): top right, quiet – only on hover or keyboard focus, or while
+            this House is saved (then filled in the brand orange). Touch has no hover: there it always shows. */}
         {!preview && !calm && !noSave && (
-          <div className={cn("absolute right-2 top-2 z-10 flex", !gallery && "md:hidden")}>
+          <div data-card-heart className={cn("absolute right-2 top-2 z-10 flex", !gallery && "opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100 has-[[aria-pressed=true]]:opacity-100 pointer-coarse:opacity-100")}>
             <SaveButton stay={stay} />
           </div>
         )}
@@ -436,40 +436,38 @@ export function CardCover({ stay }: { stay: Stay }) {
 }
 
 const CARD_FACES = 3;
-const CARD_FREE = 3;
 
-/** Bottom right of a card: the members small (at most 3 + "+N", the host is in the tab), then empty circles for free spots, then "N of M".
- *  Faces as the viewer may see them (config/privacy.ts); hidden ones only count. */
-function CardCrew({ stay }: { stay: Stay }) {
+/**
+ * Bottom right of every House card (CLAUDE.md "House-Karten: Avatar-Gruppe + Preiszeile"): only the people who joined (the host is in the tab),
+ * at most 3 faces of 24px overlapping −8px, each with a 2px ring in the card's overlay colour (the shade, not white), then a "+n" circle of
+ * the same size and ring – then "x of y". Just the host: "1 of y", no faces. No placeholders for free spots. Faces as the viewer may see them
+ * (config/privacy.ts); hidden ones only count.
+ */
+export function CardCrew({ stay }: { stay: Stay }) {
   const store = useStore();
   const tModel = useTranslations("house.model");
   const faceOf = useCrewFaceOf(stay);
   const members = getCrew(store, stay).filter((u) => u.id !== stay.hostId);
-  const visible = members.filter((m) => faceOf(m) !== "hidden");
-  const shown = visible.slice(0, CARD_FACES);
+  const shown = members.filter((m) => faceOf(m) !== "hidden").slice(0, CARD_FACES);
   const rest = members.length - shown.length;
-  const total = stay.spotsTotal;
-  const inCrew = crewInOf(store, stay);
-  const free = Math.max(0, total - inCrew);
-  const ring = "size-[22px] rounded-full ring-[1.5px] ring-on-image/70";
+  const ring = "size-6 rounded-full ring-2 ring-(--card-face-ring)";
   return (
     <span className="flex shrink-0 items-center gap-2 [text-shadow:none]">
-      <span aria-hidden className="flex items-center -space-x-1.5">
-        {shown.map((m) =>
-          faceOf(m) === "blurred" ? (
-            <span key={m.id} className={cn(ring, "block overflow-hidden")}>
-              <PersonPhoto src={m.photos[0]} alt="" name={m.name} size={22} className="size-full blur-[2px]" />
-            </span>
-          ) : (
-            <PersonPhoto key={m.id} src={m.photos[0]} alt="" name={m.name} size={22} className={ring} />
-          ),
-        )}
-        {rest > 0 && <span className={cn(ring, "grid place-items-center bg-on-image/25 text-badge font-semibold leading-none text-on-image")}>+{rest}</span>}
-        {Array.from({ length: Math.min(free, CARD_FREE) }, (_, i) => (
-          <span key={i} className="size-[22px] rounded-full border-[1.5px] border-dashed border-on-image/65" />
-        ))}
-      </span>
-      <span className="whitespace-nowrap text-small text-on-image/85">{tModel("ofTotal", { in: inCrew, total })}</span>
+      {members.length > 0 && (
+        <span aria-hidden className="flex items-center -space-x-2">
+          {shown.map((m) =>
+            faceOf(m) === "blurred" ? (
+              <span key={m.id} className={cn(ring, "block overflow-hidden")}>
+                <PersonPhoto src={m.photos[0]} alt="" name={m.name} size={24} className="size-full blur-[2px]" />
+              </span>
+            ) : (
+              <PersonPhoto key={m.id} src={m.photos[0]} alt="" name={m.name} size={24} className={ring} />
+            ),
+          )}
+          {rest > 0 && <span className={cn(ring, "grid place-items-center bg-(--card-face-ring) text-nav-group font-semibold leading-none text-on-image")}>+{rest}</span>}
+        </span>
+      )}
+      <span className="whitespace-nowrap text-small text-on-image/85">{tModel("ofTotal", { in: crewInOf(store, stay), total: stay.spotsTotal })}</span>
     </span>
   );
 }

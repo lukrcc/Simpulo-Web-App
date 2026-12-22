@@ -698,6 +698,12 @@ export interface Stay {
   photoInfo?: Record<string, import("@/lib/housePhotos").PhotoInfo>;
   /** "Link to the place": the listing (Airbnb, Booking …) – shown as a card "The place", never its pictures */
   listing?: { url: string; title?: string };
+  /** Who sees an outside House's listing link (CLAUDE.md "Externe Houses – ein Bild, Link-Sichtbarkeit"): "members" (default – host and
+   *  accepted crew) or "public" (everyone). The host switches it in Manage House › Settings. */
+  linkVisibility?: "members" | "public";
+  /** Sharing the House as an idea (CLAUDE.md "Ideas aus Houses"): may the idea card use this House's cover? Asked while sharing, on by default
+   *  (undefined = yes). */
+  formatCover?: boolean;
   /** The host lets the crew set the cover from the album */
   crewCanSetCover?: boolean;
   /** The accommodation link's preview (CLAUDE.md "Link-Vorschau"): title, image URL (never copied), domain, when it was read */
@@ -2304,6 +2310,15 @@ const withPriceCap = (stay: Stay): Stay => (stay.accommodationStatus !== 'locked
   base.minRoomsToStart = 5;
 }
 
+/**
+ * An outside House (a link to Airbnb, Booking …, no Simpulo Place, no own place – lib/pricing.ts isExternalHouse) shows one cover only
+ * (CLAUDE.md "Externe Houses – ein Bild"): the mock keeps its first photo, the rest goes.
+ */
+function withSingleCover(s: Stay): Stay {
+  const outside = !s.simpuloPlaceId && !s.placeId && Boolean(s.listing?.url || s.accommodationLink || s.placeChoice?.type === "external" || s.placeSource === "link");
+  return outside && (s.photos?.length ?? 0) > 1 ? { ...s, photos: s.photos!.slice(0, 1) } : s;
+}
+
 export const stays: Stay[] = withUniqueNames([...coreStays, ...extraHouses.map(houseToStay)].map(withFoundation).map(withPriceCap).map(inLocalCurrency).map((stay) => ({ ...stay, shortName: stay.shortName ?? shortNameOf(stay) })).map(withMockListing).map(withRoomPlan).map(withHouseDetail).map(withCreatorInfo).map(withTaxonomy).map(withStoredCover).map(withSeries).map((s) => (s.filming === "stream" && s.contentHouse === undefined ? { ...s, contentHouse: true } : s)).map((s) => (s.spotsFilled > s.spotsTotal ? { ...s, spotsFilled: s.spotsTotal } : s)));
 
 // "ID verified" on the profile card (CLAUDE.md "Profil als Karte"): hosts mostly yes, everyone else mixed – deterministic per person.
@@ -2728,6 +2743,8 @@ if (cozyStream) cozyStream.photos = [houseThemePath('s37', 2), houseThemePath('s
 // The foundation Houses (lib/mock-foundation.ts): the house itself leads – villa with pool, kitchen, desk with a view, the table, the roof
 // terrace; their theme photos follow in the gallery (never food, coins or gear as the cover).
 for (const stay of stays) if (stay.homePhoto) stay.photos = [stay.homePhoto, ...(stay.photos ?? []).filter((p) => p !== stay.homePhoto)];
+// Outside Houses (a listing link): one cover only, no gallery (CLAUDE.md "Externe Houses – ein Bild").
+for (const stay of stays) Object.assign(stay, withSingleCover(stay));
 /*
  * The state shelves need Houses in these states in every dev session, also later than the fixed dates here: the latest Houses with only
  * their host count as just opened, some with two spots left get a smaller crew and with it their last spot.

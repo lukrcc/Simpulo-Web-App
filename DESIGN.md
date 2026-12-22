@@ -11,7 +11,7 @@ Kurz und verbindlich. Details und Messwerte stehen in CLAUDE.md. Bei Widerspruch
 ## Navigation
 - **Tab-Leiste** überall identisch und zentriert aufs Fenster: Houses · Places · Manage · Messages · Profile · Mond/Sonne (Hell/Dunkel). Telefone: Hell/Dunkel in Settings.
 - **Such-Kapsel** nur auf `/houses` (auch `/`) und `/places` – eine Allowlist über die Marke `[data-search-page]`, kein Pfad-Vergleich in JS. Höhe = Tab-Leiste (`--bar-h`). Ab 744px eine Zeile, zentriert: [simpulo. 🔍] (öffnet Suche und Filter) · eine geteilte Kapsel „Find my people · Open a House“ (zwei gleiche Hälften; Places: „Find a place · Open a House here“) · ♡ – alle `--float-height` hoch, deckend, ohne Rand und Glanzkante, ein gemeinsamer Schatten. Ausgefüllt zeigt die erste Kapsel die Reise mit Zahl und ✕. Telefone: eine Kapsel unten über der Tab-Leiste (ohne Wortlogo, kurze Labels).
-- **Saved ♡** als eigener runder Glas-Kreis rechts neben der Such-Kapsel, nur auf `/houses`; auf Telefonen in der Kapsel.
+- **Saved ♡** nicht mehr in der Navigation: „Saved“ ist ein Bereich im Houses-Tab (`/you#saved`); das Herz nur auf Karten (oben rechts, bei Hover/Fokus oder wenn gemerkt) und in der Kopfzeile der House-Seite (CLAUDE.md „Merken als Beobachten“).
 - **Keine Header auf anderen Seiten.** Detailseiten haben oben links einen runden Glas-Zurück-Button (44px, `BackCircle`) und mittig eine Kontext-Kapsel (z. B. die Orts-Kapsel auf `/places/[id]`, die Buchungs-Kapsel auf der House-Seite).
 
 ## Karten

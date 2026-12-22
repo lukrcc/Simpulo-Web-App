@@ -2,7 +2,6 @@
 
 import { FullHouseEntry } from "@/components/stay/FullHouseEntry";
 import { WishRoom } from "@/components/stay/HouseRooms";
-import { isExternalHouse } from "@/lib/pricing";
 import { RoomTimeline } from "@/components/stay/RoomTimeline";
 import { ThisPlace } from "@/components/stay/ThisPlace";
 import { RequestPeriod } from "@/components/stay/RequestPeriod";
@@ -32,7 +31,7 @@ import { CodeAgreement, codeNeeded, useCodeGate, useCodeTitle } from "@/componen
 import { isVerified, openVerify, useRequireVerified } from "@/lib/verification";
 import type { RequestPanelSend } from "@/components/stay/RequestPanel";
 import { useConsentVersions } from "@/lib/consent";
-import { FormField, formInput, formTextarea } from "@/components/form/FormLayout";
+import { FormField, formInput } from "@/components/form/FormLayout";
 import { PreviewBanner, PreviewProvider } from "@/components/PreviewMode";
 import { PhotoSheet } from "@/components/PhotoSheet";
 import { SafetyMenu } from "@/components/safety/SafetyMenu";
@@ -66,7 +65,7 @@ import { crewThreadId, findUser, getCrew, getCurrentUser, getMyRequest, isBlocke
 import type { JoinRequest, Stay } from "@/lib/types";
 import { useHouseStage } from "@/lib/houseTransition";
 import { memberStage } from "@/lib/joinFlow";
-import { cn, housePhotos, openSpots } from "@/lib/utils";
+import { housePhotos, openSpots } from "@/lib/utils";
 import { SEARCH_HEAD_START_HOURS } from "@/config/explore";
 import { inHeadStart, isListedStay } from "@/lib/launch";
 import { copyText } from "@/lib/clipboard";
@@ -1055,17 +1054,16 @@ const REQUEST_STEPS: readonly RequestStep[] = ["message", "login", "code", "sent
  * One fixed-size modal, three steps sliding horizontally: message → (logged out) login → sent.
  * The message lives here, so going back from the login step – or closing mid-way – never loses it.
  */
-/** A request's note for the host: at most this many characters. */
-const NOTE_MAX = 300;
 
 function RequestSheet({ waitlist = false, stay, photo, open, hostName, loggedIn, onClose, onSend, blockedNote, period }: RequestSheetProps) {
   const t = useTranslations("request");
   const tAge = useTranslations("age");
-  const tBase = useTranslations("common");
+  const tPayHost = useTranslations("house.page.detail");
   const store = useStore();
   const { currentUserId } = store;
   const me = store.users.find((u) => u.id === currentUserId);
-  const [message, setMessage] = useState("");
+  // No note any more (CLAUDE.md "Join-Sheet ohne Nachricht") – the request goes out without one.
+  const message = "";
   const [step, setStep] = useState<RequestStep>("message");
   const [blocked, setBlocked] = useState(false);
   // 18+: the date of birth is asked here the first time (progressive profile); under 18, a friendly no – nothing is sent.
@@ -1166,41 +1164,14 @@ function RequestSheet({ waitlist = false, stay, photo, open, hostName, loggedIn,
               <RequestSummary stay={stay} photo={photo} />
               {flowing && <RequestPeriod stay={stay} from={from} to={to} onFrom={setFrom} onTo={setTo} roomLabel={rooms.find((r) => r.id === roomId)?.label ?? null} problems={problems} />}
               {!flowing && <WishRoom stay={stay} value={wishRoom} onChange={setWishRoom} />}
-              {/* An outside House (CLAUDE.md "Preise, Zimmer & Los"): one base price for all, room prices and the draw later in the chat. */}
-              {isExternalHouse(stay) && <p data-base-price-hint className="text-small text-muted">{tBase("basePriceHint")}</p>}
               {!loggedIn && (
                 <p className="flex items-center gap-2 text-small text-muted">
                   <Lock className="size-3.5 shrink-0" aria-hidden />
                   {t("loginNote")}
                 </p>
               )}
-              <div>
-                {/* An optional note for the host (300 characters) – it shows with the request in the host's list. */}
-                <label htmlFor="request-note" className="mb-2 flex items-baseline justify-between gap-3 text-small font-semibold text-ink">
-                  {t("noteLabel", { name: hostName })}
-                  <span className="font-normal tabular-nums text-muted">{t("noteCounter", { count: message.length, max: NOTE_MAX })}</span>
-                </label>
-                <textarea
-                  id="request-note"
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value.slice(0, NOTE_MAX))}
-                  // Grows with what's written (no inner scrolling) and stays in view while typing – above the sticky foot on phones.
-                  onInput={(e) => growAndShow(e.currentTarget)}
-                  onFocus={(e) => {
-                    const el = e.currentTarget;
-                    window.setTimeout(() => growAndShow(el), 320);
-                  }}
-                  maxLength={NOTE_MAX}
-                  rows={4}
-                  autoFocus
-                  autoComplete="off"
-                  autoCapitalize="sentences"
-                  enterKeyHint="enter"
-                  placeholder={t("notePlaceholder", { name: hostName })}
-                  className={cn(formTextarea, "min-h-30 overflow-hidden max-md:scroll-mb-32")}
-                />
-                <p className="mt-2 text-small text-muted">{waitlist ? t("waitlistNote", { name: hostName }) : t("optionalNote")}</p>
-              </div>
+              {/* No note (CLAUDE.md "Join-Sheet ohne Nachricht"): the host decides from the profile. One line for everyone. */}
+              <p className="text-small text-muted">{waitlist ? t("waitlistNote", { name: hostName }) : tPayHost("payAfterHost", { host: hostName })}</p>
               {loggedIn && me && !me.birthDate && (
                 <FormField label={tAge("label")} helper={tAge("helper")}>
                   <input type="date" required autoComplete="bday" value={birth} max={today} onChange={(e) => setBirth(e.target.value)} className={formInput} />
@@ -1254,13 +1225,6 @@ function Pane({ active, children }: { active: boolean; children: ReactNode }) {
       {children}
     </div>
   );
-}
-
-/** The request's note: as tall as its text (from its 4 rows up), and in view while typing – nearest, so it never jumps. */
-function growAndShow(el: HTMLTextAreaElement) {
-  el.style.height = "auto";
-  el.style.height = `${el.scrollHeight + 2}px`;
-  el.scrollIntoView({ block: "nearest" });
 }
 
 function SuggestedRedirect({ id }: { id: string }) {

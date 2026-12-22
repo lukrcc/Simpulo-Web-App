@@ -16,6 +16,7 @@ import { setDevSetting, useDevSetting } from "@/lib/devSettings";
 import { getCurrentUser, resetMockData, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { useFindAlerts } from "@/lib/findAlerts";
+import { useSavedAlertsDemo } from "@/components/notify/SavedWatchBridge";
 import { Wrench } from "lucide-react";
 
 export function DevSwitcher() {
@@ -166,6 +167,10 @@ function DevSwitcherInner() {
                 <DevRow label={t("findAlerts")}>
                   <FindAlertButtons />
                 </DevRow>
+                {/* Saved = watching (lib/savedWatch.ts): the four alerts of the first saved House. */}
+                <DevRow label={t("savedAlerts")}>
+                  <SavedAlertButton />
+                </DevRow>
                 {/* The checkout in Stripe's test mode: scenarios and test cards. */}
                 <DevRow label={t("checkoutTest")}>
                   <Link href="/dev/checkout" className={ACTION}>
@@ -228,6 +233,20 @@ function FindAlertButtons() {
       </button>
       <button type="button" onClick={() => fire(alerts.autoStart())} className={ACTION}>
         {t("findAlertsAuto")}
+      </button>
+      {note && <span className="text-nav-group opacity-70">{note}</span>}
+    </span>
+  );
+}
+
+function SavedAlertButton() {
+  const t = useTranslations("auth.dev");
+  const fire = useSavedAlertsDemo();
+  const [note, setNote] = useState<string | null>(null);
+  return (
+    <span className="flex flex-nowrap items-center gap-1.5">
+      <button type="button" onClick={() => setNote(fire() ? t("findAlertsSent") : t("savedAlertsNone"))} className={ACTION}>
+        {t("savedAlertsFire")}
       </button>
       {note && <span className="text-nav-group opacity-70">{note}</span>}
     </span>

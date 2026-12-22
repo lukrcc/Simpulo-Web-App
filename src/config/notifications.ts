@@ -85,6 +85,9 @@ export const NOTIFY_CATALOG = {
   houseNudge: { trigger: "lib/admin/actions › nudgeHouse (Admin › Houses › Nachfrage)", to: "account", category: "nearby", mandatory: false, email: "daily", push: true, inApp: false, path: "/houses" },
   // A compatible person for a Find people search (lib/findAlerts › newPerson; later a Cloud Function on a new search).
   searchPerson: { trigger: "lib/findAlerts › useFindAlerts (newPerson)", to: "account", category: "nearby", mandatory: false, email: "daily", push: true, inApp: true, path: "/go" },
+  // A House you saved changed – last spot, price, someone joined, full (CLAUDE.md "Merken als Beobachten"). Watching, so no push spam: in the
+  // app and the daily bundle, push only for the last spot / full (the lines decide nothing about channels – one entry for all four).
+  savedWatch: { trigger: "components/notify/SavedWatchBridge › SavedWatchBridge", to: "account", category: "nearby", mandatory: false, email: "daily", push: true, inApp: true, path: "/you" },
   newHouse: { trigger: "store › announceToSearches", to: "account", category: "nearby", mandatory: false, email: "weekly", push: true, inApp: true, path: "/houses" },
   // "Tell me when one opens" from an empty search (CLAUDE.md "Explore-Suche ohne Treffer"): asked for, so push and email right away.
   placeOpened: { trigger: "store › announceToSearches", to: "account", category: "nearby", mandatory: false, email: "instant", push: true, inApp: true, path: "/houses" },
@@ -168,6 +171,10 @@ export const EVENT_OF: Record<NotifyEventKey, CatalogId> = {
   newMessage: "chatMessage",
   hostOpened: "newHouse",
   findNewHouse: "newHouse",
+  savedLastSpot: "savedWatch",
+  savedPriceChanged: "savedWatch",
+  savedJoined: "savedWatch",
+  savedFull: "savedWatch",
   findNewPerson: "searchPerson",
   autoStarted: "searchPerson",
   searchOpened: "placeOpened",

@@ -275,7 +275,7 @@ function ShareLink({ stay }: { stay: Stay }) {
 }
 
 /** The friend link of a House: made on first use, holding the chosen spots (the host always, a member once paid); copy and share. */
-function useFriendLink(stay: Stay) {
+export function useFriendLink(stay: Stay) {
   const t = useTranslations("invite");
   const tCommon = useTranslations("common");
   const store = useStore();

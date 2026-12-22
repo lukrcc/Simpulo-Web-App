@@ -13,7 +13,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { SimpuloQR } from "@/components/SimpuloQR";
 import { buttonStyles } from "@/components/ui/ActionButton";
-import { Textarea } from "@/components/ui/Input";
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { useToast } from "@/components/ui/Toast";
@@ -29,7 +28,6 @@ import { cn, firstName } from "@/lib/utils";
 /** What the pop-up sends: the note, the people asked along (ids) and the link invites' tokens; `done` once it went out. */
 export type RequestPanelSend = (input: { message: string; friends: string[]; links: string[] }, done: () => void) => void;
 
-const NOTE_MAX = 300;
 /** How long the confirmation stays before the pop-up closes. */
 const CONFIRM_MS = 2200;
 const SEARCH_MAX = 5;
@@ -38,7 +36,7 @@ const chip = "inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-small 
 const absolute = (path: string) => (typeof window === "undefined" ? path : `${window.location.origin}${path}`);
 
 /** The House someone is already in (host or accepted) on these dates – the per-person conflict line. */
-function useBusyIn(stay: Stay) {
+export function useBusyIn(stay: Stay) {
   const store = useStore();
   return (userId: string): Stay | undefined =>
     store.stays.find(
@@ -51,7 +49,7 @@ function useBusyIn(stay: Stay) {
 }
 
 /** The link's three ways out: Copy (with "Copied ✓"), WhatsApp (wa.me with the text), QR code. */
-function LinkShare({ stay, token }: { stay: Stay; token: string }) {
+export function LinkShare({ stay, token }: { stay: Stay; token: string }) {
   const t = useTranslations("house.page.requestPanel");
   const showToast = useToast();
   const [copied, setCopied] = useState(false);
@@ -96,7 +94,7 @@ function LinkShare({ stay, token }: { stay: Stay; token: string }) {
   );
 }
 
-function Shell({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Shell({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const t = useTranslations("house.page.requestPanel");
   return (
     <ModalOverlay open onClose={onClose} labelledBy="request-dialog-title" panelClassName="flex max-h-[90svh] w-full flex-col overflow-hidden rounded-t-3xl bg-(--surface) text-ink shadow-(--panel-solid-shadow) md:w-[min(520px,calc(100vw-48px))] md:rounded-3xl">
@@ -113,7 +111,7 @@ function Shell({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-export function RequestDialog({ stay, left, onSend, onClose }: { stay: Stay; left: number; onSend: RequestPanelSend; onClose: () => void }) {
+export function RequestDialog({ stay, left, withFriend = false, onSend, onClose }: { stay: Stay; left: number; /** From an open spot (CLAUDE.md "Open spot – einladen"): one friend link already in – two spots, the host decides on both. */ withFriend?: boolean; onSend: RequestPanelSend; onClose: () => void }) {
   const t = useTranslations("house.page.requestPanel");
   const store = useStore();
   const host = findUser(store, stay.hostId);
@@ -122,13 +120,16 @@ export function RequestDialog({ stay, left, onSend, onClose }: { stay: Stay; lef
   const busyIn = useBusyIn(stay);
   const people = useYourPeople().filter((p) => p.user.id !== stay.hostId);
   const [friends, setFriends] = useState<string[]>([]);
-  const [links, setLinks] = useState<string[]>([]);
+  const [links, setLinks] = useState<string[]>(() => (withFriend && left > 1 ? [makeInviteToken()] : []));
   const [query, setQuery] = useState("");
-  const [note, setNote] = useState("");
+  // No note (CLAUDE.md "Join-Sheet ohne Nachricht"): the host decides from the profile.
+  const note = "";
+  const tPay = useTranslations("house.page.detail");
   const [sent, setSent] = useState(false);
   // A Content house (CLAUDE.md "Content house"): joining needs the OK to be filmed in shared spaces.
   const [filmOk, setFilmOk] = useState(false);
   const needsFilmOk = Boolean(stay.contentHouse) && !filmOk;
+  const short = false;
   const latestClose = useRef(onClose);
   useEffect(() => {
     latestClose.current = onClose;
@@ -144,7 +145,6 @@ export function RequestDialog({ stay, left, onSend, onClose }: { stay: Stay; lef
   const full = used >= room;
   const toggle = (id: string) => setFriends((f) => (f.includes(id) ? f.filter((x) => x !== id) : f.length + links.length < room ? [...f, id] : f));
   const addLink = () => !full && setLinks((l) => [...l, makeInviteToken()]);
-  const spots = 1 + used;
 
   // Everyone on Simpulo (mock list): name or @handle; not me, not the host, not already a chip.
   const results = useMemo(() => {
@@ -173,8 +173,6 @@ export function RequestDialog({ stay, left, onSend, onClose }: { stay: Stay; lef
       </span>
     );
   };
-
-  const templates = [t("templates.excited", { host: hostName }), t("templates.question", { host: hostName })];
 
   return (
     <Shell title={t("titleHouse", { title: stay.title })} onClose={onClose}>
@@ -240,19 +238,7 @@ export function RequestDialog({ stay, left, onSend, onClose }: { stay: Stay; lef
               </ul>
             )}
           </section>
-          <section>
-            <h3 className="mb-2 text-small font-semibold text-ink">{t("note", { host: hostName })}</h3>
-            <div className="mb-2 flex flex-wrap gap-2">
-              {templates.map((line) => (
-                <button key={line} type="button" onClick={() => setNote(line.slice(0, NOTE_MAX))} className={cn(chip, "h-8 bg-(--fill) text-ink hover:bg-ink/10")}>
-                  {line}
-                </button>
-              ))}
-            </div>
-            <Textarea value={note} onChange={(e) => setNote(e.target.value.slice(0, NOTE_MAX))} rows={3} maxLength={NOTE_MAX} placeholder={t("notePlaceholder", { host: hostName })} aria-label={t("note", { host: hostName })} className="min-h-0 resize-none" />
-            <p className="mt-1 text-right text-small text-muted tabular-nums">{note.length} / {NOTE_MAX}</p>
-          </section>
-          <p className="text-small text-muted">{t("moneyGroup", { spots, host: hostName })}</p>
+          <p className="text-small text-muted">{tPay("payAfterHost", { host: hostName })}</p>
           {stay.contentHouse && (
             <label data-film-consent className="flex cursor-pointer items-start gap-3 text-body text-ink">
               <input type="checkbox" checked={filmOk} onChange={(e) => setFilmOk(e.target.checked)} className="mt-1 size-4 shrink-0 accent-(--text)" />
@@ -262,11 +248,11 @@ export function RequestDialog({ stay, left, onSend, onClose }: { stay: Stay; lef
               </span>
             </label>
           )}
-          <button type="button" disabled={needsFilmOk} onClick={() => onSend({ message: note, friends, links }, () => {
+          <button type="button" disabled={needsFilmOk || short} onClick={() => onSend({ message: note, friends, links }, () => {
                 setSent(true);
                 // The first request to join: "What are you into?" once (CLAUDE.md "Interessen, Skills, Crew-Art") – after the confirmation.
                 window.setTimeout(askIntoOnce, 1800);
-              })} className={cn(buttonStyles("brand", "md"), "w-full", needsFilmOk && "pointer-events-none opacity-40")} data-preview-action>
+              })} className={cn(buttonStyles("brand", "md"), "w-full", (needsFilmOk || short) && "pointer-events-none opacity-40")} data-preview-action>
             {t("send")} →
           </button>
         </div>

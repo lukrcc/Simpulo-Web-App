@@ -45,6 +45,7 @@ import { useDevSetting } from "@/lib/devSettings";
 import { almostFits, matchedHouses, matchedSeekers, matchingHouses, matchingSeekers, resultOf, type AlmostMiss, type FindResult } from "@/lib/findMatch";
 import { useSearchStates } from "@/lib/searchLifecycle";
 import { Shelf } from "@/components/ui/Shelf";
+import { ProfileOriginProvider, type ProfileOrigin } from "@/components/profile/ProfileModal";
 import { deleteFindSearch, isLiveSearch, newFindSearchId, saveFindSearch, searchExpiry, useFindSearches, type FindSearch } from "@/lib/findSearches";
 import { IDEAS } from "@/lib/data/ideas";
 import type { Stay } from "@/lib/types";
@@ -82,6 +83,9 @@ interface PlacePick {
 
 /** Single choices move on by themselves (where only with "Open to anywhere"). */
 const AUTO_MS = 300;
+
+/** Cards opened from the result are a match (CLAUDE.md "Profil-Popup: Aktionen nach Kontext"). */
+const FIND_ORIGIN: ProfileOrigin = { context: { kind: "findPeople" } };
 
 export function GoSomewhere() {
   const t = useTranslations("explore.go");
@@ -635,7 +639,7 @@ export function GoSomewhere() {
     const withGroup = Boolean(groupCard) && shownPeople.length >= GROUP_PROPOSAL_MIN_OTHERS;
     const tile = "flex min-h-[9.5rem] flex-col gap-2 rounded-(--card-radius) bg-(--group-bg) p-4";
     return (
-      <>
+      <ProfileOriginProvider origin={FIND_ORIGIN}>
         <div data-go data-find-result className="relative flex animate-[fade-in_200ms_ease-out] flex-col gap-(--section-gap) pb-(--tabbar-safe) pt-[clamp(16px,4dvh,48px)] motion-reduce:animate-none">
           {/* a) The header row: the title by result, a short line; Edit search and Done as normal buttons. */}
           <div className="page-grid flex flex-wrap items-end justify-between gap-4">
@@ -769,7 +773,7 @@ export function GoSomewhere() {
             ))}
           </div>
         </Sheet>
-      </>
+      </ProfileOriginProvider>
     );
   }
 

@@ -4,11 +4,11 @@
 // The model (the spec's names → the stored JoinRequest): houseId = stayId · requesterId = userId · members · note = message · createdAt ·
 // expiresAt (= createdAt + 48 h) · status pending | accepted | declined – "withdrawn" removes the request (withdrawRequest), as a single
 // request always did. The requester is the first member and always "confirmed".
-import { DEADLINE_HOURS } from "@/config/policies";
+import { INVITE_HOLD_H } from "@/config/policies";
 import type { GroupMember, JoinRequest } from "./types";
 
 /** How long the people asked along have to confirm – the request's own 48 hours. */
-export const GROUP_CONFIRM_HOURS = DEADLINE_HOURS.payment;
+export const GROUP_CONFIRM_HOURS = INVITE_HOLD_H;
 
 export const groupExpiry = (createdAt: string) => new Date(new Date(createdAt).getTime() + GROUP_CONFIRM_HOURS * 3_600_000).toISOString();
 

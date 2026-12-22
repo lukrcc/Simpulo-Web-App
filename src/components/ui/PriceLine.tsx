@@ -7,7 +7,7 @@ import type { Currency, Stay } from "@/lib/types";
 import { usePreferredCurrency } from "@/lib/usePreferredCurrency";
 import { useStore } from "@/lib/store";
 import { useHydrated } from "@/lib/useHydrated";
-import { housePriceParts } from "@/lib/pricing";
+import { getHousePrice, housePriceParts } from "@/lib/pricing";
 import { formatMoney } from "@/lib/formatMoney";
 
 type PricedStay = Pick<Stay, "accommodationStatus" | "pricePerPerson" | "budgetPerPerson" | "currency"> & Partial<Pick<Stay, "hostFeePerPerson" | "hostId">>;
@@ -35,20 +35,22 @@ export function useViewerPrice(stay: PricedStay & Partial<Pick<Stay, "priceCap">
   return format.viewerPrice(stay, currency, locale, viewer);
 }
 
-/** One price on a photo card: "€560 pp" and a small grey "est." after it for a variable price. */
-export function CardPrice({ stay, className, as: Tag = "p", approx = false }: { stay: PricedStay & Partial<Pick<Stay, "priceCap">>; className?: string; /** "span" inside a line of its own */ as?: "p" | "span"; /** An idea (CLAUDE.md "Mock auf ~250 Karten"): "~€X pp est." – the middle of its budget */ approx?: boolean }) {
+/**
+ * One price on every card (CLAUDE.md "House-Karten: Avatar-Gruppe + Preiszeile"): "€660 pp", a range "€570–€740 pp", "≈ " in front only when
+ * converted – from getHousePrice (the one price function) and formatMoney. No "est.", no "at 6 of 6" on cards: the House page tells that.
+ * `approx` (ideas) is kept for the callers but shows the same format.
+ */
+export function CardPrice({ stay, className, as: Tag = "p" }: { stay: PricedStay & Partial<Pick<Stay, "priceCap">>; className?: string; /** "span" inside a line of its own */ as?: "p" | "span"; approx?: boolean }) {
   const t = useTranslations("common");
-  const mid = approx && stay.budgetPerPerson ? Math.round((stay.budgetPerPerson.min + stay.budgetPerPerson.max) / 2) : null;
-  const price = useViewerPrice(mid === null ? stay : { ...stay, budgetPerPerson: { min: mid, max: mid } });
-  return (
-    <Tag className={className}>
-      {approx && "~"}
-      {price.label}
-      {price.estimated && <span className="ml-1 text-small font-medium opacity-70">{t("estimated")}</span>}
-      {/* An outside House: the price holds with every spot filled (CLAUDE.md "Preisaufteilung"). */}
-      {price.atCrew && <span data-price-at-crew className="ml-1 text-small font-medium opacity-70">{t("priceAtCrewShort", { count: price.atCrew })}</span>}
-    </Tag>
-  );
+  const code = usePreferredCurrency() ?? "EUR";
+  const locale = useFormatLocale();
+  const viewer = usePriceViewer();
+  const price = getHousePrice(stay as Parameters<typeof getHousePrice>[0], code, viewer);
+  if (!price) return <Tag className={className}>{t("budgetTbd")}</Tag>;
+  // getHousePrice already converted to the viewer's currency – formatMoney formats it exactly; the "≈" says it was converted.
+  const one = (n: number) => formatMoney(n, code, code, locale);
+  const shown = (code !== stay.currency ? "≈ " : "") + (price.max && price.max > price.amount ? `${one(price.amount)}–${one(price.max)}` : one(price.amount));
+  return <Tag className={className}>{t(price.from ? "pricePerPersonFrom" : "pricePerPersonShort", { price: shown })}</Tag>;
 }
 
 export function useViewerPriceLabel(stay: PricedStay): string {

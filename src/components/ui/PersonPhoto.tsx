@@ -20,14 +20,14 @@ interface PersonPhotoProps {
 const TONES = Array.from({ length: 8 }, (_, i) => `var(--avatar-tone-${i + 1})`);
 
 /** A stable tone from the name (the same person, the same colour everywhere). */
-function toneOf(name: string): string {
+export function toneOf(name: string): string {
   let h = 0;
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return TONES[h % TONES.length];
 }
 
 /** "Ingrid" → "I", "Mateo Ruiz" → "MR". */
-function initialsOf(name: string): string {
+export function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return parts.length === 0 ? "" : parts.length === 1 ? parts[0].charAt(0).toUpperCase() : (parts[0].charAt(0) + parts.at(-1)!.charAt(0)).toUpperCase();
 }

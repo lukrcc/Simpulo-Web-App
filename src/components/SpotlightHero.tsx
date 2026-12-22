@@ -18,13 +18,12 @@ import {
 } from "react";
 import { buttonStyles } from "@/components/ui/ActionButton";
 import { MEDIA } from "@/config/breakpoints";
-import { AvatarStack } from "@/components/ui/Avatar";
 import { CardStatusChip } from "@/components/HouseCard";
 import { CardTab } from "@/components/ui/CardTab";
 import { cardGradient, cardTextShadow } from "@/components/ui/glass";
 import { CardPrice } from "@/components/ui/PriceLine";
+import { CardCrew } from "@/components/HouseCard";
 import { useNotchClip } from "@/components/ui/notch";
-import { CrewAvatars } from "@/components/ui/CrewAvatars";
 import { CarouselControls } from "@/components/ui/CarouselControls";
 import { Img } from "@/components/ui/Img";
 import { VerifiedBadge } from "@/components/ui/VerifiedBadge";
@@ -417,16 +416,8 @@ function Slide({ ref, cardRef, dimRef, stay, host, guests, index, isActive, coun
               )}
             </div>
             <div className="flex flex-col items-center gap-2 md:items-start md:gap-4">
-              {!stay.isExample && (
-                <>
-                  <div className="md:hidden">
-                    <AvatarStack users={[host, ...guests]} />
-                  </div>
-                  <div className="hidden md:block">
-                    <CrewAvatars host={host} members={guests} stay={stay} />
-                  </div>
-                </>
-              )}
+              {/* The same crew group as every House card (HouseCard › CardCrew): joined people only, the host is in the tab. */}
+              {!stay.isExample && <CardCrew stay={stay} />}
               {/* Phones: glass pill over the photo; md+: a secondary button (visual only there – the whole slide is the link). */}
               <Link
                 href={href}

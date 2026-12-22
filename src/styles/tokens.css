@@ -15,6 +15,9 @@
 
 /* ── Constants ── */
 :root {
+  /* House cards (CLAUDE.md "House-Karten: Avatar-Gruppe + Preiszeile"): the ring round the crew faces and the "+n" circle – the card's dark
+     photo overlay at its foot (shadeOf in HouseCard: black 86 %), the same in light and dark mode. */
+  --card-face-ring: rgb(0 0 0 / 0.86);
   /* Manage's light tiles (CLAUDE.md "Manage – Farbköpfe"): a soft tint in the head, a round icon in full colour – the same in both modes. */
   --tile-going: #3b82f6;
   --tile-hosting: #14b8a6;
@@ -38,6 +41,8 @@
      Picked = a 1.5px edge in the text colour (light black, dark white), no fill (+ a small tick on tiles). Main buttons = black with light words
      (dark: light with dark words, --action-bg / --action-text). Red count badges (--badge-red #FF3B30) are not orange and stay. */
   --signal: #f0633a;
+  /* The liked heart (CLAUDE.md "Herz in Simpulo-Orange"): filled in exactly the logo's "o" – the one other place orange may stand. Same in dark. */
+  --brand-accent: var(--signal);
   --brand: var(--signal);
   /* --accent no longer orange: every control that read it (tabs' underline, sliders, dots, filter counts) follows the text colour. */
   --accent: var(--text);

@@ -10,6 +10,7 @@ import { useSearchParams } from "next/navigation";
 import { RequireLogin } from "@/components/auth/RequireLogin";
 import { YouPeople, YouPeopleAll } from "@/components/you/YouPeople";
 import { YourSeries } from "@/components/you/YourSeries";
+import { SavedZone } from "@/components/you/SavedZone";
 import { BackText } from "@/components/ui/BackButton";
 import { FindPeople } from "@/components/views/FindPeople";
 import { YourHouses } from "@/components/views/YourHouses";
@@ -38,6 +39,8 @@ function YouContent() {
   return (
     <div data-you-page className="flex flex-col gap-(--section-gap) pb-(--section-gap) pt-6">
       <YourHouses embedded />
+      {/* Saved = watching (CLAUDE.md "Merken als Beobachten"): the heart's list lives here, not in the navigation. */}
+      {today && <SavedZone today={today} />}
       <YourSeries me={me} />
       {today && <YouPeople me={me} today={today} />}
     </div>

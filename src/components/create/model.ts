@@ -552,27 +552,71 @@ export function runAgainForm(source: Stay, crewIds: string[], seriesTitle: strin
  * "Run this" (CLAUDE.md "Community-Formate"): a House from someone's format – theme, rules, flow, kind of place, the format's title; place,
  * dates and crew chosen new; the format's picture as cover (a typographic card has none – then the host adds a photo). Credit "Format by".
  */
-export function formatForm(source: Stay, format: { id: string; title: string; hostId: string; image: { kind: string; src?: string } }): FormState {
+export function formatForm(source: Stay, format: { id: string; title: string; hostId: string; image: { kind: string; src?: string }; nights?: number; priceGuide?: { min: number; max: number; currency: string } | null }): FormState {
   const base = againForm(source, []);
   const src = format.image.kind !== "type" ? format.image.src : undefined;
+  const step = nearestDurationStep(format.nights ?? 30);
   return {
     ...base,
     title: format.title.slice(0, TITLE_MAX_NEW),
     titleEdited: true,
-    region: "",
-    city: "",
+    // The place stays (city, region) – the exact accommodation, its link and price never (CLAUDE.md "Ideas aus Houses").
     placeId: "",
     simpuloPlaceId: "",
     placeMode: "together",
+    // The length as a suggestion, the dates new.
+    datesMode: "flexible",
+    durationStep: step,
+    durationDays: DURATION_STEPS[step].days,
+    // The price only as a guide: the rounded range, to change.
+    budgetMin: format.priceGuide ? String(format.priceGuide.min) : "",
+    budgetMax: format.priceGuide ? String(format.priceGuide.max) : "",
     inviteIds: [],
     againFrom: "",
     seriesId: "",
     seasonNumber: 0,
+    // The idea's picture, filled in – "Add a photo" replaces it.
     photos: src ? [src] : [],
     coverImage: src ? { src } : null,
     photoPicked: Boolean(src),
     formatFrom: format.id,
     formatHostId: format.hostId,
+  };
+}
+
+/**
+ * "Run this" for an idea without a source House (the mock ideas of "Proven ideas", lib/data/provenIdeas): the same takeover as formatForm,
+ * read from the idea itself – title, concept, theme and who it's for, city, house rules, kind of place, spots, the length and a price guide.
+ */
+export function ideaForm(idea: { id: string; title: string; hostId: string; theme: string; people: string[]; place: string; rules: string[]; accommodationType?: string; spots: number; concept: string; image: { kind: string; src?: string }; nights?: number; priceGuide?: { min: number; max: number; currency: string } | null }): FormState {
+  const kind = accommodationOf(idea.accommodationType);
+  const src = idea.image.kind !== "type" ? idea.image.src : undefined;
+  const step = nearestDurationStep(idea.nights ?? 30);
+  return {
+    ...initialForm,
+    title: idea.title.slice(0, TITLE_MAX_NEW),
+    titleEdited: true,
+    whyText: idea.concept,
+    vibe: idea.theme as FormState["vibe"],
+    people: idea.people as FormState["people"],
+    city: idea.place,
+    rulesText: idea.rules.join("\n"),
+    accommodationType: kind?.type.id ?? "",
+    accommodationCategory: kind?.category.id ?? "",
+    spotsTotal: idea.spots,
+    placeMode: "together",
+    datesMode: "flexible",
+    durationStep: step,
+    durationDays: DURATION_STEPS[step].days,
+    currency: (idea.priceGuide?.currency ?? initialForm.currency) as FormState["currency"],
+    budgetMin: idea.priceGuide ? String(idea.priceGuide.min) : "",
+    budgetMax: idea.priceGuide ? String(idea.priceGuide.max) : "",
+    budgetTbd: !idea.priceGuide,
+    photos: src ? [src] : [],
+    coverImage: src ? { src } : null,
+    photoPicked: Boolean(src),
+    formatFrom: idea.id,
+    formatHostId: idea.hostId,
   };
 }
 

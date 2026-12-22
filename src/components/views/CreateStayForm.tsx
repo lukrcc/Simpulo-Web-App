@@ -2,7 +2,9 @@
 
 
 import { newSeriesId, nextSeasonNumber, seasonBaseTitle, seriesOf } from "@/lib/data/series";
-import { formatsOf } from "@/lib/formats";
+import { formatsOf, ideasOf } from "@/lib/formats";
+import { MOCK_IDEAS } from "@/lib/data/provenIdeas";
+import { USES_MOCK_DATA } from "@/lib/appMode";
 import { TemplatePublished } from "@/components/create/TemplatePublished";
 import { setFlowBack, useStepHistory } from "@/lib/flowSteps";
 import { FlowShell } from "@/components/flow/FlowShell";
@@ -57,6 +59,7 @@ import { hasCoverPhoto,
   SEASON_PARAM,
   runAgainForm,
   formatForm,
+  ideaForm,
   EDIT_REQUIRED_STEPS,
   EXTRAS,
   EXTRAS_STEP,
@@ -380,11 +383,12 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   }
   // "Run this" (CLAUDE.md "Community-Formate"): ?format=<id> – theme, rules, flow and kind of place from the format; place and dates new.
   if (formatId && !formatApplied && today) {
-    const format = formatsOf(store, today, Date.parse(`${today}T12:00:00Z`)).find((f) => f.id === formatId);
+    const format = ideasOf(formatsOf(store, today, Date.parse(`${today}T12:00:00Z`)), USES_MOCK_DATA ? MOCK_IDEAS : []).find((f) => f.id === formatId);
     const source = format && store.stays.find((s) => s.id === format.sourceId);
-    if (format && source) {
+    if (format) {
       setFormatApplied(true);
-      const filled = formatForm(source, format);
+      // An idea without a House behind it (mock ideas) is read from the idea itself.
+      const filled = source ? formatForm(source, format) : ideaForm(format);
       setForm(filled);
       setContinuing(null);
       setSkip(new Set(answeredBy(filled)));

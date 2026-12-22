@@ -6,6 +6,10 @@
 import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { hidesPhotoUntilAccepted } from "@/lib/privacy";
 import { knownThrough } from "@/lib/yourPeople";
+import { useIntoName } from "@/components/profile/IntoSkills";
+import { useLivingRows } from "@/components/profile/livingRows";
+import { isInto } from "@/lib/crewProfile";
+import { sharedPeople } from "@/lib/profile";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -18,7 +22,6 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { ConfirmSheet } from "@/components/ui/ConfirmSheet";
 import { MoreMenu } from "@/components/ui/MoreMenu";
-import { SocialLinks } from "@/components/SocialLinks";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/Toast";
 import { VerifiedBadge } from "@/components/ui/VerifiedBadge";
@@ -293,7 +296,6 @@ export function RequestRow({ request, applicant, stay }: { request: JoinRequest;
   const firstName = applicant.name.split(" ")[0];
   // Mutual people: someone the host lived with whom the guest lived with too (lib/yourPeople.ts).
   const known = knownThrough(store, stay.hostId, applicant.id);
-  const router = useRouter();
   // Spots held by open invites count as taken – a full crew can't take anyone else.
   const waitlist = request.status === "waitlist_requested";
   const now = useNow();
@@ -333,7 +335,7 @@ export function RequestRow({ request, applicant, stay }: { request: JoinRequest;
             </span>
             <span className="text-small text-ink">
               {t("group", {
-                names: group.map((m) => (m.userId ? (store.users.find((u) => u.id === m.userId)?.name.split(" ")[0] ?? "") : t("groupLink"))).join(" + "),
+                names: t("comesWith", { names: group.slice(1).map((m) => (m.userId ? (store.users.find((u) => u.id === m.userId)?.name.split(" ")[0] ?? "") : t("groupLink"))).join(" & ") }),
                 spots: groupSize,
                 confirmed: confirmedCount(request),
                 total: group.length,
@@ -345,20 +347,13 @@ export function RequestRow({ request, applicant, stay }: { request: JoinRequest;
           {f.ageAndCountry(applicant, true)} · {f.day(request.createdAt)}
           {applicant.photos.length === 0 && ` · ${t("noPhoto")}`}
         </p>
-        <SocialLinks user={applicant} variant="icons" className="mt-1 empty:hidden" />
-        {/* No "Lived in n Houses · no cancellations" (CLAUDE.md "Profil final", 8) – only someone you both know. */}
+        {/* The profile card the host decides from (CLAUDE.md "Join-Sheet ohne Nachricht"): interests, "Good to know", whom you both know – no note. */}
+        <RequestProfile applicant={applicant} hostId={stay.hostId} />
         {known.length > 0 && (
           <p data-request-track className="mt-2 flex items-center gap-1.5 text-small font-semibold text-ink">
             <Avatar user={known[0]} size="xs" />
             {t("track.livedWith", { name: known[0].name.split(" ")[0] })}
           </p>
-        )}
-        {/* The guest's note for the host (from the request window). */}
-        {request.message.trim() && (
-          <div className="mt-2 max-w-[640px]">
-            <p className="text-nav font-semibold text-muted">{t("note")}</p>
-            <p className="mt-1 text-body text-ink">{request.message}</p>
-          </div>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-3">
           {!isFull && (
@@ -371,10 +366,6 @@ export function RequestRow({ request, applicant, stay }: { request: JoinRequest;
               {t("accept")}
             </Button>
           )}
-          {/* The host may write to someone who asked (DIRECT_MESSAGE_POLICY): a direct chat about this House. */}
-          <Button variant="secondary" onClick={() => router.push(`/messages?id=${store.openDirectThread(stay.id, applicant.id)}`)}>
-            {t("message")}
-          </Button>
           <Button
             variant="tertiary"
             onClick={() => {
@@ -382,12 +373,48 @@ export function RequestRow({ request, applicant, stay }: { request: JoinRequest;
               showToast(t("declinedToast"), "done", undefined, { ms: UNDO_MS, action: { label: t("undo"), onClick: () => undoDecline(request.id) } });
             }}
           >
-            {t("notAFit")}
+            {t("decline")}
           </Button>
         </div>
         {left !== null && <p className={cn("mt-2 text-small", left < REQUEST_POLICY.urgentHours ? "text-ink" : "text-muted")}>{t("expiresIn", { hours: left })}</p>}
       </div>
     </li>
+  );
+}
+
+/** The requester as a short profile card: up to 4 interests, "Good to know" (the living rows), whom the host and they both know. */
+function RequestProfile({ applicant, hostId }: { applicant: User; hostId: string }) {
+  const t = useTranslations("houses.requests");
+  const store = useStore();
+  const intoName = useIntoName();
+  const rows = useLivingRows(applicant, "hostReviewingRequest");
+  const into = (applicant.into ?? []).filter(isInto).slice(0, 4);
+  const both = sharedPeople(store, hostId, applicant.id);
+  return (
+    <div data-request-profile className="mt-2 flex max-w-[640px] flex-col gap-2">
+      {into.length > 0 && (
+        <ul aria-label={t("into")} className="flex flex-wrap gap-1.5">
+          {into.map((k) => (
+            <li key={k} className="rounded-full bg-(--fill) px-3 py-1 text-small text-ink">
+              {intoName(k)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {rows.length > 0 && (
+        <ul aria-label={t("goodToKnow")} className="grid grid-cols-2 gap-x-4 gap-y-1 md:grid-cols-3">
+          {rows.slice(0, 6).map((r) => (
+            <li key={r.key} className="flex min-w-0 items-center gap-1.5 text-small text-ink">
+              <span aria-hidden className="w-4 shrink-0 text-center text-caption">
+                {r.emoji}
+              </span>
+              <span className="truncate">{r.text}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {both.length > 0 && <p className="text-small text-muted">{t("bothKnow", { names: both.slice(0, 2).map((u) => u.name.split(" ")[0]).join(" & "), count: Math.max(0, both.length - 2) })}</p>}
+    </div>
   );
 }
 

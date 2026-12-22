@@ -10,7 +10,7 @@ import { useFormatMoney } from "@/lib/formatMoney";
  * `currency`: the House's. `inViewerCurrency`: shown in the viewer's one currency with "≈" when converted (the House page – one currency per
  * page, CLAUDE.md "Einheitliche Währung pro Nutzer"); without it exactly what's charged (the pay step).
  */
-export function ShareBreakdown({ rentShare, service, currency, inViewerCurrency = false }: { rentShare: number; service: number; currency: string; inViewerCurrency?: boolean }) {
+export function ShareBreakdown({ rentShare, service, currency, inViewerCurrency = false, breakdown = false }: { rentShare: number; service: number; currency: string; inViewerCurrency?: boolean; /** Rent share · Simpulo service folded under it – ONLY in the pay step (CLAUDE.md "Preis all-in, Aufschlüsselung nur beim Bezahlen") */ breakdown?: boolean }) {
   const t = useTranslations("shareBreakdown");
   const fm = useFormatMoney();
   const money = (n: number) => (inViewerCurrency ? fm.money(n, currency) : fm.charged(n, currency));
@@ -20,7 +20,7 @@ export function ShareBreakdown({ rentShare, service, currency, inViewerCurrency 
         <span className="text-body text-muted">{t("yourShare")}</span>
         <span className="text-h2 font-semibold text-ink tabular-nums">{money(rentShare + service)}</span>
       </p>
-      {service > 0 && (
+      {breakdown && service > 0 && (
         <details className="group rounded-2xl bg-(--fill) px-4 py-2.5">
           <summary className="flex cursor-pointer list-none items-center justify-between text-small font-semibold text-ink">
             {t("included")}

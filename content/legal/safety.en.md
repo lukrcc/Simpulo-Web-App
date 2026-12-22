@@ -17,7 +17,7 @@ Every request needs the host's yes. Hosts can ask for verified guests only. You 
 
 ## Paying safely {#safety-payments}
 
-You pay through Simpulo, only after the host said yes and the crew is complete. If the host doesn't confirm the booking within {{payment.bookingHours}} hours, everyone gets their share back. Never pay outside Simpulo.
+You pay through Simpulo, only after the host said yes. If the host doesn't confirm the booking within {{payment.bookingHours}} hours, everyone gets their share back. Never pay outside Simpulo.
 
 ## At the House {#safety-onSite}
 

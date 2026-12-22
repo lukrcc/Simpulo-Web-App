@@ -7,7 +7,7 @@
 // rule change (it becomes a vote); asking for shares, taking requests, removing people and the settings are the host's. An empty tile says one
 // sentence and offers its action. ?focus=<tile> (or pay/requests/invite/booking) scrolls to a tile and lights it up; pay opens the pay sheet.
 import { ShareBreakdown } from "@/components/ui/ShareBreakdown";
-import { priceForMember } from "@/lib/pricing";
+import { isExternalHouse, priceForMember } from "@/lib/pricing";
 import { JOIN_MODES, joinModeOf } from "@/lib/houseModel";
 import { openContactSimpulo } from "@/lib/contactSimpulo";
 import { PLACES_OWNER } from "@/lib/placesOwner";
@@ -708,6 +708,20 @@ function SettingsBody({ stay }: { stay: Stay }) {
           ))}
         </div>
       </section>
+      {/* An outside House's listing link (CLAUDE.md "Externe Houses – ein Bild, Link-Sichtbarkeit"): the crew only (default) or everyone. */}
+      {isExternalHouse(stay) && (
+        <section className="flex flex-col gap-2">
+          <h3 className="text-small font-semibold text-ink">{t("linkVisibility")}</h3>
+          <div role="radiogroup" aria-label={t("linkVisibility")} className="flex flex-wrap gap-2">
+            {(["members", "public"] as const).map((v) => (
+              <PanelCapsule key={v} role="radio" aria-checked={(stay.linkVisibility ?? "members") === v} on={(stay.linkVisibility ?? "members") === v} onClick={() => store.patchHouse(stay.id, { linkVisibility: v })}>
+                {t(`linkVisibilityOption.${v}`)}
+              </PanelCapsule>
+            ))}
+          </div>
+          <p className="text-small text-muted">{t("linkVisibilityHint")}</p>
+        </section>
+      )}
       <ShareFormatSwitch stay={stay} />
     </div>
   );

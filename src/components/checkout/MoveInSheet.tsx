@@ -6,7 +6,7 @@ import { useFormatMoney } from "@/lib/formatMoney";
 import { Confetti } from "@/components/ui/Confetti";
 import type { RoomTier } from "@/config/houses";
 import { useRoomFactors } from "@/lib/houses/useRoomFactors";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Info } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
@@ -23,7 +23,7 @@ import { readFeatureFlag } from "@/lib/featureFlags";
 import { houseTypeOf, includedOfferOf, offerOf, optionalExtrasOf } from "@/lib/houseModel";
 import { useAnimatedNumber } from "@/lib/useAnimatedNumber";
 import { useRoomPrices } from "@/components/stay/useRoomPrices";
-import { isExternalHouse } from "@/lib/pricing";
+import { alignToShown, housePricePerPerson, isExternalHouse } from "@/lib/pricing";
 import { crewThreadId } from "@/lib/links";
 import { balanceOf, capFor, feeOf, moveInQuote, type HouseMoney } from "@/lib/payments/money";
 import { mockEngine, moneyAct, tierOf } from "@/lib/payments/money/client";
@@ -93,7 +93,10 @@ function MoveInFlow({ stay, rest, onClose }: { stay: Stay; rest: boolean; onClos
   const tier = chosenRoom?.tier ?? tierOf(stay, me, store.joinRequests, factors);
   const extras = optionalExtrasOf(stay);
   const member = { tier, ...span, ...(addOns.length ? { addOns } : {}) };
-  const mq = moveInQuote(plan, member, today);
+  const raw = moveInQuote(plan, member, today);
+  // The sum = the price shown on the card and the capsule (never another number) – lib/pricing alignToShown.
+  const aligned = alignToShown(raw, housePricePerPerson(stay, stay.currency, me));
+  const mq = { ...raw, ...aligned, max: raw.max !== null && raw.max > aligned.total ? raw.max : null };
   const room: RoomShare | undefined = chosenRoom && { label: chosenRoom.label, tier: chosenRoom.tier, factor: chosenRoom.factor, share: mq.share, cap: null, estimate: stay.accommodationStatus !== "locked" };
   const quote: Quote = {
     currency: mq.currency,
@@ -342,7 +345,18 @@ function AddsUp({ stay, quote, host, extras = [] }: { stay: Stay; quote: Quote; 
         {extras.map((x) => (
           <Line key={x.id} label={`${x.emoji ?? "✨"} ${x.text}`} value={money(x.price)} />
         ))}
-        <Line label={t("simpulo")} sub={t("simpuloWhy")} value={money(quote.fee)} />
+        <Line
+          label={
+            <span className="inline-flex items-center gap-1.5">
+              {t("simpulo")}
+              {/* ⓘ: what the service is – the only place it's explained (CLAUDE.md "Preis all-in, Aufschlüsselung nur beim Bezahlen"). */}
+              <button type="button" aria-label={t("simpuloWhy")} data-tooltip-info={t("simpuloWhy")} className="grid size-5 place-items-center rounded-full text-muted hover:text-ink">
+                <Info aria-hidden className="size-3.5" />
+              </button>
+            </span>
+          }
+          value={money(quote.fee)}
+        />
         <span aria-hidden className="h-px bg-ink/8" />
         <Line strong label={quote.estimated ? t("sumEst") : t("sum")} value={money(quote.total)} />
         {quote.max && <Line muted label={t("neverMore")} value={money(quote.max)} />}

@@ -83,6 +83,13 @@ export function priceForMember(house: PricedStay, member: string | { id: string 
 }
 
 /** An estimate rounded to whole tens (in large currencies – IDR, KRW – to three significant digits). */
+/** A cap ("You never pay more than") rounds UP on the same steps as an estimate – it is a promise, never below the real most. */
+function ceilEstimate(amount: number): number {
+  if (amount < 10_000) return Math.ceil(amount / 10) * 10;
+  const step = 10 ** (Math.floor(Math.log10(amount)) - 2);
+  return Math.ceil(amount / step) * step;
+}
+
 function roundEstimate(amount: number): number {
   if (amount < 10_000) return Math.round(amount / 10) * 10;
   const step = 10 ** (Math.floor(Math.log10(amount)) - 2);
@@ -113,7 +120,8 @@ export function housePricePerPerson(stay: PricedStay, to?: Currency | string | n
   if (stay.rooms?.length && stay.startDate && stay.endDate && stay.id && stay.hostId) {
     const round = stay as PricedRound;
     const quote = priceForStay(round, quoteStayOf(round));
-    return { amount: roundEstimate(convert(fee(quote.amount))), estimated: true, cap: roundEstimate(convert(fee(quote.cap))), currency: code };
+    const amount = roundEstimate(convert(fee(quote.amount)));
+    return { amount, estimated: true, cap: Math.max(amount, ceilEstimate(convert(fee(quote.cap)))), currency: code };
   }
   // Rooms by tier, place booked (CLAUDE.md "Move-in-Konfigurator"): "from" the cheapest free room, without extras – when the rooms differ.
   if (stay.accommodationStatus === "locked" && stay.roomPlan?.length && stay.id && stay.hostId && stay.startDate && stay.endDate) {
@@ -127,10 +135,11 @@ export function housePricePerPerson(stay: PricedStay, to?: Currency | string | n
     return { amount: Math.round(convert(noService ? priceForMember(stay, null).rentShare : priceForMember(stay, asHost ? (viewerId ?? null) : null).total)), estimated: false, cap: null, currency: code };
   if (stay.budgetPerPerson) {
     // No place picked yet: the budget as a range (both ends with the fee), an estimate.
-    const cap = stay.priceCap ? Math.round(convert(fee(stay.priceCap))) : null;
     const low = roundEstimate(convert(fee(stay.budgetPerPerson.min)));
     const top = Math.max(stay.budgetPerPerson.min, stay.budgetPerPerson.max);
     const high = roundEstimate(convert(noService ? Math.round(top) : withFee(top, stay.currency, stayMonths(stay), stayNights(stay))));
+    // The cap (CLAUDE.md "Preis-Obergrenze"): exactly the range's upper end – "€740–€940" and "never more than €940", never €935 beside it.
+    const cap = stay.priceCap ? Math.max(high, low) : null;
     return { amount: low, estimated: true, cap, currency: code, ...(high > low && { max: high }) };
   }
   return null;
@@ -148,6 +157,28 @@ export function housePriceParts(stay: PricedStay, to?: Currency | string | null,
   const hi = (p: GuestPrice) => p.max ?? p.amount;
   return { total, rent: { lo: rent.amount, hi: hi(rent) }, service: { lo: Math.max(0, total.amount - rent.amount), hi: Math.max(0, hi(total) - hi(rent)) } };
 }
+
+/**
+ * The pay step's sum must be the price shown before (CLAUDE.md "Preis all-in, Aufschlüsselung nur beim Bezahlen") – pure. `shown`: the same
+ * price function in the House's currency. A fixed price: rent share + Simpulo service are exactly it; an estimate or a range: kept inside
+ * [shown, upper end]; "from" (the cheapest room) says nothing about another room – unchanged. Only the service moves (the rent share is the
+ * ledger's); host fees and extras stay on top. Returns the parts again, adding up.
+ */
+export function alignToShown(q: { share: number; fee: number; hostFee: number }, shown: GuestPrice | null): { share: number; fee: number; total: number } {
+  const base = q.share + q.fee;
+  let target = base;
+  if (shown && !shown.from) {
+    const lo = shown.amount;
+    const hi = shown.max ?? shown.cap ?? shown.amount;
+    target = !shown.estimated && shown.max === undefined ? lo : Math.min(Math.max(base, lo), Math.max(lo, hi));
+  }
+  const share = Math.min(q.share, target);
+  const fee = target - share;
+  return { share, fee, total: target + q.hostFee };
+}
+
+/** The House page's name for it (CLAUDE.md "Preis-Obergrenze"): capsule, cost card and "You never pay more than" read this one source. */
+export const getHousePrice = housePricePerPerson;
 
 /** The old name – every caller reads the ONE price function (CLAUDE.md "Preisaufteilung": housePricePerPerson). */
 export const guestPrice = housePricePerPerson;

@@ -131,7 +131,12 @@ export type NotifyEventKey =
   // A new Terms version · the account paused · Houses open where the waitlist wanted
   | "termsUpdated"
   | "accountPaused"
-  | "waitlistOpen";
+  | "waitlistOpen"
+  // A saved House changed (CLAUDE.md "Merken als Beobachten", lib/savedWatch.ts)
+  | "savedLastSpot"
+  | "savedPriceChanged"
+  | "savedJoined"
+  | "savedFull";
 
 export const KEY_TYPE: Record<NotifyEventKey, NotificationType> = {
   newRequest: "request_received",
@@ -154,6 +159,10 @@ export const KEY_TYPE: Record<NotifyEventKey, NotificationType> = {
   newMessage: "new_message",
   hostOpened: "house_opened_in_place",
   findNewHouse: "house_opened_in_place",
+  savedLastSpot: "house_opened_in_place",
+  savedPriceChanged: "house_opened_in_place",
+  savedJoined: "house_opened_in_place",
+  savedFull: "house_opened_in_place",
   findNewPerson: "system",
   autoStarted: "crew_invite",
   roomPickTurn: "system",

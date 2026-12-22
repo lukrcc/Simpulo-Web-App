@@ -6,7 +6,7 @@
 // message button; then the bio, the links, "🏠 X Houses · Y people lived with" (counted, never typed) and "Good to know". Your own: a pencil in
 // the band switches the SAME card into editing (the URL stays, the pop-up stays open, the card grows to 560px). What a viewer gets: canSee
 // per field (lib/privacy.ts).
-import { BadgeCheck, Camera, MessageCircle, Pencil, Plus, X } from "lucide-react";
+import { BadgeCheck, Camera, CirclePlus, HelpCircle, MessageCircle, Pencil, Plus, UserPlus, X } from "lucide-react";
 import Link from "next/link";
 import { useFormat } from "@/i18n/format";
 import { useRouter } from "next/navigation";
@@ -27,9 +27,17 @@ import { publicName } from "@/config/privacy";
 import { useDevSetting } from "@/lib/devSettings";
 import { crewThreadId } from "@/lib/links";
 import { profileMetrics } from "@/lib/metrics/profile";
-import { canSee, profilePhotoFor, profileIdOf, userByProfileId, viewAsContext, viewContextOf, type ViewContext } from "@/lib/privacy";
+import { canSee, profilePhotoFor, userByProfileId, viewAsContext, viewContextOf, type ViewContext } from "@/lib/privacy";
 import { isValidHandle, isValidWebsite, normalizeSocialValue } from "@/lib/socialLinks";
 import { isBlocked, isCrewMember, useStore } from "@/lib/store";
+import { InviteToHousePanel } from "@/components/people/InviteToHousePanel";
+import { useProfileModal, useProfileOrigin } from "@/components/profile/ProfileModal";
+import { sayHiDraft } from "@/components/stay/ArcBefore";
+import { inviteHref } from "@/components/create/model";
+import { withEntry } from "@/config/open-house-entries";
+import { useFormatLocale } from "@/i18n/formatLocale";
+import { getProfileActions, invitableHouses, personPlans, relationOf, sharedPeople, type ProfileAction } from "@/lib/profile";
+import { shortNameOf } from "@/lib/shortName";
 import type { Living, SocialLink, SocialPlatform, User } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 import { cn, firstName, LANGUAGES, languageFlag } from "@/lib/utils";
@@ -233,7 +241,7 @@ export function ProfileCard({ user, isMe, editing = false, onEdit, onEditDone, o
   // Counted from completed Houses (host or crew) – never typed: Y = different people, without yourself.
   const metrics = today && canSee(store, user, "numbers", ctx) ? profileMetrics(store, user, today) : null;
   const trust = metrics && (
-    <p data-profile-trust className="text-body text-muted">
+    <p data-profile-trust className="text-small text-muted">
       <span aria-hidden className="mr-1.5">
         {metrics.houses > 0 ? "🏠" : "✨"}
       </span>
@@ -286,6 +294,9 @@ export function ProfileCard({ user, isMe, editing = false, onEdit, onEditDone, o
               ))}
             </p>
           )}
+          {/* Who they are on Simpulo (CLAUDE.md "Profil-Popup: Aktionen nach Kontext"): their coming Houses, the experience, whom you both know. */}
+          {today && <ProfileHeadFacts user={user} today={today} />}
+          {trust}
           {socials && <SocialLinks user={user} variant="full" tone="light" className="mt-1 [&_a]:h-7 [&_a]:text-caption" />}
         </div>
         <div className="-mr-2 -mt-1 flex shrink-0 items-center gap-1">
@@ -320,7 +331,6 @@ export function ProfileCard({ user, isMe, editing = false, onEdit, onEditDone, o
                 </p>
               </section>
             )}
-            {trust}
           </div>
           <div className="flex min-w-0 flex-col gap-3 [&_ul]:mt-1.5 [&_li]:h-7">
             {/* Interests and skills (CLAUDE.md "Interessen, Skills, Crew-Art"): only what is filled in. */}
@@ -348,15 +358,9 @@ export function ProfileCard({ user, isMe, editing = false, onEdit, onEditDone, o
         )}
         {/* Memories (CLAUDE.md "Andenken-Gruppenfoto"): the group photos this person confirmed – only those of Houses the viewer lived in too. */}
         <ProfileMemories user={user} />
-        {/* Someone else's card: one row – "Message" (⅓, light) and "Find a House together" (⅔, the primary), the same height, 8px apart. */}
-        {!isMe && (
-          <div data-profile-actions className="grid grid-cols-[1fr_2fr] gap-2">
-            <MessageButton user={user} />
-            <Link href={`/go?with=${profileIdOf(user.id)}`} className={cn(buttonStyles("primary", "md"), "w-full min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)")}>
-              <span className="truncate">{t("findTogether")}</span>
-            </Link>
-          </div>
-        )}
+        {/* Someone else's card: the actions follow where it opened and what you are to each other (CLAUDE.md "Profil-Popup: Aktionen nach
+            Kontext") – no saving people, no "Open a new House with …" for strangers. */}
+        {!isMe && today && <ProfileActions user={user} today={today} />}
       </div>
     </article>
   );
@@ -395,6 +399,127 @@ function ProfileMemories({ user }: { user: User }) {
   );
 }
 
+/** "Mar" of a "YYYY-MM…" day. */
+function useMonthShort(): (iso: string) => string {
+  const locale = useFormatLocale();
+  return (iso) => new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(new Date(`${iso.slice(0, 7)}-15T00:00:00Z`));
+}
+
+/**
+ * The head's facts: the person's current and coming Houses ("Hosting Surf Bali · Mar", "In IRL Bangkok · Feb" – at most 2, then "+n", each
+ * to the House page; a House they host is public, one they're a guest in only for its own crew, their crew mates and friends) and whom you
+ * both know ("You both know Lena +1" – only when there's someone).
+ */
+function ProfileHeadFacts({ user, today }: { user: User; today: string }) {
+  const t = useTranslations("profile.card");
+  const store = useStore();
+  const month = useMonthShort();
+  const me = store.currentUserId;
+  const close = useProfileModal().closeProfile;
+  const relation = relationOf(store, me, user.id);
+  const plans = personPlans(store, user.id, today).filter(({ stay, role }) => role === "host" || me === user.id || relation !== "stranger" || (me && (stay.hostId === me || isCrewMember(store, stay, me))));
+  const shared = sharedPeople(store, me, user.id);
+  return (
+    <>
+      {plans.length > 0 && (
+        <p data-profile-plans className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-small text-ink">
+          {plans.slice(0, 2).map(({ stay, role }, i) => (
+            <span key={stay.id} className="inline-flex min-w-0 items-center gap-1.5">
+              {i > 0 && <span aria-hidden className="text-muted">·</span>}
+              <Link href={`/house/${stay.slug}`} onClick={close} className="truncate font-semibold underline-offset-4 hover:underline">
+                {t(role === "host" ? "planHost" : "planMember", { house: shortNameOf(stay), month: month(stay.startDate) })}
+              </Link>
+            </span>
+          ))}
+          {plans.length > 2 && <span className="text-muted">{t("plansMore", { count: plans.length - 2 })}</span>}
+        </p>
+      )}
+      {shared.length > 0 && (
+        <p data-profile-shared className="text-small text-muted">
+          {t("bothKnow", {
+            names: shared.length > 2 ? t("bothKnowMore", { names: shared.slice(0, 2).map(firstName).join(", "), count: shared.length - 2 }) : shared.map(firstName).join(" & "),
+          })}
+        </p>
+      )}
+    </>
+  );
+}
+
+const ACTION_BASE = "inline-flex h-11 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-body font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)";
+const SECONDARY = cn(ACTION_BASE, "bg-(--fill) text-ink hover:bg-[color-mix(in_oklab,var(--fill)_88%,var(--text))]");
+
+/** The card's actions, decided by getProfileActions (lib/profile) – the first one is the primary. None: no row. */
+function ProfileActions({ user, today }: { user: User; today: string }) {
+  const t = useTranslations("profile.card");
+  const store = useStore();
+  const router = useRouter();
+  const requireAuth = useRequireAuth();
+  const origin = useProfileOrigin();
+  const { closeProfile } = useProfileModal();
+  const month = useMonthShort();
+  const anchor = useRef<HTMLButtonElement>(null);
+  const [inviting, setInviting] = useState(false);
+  const me = store.currentUserId;
+  const actions = getProfileActions(me, user.id, origin.context, store, today);
+  if (actions.length === 0) return null;
+  const fits = invitableHouses(store, me, user.id, today).map(({ stay, city, month: m }) => ({ stay, reason: t("fits", { city, month: month(m) }) }));
+  const houseId = origin.context.kind === "house" ? origin.context.stayId : null;
+  const stay = houseId ? store.stays.find((s) => s.id === houseId) : undefined;
+
+  const run: Record<ProfileAction, () => void> = {
+    requestToJoin: () => {
+      closeProfile();
+      origin.onJoin?.();
+    },
+    askQuestion: () =>
+      requireAuth(
+        () => {
+          if (!stay) return;
+          const id = store.openDirectThread(stay.id, user.id);
+          if (!id) return;
+          sayHiDraft(id, t("askDraft", { name: firstName(user), house: shortNameOf(stay) }));
+          closeProfile();
+          router.push(`/messages/${id}`);
+        },
+        { reason: "message" },
+      ),
+    inviteToHouse: () => setInviting((o) => !o),
+    startTogether: () => requireAuth(() => router.push(withEntry(inviteHref(user.id), "planWith")), { reason: "open" }),
+    message: () => undefined,
+  };
+  const icon: Record<ProfileAction, ReactNode> = {
+    requestToJoin: <CirclePlus aria-hidden className="size-4 shrink-0" />,
+    askQuestion: <HelpCircle aria-hidden className="size-4 shrink-0" />,
+    inviteToHouse: <UserPlus aria-hidden className="size-4 shrink-0" />,
+    startTogether: <Plus aria-hidden className="size-4 shrink-0" />,
+    message: null,
+  };
+  // "Invite to my House" in Find people; next to "Start a House together" (crew mates, friends) just "Invite".
+  const label = (a: ProfileAction) => (a === "inviteToHouse" ? (origin.context.kind === "findPeople" ? t("inviteToMine") : t("invite")) : t(a));
+  return (
+    <div data-profile-actions className="flex flex-wrap gap-2">
+      {actions.map((a, i) =>
+        a === "message" ? (
+          <MessageButton key={a} user={user} />
+        ) : (
+          <button
+            key={a}
+            ref={a === "inviteToHouse" ? anchor : undefined}
+            type="button"
+            onClick={run[a]}
+            aria-expanded={a === "inviteToHouse" ? inviting : undefined}
+            className={i === 0 ? cn(buttonStyles("primary", "md"), "min-w-0 flex-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)") : SECONDARY}
+          >
+            {icon[a]}
+            <span className="truncate">{label(a)}</span>
+          </button>
+        ),
+      )}
+      {inviting && <InviteToHousePanel user={user} today={today} anchor={anchor} layer="z-[80]" fits={fits} onClose={() => setInviting(false)} />}
+    </div>
+  );
+}
+
 function MessageButton({ user }: { user: User }) {
   const t = useTranslations("profile.card");
   const store = useStore();
@@ -415,7 +540,7 @@ function MessageButton({ user }: { user: User }) {
       { reason: "message" },
     );
   return (
-    <button type="button" onClick={message} aria-label={t("message", { name: firstName(user) })} className="inline-flex h-11 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-(--fill) px-4 text-body font-semibold text-ink transition-colors duration-150 hover:bg-[color-mix(in_oklab,var(--fill)_88%,var(--text))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)">
+    <button type="button" onClick={message} aria-label={t("message", { name: firstName(user) })} className={SECONDARY}>
       <MessageCircle aria-hidden className="size-4 shrink-0" />
       <span className="truncate">{t("messageShort")}</span>
     </button>

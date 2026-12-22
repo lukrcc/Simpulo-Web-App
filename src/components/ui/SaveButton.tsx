@@ -62,8 +62,8 @@ export function SaveButton({ stay, variant = "onImage", className, place = false
       aria-label={saved ? t("saved") : t("saveShort")}
       className={cn("press-feedback", variant === "surface" ? glassCircle : "heart-glass flex size-10 shrink-0 items-center justify-center rounded-full", className)}
     >
-      {/* On a photo: the white outline stays, on or off, only the inside turns accent. On the page: the outline turns accent too. */}
-      <Heart ref={heartRef} data-saved={saved || undefined} onAnimationEnd={(e) => e.currentTarget.classList.remove("heart-pop")} className={variant === "surface" ? cn("size-5", saved && "fill-current text-ink") : "heart-on-image"} />
+      {/* Liked = filled in the logo's orange (--brand-accent, CLAUDE.md "Herz in Simpulo-Orange"); on a photo the white outline stays. Not liked: an outline in the icon colour. */}
+      <Heart ref={heartRef} data-saved={saved || undefined} onAnimationEnd={(e) => e.currentTarget.classList.remove("heart-pop")} className={variant === "surface" ? cn("size-5", saved && "fill-(--brand-accent) text-(--brand-accent)") : "heart-on-image"} />
     </button>
   );
 }

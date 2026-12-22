@@ -10,7 +10,6 @@ import type { LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Suspense, useRef, type ReactNode } from "react";
 import { useTaxonName } from "@/components/creator/TaxonomySteps";
-import { SavedToggle } from "@/components/layout/header/SavedToggle";
 import { useTabScroll } from "@/components/ui/useTabScroll";
 import { PEOPLE, TAXON_ICON } from "@/lib/data/taxonomy";
 import type { ExploreFilters } from "@/lib/exploreFilters";
@@ -38,12 +37,6 @@ export function ExploreFilterRow({ filters, update, chips, className, people = f
           <Search aria-hidden className="size-4 shrink-0" strokeWidth={2} />
           <span className="truncate">{filters.text ?? t("placeholder")}</span>
         </button>
-        <span className="shrink-0 [&_[data-saved-toggle]]:size-10">
-          {/* Route hooks under their own Suspense boundary (CLAUDE.md "Suspense für Routen-Hooks"); fallback: the same size, empty. */}
-          <Suspense fallback={<span className="block size-10" />}>
-            <SavedToggle />
-          </Suspense>
-        </span>
       </div>
       {people && <PeopleChips filters={filters} update={update} />}
       {chips && <div data-explore-chips>{chips}</div>}

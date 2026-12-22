@@ -10,14 +10,21 @@ import { buttonStyles } from "@/components/ui/ActionButton";
 import { Img } from "@/components/ui/Img";
 import { runFormatHref, type CommunityFormat } from "@/lib/formats";
 import { useFormatCredit } from "./useFormatCredit";
+import { CardTab } from "@/components/ui/CardTab";
+import { NotchedCard } from "@/components/ui/NotchedCard";
+import { findUser, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 export function FormatCard({ format }: { format: CommunityFormat }) {
   const t = useTranslations("formats");
   const credit = useFormatCredit();
+  const store = useStore();
+  const creator = findUser(store, format.hostId);
   const typed = format.image.kind === "type";
+  // The creator in the card's cutout, like a House card's host (CLAUDE.md "Explore – Bewährte Ideas").
   return (
-    <article data-format-card={format.id} className={cn("relative isolate flex aspect-4/5 flex-col justify-end overflow-hidden rounded-(--card-radius) p-5", typed ? "ground-dark" : "bg-(--fill)")}>
+    <NotchedCard className="aspect-4/5 w-full" clipClassName={cn("rounded-(--card-radius)", typed ? "ground-dark" : "bg-(--fill)")} tabKey={format.id} tab={creator ? <CardTab host={creator} /> : null}>
+    <article data-format-card={format.id} className="relative isolate flex h-full flex-col justify-end p-5">
       {format.image.kind !== "type" ? (
         <>
           <Img src={format.image.src} alt="" fill sizes="(min-width: 1280px) 25vw, (min-width: 744px) 40vw, 85vw" className="-z-10 object-cover" />
@@ -33,7 +40,7 @@ export function FormatCard({ format }: { format: CommunityFormat }) {
             </defs>
             <rect width="100%" height="100%" fill={`url(#dots-${format.id})`} />
           </svg>
-          <div className="mb-auto pt-2">
+          <div className="mb-auto pt-(--card-tab-h)">
             <p className="text-small font-semibold text-muted">{format.place}</p>
             <p className="mt-2 line-clamp-4 text-h1 text-ink [text-wrap:balance]">{format.title}</p>
           </div>
@@ -41,11 +48,12 @@ export function FormatCard({ format }: { format: CommunityFormat }) {
       )}
       <div className={cn("flex flex-col gap-1", !typed && "text-on-image")}>
         {!typed && <p className="line-clamp-2 text-card-title">{format.title}</p>}
-        <p className={cn("text-small", typed ? "text-muted" : "text-on-image/85")}>{credit(format.hostId, format.seasons)}</p>
+        <p className={cn("text-small", typed ? "text-muted" : "text-on-image/85")}>{format.seasons > 0 ? credit(format.hostId, format.seasons) : `${format.place} · ${t("new")}`}</p>
         <Link href={runFormatHref(format.id)} data-run-format className={cn(buttonStyles(typed ? "cream" : "secondary", "sm"), "mt-3 self-start")}>
           {t("runThis")}
         </Link>
       </div>
     </article>
+    </NotchedCard>
   );
 }

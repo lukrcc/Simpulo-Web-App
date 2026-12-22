@@ -902,7 +902,7 @@ export const ADMIN_DE = {
       none: "Noch kein Host hat ein Format freigegeben.",
       by: "von {host}",
       seasons: "{count, plural, one {# Staffel} other {# Staffeln}}",
-      image: { photo: "Foto der Staffel", idea: "Idea-Bild", type: "Typo-Karte" },
+      image: { cover: "Cover des Houses", memory: "Erinnerungsfoto der Crew", stock: "Bildbibliothek", type: "Typo-Karte" },
       hide: "Ausblenden",
       show: "Wieder zeigen",
       hidden: "ausgeblendet",

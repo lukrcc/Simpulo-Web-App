@@ -21,7 +21,10 @@ import { HOUSE_CARD_VARS, IDEAS_ROW_THRESHOLD } from "@/config/explore";
 import { PlaceCard } from "@/components/places/PlaceCard";
 import { FormatCard } from "@/components/formats/FormatCard";
 import { useExploreCuration } from "@/lib/admin/exploreCurationStore";
-import { formatsOf, type CommunityFormat } from "@/lib/formats";
+import { formatsOf, ideasOf, type CommunityFormat } from "@/lib/formats";
+import { MOCK_IDEAS } from "@/lib/data/provenIdeas";
+import { USES_MOCK_DATA } from "@/lib/appMode";
+import { IDEAS_PAGE, PROVEN_IDEAS_MAX } from "@/config/explore";
 import { Shelf } from "@/components/ui/Shelf";
 import { realThenIdeas } from "@/lib/exploreMix";
 import { houseImagesFor } from "@/lib/data/houseImages";
@@ -240,12 +243,14 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
   // (Admin › Explore-Kuration › Formate) never show.
   const hiddenFormats = useExploreCuration().hiddenFormats;
   const formats = useMemo(() => (today === null || now === null ? [] : formatsOf(store, today, now, hiddenFormats ?? []).filter((f) => chips.length === 0 || chips.includes(f.category))), [store, today, now, hiddenFormats, chips]);
+  // "Proven ideas": the shared formats plus (test data) the mock ideas – proven first by runs, then the new ones.
+  const provenIdeas = useMemo(() => ideasOf(formats, USES_MOCK_DATA ? MOCK_IDEAS.filter((f) => chips.length === 0 || chips.includes(f.category)) : []), [formats, chips]);
   const inserts = useMemo(() => {
     if (today === null) return [];
     const ctx = { today, chips, openSpots, inNetwork: (s: Stay) => (s.isExample ? (s.interestedIds ?? []).some((id) => peopleIds.has(id)) : peopleSignal(store, s, people) !== null) };
     return EXPLORE_SHELVES.filter((shelf) => shelf.id !== "forYou").flatMap((shelf) => {
       if (shelf.filter.places) return chips.length > 0 || places.length === 0 ? [] : [{ shelf, stays: [] as Stay[], formats: [] as CommunityFormat[], all: [] as Stay[] }];
-      if (shelf.filter.formats) return formats.length === 0 ? [] : [{ shelf, stays: [] as Stay[], formats, all: [] as Stay[] }];
+      if (shelf.filter.formats) return provenIdeas.length === 0 ? [] : [{ shelf, stays: [] as Stay[], formats: provenIdeas, all: [] as Stay[] }];
       if (shelf.filter.ideasOnly && mixIdeas) return [];
       const stays = fillShelf(shelf, real, ideas, ctx, mixIdeas);
       const min = shelf.filter.network ? 1 : SHELF_MIN_SHOWN;
@@ -255,7 +260,7 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
       const all = mixIdeas ? stays : fillShelf(shelf, real, ideas, ctx, true);
       return stays.length + mixed.length >= min ? [{ shelf, stays, formats: mixed, all }] : [];
     });
-  }, [today, chips, real, ideas, people, peopleIds, store, places, mixIdeas, formats]);
+  }, [today, chips, real, ideas, people, peopleIds, store, places, mixIdeas, formats, provenIdeas]);
 
   const forYouShelf = EXPLORE_SHELVES.find((shelf) => shelf.id === "forYou");
   // The carousel: its real Houses first, then all fitting ideas (pinned first; the chips apply, upcoming only).
@@ -328,6 +333,11 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
       const { count, left } = remainingCount({ all: everything, shownIds: new Set(carousel.map((s) => s.id)) });
       return <SeeAllCard key="see-all" href={href} kind={left.length > 0 && left.every((s) => s.isExample) ? "ideas" : "houses"} more={count} previews={endPreviews(left, coverOf)} />;
     }
+    if (row.shelf.filter.formats) {
+      const left = row.formats.slice(PROVEN_IDEAS_MAX);
+      if (left.length === 0) return null;
+      return <SeeAllCard key="see-all" href={href} kind="ideas" more={left.length} previews={endPreviews(left, (f) => (f.image.kind === "type" ? undefined : f.image.src))} />;
+    }
     if (row.shelf.filter.places) {
       const { count, left } = remainingCount({ all: places, shownIds: new Set(places.slice(0, SHELF_MAX).map((p) => p.id)) });
       return <SeeAllCard key="see-all" href={href} kind="places" more={count} previews={endPreviews(left, (p) => p.photos[0])} />;
@@ -340,7 +350,7 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
     const { shelf, stays, formats: mixed } = insert;
     return carouselRow(
       shelf.id,
-      { title: t(shelf.id as "creators"), icon: shelf.icon, href: shelf.filter.formats ? undefined : seeAllOf(shelf) },
+      { title: t(shelf.id as "creators"), icon: shelf.icon, href: shelf.filter.formats ? IDEAS_PAGE : seeAllOf(shelf) },
       shelf.filter.places
         ? places.slice(0, SHELF_MAX).map((place) => (
             <div key={place.id} className="explore-slide shrink-0">
@@ -348,9 +358,9 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
             </div>
           ))
         : shelf.filter.formats
-          ? mixed.slice(0, SHELF_MAX).map(formatCard)
+          ? mixed.slice(0, PROVEN_IDEAS_MAX).map(formatCard)
           : themeRow(stays, mixed),
-      shelf.filter.formats ? null : endCard(seeAllOf(shelf), insert),
+      endCard(shelf.filter.formats ? IDEAS_PAGE : seeAllOf(shelf), insert),
     );
   };
 

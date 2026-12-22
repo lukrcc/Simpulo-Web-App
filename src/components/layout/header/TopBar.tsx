@@ -12,12 +12,10 @@
 // its two actions into the action slot inside the capsule (lib/headerSlot.ts). Pages without a bar of their own get GlobalBar's.
 import { Suspense, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { DesktopAccount, DesktopNav, DesktopRound } from "./DesktopNav";
-import { SavedToggle } from "./SavedToggle";
 import { GlobalBar } from "@/components/explore/ExploreSearch";
 import { HeaderBack } from "@/components/layout/HeaderBack";
 import { setActionZoneSlot, setHeaderSlot, setNotchPanelSlot, useNotchPanelMounted } from "@/lib/headerSlot";
 import { useExploreSearchOpen } from "@/lib/exploreSearchPanel";
-import { cn } from "@/lib/utils";
 import { useResolvedTheme } from "@/lib/theme";
 import { useDevSetting } from "@/lib/devSettings";
 
@@ -102,7 +100,7 @@ function NotchSurface({ look, gradient = false }: { look: (typeof NOTCH_LOOK)[ke
   );
 }
 
-export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: ReactNode }) {
+export function TopBar({ openHouse }: { signedIn: boolean; openHouse: ReactNode }) {
   const barRef = useCompactBar();
   // The notch is the only navigation (CLAUDE.md "Messages-Badge = Kopie des Houses-Badge") – no style switch, no data-nav-style.
   const theme = useResolvedTheme();
@@ -193,16 +191,11 @@ export function TopBar({ signedIn, openHouse }: { signedIn: boolean; openHouse: 
           <div ref={setActionZoneSlot} data-action-zone className="pointer-events-auto flex flex-nowrap items-center gap-1 lg:hidden" />
         </div>
       </div>
-      {/* Right: Messages · Manage · Saved · Avatar (guests: Log in · Join). */}
+      {/* Right: Messages · Manage · Avatar (Saved lives in the Houses tab – CLAUDE.md "Merken als Beobachten") (guests: Log in · Join). */}
       <div data-top-end className="contents lg:relative lg:flex lg:min-w-0 lg:flex-nowrap lg:items-center lg:gap-2">
         <Suspense fallback={null}>
           <DesktopRound />
         </Suspense>
-        <div data-saved-capsule className={cn("pointer-events-auto shrink-0", !signedIn && "lg:hidden")}>
-          <Suspense fallback={<span aria-hidden className="block size-(--float-height)" />}>
-            <SavedToggle />
-          </Suspense>
-        </div>
         <Suspense fallback={null}>
           <DesktopAccount />
         </Suspense>

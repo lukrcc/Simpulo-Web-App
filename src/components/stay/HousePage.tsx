@@ -1,10 +1,9 @@
 "use client";
 
-import type { CSSProperties } from "react";
-import { HOUSE_CARD_ASPECT, HOUSE_CARD_VARS } from "@/config/explore";
-import { profilePhotoFor } from "@/lib/privacy";
-
-// The published House page (CLAUDE.md "House-Detailseite neu"), one layout for every width:
+// The published House page – "Crew first" (CLAUDE.md "House-Detailseite: Crew first"): the fixed head row with the capsule; a calm head (the
+// title, "area, city · dates · nights" on a soft gradient from the cover's colour); the crew row (stay/CrewRow.tsx) as the main block; under it
+// one calm column (~720px): the host's quote and three rows (for you if · the place · house rules). "More houses like this" after it.
+// Earlier (CLAUDE.md "House-Detailseite neu"), one layout for every width:
 //   – a fixed head row: ‹ Back · the action capsule (sticky, the WHOLE capsule is the button – getHouseCta) · ♡ ⤴ ⋯;
 //   – one centred container (~1200px) for the whole page: the hero – the cover 4:3 (sticky while the right side is longer) and the head
 //     (theme · vibe, title, dates · nights · place, kind · rooms · amenities, "The crew · x of y" as a list with open spots);
@@ -12,42 +11,43 @@ import { profilePhotoFor } from "@/lib/privacy";
 //   – then two columns (CLAUDE.md "House-Detailseite – Inhalt in zwei Spalten"): left {Host} says · Who fits · The place · House rules ·
 //     Earlier seasons · the photo credit, right the sticky cost card (stay/HouseBody.tsx); "More houses like this" after it.
 // Phones: the capsule is a fixed bar at the bottom.
-import { Img } from "@/components/ui/Img";
-import { HousePhotos } from "@/components/stay/HousePhotos";
 import { useHydrated } from "@/lib/useHydrated";
 import { cardCoverOf, COVER_PHOTO_POOLS, coverCreditOf } from "@/lib/covers/getHouseCover";
-import { BadgeCheck, ChevronDown, ChevronLeft, ChevronRight, Lock, MessageCircle, Share, Repeat, TriangleAlert, Video } from "lucide-react";
+import { ChevronLeft, ChevronRight, Info, Lock, Share, Repeat, TriangleAlert, Video } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Sheet } from "@/components/ui/Sheet";
+import { MenuLayer } from "@/components/ui/MenuLayer";
 import { CountBadge } from "@/components/ui/CountBadge";
 import { getHouseCta, type HouseCta } from "@/lib/houseCta";
 import { hostManageHref } from "@/lib/houseTasks";
 import { memberStage } from "@/lib/joinFlow";
-import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { buttonStyles } from "@/components/ui/ActionButton";
-import { PersonPhoto } from "@/components/ui/PersonPhoto";
-import { useViewerPrice } from "@/components/ui/PriceLine";
+import { useViewerPrice, useViewerPriceParts } from "@/components/ui/PriceLine";
 import { SaveButton } from "@/components/ui/SaveButton";
-import { useCrewFaceOf } from "@/components/ui/useCrewFaces";
-import { livingOf as personLivingOf } from "@/config/living";
+import { MAX_OPEN_REQUESTS } from "@/config/policies";
 import { useFormat } from "@/i18n/format";
 import { joinModeOf, lifestyleOf } from "@/lib/houseModel";
 import { useHouseOrigin } from "@/lib/houseOrigin";
 import { crewThreadId } from "@/lib/links";
-import { crewInOf, isCrewMember, isInvitedTo, useStore } from "@/lib/store";
+import { stayAccentOf } from "@/lib/stageTint";
+import { crewInOf, isCrewMember, isInvitedTo, openRequestCount, useStore } from "@/lib/store";
 import type { Stay, User } from "@/lib/types";
-import { isVerified } from "@/lib/verification";
 import { cn, firstName, housePhotos, openSpots, stayNights } from "@/lib/utils";
 import { LivedHere } from "./HouseDesktop";
 import { EarlierSeasons } from "./EarlierSeasons";
-import { CostCard, COST_CARD_TOP, HostSays, HouseRulesList, PlaceDetails, WhoFits } from "./HouseBody";
+import { HostQuote, HouseDetailRows } from "./HouseBody";
+import { CrewRow, type JoinOpts } from "./CrewRow";
+import { useToast } from "@/components/ui/Toast";
+import { JoinSheet } from "./JoinSheet";
+import { checkoutHref } from "@/lib/checkout";
 import { useFormatCredit } from "@/components/formats/useFormatCredit";
-import { ManageRequestDialog, RequestDialog, type RequestPanelSend } from "./RequestPanel";
+import { ManageRequestDialog, type RequestPanelSend } from "./RequestPanel";
 import { confirmedCount, isGroup, membersOf, missed } from "@/lib/groupRequest";
 import { useNow } from "@/lib/useNow";
+import { ProfileOriginProvider, type ProfileOrigin } from "@/components/profile/ProfileModal";
 
 /** The head row's round buttons (♡ ⤴ ⋯): the home page's Saved/Theme style – the floating material, one height with the bar. */
 export const HEAD_ROUND = "material float-press grid size-11 shrink-0 place-items-center rounded-full text-ink md:size-(--float-top-h) [&_svg]:size-[18px]";
@@ -112,47 +112,83 @@ function FormingBanner({ stay }: { stay: Stay }) {
   );
 }
 
-export function HousePage({ archive = false, stay, host, crew, cta, onRequest, onOpenRequest, onSendRequest, onPay, onNotify, canRequest = false, onShare, moreMenu, onMessageHost, conflict, notice, note, personal, extras, after }: HousePageProps) {
-  const capsule = archive ? null : <ActionCapsule stay={stay} cta={cta} canRequest={canRequest} onRequest={onRequest} onOpenRequest={onOpenRequest} onSendRequest={onSendRequest} onPay={onPay} onNotify={onNotify} />;
+export function HousePage({ archive = false, stay, host, crew, cta, onRequest, onOpenRequest, onSendRequest, onPay, onNotify, canRequest = false, onShare, moreMenu, conflict, notice, note, personal, extras, after }: HousePageProps) {
+  const store = useStore();
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const [joining, setJoining] = useState(false);
+  const [friendSlot, setFriendSlot] = useState(false);
+  const showToast = useToast();
+  const tJoin = useTranslations("house.page.joinSheet");
+  const tCtaPage = useTranslations("house.page.detail.cta");
+  const me = hydrated ? store.currentUserId : null;
+  const mode = joinModeOf(stay);
+  const tooMany = me !== null && mode !== "open" && openRequestCount(store.joinRequests, me) >= MAX_OPEN_REQUESTS;
+  const canJoin = canRequest && Boolean(onRequest || onOpenRequest) && !tooMany;
+  const left = Math.max(0, Math.min(openSpots(stay), stay.spotsTotal - crewInOf(store, stay)));
+  // ONE join sheet for the page (CLAUDE.md "House-Seite: Join als Gruppe"): the capsule's button, the crew row's open card and each of its empty
+  // circles (with one friend slot) open it, through the same gates (sign-in, quick intro, ID check). One instance here – the capsule itself
+  // renders twice (head row, phone bar). Where joining isn't possible, a click says why instead of doing nothing.
+  const openJoin = useCallback(
+    (opts?: JoinOpts) => {
+      if (!canJoin) {
+        if (tooMany) return showToast(tCtaPage("tooManyLong", { count: MAX_OPEN_REQUESTS }));
+        return showToast(stay.acceptingRequests === false ? tJoin("closed") : tJoin("notNow"));
+      }
+      setFriendSlot(Boolean(opts?.friendSlot));
+      if (onOpenRequest && onSendRequest) return onOpenRequest(() => setJoining(true));
+      onRequest?.();
+    },
+    [canJoin, tooMany, showToast, tCtaPage, tJoin, stay.acceptingRequests, onOpenRequest, onSendRequest, onRequest],
+  );
+  // A card opened on this page knows its House (CLAUDE.md "Profil-Popup: Aktionen nach Kontext"): "Request to join" opens this sheet.
+  const profileOrigin = useMemo<ProfileOrigin>(() => ({ context: { kind: "house", stayId: stay.id }, onJoin: () => openJoin() }), [stay.id, openJoin]);
+  const capsule = archive ? null : <ActionCapsule stay={stay} cta={cta} canRequest={canRequest} onJoin={canRequest && (onRequest || onOpenRequest) ? () => openJoin() : undefined} onPay={onPay} onNotify={onNotify} />;
   return (
-    <div data-house-page className="flex flex-col">
+    <ProfileOriginProvider origin={profileOrigin}>
+    <div data-house-page className="relative flex flex-col">
       <HouseHeadBar stay={stay} capsule={capsule} onShare={onShare} moreMenu={moreMenu} />
       {/* Phones: the head row is fixed over the page (the mobile header steps aside) – this keeps its room; from 744px main keeps it (--header-h). */}
       <div aria-hidden className="h-[calc(var(--band-h)+72px)] md:hidden" />
-      <div className={cn(HOUSE_WIDTH, "flex flex-col gap-(--section-gap) pt-2 md:pt-3")}>
+      <HouseHead stay={stay} conflict={conflict} />
+      <div className={cn(HOUSE_WIDTH, "flex flex-col gap-(--section-gap) pt-2 md:pt-4")}>
         {stay.forming && <FormingBanner stay={stay} />}
-        <HouseHero stay={stay} crew={crew} archive={archive} conflict={conflict} onMessageHost={onMessageHost} />
-        {/* Under the hero (CLAUDE.md "House-Detailseite – Inhalt in zwei Spalten"): left the content, right the cost card – sticky from 1024px;
-            phones one column, the card first (directly after the crew). */}
-        <div data-house-body className="grid gap-(--section-gap) lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] lg:gap-12">
-          {!archive && (
-            <aside data-house-cost-col className="lg:col-start-2 lg:row-start-1">
-              <div className={cn("lg:sticky", COST_CARD_TOP)}>
-                <CostCard stay={stay} />
-              </div>
-            </aside>
+        {/* The crew first (CLAUDE.md "House-Detailseite: Crew first"): a full-bleed row like Explore's, the host the first card. */}
+        {archive ? <LivedHere count={crew.length} /> : <CrewRow stay={stay} crew={crew} onJoin={openJoin} />}
+        {!archive && <HostRequestsCard stay={stay} />}
+        <div data-house-sections className="flex w-full max-w-[720px] min-w-0 flex-col gap-10">
+          {(notice || note || personal) && (
+            <div data-house-notes className="flex flex-col gap-3 text-body text-muted">
+              {notice && <p>{notice}</p>}
+              {note && <p>{note}</p>}
+              {personal}
+            </div>
           )}
-          <div data-house-sections className="flex min-w-0 flex-col gap-12 lg:col-start-1 lg:row-start-1">
-            {!archive && <HostRequestsCard stay={stay} />}
-            {(notice || note || personal) && (
-              <div data-house-notes className="flex flex-col gap-3 text-body text-muted">
-                {notice && <p>{notice}</p>}
-                {note && <p>{note}</p>}
-                {personal}
-              </div>
-            )}
-            <HostSays stay={stay} host={host} />
-            <WhoFits stay={stay} crew={crew} />
-            {extras}
-            <PlaceDetails stay={stay} />
-            <HouseRulesList stay={stay} />
-            <EarlierSeasons stay={stay} />
-            {/* The pool picture's credit (CLAUDE.md "Titelbilder aus kuratierten Themen-Pools"): small at the foot, never on cards. */}
-            {COVER_PHOTO_POOLS && <PoolCredit src={housePhotos(stay, host ?? undefined)[0]} />}
-          </div>
+          <HostQuote stay={stay} host={host} />
+          <HouseDetailRows stay={stay} />
+          {extras}
+          <EarlierSeasons stay={stay} />
+          {/* The pool picture's credit (CLAUDE.md "Titelbilder aus kuratierten Themen-Pools"): small at the foot, never on cards. */}
+          {COVER_PHOTO_POOLS && <PoolCredit src={housePhotos(stay, host ?? undefined)[0]} />}
         </div>
         {after}
       </div>
+      {joining && onSendRequest && (
+        <JoinSheet
+          stay={stay}
+          left={left}
+          friendSlot={friendSlot}
+          open={mode === "open"}
+          conflict={conflict}
+          onSend={onSendRequest}
+          onJoinPay={() => {
+            // "Join & pay": in right away, then the move-in sheet (CLAUDE.md "Move-in-Blatt").
+            store.joinOpenHouse(stay.id);
+            router.push(checkoutHref(stay));
+          }}
+          onClose={() => setJoining(false)}
+        />
+      )}
       {/* Phones: the capsule as a fixed bar at the bottom, over the tab bar – the page keeps its room. */}
       {capsule && (
         <>
@@ -163,6 +199,7 @@ export function HousePage({ archive = false, stay, host, crew, cta, onRequest, o
         </>
       )}
     </div>
+    </ProfileOriginProvider>
   );
 }
 
@@ -227,7 +264,7 @@ function HouseHeadBar({ stay, capsule, onShare, moreMenu }: { stay: Stay; capsul
  * Manage House (+ a badge of open requests) · Notify me (full). Invite only: the same line, no button. Every other state (an invite, a
  * waitlist offer, an example …): the line and StayDetail's own action.
  */
-function ActionCapsule({ stay, cta, canRequest, onRequest, onOpenRequest, onSendRequest, onPay, onNotify }: { stay: Stay; cta: ReactNode; canRequest: boolean; onRequest?: () => void; onOpenRequest?: (open: () => void) => void; onSendRequest?: RequestPanelSend; onPay?: () => void; onNotify?: () => void }) {
+function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { stay: Stay; cta: ReactNode; canRequest: boolean; /** Opens the page's join sheet (after sign-in, quick intro and ID check) */ onJoin?: () => void; onPay?: () => void; onNotify?: () => void }) {
   const t = useTranslations("house.page.detail");
   const tCta = useTranslations("house.page.detail.cta");
   const tCommon = useTranslations("common");
@@ -236,9 +273,12 @@ function ActionCapsule({ stay, cta, canRequest, onRequest, onOpenRequest, onSend
   const hydrated = useHydrated();
   const format = useFormat();
   const price = useViewerPrice(stay);
-  const [panel, setPanel] = useState(false);
   const [details, setDetails] = useState(false);
   const [manage, setManage] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const infoRef = useRef<HTMLButtonElement>(null);
+  const infoPanel = useRef<HTMLDivElement>(null);
+  const parts = useViewerPriceParts(stay);
   const now = useNow();
 
   // The viewer is the browser's – the server and the first render see a visitor (CLAUDE.md "Hydration").
@@ -252,6 +292,8 @@ function ActionCapsule({ stay, cta, canRequest, onRequest, onOpenRequest, onSend
   const left = Math.max(0, Math.min(openSpots(stay), stay.spotsTotal - inCrew));
   const mode = joinModeOf(stay);
   const openRequests = store.joinRequests.filter((r) => r.stayId === stay.id && (r.status === "pending" || r.status === "waitlist_requested")).length;
+  // At most MAX_OPEN_REQUESTS open requests per person (CLAUDE.md "House-Detailseite: Crew first") – above it a hint instead of the button.
+  const tooMany = me !== null && !asked && !isHost && openRequestCount(store.joinRequests, me) >= MAX_OPEN_REQUESTS;
   const action: HouseCta = getHouseCta({
     isHost,
     isIn,
@@ -260,22 +302,12 @@ function ActionCapsule({ stay, cta, canRequest, onRequest, onOpenRequest, onSend
     spotsLeft: left,
     joinMode: mode,
     invited: me !== null && isInvitedTo(store, stay.id),
-    canRequest: canRequest && Boolean(onRequest || onOpenRequest),
+    canRequest: canRequest && Boolean(onJoin) && !(tooMany && mode !== "open"),
     openRequests,
   });
 
-  const closePanel = useCallback(() => setPanel(false), []);
-  const startRequest = () => {
-    // The centred pop-up (phones: a bottom sheet) – after sign-in, quick intro and ID check; without it the old sheet.
-    if (mode === "open") {
-      // Open: straight in – the same gates. A Content house asks "I'm OK being filmed in shared spaces" first – through the pop-up.
-      if (onOpenRequest && stay.contentHouse && onSendRequest) return onOpenRequest(() => setPanel(true));
-      if (onOpenRequest) return onOpenRequest(() => store.joinOpenHouse(stay.id));
-      return onRequest?.();
-    }
-    if (onOpenRequest && onSendRequest) return onOpenRequest(() => setPanel(true));
-    onRequest?.();
-  };
+  // Request or join: the page's ONE join sheet (CLAUDE.md "House-Seite: offene Plätze + Join-Sheet") – the same as the crew row's open card.
+  const startRequest = () => onJoin?.();
   const run = () => {
     switch (action.kind) {
       case "request":
@@ -322,6 +354,17 @@ function ActionCapsule({ stay, cta, canRequest, onRequest, onOpenRequest, onSend
         <span className="flex h-full shrink-0 items-center [&>*]:h-full [&>*]:whitespace-nowrap [&>*]:px-4 [&>*]:text-small [&_svg]:hidden">{cta}</span>
       </div>
     );
+  else if (tooMany && mode !== "open" && action.kind !== "chat" && action.kind !== "pay" && action.kind !== "notify")
+    capsule = (
+      <div data-house-capsule="tooMany" role="region" aria-label={tCta("region")} className={shell}>
+        {info}
+        <span className="flex min-w-0 items-center gap-1.5 pr-4 text-small text-muted">
+          <span className="truncate" data-tooltip-info={tCta("tooManyLong", { count: MAX_OPEN_REQUESTS })}>
+            {tCta("tooMany", { count: MAX_OPEN_REQUESTS })}
+          </span>
+        </span>
+      </div>
+    );
   else if (action.kind === "inviteOnly")
     capsule = (
       <div data-house-capsule="inviteOnly" role="region" aria-label={tCta("region")} className={shell}>
@@ -350,10 +393,52 @@ function ActionCapsule({ stay, cta, canRequest, onRequest, onOpenRequest, onSend
   const out = group && now !== null ? membersOf(group).filter((m, i) => i > 0 && missed(m, group, now)) : [];
   const outName = out[0]?.userId ? store.users.find((u) => u.id === out[0].userId) : undefined;
   const hostUser = store.users.find((u) => u.id === stay.hostId);
+  const steps = mode === "open" ? [t("steps.join"), t("steps.pay"), t("steps.moveIn")] : [t("steps.request"), t("steps.yes"), t("steps.pay"), t("steps.moveIn")];
+  // Outside the popover closes it (the sheet on phones closes itself).
+  useEffect(() => {
+    if (!infoOpen) return;
+    const off = (e: PointerEvent) => {
+      const at = e.target as Node;
+      if (infoPanel.current?.contains(at) || infoRef.current?.contains(at)) return;
+      setInfoOpen(false);
+    };
+    document.addEventListener("pointerdown", off);
+    return () => document.removeEventListener("pointerdown", off);
+  }, [infoOpen]);
   return (
     <>
-      {capsule}
-      {panel && onSendRequest && <RequestDialog stay={stay} left={left} onSend={mode === "open" ? (_req, done) => { store.joinOpenHouse(stay.id); done(); } : onSendRequest} onClose={closePanel} />}
+      <div className="flex min-w-0 items-center gap-2">
+        {capsule}
+        {/* ⓘ beside the button (CLAUDE.md "House-Detailseite: Crew first"): the price explained, what's included, the steps. */}
+        <button ref={infoRef} type="button" onClick={() => setInfoOpen((o) => !o)} aria-expanded={infoOpen} aria-haspopup="dialog" aria-label={t("info.label")} data-no-tooltip className="material float-press grid size-11 shrink-0 place-items-center rounded-full text-ink md:size-(--float-top-h)">
+          <Info aria-hidden className="size-[18px]" />
+        </button>
+      </div>
+      <MenuLayer open={infoOpen} onClose={() => setInfoOpen(false)} anchor={infoRef} panelRef={infoPanel} width={340} label={t("info.label")} tone="light" panelClassName="glass-panel w-[340px] rounded-3xl p-5 shadow-(--panel-solid-shadow)">
+        {/* One all-in price (CLAUDE.md "Preis all-in, Aufschlüsselung nur beim Bezahlen"): the capsule's number – no rent/service lines, no %. */}
+        <div data-price-info className="flex flex-col gap-4 text-ink">
+          <div className="flex flex-col gap-1">
+            <p className="text-body font-semibold tabular-nums">
+              {price.label} {tCommon("pp")}
+            </p>
+            <p className="text-small text-muted">
+              {t("info.atCrew", { count: stay.spotsTotal })}
+              {parts?.cap ? ` · ${t("info.max", { price: parts.cap })}` : ""}
+            </p>
+          </div>
+          {freeToAsk && mode !== "open" && <p data-free-to-ask className="text-small font-semibold">{t("payAfter")}</p>}
+          <ol className="flex flex-col gap-2">
+            {steps.map((step, i) => (
+              <li key={step} className="flex items-center gap-3 text-small">
+                <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-(--fill) font-semibold tabular-nums">
+                  {i + 1}
+                </span>
+                {step}
+              </li>
+            ))}
+          </ol>
+        </div>
+      </MenuLayer>
       {manage && group && <ManageRequestDialog stay={stay} request={group} onClose={() => setManage(false)} />}
       {/* "Requested": what was sent and how it stands – cancel it, or manage the group. */}
       <Sheet open={details} onClose={() => setDetails(false)} title={tCta("requestedTitle")} narrow>
@@ -396,35 +481,25 @@ function HostRequestsCard({ stay }: { stay: Stay }) {
 }
 
 /**
- * The hero (CLAUDE.md "House-Detailseite neu"): left only the cover 4:3 with its gallery counter, no text on it – sticky while the right
- * side is longer; right the theme · vibe, the title, dates · nights · place, kind · rooms · amenities and "The crew · x of y" as a list.
- * No price here – it stands in the capsule.
+ * The head (CLAUDE.md "House-Detailseite: Crew first"): no picture block and no fact tiles – the title large, one line "area, city · dates ·
+ * nights", the tags and notes small. Behind it, full-bleed, a soft gradient from the cover's dominant colour (stay.accentColor, else the
+ * picture's measured accent), strongly desaturated and fading into the page – light and dark the same mix over --bg.
  */
-function HouseHero({ stay, crew, archive, conflict, onMessageHost }: { stay: Stay; crew: User[]; archive: boolean; conflict?: ReactNode; onMessageHost?: () => void }) {
+function HouseHead({ stay, conflict }: { stay: Stay; conflict?: ReactNode }) {
   const tModel = useTranslations("house.model");
   const credit = useFormatCredit();
   const format = useFormat();
   const city = stay.location.city || stay.city || stay.region.split(",")[0];
   const place = stay.location.area ? `${stay.location.area}, ${city}` : city;
-  const cover = cardCoverOf(stay);
-  // The gallery: the cover first, then the House's other photos (never a listing's picture – housePhotos leaves those out).
-  const photos = [...new Set([...(cover ? [cover.src] : []), ...housePhotos(stay)])];
+  const nights = stayNights(stay);
+  const line = [place, format.stayDates(stay), !stay.datesOpen && nights > 0 ? format.nights(nights) : null].filter(Boolean).join(" · ");
+  const accent = stayAccentOf(stay, cardCoverOf(stay)?.src);
+  const tint = accent ? `color-mix(in oklab, color-mix(in oklab, ${accent} 45%, gray) 22%, var(--bg))` : "var(--bg)";
   const tags = [stay.customVibe?.trim() || format.vibe(stay.vibe), tModel(`lifestyles.${lifestyleOf(stay)}.name`)];
   return (
-    <div data-house-hero data-house-card-size style={HOUSE_CARD_VARS as CSSProperties} className="grid gap-(--card-gap) md:grid-cols-[var(--row-card-w)_minmax(0,1fr)] md:gap-10">
-      {/* The cover = an Explore card (HOUSE_CARD_ASPECT, the row card's width, its rounding: 6 % of the width, 14–22px like --card-r); the right column starts at its top. Sticky while
-          the right side is longer: the cell stretches, the cover sticks under the head row. */}
-      <div className="md:self-stretch">
-        <div data-house-cover style={{ aspectRatio: HOUSE_CARD_ASPECT }} className="relative w-full overflow-hidden rounded-[clamp(14px,calc(var(--row-card-w)*0.06),22px)] bg-(--fill) md:sticky md:top-[calc(var(--band-h)+var(--float-top-h)+44px)]">
-          {photos.length > 1 ? (
-            <HousePhotos photos={photos} title={stay.title} />
-          ) : (
-            cover && <Img src={cover.src} alt="" fill priority sizes="(min-width: 744px) 30vw, 90vw" className="object-cover" style={cover.focal ? { objectPosition: `${cover.focal.x}% ${cover.focal.y}%` } : undefined} />
-          )}
-        </div>
-      </div>
-      <div data-house-head className="flex min-w-0 flex-col gap-3">
-        {/* No join mark here (the lone "Request" top right): the action comes only from the capsule. */}
+    <div data-house-head className="relative">
+      <div aria-hidden data-house-head-tint style={{ backgroundImage: `linear-gradient(to bottom, ${tint}, var(--bg))` }} className="pointer-events-none absolute inset-x-[calc(50%-50vw)] -top-[calc(var(--header-h)+120px)] bottom-[-120px] -z-10" />
+      <div className={cn(HOUSE_WIDTH, "flex flex-col gap-3 pb-2 pt-6 md:pt-10")}>
         <ul aria-label={tModel("tagsLabel")} className="flex flex-wrap gap-2">
           {tags.map((tag) => (
             <li key={tag} className="panel-cap cursor-default">
@@ -432,12 +507,10 @@ function HouseHero({ stay, crew, archive, conflict, onMessageHost }: { stay: Sta
             </li>
           ))}
         </ul>
-        <h1 id="house-title" className="line-clamp-2 pb-[0.1em] text-h1 text-ink [text-wrap:balance]">
+        <h1 id="house-title" className="max-w-[24ch] pb-[0.1em] text-display text-ink [text-wrap:balance]">
           {stay.title}
         </h1>
-        <p className="text-body-lg text-muted">
-          {stay.datesOpen ? `${format.stayDatesLong(stay)} · ${place}` : `${format.stayDatesLong(stay)} · ${format.nights(stayNights(stay))} · ${place}`}
-        </p>
+        <p data-house-line className="text-body-lg text-muted">{line}</p>
         {stay.formatHostId && (
           <p data-format-credit className="flex items-center gap-2 text-small text-muted">
             <Repeat aria-hidden className="size-4 shrink-0" />
@@ -458,7 +531,6 @@ function HouseHero({ stay, crew, archive, conflict, onMessageHost }: { stay: Sta
             {conflict}
           </p>
         )}
-        <div className="mt-4">{archive ? <LivedHere count={crew.length} /> : <CrewList stay={stay} crew={crew} onMessageHost={onMessageHost} />}</div>
       </div>
     </div>
   );
@@ -475,94 +547,4 @@ function PoolCredit({ src }: { src: string | undefined }) {
     </a>
   );
   return <p data-cover-credit className="text-caption text-muted">{t.rich("poolCredit", { photographer: credit.photographer, source: credit.source, who: link, site: link })}</p>;
-}
-
-
-
-/**
- * "The crew · N of M" (CLAUDE.md "House-Seite – Kopfbereich und Crew-Liste"): a list, the host the first row (with "Host ✓" and the message
- * button – no separate host block). A row: avatar 40px, name, under it "role · from · rhythm" from the profile, the languages small; a tap opens
- * the person's card. As the viewer may see them (config/privacy.ts): a hidden person is a quiet row without name or details. No social links
- * here (only on the profile, as the person allows). Then the open spots as dashed rows, and what the crew is into (counted, never who).
- */
-function CrewList({ stay, crew, onMessageHost }: { stay: Stay; crew: User[]; onMessageHost?: () => void }) {
-  const t = useTranslations("house.page.detail.crewList");
-  const tDetail = useTranslations("house.page.detail");
-  const tLiving = useTranslations("profile.living");
-  const format = useFormat();
-  const store = useStore();
-  const faceOf = useCrewFaceOf(stay);
-  const [all, setAll] = useState(false);
-  const host = crew.find((u) => u.id === stay.hostId);
-  const people = [...(host ? [host] : []), ...crew.filter((u) => u.id !== stay.hostId)];
-  const inCrew = crewInOf(store, stay);
-  const free = Math.max(0, stay.spotsTotal - inCrew);
-  // From 6 rows (people and open spots) 5 show, the rest behind "+N more" (CLAUDE.md "House-Detailseite neu").
-  const rows = people.length + Math.min(free, 8);
-  const shown = all || rows < 6 ? rows : 5;
-  const openShown = Math.max(0, shown - people.length);
-  return (
-    <section data-house-crew aria-labelledby="house-crew" className="flex flex-col gap-3">
-      <h2 id="house-crew" className="text-subhead text-ink">
-        {t("title", { in: inCrew, total: stay.spotsTotal })}
-      </h2>
-      <ul className="flex flex-col gap-1">
-        {people.slice(0, shown).map((u) => {
-          const face = faceOf(u);
-          const isHost = u.id === stay.hostId;
-          if (face === "hidden" && !isHost)
-            return (
-              <li key={u.id} data-crew-row="hidden" className="flex items-center gap-3 py-2 pl-0">
-                <span aria-hidden className="size-10 shrink-0 rounded-full bg-ink/14" />
-                <span className="text-body text-muted">{t("member")}</span>
-              </li>
-            );
-          const blurred = face === "blurred";
-          const rhythm = personLivingOf(u).rhythm;
-          const details = blurred ? [] : [u.proTitle?.trim() || null, u.country || null, rhythm ? tLiving(`rhythm.${rhythm}`) : null].filter((x): x is string => Boolean(x));
-          const languages = blurred ? [] : u.languages.slice(0, 4).map(format.language);
-          return (
-            <li key={u.id} data-crew-row={isHost ? "host" : "member"} className="flex items-center gap-3 rounded-2xl py-2">
-              {/* The whole row opens the profile pop-up: a list row's hover surface, a chevron on the right. */}
-              <ProfileTrigger userId={u.id} label={blurred ? t("member") : firstName(u)} className="-mx-2 flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-2xl px-2 py-1 text-left transition-colors duration-150 hover:bg-ink/5 focus-visible:bg-ink/5">
-                {/* The same photo as in the pop-up (lib/privacy.ts profilePhotoFor). */}
-                <PersonPhoto src={profilePhotoFor(store, u, store.currentUserId)} alt="" name={u.name} size={40} className={cn("size-10 shrink-0", blurred && "blur-[3px]")} />
-                <span className="flex min-w-0 flex-col">
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="truncate text-body font-semibold text-ink">{blurred ? t("member") : firstName(u)}</span>
-                    {isHost && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-(--fill) px-2 py-0.5 text-caption font-semibold text-ink">
-                        {t("host")}
-                        {isVerified(u) && <BadgeCheck aria-label={t("verified")} className="size-3.5" />}
-                      </span>
-                    )}
-                  </span>
-                  {details.length > 0 && <span className="truncate text-small text-muted">{details.join(" · ")}</span>}
-                  {languages.length > 0 && <span className="truncate text-caption text-muted">{languages.join(", ")}</span>}
-                </span>
-                <ChevronRight aria-hidden className="ml-auto size-4 shrink-0 text-muted" />
-              </ProfileTrigger>
-              {isHost && onMessageHost && (
-                <button type="button" onClick={onMessageHost} aria-label={tDetail("messageHost", { name: firstName(u) })} data-preview-action className="grid size-10 shrink-0 place-items-center rounded-full bg-(--fill) text-ink transition-colors hover:bg-ink/12">
-                  <MessageCircle aria-hidden className="size-5" />
-                </button>
-              )}
-            </li>
-          );
-        })}
-        {Array.from({ length: Math.min(free, 8, openShown) }, (_, i) => (
-          <li key={`free-${i}`} data-crew-row="open" className="flex items-center gap-3 rounded-2xl border-[1.5px] border-dashed border-line px-3 py-2">
-            <span aria-hidden className="size-10 shrink-0 rounded-full border-[1.5px] border-dashed border-ink/25" />
-            <span className="text-body text-muted">{t("openSpot")}</span>
-          </li>
-        ))}
-      </ul>
-      {rows >= 6 && (
-        <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="inline-flex w-fit items-center gap-1 text-small font-semibold text-muted transition-colors hover:text-ink">
-          {all ? t("less") : t("more", { count: rows - 5 })}
-          <ChevronDown aria-hidden className={cn("size-4 transition-transform duration-150", all && "rotate-180")} />
-        </button>
-      )}
-    </section>
-  );
 }

@@ -1192,7 +1192,8 @@ html.sim-standalone {
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
 }
 .heart-on-image[data-saved] {
-  fill: var(--on-image);
+  /* Liked: filled in the logo's orange (CLAUDE.md "Herz in Simpulo-Orange"); the white outline stays for light photos. */
+  fill: var(--brand-accent);
 }
 /* Where? / When? and the Filters button: like an input – a 1px edge ink 12 % (inset, so the size never changes), transparent.
    Where? / When? holding a value: ink with white text (black = chosen by you). The Filters button never turns black: it counts. */
@@ -4574,3 +4575,19 @@ html:root:root :is(
    row cut hard on the right gutter too. The scroller itself keeps `contain: layout paint` (its own box is the window's width). */
 
 
+
+/* The House page's crew row (CLAUDE.md "House-Detailseite: Crew first"): Explore's row formula, its first card on the page's own column
+   (~1200px, --page-gutter – the title's edge), Explore's row gap; under 1024px one card and a fifth of the next. */
+[data-crew-shelf][data-house-card-size],
+[data-crew-shelf] .shelf-frame {
+  --row-gutter: max(var(--page-gutter), calc((100vw - var(--scrollbar-w, 0px) - 1200px) / 2));
+}
+[data-crew-shelf] .shelf-track {
+  gap: var(--row-gap, 14px);
+}
+@media (max-width: 63.99rem) {
+  [data-crew-shelf][data-house-card-size] {
+    --row-n: 1;
+    --row-peek-now: 0.2;
+  }
+}

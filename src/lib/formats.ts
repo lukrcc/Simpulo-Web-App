@@ -2,8 +2,7 @@
 // format", Stay.formatShared, only after at least one finished season). A format is read from the Houses (no second source): title, theme,
 // rules, flow notes, kind of place, the original host (credit), how many seasons, a picture. Later Firestore `formats/{id}` with a moderation
 // flag; the admin's hide list lives in the Explore curation (ExploreCuration.hiddenFormats).
-import { IDEA_ENTRIES } from "@/lib/data/ideas";
-import { climateOf } from "@/lib/data/regions";
+import { stockImageFor } from "@/lib/data/stockImages";
 import { seasonBaseTitle } from "@/lib/data/series";
 import { albumOf } from "@/lib/memories";
 import { mainCategoryOf } from "@/lib/mosaic";
@@ -11,8 +10,12 @@ import type { PeopleKey } from "@/lib/data/taxonomy";
 import type { Stay } from "@/lib/types";
 import { typicalDayOf } from "@/lib/utils";
 
-/** The picture in its order: an approved photo of the original season → an idea picture of the same category (and climate) → a typographic card. */
-export type FormatImage = { kind: "photo"; src: string } | { kind: "idea"; src: string } | { kind: "type" };
+/**
+ * The idea card's picture in its order (CLAUDE.md "Ideas aus Houses"): ① the original House's cover, when the host allowed it while sharing
+ * (Stay.formatCover, on by default) ② the crew's memory photo, when everyone on it agreed (the group photo with every tagged person confirmed,
+ * else an album photo with "Simpulo may use this") ③ Simpulo's picture library by city and category (lib/data/stockImages) ④ a typographic card.
+ */
+export type FormatImage = { kind: "cover"; src: string } | { kind: "memory"; src: string } | { kind: "stock"; src: string } | { kind: "type" };
 
 export interface CommunityFormat {
   /** The series' id, else the House's */
@@ -33,21 +36,51 @@ export interface CommunityFormat {
   sourceId: string;
   place: string;
   image: FormatImage;
+  /** Taken over as a suggestion (CLAUDE.md "Ideas aus Houses"): the concept, who it's for, the length in nights, the spots, a price range
+   *  (only a guide, rounded – never the exact price). Never the dates, the crew, the link. */
+  concept: string;
+  people: string[];
+  nights: number;
+  spots: number;
+  priceGuide: { min: number; max: number; currency: string } | null;
+  /** When it was shared – "Newest" on /explore/ideas */
+  createdAt?: string;
 }
 
 type AlbumData = Parameters<typeof albumOf>[0];
 
-const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+/** A House's own cover – its uploaded or stored picture, never a listing preview. */
+function ownCoverOf(stay: Stay): string | null {
+  const src = stay.coverImage?.src ?? stay.photos?.[0];
+  if (!src || src.includes("/mock/users/")) return null;
+  return stay.photoInfo?.[src]?.source === "listing_preview" ? null : src;
+}
 
-/** An approved photo of the original season (House Memories with "Simpulo may use this"), else an idea picture, else the typographic card. */
-function imageOf(data: AlbumData, first: Stay, category: PeopleKey, now: number): FormatImage {
-  const photo = albumOf(data, first, now, first.hostId).find((m) => m.kind === "photo" && m.simpuloUse && !m.removedAt && m.src);
-  if (photo?.src) return { kind: "photo", src: photo.src };
-  const climate = climateOf(first);
-  const same = IDEA_ENTRIES.filter((e) => e.category === category && e.image);
-  const pool = same.filter((e) => climateOf(e.city) === climate);
-  const pick = (pool.length > 0 ? pool : same)[hash(first.id) % Math.max(1, (pool.length > 0 ? pool : same).length)];
-  return pick?.image ? { kind: "idea", src: pick.image } : { kind: "type" };
+/** The crew's memory photo – only when everyone on it agreed. */
+function memoryOf(data: AlbumData, stay: Stay, now: number): string | null {
+  const g = stay.groupPhoto;
+  if (g && g.tagged.length > 0 && g.declined.length === 0 && g.tagged.every((id) => g.confirmed.includes(id))) return g.src;
+  return albumOf(data, stay, now, stay.hostId).find((m) => m.kind === "photo" && m.simpuloUse && !m.removedAt && m.src)?.src ?? null;
+}
+
+function imageOf(data: AlbumData, first: Stay, newest: Stay, category: PeopleKey, now: number): FormatImage {
+  // The host's OK while sharing: on unless switched off on the newest season.
+  if (newest.formatCover !== false) {
+    const cover = ownCoverOf(newest) ?? ownCoverOf(first);
+    if (cover) return { kind: "cover", src: cover };
+  }
+  const memory = memoryOf(data, newest, now) ?? memoryOf(data, first, now);
+  if (memory) return { kind: "memory", src: memory };
+  const stock = stockImageFor(newest.location?.city || newest.city, category, first.id);
+  return stock ? { kind: "stock", src: stock } : { kind: "type" };
+}
+
+/** A price range as a guide: the House's budget, else its price ±10 %, rounded to 50 – never the exact price. */
+function priceGuideOf(stay: Stay): CommunityFormat["priceGuide"] {
+  const base = stay.budgetPerPerson ?? (stay.pricePerPerson ? { min: stay.pricePerPerson * 0.9, max: stay.pricePerPerson * 1.1 } : null);
+  if (!base) return null;
+  const r = (n: number, up: boolean) => (up ? Math.ceil(n / 50) : Math.floor(n / 50)) * 50;
+  return { min: Math.max(50, r(base.min, false)), max: Math.max(50, r(base.max, true)), currency: stay.currency };
 }
 
 /** Every shared format (finished season, not hidden), newest season first. `today` YYYY-MM-DD, `now` ms. */
@@ -66,7 +99,7 @@ export function formatsOf(data: AlbumData, today: string, now: number, hidden: r
     const newest = houses.toSorted((a, b) => b.startDate.localeCompare(a.startDate))[0];
     const category = mainCategoryOf(newest);
     const notes = typicalDayOf(newest).slice(0, 5).map((d) => `${d.time} ${d.label}`);
-    return [{ id, title: seasonBaseTitle(first.title), theme: newest.vibe, category, rules: newest.houseRules, notes, accommodationType: newest.accommodationType, hostId: newest.hostId, seasons: finished.length, sourceId: newest.id, place: newest.location?.city || newest.city, image: imageOf(data, first, category, now) }];
+    return [{ id, title: seasonBaseTitle(first.title), theme: newest.vibe, category, rules: newest.houseRules, notes, accommodationType: newest.accommodationType, hostId: newest.hostId, seasons: finished.length, sourceId: newest.id, place: newest.location?.city || newest.city, image: imageOf(data, first, newest, category, now), concept: newest.whyText ?? "", people: newest.people ?? [], nights: Math.max(1, Math.round((Date.parse(newest.endDate) - Date.parse(newest.startDate)) / 86_400_000)), spots: newest.spotsTotal, priceGuide: priceGuideOf(newest), createdAt: newest.endDate }];
   }).toSorted((a, b) => b.seasons - a.seasons || a.title.localeCompare(b.title));
 }
 
@@ -80,4 +113,23 @@ export const runFormatHref = (formatId: string) => `/create?format=${encodeURICo
 export function canShareFormat(stays: readonly Stay[], stay: Stay, today: string): boolean {
   const id = formatIdOf(stay);
   return stays.some((s) => (s.seriesId ?? s.id) === id && s.hostId === stay.hostId && s.endDate < today);
+}
+
+/** Proven = ran at least once; new = not yet. */
+export const isProven = (f: Pick<CommunityFormat, "seasons">) => f.seasons > 0;
+
+/** The length steps of /explore/ideas' chips. */
+export const IDEA_LENGTHS = ["weekend", "week", "twoWeeks", "month"] as const;
+export type IdeaLength = (typeof IDEA_LENGTHS)[number];
+export const ideaLengthOf = (nights: number): IdeaLength => (nights <= 4 ? "weekend" : nights <= 10 ? "week" : nights <= 21 ? "twoWeeks" : "month");
+
+/**
+ * Every idea for the row "Proven ideas" and /explore/ideas: the shared formats plus the extra ones (mock), each title once – proven first,
+ * most runs first, then the new ones, newest first.
+ */
+export function ideasOf(formats: readonly CommunityFormat[], extra: readonly CommunityFormat[] = []): CommunityFormat[] {
+  const seen = new Set<string>();
+  return [...formats, ...extra]
+    .filter((f) => !seen.has(f.title.toLowerCase()) && (seen.add(f.title.toLowerCase()), true))
+    .toSorted((a, b) => b.seasons - a.seasons || (b.createdAt ?? "").localeCompare(a.createdAt ?? "") || a.title.localeCompare(b.title));
 }

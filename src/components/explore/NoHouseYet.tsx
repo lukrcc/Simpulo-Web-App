@@ -156,7 +156,7 @@ export function NearbyShelf({ draft, stays, results }: { draft: SearchDraft; sta
   if (nearby.length === 0) return null;
   return (
     <section className={EXPLORE_SPACING.between}>
-      <SectionHeader variant="explore" eyebrow={t("nearbyEyebrow")} title={t("nearbyTitle")} subline={t("nearbySubline")} />
+      <SectionHeader variant="explore" title={t("nearbyTitle")} subline={t("nearbySubline")} />
       <Shelf variant="flat" top={EXPLORE_SPACING.headContent}>
         {nearby.map((stay) => (
           <div key={stay.id} className="explore-slide shrink-0">

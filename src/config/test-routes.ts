@@ -103,6 +103,7 @@ export const TEST_ROUTES: readonly TestRoute[] = [
   { route: "/houses/people", key: "houses-people", label: "Houses People" },
   { route: "/profile", key: "profil", label: "Profil (öffnet das eigene Pop-up über Explore)", core: true },
   { route: "/saved", key: "saved", label: "Saved" },
+  { route: "/explore/ideas", key: "exploreIdeas", label: "Ideas (See all)" },
   { route: "/go", key: "go", label: "Go somewhere (Intent)" },
   { route: "/invite", key: "invite-friends", label: "Invite friends", skip: "leitet auf /profile?invite=1 (das Fenster „Invite friends“)" },
   { route: "/settings", key: "settings", label: "Settings", core: true },

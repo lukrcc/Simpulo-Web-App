@@ -36,6 +36,7 @@ import { realThenIdeas } from "@/lib/exploreMix";
 import { taxonomyOf } from "@/lib/data/taxonomy";
 import { ExploreSearchPanel } from "@/components/explore/ExploreSearchPanel";
 import { getVisibleHouses } from "@/lib/data/visibleHouses";
+import { onExplore } from "@/lib/houseLifecycle";
 import { canPay, launch, showsExamples, useDepthChoice, usePlatformPhase } from "@/config/platform";
 import { HOST_APPLY_HREF, useJoinWaitlist } from "@/components/platform/useJoinWaitlist";
 import { LaunchIntro } from "@/components/explore/SpotlightIntro";
@@ -207,7 +208,11 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
   const curation = useExploreCuration();
   // Hosts who paused their account (Settings › Your data): their Houses are off Explore until they're back.
   const pausedHosts = useMemo(() => new Set(store.users.filter((u) => u.privacy?.paused).map((u) => u.id)), [store.users]);
-  const listed = useMemo(() => visible.filter((s) => (isListedStay(s) || hasHeadStart(s, store.houseInvites, store.currentUserId)) && !blocked.includes(s.hostId) && !pausedHosts.has(s.hostId)), [visible, store.houseInvites, store.currentUserId, blocked, pausedHosts]);
+  // A House's life (CLAUDE.md "Merken als Beobachten"): only active ones – full, started or closed leave Explore. The browser's day (none in
+  // the prerender – then nothing is dropped, the first paint stays the server's).
+  const lifeNow = useNow();
+  const lifeDay = lifeNow === null ? null : new Date(lifeNow).toISOString().slice(0, 10);
+  const listed = useMemo(() => visible.filter((s) => (isListedStay(s) || hasHeadStart(s, store.houseInvites, store.currentUserId)) && !blocked.includes(s.hostId) && !pausedHosts.has(s.hostId) && (lifeDay === null || onExplore(s, lifeDay))), [visible, store.houseInvites, store.currentUserId, blocked, pausedHosts, lifeDay]);
   const base = useMemo(() => listed.filter((s) => inScope(s, scope)), [listed, scope]);
   // The hero (bento / carousel): open Houses with a free spot that haven't started, in the session's weighted order.
   const candidates = useHeroStays(listed, (s) => findUser(store, s.hostId));
@@ -603,15 +608,6 @@ function FeedView({ scope, headless = false, view }: ExploreFeedProps & { view: 
                 {/* THE results head (explore/ActiveFilters ResultsHead): title + grey summary + sort; the active filters; one line of
                     description ("See all" pages: the collection's line). */}
                 <div ref={headRef} data-results-head>
-                  {/* "Saved" on (CLAUDE.md "Inhalte umziehen"): one line over the head – "Saved Houses · {n}" and "Show all". */}
-                  {filters.savedOnly && (
-                    <p data-saved-hint className="mb-3 flex flex-wrap items-baseline gap-x-3 text-body text-muted">
-                      <span className="font-semibold text-ink">{t("savedHint", { count: results.length })}</span>
-                      <button type="button" onClick={() => update({ savedOnly: false })} className="font-semibold text-ink underline-offset-4 hover:underline">
-                        {t("savedShowAll")}
-                      </button>
-                    </p>
-                  )}
                   {/* Unfiltered Explore (CLAUDE.md "Startseite-Raster ohne Zahlen und Sortierung"): the title alone, small and calm – no count, no
                       sort menu, the order is "For you". Results and "See all" pages: title, "N houses · M countries" and the sort. */}
                   {searchView ? (

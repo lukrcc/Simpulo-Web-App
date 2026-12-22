@@ -205,3 +205,7 @@ export const HOUSE_CARD_ASPECT = "4 / 5";
  * by width. ExploreShelves and the House page's cover set them – never hard-code the width again.
  */
 export const HOUSE_CARD_VARS = { "--row-gap": `${ROW_CARD_GAP}px`, "--row-peek": ROW_PEEK, "--row-peek-phone": ROW_PEEK_PHONE, "--row-n-xl": ROW_CARDS.xl, "--row-n-lg": ROW_CARDS.lg, "--row-n-sm": ROW_CARDS.sm, "--row-n-phone": ROW_CARDS.phone } as const;
+
+/** "Proven ideas" shows at most this many cards, then the end card to IDEAS_PAGE (CLAUDE.md "Explore – Bewährte Ideas"). */
+export const PROVEN_IDEAS_MAX = 10;
+export const IDEAS_PAGE = "/explore/ideas";

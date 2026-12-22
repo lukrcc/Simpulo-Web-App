@@ -27,7 +27,7 @@ export function EarlierSeasons({ stay }: { stay: Stay }) {
   const stories = pastCrewsOf(store, stay.hostId, clock).stories;
   return (
     <section data-earlier-seasons aria-labelledby="earlier-seasons" className="max-w-[760px]">
-      <h2 id="earlier-seasons" className="text-subhead text-ink">
+      <h2 id="earlier-seasons" className="text-h3 text-ink">
         {t("title")}
       </h2>
       <ul className="mt-3 flex flex-col gap-3">

@@ -16,6 +16,13 @@ export const PAYMENT_POLICY = {
 
 /** "Spots for friends" and invite links: a spot is held this many hours (DEADLINES.invite and INVITE_POLICY read it). */
 const INVITE_HOLD_HOURS = 48;
+/** The same hold, by its short name (CLAUDE.md "Open spot – einladen"): an invite in an open-spot row keeps the spot this many hours. */
+export const INVITE_HOLD_H = INVITE_HOLD_HOURS;
+
+/** Open requests one person may have at once (CLAUDE.md "House-Detailseite: Crew first") – pending or on a waitlist, across all Houses.
+ *  Above it the capsule shows a hint instead of "Request to join"; the store refuses a fourth. */
+export const MAX_OPEN_REQUESTS = 3;
+
 /** Saved searches hear about a new House first: for this many hours only they see it on Explore (config/explore.ts re-exports it). */
 export const SEARCH_HEAD_START_HOURS = 48;
 

@@ -20,7 +20,6 @@ import { useTranslations } from "next-intl";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMonthName } from "@/components/explore/SearchFields";
-import { SavedToggle } from "@/components/layout/header/SavedToggle";
 import { MatchFaces } from "@/components/explore/MatchFaces";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
 import { GO_DURATIONS } from "@/config/go";

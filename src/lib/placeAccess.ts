@@ -4,7 +4,9 @@
 import type { JoinRequest, Stay } from "@/lib/mock";
 import { placeChoiceFor, type PlaceChoice } from "@/lib/data/placeSearchSources";
 
-export function canSeePlaceUrl(stay: Pick<Stay, "id" | "hostId">, viewerId: string | null | undefined, requests: readonly Pick<JoinRequest, "stayId" | "userId" | "status">[]): boolean {
+export function canSeePlaceUrl(stay: Pick<Stay, "id" | "hostId"> & Partial<Pick<Stay, "linkVisibility">>, viewerId: string | null | undefined, requests: readonly Pick<JoinRequest, "stayId" | "userId" | "status">[]): boolean {
+  // The host made the link public (Manage House › Settings): everyone sees it.
+  if (stay.linkVisibility === "public") return true;
   if (!viewerId) return false;
   if (stay.hostId === viewerId) return true;
   return requests.some((r) => r.stayId === stay.id && r.userId === viewerId && r.status === "accepted");
