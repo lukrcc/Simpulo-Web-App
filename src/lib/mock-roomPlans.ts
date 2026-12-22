@@ -45,7 +45,9 @@ export function withRoomPlan(raw: Stay): Stay {
   const stay = WIFI[raw.id] ? { ...timed, practical: { ...timed.practical, wifi: WIFI[raw.id] } } : timed;
   const plan = PLANS[stay.id];
   const tiers = ROUND_TIERS[stay.id];
-  if (plan) return { ...stay, roomPlan: plan };
+  // An outside House (a link, CLAUDE.md "Preisaufteilung") has no rooms – only the host's own place (s1, Lukas' villa) keeps its plan.
+  const external = Boolean(stay.listing?.url || stay.accommodationLink);
+  if (plan && !external) return { ...stay, roomPlan: plan };
   if (tiers && stay.rooms) return { ...stay, rooms: stay.rooms.map((r) => (tiers[r.id] ? { ...r, tier: tiers[r.id] } : r)) };
   return stay;
 }

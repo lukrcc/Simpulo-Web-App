@@ -54,6 +54,8 @@ import { crewAtEnd, nextHostAsk } from "./houses/rounds";
 import { defaultUserId, getClaimableHouses, getData, getSavedSearches, growthEventsFor, paidUsersOf, previewForUrl, readPlatformPhase, withAttribution, withChatHistory, withPlaces, type AppData } from "./data";
 import { withLaunchVisibility } from "./launch";
 import { crewThreadId } from "./links";
+import { roomPricesFor, type RoomAdjust } from "./rooms";
+import { lotteryMode, nextPicker } from "./lottery";
 import type { AppNotification, NotifyEventKey } from "./data/notifications";
 import { LOCAL_SEARCH_PREFIX, openSearchesFor, sameSearch, type SavedSearch } from "./savedSearches";
 import { SEARCH_HEAD_START_HOURS } from "@/config/explore";
@@ -314,6 +316,12 @@ type StoreAction =
   | { type: "payDeposit"; stayId: string; record: CheckoutRecord; message: Pick<Message, "id" | "createdAt"> }
   | { type: "updateCheckout"; paymentId: string; patch: Partial<CheckoutRecord>; notice?: "restFailed" | "restPaid" | "refund"; amount?: string; at: string }
   | { type: "pickPlace"; threadId: string; messageId: string }
+  | { type: "lotteryChoose"; stayId: string; choice: "draw" | "self"; at: string }
+  | { type: "proposeRooms"; stayId: string; names: string[]; adjust: RoomAdjust[]; id: string; at: string }
+  | { type: "answerRooms"; stayId: string; messageId: string; agree: boolean; at: string }
+  | { type: "pickRoom"; stayId: string; room: number; at: string }
+  | { type: "lotteryRedraw"; stayId: string }
+  | { type: "drawLottery"; stayId: string; order: string[]; id: string; at: string }
   | { type: "setIntention"; houseId: string; intention: ArcIntention }
   | { type: "setArrival"; houseId: string; arrival: ArcArrival | null }
   | { type: "setPractical"; stayId: string; patch: StayPractical }
@@ -610,6 +618,18 @@ interface StoreActions {
   updateCheckout: (paymentId: string, patch: Partial<CheckoutRecord>, notice?: "restFailed" | "restPaid" | "refund", amount?: string) => void;
   /** The host picks a place proposal: it becomes the House's place (accommodationLink), the other proposals "Not picked" */
   pickPlace: (threadId: string, messageId: string) => void;
+  /** "Wer wählt zuerst?" (lib/lottery.ts): draw, or sort it out ourselves (only when everyone does) */
+  lotteryChoose: (stayId: string, choice: "draw" | "self") => void;
+  /** "Zimmer & Preise" (lib/rooms.ts): propose room names and − / = / + to the crew – replaces the earlier proposal */
+  proposeRooms: (stayId: string, names: string[], adjust: RoomAdjust[]) => void;
+  /** Agree to (or turn down) the room proposal; it holds once everyone agreed */
+  answerRooms: (stayId: string, messageId: string, agree: boolean) => void;
+  /** On arrival: "I take: <room>" – in the drawn order, every room once */
+  pickRoom: (stayId: string, room: number) => void;
+  /** I agree to draw again (only when everyone agrees) – tap again to take it back */
+  lotteryRedraw: (stayId: string) => void;
+  /** Saves a drawn order (a permutation of the crew) and posts Simpulo's message with the list. TODO(backend): a Cloud Function draws. */
+  drawLottery: (stayId: string, order: string[]) => void;
   /** The arc's intention for a House (the crew sees it) */
   setIntention: (houseId: string, intention: ArcIntention) => void;
   /** How you get to a House (the crew sees it; null removes it) */
@@ -1138,7 +1158,7 @@ const GROWTH_KEY = "simpulo:growth";
  * The whole mock state, per data state, so a reload keeps requests, payments, messages (the login has its own key). Versioned: a new
  * MOCK_VERSION drops what an older build saved. Dev menu › "Reset mock data" clears it (resetMockData).
  */
-const MOCK_VERSION = 78;
+const MOCK_VERSION = 81;
 const MOCK_PREFIX = "simpulo:mock:";
 const mockKey = (phase: PlatformPhase) => `${MOCK_PREFIX}v${MOCK_VERSION}:${phase}`;
 /** Saved before the phases, under the data state's old name (launch → beta, full → live): moved over once. */
@@ -1302,6 +1322,23 @@ function withLock(state: StoreState, stay: Stay, lock: LockDetails, patch: Pick<
     // A new lock replaces any earlier, refunded round of payments.
     payments: [...state.payments.filter((p) => p.stayId !== stay.id || p.status === "refunded"), ...payments],
   };
+}
+
+/** The House's whole price (House currency): the total the host typed, else share × spots (CLAUDE.md "Preise, Zimmer & Los"). */
+export function houseTotalOf(stay: Pick<Stay, "totalPrice" | "pricePerPerson" | "spotsTotal">): number {
+  return Math.round(stay.totalPrice ?? (stay.pricePerPerson ?? 0) * stay.spotsTotal);
+}
+
+/** The rooms to pick from on arrival: the agreed proposal's, else one per spot. */
+export function roomCountOf(state: Pick<StoreState, "threads">, stay: Stay): number {
+  return agreedRoomsOf(state, stay)?.names.length ?? stay.spotsTotal;
+}
+
+/** The room proposal everyone agreed to (its card), or null – then all pay the base price. */
+export function agreedRoomsOf(state: Pick<StoreState, "threads">, stay: Pick<Stay, "id" | "roomDeal">): Extract<ChatCard, { kind: "roomPrices" }> | null {
+  if (!stay.roomDeal) return null;
+  const card = state.threads.find((t) => t.id === crewThreadId(stay.id))?.messages.find((m) => m.id === stay.roomDeal!.messageId)?.card;
+  return card?.kind === "roomPrices" ? card : null;
 }
 
 function crewIds(state: Pick<StoreState, "joinRequests">, stay: Stay): string[] {
@@ -3020,6 +3057,87 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
     case "updateChatCard":
       return { ...state, threads: updateThread(state.threads, action.threadId, (t) => ({ ...t, messages: t.messages.map((m) => (m.id === action.messageId ? { ...m, card: action.card } : m)) })) };
 
+    case "lotteryChoose": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (!stay || !me || !crewIds(state, stay).includes(me) || stay.lottery?.mode) return state;
+      const l = stay.lottery ?? { choices: {} };
+      return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, lottery: { ...l, choices: { ...l.choices, [me]: action.choice }, firstAt: l.firstAt ?? action.at } } : s)) };
+    }
+
+    case "proposeRooms": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (!stay || !me || !crewIds(state, stay).includes(me) || action.names.length !== action.adjust.length || action.names.length < 1) return state;
+      const total = houseTotalOf(stay);
+      if (!total) return state;
+      const card: Message = { id: action.id, createdAt: action.at, threadId: crewThreadId(stay.id), senderId: me, text: "", card: { kind: "roomPrices", names: action.names.map((n, i) => n.trim().slice(0, 30) || `Room ${i + 1}`), adjust: action.adjust, prices: roomPricesFor(total, action.adjust), agreed: [me], declined: [] } };
+      // A new proposal replaces the old one – and any agreement on it.
+      const threads = updateThread(state.threads, crewThreadId(stay.id), (t) => ({ ...t, messages: t.messages.map((m) => (m.card?.kind === "roomPrices" && !m.card.replaced ? { ...m, card: { ...m.card, replaced: true } } : m)) }));
+      return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, roomDeal: undefined } : s)), threads: postToHouse(threads, stay.id, [card]) };
+    }
+
+    case "answerRooms": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      const thread = state.threads.find((t) => t.id === crewThreadId(action.stayId));
+      const msg = thread?.messages.find((m) => m.id === action.messageId);
+      if (!stay || !me || !thread || msg?.card?.kind !== "roomPrices" || msg.card.replaced || !crewIds(state, stay).includes(me)) return state;
+      const agreed = action.agree ? [...new Set([...msg.card.agreed, me])] : msg.card.agreed.filter((id) => id !== me);
+      const declined = action.agree ? msg.card.declined.filter((id) => id !== me) : [...new Set([...msg.card.declined, me])];
+      const all = crewIds(state, stay).every((id) => agreed.includes(id));
+      return {
+        ...state,
+        stays: state.stays.map((s) => (s.id === stay.id ? { ...s, roomDeal: all ? { messageId: msg.id, agreedAt: action.at } : undefined } : s)),
+        threads: updateThread(state.threads, thread.id, (t) => ({ ...t, messages: t.messages.map((m) => (m.id === msg.id && m.card?.kind === "roomPrices" ? { ...m, card: { ...m.card, agreed, declined } } : m)) })),
+      };
+    }
+
+    case "pickRoom": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (!stay || !me) return state;
+      const crew = crewIds(state, stay);
+      const rooms = roomCountOf(state, stay);
+      const picks = stay.roomPicks ?? {};
+      // In the drawn order; each room once; once you have one it's yours.
+      if (!crew.includes(me) || picks[me] !== undefined || action.room < 0 || action.room >= rooms || Object.values(picks).includes(action.room)) return state;
+      const turn = nextPicker(stay, crew);
+      if (turn && turn !== me) return state;
+      const next = { ...stay, roomPicks: { ...picks, [me]: action.room } };
+      const after = nextPicker(next, crew);
+      return {
+        ...state,
+        stays: state.stays.map((s) => (s.id === stay.id ? next : s)),
+        notifications: after ? notifyInApp(state, [after], "roomPickTurn", { title: stay.title }, `pick-${stay.id}-${after}`, stay.id) : state.notifications,
+      };
+    }
+
+    case "lotteryRedraw": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (!stay?.lottery?.order?.length || !me || !crewIds(state, stay).includes(me)) return state;
+      const redraw = stay.lottery.redraw ?? [];
+      const next = redraw.includes(me) ? redraw.filter((id) => id !== me) : [...redraw, me];
+      return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, lottery: { ...s.lottery!, redraw: next } } : s)) };
+    }
+
+    case "drawLottery": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (!stay || !me) return state;
+      const crew = crewIds(state, stay);
+      const l = stay.lottery ?? { choices: {} };
+      // A re-draw only when everyone agreed; the order must be exactly the crew.
+      if (l.mode && !(l.mode === "draw" && crew.every((id) => l.redraw?.includes(id)))) return state;
+      if (action.order.length !== crew.length || !crew.every((id) => action.order.includes(id))) return state;
+      // Everyone chose "We'll sort it out ourselves": no order.
+      const mode = l.mode ? "draw" : lotteryMode(stay, crew);
+      const order = mode === "self" ? [] : action.order;
+      const card: Message = { id: action.id, createdAt: action.at, threadId: crewThreadId(stay.id), senderId: "system", text: "", card: { kind: "lottery", order } };
+      const first = order[0];
+      return {
+        ...state,
+        stays: state.stays.map((s) => (s.id === stay.id ? { ...s, lottery: { ...l, mode, order, drawnAt: action.at, redraw: [] } } : s)),
+        ...(first && { notifications: notifyInApp(state, [first], "roomPickTurn", { title: stay.title }, `pick-${stay.id}-${first}`, stay.id) }),
+        threads: postToHouse(state.threads, stay.id, [card]),
+      };
+    }
+
     case "pickPlace": {
       const thread = state.threads.find((t) => t.id === action.threadId);
       const stay = thread && state.stays.find((s) => s.id === thread.houseId);
@@ -4345,6 +4463,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const updateHouseTask = useCallback((stayId: string, taskId: string, patch: { assigneeId?: string | null; done?: boolean }) => dispatch({ type: "updateHouseTask", stayId, taskId, patch }), []);
   const updateChatCard = useCallback((threadId: string, messageId: string, card: ChatCard) => dispatch({ type: "updateChatCard", threadId, messageId, card }), []);
   const pickPlace = useCallback((threadId: string, messageId: string) => dispatch({ type: "pickPlace", threadId, messageId }), []);
+  const lotteryChoose = useCallback((stayId: string, choice: "draw" | "self") => dispatch({ type: "lotteryChoose", stayId, choice, at: new Date(clockNow()).toISOString() }), []);
+  const proposeRooms = useCallback((stayId: string, names: string[], adjust: RoomAdjust[]) => dispatch({ type: "proposeRooms", stayId, names, adjust, id: `rooms-${stayId}-${clockNow()}`, at: new Date(clockNow()).toISOString() }), []);
+  const answerRooms = useCallback((stayId: string, messageId: string, agree: boolean) => dispatch({ type: "answerRooms", stayId, messageId, agree, at: new Date(clockNow()).toISOString() }), []);
+  const pickRoom = useCallback((stayId: string, room: number) => dispatch({ type: "pickRoom", stayId, room, at: new Date(clockNow()).toISOString() }), []);
+  const lotteryRedraw = useCallback((stayId: string) => dispatch({ type: "lotteryRedraw", stayId }), []);
+  const drawLottery = useCallback((stayId: string, order: string[]) => dispatch({ type: "drawLottery", stayId, order, id: `lot-${stayId}-${clockNow()}`, at: new Date(clockNow()).toISOString() }), []);
   const answerMessageRequest = useCallback((threadId: string, accept: boolean) => dispatch({ type: "answerMessageRequest", threadId, accept, at: new Date().toISOString() }), []);
   const setIntention = useCallback((houseId: string, intention: ArcIntention) => dispatch({ type: "setIntention", houseId, intention }), []);
   const setArrival = useCallback((houseId: string, arrival: ArcArrival | null) => dispatch({ type: "setArrival", houseId, arrival }), []);
@@ -4645,6 +4769,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       sendChatCard,
       updateChatCard,
       pickPlace,
+      lotteryChoose,
+      proposeRooms,
+      answerRooms,
+      pickRoom,
+      lotteryRedraw,
+      drawLottery,
       setIntention,
       setArrival,
       setPractical,

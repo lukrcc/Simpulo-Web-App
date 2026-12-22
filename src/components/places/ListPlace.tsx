@@ -28,7 +28,7 @@ import { getCurrentUser } from "@/lib/store";
 import { isIdentityVerified, useSetOwnerIdentity } from "@/lib/ownerIdentity";
 import { feeForMonth } from "@/lib/fees";
 
-const STEPS = ["basics", "details", "photos", "verify"] as const;
+const STEPS = ["basics", "details", "rooms", "photos", "verify"] as const;
 /** The mock SMS code (no real SMS). */
 const MOCK_SMS_CODE = "123456";
 type Step = (typeof STEPS)[number];
@@ -62,9 +62,11 @@ interface Draft {
   photos: string[];
   license: boolean;
   registration: string;
+  /** The rooms one by one (CLAUDE.md "Preisaufteilung" › Places): name, fixed price a month, a photo – "" = not typed yet. */
+  rooms: { id: string; name: string; price: string; photo: string | null }[];
 }
 
-const EMPTY: Draft = { type: null, city: "", area: "", country: "", listedUrl: "", bedrooms: 3, bathrooms: 2, guests: 4, amount: "", currency: "EUR", minStayMonths: 1, photos: [], license: false, registration: "" };
+const EMPTY: Draft = { type: null, city: "", area: "", country: "", listedUrl: "", bedrooms: 3, bathrooms: 2, guests: 4, amount: "", currency: "EUR", minStayMonths: 1, photos: [], license: false, registration: "", rooms: [] };
 const isUrl = (s: string) => /^https?:\/\/\S+\.\S+/.test(s.trim());
 
 /** The next twelve months from the first of next month – the onboarding has no calendar; the owner changes it in Calendar. */
@@ -109,6 +111,7 @@ export function ListPlace() {
       photos: editing.photos,
       license: l.licenseConfirmed,
       registration: l.registrationNumber ?? "",
+      rooms: (l.rooms ?? []).map((r) => ({ id: r.id, name: r.name, price: String(r.pricePerMonth), photo: r.photos?.[0] ?? null })),
     };
   });
   // ④ The phone (prefilled from Profile & sign-in – a confirmed number there only needs a tap; only the team sees it) + identity.
@@ -131,11 +134,16 @@ export function ListPlace() {
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
   const amount = Number(d.amount.replace(/[^\d]/g, "")) || 0;
   const linkBad = d.listedUrl.trim() !== "" && !isUrl(d.listedUrl);
+  // One entry per bedroom: typed rooms kept, missing ones prefilled with an even share of the price.
+  const roomList = Array.from({ length: d.bedrooms }, (_, i) => d.rooms[i] ?? { id: `r${i + 1}`, name: `Room ${i + 1}`, price: amount ? String(Math.round(amount / d.bedrooms)) : "", photo: null });
+  const setRoom = (i: number, patch: Partial<Draft["rooms"][number]>) => set({ rooms: roomList.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
+  const roomsTotal = roomList.reduce((a, r) => a + (Number(r.price) || 0), 0);
 
   const ok: Record<Step, boolean> = {
     verify: phoneOk && idOk,
     basics: d.type !== null && d.city.trim().length > 0 && d.country.trim().length > 0 && !linkBad,
     details: amount > 0 && d.guests >= 1,
+    rooms: roomList.every((r) => r.name.trim() && Number(r.price) > 0),
     photos: d.photos.length >= MIN_LISTING_PHOTOS && d.license,
   };
 
@@ -163,6 +171,7 @@ export function ListPlace() {
       crew: { entireUnit: true, bedroomsWithDoor: d.bedrooms, bathrooms: d.bathrooms, commonArea: l?.crew?.commonArea ?? true, kitchen: l?.crew?.kitchen ?? true, photosPerBedroom: l?.crew?.photosPerBedroom ?? false, extras: l?.crew?.extras ?? [] },
       maxGuests: d.guests,
       bathrooms: d.bathrooms,
+      rooms: roomList.filter((r) => Number(r.price) > 0).map((r) => ({ id: r.id, name: r.name.trim() || r.id, sizeM2: 0, ensuite: false, pricePerMonth: Number(r.price), ...(r.photo && { photos: [r.photo] }) })),
       ...(d.listedUrl.trim() && isUrl(d.listedUrl) && { listedUrl: d.listedUrl.trim() }),
       ...(d.registration.trim() && { registrationNumber: d.registration.trim().slice(0, 60) }),
       ...(l?.icalImportUrl && { icalImportUrl: l.icalImportUrl }),
@@ -403,6 +412,24 @@ export function ListPlace() {
             </div>
             <Stepper label={t("minStay")} value={d.minStayMonths} min={1} max={12} onChange={(minStayMonths) => set({ minStayMonths })} display={ts("minStayMonths", { count: d.minStayMonths })} />
             <p className="text-small text-muted">{t("feeHint")}</p>
+          </>
+        )}
+        {step === "rooms" && (
+          <>
+            <ul className="flex flex-col gap-3">
+              {roomList.map((r, i) => (
+                <li key={r.id} className="flex items-center gap-3">
+                  <label className="relative grid size-16 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-2xl border border-dashed border-ink/25 text-muted hover:border-ink/50">
+                    {r.photo ? <Img src={r.photo} alt="" fill sizes="64px" className="object-cover" unoptimized={r.photo.startsWith("blob:")} /> : <Plus aria-hidden className="size-5" />}
+                    <span className="sr-only">{ts("roomPhoto")}</span>
+                    <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const file = e.target.files?.[0]; if (file) setRoom(i, { photo: URL.createObjectURL(file) }); }} />
+                  </label>
+                  <Input value={r.name} onChange={(e) => setRoom(i, { name: e.target.value.slice(0, 40) })} aria-label={ts("roomName", { n: i + 1 })} className="min-w-0 flex-1" />
+                  <Input value={r.price} onChange={(e) => setRoom(i, { price: e.target.value.replace(/[^\d]/g, "").slice(0, 9) })} inputMode="numeric" aria-label={ts("roomPrice")} placeholder={ts("roomPrice")} className="w-28 shrink-0" />
+                </li>
+              ))}
+            </ul>
+            {roomsTotal > 0 && <p className="text-small text-muted">{ts("roomsTotal", { total: f.price(roomsTotal, d.currency) })}</p>}
           </>
         )}
         {step === "photos" && (

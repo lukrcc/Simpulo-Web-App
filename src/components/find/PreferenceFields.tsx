@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { Switch } from "@/components/ui/Switch";
-import { usePlacePrice } from "@/components/places/PlaceCard";
+import { useFormatMoney } from "@/lib/formatMoney";
 import { COMMON_LANGUAGES, MONTHLY_BUDGET, MORE_LANGUAGES, SPORTS, WORK_HOURS, type MonthlyBudget, type Sport, type WorkHours } from "@/lib/findPrefs";
 import { cn } from "@/lib/utils";
 
@@ -17,7 +17,10 @@ const B = MONTHLY_BUDGET;
 /** The budget a person a month: two thumbs €300 – €2,000+ in €50 steps, and "Flexible" (value null). */
 export function BudgetField({ value, onChange, shortStay = false, stay, prices, histogramMin = Infinity }: { value: MonthlyBudget | null; onChange: (v: MonthlyBudget | null) => void; /** A stay under a month: the note that it's worked out from the monthly value */ shortStay?: boolean; /** Find people: every House's all-in price a person a month in EUR (priceForMember) – the histogram over the slider; shown only from `histogramMin` values */ prices?: readonly number[]; histogramMin?: number; /** The stay picked (Find people): live under the slider "≈ €1,200–1,600 for 2 months" – under a month pro rata */ stay?: { months: number; length: string } }) {
   const t = useTranslations("findPrefs.budget");
-  const price = usePlacePrice();
+  // Budgets are kept in EUR, shown in the viewer's one currency (CLAUDE.md "Einheitliche Währung pro Nutzer"): "≈" once, before the line.
+  const fm = useFormatMoney();
+  const approx = fm.converts("EUR") ? "≈ " : "";
+  const price = (n: number, from: "EUR") => fm.money(n, from).replace(/^≈ /, "");
   // The thumbs show the last range even while "Flexible" is on, so switching back keeps it.
   const [range, setRange] = useState<{ lo: number; hi: number }>(() => ({ lo: value?.min ?? 500, hi: value?.max ?? 1500 }));
   const flexible = value === null;
@@ -26,7 +29,7 @@ export function BudgetField({ value, onChange, shortStay = false, stay, prices, 
     onChange({ min: lo, max: hi >= B.max ? null : hi });
   };
   const pct = (n: number) => ((n - B.min) / (B.max - B.min)) * 100;
-  const text = flexible ? t("flexible") : range.hi >= B.max ? t("from", { price: price(range.lo, "EUR") }) : t("range", { from: price(range.lo, "EUR"), to: price(range.hi, "EUR") });
+  const text = flexible ? t("flexible") : approx + (range.hi >= B.max ? t("from", { price: price(range.lo, "EUR") }) : t("range", { from: price(range.lo, "EUR"), to: price(range.hi, "EUR") }));
   return (
     <div className="flex w-full flex-col gap-4">
       <p className="text-center text-h2 tabular-nums text-ink">{text}</p>

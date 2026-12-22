@@ -4,6 +4,8 @@
 // only ever reads the day's table. Never use these rates for what's charged.
 
 /** The common currencies, in the order the pickers list them. */
+import { RATES_PER_EUR } from "@/config/exchangeRates";
+
 export const CURRENCY_CODES = [
   "EUR", "USD", "GBP", "CHF", "CAD", "AUD", "NZD", "JPY", "KRW", "CNY", "HKD", "TWD", "SGD", "THB", "IDR", "VND", "PHP", "MYR", "INR", "LKR",
   "NPR", "AED", "SAR", "QAR", "ILS", "JOD", "TRY", "GEL", "MAD", "EGP", "ZAR", "KES", "TZS", "MXN", "BRL", "ARS", "CLP", "COP", "PEN", "CRC",
@@ -11,13 +13,7 @@ export const CURRENCY_CODES = [
 ] as const;
 export type CurrencyCode = (typeof CURRENCY_CODES)[number];
 
-/** Mock: units per 1 EUR (fixed). */
-export const RATES_PER_EUR: Record<CurrencyCode, number> = {
-  EUR: 1, USD: 1.08, GBP: 0.85, CHF: 0.95, CAD: 1.47, AUD: 1.65, NZD: 1.8, JPY: 162, KRW: 1470, CNY: 7.8, HKD: 8.4, TWD: 34.8, SGD: 1.45,
-  THB: 38.5, IDR: 17500, VND: 27400, PHP: 61, MYR: 5.05, INR: 90, LKR: 325, NPR: 144, AED: 3.97, SAR: 4.05, QAR: 3.93, ILS: 4.0, JOD: 0.77,
-  TRY: 36, GEL: 2.95, MAD: 10.8, EGP: 52, ZAR: 19.8, KES: 140, TZS: 2900, MXN: 19.5, BRL: 5.9, ARS: 1050, CLP: 1010, COP: 4400, PEN: 4.05,
-  CRC: 560, SEK: 11.5, NOK: 11.6, DKK: 7.46, ISK: 150, PLN: 4.3, CZK: 25.2, HUF: 395, RON: 4.97, BGN: 1.96,
-};
+export { RATES_PER_EUR };
 
 export const isCurrency = (code: string | null | undefined): code is CurrencyCode => Boolean(code) && (CURRENCY_CODES as readonly string[]).includes(code as string);
 

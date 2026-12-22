@@ -4,12 +4,16 @@
 // line on what the service is. Only when paying and in the House's Costs – everywhere else the end price alone, no percent, no single items.
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useFormat } from "@/i18n/format";
+import { useFormatMoney } from "@/lib/formatMoney";
 
-export function ShareBreakdown({ rentShare, service, currency }: { rentShare: number; service: number; currency: string }) {
+/**
+ * `currency`: the House's. `inViewerCurrency`: shown in the viewer's one currency with "≈" when converted (the House page – one currency per
+ * page, CLAUDE.md "Einheitliche Währung pro Nutzer"); without it exactly what's charged (the pay step).
+ */
+export function ShareBreakdown({ rentShare, service, currency, inViewerCurrency = false }: { rentShare: number; service: number; currency: string; inViewerCurrency?: boolean }) {
   const t = useTranslations("shareBreakdown");
-  const f = useFormat();
-  const money = (n: number) => f.price(n, currency);
+  const fm = useFormatMoney();
+  const money = (n: number) => (inViewerCurrency ? fm.money(n, currency) : fm.charged(n, currency));
   return (
     <div data-share-breakdown className="flex flex-col gap-2">
       <p className="flex items-baseline justify-between gap-3">

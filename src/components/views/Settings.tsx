@@ -573,13 +573,13 @@ function NotificationsArea({ me }: { me: User }) {
 function ReferralCreditGroup({ me, today }: { me: User; today: string }) {
   const tc = useTranslations("shareCards");
   const store = useStore();
-  const f = useFormat();
+  const money = useMoney();
   const credit = referralCreditOf(store, me.id, today);
   return (
     <SettingsGroup title={tc("creditTitle")}>
       <SettingsRow
-        title={credit.available > 0 ? tc("creditAvailable", { amount: f.price(credit.available, "EUR") }) : tc("creditNone")}
-        subtitle={credit.pending > 0 ? tc("creditPending", { amount: f.price(credit.pending, "EUR") }) : undefined}
+        title={credit.available > 0 ? tc("creditAvailable", { amount: money.eur(credit.available) }) : tc("creditNone")}
+        subtitle={credit.pending > 0 ? tc("creditPending", { amount: money.eur(credit.pending) }) : undefined}
         control={
           <Button size="sm" variant="secondary" className="-mr-1" onClick={openInviteFriends}>
             {tc("friendCard")}
@@ -711,7 +711,7 @@ function ReceiptSheet({ payment: p, onClose }: { payment: Payment; onClose: () =
           {parts.map((x) => (
             <li key={x.key} className="flex justify-between gap-3">
               <span className="text-muted">{x.label}</span>
-              <span className="text-ink">{f.price(x.amount, cur)}</span>
+              <span className="text-ink">{money.of(x.amount, cur)}</span>
             </li>
           ))}
         </ul>

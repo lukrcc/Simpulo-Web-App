@@ -681,6 +681,9 @@ export function PlaceLinkStep(props: StepProps) {
         1,
         t("step1"),
         sources.length > 0 && location ? (
+          <div className="flex flex-col gap-2">
+          {/* A month or longer: the rooms decide who's happy – one short tip (CLAUDE.md "Preisaufteilung"). */}
+          {form.durationDays >= 28 && <p data-rooms-tip className="text-small text-muted">{t("roomsTip")}</p>}
           <div className="flex flex-wrap gap-2">
             {sources.map((source) => (
               <a key={source.id} href={sourceHref(source, query)} target="_blank" rel="noopener noreferrer" className="panel-cap gap-2">
@@ -690,6 +693,7 @@ export function PlaceLinkStep(props: StepProps) {
                 <span className="sr-only">{t("newTab")}</span>
               </a>
             ))}
+          </div>
           </div>
         ) : null,
       )}
@@ -736,7 +740,10 @@ export function PriceRoomsStep({ form, patch }: StepProps) {
   const currency = form.simpuloPlaceId ? currencyFor(form, store.places) : "EUR";
   const total = Math.round(Number(form.totalPrice));
   const months = Math.max(1, Math.round((form.durationDays || 30) / 30));
-  const perPerson = total > 0 && form.spotsTotal > 0 ? withGuestFee(Math.round(total / form.spotsTotal), currency, months) : 0;
+  // An outside place (a link): only the total and the spots – no rooms (CLAUDE.md "Preisaufteilung"). Every guest pays total ÷ spots, rounded
+  // down; the rest of the rounding is the host's.
+  const external = !form.simpuloPlaceId;
+  const perPerson = total > 0 && form.spotsTotal > 0 ? withGuestFee(Math.floor(total / form.spotsTotal), currency, months) : 0;
   return (
     <div className="space-y-(--flow-gap)">
       <label className="block" htmlFor={fieldId("totalPrice")}>
@@ -747,10 +754,17 @@ export function PriceRoomsStep({ form, patch }: StepProps) {
         </span>
         {perPerson > 0 && <span className="mt-2 block text-small text-muted">{t("perPerson", { price: format.price(perPerson, currency), fee: FIRST_MONTH_FEE_PERCENT })}</span>}
       </label>
-      <div className="flex flex-wrap gap-x-10 gap-y-4">
-        <CountStepper label={t("bedrooms")} value={form.linkRooms} onChange={(linkRooms) => patch({ linkRooms })} />
-        <CountStepper label={t("bathrooms")} value={form.linkBaths} onChange={(linkBaths) => patch({ linkBaths })} optional />
-      </div>
+      {external ? (
+        <div className="flex flex-col gap-2">
+          <CountStepper label={t("spots")} value={String(form.spotsTotal)} onChange={(v) => patch({ spotsTotal: Math.max(2, Math.round(Number(v) || 2)) })} />
+          {perPerson > 0 && <span data-price-at-crew className="text-small text-muted">{t("atCrew", { count: form.spotsTotal })}</span>}
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-x-10 gap-y-4">
+          <CountStepper label={t("bedrooms")} value={form.linkRooms} onChange={(linkRooms) => patch({ linkRooms })} />
+          <CountStepper label={t("bathrooms")} value={form.linkBaths} onChange={(linkBaths) => patch({ linkBaths })} optional />
+        </div>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { referralCreditOf } from "@/lib/referral";
 import { convert, isCurrency } from "@/lib/currency";
+import { useFormatMoney } from "@/lib/formatMoney";
 import { Confetti } from "@/components/ui/Confetti";
 import type { RoomTier } from "@/config/houses";
 import { useRoomFactors } from "@/lib/houses/useRoomFactors";
@@ -22,6 +23,7 @@ import { readFeatureFlag } from "@/lib/featureFlags";
 import { houseTypeOf, includedOfferOf, offerOf, optionalExtrasOf } from "@/lib/houseModel";
 import { useAnimatedNumber } from "@/lib/useAnimatedNumber";
 import { useRoomPrices } from "@/components/stay/useRoomPrices";
+import { isExternalHouse } from "@/lib/pricing";
 import { crewThreadId } from "@/lib/links";
 import { balanceOf, capFor, feeOf, moveInQuote, type HouseMoney } from "@/lib/payments/money";
 import { mockEngine, moneyAct, tierOf } from "@/lib/payments/money/client";
@@ -119,6 +121,7 @@ function MoveInFlow({ stay, rest, onClose }: { stay: Stay; rest: boolean; onClos
   if (step === "pay")
     return (
       <PayStep
+        charged={{ amount: quote.deposit - credit, currency: quote.currency }}
         cta={t("moveInPay", { amount: f.price(quote.deposit - credit, quote.currency) })}
         onBack={() => setStep("intro")}
         onSubmit={async (paidWith) => {
@@ -237,10 +240,11 @@ function Intro({ stay, quote, credit, rooms, extras, onNext }: { stay: Stay; quo
           <p className="text-center text-small text-muted">{tCredit("creditToday", { amount: money(quote.deposit - credit) })}</p>
         </div>
       )}
+      <ChargedIn amount={quote.deposit - credit} currency={quote.currency} />
       <Button variant="brand" className="w-full" onClick={onNext} data-move-in-next>
         {t("moveIn")}
       </Button>
-      <Rules restOn={quote.restOn} />
+      <Rules restOn={quote.restOn} external={isExternalHouse(stay)} />
     </div>
   );
 }
@@ -350,13 +354,15 @@ function AddsUp({ stay, quote, host, extras = [] }: { stay: Stay; quote: Quote; 
 }
 
 /** "By moving in you agree to the cancellation rules." – the rules unfold under the small link; no tick box. */
-function Rules({ restOn }: { restOn: string }) {
+function Rules({ restOn, external }: { restOn: string; external: boolean }) {
   const t = useTranslations("moveIn");
   const f = useFormat();
   const [open, setOpen] = useState(false);
   return (
     <div className="text-center text-small text-muted">
       <p>{t("agree")}</p>
+      {/* An outside House: all pay the base price; a pricier room may be charged the difference after move-in (CLAUDE.md "Preise, Zimmer & Los"). */}
+      {external && <p>{t("agreeRoomDiff")}</p>}
       <button type="button" className="mt-1 font-semibold text-ink underline-offset-4 hover:underline" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         {t("rules")}
       </button>
@@ -411,6 +417,7 @@ function RestFlow({ money, payment, step, setStep }: { money: HouseMoney; paymen
   if (step === "pay")
     return (
       <PayStep
+        charged={{ amount: owed.total, currency: plan.currency }}
         cta={t("payRest", { amount: amount(owed.total) })}
         onBack={() => setStep("intro")}
         onSubmit={async () => {
@@ -440,15 +447,31 @@ function RestFlow({ money, payment, step, setStep }: { money: HouseMoney; paymen
 }
 
 /** Step 2: the payment – the slot (the mock's field now; TODO(stripe): the Payment Element in the slot). */
-function PayStep({ cta, onBack, onSubmit }: { cta: string; onBack: () => void; onSubmit: (paidWith: PaidWith) => Promise<string | null> }) {
+function PayStep({ cta, charged, onBack, onSubmit }: { cta: string; charged: { amount: number; currency: string }; onBack: () => void; onSubmit: (paidWith: PaidWith) => Promise<string | null> }) {
   const t = useTranslations("moveIn");
   return (
     <div className="flex flex-col gap-4" data-move-in="pay">
       <button type="button" onClick={onBack} className="w-fit text-small font-semibold text-muted hover:text-ink">
         {t("back")}
       </button>
+      <ChargedIn {...charged} />
       <PaymentFieldSlot cta={cta} onSubmit={onSubmit} />
     </div>
+  );
+}
+
+/**
+ * Which currency is charged (CLAUDE.md "Einheitliche Währung pro Nutzer"): always the House's, exact – and, when the viewer's display currency
+ * differs, about how much that is for them ("≈ €312 – your bank converts").
+ */
+function ChargedIn({ amount, currency }: { amount: number; currency: string }) {
+  const t = useTranslations("moveIn");
+  const fm = useFormatMoney();
+  return (
+    <p data-charged-in={currency} className="rounded-2xl bg-(--fill) px-4 py-3 text-small text-ink">
+      <span className="font-semibold">{t("chargedIn", { amount: fm.charged(amount, currency), currency })}</span>
+      {fm.converts(currency) && <span className="text-muted"> {t("chargedApprox", { amount: fm.money(amount, currency) })}</span>}
+    </p>
   );
 }
 

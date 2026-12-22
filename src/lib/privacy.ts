@@ -164,3 +164,12 @@ export function locationLabel(subject: Pick<User, "privacy" | "country">, ctx: V
  *  off), as a friend unless they turned it off (default on). */
 export const appearsOnProfiles = (person: Pick<User, "privacy">, tie: "livedWith" | "friend") =>
   tie === "friend" ? (person.privacy?.onProfilesFriends ?? person.privacy?.showOnProfiles ?? true) : (person.privacy?.onProfilesLived ?? person.privacy?.showPeople ?? true);
+
+/**
+ * THE profile photo a viewer sees of someone (CLAUDE.md "House-Seite + Profil-Popup"): the crew list and the profile pop-up read this one
+ * rule, so both always show the same picture – the photo when the field is visible and not hidden until accepted, else none (initials).
+ */
+export function profilePhotoFor(data: StoreData & { livedWith?: Array<{ userId: string; otherUserId: string }> }, user: Pick<User, "id" | "privacy" | "hostTier" | "photos">, viewerId: string | null, ctx?: ViewContext): string | undefined {
+  const c = ctx ?? viewContextOf(data, user.id, viewerId);
+  return canSee(data, user, "photo", c) && !photoHiddenFor(data, user, viewerId) ? user.photos[0] : undefined;
+}

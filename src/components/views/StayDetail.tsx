@@ -1,7 +1,8 @@
 "use client";
 
 import { FullHouseEntry } from "@/components/stay/FullHouseEntry";
-import { HouseRooms, WishRoom } from "@/components/stay/HouseRooms";
+import { WishRoom } from "@/components/stay/HouseRooms";
+import { isExternalHouse } from "@/lib/pricing";
 import { RoomTimeline } from "@/components/stay/RoomTimeline";
 import { ThisPlace } from "@/components/stay/ThisPlace";
 import { RequestPeriod } from "@/components/stay/RequestPeriod";
@@ -43,7 +44,6 @@ import { MyShare } from "@/components/payments/MyShare";
 import { Container } from "@/components/layout/Container";
 import { CrewVotes } from "@/components/stay/CrewVotes";
 import { startHref } from "@/lib/startSuggested";
-import { HostOffersCard } from "@/components/stay/HouseDesktop";
 import { HEAD_ROUND, HousePage } from "@/components/stay/HousePage";
 import { HouseHub } from "@/components/stay/HouseHub";
 import { HouseSkeleton } from "@/components/skeletons/HouseSkeleton";
@@ -51,7 +51,8 @@ import { InviteSheet } from "@/components/InviteSheet";
 import { useCanInvite } from "@/lib/invites";
 import { useHouseRole } from "@/lib/useHouseRole";
 import { PastCrews } from "@/components/stay/ArcAfterwards";
-import { HouseMore, HouseOffer, RequestSummary } from "@/components/stay/HouseSections";
+import { HouseMore, RequestSummary } from "@/components/stay/HouseSections";
+import { useSaveSearch } from "@/components/explore/NotifySheet";
 import { PaySheet } from "@/components/stay/PaySheet";
 import { InviteBanner, InviteJoinSheet } from "@/components/stay/HouseInvites";
 import { markRequestStarted } from "@/lib/email/requestStarted";
@@ -413,6 +414,12 @@ function StayDetailContent({ stay }: { stay: Stay }) {
   // The platform phase (config/platform.ts): before the launch nobody asks to join (the waitlist, for now a toast); in the beta a spot is
   // reserved, no payment until launch.
   const phase = usePlatformPhase();
+  // "Notify me" on a full House without a waitlist (CLAUDE.md "House-Detailseite neu"): a saved search for its place, month and theme.
+  const notifySearch = useSaveSearch({
+    place: { id: stay.location.city || stay.city, name: [stay.location.city || stay.city, stay.location.country].filter(Boolean).join(", "), country: stay.location.country, lat: stay.lat, lng: stay.lng },
+    month: stay.startDate.slice(0, 7),
+    category: stay.vibe,
+  });
   const requestsOpen = canRequest(phase);
   // An example House (pre-launch, beta): never bookable – "Join the waitlist", and "Host one like this" beside it.
   const example = Boolean(stay.isExample);
@@ -475,20 +482,11 @@ function StayDetailContent({ stay }: { stay: Stay }) {
 
   // The crew-only and host-only panels: between the facts and the House's own story.
   const showOpenYourOwn = !isHost && !isMember && !invite && stay.status !== "closed" && stay.status !== "completed" && (didntWorkOut(myRequest) || (!myRequest && (!stay.acceptingRequests || spotsLeft === 0)));
-  // The host's line in the head: "3 of 6 in · 2 requests" (management lives at /h/[id]/manage).
-  const openRequests = store.joinRequests.filter((r) => r.stayId === stay.id && (r.status === "pending" || r.status === "waitlist_requested")).length;
-  // Under the host's price only what needs them: "● 1 request to review" (orange dot) → Manage. The crew stands in the right column.
-  const hostStatus =
-    openRequests > 0 ? (
-      <Link href={`/houses/${stay.id}?tab=manage&focus=requests`} className="inline-flex items-center gap-2 font-semibold text-ink underline-offset-4 hover:underline">
-        <span aria-hidden className="size-2 rounded-full bg-accent" />
-        {t("page.requestsToReview", { count: openRequests })}
-      </Link>
-    ) : undefined;
 
   // The head's parts, shared by the phone/tablet head (HouseHero) and the desktop card page (HouseDesktop).
   const heroNote = example ? tPlatform("example.note", { month: launch.targetMonth }) : (ctaNote ?? (phaseAction?.kind === "reserve" || myRequest?.reserved ? t("page.phase.noPaymentUntilLaunch") : undefined));
-  const heroNotice = example ? undefined : isHost ? hostStatus : (waitingNotice ?? (audience === "blocked" || audience === "unknown" ? t("page.audienceWomen") : overlapNotice));
+  // The host's open requests stand as their own card under the hero (CLAUDE.md "House-Detailseite neu") – not here.
+  const heroNotice = example ? undefined : isHost ? undefined : (waitingNotice ?? (audience === "blocked" || audience === "unknown" ? t("page.audienceWomen") : overlapNotice));
 
   // The text of the House, the same in both layouts: left (Why · Who · the vote), right (the place, the day, the space, rules, the offer).
   const textAfter = (
@@ -558,6 +556,9 @@ function StayDetailContent({ stay }: { stay: Stay }) {
       onRequest={panelRequest ? () => startRequest() : undefined}
       onOpenRequest={panelRequest ? openRequestPanel : undefined}
       onSendRequest={panelRequest ? sendPanelRequest : undefined}
+      canRequest={panelRequest}
+      onPay={stage === "payment_due" && !isHost && canPay(phase) ? () => setPaying(true) : undefined}
+      onNotify={canWaitlist ? startWaitlist : () => requireAuth(() => { notifySearch.save(); showToast(t("page.detail.cta.notifySaved")); }, { reason: "save" })}
       onShare={previewing ? undefined : houseShare.open}
       moreMenu={
         previewing ? undefined : isHost ? (
@@ -635,13 +636,6 @@ function StayDetailContent({ stay }: { stay: Stay }) {
               <CrewVotes stay={stay} />
             </div>
           )}
-          <HostOffersCard stay={stay} />
-          <div className="empty:hidden">
-            <HouseOffer stay={stay} />
-          </div>
-          <div className="empty:hidden">
-            <HouseRooms stay={stay} />
-          </div>
         </>
       }
       after={
@@ -663,6 +657,7 @@ function StayDetailContent({ stay }: { stay: Stay }) {
         }}
       />
       {codeGate.sheet}
+      {notifySearch.sheet}
       {houseShare.sheet}
       <PhotoSheet open={photoSheetOpen} onClose={() => setPhotoSheetOpen(false)} />
       {canBring && (
@@ -1066,6 +1061,7 @@ const NOTE_MAX = 300;
 function RequestSheet({ waitlist = false, stay, photo, open, hostName, loggedIn, onClose, onSend, blockedNote, period }: RequestSheetProps) {
   const t = useTranslations("request");
   const tAge = useTranslations("age");
+  const tBase = useTranslations("common");
   const store = useStore();
   const { currentUserId } = store;
   const me = store.users.find((u) => u.id === currentUserId);
@@ -1170,6 +1166,8 @@ function RequestSheet({ waitlist = false, stay, photo, open, hostName, loggedIn,
               <RequestSummary stay={stay} photo={photo} />
               {flowing && <RequestPeriod stay={stay} from={from} to={to} onFrom={setFrom} onTo={setTo} roomLabel={rooms.find((r) => r.id === roomId)?.label ?? null} problems={problems} />}
               {!flowing && <WishRoom stay={stay} value={wishRoom} onChange={setWishRoom} />}
+              {/* An outside House (CLAUDE.md "Preise, Zimmer & Los"): one base price for all, room prices and the draw later in the chat. */}
+              {isExternalHouse(stay) && <p data-base-price-hint className="text-small text-muted">{tBase("basePriceHint")}</p>}
               {!loggedIn && (
                 <p className="flex items-center gap-2 text-small text-muted">
                   <Lock className="size-3.5 shrink-0" aria-hidden />

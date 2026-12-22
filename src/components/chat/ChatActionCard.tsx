@@ -3,7 +3,7 @@
 import { priceForMember } from "@/lib/pricing";
 import { PlacePreview } from "@/components/ui/PlacePreview";
 import { lifestyleOf } from "@/lib/houseModel";
-import { Check, ChevronRight, ClipboardList, CreditCard, Home, HousePlus, Receipt, ShieldCheck, Sparkles, Vote, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, ClipboardList, CreditCard, Home, HousePlus, Receipt, ShieldCheck, BedDouble, Shuffle, Sparkles, Vote, type LucideIcon } from "lucide-react";
 import { hubHref, type HubTab } from "@/lib/houseTasks";
 import Link from "next/link";
 import { inviteHref } from "@/components/create/model";
@@ -15,7 +15,9 @@ import { CardIcon, type CardTone } from "@/components/ui/CardIcon";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { SimpuloAvatar } from "./SimpuloAvatar";
+import { LotteryResult, RoomPricesBody } from "./Lottery";
 import { useFormat } from "@/i18n/format";
+import { useFormatMoney } from "@/lib/formatMoney";
 import { findUser, useStore } from "@/lib/store";
 import type { ChatCard, Message, Stay, Thread } from "@/lib/types";
 import { cn, firstName } from "@/lib/utils";
@@ -43,6 +45,8 @@ export const KIND: Record<ChatCard["kind"], { icon: LucideIcon; tone: CardTone }
   notice: { icon: Sparkles, tone: "orange" },
   joinRequest: { icon: Home, tone: "orange" },
   task: { icon: ClipboardList, tone: "gray" },
+  lottery: { icon: Shuffle, tone: "blue" },
+  roomPrices: { icon: BedDouble, tone: "green" },
 };
 
 /** The House page's tab a card belongs to (CLAUDE.md "Zentrale House-Seite"): "Open in House ›" under it in a House chat. */
@@ -113,6 +117,8 @@ function ActionCard({ thread, message, mine, nested = false }: { thread: Thread;
         {card.kind === "plan" && <PlanBody thread={thread} message={message} card={card} />}
         {card.kind === "notice" && <NoticeBody card={card} />}
         {card.kind === "task" && stay && <TaskBody stay={stay} card={card} />}
+        {card.kind === "lottery" && stay && <LotteryResult stay={stay} card={card} />}
+        {card.kind === "roomPrices" && stay && <RoomPricesBody stay={stay} message={message} card={card} />}
         {/* A House chat's payment, vote and task cards lead to their tab on the House page. */}
         {stay && thread.type === "house" && HUB_TAB[card.kind] && !nested && (
           <Link href={hubHref(stay, HUB_TAB[card.kind]!)} data-open-in-house className="inline-flex w-fit items-center gap-1 text-small font-semibold text-ink hover:underline">
@@ -149,8 +155,8 @@ function useStayOf(thread: Thread) {
 }
 
 function PlaceBody({ thread, message, card }: { thread: Thread; message: Message; card: Extract<ChatCard, { kind: "place" }> }) {
+  const fm = useFormatMoney();
   const t = useTranslations("messages.thread.cards");
-  const f = useFormat();
   const store = useStore();
   const stay = useStayOf(thread);
   const me = store.currentUserId ?? "";
@@ -166,7 +172,7 @@ function PlaceBody({ thread, message, card }: { thread: Thread; message: Message
         preview={{ title: card.title, imageUrl: card.image ?? "", domain: card.domain }}
         where={stay ? { city: stay.city, region: stay.region } : undefined}
         lifestyle={stay ? lifestyleOf(stay) : ""}
-        footer={card.pricePerPerson != null ? <span className="text-small text-ink">{t("place.perPerson", { price: f.price(stay ? priceForMember(stay, null, card.pricePerPerson).total : card.pricePerPerson, card.currency ?? stay?.currency ?? "EUR") })}</span> : undefined}
+        footer={card.pricePerPerson != null ? <span className="text-small text-ink">{t("place.perPerson", { price: fm.money(stay ? priceForMember(stay, null, card.pricePerPerson).total : card.pricePerPerson, card.currency ?? stay?.currency ?? "EUR") })}</span> : undefined}
       />
       {card.note && <p className="text-body text-ink">{card.note}</p>}
       {card.picked && <p className="text-small font-semibold text-ink">✓ {t("place.picked")}</p>}
@@ -301,13 +307,14 @@ const nudgedRecently = (at?: string) => Boolean(at && Date.now() - Date.parse(at
  * the spot is secured – what someone paid stays theirs.
  */
 function DepositBody({ card }: { card: Extract<ChatCard, { kind: "deposit" }> }) {
+  const fm = useFormatMoney();
   const t = useTranslations("messages.thread.cards.deposit");
   const f = useFormat();
   const store = useStore();
   const mine = card.userId === store.currentUserId;
   const user = findUser(store, card.userId);
   const name = user ? firstName(user) : "";
-  return <p className="text-body text-ink">{mine ? t("you", { amount: f.price(card.amount, card.currency), date: f.day(card.restOn) }) : t("other", { name })}</p>;
+  return <p className="text-body text-ink">{mine ? t("you", { amount: fm.money(card.amount, card.currency), date: f.day(card.restOn) }) : t("other", { name })}</p>;
 }
 
 /** Rent: how many paid of everyone but the host – the same count as the card (for the chat's info column, "Pinned"). */
@@ -323,6 +330,7 @@ export function useRentPaidCount(thread: Thread, card: Extract<ChatCard, { kind:
 }
 
 function RentBody({ thread, message, card }: { thread: Thread; message: Message; card: Extract<ChatCard, { kind: "payment" }> }) {
+  const fm = useFormatMoney();
   const t = useTranslations("messages.thread.cards");
   const f = useFormat();
   const store = useStore();
@@ -341,7 +349,7 @@ function RentBody({ thread, message, card }: { thread: Thread; message: Message;
   const open = people.filter((id) => !isPaid(id));
   const mine = statusOf(me);
   const currency = money?.state.plan.currency ?? card.currency;
-  const amount = f.price(mine.due || card.amountPerPerson, currency);
+  const amount = fm.money(mine.due || card.amountPerPerson, currency);
   const nudged = nudgedRecently(card.nudgedAt);
   return (
     <>
@@ -360,7 +368,7 @@ function RentBody({ thread, message, card }: { thread: Thread; message: Message;
               type="button"
               className="panel-cap"
               onClick={() => {
-                store.nudgeCard(thread.id, message.id, Object.fromEntries(open.map((id) => [id, f.price(statusOf(id).due || card.amountPerPerson, currency)])));
+                store.nudgeCard(thread.id, message.id, Object.fromEntries(open.map((id) => [id, fm.money(statusOf(id).due || card.amountPerPerson, currency)])));
                 showToast(t("payment.nudgedToast", { count: open.length }));
               }}
             >
@@ -384,6 +392,7 @@ function RentBody({ thread, message, card }: { thread: Thread; message: Message;
  * owes (the money moves outside Simpulo – the card only keeps track), "Nudge" for its maker. All settled: folded to one line.
  */
 function CostBody({ thread, message, card }: { thread: Thread; message: Message; card: Extract<ChatCard, { kind: "cost" }> }) {
+  const fm = useFormatMoney();
   const t = useTranslations("messages.thread.cards");
   const f = useFormat();
   const store = useStore();
@@ -393,7 +402,7 @@ function CostBody({ thread, message, card }: { thread: Thread; message: Message;
   const isSettled = (id: string) => id === card.paidBy || card.settled.includes(id);
   const open = card.split.filter((x) => !isSettled(x.userId));
   const mine = card.split.find((x) => x.userId === me);
-  const money = (n: number) => f.price(n, card.currency);
+  const money = (n: number) => fm.money(n, card.currency);
   const nudged = nudgedRecently(card.nudgedAt);
   const maker = message.senderId === me;
   return (

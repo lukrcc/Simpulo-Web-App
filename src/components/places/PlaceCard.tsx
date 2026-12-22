@@ -10,6 +10,7 @@
 import { Check } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { useFormatMoney } from "@/lib/formatMoney";
 import { useMemo, useRef } from "react";
 import { CARD_SIZES, shadeOf } from "@/components/HouseCard";
 import { CardTab } from "@/components/ui/CardTab";
@@ -17,24 +18,17 @@ import { cardTitle, houseCardTextShadow } from "@/components/ui/glass";
 import { Img } from "@/components/ui/Img";
 import { useNotchClip } from "@/components/ui/notch";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
-import { useFormat } from "@/i18n/format";
-import { convert, isCurrency } from "@/lib/currency";
 import { roomsOf } from "@/lib/simpuloPlaces";
 import { findUser, useStore } from "@/lib/store";
 import type { Place, User } from "@/lib/types";
-import { usePreferredCurrency } from "@/lib/usePreferredCurrency";
 import { cn, firstName } from "@/lib/utils";
 import { friendsOf, livedWithPeople } from "@/lib/yourPeople";
 
 /** A price a month in the viewer's currency, rounded to a calm figure. */
 export function usePlacePrice() {
-  const viewer = usePreferredCurrency();
-  const format = useFormat();
-  return (amount: number, from: string) => {
-    const value = isCurrency(from) && isCurrency(viewer) ? convert(amount, from, viewer) : amount;
-    const step = value >= 100_000 ? 1000 : 10;
-    return format.price(Math.round(value / step) * step, isCurrency(viewer) ? viewer : from);
-  };
+  // The one money function (CLAUDE.md "Einheitliche Währung pro Nutzer"): the viewer's currency, "≈" when converted.
+  const fm = useFormatMoney();
+  return (amount: number, from: string) => fm.money(amount, from);
 }
 
 /** Faces in the notch at most. */

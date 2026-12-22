@@ -28,6 +28,7 @@ import { crewThreadId, findUser, getCurrentUser, isBlocked, isCrewMember, useSto
 import Link from "next/link";
 import type { Stay, Thread } from "@/lib/types";
 import { CrewVotes } from "@/components/stay/CrewVotes";
+import { HouseRoomsPinned } from "@/components/chat/Lottery";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { InboxList } from "@/components/views/InboxList";
 import { MEDIA } from "@/config/breakpoints";
@@ -336,6 +337,7 @@ function ThreadContent({ thread, stay, embedded, inline }: { thread: Thread; /**
             <ChatTitleBar thread={thread} stay={stay} other={other} embedded={embedded} menu={menu} />
           )}
           {thread.type === "house" && stay && <div className={cn("pointer-events-auto w-full px-4 pt-2 empty:hidden", embedded && "pr-16")}>{<CrewVotes stay={stay} pinned />}</div>}
+          {thread.type === "house" && stay && <div className={cn("pointer-events-auto w-full px-4 pt-2 empty:hidden", embedded && "pr-16")}><HouseRoomsPinned stay={stay} /></div>}
           {/* A crew in the making: "Next step: pick a place" (CLAUDE.md "I'm in → Crew in the making"). */}
           {thread.type === "crew" && thread.groupId && <div className={cn("pointer-events-auto w-full px-4 pt-2", embedded && "pr-16")}><CrewPlaceCard groupId={thread.groupId} /></div>}
           {requestBar}

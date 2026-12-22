@@ -1,28 +1,36 @@
 "use client";
 
-// The published House page (CLAUDE.md "House-Detail"), one layout for every width:
-//   – a fixed head row like the home page's top bar (the same height, top distance and sides): ‹ Back · the booking capsule · ♡ ⤴ ⋯ – on its
-//     own ground (the page's tone, a light blur, a fine line from the first pixel scrolled), the global top bar steps aside (globals.css);
-//   – the hero on the page's surface (CLAUDE.md "House-Seite – Kopfbereich und Crew-Liste"): the cover 4:3 (~40 %) and the head (category,
-//     title, dates, price pp, kind · rooms, tags, the Join / Request capsule);
-//   – then one column: The crew · N of M (a list, the host first) · About this House · The place · House rules · Costs;
-//   – "More houses like this" under it (the caller).
-// Phones: the head row is ‹ Back and the icons, the capsule a fixed bar at the bottom; the hero in one column.
+import type { CSSProperties } from "react";
+import { HOUSE_CARD_ASPECT, HOUSE_CARD_VARS } from "@/config/explore";
+import { profilePhotoFor } from "@/lib/privacy";
+
+// The published House page (CLAUDE.md "House-Detailseite neu"), one layout for every width:
+//   – a fixed head row: ‹ Back · the action capsule (sticky, the WHOLE capsule is the button – getHouseCta) · ♡ ⤴ ⋯;
+//   – one centred container (~1200px) for the whole page: the hero – the cover 4:3 (sticky while the right side is longer) and the head
+//     (theme · vibe, title, dates · nights · place, kind · rooms · amenities, "The crew · x of y" as a list with open spots);
+//   – for the host a narrow "N requests to review" card under the hero;
+//   – then one column (~720px): About · The place · Rooms & costs · House rules · Earlier seasons; "More houses like this" after it.
+// Phones: the capsule is a fixed bar at the bottom.
 import { Img } from "@/components/ui/Img";
 import { HousePhotos } from "@/components/stay/HousePhotos";
 import { canSeePlaceUrl } from "@/lib/placeAccess";
 import { useHydrated } from "@/lib/useHydrated";
 import { cardCoverOf, COVER_PHOTO_POOLS, coverCreditOf } from "@/lib/covers/getHouseCover";
-import { interestOf } from "@/lib/data/taxonomy";
-import { useInterestName } from "@/components/creator/TaxonomySteps";
-import { priceForMember } from "@/lib/pricing";
+import { externalShares, priceForMember } from "@/lib/pricing";
+import { hasRoomTiers } from "./useRoomPrices";
 import { ShareBreakdown } from "@/components/ui/ShareBreakdown";
-import { BadgeCheck, ChevronLeft, Globe, Lock, MessageCircle, Share, Repeat, TriangleAlert, UserCheck, Video } from "lucide-react";
+import { BadgeCheck, ChevronDown, ChevronLeft, ChevronRight, Lock, MessageCircle, Share, Repeat, TriangleAlert, Video } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
-import { CurrencySheet } from "@/components/layout/CurrencyPicker";
+import { Sheet } from "@/components/ui/Sheet";
+import { CountBadge } from "@/components/ui/CountBadge";
+import { getHouseCta, type HouseCta } from "@/lib/houseCta";
+import { hostManageHref } from "@/lib/houseTasks";
+import { memberStage } from "@/lib/joinFlow";
+import { HostOffersCard } from "./HouseDesktop";
+import { HouseRooms } from "./HouseRooms";
 import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { buttonStyles } from "@/components/ui/ActionButton";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
@@ -58,29 +66,38 @@ interface HousePageProps {
   stay: Stay;
   host?: User;
   crew: User[];
-  /** The other states' main action (invite, waitlist, pay, reserve, the host's, an example's) – StayDetail's */
+  /** The other states' action (invite, waitlist offer, an example's …) – StayDetail's, when the capsule can't say it itself */
   cta: ReactNode;
-  /** The plain request as a sheet (phones, and wherever the panel can't open) */
+  /** The plain request as a sheet (phones, and wherever the pop-up can't open) */
   onRequest?: () => void;
-  /** The plain request as the panel under the capsule (from 744px) – after sign-in, quick intro and ID check */
+  /** The plain request as the pop-up – after sign-in, quick intro and ID check */
   onOpenRequest?: (open: () => void) => void;
   onSendRequest?: RequestPanelSend;
+  /** "Pay your share" – the move-in sheet */
+  onPay?: () => void;
+  /** "Notify me" on a full House – the waitlist or a saved search */
+  onNotify?: () => void;
+  /** The viewer may start the plain request here (requests open, no special state) */
+  canRequest?: boolean;
   onShare?: () => void;
   /** "⋯": Show QR code · Report (StayDetail's menu, buttonClassName HEAD_ROUND) */
   moreMenu?: ReactNode;
   /** 💬 beside the host */
   onMessageHost?: () => void;
-  /** "You're in Founder Lisbon on these dates" – in the dark box */
+  /** "You're already in Founder Lisbon on these dates" */
   conflict?: ReactNode;
   /** Lines that used to stand by the action (waitlist, reserved, women only …) */
   notice?: ReactNode;
   note?: ReactNode;
-  /** What applies only to you (an invite, your share, a photo request …) – over the text */
+  /** What applies only to you (an invite, your share, a photo request …) – over the sections */
   personal?: ReactNode;
-  /** Under "About this House": the House's own extras (an open vote, the host's offer, the rooms) – one column */
+  /** Under "About this House": an open vote of the crew */
   extras?: ReactNode;
   after?: ReactNode;
 }
+
+/** The page's ONE width (CLAUDE.md "House-Detailseite neu"): the head row, the hero and the sections share it – centred, ~1200px. */
+const HOUSE_WIDTH = "mx-auto w-[min(calc(100%-2*var(--page-gutter)),1200px)]";
 
 /** An auto-started House (CLAUDE.md "Find people – Auto-Start"): "Forming" – only its members see it; a member's "Open it" makes it request
  *  to join and lists it on Explore. */
@@ -103,34 +120,32 @@ function FormingBanner({ stay }: { stay: Stay }) {
   );
 }
 
-export function HousePage({ archive = false, stay, host, crew, cta, onRequest, onOpenRequest, onSendRequest, onShare, moreMenu, onMessageHost, conflict, notice, note, personal, extras, after }: HousePageProps) {
-  const capsule = archive ? null : <BookingCapsule stay={stay} cta={cta} onRequest={onRequest} onOpenRequest={onOpenRequest} onSendRequest={onSendRequest} />;
+export function HousePage({ archive = false, stay, host, crew, cta, onRequest, onOpenRequest, onSendRequest, onPay, onNotify, canRequest = false, onShare, moreMenu, onMessageHost, conflict, notice, note, personal, extras, after }: HousePageProps) {
+  const capsule = archive ? null : <ActionCapsule stay={stay} cta={cta} canRequest={canRequest} onRequest={onRequest} onOpenRequest={onOpenRequest} onSendRequest={onSendRequest} onPay={onPay} onNotify={onNotify} />;
   return (
     <div data-house-page className="flex flex-col">
-      {/* The booking capsule now stands in the hero (CLAUDE.md "House-Seite – Kopfbereich und Crew-Liste"); the head row keeps ‹ Back and ♡ ⤴ ⋯. */}
-      <HouseHeadBar stay={stay} capsule={null} onShare={onShare} moreMenu={moreMenu} />
-      {/* Phones: the head row is fixed over the page (the mobile header steps aside) – this keeps its room. */}
+      <HouseHeadBar stay={stay} capsule={capsule} onShare={onShare} moreMenu={moreMenu} />
+      {/* Phones: the head row is fixed over the page (the mobile header steps aside) – this keeps its room; from 744px main keeps it (--header-h). */}
       <div aria-hidden className="h-[calc(var(--band-h)+72px)] md:hidden" />
-      <div className="page-grid flex flex-col gap-(--section-gap) pt-2 md:pt-3">
+      <div className={cn(HOUSE_WIDTH, "flex flex-col gap-(--section-gap) pt-2 md:pt-3")}>
         {stay.forming && <FormingBanner stay={stay} />}
-        <HouseHero stay={stay} conflict={conflict} capsule={capsule} />
+        <HouseHero stay={stay} crew={crew} archive={archive} conflict={conflict} onMessageHost={onMessageHost} />
+        {!archive && <HostRequestsCard stay={stay} />}
         {(notice || note || personal) && (
-          <div data-house-notes className="flex flex-col gap-3 text-body text-muted md:max-w-[760px]">
+          <div data-house-notes className="flex max-w-[720px] flex-col gap-3 text-body text-muted">
             {notice && <p>{notice}</p>}
             {note && <p>{note}</p>}
             {personal}
           </div>
         )}
-        {/* ONE text block (CLAUDE.md "House-Detail": Text = ein Block „About this House“), one column, at most ~680px of text. */}
-        {/* The crew as a list, then About this House · The place · House rules · Costs (CLAUDE.md "House-Seite – Kopfbereich und Crew-Liste"). */}
-        <div className="flex max-w-[680px] flex-col gap-12">
-          {archive ? <LivedHere count={crew.length} /> : <CrewList stay={stay} crew={crew} onMessageHost={onMessageHost} />}
-          <AboutHouse stay={stay} />
+        {/* One column (CLAUDE.md "House-Detailseite neu"): About · The place · Rooms & costs · House rules · Earlier seasons. */}
+        <div data-house-sections className="flex max-w-[720px] flex-col gap-12">
+          <AboutHouse stay={stay} crew={crew} />
+          {extras}
           <PlaceSection stay={stay} />
+          {!archive && <RoomsCostsSection stay={stay} />}
           <HouseRulesSection stay={stay} />
           <EarlierSeasons stay={stay} />
-          {!archive && <CostsSection stay={stay} />}
-          {extras}
         </div>
         {after}
         {/* The pool picture's credit (CLAUDE.md "Titelbilder aus kuratierten Themen-Pools"): small at the page's foot, never on cards. */}
@@ -150,9 +165,9 @@ export function HousePage({ archive = false, stay, host, crew, cta, onRequest, o
 }
 
 /**
- * The fixed head row (CLAUDE.md "House-Detail"): the home page's top bar's height, top distance and sides; grid 1fr · auto · 1fr – ‹ Back ·
- * the capsule (from 744px) · ♡ ⤴ ⋯. Its own ground: the page's tone with a light blur, a fine line only once the page is scrolled. Its mark
- * (data-house-head-bar) hides the global top bar and the phone's header (globals.css).
+ * The fixed head row (CLAUDE.md "House-Detailseite neu"): ‹ Back · the action capsule in the middle (from 744px, always visible while
+ * scrolling) · ♡ ⤴ ⋯ – the page's width. Its own ground: the page's tone with a light blur, a fine line only once the page is scrolled. Its
+ * mark (data-house-head-bar) hides the global top bar and the phone's header (globals.css).
  */
 function HouseHeadBar({ stay, capsule, onShare, moreMenu }: { stay: Stay; capsule: ReactNode; onShare?: () => void; moreMenu?: ReactNode }) {
   const t = useTranslations("house.page.detail");
@@ -184,12 +199,12 @@ function HouseHeadBar({ stay, capsule, onShare, moreMenu }: { stay: Stay; capsul
         scrolled ? "border-line" : "border-transparent",
       )}
     >
-      <div className="page-grid grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+      <div className={cn(HOUSE_WIDTH, "grid grid-cols-[1fr_auto_1fr] items-center gap-3")}>
         <Link href={backHref} onClick={back} className="material float-press inline-flex h-11 items-center gap-0.5 justify-self-start rounded-full pl-2.5 pr-4 text-body font-medium text-ink md:h-(--float-top-h)">
           <ChevronLeft aria-hidden className="size-[18px]" />
           {t(`backTo.${origin?.origin ?? "explore"}`)}
         </Link>
-        <div className="max-md:hidden">{capsule}</div>
+        <div className="min-w-0 max-md:hidden">{capsule}</div>
         <div className="flex items-center gap-2 justify-self-end max-md:col-start-3">
           <SaveButton stay={stay} variant="surface" className={HEAD_ROUND} />
           {onShare && (
@@ -205,43 +220,53 @@ function HouseHeadBar({ stay, capsule, onShare, moreMenu }: { stay: Stay; capsul
 }
 
 /**
- * The booking capsule – the viewer's state:
- *   not in + request: "€X pp ⓘ · N of M in · [Request to join]"   ·   not in + open: "… · [Join]" (straight in, after the same sign-in gates)
- *   not in + private, without a valid invite: "🔒 Invite only" – no button (CLAUDE.md "Beitritts-Modus pro House")
- *   asked: "€X pp · Request sent ⏳ · [Cancel]"   ·   in: "€X pp · You're in 🎉 · [Open the House chat]"
- *   full and not in: "Crew complete · [Find similar Houses]" (to "More houses like this")
- * Every other state (an invite, the waitlist, paying, the host …): "€X pp ⓘ · N of M in" and StayDetail's own action.
- * ⓘ: how the price adds up.
+ * The action capsule (CLAUDE.md "House-Detailseite neu"): "€X pp · N spots left · date | Action" – the WHOLE capsule is one button, its
+ * action from getHouseCta: Request to join / Join · Requested (a tap shows the request – details, cancel) · Pay your share · Open chat ·
+ * Manage House (+ a badge of open requests) · Notify me (full). Invite only: the same line, no button. Every other state (an invite, a
+ * waitlist offer, an example …): the line and StayDetail's own action.
  */
-function BookingCapsule({ stay, cta, onRequest, onOpenRequest, onSendRequest }: { stay: Stay; cta: ReactNode; onRequest?: () => void; onOpenRequest?: (open: () => void) => void; onSendRequest?: RequestPanelSend }) {
+function ActionCapsule({ stay, cta, canRequest, onRequest, onOpenRequest, onSendRequest, onPay, onNotify }: { stay: Stay; cta: ReactNode; canRequest: boolean; onRequest?: () => void; onOpenRequest?: (open: () => void) => void; onSendRequest?: RequestPanelSend; onPay?: () => void; onNotify?: () => void }) {
   const t = useTranslations("house.page.detail");
+  const tCta = useTranslations("house.page.detail.cta");
   const tCommon = useTranslations("common");
   const store = useStore();
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const format = useFormat();
   const price = useViewerPrice(stay);
-  const [currency, setCurrency] = useState(false);
   const [panel, setPanel] = useState(false);
+  const [details, setDetails] = useState(false);
   const [manage, setManage] = useState(false);
   const now = useNow();
 
-  const me = store.currentUserId;
-  const isHost = me === stay.hostId;
+  // The viewer is the browser's – the server and the first render see a visitor (CLAUDE.md "Hydration").
+  const me = hydrated ? store.currentUserId : null;
+  const isHost = me !== null && me === stay.hostId;
   const mine = me ? store.joinRequests.findLast((r) => r.stayId === stay.id && r.userId === me) : undefined;
-  const isIn = !isHost && Boolean(me) && (mine?.status === "accepted" || isCrewMember(store, stay, me));
+  const isIn = !isHost && me !== null && (mine?.status === "accepted" || isCrewMember(store, stay, me));
   const asked = !isHost && (mine?.status === "pending" || mine?.status === "waitlist_requested");
+  const stage = memberStage(store, stay, me);
   const inCrew = crewInOf(store, stay);
   const left = Math.max(0, Math.min(openSpots(stay), stay.spotsTotal - inCrew));
-  const full = !isHost && !isIn && !asked && left === 0;
-  const plain = Boolean(onRequest || (onOpenRequest && onSendRequest));
   const mode = joinModeOf(stay);
-  // Private: only someone with a valid invite (an open invite to this House) gets in – through the invite's own action.
-  const lockedOut = mode === "private" && !isHost && !isIn && !asked && !isInvitedTo(store, stay.id);
+  const openRequests = store.joinRequests.filter((r) => r.stayId === stay.id && (r.status === "pending" || r.status === "waitlist_requested")).length;
+  const action: HouseCta = getHouseCta({
+    isHost,
+    isIn,
+    asked,
+    paymentDue: stage === "payment_due" && Boolean(onPay),
+    spotsLeft: left,
+    joinMode: mode,
+    invited: me !== null && isInvitedTo(store, stay.id),
+    canRequest: canRequest && Boolean(onRequest || onOpenRequest),
+    openRequests,
+  });
 
   const closePanel = useCallback(() => setPanel(false), []);
   const startRequest = () => {
     // The centred pop-up (phones: a bottom sheet) – after sign-in, quick intro and ID check; without it the old sheet.
     if (mode === "open") {
-      // Open: straight in – the same gates (sign-in, quick intro, ID) and then the join, no request.
-      // A Content house asks "I'm OK being filmed in shared spaces" first – through the pop-up, which then joins.
+      // Open: straight in – the same gates. A Content house asks "I'm OK being filmed in shared spaces" first – through the pop-up.
       if (onOpenRequest && stay.contentHouse && onSendRequest) return onOpenRequest(() => setPanel(true));
       if (onOpenRequest) return onOpenRequest(() => store.joinOpenHouse(stay.id));
       return onRequest?.();
@@ -249,170 +274,182 @@ function BookingCapsule({ stay, cta, onRequest, onOpenRequest, onSendRequest }: 
     if (onOpenRequest && onSendRequest) return onOpenRequest(() => setPanel(true));
     onRequest?.();
   };
+  const run = () => {
+    switch (action.kind) {
+      case "request":
+      case "join":
+        return startRequest();
+      case "requested":
+        return setDetails(true);
+      case "pay":
+        return onPay?.();
+      case "chat":
+        return router.push(`/messages/${crewThreadId(stay.id)}`);
+      case "manage":
+        return router.push(hostManageHref(stay, action.badge ? "requests" : undefined));
+      case "notify":
+        return onNotify?.();
+    }
+  };
 
-  const priceInfo = [
-    t("priceLine", { price: price.amount ?? price.label, est: price.estimated ? "yes" : "no" }),
-    t("includesFee"),
-    ...(price.cap ? [t("max", { price: price.cap })] : []),
-    t("payAfter"),
-  ].join(" · ");
-  const priceEl = (
-    <span className="flex shrink-0 items-center gap-1 pl-3 text-small text-ink">
-      <button type="button" onClick={() => setCurrency(true)} aria-label={t("priceInfo")} className="inline-flex items-baseline gap-1 whitespace-nowrap underline-offset-4 hover:underline">
-        <span className="text-body font-semibold tabular-nums">{price.amount ?? price.label}</span>
-        {price.amount && <span className="text-muted">{price.estimated ? `${tCommon("pp")} ${tCommon("estimated")}` : tCommon("pp")}</span>}
-      </button>
-      <button type="button" aria-label={t("priceInfo")} data-tooltip-info={priceInfo} className="grid size-6 place-items-center rounded-full text-muted transition-colors hover:text-ink">
-        <span aria-hidden className="text-small font-semibold">ⓘ</span>
-      </button>
+  // "Free to ask" only while it's true: never once you're in or have paid (CLAUDE.md "House-Detailseite neu").
+  const freeToAsk = !isHost && !isIn && stage === null;
+  const priceInfo = [t("priceLine", { price: price.amount ?? price.label, est: price.estimated ? "yes" : "no" }), t("includesFee"), ...(price.cap ? [t("max", { price: price.cap })] : []), ...(price.atCrew ? [tCommon("priceAtCrew", { count: price.atCrew })] : []), ...(freeToAsk ? [t("payAfter")] : [])].join(" · ");
+  const label = action.kind === "other" ? null : tCta(action.kind);
+  const info = (
+    <span className="flex min-w-0 items-center gap-2 pl-3 text-small text-muted md:pl-4">
+      <span className="whitespace-nowrap" data-tooltip-info={priceInfo}>
+        <span className="text-body font-semibold tabular-nums text-ink">{price.amount ?? price.label}</span>
+        {price.amount && <span>{` ${price.estimated ? `${tCommon("pp")} ${tCommon("estimated")}` : tCommon("pp")}`}</span>}
+        {price.atCrew && <span data-price-at-crew>{` ${tCommon("priceAtCrewShort", { count: price.atCrew })}`}</span>}
+      </span>
+      <span aria-hidden>·</span>
+      <span className="whitespace-nowrap">{left > 0 ? t("spotsLeft", { count: left }) : t("crewComplete")}</span>
+      <span aria-hidden className="max-lg:hidden">·</span>
+      <span className="whitespace-nowrap max-lg:hidden">{format.stayDates(stay)}</span>
     </span>
   );
-  const middle = (text: string) => <span className="shrink-0 whitespace-nowrap text-small text-muted">{text}</span>;
-  // The capsule's own 4px all round (CLAUDE.md "House-Detail"): the button is the capsule's height minus 2 × 4px, fully round.
-  const button = "inline-flex h-full items-center whitespace-nowrap rounded-full px-4 text-small font-semibold";
+  const shell = "material flex h-12 max-w-full items-center gap-3 rounded-full p-1 shadow-(--float-shadow) md:h-(--float-top-h)";
+  const pill = "relative inline-flex h-full shrink-0 items-center whitespace-nowrap rounded-full px-4 text-small font-semibold";
 
-  let body: ReactNode;
-  if (lockedOut)
-    body = (
-      <>
-        {priceEl}
+  let capsule: ReactNode;
+  if (action.kind === "other")
+    capsule = (
+      <div data-house-capsule="other" role="region" aria-label={tCta("region")} className={cn(shell, "overflow-x-auto [scrollbar-width:none] md:overflow-visible")}>
+        {info}
+        <span className="flex h-full shrink-0 items-center [&>*]:h-full [&>*]:whitespace-nowrap [&>*]:px-4 [&>*]:text-small [&_svg]:hidden">{cta}</span>
+      </div>
+    );
+  else if (action.kind === "inviteOnly")
+    capsule = (
+      <div data-house-capsule="inviteOnly" role="region" aria-label={tCta("region")} className={shell}>
+        {info}
         <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap pr-4 text-small text-muted">
           <Lock aria-hidden className="size-3.5" strokeWidth={2} />
-          {t("inviteOnly")}
+          {label}
         </span>
-      </>
+      </div>
     );
-  else if (full)
-    body = (
-      <>
-        {middle(t("crewComplete"))}
-        <button type="button" onClick={() => document.getElementById("house-more")?.scrollIntoView({ behavior: "smooth", block: "start" })} className={cn(buttonStyles("brand", "sm"), button)}>
-          {t("findSimilar")}
-        </button>
-      </>
+  else {
+    const strong = action.kind === "request" || action.kind === "join" || action.kind === "pay" || action.kind === "chat" || action.kind === "manage";
+    capsule = (
+      // The WHOLE capsule is the button – the price, the spots and the date say what it is about, the pill what it does.
+      <button type="button" onClick={run} data-house-capsule={action.kind} data-preview-action aria-haspopup={action.kind === "request" || action.kind === "requested" ? "dialog" : undefined} className={cn(shell, "float-press group cursor-pointer text-left")}>
+        {info}
+        <span className={cn(pill, strong ? buttonStyles("brand", "sm") : buttonStyles("secondary", "sm"), "pointer-events-none")}>
+          {label}
+          {action.badge ? <CountBadge count={action.badge} inline label={tCta("badge", { count: action.badge })} className="ml-2" /> : null}
+        </span>
+      </button>
     );
-  else if (isIn)
-    body = (
-      <>
-        {priceEl}
-        {middle(t("youreIn"))}
-        <Link href={`/messages/${crewThreadId(stay.id)}`} className={cn(buttonStyles("brand", "sm"), button)}>
-          {t("openChat")}
-        </Link>
-      </>
-    );
-  else if (asked) {
-    // A group request (CLAUDE.md "Gemeinsam beitreten = Gruppen-Anfrage"): "1 of 2 confirmed" – or who didn't – and Manage.
-    const group = mine && isGroup(mine) ? mine : undefined;
-    const out = group && now !== null ? membersOf(group).filter((m, i) => i > 0 && missed(m, group, now)) : [];
-    const outName = out[0]?.userId ? store.users.find((u) => u.id === out[0].userId) : undefined;
-    body = (
-      <>
-        {priceEl}
-        {middle(group ? (out.length ? t("groupMissed", { name: outName ? firstName(outName) : "" }) : t("groupSent", { confirmed: confirmedCount(group), total: membersOf(group).length })) : t("requestSent"))}
-        {group ? (
-          <button type="button" onClick={() => setManage(true)} className={cn(buttonStyles("secondary", "sm"), button)}>
-            {t("manage")}
-          </button>
-        ) : (
-          <button type="button" onClick={() => store.withdrawRequest(stay.id)} className={cn(buttonStyles("secondary", "sm"), button)}>
-            {t("cancel")}
-          </button>
-        )}
-      </>
-    );
-  } else
-    body = (
-      <>
-        {priceEl}
-        {middle(t("inOf", { in: inCrew, total: stay.spotsTotal }))}
-        {plain && !isHost ? (
-          <button type="button" aria-haspopup="dialog" onClick={startRequest} data-preview-action className={cn(buttonStyles("brand", "sm"), button)}>
-            {mode === "open" ? t("join") : t("request")}
-          </button>
-        ) : (
-          <span className="flex h-full shrink-0 items-center [&>*]:h-full [&>*]:whitespace-nowrap [&>*]:px-4 [&>*]:text-small [&_svg]:hidden">{cta}</span>
-        )}
-      </>
-    );
+  }
 
+  const group = mine && isGroup(mine) ? mine : undefined;
+  const out = group && now !== null ? membersOf(group).filter((m, i) => i > 0 && missed(m, group, now)) : [];
+  const outName = out[0]?.userId ? store.users.find((u) => u.id === out[0].userId) : undefined;
+  const hostUser = store.users.find((u) => u.id === stay.hostId);
   return (
-    <div data-house-capsule role="region" aria-label={t("request")} className="material flex h-12 max-w-full items-center gap-3 overflow-x-auto rounded-full p-1 shadow-(--float-shadow) [scrollbar-width:none] md:h-(--float-top-h) md:overflow-visible">
-      {body}
-      <CurrencySheet open={currency} onClose={() => setCurrency(false)} />
+    <>
+      {capsule}
       {panel && onSendRequest && <RequestDialog stay={stay} left={left} onSend={mode === "open" ? (_req, done) => { store.joinOpenHouse(stay.id); done(); } : onSendRequest} onClose={closePanel} />}
-      {manage && mine && isGroup(mine) && <ManageRequestDialog stay={stay} request={mine} onClose={() => setManage(false)} />}
-    </div>
+      {manage && group && <ManageRequestDialog stay={stay} request={group} onClose={() => setManage(false)} />}
+      {/* "Requested": what was sent and how it stands – cancel it, or manage the group. */}
+      <Sheet open={details} onClose={() => setDetails(false)} title={tCta("requestedTitle")} narrow>
+        <div data-request-details className="flex flex-col gap-4">
+          <p className="text-body text-ink">{group ? (out.length ? t("groupMissed", { name: outName ? firstName(outName) : "" }) : t("groupSent", { confirmed: confirmedCount(group), total: membersOf(group).length })) : tCta("requestedText", { host: hostUser ? firstName(hostUser) : "" })}</p>
+          {mine?.message?.trim() && <p className="rounded-2xl bg-(--fill) p-4 text-body text-ink">{mine.message}</p>}
+          <div className="flex flex-wrap gap-2">
+            {group && (
+              <button type="button" onClick={() => { setDetails(false); setManage(true); }} className={buttonStyles("secondary")}>
+                {t("manage")}
+              </button>
+            )}
+            <button type="button" onClick={() => { store.withdrawRequest(stay.id); setDetails(false); }} className={buttonStyles("secondary")}>
+              {tCta("cancelRequest")}
+            </button>
+          </div>
+        </div>
+      </Sheet>
+    </>
+  );
+}
+
+/** The host's open requests as a narrow card under the hero (CLAUDE.md "House-Detailseite neu") – none, no card. */
+function HostRequestsCard({ stay }: { stay: Stay }) {
+  const t = useTranslations("house.page.detail.cta");
+  const store = useStore();
+  const hydrated = useHydrated();
+  if (!hydrated || store.currentUserId !== stay.hostId) return null;
+  const open = store.joinRequests.filter((r) => r.stayId === stay.id && (r.status === "pending" || r.status === "waitlist_requested")).length;
+  if (open === 0) return null;
+  return (
+    <Link href={hostManageHref(stay, "requests")} data-host-requests className="flex max-w-[720px] items-center justify-between gap-3 rounded-(--card-radius) bg-(--surface) px-5 py-4 shadow-(--shadow-sm) transition-transform duration-150 hover:scale-[0.99]">
+      <span className="flex items-center gap-3 text-body font-semibold text-ink">
+        <span aria-hidden className="size-2 rounded-full bg-(--badge-red)" />
+        {t("requestsToReview", { count: open })}
+      </span>
+      <ChevronRight aria-hidden className="size-5 text-muted" />
+    </Link>
   );
 }
 
 /**
- * The hero (CLAUDE.md "House-Seite – Kopfbereich und Crew-Liste"): no dark box – on the page's surface. Left the cover (getHouseCover, via
- * cardCoverOf – never a listing's picture) in 4:3, about 40 %; right the category line, the title, dates · nights · place, the price per person
- * (all-in), the kind of place · rooms with "Exact place shown after you join", the tags as capsules, a clash ("You're already in …"), and the
- * Join / Request capsule (from 744px; phones keep it as the bar at the bottom).
+ * The hero (CLAUDE.md "House-Detailseite neu"): left only the cover 4:3 with its gallery counter, no text on it – sticky while the right
+ * side is longer; right the theme · vibe, the title, dates · nights · place, kind · rooms · amenities and "The crew · x of y" as a list.
+ * No price here – it stands in the capsule.
  */
-function HouseHero({ stay, conflict, capsule }: { stay: Stay; conflict?: ReactNode; capsule: ReactNode }) {
-  const t = useTranslations("house.page.detail");
+function HouseHero({ stay, crew, archive, conflict, onMessageHost }: { stay: Stay; crew: User[]; archive: boolean; conflict?: ReactNode; onMessageHost?: () => void }) {
   const tModel = useTranslations("house.model");
+  const tAmen = useTranslations("house.page.detail.place.amenities");
   const credit = useFormatCredit();
-  const tCommon = useTranslations("common");
   const tPlace = useTranslations("house.page.detail.placeLine");
   const format = useFormat();
-  const price = useViewerPrice(stay);
-  const tagName = useInterestName();
   const city = stay.location.city || stay.city || stay.region.split(",")[0];
   const place = stay.location.area ? `${stay.location.area}, ${city}` : city;
   const cover = cardCoverOf(stay);
-  // Tags without emojis and in proper case: a known tag's own word, else the typed one with a capital first letter.
-  const tags = [...new Set((stay.tags?.length ? stay.tags : stay.interests ?? []).map((w) => interestOf(w)))].slice(0, 6).map((k) => {
-    const word = tagName(k);
-    return word.charAt(0).toUpperCase() + word.slice(1);
-  });
+  // The gallery: the cover first, then the House's other photos (never a listing's picture – housePhotos leaves those out).
+  const photos = [...new Set([...(cover ? [cover.src] : []), ...housePhotos(stay)])];
   const kind = accommodationOf(stay.accommodationType);
-  const rooms = stay.roomPlan?.length ?? 0;
   const pStatus = placeStatusOf(stay);
+  // Typ · Plätze · Ausstattung (CLAUDE.md "Preisaufteilung + Wahl-Reihenfolge" › C).
+  const facts = [
+    kind ? tPlace("kindOf", { kind: kind.type.label.charAt(0).toUpperCase() + kind.type.label.slice(1) }) : tPlace("kindOpen"),
+    stay.spotsTotal > 0 ? tPlace("spots", { count: stay.spotsTotal }) : null,
+    ...(stay.amenities ?? []).slice(0, 4).map((a) => tAmen(a)),
+    pStatus === "booked" ? tPlace("statusBooked") : pStatus === "crew_decides" ? tPlace("statusTogether") : null,
+  ].filter(Boolean);
+  const tags = [stay.customVibe?.trim() || format.vibe(stay.vibe), tModel(`lifestyles.${lifestyleOf(stay)}.name`)];
   return (
-    <div data-house-hero className="grid items-start gap-(--card-gap) md:grid-cols-[minmax(0,40fr)_minmax(0,60fr)] md:gap-8">
-      <div data-house-cover className="relative aspect-4/3 overflow-hidden rounded-(--card-radius) bg-(--fill)">
-        {cover && <Img src={cover.src} alt="" fill priority sizes="(min-width: 744px) 40vw, 100vw" className="object-cover" style={cover.focal ? { objectPosition: `${cover.focal.x}% ${cover.focal.y}%` } : undefined} />}
+    <div data-house-hero data-house-card-size style={HOUSE_CARD_VARS as CSSProperties} className="grid gap-(--card-gap) md:grid-cols-[var(--row-card-w)_minmax(0,1fr)] md:gap-10">
+      {/* The cover = an Explore card (HOUSE_CARD_ASPECT, the row card's width, its rounding: 6 % of the width, 14–22px like --card-r); the right column starts at its top. Sticky while
+          the right side is longer: the cell stretches, the cover sticks under the head row. */}
+      <div className="md:self-stretch">
+        <div data-house-cover style={{ aspectRatio: HOUSE_CARD_ASPECT }} className="relative w-full overflow-hidden rounded-[clamp(14px,calc(var(--row-card-w)*0.06),22px)] bg-(--fill) md:sticky md:top-[calc(var(--band-h)+var(--float-top-h)+44px)]">
+          {photos.length > 1 ? (
+            <HousePhotos photos={photos} title={stay.title} />
+          ) : (
+            cover && <Img src={cover.src} alt="" fill priority sizes="(min-width: 744px) 30vw, 90vw" className="object-cover" style={cover.focal ? { objectPosition: `${cover.focal.x}% ${cover.focal.y}%` } : undefined} />
+          )}
+        </div>
       </div>
       <div data-house-head className="flex min-w-0 flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <p className="min-w-0 truncate text-nav font-semibold text-muted">
-            {stay.customVibe?.trim() || format.vibe(stay.vibe)} · {tModel(`lifestyles.${lifestyleOf(stay)}.name`)}
-          </p>
-          <JoinModeMark stay={stay} />
-        </div>
+        {/* No join mark here (the lone "Request" top right): the action comes only from the capsule. */}
+        <ul aria-label={tModel("tagsLabel")} className="flex flex-wrap gap-2">
+          {tags.map((tag) => (
+            <li key={tag} className="panel-cap cursor-default">
+              {tag}
+            </li>
+          ))}
+        </ul>
         <h1 id="house-title" className="line-clamp-2 pb-[0.1em] text-h1 text-ink [text-wrap:balance]">
           {stay.title}
         </h1>
         <p className="text-body-lg text-muted">
           {stay.datesOpen ? `${format.stayDatesLong(stay)} · ${place}` : `${format.stayDatesLong(stay)} · ${format.nights(stayNights(stay))} · ${place}`}
         </p>
-        <p data-house-price className="flex items-baseline gap-1.5">
-          <span className="text-h2 font-semibold tabular-nums text-ink">{price.amount ?? price.label}</span>
-          {price.amount && <span className="text-body text-muted">{price.estimated ? `${tCommon("pp")} ${tCommon("estimated")}` : tCommon("pp")}</span>}
-        </p>
         <p data-house-place-line className="text-small text-muted">
-          {[
-            kind ? tPlace("kindOf", { kind: kind.type.label.charAt(0).toUpperCase() + kind.type.label.slice(1) }) : tPlace("kindOpen"),
-            rooms > 0 ? tPlace("rooms", { count: rooms }) : null,
-            tPlace("exactAfter"),
-            pStatus === "booked" ? tPlace("statusBooked") : pStatus === "crew_decides" ? tPlace("statusTogether") : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          {facts.join(" · ")}
         </p>
-        {tags.length > 0 && (
-          <ul aria-label={t("tags")} className="flex flex-wrap gap-2">
-            {tags.map((tag) => (
-              <li key={tag} className="panel-cap cursor-default">
-                {tag}
-              </li>
-            ))}
-          </ul>
-        )}
         {stay.formatHostId && (
           <p data-format-credit className="flex items-center gap-2 text-small text-muted">
             <Repeat aria-hidden className="size-4 shrink-0" />
@@ -433,22 +470,24 @@ function HouseHero({ stay, conflict, capsule }: { stay: Stay; conflict?: ReactNo
             {conflict}
           </p>
         )}
-        {capsule && <div className="mt-2 hidden md:flex">{capsule}</div>}
+        <div className="mt-4">{archive ? <LivedHere count={crew.length} /> : <CrewList stay={stay} crew={crew} onMessageHost={onMessageHost} />}</div>
       </div>
     </div>
   );
 }
 
 /**
- * "About this House" (CLAUDE.md "House-Detail": Text = ein Block): the description (what was "Why I'm hosting"), then "Looking for …" (what was
- * "Who I'm looking for") as a second short paragraph, then small "Ages X–Y". A typical day, the House rules and the gallery stay in the data
- * (typicalDay, houseRules, photos) – they're just not shown.
+ * "About this House": the description, "Looking for …", what the crew is into (counted, never who) and the ages – one block
+ * (CLAUDE.md "House-Detailseite neu").
  */
-function AboutHouse({ stay }: { stay: Stay }) {
+function AboutHouse({ stay, crew }: { stay: Stay; crew: User[] }) {
   const t = useTranslations("house.page.detail.about");
+  const tCrew = useTranslations("crewProfile");
+  const intoName = useIntoName();
   const why = stay.whyText.trim();
   const looking = stay.lookingForText.trim();
-  if (!why && !looking && !stay.ageRange) return null;
+  const interests = crewInterests(crew, 5);
+  if (!why && !looking && !stay.ageRange && interests.length === 0) return null;
   return (
     <section data-house-about aria-labelledby="house-about">
       <h2 id="house-about" className="text-subhead text-ink">
@@ -456,7 +495,12 @@ function AboutHouse({ stay }: { stay: Stay }) {
       </h2>
       {why && <p className="mt-3 whitespace-pre-line text-body-lg text-ink">{why}</p>}
       {looking && <p className="mt-4 text-body-lg text-ink">{t("lookingFor", { text: looking })}</p>}
-      {stay.ageRange && <p className="mt-3 text-small text-muted">{t("ages", { min: stay.ageRange.min, max: stay.ageRange.max })}</p>}
+      {interests.length > 0 && (
+        <p data-house-into className="mt-4 text-body text-muted">
+          {tCrew("tileInto")}: {interests.map(({ key, count }) => (count > 1 ? tCrew("times", { name: intoName(key), count }) : intoName(key))).join(" · ")}
+        </p>
+      )}
+      {stay.ageRange && <p className="mt-2 text-body text-muted">{t("ages", { min: stay.ageRange.min, max: stay.ageRange.max })}</p>}
     </section>
   );
 }
@@ -474,20 +518,7 @@ function PoolCredit({ src }: { src: string | undefined }) {
   return <p data-cover-credit className="text-caption text-muted">{t.rich("poolCredit", { photographer: credit.photographer, source: credit.source, who: link, site: link })}</p>;
 }
 
-const JOIN_MODE_ICON = { open: Globe, request: UserCheck, private: Lock } as const;
 
-/** How people get in, as a small mark in the House box (CLAUDE.md "Beitritts-Modus pro House") – only here, never on the cards. */
-function JoinModeMark({ stay }: { stay: Stay }) {
-  const t = useTranslations("house.page.detail.joinModeMark");
-  const mode = joinModeOf(stay);
-  const Icon = JOIN_MODE_ICON[mode];
-  return (
-    <span data-join-mode={mode} data-tooltip-info={t(`${mode}Info`)} className="inline-flex shrink-0 items-center gap-1.5 text-small text-muted">
-      <Icon aria-hidden className="size-3.5" strokeWidth={2} />
-      {t(mode)}
-    </span>
-  );
-}
 
 /**
  * "The crew · N of M" (CLAUDE.md "House-Seite – Kopfbereich und Crew-Liste"): a list, the host the first row (with "Host ✓" and the message
@@ -499,28 +530,30 @@ function CrewList({ stay, crew, onMessageHost }: { stay: Stay; crew: User[]; onM
   const t = useTranslations("house.page.detail.crewList");
   const tDetail = useTranslations("house.page.detail");
   const tLiving = useTranslations("profile.living");
-  const tCrew = useTranslations("crewProfile");
   const format = useFormat();
   const store = useStore();
   const faceOf = useCrewFaceOf(stay);
-  const intoName = useIntoName();
+  const [all, setAll] = useState(false);
   const host = crew.find((u) => u.id === stay.hostId);
   const people = [...(host ? [host] : []), ...crew.filter((u) => u.id !== stay.hostId)];
   const inCrew = crewInOf(store, stay);
   const free = Math.max(0, stay.spotsTotal - inCrew);
-  const interests = crewInterests(crew, 5);
+  // From 6 rows (people and open spots) 5 show, the rest behind "+N more" (CLAUDE.md "House-Detailseite neu").
+  const rows = people.length + Math.min(free, 8);
+  const shown = all || rows < 6 ? rows : 5;
+  const openShown = Math.max(0, shown - people.length);
   return (
     <section data-house-crew aria-labelledby="house-crew" className="flex flex-col gap-3">
       <h2 id="house-crew" className="text-subhead text-ink">
         {t("title", { in: inCrew, total: stay.spotsTotal })}
       </h2>
       <ul className="flex flex-col gap-1">
-        {people.map((u) => {
+        {people.slice(0, shown).map((u) => {
           const face = faceOf(u);
           const isHost = u.id === stay.hostId;
           if (face === "hidden" && !isHost)
             return (
-              <li key={u.id} data-crew-row="hidden" className="flex items-center gap-3 py-2">
+              <li key={u.id} data-crew-row="hidden" className="flex items-center gap-3 py-2 pl-0">
                 <span aria-hidden className="size-10 shrink-0 rounded-full bg-ink/14" />
                 <span className="text-body text-muted">{t("member")}</span>
               </li>
@@ -531,8 +564,10 @@ function CrewList({ stay, crew, onMessageHost }: { stay: Stay; crew: User[]; onM
           const languages = blurred ? [] : u.languages.slice(0, 4).map(format.language);
           return (
             <li key={u.id} data-crew-row={isHost ? "host" : "member"} className="flex items-center gap-3 rounded-2xl py-2">
-              <ProfileTrigger userId={u.id} label={blurred ? t("member") : firstName(u)} className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl text-left">
-                <PersonPhoto src={u.photos[0]} alt="" name={u.name} size={40} className={cn("size-10 shrink-0", blurred && "blur-[3px]")} />
+              {/* The whole row opens the profile pop-up: a list row's hover surface, a chevron on the right. */}
+              <ProfileTrigger userId={u.id} label={blurred ? t("member") : firstName(u)} className="-mx-2 flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-2xl px-2 py-1 text-left transition-colors duration-150 hover:bg-ink/5 focus-visible:bg-ink/5">
+                {/* The same photo as in the pop-up (lib/privacy.ts profilePhotoFor). */}
+                <PersonPhoto src={profilePhotoFor(store, u, store.currentUserId)} alt="" name={u.name} size={40} className={cn("size-10 shrink-0", blurred && "blur-[3px]")} />
                 <span className="flex min-w-0 flex-col">
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate text-body font-semibold text-ink">{blurred ? t("member") : firstName(u)}</span>
@@ -546,6 +581,7 @@ function CrewList({ stay, crew, onMessageHost }: { stay: Stay; crew: User[]; onM
                   {details.length > 0 && <span className="truncate text-small text-muted">{details.join(" · ")}</span>}
                   {languages.length > 0 && <span className="truncate text-caption text-muted">{languages.join(", ")}</span>}
                 </span>
+                <ChevronRight aria-hidden className="ml-auto size-4 shrink-0 text-muted" />
               </ProfileTrigger>
               {isHost && onMessageHost && (
                 <button type="button" onClick={onMessageHost} aria-label={tDetail("messageHost", { name: firstName(u) })} data-preview-action className="grid size-10 shrink-0 place-items-center rounded-full bg-(--fill) text-ink transition-colors hover:bg-ink/12">
@@ -555,17 +591,18 @@ function CrewList({ stay, crew, onMessageHost }: { stay: Stay; crew: User[]; onM
             </li>
           );
         })}
-        {Array.from({ length: Math.min(free, 8) }, (_, i) => (
+        {Array.from({ length: Math.min(free, 8, openShown) }, (_, i) => (
           <li key={`free-${i}`} data-crew-row="open" className="flex items-center gap-3 rounded-2xl border-[1.5px] border-dashed border-line px-3 py-2">
             <span aria-hidden className="size-10 shrink-0 rounded-full border-[1.5px] border-dashed border-ink/25" />
             <span className="text-body text-muted">{t("openSpot")}</span>
           </li>
         ))}
       </ul>
-      {interests.length > 0 && (
-        <p className="text-small text-muted">
-          {tCrew("tileInto")}: {interests.map(({ key, count }) => (count > 1 ? tCrew("times", { name: intoName(key), count }) : intoName(key))).join(" · ")}
-        </p>
+      {rows >= 6 && (
+        <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="inline-flex w-fit items-center gap-1 text-small font-semibold text-muted transition-colors hover:text-ink">
+          {all ? t("less") : t("more", { count: rows - 5 })}
+          <ChevronDown aria-hidden className={cn("size-4 transition-transform duration-150", all && "rotate-180")} />
+        </button>
       )}
     </section>
   );
@@ -590,20 +627,37 @@ function HouseRulesSection({ stay }: { stay: Stay }) {
   );
 }
 
-/** "Costs": the viewer's share – "Your share €660", "What's included" folded (ui/ShareBreakdown, CLAUDE.md "Preisanzeige"). */
-function CostsSection({ stay }: { stay: Stay }) {
+/**
+ * "Rooms & costs" (CLAUDE.md "House-Detailseite neu"): the rooms with their prices, the viewer's share ("What's included" folded,
+ * ui/ShareBreakdown) and what the host offers – only shared costs, courses as an outside link. "Free to ask" only while it's true:
+ * never once you're in or have paid.
+ */
+function RoomsCostsSection({ stay }: { stay: Stay }) {
   const t = useTranslations("house.page.detail");
+  const tCommon = useTranslations("common");
   const store = useStore();
   const hydrated = useHydrated();
-  const p = priceForMember(stay, hydrated ? store.currentUserId : null);
-  if (!(p.total > 0)) return null;
+  const me = hydrated ? store.currentUserId : null;
+  const p = priceForMember(stay, me);
+  const stage = memberStage(store, stay, me);
+  const inside = me !== null && (me === stay.hostId || isCrewMember(store, stay, me));
+  const freeToAsk = !inside && stage === null;
+  // Rooms with their own prices: someone without a room sees the rooms, not a share of the average – the same price as card and capsule
+  // (housePricePerPerson, CLAUDE.md "Preisaufteilung").
+  const rooms = hasRoomTiers(stay);
+  const split = externalShares(stay);
+  const showShare = p.total > 0 && (!rooms || inside);
   return (
-    <section data-house-costs aria-labelledby="house-costs" className="flex flex-col gap-3">
+    <section data-house-costs aria-labelledby="house-costs" className="flex flex-col gap-4">
       <h2 id="house-costs" className="text-subhead text-ink">
         {t("costsTitle")}
       </h2>
-      <ShareBreakdown rentShare={p.rentShare} service={p.service} currency={stay.currency} />
-      <p className="text-small text-muted">{t("payAfter")}</p>
+      <HouseRooms stay={stay} nested />
+      {showShare && <ShareBreakdown rentShare={p.rentShare} service={p.service} currency={stay.currency} inViewerCurrency />}
+      {split && <p data-price-at-crew className="text-small text-muted">{tCommon("priceAtCrew", { count: split.spots })}</p>}
+      {split && <p data-base-price-hint className="text-small text-muted">{tCommon("basePriceHint")}</p>}
+      {p.total > 0 && freeToAsk && <p className="text-small text-muted">{t("payAfter")}</p>}
+      <HostOffersCard stay={stay} nested />
     </section>
   );
 }
@@ -616,30 +670,68 @@ function CostsSection({ stay }: { stay: Stay }) {
 function PlaceSection({ stay }: { stay: Stay }) {
   const t = useTranslations("house.page.placeHero");
   const tDetail = useTranslations("house.page.detail");
+  const tPlace = useTranslations("house.page.detail.placeLine");
   const store = useStore();
   const me = store.currentUserId;
   const hydrated = useHydrated();
   const place = store.places.find((p) => p.id === (stay.simpuloPlaceId ?? stay.placeId));
   const url = stay.listing?.url ?? stay.accommodationLink ?? stay.placeChoice?.url ?? null;
-  const asked = !!me && store.joinRequests.some((r) => r.stayId === stay.id && r.userId === me && r.status !== "declined");
-  const member = hydrated && (canSeePlaceUrl(stay, me, store.joinRequests) || asked);
+  // The listing link only once you're in (host, crew) – never photos or words from Airbnb/Booking (CLAUDE.md "Preisaufteilung" › C).
+  const member = hydrated && canSeePlaceUrl(stay, me, store.joinRequests);
   const city = stay.location.city || stay.city;
   const area = stay.location.area ? `${stay.location.area}, ${city}` : city;
+  const kind = accommodationOf(stay.accommodationType);
+  const host = store.users.find((u) => u.id === stay.hostId);
+  // The host's own photos of the place (photoInfo "own", never a listing preview).
+  const own = url ? (stay.photos ?? []).filter((src) => (stay.photoInfo?.[src]?.source ?? "own") === "own" && !src.includes("/mock/users/")).slice(1, 9) : [];
+  const rooms = place?.listing?.rooms ?? [];
   return (
     <section data-house-place aria-labelledby="house-place" className="flex flex-col gap-3">
       <h2 id="house-place" className="text-subhead text-ink">
         {tDetail("placeTitle")}
       </h2>
-      {place?.photos.length ? (
-        <div data-place-hero="place" className="relative aspect-4/3 overflow-hidden rounded-(--card-radius)">
-          <HousePhotos photos={place.photos} title={place.name} />
-        </div>
-      ) : null}
-      <p className="text-body-lg text-ink">{place ? place.name : url ? t("linkMembers", { place: area }) : t("notChosen")}</p>
-      {!place && url && member && (
-        <a href={url} target="_blank" rel="noreferrer" className={cn(buttonStyles("secondary", "sm"), "w-fit")}>
-          {t("viewListing")}
-        </a>
+      {place ? (
+        <>
+          {place.photos.length > 0 && (
+            <div data-place-hero="place" className="relative aspect-4/3 overflow-hidden rounded-(--card-radius)">
+              <HousePhotos photos={place.photos} title={place.name} />
+            </div>
+          )}
+          <p className="text-body-lg text-ink">{place.name}</p>
+          <p className="text-body text-muted">{area}</p>
+          {rooms.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="text-body font-semibold text-ink">{t("roomsTitle")}</h3>
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(160px,100%),1fr))] gap-(--card-gap)">
+                {rooms.map((r) => (
+                  <li key={r.id} className="flex flex-col gap-1.5">
+                    {r.photos?.[0] && <div className="relative aspect-4/3 overflow-hidden rounded-2xl bg-(--fill)"><Img src={r.photos[0]} alt="" fill sizes="200px" className="object-cover" unoptimized={r.photos[0].startsWith("blob:")} /></div>}
+                    <span className="text-body text-ink">{r.name}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
+      ) : url ? (
+        <>
+          <p className="text-body-lg text-ink">{t("externalFacts", { kind: kind ? kind.type.label.charAt(0).toUpperCase() + kind.type.label.slice(1) : tPlace("kindOpen"), spots: tPlace("spots", { count: stay.spotsTotal }), area })}</p>
+          {own.length > 0 && (
+            <div className="relative aspect-4/3 overflow-hidden rounded-(--card-radius)">
+              <HousePhotos photos={own} title={stay.title} />
+            </div>
+          )}
+          {own.length > 0 && host && <p className="text-small text-muted">{t("hostPhotos", { name: firstName(host) })}</p>}
+          {member ? (
+            <a href={url} target="_blank" rel="noreferrer" className={cn(buttonStyles("secondary", "sm"), "w-fit")}>
+              {t("viewListing")}
+            </a>
+          ) : (
+            <p className="text-small text-muted">{t("linkAfterJoin")}</p>
+          )}
+        </>
+      ) : (
+        <p className="text-body-lg text-ink">{t("notChosen")}</p>
       )}
     </section>
   );

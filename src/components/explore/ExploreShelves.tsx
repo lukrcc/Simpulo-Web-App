@@ -8,12 +8,13 @@
 import { coverChoicesOf } from "@/lib/covers/getHouseCover";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { Img } from "@/components/ui/Img";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { HouseCard } from "@/components/HouseCard";
 import { IdeaPanel } from "@/components/explore/IdeasRows";
-import { IDEAS_ROW_THRESHOLD } from "@/config/explore";
+import { HOUSE_CARD_VARS, IDEAS_ROW_THRESHOLD } from "@/config/explore";
 import { PlaceCard } from "@/components/places/PlaceCard";
 import { FormatCard } from "@/components/formats/FormatCard";
 import { useExploreCuration } from "@/lib/admin/exploreCurationStore";
@@ -101,15 +102,41 @@ export function ExploreSectionHead({ id, title, icon, sub, href, aside }: { id: 
   );
 }
 
-/** A row's last card "See all N →" (CLAUDE.md "Explore nur aus Reihen"): the cards' size, calm – a light field, the words and an arrow. */
-function SeeAllCard({ href, label }: { href: string; label: string }) {
+/**
+ * A row's end card (CLAUDE.md "Explore – Endkarte der Reihen"): half a card wide (SEE_ALL_CARD_RATIO), the same height and rounding; the warm
+ * "group" ground, no border. A 2×2 of the next (not yet shown) items, then bottom left "+N more" in the card title's size, the unit under it
+ * and a small arrow. The whole card is the link; no "See all" words (the row's head has them), no round button.
+ */
+function SeeAllCard({ href, more, kind, previews }: { href: string; more: number; kind: "houses" | "ideas" | "places"; previews: readonly string[] }) {
+  const t = useTranslations("explore.shelves");
+  if (more <= 0) return null;
   return (
-    <div className="explore-slide shrink-0">
-      <Link href={href} data-row-end className="press group flex aspect-4/5 w-full flex-col items-center justify-center gap-3 rounded-(--card-radius) bg-(--fill) text-center text-ink transition-colors duration-150 hover:bg-ink/10">
-        <span className="grid size-12 place-items-center rounded-full bg-(--surface) shadow-(--shadow-sm)">
-          <ArrowRight aria-hidden className="size-5 transition-transform duration-150 group-hover:translate-x-0.5" />
+    <div data-row-end-slot className="shrink-0" style={{ width: "calc(var(--row-card-w) * var(--see-all-ratio, 0.5))" }}>
+      <Link
+        href={href}
+        data-row-end
+        aria-label={t("moreLabel", { count: more })}
+        style={{ height: "calc(var(--row-card-w) * 5 / 4)" }}
+        className="press group flex w-full flex-col justify-between overflow-hidden rounded-[clamp(14px,calc(var(--row-card-w)*0.06),22px)] bg-(--group-bg) p-4 text-ink transition-colors duration-150 hover:bg-[color-mix(in_oklab,var(--group-bg)_80%,var(--surface-page))] md:p-5"
+      >
+        {previews.length > 0 ? (
+          <ul aria-hidden className="grid grid-cols-2 gap-1.5">
+            {previews.slice(0, 4).map((src) => (
+              <li key={src} className="relative aspect-square overflow-hidden rounded-lg bg-(--fill)">
+                <Img src={src} alt="" fill sizes="80px" className="object-cover" />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <span />
+        )}
+        <span className="flex items-end justify-between gap-2">
+          <span className="flex min-w-0 flex-col">
+            <span className="text-card-title font-bold tabular-nums">{t("moreCount", { count: more })}</span>
+            <span className="text-small text-muted">{t("moreUnit", { kind, count: more })}</span>
+          </span>
+          <ArrowRight aria-hidden className="mb-0.5 size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-[3px]" />
         </span>
-        <span className="px-6 text-h3">{label}</span>
       </Link>
     </div>
   );
@@ -214,6 +241,18 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
     const covers = rowCovers([...shownOwn, ...shownIdeas], photosOf);
     return [...shownOwn.map((s) => card(s, true, covers)), ...shownFormats.map(formatCard), ...shownIdeas.map((s) => card(s, true, covers))];
   };
+  // The end card of a House row: what's left after the SHELF_MAX shown (own Houses first, then ideas – themeRow's order), its next four.
+  const endCard = (href: string, stays: readonly Stay[], mixedCount: number, shownIds?: ReadonlySet<string>) => {
+    const own = stays.filter((s) => !s.isExample);
+    const rest = stays.filter((s) => s.isExample);
+    const shownOwn = Math.min(own.length, SHELF_MAX);
+    const shownFormats = Math.min(mixedCount, SHELF_MAX - shownOwn);
+    const shownIdeas = Math.min(rest.length, SHELF_MAX - shownOwn - shownFormats);
+    const left = shownIds ? stays.filter((s) => !shownIds.has(s.id)) : [...own.slice(shownOwn), ...rest.slice(shownIdeas)];
+    const more = shownIds ? left.length : stays.length + mixedCount - shownOwn - shownFormats - shownIdeas;
+    const kind = left.length > 0 && left.every((s) => s.isExample) ? "ideas" : "houses";
+    return <SeeAllCard key="see-all" href={href} kind={kind} more={more} previews={left.slice(0, 4).map((s) => photosOf(s)[0]).filter(Boolean)} />;
+  };
   const insertRow = ({ shelf, stays, formats: mixed }: (typeof inserts)[number]): ReactNode =>
     carouselRow(
       shelf.id,
@@ -227,16 +266,27 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
         : shelf.filter.formats
           ? mixed.slice(0, SHELF_MAX).map(formatCard)
           : themeRow(stays, mixed),
-      shelf.filter.formats ? null : <SeeAllCard key="see-all" href={seeAllOf(shelf)} label={t("seeAllCount", { count: shelf.filter.places ? places.length : stays.length + mixed.length })} />,
+      shelf.filter.formats ? null : shelf.filter.places ? (
+        <SeeAllCard key="see-all" href={seeAllOf(shelf)} kind="places" more={places.length - Math.min(places.length, SHELF_MAX)} previews={places.slice(SHELF_MAX, SHELF_MAX + 4).map((p) => p.photos[0]).filter(Boolean)} />
+      ) : (
+        endCard(seeAllOf(shelf), stays, mixed.length)
+      ),
     );
 
   return (
-    <div data-explore-shelves data-explore-mode="rows" className="page-container explore-width pb-16">
+    <div
+      data-explore-shelves
+      data-explore-mode="rows"
+      className="page-container explore-width pb-16"
+      // The rows' card width by formula (CLAUDE.md "Explore-Reihen – angeschnittene Karte sichtbar"): the numbers from config/explore.ts, set
+      // with the server's HTML – globals.css picks n per width.
+      style={HOUSE_CARD_VARS as CSSProperties}
+    >
       {/* No head row any more (CLAUDE.md "Explore-Kopf aufgeräumt ohne Kapseln"): "Spotlight ✨" is the first heading under the navigation. */}
       {/* Then only rows, in EXPLORE_SHELVES' order; empty ones are gone. */}
       {carousel.length > 0 && forYouShelf &&
         // The first row's title is personal (CLAUDE.md "Erste Explore-Reihe – Titel personalisiert"): "Where to next, {Name}?" / "Where to next?".
-        carouselRow("forYou", { title: me ? t("forYouName", { name: firstName(me) }) : t("forYou"), icon: forYouShelf.icon, href: seeAllOf(forYouShelf) }, row(carousel, true), <SeeAllCard key="see-all" href={seeAllOf(forYouShelf)} label={t("seeAllCount", { count: everything.length })} />)}
+        carouselRow("forYou", { title: me ? t("forYouName", { name: firstName(me) }) : t("forYou"), icon: forYouShelf.icon, href: seeAllOf(forYouShelf) }, row(carousel, true), endCard(seeAllOf(forYouShelf), everything, 0, new Set(carousel.map((s) => s.id))))}
       {inserts.map(insertRow)}
       <IdeaPanel idea={openIdea} onClose={() => setOpenIdea(null)} />
     </div>

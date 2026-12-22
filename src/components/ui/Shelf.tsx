@@ -219,10 +219,10 @@ export function Shelf({
       <div ref={viewportRef} data-shelf data-snap={snap ? undefined : "off"} className="shelf">
         <div className="shelf-track">{children}</div>
       </div>
-      <IconButton data-shelf-arrow variant="onImage" size="lg" tabIndex={ends.prev ? undefined : -1} aria-hidden={!ends.prev} aria-label={t("scrollBack")} onClick={() => page(-1)} style={{ top: mid }} className={cn(ARROW, "left-4", !ends.prev && ARROW_GONE)}>
+      <IconButton data-shelf-arrow="prev" variant="onImage" size="lg" tabIndex={ends.prev ? undefined : -1} aria-hidden={!ends.prev} aria-label={t("scrollBack")} onClick={() => page(-1)} style={{ top: mid }} className={cn(ARROW, "left-4", !ends.prev && ARROW_GONE)}>
         <ChevronLeft className="size-5" aria-hidden />
       </IconButton>
-      <IconButton data-shelf-arrow variant="onImage" size="lg" tabIndex={ends.next ? undefined : -1} aria-hidden={!ends.next} aria-label={t("scrollOn")} onClick={() => page(1)} style={{ top: mid }} className={cn(ARROW, "right-4", !ends.next && ARROW_GONE)}>
+      <IconButton data-shelf-arrow="next" variant="onImage" size="lg" tabIndex={ends.next ? undefined : -1} aria-hidden={!ends.next} aria-label={t("scrollOn")} onClick={() => page(1)} style={{ top: mid }} className={cn(ARROW, "right-4", !ends.next && ARROW_GONE)}>
         <ChevronRight className="size-5" aria-hidden />
       </IconButton>
     </div>

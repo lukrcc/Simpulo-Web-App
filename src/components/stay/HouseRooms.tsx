@@ -3,18 +3,20 @@
 // The House page's rooms (CLAUDE.md "Preis pro Zimmer über Stufen"): "Rooms from €{min}" and every room – name, tier (Cozy with the capsule
 // "Saver"), features, price per person, free or taken. Before the place is picked: one even price and "Room prices follow once the place is
 // picked." Only for a House with a room plan.
+import { useEffect } from "react";
 import { useTranslations } from "next-intl";
 import type { Stay } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useRoomPrices } from "./useRoomPrices";
 
-export function HouseRooms({ stay, className }: { stay: Stay; className?: string }) {
+/** `nested`: inside "Rooms & costs" on the House page – a small heading instead of a section title. */
+export function HouseRooms({ stay, className, nested = false }: { stay: Stay; className?: string; nested?: boolean }) {
   const t = useTranslations("roomPrices");
   const prices = useRoomPrices(stay);
   if (!prices) return null;
   return (
     <section aria-labelledby="house-rooms" data-house-rooms className={className}>
-      <h2 id="house-rooms" className="text-subhead text-ink">
+      <h2 id="house-rooms" className={nested ? "text-body font-semibold text-ink" : "text-subhead text-ink"}>
         {t("from", { price: prices.min.label })}
       </h2>
       {prices.estimate && <p className="mt-1 text-small text-muted">{t("pending")}</p>}
@@ -47,28 +49,36 @@ export function WishRoom({ stay, value, onChange }: { stay: Stay; value: string 
   const t = useTranslations("roomPrices");
   const prices = useRoomPrices(stay);
   const free = prices?.list.filter((p) => p.free > 0) ?? [];
+  // A Simpulo Place (CLAUDE.md "Preisaufteilung" › Places): the guest picks a room themself – every room shows, taken ones "Taken".
+  const place = Boolean(stay.simpuloPlaceId || stay.placeId);
+  const firstFree = place ? (free.find((p) => p === prices?.min) ?? free[0])?.room.id : undefined;
+  // A Place has no "Any free room": the cheapest free room is picked to start with.
+  useEffect(() => {
+    if (firstFree && value === null) onChange(firstFree);
+  }, [firstFree, value, onChange]);
   if (!prices || free.length === 0) return null;
-  const option = (id: string | null, title: string, price?: string, note?: string) => (
+  const option = (id: string | null, title: string, price?: string, note?: string, taken = false) => (
     <button
       key={id ?? "any"}
       type="button"
       role="radio"
       aria-checked={value === id}
+      disabled={taken}
       onClick={() => onChange(id)}
-      className={cn("flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition-colors duration-150", value === id ? "bg-ink text-inverse" : "bg-(--fill) text-ink hover:bg-ink/10")}
+      className={cn("flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50", value === id ? "bg-ink text-inverse" : "bg-(--fill) text-ink enabled:hover:bg-ink/10")}
     >
       <span className="min-w-0">
         <span className="block truncate text-body font-semibold">{title}</span>
         {note && <span className={cn("block truncate text-small", value === id ? "text-inverse/75" : "text-muted")}>{note}</span>}
       </span>
-      {price && <span className="shrink-0 text-body font-semibold tabular-nums">{t("perPerson", { price })}</span>}
+      {taken ? <span className="shrink-0 text-small font-medium">{t("taken")}</span> : price && <span className="shrink-0 text-body font-semibold tabular-nums">{t("perPerson", { price })}</span>}
     </button>
   );
   return (
     <div role="radiogroup" aria-label={t("pickTitle")} className="flex flex-col gap-2">
       <p className="text-small font-semibold text-ink">{t("pickTitle")}</p>
-      {option(null, t("anyRoom"))}
-      {free.map((p) => option(p.room.id, p.room.label, p.label, [t(`tiers.${p.room.tier ?? "standard"}`), ...(p.room.features ?? []).map((f) => t(`features.${f}`))].join(" · ")))}
+      {!place && option(null, t("anyRoom"))}
+      {(place ? prices.list : free).map((p) => option(p.room.id, p.room.label, p.label, [t(`tiers.${p.room.tier ?? "standard"}`), ...(p.room.features ?? []).map((f) => t(`features.${f}`))].join(" · "), p.free <= 0))}
       <p className="text-small text-muted">{prices.estimate ? t("pending") : t("pickHint")}</p>
     </div>
   );

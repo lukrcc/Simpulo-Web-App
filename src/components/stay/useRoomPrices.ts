@@ -6,12 +6,14 @@
 import { useFormatLocale } from "@/i18n/formatLocale";
 import { useRooms } from "@/lib/houses/useRooms";
 import { useRoomFactors } from "@/lib/houses/useRoomFactors";
-import { guestRoomPrices } from "@/lib/pricing";
+import { guestRoomPrices, isExternalHouse } from "@/lib/pricing";
 import { useStore } from "@/lib/store";
 import type { Stay } from "@/lib/types";
 import { usePreferredCurrency } from "@/lib/usePreferredCurrency";
 
-export function hasRoomTiers(stay: Pick<Stay, "roomPlan" | "rooms">): boolean {
+/** An outside House has no rooms – one even price (CLAUDE.md "Preisaufteilung"). */
+export function hasRoomTiers(stay: Pick<Stay, "roomPlan" | "rooms"> & Partial<Stay>): boolean {
+  if (isExternalHouse(stay as Stay)) return false;
   return Boolean(stay.roomPlan?.length || stay.rooms?.some((r) => r.tier));
 }
 
@@ -22,7 +24,9 @@ export function useRoomPrices(stay: Stay) {
   const locale = useFormatLocale();
   const me = useStore().currentUserId;
   if (!hasRoomTiers(stay)) return null;
-  const money = new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 0 });
+  const nf = new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 0 });
+  // Converted from the House's currency: "≈" (CLAUDE.md "Einheitliche Währung pro Nutzer").
+  const money = { format: (n: number) => (currency !== stay.currency ? "≈ " : "") + nf.format(n).replace(/\s/g, " ") };
   const list = guestRoomPrices(stay, rooms, factors, currency).map((p) => ({
     ...p,
     label: money.format(p.amount),

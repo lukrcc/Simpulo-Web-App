@@ -47,9 +47,11 @@ const OFFER_OF_VIBE: Partial<Record<Stay["vibe"], string>> = {
  */
 const EXTRAS_OF_ID: Record<string, StayExtra[]> = {
   s1: [
-    { id: "laundry", text: "Laundry", emoji: "🧺", details: "Washed and folded twice a week", price: 40 },
-    { id: "scooters", text: "Scooters & trips", emoji: "🛵", details: "A scooter for the month, one island trip", price: 120 },
+    { id: "laundry", text: "Laundry", emoji: "🧺", details: "Washed and folded twice a week, split at cost", price: 40 },
+    { id: "scooters", text: "Scooters", emoji: "🛵", details: "A scooter for the month, split at cost", price: 120 },
   ],
+  // Shared costs only (CLAUDE.md "House-Detailseite neu"): groceries split by everyone who eats along – never a paid service.
+  s2: [{ id: "groceries", text: "Groceries for shared dinners", emoji: "🍳", details: "Bought together, split at cost", price: 90 }],
 };
 /** EUR into the House's currency, rounded to two significant digits. */
 function localPrice(eur: number, currency: string): number {
@@ -59,12 +61,16 @@ function localPrice(eur: number, currency: string): number {
 }
 
 const OFFER_OF_ID: Record<string, NonNullable<Stay["offer"]>> = {
-  s1: { text: "Coaching", included: true, emoji: "💪", details: "Strength coaching three mornings a week" },
-  s2: { text: "Cooking & groceries for the crew", included: false, emoji: "🍳", details: "Groceries bought and dinner cooked five nights a week" },
+  // Courses and coaching are never sold through Simpulo – only the host's own link, without a price (CLAUDE.md "House-Detailseite neu").
+  s1: { text: "Strength coaching", included: true, emoji: "💪", details: "Three mornings a week – booked with the coach directly", link: "https://example.org/strength-coaching" },
+  s2: { text: "Filming days", included: true, emoji: "🎥", details: "Two filming days a week – arranged with the creator directly", link: "https://example.org/filming-days" },
 };
 
 /** The offer's emoji and one line "What's included" (CLAUDE.md "Move-in-Blatt"), from its words – mock text, the host's own words. */
-function offerExtras(text: string): { emoji: string; details: string } {
+function offerExtras(text: string): { emoji: string; details: string; link: string } {
+  return { ...offerLook(text), link: `https://example.org/${text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}` };
+}
+function offerLook(text: string): { emoji: string; details: string } {
   const t = text.toLowerCase();
   if (t.includes("surf")) return { emoji: "🏄", details: "2 hours every morning, boards and wetsuits included" };
   if (t.includes("yoga") || t.includes("breath") || t.includes("meditation")) return { emoji: "🧘", details: "Every morning at 7, mats and teas provided" };
@@ -109,7 +115,7 @@ const stays: Stay[] = mockStays
   .map((s) => ({
     ...s,
     ...(EXTRAS_OF_ID[s.id] && !s.extras ? { extras: EXTRAS_OF_ID[s.id].map((x) => ({ ...x, price: localPrice(x.price, s.currency) })) } : {}),
-    ...(s.hostFeePerPerson && !s.offer ? { offer: OFFER_OF_ID[s.id] ?? { text: OFFER_OF_VIBE[s.vibe] ?? "a daily programme", included: true, ...offerExtras(OFFER_OF_VIBE[s.vibe] ?? "") } } : {}),
+    ...(s.hostFeePerPerson && !s.offer ? { offer: OFFER_OF_ID[s.id] ?? { text: OFFER_OF_VIBE[s.vibe] ?? "a daily programme", included: true, ...offerExtras(OFFER_OF_VIBE[s.vibe] ?? "a daily programme") } } : {}),
     tags: s.tags ?? TAGS_OF_VIBE[s.vibe]?.slice(0, 1),
   }));
 
@@ -261,7 +267,7 @@ function betaData(): AppData {
       totalPrice: price * total,
       hostFeePerPerson: hosted && !hosted.included ? 150 + ((i * 11) % 4) * 50 : undefined,
       houseType: hosted ? "hosted" : "crew",
-      offer: hosted ? { text: hosted.offer, included: hosted.included, ...offerExtras(hosted.offer) } : undefined,
+      offer: hosted ? { text: hosted.offer, included: true, ...offerExtras(hosted.offer) } : undefined,
       lifestyle,
       tags: hosted?.tags ?? pick(TAGS_OF_LIFESTYLE[lifestyle], i),
       livingForm: { duration: short ? "short" : nights === 21 ? "threeWeeks" : "month", room: "own" },

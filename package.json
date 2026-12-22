@@ -15,7 +15,8 @@
     "screenshots": "node scripts/screenshots.mjs",
     "test:breiten": "tsx scripts/breiten-test.mjs",
     "test:money": "tsx --test src/lib/payments/money/money.test.ts",
-    "test:matching": "tsx --test src/lib/matching/score.test.ts"
+    "test:matching": "tsx --test src/lib/matching/score.test.ts",
+    "test:rooms": "tsx --test src/lib/rooms.test.ts"
   },
   "dependencies": {
     "@icons-pack/react-simple-icons": "^13.15.1",

@@ -127,6 +127,7 @@ export const EVENT_OF: Record<NotifyEventKey, CatalogId> = {
   guestRemindedHost: "hostReminder",
   reminderBookingUpload: "hostReminder",
   crewInvite: "invited",
+  roomPickTurn: "arcStep",
   formatRun: "formatRun",
   groupInvite: "invited",
   groupConfirmed: "requestSent",

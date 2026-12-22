@@ -43,6 +43,8 @@ export function CardPrice({ stay, className, as: Tag = "p", approx = false }: { 
       {approx && "~"}
       {price.label}
       {price.estimated && <span className="ml-1 text-small font-medium opacity-70">{t("estimated")}</span>}
+      {/* An outside House: the price holds with every spot filled (CLAUDE.md "Preisaufteilung"). */}
+      {price.atCrew && <span data-price-at-crew className="ml-1 text-small font-medium opacity-70">{t("priceAtCrewShort", { count: price.atCrew })}</span>}
     </Tag>
   );
 }

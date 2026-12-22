@@ -790,7 +790,7 @@ export function detailDone(key: DetailKey, form: FormState): boolean {
  * votes); editing keeps the stay's lock (price, link, status). With only a month, or dates still to be voted on, the dates are the
  * month's bounds and `datesOpen` shows them as the month. An empty title takes `fallbackTitle` (the first suggestion).
  */
-export function toInput(form: FormState, { me, editing, today = "", fallbackTitle = "", preferredCurrency, depthOn = false }: { me?: User; editing?: Stay; today?: string; fallbackTitle?: string; preferredCurrency?: Currency | null; depthOn?: boolean } = {}): NewStayInput {
+export function toInput(form: FormState, { me, editing, today = "", fallbackTitle = "", preferredCurrency, depthOn = false, place }: { me?: User; editing?: Stay; today?: string; fallbackTitle?: string; preferredCurrency?: Currency | null; depthOn?: boolean; place?: Place } = {}): NewStayInput {
   const locked = editing?.accommodationStatus === "locked";
   // A new House with its place already found: booked from the start, the share exact.
   const set = !locked && placeShare(form);
@@ -855,7 +855,8 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
     budgetPerPerson: locked || set ? editing?.budgetPerPerson : budgetOf(form),
     accommodationLink: set ? form.placeLink.trim() || undefined : editing?.accommodationLink,
     // The rooms and their tiers, fitted to the crew size (a shared room sleeps two); all Standard saves none – an even split.
-    roomPlan: roomPlanOf(form, editing),
+    // A Simpulo Place: its own rooms – name and photo from the owner (CLAUDE.md "Preisaufteilung" › Places); the guest picks a free one.
+    roomPlan: placeRoomPlan(roomPlanOf(form, editing), form.simpuloPlaceId ? place : undefined),
     // The link to the place, normalised (domain, listing id, clean URL) – for Admin › Analyse › Orte › Unterkünfte.
     listingRef: normalizeListing(isLink(form.listingUrl.trim()) ? form.listingUrl.trim() : set ? form.placeLink.trim() : "") ?? editing?.listingRef,
     // The kind of place (data point create.accommodationType); "Not sure yet" saves none.
@@ -1803,6 +1804,14 @@ export function extrasOf(form: FormState): StayExtra[] | undefined {
 /** The House's period as the form has it so far (exact dates, else the months' bounds). */
 export function periodOf(form: Pick<FormState, "datesMode" | "startDate" | "endDate" | "month" | "monthEnd">, today: string): { start: string; end: string } {
   return form.datesMode === "exact" && form.startDate && form.endDate ? { start: form.startDate, end: form.endDate } : monthBounds(form.month, today, form.monthEnd);
+}
+
+/** A Simpulo Place's rooms on the House's plan: each entry takes the room's name and first photo (in the place's order). */
+export function placeRoomPlan(plan: RoomPlanEntry[] | undefined, place: Place | undefined): RoomPlanEntry[] | undefined {
+  if (!place?.listing?.rooms?.length) return plan;
+  const rooms = roomsOf(place);
+  const tiers = tiersOf(place);
+  return rooms.map((r, i) => ({ ...plan?.[i], tier: plan?.[i]?.tier ?? tiers[i] ?? "standard", name: r.name, ...(r.photos?.[0] && { photo: r.photos[0] }) }));
 }
 
 /** What a pick sets on the form: the place, its currency, kind, photos, crew (its rooms) and room tiers. */

@@ -9,6 +9,7 @@ import { ArrowUpRight, Check, Languages, MapPin, Share, TriangleAlert } from "lu
 import Link from "next/link";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { useTranslations } from "next-intl";
+import { useFormatMoney } from "@/lib/formatMoney";
 import { BackText } from "@/components/ui/BackButton";
 import { useState, type ReactNode } from "react";
 import { HouseCard, AreaPhotoLabel } from "@/components/HouseCard";
@@ -339,43 +340,39 @@ export function PlaceCard({ stay, host }: { stay: Stay; host?: User }) {
 }
 
 
-/** A Hosted House: what the host offers, as a card (the House model – lib/houseModel.ts offerOf). Nothing for a Crew House. */
-export function HostOffersCard({ stay }: { stay: Stay }) {
+/**
+ * What the host offers (CLAUDE.md "House-Detailseite neu"): no paid services through Simpulo. Shared costs (laundry, scooters …) with their
+ * price per person, split at cost; courses and coaching only as the host's own outside link, without a price. Nothing for a Crew House.
+ */
+export function HostOffersCard({ stay, nested = false }: { stay: Stay; nested?: boolean }) {
   const tModel = useTranslations("house.model");
-  const f = useFormat();
-  const included = includedOfferOf(stay);
-  const extras = optionalExtrasOf(stay);
-  if (!included && extras.length === 0) return null;
+  const fm = useFormatMoney();
+  const offer = includedOfferOf(stay);
+  const link = offer?.link && /^https?:\/\//.test(offer.link) ? offer.link : null;
+  const shared = optionalExtrasOf(stay).filter((x) => x.id !== "offer" && x.price > 0);
+  if (!link && shared.length === 0) return null;
   return (
-    // Simple lines on the page's tone (CLAUDE.md "House-Seite Desktop in 4 Bereichen") – no card. "Included" for everyone, each optional extra
-    // "Optional · €x pp" – guests add those in the move-in sheet (CLAUDE.md "Move-in-Konfigurator").
     <section aria-label={tModel("hostOffersTitle")} data-host-offers className="flex flex-col gap-3">
-      <h2 className="text-subhead text-ink">{tModel("hostOffersTitle")}</h2>
-      {included && (
-        <div className="flex flex-col gap-1">
-          <p className="text-body-lg text-ink">
-            {included.emoji && <span aria-hidden>{included.emoji} </span>}
-            {included.text}
-          </p>
-          {included.details && <p className="text-body text-ink">{included.details}</p>}
-          <p data-offer-kind className="text-small text-muted">
-            {tModel("included")}
-            {stay.hostFeePerPerson ? ` · ${tModel("offerPrice", { amount: f.price(stay.hostFeePerPerson, stay.currency) })}` : ""}
-          </p>
-        </div>
-      )}
-      {extras.map((x) => (
-        <div key={x.id} className="flex flex-col gap-1">
+      <h2 className={nested ? "text-body font-semibold text-ink" : "text-subhead text-ink"}>{tModel("hostOffersTitle")}</h2>
+      {shared.map((x) => (
+        <div key={x.id} data-offer-kind="shared" className="flex flex-col gap-1">
           <p className="text-body-lg text-ink">
             {x.emoji && <span aria-hidden>{x.emoji} </span>}
             {x.text}
           </p>
           {x.details && <p className="text-body text-ink">{x.details}</p>}
-          <p data-offer-kind className="text-small text-muted">
-            {tModel("extra", { amount: f.price(x.price, stay.currency) })}
-          </p>
+          <p className="text-small text-muted">{tModel("sharedCost", { amount: fm.money(x.price, stay.currency) })}</p>
         </div>
       ))}
+      {offer && link && (
+        <div data-offer-kind="external" className="flex flex-col gap-1">
+          <a href={link} target="_blank" rel="noopener noreferrer" className="w-fit text-body-lg text-ink underline-offset-4 hover:underline">
+            {offer.emoji && <span aria-hidden>{offer.emoji} </span>}
+            {offer.text} ↗
+          </a>
+          <p className="text-small text-muted">{tModel("externalOffer")}</p>
+        </div>
+      )}
     </section>
   );
 }

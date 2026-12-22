@@ -13,7 +13,29 @@ import type { Currency, Stay } from "./types";
 import { HOST_PAYS_FEE_ON_OWN_ROOM } from "@/config/policies";
 
 export type PricedStay = Pick<Stay, "accommodationStatus" | "pricePerPerson" | "budgetPerPerson" | "currency"> &
-  Partial<Pick<Stay, "priceCap" | "rooms" | "id" | "hostId" | "startDate" | "endDate" | "spotsTotal" | "spotsFilled" | "rentPerMonth" | "priceCapPerPersonMonth" | "roomPlan" | "totalPrice">>;
+  Partial<Pick<Stay, "priceCap" | "rooms" | "id" | "hostId" | "startDate" | "endDate" | "spotsTotal" | "spotsFilled" | "rentPerMonth" | "priceCapPerPersonMonth" | "roomPlan" | "totalPrice" | "listing" | "accommodationLink" | "placeChoice" | "placeSource" | "placeId" | "simpuloPlaceId">>;
+
+/**
+ * An outside House (CLAUDE.md "Preisaufteilung"): its place is a link (Airbnb, Booking …), not a Simpulo Place and not the host's own place.
+ * The host only gives the link, the total price and the spots – no rooms.
+ */
+export function isExternalHouse(s: PricedStay): boolean {
+  if (s.simpuloPlaceId || s.placeId) return false;
+  return Boolean(s.listing?.url || s.accommodationLink || s.placeChoice?.type === "external" || s.placeSource === "link");
+}
+
+/**
+ * An outside House's even split: total ÷ spots, rounded down for every guest – the rest of the rounding goes on the host's share
+ * (CLAUDE.md "Preisaufteilung"). null without a total or spots.
+ */
+export function externalShares(s: PricedStay): { guest: number; host: number; spots: number } | null {
+  const spots = s.spotsTotal ?? 0;
+  // The total the host typed; older data only has the share – then share × spots.
+  const total = s.totalPrice ?? (s.accommodationStatus === "locked" && s.pricePerPerson ? s.pricePerPerson * spots : 0);
+  if (!isExternalHouse(s) || !total || spots < 1) return null;
+  const guest = Math.floor(total / spots);
+  return { guest, host: total - guest * (spots - 1), spots };
+}
 
 export interface GuestPrice {
   /** Per person including the service fee, in the currency asked for */
@@ -25,6 +47,8 @@ export interface GuestPrice {
   currency: string;
   /** Rooms by tier (CLAUDE.md "Move-in-Konfigurator"): the cheapest free room without extras – shown "from €x pp" */
   from?: boolean;
+  /** An outside House: the price holds with all spots filled – "Price at {n} of {n} people" */
+  atCrew?: number;
   /**
    * No place picked yet (CLAUDE.md "Suggested Houses haben keine eigene Seite"): the top of the budget range per person (with the fee) – shown
    * "€X–Y pp est."; `amount` is then the bottom. Undefined when the range is one number.
@@ -51,7 +75,8 @@ export interface MemberPrice {
  */
 export function priceForMember(house: PricedStay, member: string | { id: string } | null, share?: number): MemberPrice {
   const id = typeof member === "string" ? member : (member?.id ?? null);
-  const rentShare = Math.round(share ?? (house.accommodationStatus === "locked" && house.pricePerPerson ? house.pricePerPerson : (house.budgetPerPerson?.min ?? house.pricePerPerson ?? 0)));
+  const split = externalShares(house);
+  const rentShare = Math.round(share ?? (split ? (id !== null && id === house.hostId ? split.host : split.guest) : house.accommodationStatus === "locked" && house.pricePerPerson ? house.pricePerPerson : (house.budgetPerPerson?.min ?? house.pricePerPerson ?? 0)));
   const isHost = id !== null && id === house.hostId;
   const service = isHost && !HOST_PAYS_FEE_ON_OWN_ROOM ? 0 : guestFee(rentShare, house.currency, stayMonths(house), stayNights(house));
   return { rentShare, service, total: rentShare + service };
@@ -65,15 +90,22 @@ function roundEstimate(amount: number): number {
 }
 
 /**
- * The guest's price per person – in the House's currency, or converted to `to` (the viewer's). null while there's nothing to show yet
+ * THE price per person of a House (CLAUDE.md "Preisaufteilung"): cards, the capsule, the House page and the request all read this one
+ * function – in the House's currency, or converted to `to` (the viewer's). null while there's nothing to show yet
  * ("Price set with crew").
  */
-export function guestPrice(stay: PricedStay, to?: Currency | string | null, viewerId?: string | null): GuestPrice | null {
+export function housePricePerPerson(stay: PricedStay, to?: Currency | string | null, viewerId?: string | null): GuestPrice | null {
   const code = to ?? stay.currency;
   // The host sees their own share without the Simpulo service (they don't pay it).
   const asHost = !!viewerId && viewerId === stay.hostId && !HOST_PAYS_FEE_ON_OWN_ROOM;
   const fee = (share: number): number => (asHost ? Math.round(share) : withFee(share, stay.currency, stayMonths(stay), stayNights(stay)));
   const convert = (amount: number) => (code === stay.currency ? amount : convertApprox(amount, stay.currency, code as Currency));
+  // An outside House (CLAUDE.md "Preisaufteilung"): total ÷ spots, the same number on the card, the capsule and the page – "Price at n of n".
+  const split = externalShares(stay);
+  if (split) {
+    const share = asHost ? split.host : split.guest;
+    return { amount: Math.round(convert(fee(share))), estimated: false, cap: null, currency: code, atCrew: split.spots };
+  }
   // A round with its own rooms (CLAUDE.md "Ort → Runde → Zimmer → Aufenthalt"): the price of the first free window – the day rent shared by
   // those there, capped (lib/houses/pricing.ts) – always an estimate, and "never more than" the cap over those days.
   if (stay.rooms?.length && stay.startDate && stay.endDate && stay.id && stay.hostId) {
@@ -100,6 +132,9 @@ export function guestPrice(stay: PricedStay, to?: Currency | string | null, view
   }
   return null;
 }
+
+/** The old name – every caller reads the ONE price function (CLAUDE.md "Preisaufteilung": housePricePerPerson). */
+export const guestPrice = housePricePerPerson;
 
 /**
  * A round's price for one stay (arrive–leave), as a guest sees it: the estimate and "never more than", both with the service fee, rounded to

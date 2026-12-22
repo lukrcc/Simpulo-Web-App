@@ -186,3 +186,24 @@ export const ALL_HOUSES_BATCH = 24;
  * shows only the people who really said "I'm in" (`interestedIds`), else "Be the first".
  */
 export const SHOW_MOCK_INTEREST = USES_MOCK_DATA;
+
+/**
+ * Explore's rows (CLAUDE.md "Explore-Reihen – angeschnittene Karte sichtbar"): the gap between cards (≈ 60 % of the grid's 24px), how much of
+ * the next card peeks in at the window's right edge, and how many whole cards a row shows per width. The card width follows from them:
+ * (window − left gutter − n × gap) / (n + peek) – globals.css "[data-explore-shelves] .explore-slide", fed by ExploreShelves' inline style.
+ */
+export const ROW_CARD_GAP = 14;
+export const ROW_PEEK = 0.35;
+/** Phones (< 640px): one card and a smaller peek */
+export const ROW_PEEK_PHONE = 0.15;
+/** Whole cards per row: ≥ 1440px · 1024–1439px · 640–1023px · < 640px */
+export const ROW_CARDS = { xl: 4, lg: 3, sm: 2, phone: 1 } as const;
+/** A row's end card ("+N more", CLAUDE.md "Explore – Endkarte der Reihen"): this share of a normal card's width, the same height. */
+export const SEE_ALL_CARD_RATIO = 0.5;
+/** A House card's shape (Explore rows, the House page's cover – CLAUDE.md "House-Seite: Bild = Explore-Karte"). */
+export const HOUSE_CARD_ASPECT = "4 / 5";
+/**
+ * The inline vars that size a House card like an Explore row card (globals.css `--row-card-w`, the one formula): gap, peek and cards per row
+ * by width. ExploreShelves and the House page's cover set them – never hard-code the width again.
+ */
+export const HOUSE_CARD_VARS = { "--row-gap": `${ROW_CARD_GAP}px`, "--row-peek": ROW_PEEK, "--row-peek-phone": ROW_PEEK_PHONE, "--row-n-xl": ROW_CARDS.xl, "--row-n-lg": ROW_CARDS.lg, "--row-n-sm": ROW_CARDS.sm, "--row-n-phone": ROW_CARDS.phone, "--see-all-ratio": SEE_ALL_CARD_RATIO } as const;

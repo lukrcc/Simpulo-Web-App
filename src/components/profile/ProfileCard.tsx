@@ -27,7 +27,7 @@ import { publicName } from "@/config/privacy";
 import { useDevSetting } from "@/lib/devSettings";
 import { crewThreadId } from "@/lib/links";
 import { profileMetrics } from "@/lib/metrics/profile";
-import { canSee, photoHiddenFor, profileIdOf, userByProfileId, viewAsContext, viewContextOf, type ViewContext } from "@/lib/privacy";
+import { canSee, profilePhotoFor, profileIdOf, userByProfileId, viewAsContext, viewContextOf, type ViewContext } from "@/lib/privacy";
 import { isValidHandle, isValidWebsite, normalizeSocialValue } from "@/lib/socialLinks";
 import { isBlocked, isCrewMember, useStore } from "@/lib/store";
 import type { Living, SocialLink, SocialPlatform, User } from "@/lib/types";
@@ -55,7 +55,7 @@ type ChoiceField = keyof typeof CHOICES;
 /** "Add 3 to get better matches" goes away from this many answers. */
 const GOOD_TO_KNOW_NUDGE = 3;
 
-const BAND_ROUND = "grid size-9 place-items-center rounded-full text-(--on-dark) opacity-85 transition-[opacity,background-color] duration-150 hover:bg-(--on-dark)/15 hover:opacity-100 focus-visible:bg-(--on-dark)/15 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--on-dark)";
+const BAND_ROUND = "grid size-9 place-items-center rounded-full text-ink opacity-85 transition-[opacity,background-color] duration-150 hover:bg-ink/8 hover:opacity-100 focus-visible:bg-ink/8 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)";
 /** The editor's limits (CLAUDE.md "Profil als Karte"): at most this many languages and links – the add buttons grey out with "Max 5". */
 export const LANGUAGES_MAX = 5;
 export const LINKS_MAX = 5;
@@ -129,7 +129,8 @@ export function ProfileCardShell({ user, isMe, startEditing = false, onClose, mo
       footerClass={modal ? "bottom-0" : "bottom-(--tabbar-safe)"}
     />
   );
-  const width = editing ? "md:w-[560px]" : "md:w-[440px]";
+  // One width (CLAUDE.md "House-Seite + Profil-Popup"): about 640px, view and edit alike.
+  const width = "md:w-[640px]";
   // At most 90vh: above it only the part under the band scrolls (ProfileCard) – the band with avatar, name, ✎ and × stays.
   const sized = (
     <div style={height === null ? undefined : { height }} className="overflow-hidden transition-[height] duration-200 ease-out motion-reduce:transition-none">
@@ -198,7 +199,7 @@ export function ProfileCard({ user, isMe, editing = false, onEdit, onEditDone, o
   const rows = useLivingRows(user ?? PLACEHOLDER, ctx, { languages: false });
 
   const band = (name?: ReactNode) => (
-    <div className="relative h-24 shrink-0 bg-(--profile-band)">
+    <div className="relative h-14 shrink-0 bg-surface">
       {/* The name in the band (white), right of the avatar, at the band's foot. */}
       {name && <div className="absolute bottom-3 left-[152px] right-4 md:left-[156px]">{name}</div>}
       <div className="absolute right-3 top-3 flex items-center gap-1">
@@ -249,110 +250,115 @@ export function ProfileCard({ user, isMe, editing = false, onEdit, onEditDone, o
     );
 
   const see = (field: Parameters<typeof canSee>[2]) => canSee(store, user, field, ctx);
-  const photo = see("photo") && !photoHiddenFor(store, user, viewerId) ? user.photos[0] : undefined;
+  const photo = profilePhotoFor(store, user, viewerId, ctx);
   const bio = see("bio") ? user.bio : "";
   const longBio = Boolean(bio && (bio.length > LONG_BIO || bio.includes("\n")));
   const socials = see("socials") && (user.socials ?? []).length > 0;
   const languages = see("living") ? user.languages : [];
 
+  const country = see("location") || see("living") ? user.country : "";
   return (
-    <article aria-labelledby="profile-card-name" data-profile-card-new className="flex max-h-[90vh] flex-col bg-surface">
-      {/* The head stays (above 90vh only the part under it scrolls): the band with the name, ✎ and ×, the avatar over its foot, the
-          languages from the name's left edge (they wrap, never cut), someone else's 💬. */}
-      {band(
-        <h2 id="profile-card-name" className="flex min-w-0 items-center gap-1.5 text-h2 text-(--on-dark)">
-          <span className="truncate">{publicName(user, viewerId)}</span>
-          {user.idVerified === true && see("verified") && (
-            <span tabIndex={0} role="img" aria-label={t("idVerified")} data-tooltip-info={t("idVerified")} className="inline-flex shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-(--on-dark)">
-              <BadgeCheck aria-hidden className="size-5 text-ink" />
-            </span>
+    // All at a glance (CLAUDE.md "House-Seite + Profil-Popup"): fits 1280×800 without scrolling; only windows under 700px high scroll.
+    <article aria-labelledby="profile-card-name" data-profile-card-new className="flex max-h-[90vh] flex-col overflow-y-auto bg-surface">
+      {/* The compact head on the pop-up's own surface (no dark band): avatar ~72px, name + verified (in the text colour), country · languages
+          and the links as small chips; ✎ and × top right. */}
+      <header className="flex shrink-0 items-start gap-4 px-6 pb-4 pt-5">
+        <PersonPhoto src={photo} alt="" name={user.name} size={72} className="size-[72px] shrink-0" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h2 id="profile-card-name" className="flex min-w-0 items-center gap-1.5 text-h3 text-ink">
+            <span className="truncate">{publicName(user, viewerId)}</span>
+            {user.idVerified === true && see("verified") && (
+              <span tabIndex={0} role="img" aria-label={t("idVerified")} data-tooltip-info={t("idVerified")} className="inline-flex shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)">
+                <BadgeCheck aria-hidden className="size-5 text-ink" />
+              </span>
+            )}
+          </h2>
+          {(country || languages.length > 0) && (
+            <p className="text-small text-muted">
+              {country}
+              {country && languages.length > 0 && " · "}
+              {languages.map((l, i) => (
+                <span key={l} className="whitespace-nowrap">
+                  {i > 0 && ", "}
+                  <span aria-hidden>{languageFlag(l)} </span>
+                  {l}
+                </span>
+              ))}
+            </p>
           )}
-        </h2>,
-      )}
-      <div className="relative z-10 -mt-14 flex shrink-0 gap-4 px-6 md:px-7">
-        <PersonPhoto src={photo} alt="" name={user.name} size={112} className="size-28 shrink-0 ring-4 ring-surface" />
-        <div className="flex min-w-0 flex-1 items-start gap-3 pt-[64px]">
-          <div className="min-w-0 flex-1">{languages.length > 0 && <LanguagesLine languages={languages} />}</div>
+          {socials && <SocialLinks user={user} variant="full" tone="light" className="mt-1 [&_a]:h-7 [&_a]:text-caption" />}
         </div>
-      </div>
-      <div className="min-h-0 overflow-y-auto px-6 pb-7 md:px-7">
-        <div className="mt-7 flex flex-col gap-7">
-          {bio && (
-            <section aria-labelledby="profile-card-about">
-              <h3 id="profile-card-about" className={EYEBROW}>
-                {t("sections.about")}
-              </h3>
-              <p className="mt-2 text-body text-ink">
-                <span className={cn("whitespace-pre-line", !bioOpen && "line-clamp-2")}>{bio}</span>
-                {longBio && (
-                  <button type="button" onClick={() => setBioOpen((o) => !o)} aria-expanded={bioOpen} className="font-semibold text-ink underline-offset-4 hover:underline">
-                    {bioOpen ? t("less") : t("more")}
-                  </button>
-                )}
-              </p>
-            </section>
+        <div className="-mr-2 -mt-1 flex shrink-0 items-center gap-1">
+          {isMe && onEdit && (
+            <button type="button" onClick={onEdit} aria-label={t("edit")} className={BAND_ROUND}>
+              <Pencil aria-hidden className="size-5" />
+            </button>
           )}
-          {socials && (
-            <section aria-labelledby="profile-card-links">
-              <h3 id="profile-card-links" className={EYEBROW}>
-                {t("sections.links")}
-              </h3>
-              <SocialLinks user={user} variant="full" tone="light" className="mt-2.5" />
-            </section>
-          )}
-          {trust}
-          {/* Interests and skills (CLAUDE.md "Interessen, Skills, Crew-Art"): only what is filled in. */}
-          {canSee(store, user, "bio", ctx) && <IntoSkillsView into={user.into} skills={user.canShare} eyebrow={EYEBROW} />}
-          {rows.length > 0 && (
-            <section aria-labelledby="profile-card-gtk">
-              <h3 id="profile-card-gtk" className={EYEBROW}>
-                {t("sections.goodToKnow")}
-              </h3>
-              <ul className="mt-3 grid grid-cols-2 gap-x-5 gap-y-3">
-                {rows.map((r) => (
-                  <li key={r.key} className="flex min-w-0 items-center gap-2 text-body text-ink">
-                    <span aria-hidden className="w-5 shrink-0 text-center">
-                      {r.emoji}
-                    </span>
-                    <span className="truncate" title={r.text}>
-                      {r.text}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {/* Memories (CLAUDE.md "Andenken-Gruppenfoto"): the group photos this person confirmed – only those of Houses the viewer lived in too. */}
-          <ProfileMemories user={user} />
-          {/* Someone else's card: one row – "Message" (⅓, light) and "Find a House together" (⅔, the primary), the same height, 8px apart. */}
-          {!isMe && (
-            <div data-profile-actions className="grid grid-cols-[1fr_2fr] gap-2">
-              <MessageButton user={user} />
-              <Link href={`/go?with=${profileIdOf(user.id)}`} className={cn(buttonStyles("primary", "md"), "w-full min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)")}>
-                <span className="truncate">{t("findTogether")}</span>
-              </Link>
-            </div>
+          {onClose && (
+            <button type="button" onClick={onClose} aria-label={t("close")} className={BAND_ROUND}>
+              <X aria-hidden className="size-5" />
+            </button>
           )}
         </div>
+      </header>
+      <div className="flex flex-col gap-4 px-6 pb-6">
+        {/* Two columns: About + the counts left, Into + Can share right. */}
+        <div className="grid gap-4 md:grid-cols-2 md:gap-6">
+          <div className="flex min-w-0 flex-col gap-3">
+            {bio && (
+              <section aria-labelledby="profile-card-about">
+                <h3 id="profile-card-about" className={EYEBROW}>
+                  {t("sections.about")}
+                </h3>
+                <p className="mt-1.5 text-body text-ink">
+                  <span className={cn("whitespace-pre-line", !bioOpen && "line-clamp-3")}>{bio}</span>
+                  {longBio && (
+                    <button type="button" onClick={() => setBioOpen((o) => !o)} aria-expanded={bioOpen} className="font-semibold text-ink underline-offset-4 hover:underline">
+                      {bioOpen ? t("less") : t("more")}
+                    </button>
+                  )}
+                </p>
+              </section>
+            )}
+            {trust}
+          </div>
+          <div className="flex min-w-0 flex-col gap-3 [&_ul]:mt-1.5 [&_li]:h-7">
+            {/* Interests and skills (CLAUDE.md "Interessen, Skills, Crew-Art"): only what is filled in. */}
+            {canSee(store, user, "bio", ctx) && <IntoSkillsView into={user.into} skills={user.canShare} eyebrow={EYEBROW} />}
+          </div>
+        </div>
+        {rows.length > 0 && (
+          <section aria-labelledby="profile-card-gtk">
+            <h3 id="profile-card-gtk" className={EYEBROW}>
+              {t("sections.goodToKnow")}
+            </h3>
+            <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 md:grid-cols-3">
+              {rows.map((r) => (
+                <li key={r.key} className="flex min-w-0 items-center gap-1.5 text-small text-ink">
+                  <span aria-hidden className="w-4 shrink-0 text-center text-caption">
+                    {r.emoji}
+                  </span>
+                  <span className="truncate" title={r.text}>
+                    {r.text}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {/* Memories (CLAUDE.md "Andenken-Gruppenfoto"): the group photos this person confirmed – only those of Houses the viewer lived in too. */}
+        <ProfileMemories user={user} />
+        {/* Someone else's card: one row – "Message" (⅓, light) and "Find a House together" (⅔, the primary), the same height, 8px apart. */}
+        {!isMe && (
+          <div data-profile-actions className="grid grid-cols-[1fr_2fr] gap-2">
+            <MessageButton user={user} />
+            <Link href={`/go?with=${profileIdOf(user.id)}`} className={cn(buttonStyles("primary", "md"), "w-full min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)")}>
+              <span className="truncate">{t("findTogether")}</span>
+            </Link>
+          </div>
+        )}
       </div>
     </article>
-  );
-}
-
-/** "🇩🇪 German · 🇬🇧 English" – small, under the name. */
-function LanguagesLine({ languages }: { languages: string[] }) {
-  return (
-    <p className="text-small leading-relaxed text-muted">
-      {languages.map((l, i) => (
-        <span key={l}>
-          {i > 0 && " · "}
-          <span className="whitespace-nowrap">
-            <span aria-hidden>{languageFlag(l)} </span>
-            {l}
-          </span>
-        </span>
-      ))}
-    </p>
   );
 }
 

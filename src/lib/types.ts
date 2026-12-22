@@ -142,6 +142,8 @@ export interface PlaceRoom {
   sizeM2: number;
   ensuite: boolean;
   pricePerMonth: number;
+  /** The room's own photos (the Places onboarding, CLAUDE.md "Preisaufteilung" › Places) */
+  photos?: string[];
 }
 export type PlaceStatus = "draft" | "in_review" | "needs_changes" | "live" | "paused";
 /** A listed place (Simpulo Places, mock): what the owner tells; the place's `name` is its title, `rooms` the room count. */

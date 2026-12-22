@@ -82,6 +82,7 @@ export type NotifyEventKey =
   | "searchOpened"
   // Crews: a past crew mate invited you to their new House / an invited person said yes (to the host)
   | "crewInvite"
+  | "roomPickTurn"
   // A host invited you from their People to a House that's already open
   | "houseInvite"
   | "inviteAccepted"
@@ -155,6 +156,7 @@ export const KEY_TYPE: Record<NotifyEventKey, NotificationType> = {
   findNewHouse: "house_opened_in_place",
   findNewPerson: "system",
   autoStarted: "crew_invite",
+  roomPickTurn: "system",
   searchOpened: "house_opened_in_place",
   crewInvite: "crew_invite",
   formatRun: "crew_invite",

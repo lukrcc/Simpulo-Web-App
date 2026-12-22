@@ -17,9 +17,9 @@ import { earningsCsv, type EarningRow, type Earnings } from "@/lib/earnings";
 import { monthlySeries, type Series } from "@/lib/hostStats";
 import { hostManageHref } from "@/lib/houseTasks";
 import { usePayoutAccount } from "@/lib/payments/hooks";
-import { convertApprox } from "@/lib/rates";
 import type { Currency } from "@/lib/types";
 import { usePreferredCurrency } from "@/lib/usePreferredCurrency";
+import { useFormatMoney } from "@/lib/formatMoney";
 import { cn, housePhotos } from "@/lib/utils";
 
 const CHART_HEIGHT = 200;
@@ -28,16 +28,17 @@ const CHART_HEIGHT = 200;
 export function useMoney() {
   const f = useFormat();
   const viewer = usePreferredCurrency();
+  const fm = useFormatMoney();
   return useMemo(() => {
-    const to = (amount: number, from: Currency) => Math.round(convertApprox(amount, from, viewer));
+    // One display currency (CLAUDE.md "Einheitliche Währung pro Nutzer"): formatMoney – "≈" when converted.
     return {
       viewer,
-      eur: (amount: number) => f.price(to(amount, "EUR"), viewer),
-      of: (amount: number, from: Currency) => f.price(to(amount, from), viewer),
+      eur: (amount: number) => fm.money(amount, "EUR"),
+      of: (amount: number, from: Currency) => fm.money(amount, from),
       /** The House's own amount, when it isn't the viewer's currency ("IDR 16,800,000") */
       original: (amount: number, from: Currency) => (from === viewer ? null : f.price(Math.round(amount), from)),
     };
-  }, [f, viewer]);
+  }, [f, fm, viewer]);
 }
 
 /** C1: exactly one payout state, top right – ready: "Bank ••1234 · Edit"; missing: the button "Set up payouts"; action needed: an orange dot and

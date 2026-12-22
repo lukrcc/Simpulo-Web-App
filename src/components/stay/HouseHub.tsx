@@ -444,7 +444,7 @@ function CostsTile({ id, lit, stay, isHost, onPay }: { id: Tile; lit: boolean; s
           </dl>
           {share !== null && (
             // Your share as one end price; rent share · Simpulo service folded under "What's included" (the host pays no service).
-            <ShareBreakdown rentShare={share} service={mine ? mine.fee : priceForMember(stay, isHost ? me : null, share).service} currency={stay.currency} />
+            <ShareBreakdown rentShare={share} service={mine ? mine.fee : priceForMember(stay, isHost ? me : null, share).service} currency={stay.currency} inViewerCurrency />
           )}
           {mine && (
             <div data-hub-my-share className="flex flex-wrap items-center gap-2">

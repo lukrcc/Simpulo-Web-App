@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/ActionButton";
 import { ChipCheck } from "@/components/ui/Chip";
 import { RowHead } from "@/components/ui/CardRow";
 import { useFormat } from "@/i18n/format";
+import { useFormatMoney } from "@/lib/formatMoney";
 import { openVote, votesFor, voteOutcome } from "@/lib/crewVotes";
 import { linkDomain } from "@/lib/links";
 import { findUser, getCrew, useStore } from "@/lib/store";
@@ -68,6 +69,7 @@ function PinnedVotes({ stay, kinds }: { stay: Stay; kinds: VoteKind[] }) {
 function Vote({ stay, kind, vote }: { stay: Stay; kind: VoteKind; vote: CrewVote }) {
   const t = useTranslations("house.page");
   const format = useFormat();
+  const fm = useFormatMoney();
   const store = useStore();
   const { currentUserId, decideVote } = store;
   const today = useSyncExternalStore(noSubscribe, todayIso, () => "");
@@ -107,7 +109,7 @@ function Vote({ stay, kind, vote }: { stay: Stay; kind: VoteKind; vote: CrewVote
                 <span className="flex min-w-0 items-center gap-1.5 text-body text-ink">
                   {mine && <ChipCheck />}
                   <span className="truncate">{label}</span>
-                  {option.pricePerPerson !== undefined && <span className="shrink-0 text-small text-muted">{t("voteOption", { price: format.price(priceForMember(stay, null, option.pricePerPerson).total, stay.currency) })}</span>}
+                  {option.pricePerPerson !== undefined && <span className="shrink-0 text-small text-muted">{t("voteOption", { price: fm.money(priceForMember(stay, null, option.pricePerPerson).total, stay.currency) })}</span>}
                 </span>
                 <span className="shrink-0 text-small tabular-nums text-muted">{t("votes", { count })}</span>
               </span>

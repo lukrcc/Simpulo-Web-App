@@ -418,7 +418,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const titleIdeas = useTitleSuggestions(form, titleMax);
   // A new House's title makes itself (theme + place + how long, CLAUDE.md "Start a House – vier Schritte") until it's typed over.
   const autoTitle = useAutoTitle(form);
-  const input = () => toInput(form, { me, editing, today, fallbackTitle: (editing ? "" : autoTitle) || titleIdeas[0] || "", preferredCurrency, depthOn });
+  const input = () => toInput(form, { me, editing, today, fallbackTitle: (editing ? "" : autoTitle) || titleIdeas[0] || "", preferredCurrency, depthOn, place: placeById(store, form.simpuloPlaceId) });
   const suggestions = useMemo(() => coversFromHouses(store.stays, { vibe: form.vibe, city: form.city, region: form.region }), [store.stays, form.vibe, form.city, form.region]);
 
   // Autosave: every change is the draft (not while it's still open which one it'll be, not once opened, and never when editing).

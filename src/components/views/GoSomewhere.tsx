@@ -20,6 +20,7 @@ import { useMonthName } from "@/components/explore/SearchFields";
 import { Img } from "@/components/ui/Img";
 import { getPlaceImage } from "@/lib/data/placeImage";
 import { priceForMember } from "@/lib/pricing";
+import { useFormatMoney } from "@/lib/formatMoney";
 import { convert } from "@/lib/currency";
 import { stayNights } from "@/lib/fees";
 import { HouseCard } from "@/components/HouseCard";
@@ -85,6 +86,7 @@ const AUTO_MS = 300;
 export function GoSomewhere() {
   const t = useTranslations("explore.go");
   const tf = useTranslations("explore.go.find");
+  const fm = useFormatMoney();
   const tHouseVibe = useTranslations("create.newFlow");
   const tCrew = useTranslations("crewMix");
   const store = useStore();
@@ -603,7 +605,8 @@ export function GoSomewhere() {
   );
 
   // The no-match screen's words: a search in one line ("Canggu · Feb · 1 month · €600–€900 pp"), a near miss's difference.
-  const eur = (n: number) => new Intl.NumberFormat("en", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+  // Budgets are kept in EUR – shown in the viewer's one currency (CLAUDE.md "Einheitliche Währung pro Nutzer").
+  const eur = (n: number) => fm.money(n, "EUR");
   const summaryOf = (x: FindSearch) => {
     const parts = [x.location.labels.length ? x.location.labels.join(", ") : tf("anywhereTitle"), x.months.length ? [...x.months].sort().map((m) => monthName(m)).join(", ") : tf("anyMonth")];
     const d = GO_DURATIONS.find((g) => g.step === x.durationStep);

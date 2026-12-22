@@ -1755,9 +1755,55 @@ html[data-dialog-open] :is([data-tab-bar], [data-page-actions]) {
 }
 /* Explore's shelves: the grid's gap, so their cards line up with its columns. */
 .explore-root .shelf-track,
-[data-explore-shelves] .shelf-track,
 [data-spot-row] .shelf-track {
   gap: var(--explore-gap);
+}
+/* Explore's rows (CLAUDE.md "Explore-Reihen – angeschnittene Karte sichtbar"): the card width by formula – the visible width is the window less
+   the left gutter (the scroller is full-bleed, it runs to the window's right edge): (visible − n × gap) / (n + peek), so a third of the next
+   card peeks in at the edge. Gap, peek and n come from config/explore.ts (ExploreShelves' inline style, server-rendered: no jump). 4:5 stays. */
+[data-explore-shelves] .shelf-track {
+  gap: var(--row-gap, 14px);
+}
+[data-explore-shelves],
+[data-house-card-size] {
+  --row-n: var(--row-n-phone, 1);
+  --row-peek-now: var(--row-peek-phone, 0.15);
+}
+@media (min-width: 40rem) {
+  [data-explore-shelves],
+[data-house-card-size] {
+    --row-n: var(--row-n-sm, 2);
+    --row-peek-now: var(--row-peek, 0.35);
+  }
+}
+@media (min-width: 64rem) {
+  [data-explore-shelves],
+[data-house-card-size] {
+    --row-n: var(--row-n-lg, 3);
+  }
+}
+@media (min-width: 90rem) {
+  [data-explore-shelves],
+[data-house-card-size] {
+    --row-n: var(--row-n-xl, 4);
+  }
+}
+/* The House page's cover (CLAUDE.md "House-Seite: Bild = Explore-Karte"): exactly an Explore row card – the same vars, the same formula. */
+[data-house-card-size] {
+  --row-max: var(--explore-max);
+  --row-gutter: max(var(--page-margin), calc((100vw - var(--scrollbar-w, 0px) - var(--row-max, 1680px)) / 2));
+  --row-card-w: calc((100vw - var(--scrollbar-w, 0px) - var(--row-gutter) - var(--row-n) * var(--row-gap, 14px)) / (var(--row-n) + var(--row-peek-now)));
+}
+/* On the frame, where --row-gutter lives – the cards and the arrows read it. */
+[data-explore-shelves] .shelf-frame {
+  --row-card-w: calc((100vw - var(--scrollbar-w, 0px) - var(--row-gutter) - var(--row-n) * var(--row-gap, 14px)) / (var(--row-n) + var(--row-peek-now)));
+}
+[data-explore-shelves] .explore-slide {
+  width: var(--row-card-w);
+}
+/* The arrow on: centred over the peeking card (its width = card × peek, at the window's right edge). */
+[data-explore-shelves] [data-shelf-arrow="next"] {
+  right: max(8px, calc(var(--row-card-w) * var(--row-peek-now) / 2 - 22px));
 }
 /* Room after the last card up to the window's edge (a margin inside a scroller can be dropped; padding on the track is kept). */
 .shelf-track {

@@ -600,6 +600,14 @@ export interface Stay {
   votesBy?: 'host' | 'all';
   /** The crew's shared to-dos (Plan › Tasks): anyone in adds one, takes it on, ticks it off */
   tasks?: HouseTodo[];
+  /** "Wahl-Reihenfolge verlosen" (lib/lottery.ts): who tapped Ready, when the first did, the drawn order, who asked for a re-draw */
+  /** "Wer wählt zuerst?" (lib/lottery.ts, CLAUDE.md "Preise, Zimmer & Los"): each member's answer (draw · sort it out ourselves), when the
+   *  first answered, the drawn order (empty with mode "self"), who asked for a re-draw */
+  lottery?: { choices: Record<string, "draw" | "self">; firstAt?: string; mode?: "draw" | "self"; order?: string[]; drawnAt?: string; redraw?: string[] };
+  /** "Zimmer & Preise": the proposal everyone agreed to (its chat message), when – until then all pay the base price */
+  roomDeal?: { messageId: string; agreedAt: string };
+  /** On arrival: who took which room (the index in the agreed rooms, else 0…spots−1) */
+  roomPicks?: Record<string, number>;
   interests: string[];
   /** "What's the House into?" (CLAUDE.md "Find people – Schritt 1 quer, ein Interessen-Schritt") – tag keys or own words */
   into?: string[];
@@ -1060,7 +1068,12 @@ export type ChatCard =
    *  Manage →" while it's open, the outcome after. Read live from the request. */
   | { kind: 'joinRequest'; requestId: string }
   /** A crew to-do added in the House's Plan (CLAUDE.md "Zentrale House-Seite"): who took it on and done-or-not are read live from Stay.tasks. */
-  | { kind: 'task'; taskId: string; title: string };
+  | { kind: 'task'; taskId: string; title: string }
+  /** The drawn order of who picks a room first on site (lib/lottery.ts) – from Simpulo */
+  | { kind: 'lottery'; order: string[] }
+  /** "Zimmer & Preise" (lib/rooms.ts): a proposal for the House's rooms – names, chips, prices (House currency, Σ = the total); it holds only
+   *  when everyone agreed. A newer proposal replaces it (`replaced`). */
+  | { kind: 'roomPrices'; names: string[]; adjust: (-1 | 0 | 1)[]; prices: number[]; agreed: string[]; declined: string[]; replaced?: boolean };
 
 /**
  * App-generated line in a House thread: a translation key plus its values. Membership and the House's milestones only
