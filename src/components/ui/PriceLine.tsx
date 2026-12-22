@@ -7,6 +7,8 @@ import type { Currency, Stay } from "@/lib/types";
 import { usePreferredCurrency } from "@/lib/usePreferredCurrency";
 import { useStore } from "@/lib/store";
 import { useHydrated } from "@/lib/useHydrated";
+import { housePriceParts } from "@/lib/pricing";
+import { formatMoney } from "@/lib/formatMoney";
 
 type PricedStay = Pick<Stay, "accommodationStatus" | "pricePerPerson" | "budgetPerPerson" | "currency"> & Partial<Pick<Stay, "hostFeePerPerson" | "hostId">>;
 
@@ -55,4 +57,26 @@ export function useViewerPriceLabel(stay: PricedStay): string {
   const locale = useFormatLocale();
   const viewer = usePriceViewer();
   return format.viewerPriceLabel(stay, currency, locale, viewer);
+}
+/**
+ * The House page's cost card: the same price as the capsule (housePriceParts reads housePricePerPerson) as "Your share", and its two parts
+ * (rent · Simpulo service) that add up to it – in the viewer's one currency, "≈" when converted. Ranges for a price still to be set.
+ */
+export function useViewerPriceParts(stay: Stay) {
+  const currency = usePreferredCurrency() ?? "EUR";
+  const locale = useFormatLocale();
+  const viewer = usePriceViewer();
+  const parts = housePriceParts(stay, currency, viewer);
+  if (!parts) return null;
+  const approx = currency !== stay.currency ? "≈ " : "";
+  const one = (n: number) => formatMoney(n, currency, currency, locale);
+  const span = (lo: number, hi: number) => approx + (hi > lo ? `${one(lo)}–${one(hi)}` : one(lo));
+  return {
+    total: span(parts.total.amount, parts.total.max ?? parts.total.amount),
+    rent: span(parts.rent.lo, parts.rent.hi),
+    service: parts.service.hi > 0 ? span(parts.service.lo, parts.service.hi) : null,
+    estimated: parts.total.estimated,
+    from: parts.total.from === true,
+    cap: parts.total.cap === null ? null : approx + one(parts.total.cap),
+  };
 }

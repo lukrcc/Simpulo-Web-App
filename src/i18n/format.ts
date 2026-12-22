@@ -7,7 +7,7 @@ import { currencySymbol } from "@/lib/currency";
 import { convertApprox } from "@/lib/rates";
 import type { Currency, Stay } from "@/lib/types";
 import { guestPrice, type PricedStay } from "@/lib/pricing";
-import { isCityOpen, regionShort } from "@/lib/utils";
+import { isCityOpen, languageCode, regionShort } from "@/lib/utils";
 
 
 /** Calendar dates are stored as YYYY-MM-DD; timestamps as ISO. Both are formatted in UTC. */
@@ -21,6 +21,37 @@ function toDate(value: string): Date {
  */
 function clean(text: string): string {
   return text.replace(/\s/g, " ");
+}
+
+/**
+ * A currency formatter that never throws: an unknown or malformed currency code (bad data) falls back to plain numbers instead of a
+ * RangeError that takes the whole page down. Every currency format here goes through it.
+ */
+export function safeMoneyFormat(locale: string, code: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  try {
+    return new Intl.NumberFormat(locale, { ...options, style: "currency", currency: (code ?? "").trim() });
+  } catch {
+    const { maximumFractionDigits, maximumSignificantDigits } = options;
+    return new Intl.NumberFormat(locale, { maximumFractionDigits, maximumSignificantDigits });
+  }
+}
+
+/**
+ * A language's name, never throwing: people store the English name ("German"), Houses the ISO 639-1 code ("de") – both come here. A known
+ * name stays as it is; a code becomes its name in the UI language; anything Intl rejects (bad data: "Portuguese" is no language tag,
+ * "EN ", "") is shown as given instead of a RangeError.
+ */
+export function safeLanguageName(locale: string, code: string): string {
+  const c = (code ?? "").trim();
+  if (!c) return "";
+  if (languageCode(c)) return c;
+  try {
+    const name = new Intl.DisplayNames([locale], { type: "language" }).of(c);
+    // An unknown but well-formed word comes back as itself in lower case ("Bahasa" → "bahasa"): keep what was given.
+    return !name || name.toLowerCase() === c.toLowerCase() ? c : name;
+  } catch {
+    return c;
+  }
 }
 
 /** "Feb 12 – 26" → "Feb 12–26"; ranges across months ("Feb 26 – Mar 5") keep their spaces. */
@@ -58,7 +89,7 @@ const monthsOf = (locale: string, start: string, end: string) => {
 
 /** Locale-aware number/date formatting – pure, usable on the server with getLocale(). */
 export function createFormatters(locale: string) {
-  const currency = (code: string) => new Intl.NumberFormat(locale, { style: "currency", currency: code, maximumFractionDigits: 0 });
+  const currency = (code: string) => safeMoneyFormat(locale, code, { maximumFractionDigits: 0 });
   const dates = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" });
   const short = dates({ month: "short", day: "numeric" });
   const long = dates({ month: "short", day: "numeric", year: "numeric" });
@@ -68,10 +99,10 @@ export function createFormatters(locale: string) {
     price: (amount: number, code = "EUR") => clean(currency(code).format(amount)),
     /** "≈"-style rounded amount for approximate conversions: "A$790" */
     approx: (amount: number, code: string) =>
-      clean(new Intl.NumberFormat(locale, { style: "currency", currency: code, maximumSignificantDigits: 2 }).format(amount)),
+      clean(safeMoneyFormat(locale, code, { maximumSignificantDigits: 2 }).format(amount)),
     /** "A$660–990", rounded like approx */
     approxRange: (min: number, max: number, code: string) =>
-      moneyRange(new Intl.NumberFormat(locale, { style: "currency", currency: code, maximumSignificantDigits: 2 }), min, max),
+      moneyRange(safeMoneyFormat(locale, code, { maximumSignificantDigits: 2 }), min, max),
     /** "€", "Rp", "฿" – for input prefixes; the fixed table (src/lib/currency.ts), the same on server and browser */
     currencySymbol: (code: string) => currencySymbol(code),
     /** "€400–600" */
@@ -85,7 +116,7 @@ export function createFormatters(locale: string) {
     /** "2:32 PM" */
     time: (value: string) => clean(dates({ hour: "numeric", minute: "2-digit" }).format(toDate(value))),
     /** "German" for "de" – in the UI language */
-    language: (code: string) => new Intl.DisplayNames([locale], { type: "language" }).of(code) ?? code,
+    language: (code: string) => safeLanguageName(locale, code),
   };
 }
 
@@ -134,7 +165,7 @@ export function useFormat() {
       /** One amount of the House (e.g. the place's total) in the viewer's currency: exact when it's the same, else 3 significant digits. */
       viewerAmount: (amount: number, from: Currency, code: string, numberLocale: string) => {
         const same = code === from;
-        const money = new Intl.NumberFormat(numberLocale, { style: "currency", currency: code, ...(same ? { maximumFractionDigits: 0 } : { maximumSignificantDigits: 3 }) });
+        const money = safeMoneyFormat(numberLocale, code, same ? { maximumFractionDigits: 0 } : { maximumSignificantDigits: 3 });
         return (same ? "" : "≈ ") + clean(money.format(convertApprox(amount, from, code as Currency)));
       },
       /**
@@ -144,7 +175,7 @@ export function useFormat() {
       viewerPrice: (stay: PricedStay, code: string, numberLocale: string, viewerId?: string | null) => {
         const price = guestPrice(stay, code, viewerId);
         if (!price) return { amount: null, label: t("budgetTbd"), estimated: false, cap: null, atCrew: null };
-        const money = new Intl.NumberFormat(numberLocale, { style: "currency", currency: code, maximumFractionDigits: 0 });
+        const money = safeMoneyFormat(numberLocale, code, { maximumFractionDigits: 0 });
         // Converted from the House's currency: "≈" (CLAUDE.md "Einheitliche Währung pro Nutzer"); the same currency stays exact.
         const approx = code !== stay.currency ? "≈ " : "";
         const amount = approx + (price.max ? `${clean(money.format(price.amount))}–${clean(money.format(price.max))}` : clean(money.format(price.amount)));
@@ -154,7 +185,7 @@ export function useFormat() {
       viewerPriceLabel: (stay: PricedStay, code: string, numberLocale: string, viewerId?: string | null) => {
         const price = guestPrice(stay, code, viewerId);
         if (!price) return t("budgetTbd");
-        const money = new Intl.NumberFormat(numberLocale, { style: "currency", currency: code, maximumFractionDigits: 0 });
+        const money = safeMoneyFormat(numberLocale, code, { maximumFractionDigits: 0 });
         const shown = (code !== stay.currency ? "≈ " : "") + (price.max ? `${clean(money.format(price.amount))}–${clean(money.format(price.max))}` : clean(money.format(price.amount)));
         const label = t(price.from ? "pricePerPersonFrom" : "pricePerPersonShort", { price: shown });
         return price.estimated ? `${label} ${t("estimated")}` : label;

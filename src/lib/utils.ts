@@ -151,12 +151,14 @@ export const LANGUAGES: ReadonlyArray<{ code: string; name: string }> = [
   ["tl", "Filipino"], ["sv", "Swedish"], ["no", "Norwegian"], ["da", "Danish"], ["fi", "Finnish"], ["is", "Icelandic"],
   ["cs", "Czech"], ["sk", "Slovak"], ["hu", "Hungarian"], ["ro", "Romanian"], ["bg", "Bulgarian"], ["hr", "Croatian"],
   ["sr", "Serbian"], ["el", "Greek"], ["ka", "Georgian"], ["ca", "Catalan"], ["sw", "Swahili"], ["af", "Afrikaans"],
+  ["zu", "Zulu"], ["ga", "Irish"],
 ].map(([code, name]) => ({ code, name }));
 
 /** "German" → "de" (also "Mandarin" → "zh"); unknown names → undefined (they can't be a House language). */
 export function languageCode(name: string): string | undefined {
   const key = name.trim().toLowerCase();
   if (key === "mandarin") return "zh";
+  if (key === "tagalog") return "tl";
   return LANGUAGES.find((l) => l.name.toLowerCase() === key)?.code;
 }
 
@@ -165,7 +167,7 @@ const LANGUAGE_COUNTRY: Record<string, string> = {
   en: "GB", es: "ES", pt: "PT", fr: "FR", de: "DE", it: "IT", nl: "NL", ru: "RU", uk: "UA", pl: "PL", tr: "TR", ar: "SA", he: "IL",
   hi: "IN", ta: "LK", bn: "BD", ur: "PK", zh: "CN", ja: "JP", ko: "KR", th: "TH", vi: "VN", id: "ID", ms: "MY", tl: "PH", sv: "SE",
   no: "NO", da: "DK", fi: "FI", is: "IS", cs: "CZ", sk: "SK", hu: "HU", ro: "RO", bg: "BG", hr: "HR", sr: "RS", el: "GR", ka: "GE",
-  ca: "AD", sw: "KE", af: "ZA",
+  ca: "AD", sw: "KE", af: "ZA", zu: "ZA", ga: "IE",
 };
 export function languageFlag(name: string): string {
   const country = LANGUAGE_COUNTRY[languageCode(name) ?? ""];

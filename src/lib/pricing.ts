@@ -94,11 +94,13 @@ function roundEstimate(amount: number): number {
  * function – in the House's currency, or converted to `to` (the viewer's). null while there's nothing to show yet
  * ("Price set with crew").
  */
-export function housePricePerPerson(stay: PricedStay, to?: Currency | string | null, viewerId?: string | null): GuestPrice | null {
+export function housePricePerPerson(stay: PricedStay, to?: Currency | string | null, viewerId?: string | null, opts?: { withoutService?: boolean }): GuestPrice | null {
   const code = to ?? stay.currency;
-  // The host sees their own share without the Simpulo service (they don't pay it).
+  // The host sees their own share without the Simpulo service (they don't pay it). `withoutService`: the rent part alone, rounded the same way
+  // (housePriceParts – the breakdown adds up to the number the capsule shows).
+  const noService = opts?.withoutService === true;
   const asHost = !!viewerId && viewerId === stay.hostId && !HOST_PAYS_FEE_ON_OWN_ROOM;
-  const fee = (share: number): number => (asHost ? Math.round(share) : withFee(share, stay.currency, stayMonths(stay), stayNights(stay)));
+  const fee = (share: number): number => (asHost || noService ? Math.round(share) : withFee(share, stay.currency, stayMonths(stay), stayNights(stay)));
   const convert = (amount: number) => (code === stay.currency ? amount : convertApprox(amount, stay.currency, code as Currency));
   // An outside House (CLAUDE.md "Preisaufteilung"): total ÷ spots, the same number on the card, the capsule and the page – "Price at n of n".
   const split = externalShares(stay);
@@ -122,15 +124,29 @@ export function housePricePerPerson(stay: PricedStay, to?: Currency | string | n
     if (pool.length && min < Math.max(...prices.map((p) => p.share))) return { amount: Math.round(convert(fee(min))), estimated: false, cap: null, currency: code, from: true };
   }
   if (stay.accommodationStatus === "locked" && stay.pricePerPerson)
-    return { amount: Math.round(convert(priceForMember(stay, asHost ? (viewerId ?? null) : null).total)), estimated: false, cap: null, currency: code };
+    return { amount: Math.round(convert(noService ? priceForMember(stay, null).rentShare : priceForMember(stay, asHost ? (viewerId ?? null) : null).total)), estimated: false, cap: null, currency: code };
   if (stay.budgetPerPerson) {
     // No place picked yet: the budget as a range (both ends with the fee), an estimate.
     const cap = stay.priceCap ? Math.round(convert(fee(stay.priceCap))) : null;
     const low = roundEstimate(convert(fee(stay.budgetPerPerson.min)));
-    const high = roundEstimate(convert(withFee(Math.max(stay.budgetPerPerson.min, stay.budgetPerPerson.max), stay.currency, stayMonths(stay), stayNights(stay))));
+    const top = Math.max(stay.budgetPerPerson.min, stay.budgetPerPerson.max);
+    const high = roundEstimate(convert(noService ? Math.round(top) : withFee(top, stay.currency, stayMonths(stay), stayNights(stay))));
     return { amount: low, estimated: true, cap, currency: code, ...(high > low && { max: high }) };
   }
   return null;
+}
+
+/**
+ * The price per person split into rent and the Simpulo service (the House page's cost card, "What's included") – from the SAME function as
+ * the capsule and the cards, so the parts always add up to the shown number: rent = the price without service, service = the rest.
+ * A range (no place picked yet) gives both ends. null while there's no price.
+ */
+export function housePriceParts(stay: PricedStay, to?: Currency | string | null, viewerId?: string | null): { total: GuestPrice; rent: { lo: number; hi: number }; service: { lo: number; hi: number } } | null {
+  const total = housePricePerPerson(stay, to, viewerId);
+  const rent = housePricePerPerson(stay, to, viewerId, { withoutService: true });
+  if (!total || !rent) return null;
+  const hi = (p: GuestPrice) => p.max ?? p.amount;
+  return { total, rent: { lo: rent.amount, hi: hi(rent) }, service: { lo: Math.max(0, total.amount - rent.amount), hi: Math.max(0, hi(total) - hi(rent)) } };
 }
 
 /** The old name – every caller reads the ONE price function (CLAUDE.md "Preisaufteilung": housePricePerPerson). */

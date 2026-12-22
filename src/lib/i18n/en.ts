@@ -3374,6 +3374,39 @@ const en = {
         "sentTitle": "Request sent",
         "sentText": "You'll hear back from {host} in Messages."
       },
+      "body": {
+        "hostSays": "{name} says",
+        "whoFits": "Who fits",
+        "lookingFor": "Looking for",
+        "womenOnly": "Women only",
+        "ages": "Ages {min}–{max}",
+        "speaks": "Speaks",
+        "crewLikes": "The crew likes",
+        "allPhotos": "All photos ({count})",
+        "listingAfterYes": "The listing link shows once the host says yes.",
+        "placeNotChosen": "Place not chosen yet – the crew picks it together.",
+        "amenities": "What the place has",
+        "cost": {
+          "title": "Your share",
+          "from": "from",
+          "estimate": "est.",
+          "atCrew": "at {count} of {count} people",
+          "included": "What's included",
+          "rent": "Rent share",
+          "service": "Simpulo service",
+          "serviceWhy": "Secure pool, a refund if the House doesn't happen, and support.",
+          "never": "You never pay more than {price}",
+          "stepsTitle": "How it works",
+          "steps": {
+            "request": "Request",
+            "join": "Join",
+            "yes": "Host says yes",
+            "pay": "Pay",
+            "moveIn": "Move in"
+          },
+          "roomsNote": "Rooms & prices are set by the crew together."
+        }
+      },
       "detail": {
         "back": "Back",
         "tags": "What the House is into",

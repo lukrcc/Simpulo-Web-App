@@ -9,16 +9,13 @@ import { profilePhotoFor } from "@/lib/privacy";
 //   – one centred container (~1200px) for the whole page: the hero – the cover 4:3 (sticky while the right side is longer) and the head
 //     (theme · vibe, title, dates · nights · place, kind · rooms · amenities, "The crew · x of y" as a list with open spots);
 //   – for the host a narrow "N requests to review" card under the hero;
-//   – then one column (~720px): About · The place · Rooms & costs · House rules · Earlier seasons; "More houses like this" after it.
+//   – then two columns (CLAUDE.md "House-Detailseite – Inhalt in zwei Spalten"): left {Host} says · Who fits · The place · House rules ·
+//     Earlier seasons · the photo credit, right the sticky cost card (stay/HouseBody.tsx); "More houses like this" after it.
 // Phones: the capsule is a fixed bar at the bottom.
 import { Img } from "@/components/ui/Img";
 import { HousePhotos } from "@/components/stay/HousePhotos";
-import { canSeePlaceUrl } from "@/lib/placeAccess";
 import { useHydrated } from "@/lib/useHydrated";
 import { cardCoverOf, COVER_PHOTO_POOLS, coverCreditOf } from "@/lib/covers/getHouseCover";
-import { externalShares, priceForMember } from "@/lib/pricing";
-import { hasRoomTiers } from "./useRoomPrices";
-import { ShareBreakdown } from "@/components/ui/ShareBreakdown";
 import { BadgeCheck, ChevronDown, ChevronLeft, ChevronRight, Lock, MessageCircle, Share, Repeat, TriangleAlert, Video } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -29,29 +26,24 @@ import { CountBadge } from "@/components/ui/CountBadge";
 import { getHouseCta, type HouseCta } from "@/lib/houseCta";
 import { hostManageHref } from "@/lib/houseTasks";
 import { memberStage } from "@/lib/joinFlow";
-import { HostOffersCard } from "./HouseDesktop";
-import { HouseRooms } from "./HouseRooms";
 import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { buttonStyles } from "@/components/ui/ActionButton";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { useViewerPrice } from "@/components/ui/PriceLine";
 import { SaveButton } from "@/components/ui/SaveButton";
 import { useCrewFaceOf } from "@/components/ui/useCrewFaces";
-import { accommodationOf } from "@/config/accommodation";
 import { livingOf as personLivingOf } from "@/config/living";
 import { useFormat } from "@/i18n/format";
 import { joinModeOf, lifestyleOf } from "@/lib/houseModel";
 import { useHouseOrigin } from "@/lib/houseOrigin";
-import { useIntoName } from "@/components/profile/IntoSkills";
-import { crewInterests } from "@/lib/crewProfile";
 import { crewThreadId } from "@/lib/links";
-import { placeStatusOf } from "@/lib/placeStatus";
 import { crewInOf, isCrewMember, isInvitedTo, useStore } from "@/lib/store";
 import type { Stay, User } from "@/lib/types";
 import { isVerified } from "@/lib/verification";
 import { cn, firstName, housePhotos, openSpots, stayNights } from "@/lib/utils";
 import { LivedHere } from "./HouseDesktop";
 import { EarlierSeasons } from "./EarlierSeasons";
+import { CostCard, COST_CARD_TOP, HostSays, HouseRulesList, PlaceDetails, WhoFits } from "./HouseBody";
 import { useFormatCredit } from "@/components/formats/useFormatCredit";
 import { ManageRequestDialog, RequestDialog, type RequestPanelSend } from "./RequestPanel";
 import { confirmedCount, isGroup, membersOf, missed } from "@/lib/groupRequest";
@@ -130,26 +122,36 @@ export function HousePage({ archive = false, stay, host, crew, cta, onRequest, o
       <div className={cn(HOUSE_WIDTH, "flex flex-col gap-(--section-gap) pt-2 md:pt-3")}>
         {stay.forming && <FormingBanner stay={stay} />}
         <HouseHero stay={stay} crew={crew} archive={archive} conflict={conflict} onMessageHost={onMessageHost} />
-        {!archive && <HostRequestsCard stay={stay} />}
-        {(notice || note || personal) && (
-          <div data-house-notes className="flex max-w-[720px] flex-col gap-3 text-body text-muted">
-            {notice && <p>{notice}</p>}
-            {note && <p>{note}</p>}
-            {personal}
+        {/* Under the hero (CLAUDE.md "House-Detailseite – Inhalt in zwei Spalten"): left the content, right the cost card – sticky from 1024px;
+            phones one column, the card first (directly after the crew). */}
+        <div data-house-body className="grid gap-(--section-gap) lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] lg:gap-12">
+          {!archive && (
+            <aside data-house-cost-col className="lg:col-start-2 lg:row-start-1">
+              <div className={cn("lg:sticky", COST_CARD_TOP)}>
+                <CostCard stay={stay} />
+              </div>
+            </aside>
+          )}
+          <div data-house-sections className="flex min-w-0 flex-col gap-12 lg:col-start-1 lg:row-start-1">
+            {!archive && <HostRequestsCard stay={stay} />}
+            {(notice || note || personal) && (
+              <div data-house-notes className="flex flex-col gap-3 text-body text-muted">
+                {notice && <p>{notice}</p>}
+                {note && <p>{note}</p>}
+                {personal}
+              </div>
+            )}
+            <HostSays stay={stay} host={host} />
+            <WhoFits stay={stay} crew={crew} />
+            {extras}
+            <PlaceDetails stay={stay} />
+            <HouseRulesList stay={stay} />
+            <EarlierSeasons stay={stay} />
+            {/* The pool picture's credit (CLAUDE.md "Titelbilder aus kuratierten Themen-Pools"): small at the foot, never on cards. */}
+            {COVER_PHOTO_POOLS && <PoolCredit src={housePhotos(stay, host ?? undefined)[0]} />}
           </div>
-        )}
-        {/* One column (CLAUDE.md "House-Detailseite neu"): About · The place · Rooms & costs · House rules · Earlier seasons. */}
-        <div data-house-sections className="flex max-w-[720px] flex-col gap-12">
-          <AboutHouse stay={stay} crew={crew} />
-          {extras}
-          <PlaceSection stay={stay} />
-          {!archive && <RoomsCostsSection stay={stay} />}
-          <HouseRulesSection stay={stay} />
-          <EarlierSeasons stay={stay} />
         </div>
         {after}
-        {/* The pool picture's credit (CLAUDE.md "Titelbilder aus kuratierten Themen-Pools"): small at the page's foot, never on cards. */}
-        {COVER_PHOTO_POOLS && <PoolCredit src={housePhotos(stay, host ?? undefined)[0]} />}
       </div>
       {/* Phones: the capsule as a fixed bar at the bottom, over the tab bar – the page keeps its room. */}
       {capsule && (
@@ -400,24 +402,13 @@ function HostRequestsCard({ stay }: { stay: Stay }) {
  */
 function HouseHero({ stay, crew, archive, conflict, onMessageHost }: { stay: Stay; crew: User[]; archive: boolean; conflict?: ReactNode; onMessageHost?: () => void }) {
   const tModel = useTranslations("house.model");
-  const tAmen = useTranslations("house.page.detail.place.amenities");
   const credit = useFormatCredit();
-  const tPlace = useTranslations("house.page.detail.placeLine");
   const format = useFormat();
   const city = stay.location.city || stay.city || stay.region.split(",")[0];
   const place = stay.location.area ? `${stay.location.area}, ${city}` : city;
   const cover = cardCoverOf(stay);
   // The gallery: the cover first, then the House's other photos (never a listing's picture – housePhotos leaves those out).
   const photos = [...new Set([...(cover ? [cover.src] : []), ...housePhotos(stay)])];
-  const kind = accommodationOf(stay.accommodationType);
-  const pStatus = placeStatusOf(stay);
-  // Typ · Plätze · Ausstattung (CLAUDE.md "Preisaufteilung + Wahl-Reihenfolge" › C).
-  const facts = [
-    kind ? tPlace("kindOf", { kind: kind.type.label.charAt(0).toUpperCase() + kind.type.label.slice(1) }) : tPlace("kindOpen"),
-    stay.spotsTotal > 0 ? tPlace("spots", { count: stay.spotsTotal }) : null,
-    ...(stay.amenities ?? []).slice(0, 4).map((a) => tAmen(a)),
-    pStatus === "booked" ? tPlace("statusBooked") : pStatus === "crew_decides" ? tPlace("statusTogether") : null,
-  ].filter(Boolean);
   const tags = [stay.customVibe?.trim() || format.vibe(stay.vibe), tModel(`lifestyles.${lifestyleOf(stay)}.name`)];
   return (
     <div data-house-hero data-house-card-size style={HOUSE_CARD_VARS as CSSProperties} className="grid gap-(--card-gap) md:grid-cols-[var(--row-card-w)_minmax(0,1fr)] md:gap-10">
@@ -447,9 +438,6 @@ function HouseHero({ stay, crew, archive, conflict, onMessageHost }: { stay: Sta
         <p className="text-body-lg text-muted">
           {stay.datesOpen ? `${format.stayDatesLong(stay)} · ${place}` : `${format.stayDatesLong(stay)} · ${format.nights(stayNights(stay))} · ${place}`}
         </p>
-        <p data-house-place-line className="text-small text-muted">
-          {facts.join(" · ")}
-        </p>
         {stay.formatHostId && (
           <p data-format-credit className="flex items-center gap-2 text-small text-muted">
             <Repeat aria-hidden className="size-4 shrink-0" />
@@ -473,35 +461,6 @@ function HouseHero({ stay, crew, archive, conflict, onMessageHost }: { stay: Sta
         <div className="mt-4">{archive ? <LivedHere count={crew.length} /> : <CrewList stay={stay} crew={crew} onMessageHost={onMessageHost} />}</div>
       </div>
     </div>
-  );
-}
-
-/**
- * "About this House": the description, "Looking for …", what the crew is into (counted, never who) and the ages – one block
- * (CLAUDE.md "House-Detailseite neu").
- */
-function AboutHouse({ stay, crew }: { stay: Stay; crew: User[] }) {
-  const t = useTranslations("house.page.detail.about");
-  const tCrew = useTranslations("crewProfile");
-  const intoName = useIntoName();
-  const why = stay.whyText.trim();
-  const looking = stay.lookingForText.trim();
-  const interests = crewInterests(crew, 5);
-  if (!why && !looking && !stay.ageRange && interests.length === 0) return null;
-  return (
-    <section data-house-about aria-labelledby="house-about">
-      <h2 id="house-about" className="text-subhead text-ink">
-        {t("title")}
-      </h2>
-      {why && <p className="mt-3 whitespace-pre-line text-body-lg text-ink">{why}</p>}
-      {looking && <p className="mt-4 text-body-lg text-ink">{t("lookingFor", { text: looking })}</p>}
-      {interests.length > 0 && (
-        <p data-house-into className="mt-4 text-body text-muted">
-          {tCrew("tileInto")}: {interests.map(({ key, count }) => (count > 1 ? tCrew("times", { name: intoName(key), count }) : intoName(key))).join(" · ")}
-        </p>
-      )}
-      {stay.ageRange && <p className="mt-2 text-body text-muted">{t("ages", { min: stay.ageRange.min, max: stay.ageRange.max })}</p>}
-    </section>
   );
 }
 
@@ -603,135 +562,6 @@ function CrewList({ stay, crew, onMessageHost }: { stay: Stay; crew: User[]; onM
           {all ? t("less") : t("more", { count: rows - 5 })}
           <ChevronDown aria-hidden className={cn("size-4 transition-transform duration-150", all && "rotate-180")} />
         </button>
-      )}
-    </section>
-  );
-}
-
-/** "House rules" (CLAUDE.md "House-Seite – Kopfbereich und Crew-Liste"): the host's rules as a short list – none, no section. */
-function HouseRulesSection({ stay }: { stay: Stay }) {
-  const t = useTranslations("house.page.detail");
-  const rules = (stay.houseRules ?? []).map((r) => r.trim()).filter(Boolean);
-  if (rules.length === 0) return null;
-  return (
-    <section data-house-rules aria-labelledby="house-rules">
-      <h2 id="house-rules" className="text-subhead text-ink">
-        {t("rulesTitle")}
-      </h2>
-      <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-body-lg text-ink">
-        {rules.map((r) => (
-          <li key={r}>{r}</li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/**
- * "Rooms & costs" (CLAUDE.md "House-Detailseite neu"): the rooms with their prices, the viewer's share ("What's included" folded,
- * ui/ShareBreakdown) and what the host offers – only shared costs, courses as an outside link. "Free to ask" only while it's true:
- * never once you're in or have paid.
- */
-function RoomsCostsSection({ stay }: { stay: Stay }) {
-  const t = useTranslations("house.page.detail");
-  const tCommon = useTranslations("common");
-  const store = useStore();
-  const hydrated = useHydrated();
-  const me = hydrated ? store.currentUserId : null;
-  const p = priceForMember(stay, me);
-  const stage = memberStage(store, stay, me);
-  const inside = me !== null && (me === stay.hostId || isCrewMember(store, stay, me));
-  const freeToAsk = !inside && stage === null;
-  // Rooms with their own prices: someone without a room sees the rooms, not a share of the average – the same price as card and capsule
-  // (housePricePerPerson, CLAUDE.md "Preisaufteilung").
-  const rooms = hasRoomTiers(stay);
-  const split = externalShares(stay);
-  const showShare = p.total > 0 && (!rooms || inside);
-  return (
-    <section data-house-costs aria-labelledby="house-costs" className="flex flex-col gap-4">
-      <h2 id="house-costs" className="text-subhead text-ink">
-        {t("costsTitle")}
-      </h2>
-      <HouseRooms stay={stay} nested />
-      {showShare && <ShareBreakdown rentShare={p.rentShare} service={p.service} currency={stay.currency} inViewerCurrency />}
-      {split && <p data-price-at-crew className="text-small text-muted">{tCommon("priceAtCrew", { count: split.spots })}</p>}
-      {split && <p data-base-price-hint className="text-small text-muted">{tCommon("basePriceHint")}</p>}
-      {p.total > 0 && freeToAsk && <p className="text-small text-muted">{t("payAfter")}</p>}
-      <HostOffersCard stay={stay} nested />
-    </section>
-  );
-}
-
-/**
- * "The place" (CLAUDE.md "House-Seite – Kopfbereich und Crew-Liste"): a chosen Simpulo Place / own place with its own photos; an outside
- * listing never with its pictures – for the host, the crew and anyone who asked to join only "View listing ↗", for everyone else "Place:
- * <area> · link shared with members"; no place yet "Place not chosen yet – the crew picks it together".
- */
-function PlaceSection({ stay }: { stay: Stay }) {
-  const t = useTranslations("house.page.placeHero");
-  const tDetail = useTranslations("house.page.detail");
-  const tPlace = useTranslations("house.page.detail.placeLine");
-  const store = useStore();
-  const me = store.currentUserId;
-  const hydrated = useHydrated();
-  const place = store.places.find((p) => p.id === (stay.simpuloPlaceId ?? stay.placeId));
-  const url = stay.listing?.url ?? stay.accommodationLink ?? stay.placeChoice?.url ?? null;
-  // The listing link only once you're in (host, crew) – never photos or words from Airbnb/Booking (CLAUDE.md "Preisaufteilung" › C).
-  const member = hydrated && canSeePlaceUrl(stay, me, store.joinRequests);
-  const city = stay.location.city || stay.city;
-  const area = stay.location.area ? `${stay.location.area}, ${city}` : city;
-  const kind = accommodationOf(stay.accommodationType);
-  const host = store.users.find((u) => u.id === stay.hostId);
-  // The host's own photos of the place (photoInfo "own", never a listing preview).
-  const own = url ? (stay.photos ?? []).filter((src) => (stay.photoInfo?.[src]?.source ?? "own") === "own" && !src.includes("/mock/users/")).slice(1, 9) : [];
-  const rooms = place?.listing?.rooms ?? [];
-  return (
-    <section data-house-place aria-labelledby="house-place" className="flex flex-col gap-3">
-      <h2 id="house-place" className="text-subhead text-ink">
-        {tDetail("placeTitle")}
-      </h2>
-      {place ? (
-        <>
-          {place.photos.length > 0 && (
-            <div data-place-hero="place" className="relative aspect-4/3 overflow-hidden rounded-(--card-radius)">
-              <HousePhotos photos={place.photos} title={place.name} />
-            </div>
-          )}
-          <p className="text-body-lg text-ink">{place.name}</p>
-          <p className="text-body text-muted">{area}</p>
-          {rooms.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <h3 className="text-body font-semibold text-ink">{t("roomsTitle")}</h3>
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(160px,100%),1fr))] gap-(--card-gap)">
-                {rooms.map((r) => (
-                  <li key={r.id} className="flex flex-col gap-1.5">
-                    {r.photos?.[0] && <div className="relative aspect-4/3 overflow-hidden rounded-2xl bg-(--fill)"><Img src={r.photos[0]} alt="" fill sizes="200px" className="object-cover" unoptimized={r.photos[0].startsWith("blob:")} /></div>}
-                    <span className="text-body text-ink">{r.name}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </>
-      ) : url ? (
-        <>
-          <p className="text-body-lg text-ink">{t("externalFacts", { kind: kind ? kind.type.label.charAt(0).toUpperCase() + kind.type.label.slice(1) : tPlace("kindOpen"), spots: tPlace("spots", { count: stay.spotsTotal }), area })}</p>
-          {own.length > 0 && (
-            <div className="relative aspect-4/3 overflow-hidden rounded-(--card-radius)">
-              <HousePhotos photos={own} title={stay.title} />
-            </div>
-          )}
-          {own.length > 0 && host && <p className="text-small text-muted">{t("hostPhotos", { name: firstName(host) })}</p>}
-          {member ? (
-            <a href={url} target="_blank" rel="noreferrer" className={cn(buttonStyles("secondary", "sm"), "w-fit")}>
-              {t("viewListing")}
-            </a>
-          ) : (
-            <p className="text-small text-muted">{t("linkAfterJoin")}</p>
-          )}
-        </>
-      ) : (
-        <p className="text-body-lg text-ink">{t("notChosen")}</p>
       )}
     </section>
   );
