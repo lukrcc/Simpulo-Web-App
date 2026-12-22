@@ -140,15 +140,15 @@ export function SpotlightCoverflow({ stays, countOf, onPickVibe, launchHero, too
     <StageBand from="lg" className="hidden flex-col pt-(--spot-gap,40px) md:flex [&>.stage-gradient]:hidden">
       <div ref={textRef} data-spot-text className="relative z-2 shrink-0">
         {(themeVibes.length > 0 || launchHero) && (
-          <Container>
+          <Container className="explore-width">
             <SpotlightGreeting launch={launchHero} name={me ? firstName(me) : null} vibes={themeVibes} countOf={countOf} onPick={onPickVibe} aside={chips} />
           </Container>
         )}
-        {toolbar && <Container className="mt-4">{toolbar}</Container>}
+        {toolbar && <Container className="explore-width mt-4">{toolbar}</Container>}
       </div>
       {/* No "For you" title (CLAUDE.md "Explore-Kopf – Kapseln über der ersten Reihe"): the chip line above is the row's head. */}
       <section ref={rowRef} data-spot-row aria-label={t("forYouTitle")} className="relative mt-4">
-        <Shelf snap={false} copies={COPIES} startIndex={startIndex} step="card" onRest={onRest} top="">
+        <Shelf copies={COPIES} startIndex={startIndex} step="card" onRest={onRest} top="">
           {Array.from({ length: COPIES }, (_, copy) =>
             houses.map(({ stay, host, crew }, i) => (
               <div

@@ -1074,7 +1074,10 @@ html.sim-standalone {
       width: calc(var(--explore-w) * 0.45);
     }
   }
-  .explore-root {
+  /* Explore's rows (ExploreShelves, data-explore-shelves): the row's gutter = the heading's edge (the content is at most --explore-max wide). */
+  .explore-root,
+  [data-explore-shelves],
+  [data-spot-row] {
     --row-max: var(--explore-max);
   }
 }
@@ -1717,7 +1720,7 @@ html[data-dialog-open] :is([data-tab-bar], [data-page-actions]) {
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x proximity;
-  scroll-padding-inline-start: var(--row-gutter);
+  scroll-padding-inline: var(--row-gutter);
   overscroll-behavior-x: contain;
   scrollbar-width: none;
   /* Performance (CLAUDE.md "Spotlight natives Scrollen"): its layout and painting stay inside it. */
@@ -1751,7 +1754,9 @@ html[data-dialog-open] :is([data-tab-bar], [data-page-actions]) {
   scroll-snap-align: start;
 }
 /* Explore's shelves: the grid's gap, so their cards line up with its columns. */
-.explore-root .shelf-track {
+.explore-root .shelf-track,
+[data-explore-shelves] .shelf-track,
+[data-spot-row] .shelf-track {
   gap: var(--explore-gap);
 }
 /* Room after the last card up to the window's edge (a margin inside a scroller can be dropped; padding on the track is kept). */
@@ -4518,12 +4523,7 @@ html:root:root :is(
 
 /* Safari memory (CLAUDE.md "Safari-Speicher"): rows below the fold aren't rendered until they come near (their images stay lazy, no
    layers, no decode); a row's size is remembered once it was shown, so nothing jumps. The cards in a row skip rendering off-screen too. */
-.explore-row-cv {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 560px;
-}
-.explore-row-cv .explore-slide {
-  content-visibility: auto;
-  /* A card is exactly 4:5 – a skipped one keeps its true size */
-  contain-intrinsic-size: auto var(--explore-card-w, 320px) auto calc(var(--explore-card-w, 320px) * 1.25);
-}
+/* No content-visibility on Explore's rows or their cards (CLAUDE.md "Explore-Reihen bündig, nie am Seitenrand geschnitten"): it brings paint
+   containment, which clipped the full-bleed scroller at the section's box – the first card and its host tab cut at the page's gutter, the
+   row cut hard on the right gutter too. The scroller itself keeps `contain: layout paint` (its own box is the window's width). */
+

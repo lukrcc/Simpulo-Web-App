@@ -191,7 +191,7 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
   // A sideways row (CLAUDE.md "Explore – sauberes Karussell"): the normal House cards on the light page, on the page edge, running out to the
   // right, arrows and swipe; a small head (title, icon right beside it, "See all →" or the greeting right on its height).
   const carouselRow = (id: string, head: { title: string; icon?: LucideIcon; href?: string }, cards: ReactNode, total: ReactNode): ReactNode => (
-    <section key={id} data-shelf={id} aria-labelledby={`shelf-${id}`} className="explore-row-cv py-6 md:py-7">
+    <section key={id} data-shelf-row={id} aria-labelledby={`shelf-${id}`} className="py-6 md:py-7">
       <ExploreSectionHead id={`shelf-${id}`} title={head.title} icon={head.icon} href={head.href} />
       <Shelf variant="flat" top="mt-4">
         {cards}
