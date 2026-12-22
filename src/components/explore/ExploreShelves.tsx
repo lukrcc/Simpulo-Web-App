@@ -8,7 +8,10 @@
 import { coverChoicesOf } from "@/lib/covers/getHouseCover";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { SimpuloO } from "@/components/ui/SuggestedTab";
+import { NotchedCard } from "@/components/ui/NotchedCard";
 import { Img } from "@/components/ui/Img";
+import { CardTab } from "@/components/ui/CardTab";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
@@ -22,7 +25,7 @@ import { formatsOf, type CommunityFormat } from "@/lib/formats";
 import { Shelf } from "@/components/ui/Shelf";
 import { realThenIdeas } from "@/lib/exploreMix";
 import { houseImagesFor } from "@/lib/data/houseImages";
-import { EXPLORE_SHELVES, fillShelf, SHELF_MAX, SHELF_MIN_SHOWN, type ExploreShelf } from "@/lib/data/exploreShelves";
+import { endPreviews, EXPLORE_SHELVES, fillShelf, remainingCount, SHELF_MAX, SHELF_MIN_SHOWN, shownInRow, type EndPreview, type ExploreShelf } from "@/lib/data/exploreShelves";
 import { taxonomyOf, type PeopleKey } from "@/lib/data/taxonomy";
 import { publicPlaces } from "@/lib/simpuloPlaces";
 import { findUser, getCrew, getCurrentUser, useStore } from "@/lib/store";
@@ -102,41 +105,78 @@ export function ExploreSectionHead({ id, title, icon, sub, href, aside }: { id: 
   );
 }
 
+// The stack's three places, drawn back to front: the farthest (+7°, 90 %, a little darker), the middle one (−7°, 95 %, slightly darker), the
+// front one in the middle (0°, full size and brightness). Hover opens the fan to ±9°. The previews fill front, middle, back; a place without
+// one is a plain silhouette in the card's tone.
+const STACK = [
+  { slot: 2, cls: "translate-x-[24%] scale-90 rotate-7 brightness-[0.84] group-hover:rotate-9", tone: "--see-all-stack-1" },
+  { slot: 1, cls: "-translate-x-[24%] scale-95 -rotate-7 brightness-[0.92] group-hover:-rotate-9", tone: "--see-all-stack-2" },
+  { slot: 0, cls: "rotate-0", tone: "--see-all-stack-3" },
+] as const;
+
 /**
- * A row's end card (CLAUDE.md "Explore – Endkarte der Reihen"): half a card wide (SEE_ALL_CARD_RATIO), the same height and rounding; the warm
- * "group" ground, no border. A 2×2 of the next (not yet shown) items, then bottom left "+N more" in the card title's size, the unit under it
- * and a small arrow. The whole card is the link; no "See all" words (the row's head has them), no round button.
+ * A row's end card (CLAUDE.md "Explore – Endkarte der Reihen"): the silhouette of every card – a normal card's size, its rounding and the cut-out
+ * tab top left (only Simpulo's orange "o", where a host's avatar sits) – on the warm "group" ground, no border. Between tab and number a fanned
+ * stack of three small cards with the covers of the row's next not-yet-shown entries (slightly muted, small images, lazy); missing ones are
+ * plain silhouettes in the card's tones. Bottom left, where a card has title + place: the number still to come (card title size, regular,
+ * text colour) and under it "more Houses" small and muted with a small arrow. The whole card is the link; hover a darker ground, the fan
+ * opens 2° further, the arrow 3px to the right.
  */
-function SeeAllCard({ href, more, kind, previews }: { href: string; more: number; kind: "houses" | "ideas" | "places"; previews: readonly string[] }) {
+function SeeAllCard({ href, more, kind, previews }: { href: string; more: number; kind: "houses" | "ideas" | "places"; previews: readonly EndPreview[] }) {
   const t = useTranslations("explore.shelves");
   if (more <= 0) return null;
   return (
-    <div data-row-end-slot className="shrink-0" style={{ width: "calc(var(--row-card-w) * var(--see-all-ratio, 0.5))" }}>
-      <Link
-        href={href}
-        data-row-end
-        aria-label={t("moreLabel", { count: more })}
-        style={{ height: "calc(var(--row-card-w) * 5 / 4)" }}
-        className="press group flex w-full flex-col justify-between overflow-hidden rounded-[clamp(14px,calc(var(--row-card-w)*0.06),22px)] bg-(--group-bg) p-4 text-ink transition-colors duration-150 hover:bg-[color-mix(in_oklab,var(--group-bg)_80%,var(--surface-page))] md:p-5"
-      >
-        {previews.length > 0 ? (
-          <ul aria-hidden className="grid grid-cols-2 gap-1.5">
-            {previews.slice(0, 4).map((src) => (
-              <li key={src} className="relative aspect-square overflow-hidden rounded-lg bg-(--fill)">
-                <Img src={src} alt="" fill sizes="80px" className="object-cover" />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <span />
-        )}
-        <span className="flex items-end justify-between gap-2">
-          <span className="flex min-w-0 flex-col">
-            <span className="text-card-title font-bold tabular-nums">{t("moreCount", { count: more })}</span>
-            <span className="text-small text-muted">{t("moreUnit", { kind, count: more })}</span>
+    <div className="explore-slide shrink-0">
+      <Link href={href} data-row-end aria-label={t("moreLabel", { count: more })} className="press group block w-full">
+        <NotchedCard
+          className="aspect-4/5 w-full"
+          clipClassName="rounded-(--card-r) bg-(--see-all-bg) transition-colors duration-150 group-hover:bg-(--see-all-bg-hover)"
+          tab={
+            <CardTab
+              content={
+                // The "o" in the avatar's box – same place and size as a host's photo on the other cards.
+                <span className="grid size-(--card-avatar) shrink-0 place-items-center">
+                  <SimpuloO className="size-full text-signal" />
+                </span>
+              }
+            />
+          }
+        >
+          <span className="flex h-full flex-col">
+            {/* Room for the tab, then the stack centred between tab and number. */}
+            <span aria-hidden className="h-(--card-tab-h) shrink-0" />
+            {/* The stack's room between tab and number, a size container: the stack is 45 % of the card wide, at most 70 % of the room high
+                (so it never touches tab or number), centred both ways by absolute position – independent of grid sizing quirks. */}
+            <span aria-hidden className="relative min-h-0 flex-1 [container-type:size]">
+              <span className="absolute left-1/2 top-1/2 aspect-4/5 w-[min(45cqw,56cqh)] -translate-x-1/2 -translate-y-1/2">
+                {STACK.map((place) => {
+                  const preview = previews[place.slot];
+                  return (
+                    <span
+                      key={preview ? preview.id : `empty-${place.slot}`}
+                      className={cn(
+                        // A print's white border (2.5px in the print tone), a soft two-layer shadow (a little larger on hover).
+                        "absolute inset-0 rounded-[calc(var(--card-r)*0.45)] bg-(--see-all-print) p-[2.5px] shadow-(--see-all-stack-shadow) transition-[rotate,box-shadow] duration-200 ease-out group-hover:shadow-(--see-all-stack-shadow-hover) motion-reduce:transition-none",
+                        place.cls,
+                      )}
+                    >
+                      <span className="relative block size-full overflow-hidden rounded-[calc(var(--card-r)*0.45-2.5px)]" style={{ background: `var(${place.tone})` }}>
+                        {preview && <Img src={preview.src} alt="" fill sizes="200px" loading="lazy" className="object-cover opacity-85" />}
+                      </span>
+                    </span>
+                  );
+                })}
+              </span>
+            </span>
+            <span className="flex shrink-0 flex-col p-5">
+              <span className="text-card-title font-normal tabular-nums text-ink">{more}</span>
+              <span className="mt-0.5 flex items-center gap-1.5 text-small text-(--see-all-muted)">
+                <span className="min-w-0 truncate">{t("moreUnit", { kind, count: more })}</span>
+                <ArrowRight aria-hidden className="size-3.5 shrink-0 transition-transform duration-150 group-hover:translate-x-[3px] motion-reduce:transition-none" />
+              </span>
+            </span>
           </span>
-          <ArrowRight aria-hidden className="mb-0.5 size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-[3px]" />
-        </span>
+        </NotchedCard>
       </Link>
     </div>
   );
@@ -173,14 +213,16 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
     if (today === null) return [];
     const ctx = { today, chips, openSpots, inNetwork: (s: Stay) => (s.isExample ? (s.interestedIds ?? []).some((id) => peopleIds.has(id)) : peopleSignal(store, s, people) !== null) };
     return EXPLORE_SHELVES.filter((shelf) => shelf.id !== "forYou").flatMap((shelf) => {
-      if (shelf.filter.places) return chips.length > 0 || places.length === 0 ? [] : [{ shelf, stays: [] as Stay[], formats: [] as CommunityFormat[] }];
-      if (shelf.filter.formats) return formats.length === 0 ? [] : [{ shelf, stays: [] as Stay[], formats }];
+      if (shelf.filter.places) return chips.length > 0 || places.length === 0 ? [] : [{ shelf, stays: [] as Stay[], formats: [] as CommunityFormat[], all: [] as Stay[] }];
+      if (shelf.filter.formats) return formats.length === 0 ? [] : [{ shelf, stays: [] as Stay[], formats, all: [] as Stay[] }];
       if (shelf.filter.ideasOnly && mixIdeas) return [];
       const stays = fillShelf(shelf, real, ideas, ctx, mixIdeas);
       const min = shelf.filter.network ? 1 : SHELF_MIN_SHOWN;
       // A theme row mixes in the formats of its categories.
       const mixed = shelf.filter.people ? formats.filter((f) => shelf.filter.people!.includes(f.category)) : [];
-      return stays.length + mixed.length >= min ? [{ shelf, stays, formats: mixed }] : [];
+      // `all`: the row's Houses AND its fitting ideas – even where the row itself shows no ideas – for the end card's number (remainingCount).
+      const all = mixIdeas ? stays : fillShelf(shelf, real, ideas, ctx, true);
+      return stays.length + mixed.length >= min ? [{ shelf, stays, formats: mixed, all }] : [];
     });
   }, [today, chips, real, ideas, people, peopleIds, store, places, mixIdeas, formats]);
 
@@ -197,6 +239,16 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
     const upcoming = (s: Stay) => s.endDate >= today;
     return realThenIdeas(real.filter((s) => upcoming(s) && byChips(s)), ideas.filter((s) => upcoming(s) && byChips(s)));
   }, [today, real, ideas, byChips]);
+
+  // Check (dev): every configured row with content is drawn – the rows on screen must equal "Where to next" (if it has cards) + `inserts`.
+  // A row that silently vanishes (e.g. a `return` alone on its line in insertRow) shows up as an error in the console.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const expectedRows = (carousel.length > 0 && forYouShelf ? 1 : 0) + inserts.length;
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production" || !rootRef.current) return;
+    const drawn = rootRef.current.querySelectorAll(":scope > [data-shelf-row]").length;
+    if (drawn !== expectedRows) console.error(`[explore] ${drawn} Reihen gezeichnet, ${expectedRows} mit Inhalt erwartet`);
+  }, [expectedRows]);
 
   if (today === null) return null;
 
@@ -231,30 +283,31 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
       <FormatCard format={f} />
     </div>
   );
-  // A theme row: its real Houses, then the mixed-in formats, then its ideas – at most SHELF_MAX cards.
+  // A theme row: its real Houses, then the mixed-in formats, then its ideas – at most SHELF_MAX cards (shownInRow).
   const themeRow = (stays: readonly Stay[], mixed: readonly CommunityFormat[]): ReactNode[] => {
-    const own = stays.filter((s) => !s.isExample);
-    const rest = stays.filter((s) => s.isExample);
-    const shownOwn = own.slice(0, SHELF_MAX);
-    const shownFormats = mixed.slice(0, Math.max(0, SHELF_MAX - shownOwn.length));
-    const shownIdeas = rest.slice(0, Math.max(0, SHELF_MAX - shownOwn.length - shownFormats.length));
-    const covers = rowCovers([...shownOwn, ...shownIdeas], photosOf);
-    return [...shownOwn.map((s) => card(s, true, covers)), ...shownFormats.map(formatCard), ...shownIdeas.map((s) => card(s, true, covers))];
+    const shown = shownInRow(stays, mixed.length);
+    const covers = rowCovers([...shown.own, ...shown.ideas], photosOf);
+    return [...shown.own.map((s) => card(s, true, covers)), ...mixed.slice(0, shown.formats).map(formatCard), ...shown.ideas.map((s) => card(s, true, covers))];
   };
-  // The end card of a House row: what's left after the SHELF_MAX shown (own Houses first, then ideas – themeRow's order), its next four.
-  const endCard = (href: string, stays: readonly Stay[], mixedCount: number, shownIds?: ReadonlySet<string>) => {
-    const own = stays.filter((s) => !s.isExample);
-    const rest = stays.filter((s) => s.isExample);
-    const shownOwn = Math.min(own.length, SHELF_MAX);
-    const shownFormats = Math.min(mixedCount, SHELF_MAX - shownOwn);
-    const shownIdeas = Math.min(rest.length, SHELF_MAX - shownOwn - shownFormats);
-    const left = shownIds ? stays.filter((s) => !shownIds.has(s.id)) : [...own.slice(shownOwn), ...rest.slice(shownIdeas)];
-    const more = shownIds ? left.length : stays.length + mixedCount - shownOwn - shownFormats - shownIdeas;
-    const kind = left.length > 0 && left.every((s) => s.isExample) ? "ideas" : "houses";
-    return <SeeAllCard key="see-all" href={href} kind={kind} more={more} previews={left.slice(0, 4).map((s) => photosOf(s)[0]).filter(Boolean)} />;
+  // The end card of a row: its number from the pure remainingCount (lib/data/exploreShelves.ts); 0 → no card, the row stays.
+  // A preview's cover: the card's own first photo (the same the card would show).
+  const coverOf = (s: Stay) => photosOf(s)[0];
+  const endCard = (href: string, row: (typeof inserts)[number] | "forYou") => {
+    if (row === "forYou") {
+      const { count, left } = remainingCount({ all: everything, shownIds: new Set(carousel.map((s) => s.id)) });
+      return <SeeAllCard key="see-all" href={href} kind={left.length > 0 && left.every((s) => s.isExample) ? "ideas" : "houses"} more={count} previews={endPreviews(left, coverOf)} />;
+    }
+    if (row.shelf.filter.places) {
+      const { count, left } = remainingCount({ all: places, shownIds: new Set(places.slice(0, SHELF_MAX).map((p) => p.id)) });
+      return <SeeAllCard key="see-all" href={href} kind="places" more={count} previews={endPreviews(left, (p) => p.photos[0])} />;
+    }
+    const shown = shownInRow(row.stays, row.formats.length);
+    const { count, left } = remainingCount({ all: row.all, formats: row.formats.length, shownIds: new Set([...shown.own, ...shown.ideas].map((s) => s.id)), shownFormats: shown.formats });
+    return <SeeAllCard key="see-all" href={href} kind={left.length > 0 && left.every((s) => s.isExample) ? "ideas" : "houses"} more={count} previews={endPreviews(left, coverOf)} />;
   };
-  const insertRow = ({ shelf, stays, formats: mixed }: (typeof inserts)[number]): ReactNode =>
-    carouselRow(
+  const insertRow = (insert: (typeof inserts)[number]): ReactNode => {
+    const { shelf, stays, formats: mixed } = insert;
+    return carouselRow(
       shelf.id,
       { title: t(shelf.id as "creators"), icon: shelf.icon, href: shelf.filter.formats ? undefined : seeAllOf(shelf) },
       shelf.filter.places
@@ -266,15 +319,13 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
         : shelf.filter.formats
           ? mixed.slice(0, SHELF_MAX).map(formatCard)
           : themeRow(stays, mixed),
-      shelf.filter.formats ? null : shelf.filter.places ? (
-        <SeeAllCard key="see-all" href={seeAllOf(shelf)} kind="places" more={places.length - Math.min(places.length, SHELF_MAX)} previews={places.slice(SHELF_MAX, SHELF_MAX + 4).map((p) => p.photos[0]).filter(Boolean)} />
-      ) : (
-        endCard(seeAllOf(shelf), stays, mixed.length)
-      ),
+      shelf.filter.formats ? null : endCard(seeAllOf(shelf), insert),
     );
+  };
 
   return (
     <div
+      ref={rootRef}
       data-explore-shelves
       data-explore-mode="rows"
       className="page-container explore-width pb-16"
@@ -286,7 +337,7 @@ export function ExploreShelves({ forYou, real, ideas, chips }: { forYou: readonl
       {/* Then only rows, in EXPLORE_SHELVES' order; empty ones are gone. */}
       {carousel.length > 0 && forYouShelf &&
         // The first row's title is personal (CLAUDE.md "Erste Explore-Reihe – Titel personalisiert"): "Where to next, {Name}?" / "Where to next?".
-        carouselRow("forYou", { title: me ? t("forYouName", { name: firstName(me) }) : t("forYou"), icon: forYouShelf.icon, href: seeAllOf(forYouShelf) }, row(carousel, true), endCard(seeAllOf(forYouShelf), everything, 0, new Set(carousel.map((s) => s.id))))}
+        carouselRow("forYou", { title: me ? t("forYouName", { name: firstName(me) }) : t("forYou"), icon: forYouShelf.icon, href: seeAllOf(forYouShelf) }, row(carousel, true), endCard(seeAllOf(forYouShelf), "forYou"))}
       {inserts.map(insertRow)}
       <IdeaPanel idea={openIdea} onClose={() => setOpenIdea(null)} />
     </div>

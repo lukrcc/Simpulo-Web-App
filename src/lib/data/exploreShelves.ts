@@ -146,6 +146,44 @@ export function fillShelf(shelf: ExploreShelf, real: readonly Stay[], ideas: rea
   return withIdeas || shelf.filter.ideasOnly ? [...own, ...rowPinned, ...fitting] : own;
 }
 
+/**
+ * What a theme row shows (its real Houses, then the mixed-in formats, then its ideas – at most SHELF_MAX), as ids and counts. Pure: reads,
+ * never sorts or splices the input. Used by the row itself and by remainingCount, so both agree on what's "already shown".
+ */
+export function shownInRow(stays: readonly Stay[], formatCount: number): { own: Stay[]; formats: number; ideas: Stay[] } {
+  const own = stays.filter((s) => !s.isExample).slice(0, SHELF_MAX);
+  const formats = Math.min(formatCount, Math.max(0, SHELF_MAX - own.length));
+  const ideas = stays.filter((s) => s.isExample).slice(0, Math.max(0, SHELF_MAX - own.length - formats));
+  return { own, formats, ideas };
+}
+
+/**
+ * The end card's number (CLAUDE.md "Explore – Endkarte der Reihen"): everything the row could still show – `all` is its remaining Houses
+ * AND its fitting ideas (same theme as the row, also when the row itself leaves ideas out) – plus its formats, minus the cards already in the
+ * row (both kinds). Pure; `left` is the not-yet-shown entries (for the unit "Houses"/"Ideas"). 0 → no end card, the row stays.
+ */
+export function remainingCount<T extends { id: string }>(row: { all: readonly T[]; formats?: number; shownIds: ReadonlySet<string>; shownFormats?: number }): { count: number; left: T[] } {
+  const left = row.all.filter((s) => !row.shownIds.has(s.id));
+  return { count: left.length + Math.max(0, (row.formats ?? 0) - (row.shownFormats ?? 0)), left };
+}
+
+/** An end card's preview: one of the row's next not-yet-shown entries – keyed by its id, never by its image URL (two can share one). */
+export type EndPreview = { id: string; src: string };
+
+/** The next up-to-3 previews: the first entries with a cover, each image URL once (a repeated cover is skipped, not doubled). Pure. */
+export function endPreviews<T extends { id: string }>(items: readonly T[], srcOf: (item: T) => string | undefined, max = 3): EndPreview[] {
+  const seen = new Set<string>();
+  const out: EndPreview[] = [];
+  for (const item of items) {
+    const src = srcOf(item);
+    if (!src || seen.has(src)) continue;
+    seen.add(src);
+    out.push({ id: item.id, src });
+    if (out.length === max) break;
+  }
+  return out;
+}
+
 /** A row's first SHELF_MAX cards (the rest behind "See all N →"). */
 export function shelfCards(all: readonly Stay[]): Stay[] {
   return all.slice(0, SHELF_MAX);

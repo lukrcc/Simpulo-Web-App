@@ -189,6 +189,30 @@
    higher-contrast step: 5.3 : 1 on white), switches on in a neutral graphite instead of green. */
 /* Surface variant "group" (CLAUDE.md "Settings – aufräumen"): lists and groups on a soft warm fill, no outer edge, rows parted by a thin
    line from where the text starts. Dark one step lighter than the page. Selection tiles keep their line style. */
+/* Explore's row end card (CLAUDE.md "Explore – Endkarte der Reihen"): the group ground, a darker hover, and a warm grey that holds WCAG AA
+   on both (light #605B56: 5.8 : 1 on #F1EDE7, 5.3 : 1 on #E9E4DD – the usual #6E6E73 held only 4.4 / 3.7; dark #A1A1A6: 6.6 / 7.0). */
+:root {
+  --see-all-bg: var(--group-bg);
+  --see-all-bg-hover: #e9e4dd;
+  --see-all-muted: #605b56;
+  /* The stack on the card: the card's ground with 4 / 7 / 10 % of the text colour – darker in light, a step lighter in dark (so it shows on
+     the dark ground); derived, never hard-coded. */
+  --see-all-stack-1: color-mix(in oklab, var(--see-all-bg), var(--text) 4%);
+  --see-all-stack-2: color-mix(in oklab, var(--see-all-bg), var(--text) 7%);
+  --see-all-stack-3: color-mix(in oklab, var(--see-all-bg), var(--text) 10%);
+  /* The stack's cards look like prints: a thin light warm border (no pure white) and a soft two-layer shadow. */
+  --see-all-print: #faf8f5;
+  --see-all-stack-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.12);
+  --see-all-stack-shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.09), 0 11px 30px rgba(0, 0, 0, 0.14);
+}
+:root[data-theme="dark"] {
+  --see-all-bg-hover: #161617;
+  --see-all-muted: #a1a1a6;
+  /* Dark: the border a surface step above the card, the shadow a deeper darkening instead of a light glow. */
+  --see-all-print: #2c2c2e;
+  --see-all-stack-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 8px 24px rgba(0, 0, 0, 0.55);
+  --see-all-stack-shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.5), 0 11px 30px rgba(0, 0, 0, 0.62);
+}
 :root {
   --group-bg: #f1ede7;
   --group-divider: rgba(0, 0, 0, 0.07);
