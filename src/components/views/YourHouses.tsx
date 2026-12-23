@@ -451,7 +451,9 @@ function YourHousesContent({ group, embedded = false }: { group?: YourRowKey; em
   // You (CLAUDE.md "You-Tab – drei Zonen"): Now (Needs you · Now + Next up) and Your Houses (Going · Hosting · Searching · Drafts) – nothing
   // twice. Needs you takes the payments, the join requests and the ID check; everything else with a date stands in Next up.
   if (embedded) {
-    const NEED_KINDS: readonly TodoKind[] = ["pay", "offer", "requests", "verify"];
+    // Needs you is THE to-do list (CLAUDE.md "Nachrichten vs. Aufgaben vs. House-Seite"): pay, requests, invites, picking, the season's
+    // questions, votes with a deadline, the ID check – everything you have to do; only the optional nudges (fill spots, profile) stay out.
+    const NEED_KINDS: readonly TodoKind[] = ["pay", "offer", "requests", "invite", "overlap", "book", "choosePlace", "payouts", "verify", "startCheck", "handover", "nextHost", "poll"];
     const needKeys = new Set(tasks.filter((e) => NEED_KINDS.includes(e.kind)).map((e) => e.key));
     const toItem = (item: Item) => ({ key: item.key, stay: item.stay, request: requestOf(item.stay) });
     return (

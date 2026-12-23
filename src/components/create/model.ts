@@ -1,4 +1,5 @@
 import { hasCreatorTheme, type CreatorInfo, type Filming } from "@/lib/creator";
+import { HOUSE_EXTRAS_MAX, isHouseExtra, type HouseExtraKey } from "@/config/houseExtras";
 import { crewMixOf, type CrewMix } from "@/lib/crewMix";
 import { legacyVibesOf, migrateThemes, normalizeLayers, taxonomyOf, isActivity, isPeople, ACTIVITIES_MAX, PEOPLE_MAX, type ActivityKey, type PeopleKey } from "@/lib/data/taxonomy";
 import { SUGGESTED_HOUSES } from "@/lib/data/suggestedHouses";
@@ -92,7 +93,7 @@ export const DETAIL_STEPS = ["title", "photos", "why", "dates", "accommodation",
  */
 export const SOURCE_STEP = "source" as const;
 /** The new flow's own steps (config/open-house-steps.ts): the place's details after "I have a place", "When?" and "Price" on their own. */
-export const NEW_FLOW_ONLY = ["start", "placeSave", "houseType", "when", "price", "bedrooms", "housePrefs", "placeChoice", "placePick", "placeLink", "dateMode", "length", "whichMonth", "houseVibe", "activities", "creatorFormats", "creatorSize", "creatorFilming", "priceRooms", "finishTitle", "finishPhoto", "finishJoin", "finishOffer"] as const;
+export const NEW_FLOW_ONLY = ["start", "placeSave", "houseType", "when", "price", "bedrooms", "housePrefs", "houseExtras", "placeChoice", "placePick", "placeLink", "dateMode", "length", "whichMonth", "houseVibe", "activities", "creatorFormats", "creatorSize", "creatorFilming", "priceRooms", "finishTitle", "finishPhoto", "finishJoin", "finishOffer"] as const;
 export const STEPS = [SOURCE_STEP, ...REQUIRED_STEPS, ...NEW_FLOW_ONLY, EXTRAS_STEP, INVITE_STEP, "ready", "details", ...DETAIL_STEPS] as const;
 export type StepKey = (typeof STEPS)[number];
 export type DetailKey = (typeof DETAIL_STEPS)[number];
@@ -190,6 +191,8 @@ export interface FormState {
   bedroomsNeeded: number;
   /** "House preferences" (optional): the crew's budget a person a month, EUR – null: none */
   crewBudget: { min: number; max: number | null } | null;
+  /** The House's extras (config/houseExtras, at most 6) → Stay.houseExtras */
+  houseExtras: HouseExtraKey[];
   /** Places on the waitlist once the House is full, 0–5 (src/lib/waitlist.ts) */
   waitlistMax: number;
   /** Spots for friends per link, 0–3 (Stay.friendSpotsMax) */
@@ -359,6 +362,7 @@ export const initialForm: FormState = {
   spotsTotal: 4,
   bedroomsNeeded: 0,
   crewBudget: null,
+  houseExtras: [],
   waitlistMax: WAITLIST_MAX_DEFAULT,
   friendSpotsMax: INVITE_POLICY.maxSpotsPerLink,
   verifiedGuestsOnly: false,
@@ -450,6 +454,7 @@ export function formFromStay(stay: Stay): FormState {
     who: stay.who === "women" || stay.audience === "women" ? "women" : "mixed",
     genderMix: crewMixOf(stay),
     genderMixDiverse: stay.genderMixDiverse,
+    houseExtras: stay.houseExtras ?? [],
     ageKey,
     month: stay.startDate.slice(0, 7),
     monthEnd: stay.datesOpen && stay.endDate.slice(0, 7) !== stay.startDate.slice(0, 7) ? stay.endDate.slice(0, 7) : "",
@@ -923,6 +928,7 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
     genderMix: form.genderMix === "open" && form.who === "women" ? "women" : form.genderMix === "open" ? undefined : form.genderMix,
     genderMixDiverse: form.genderMix === "women" || form.genderMix === "men" ? form.genderMixDiverse : undefined,
     ...(form.crewBudget && { crewBudget: form.crewBudget }),
+    ...(form.houseExtras.length > 0 && { houseExtras: form.houseExtras.filter(isHouseExtra).slice(0, HOUSE_EXTRAS_MAX) }),
     ageRange: form.ageKey ? AGE_RANGES[form.ageKey] : undefined,
     crewGroupUrl: normalizeGroupUrl(form.crewGroupUrl) || undefined,
     accommodationStatus: set ? "locked" : (editing?.accommodationStatus ?? "open"),

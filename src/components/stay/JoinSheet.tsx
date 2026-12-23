@@ -25,9 +25,10 @@ import { WishRoom } from "./HouseRooms";
 import { RequestSummary } from "./HouseSections";
 
 const CONFIRM_MS = 2200;
-const LIST_MAX = 5;
+/** Friend suggestions shown at first (crew mates first), "Show more" adds the next ones. */
+const LIST_MAX = 4;
 
-export function JoinSheet({ stay, left, friendSlot = false, open: openMode, conflict, onSend, onJoinPay, onClose }: {
+export function JoinSheet({ stay, left, friendSlot = false, open: openMode, conflict, onSend, onJoin, onClose }: {
   stay: Stay;
   /** Free spots right now */
   left: number;
@@ -39,7 +40,7 @@ export function JoinSheet({ stay, left, friendSlot = false, open: openMode, conf
   conflict?: ReactNode;
   onSend: RequestPanelSend;
   /** Instant: join, then pay */
-  onJoinPay: () => void;
+  onJoin: () => void;
   onClose: () => void;
 }) {
   const t = useTranslations("house.page.joinSheet");
@@ -55,6 +56,7 @@ export function JoinSheet({ stay, left, friendSlot = false, open: openMode, conf
   const [slots, setSlots] = useState<FriendSlot[]>(() => initialSlots(friendSlot, left));
   const [editing, setEditing] = useState<number | null>(() => (friendSlot && maxFriendSlots(left) > 0 ? 0 : null));
   const [query, setQuery] = useState("");
+  const [shown, setShown] = useState(LIST_MAX);
   const [sent, setSent] = useState(false);
   const [filmOk, setFilmOk] = useState(false);
   // A Simpulo Place (CLAUDE.md "Zimmer-Logik vereinfacht"): the room is picked here – only free rooms, fixed prices from the owner; no draw.
@@ -83,7 +85,8 @@ export function JoinSheet({ stay, left, friendSlot = false, open: openMode, conf
     if (!me) return [];
     const seen = new Set<string>([me, stay.hostId]);
     const out: User[] = [];
-    for (const u of [...yours.map((p) => p.user), ...livedWithPeople(store, me), ...friendsOf(store, me)]) {
+    // Crew mates (lived with) first, then your people, then friends.
+    for (const u of [...livedWithPeople(store, me), ...yours.map((p) => p.user), ...friendsOf(store, me)]) {
       if (seen.has(u.id) || u.suspendedAt || isCrewMember(store, stay, u.id)) continue;
       seen.add(u.id);
       out.push(u);
@@ -92,12 +95,13 @@ export function JoinSheet({ stay, left, friendSlot = false, open: openMode, conf
   }, [me, stay, yours, store]);
   const picked = new Set(slots.flatMap((s) => (s.kind === "person" ? [s.userId] : [])));
   const q = query.trim().toLowerCase().replace(/^@/, "");
-  const list = contacts.filter((u) => !picked.has(u.id) && (q.length === 0 || u.name.toLowerCase().includes(q))).slice(0, LIST_MAX);
+  const matches = contacts.filter((u) => !picked.has(u.id) && (q.length === 0 || u.name.toLowerCase().includes(q)));
+  const list = matches.slice(0, shown);
 
   const send = () => {
     if (blocked) return;
     if (instant) {
-      onJoinPay();
+      onJoin();
       return onClose();
     }
     const members = membersFromSlots(slots);
@@ -116,6 +120,7 @@ export function JoinSheet({ stay, left, friendSlot = false, open: openMode, conf
     setSlots(next);
     setEditing(next.length - 1);
     setQuery("");
+    setShown(LIST_MAX);
   };
   const pick = (index: number, user: User) => {
     setSlots(fillSlot(slots, index, { kind: "person", userId: user.id }));
@@ -132,7 +137,24 @@ export function JoinSheet({ stay, left, friendSlot = false, open: openMode, conf
   };
 
   return (
-    <Shell title={instant ? t("titleJoin") : tPanel("titleHouse", { title: stay.title })} onClose={onClose}>
+    <Shell
+      title={instant ? t("titleJoin") : tPanel("titleHouse", { title: stay.title })}
+      onClose={onClose}
+      maxHeight="max-h-[85vh]"
+      footer={
+        sent ? undefined : (
+          // Cancel · Join & pay / Send request – sticky at the sheet's bottom, always visible.
+          <div className="flex items-center justify-between gap-3">
+            <button type="button" onClick={onClose} className={buttonStyles("tertiary", "md")}>
+              {t("cancel")}
+            </button>
+            <button type="button" disabled={blocked} onClick={send} className={cn(buttonStyles("brand", "md"), blocked && "pointer-events-none opacity-40")} data-preview-action>
+              {instant ? t("join") : withFriends ? t("sendCount", { count }) : tPanel("send")}
+            </button>
+          </div>
+        )
+      }
+    >
       {sent ? (
         <div className="flex flex-col items-center gap-2 py-6 text-center" role="status">
           <span className="grid size-11 place-items-center rounded-full bg-ink text-inverse">
@@ -145,7 +167,6 @@ export function JoinSheet({ stay, left, friendSlot = false, open: openMode, conf
         <div data-join-sheet className="flex flex-col gap-5">
           {/* 1 · The House: picture, title, dates · place · price per person. */}
           <RequestSummary stay={stay} photo={housePhotos(stay, host)[0]} />
-          {instant && <p className="text-body text-muted">{t("instantLine", { title: stay.title })}</p>}
           {/* Who's coming: you, then a slot per friend (only when a friend fits – two or more spots free). */}
           {max > 0 && (
             <section data-whos-coming className="flex flex-col gap-2">
@@ -181,11 +202,17 @@ export function JoinSheet({ stay, left, friendSlot = false, open: openMode, conf
                       {slot.kind === "link" && <LinkShare stay={stay} token={slot.token} />}
                       {slot.kind === "empty" && editing === i && (
                         <div className="mt-3 flex flex-col gap-2">
-                          <p className="text-small text-muted">{t("slotHint")}</p>
-                          <label className="flex h-10 items-center gap-2 rounded-full bg-(--surface) px-4 text-small">
-                            <Search aria-hidden className="size-4 shrink-0 text-muted" />
-                            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchName")} aria-label={t("searchName")} className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-muted" />
-                          </label>
+                          {/* The search and "Copy link" in one row – a link instead of a big button. */}
+                          <div className="flex items-center gap-3">
+                            <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-(--surface) px-4 text-small">
+                              <Search aria-hidden className="size-4 shrink-0 text-muted" />
+                              <input value={query} onChange={(e) => { setQuery(e.target.value); setShown(LIST_MAX); }} placeholder={t("searchName")} aria-label={t("searchName")} className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-muted" />
+                            </label>
+                            <button type="button" onClick={() => link(i)} className="inline-flex shrink-0 items-center gap-1.5 text-small font-semibold text-ink underline-offset-4 hover:underline">
+                              <Link2 aria-hidden className="size-4" />
+                              {tPanel("copyLink")}
+                            </button>
+                          </div>
                           <ul className="flex flex-col">
                             {list.length === 0 && <li className="px-2 py-2 text-small text-muted">{tPanel("noMatch")}</li>}
                             {list.map((u) => {
@@ -203,10 +230,11 @@ export function JoinSheet({ stay, left, friendSlot = false, open: openMode, conf
                               );
                             })}
                           </ul>
-                          <button type="button" onClick={() => link(i)} className="inline-flex h-10 w-fit items-center gap-2 rounded-full bg-ink px-4 text-small font-semibold text-inverse hover:bg-ink/85">
-                            <Link2 aria-hidden className="size-4" />
-                            {tPanel("copyLink")}
-                          </button>
+                          {matches.length > shown && (
+                            <button type="button" onClick={() => setShown((n) => n + LIST_MAX)} className="w-fit px-2 text-small font-semibold text-ink underline-offset-4 hover:underline">
+                              {t("showMore", { count: matches.length - shown })}
+                            </button>
+                          )}
                         </div>
                       )}
                       {slot.kind === "empty" && editing !== i && (
@@ -236,7 +264,7 @@ export function JoinSheet({ stay, left, friendSlot = false, open: openMode, conf
           )}
           {placeRooms && <WishRoom stay={stay} value={roomId} onChange={setRoomId} />}
           {/* 3 · One line, the same everywhere: asking is free, paying comes with the host's yes. */}
-          <p className="text-small text-muted">{instant ? t("instantPay") : tDetail("payAfterHost", { host: hostName })}</p>
+          <p className="text-small text-muted">{instant ? t("instantJoin") : tDetail("payAfterHost", { host: hostName })}</p>
           {/* The date clash right above the button (CLAUDE.md "House-Seite: Kopf nur Chip + Titel") – no longer on the page. */}
           {conflict && (
             <p data-join-conflict className="flex items-start gap-2 rounded-2xl bg-(--fill) p-3 text-small text-ink">
@@ -244,15 +272,6 @@ export function JoinSheet({ stay, left, friendSlot = false, open: openMode, conf
               <span>{conflict}</span>
             </p>
           )}
-          {/* 4 · Cancel · Send request. */}
-          <div className="flex items-center justify-between gap-3">
-            <button type="button" onClick={onClose} className={buttonStyles("tertiary", "md")}>
-              {t("cancel")}
-            </button>
-            <button type="button" disabled={blocked} onClick={send} className={cn(buttonStyles("brand", "md"), blocked && "pointer-events-none opacity-40")} data-preview-action>
-              {instant ? t("joinPay") : withFriends ? t("sendCount", { count }) : tPanel("send")}
-            </button>
-          </div>
         </div>
       )}
     </Shell>

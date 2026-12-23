@@ -38,6 +38,7 @@ export const TYPE_CATEGORY: Record<NotificationType, NotificationCategory> = {
 /** The events the app sends; each is shown as its translation messages.notify.{key}. */
 export type NotifyEventKey =
   | "newRequest"
+  | "memberJoined"
   | "formatRun"
   | "accepted"
   | "declined"
@@ -140,6 +141,7 @@ export type NotifyEventKey =
 
 export const KEY_TYPE: Record<NotifyEventKey, NotificationType> = {
   newRequest: "request_received",
+  memberJoined: "request_received",
   reminderPendingRequests: "request_received",
   groupInvite: "crew_invite",
   groupConfirmed: "request_received",

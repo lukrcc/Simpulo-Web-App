@@ -1,6 +1,9 @@
 import { convert, currencyForCountry, type CurrencyCode } from './currency';
 import { storedCoverOf } from "./covers/getHouseCover";
 import { withMockListing } from "./mock-listings";
+import { withEverydayWhy, withHouseExtras } from "./mock-houseExtras";
+import { WHY_MAX } from "@/config/policies";
+import type { HouseExtraKey } from "@/config/houseExtras";
 import { withHouseDetail } from "./mock-houseDetail";
 import { withFoundation } from "./mock-foundation";
 import { withCreatorInfo, withTaxonomy } from "./mock-creator";
@@ -749,6 +752,10 @@ export interface Stay {
   friendSpotsMax?: number;
   /** Spots offered to someone on the waitlist (24h) – held, like reserved ones. Derived (syncWaitlist). */
   spotsOffered?: number;
+  /** "Request shares" (CLAUDE.md "Beitreten und Bezahlen getrennt"): when the host asked the members for their shares – from then on each owes it */
+  sharesRequestedAt?: string;
+  /** The share per person the host asked for (a newcomer after the request owes the same) */
+  sharePerPerson?: number;
   /** Only ID-verified guests can request (the host's choice; voluntary verification, see CLAUDE.md "Verifizierung") */
   verifiedGuestsOnly?: boolean;
   /** The host's own photo of the place – the accommodation tile uses it when the link has no picture */
@@ -785,6 +792,8 @@ export interface Stay {
   formingFrom?: string[];
   /** What the place has (public on the House page; the exact place stays in the House chat) */
   amenities?: Array<"wifi" | "ac" | "washer" | "kitchen" | "pool" | "workspace" | "parking">;
+  /** The House's extras from ONE fixed list (config/houseExtras, at most 6) – Gym, Pool, Coworking … with icon and hue on the House page */
+  houseExtras?: HouseExtraKey[];
   /** The rooms with their rent and what each person pays (incl. the guests' fee) – the sum of the rents is the whole rent */
   roomPrices?: { tier: "small" | "standard" | "large"; ownBath: boolean; rent: number; pays: number; host?: boolean }[];
   /** Practical things the host shares before the House (check-in, what to bring, the programme) */
@@ -962,6 +971,8 @@ export interface JoinRequest extends Attribution {
   status: RequestStatus;
   /** When it was sent – also the requestedAt that orders the waitlist */
   createdAt: string;
+  /** When the host said yes (ISO) – from then the share is due within INVITE_HOLD_H hours ("Needs you: Pay your share") */
+  acceptedAt?: string;
   /** Waitlisted: a spot is offered until then (24h) – take it, or the next one gets it */
   offerExpiresAt?: string;
   /** Joined the waitlist while every free spot had an open request: those requests (ids) – they go first */
@@ -1078,7 +1089,9 @@ export type ChatCard =
   /** A crew to-do added in the House's Plan (CLAUDE.md "Zentrale House-Seite"): who took it on and done-or-not are read live from Stay.tasks. */
   | { kind: 'task'; taskId: string; title: string }
   /** The drawn order of who picks a room first on site (lib/lottery.ts) – from Simpulo */
-  | { kind: 'lottery'; order: string[] };
+  | { kind: 'lottery'; order: string[] }
+  /** The host added or removed a free spot (CLAUDE.md "House-Seite: freie Plätze als Einzelkarten"): the new count and the price per person then. */
+  | { kind: 'spots'; change: 'added' | 'removed'; total: number; price: number | null; currency: string };
 
 /**
  * App-generated line in a House thread: a translation key plus its values. Membership and the House's milestones only
@@ -1088,7 +1101,9 @@ export type SystemEventKey =
   | 'joined' | 'left' | 'removed' | 'closed' | 'crewComplete' | 'bookingConfirmed' | 'addressShared' | 'refund'
   | 'searchHouseOpened' | 'accommodationDecided' | 'datesDecided' | 'paymentLapsed'
   /** To the guest alone, in the direct chat with the host: they were removed / their 48 hours to pay ran out */
-  | 'youWereRemoved' | 'yourPaymentLapsed' | 'youWereRemovedModeration';
+  | 'youWereRemoved' | 'yourPaymentLapsed' | 'youWereRemovedModeration'
+  /** An instant join's welcome in the House chat */
+  | 'welcome';
 export interface MessageEvent {
   key: SystemEventKey;
   values: Record<string, string | number>;
@@ -2319,7 +2334,7 @@ function withSingleCover(s: Stay): Stay {
   return outside && (s.photos?.length ?? 0) > 1 ? { ...s, photos: s.photos!.slice(0, 1) } : s;
 }
 
-export const stays: Stay[] = withUniqueNames([...coreStays, ...extraHouses.map(houseToStay)].map(withFoundation).map(withPriceCap).map(inLocalCurrency).map((stay) => ({ ...stay, shortName: stay.shortName ?? shortNameOf(stay) })).map(withMockListing).map(withRoomPlan).map(withHouseDetail).map(withCreatorInfo).map(withTaxonomy).map(withStoredCover).map(withSeries).map((s) => (s.filming === "stream" && s.contentHouse === undefined ? { ...s, contentHouse: true } : s)).map((s) => (s.spotsFilled > s.spotsTotal ? { ...s, spotsFilled: s.spotsTotal } : s)));
+export const stays: Stay[] = withUniqueNames([...coreStays, ...extraHouses.map(houseToStay)].map(withFoundation).map(withPriceCap).map(inLocalCurrency).map((stay) => ({ ...stay, shortName: stay.shortName ?? shortNameOf(stay) })).map(withMockListing).map(withRoomPlan).map(withHouseDetail).map(withHouseExtras).map((s) => withEverydayWhy(s, WHY_MAX)).map(withCreatorInfo).map(withTaxonomy).map(withStoredCover).map(withSeries).map((s) => (s.filming === "stream" && s.contentHouse === undefined ? { ...s, contentHouse: true } : s)).map((s) => (s.spotsFilled > s.spotsTotal ? { ...s, spotsFilled: s.spotsTotal } : s)));
 
 // "ID verified" on the profile card (CLAUDE.md "Profil als Karte"): hosts mostly yes, everyone else mixed – deterministic per person.
 {

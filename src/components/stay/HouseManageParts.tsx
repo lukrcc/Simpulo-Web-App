@@ -7,7 +7,6 @@ import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { hidesPhotoUntilAccepted } from "@/lib/privacy";
 import { knownThrough } from "@/lib/yourPeople";
 import { useIntoName } from "@/components/profile/IntoSkills";
-import { useLivingRows } from "@/components/profile/livingRows";
 import { isInto } from "@/lib/crewProfile";
 import { sharedPeople } from "@/lib/profile";
 import { useRouter } from "next/navigation";
@@ -33,9 +32,6 @@ import { confirmedCount, groupSpots, isGroup, membersOf } from "@/lib/groupReque
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { ListRow } from "./DetailSection";
 import { hasOffer, waitlistOf, waitlistRequestsOf } from "@/lib/waitlist";
-
-/** A row that does something: only it gets a surface, and only on hover. */
-const ROW_HOVER = "rounded-2xl transition-colors duration-150 hover:bg-(--chip-bg)";
 
 /** The crew's chat: its last messages (the same thread as Messages) and "Open in Messages". */
 export function ChatBody({ stay, empty }: { stay: Stay; /** No thread yet: what to say instead */ empty: string }) {
@@ -96,7 +92,7 @@ export function RequestsTab({ stay, requests, waitlistRequests }: { stay: Stay; 
   const store = useStore();
   if (requests.length === 0 && waitlistRequests.length === 0) return <p className="text-body text-muted">{t("none")}</p>;
   const rows = (list: JoinRequest[]) => (
-    <ul className="flex flex-col gap-2">
+    <ul className="flex flex-col gap-3">
       {list.map((request) => {
         const applicant = findUser(store, request.userId);
         return applicant ? <RequestRow key={request.id} request={request} applicant={applicant} stay={stay} /> : null;
@@ -284,141 +280,98 @@ export function CrewRows({ stay, manage = false }: { stay: Stay; manage?: boolea
 }
 
 /**
- * A request: the person, their socials and message, how long it still waits ("Expires in 31h", ink under 12h); two buttons: Accept (primary)
- * and "Not a fit" (tertiary) – no reason, no confirmation, a toast "Declined · Undo" for 5s instead. Waitlist requests don't expire.
+ * A request as one compact card (CLAUDE.md "Nachrichten vs. Aufgaben vs. House-Seite"): the photo 48px, name ✓, age · country, at most three
+ * interests, one line "You both know …" / "comes with …", when it runs out; "Accept" (primary) and "Decline" side by side, the same height.
+ * A click on the photo or the name opens the profile pop-up. Nothing is cut: names and chips wrap. A full House keeps both buttons – Accept
+ * waits greyed with one line why. A waitlist request's primary is "Let them move up" (onto the list, they move up by themselves).
  */
 export function RequestRow({ request, applicant, stay }: { request: JoinRequest; applicant: User; stay: Stay }) {
   const t = useTranslations("houses.requests");
   const f = useFormat();
   const store = useStore();
+  const intoName = useIntoName();
   const { acceptRequest, declineRequest, undoDecline } = store;
   const showToast = useToast();
   const firstName = applicant.name.split(" ")[0];
-  // Mutual people: someone the host lived with whom the guest lived with too (lib/yourPeople.ts).
-  const known = knownThrough(store, stay.hostId, applicant.id);
-  // Spots held by open invites count as taken – a full crew can't take anyone else.
   const waitlist = request.status === "waitlist_requested";
   const now = useNow();
-  // A group request (CLAUDE.md "Gemeinsam beitreten = Gruppen-Anfrage"): one card – everyone's faces, "Lukas + Ben · 2 spots · 1 of 2 confirmed";
-  // Accept takes the whole group (spots for everyone still in it).
+  // A group request (CLAUDE.md "Gemeinsam beitreten = Gruppen-Anfrage"): one card – Accept takes the whole group.
   const group = isGroup(request) ? membersOf(request) : null;
   const groupSize = group ? groupSpots(request, now ?? 0) : 1;
   const isFull = !waitlist && openSpots(stay) < Math.max(1, groupSize);
   const left = !waitlist && now !== null ? hoursLeft(request, now) : null;
-
-
   // "Hide my photo until I'm accepted" (lib/privacy.ts): no photo on the request until the host said yes. Last names never.
   const photoHidden = request.status !== "accepted" && hidesPhotoUntilAccepted(applicant);
+  const into = (applicant.into ?? []).filter(isInto).slice(0, 3);
+  // One line of context: whom you both know – or who comes along.
+  const both = sharedPeople(store, stay.hostId, applicant.id);
+  const known = knownThrough(store, stay.hostId, applicant.id);
+  const others = group ? group.slice(1).map((m) => (m.userId ? (store.users.find((u) => u.id === m.userId)?.name.split(" ")[0] ?? "") : t("groupLink"))).join(" & ") : "";
+  const context = group
+    ? `${t("comesWith", { names: others })} · ${t("groupConfirmed", { confirmed: confirmedCount(request), total: group.length })}`
+    : both.length > 0
+      ? t("bothKnow", { names: both.slice(0, 2).map((u) => u.name.split(" ")[0]).join(" & "), count: Math.max(0, both.length - 2) })
+      : known.length > 0
+        ? t("track.livedWith", { name: known[0].name.split(" ")[0] })
+        : null;
+  const button = "inline-flex h-11 items-center justify-center rounded-full px-4 text-nav font-semibold transition-colors";
   return (
-    <li className={cn("-mx-3 flex gap-3 p-3", ROW_HOVER)}>
-      <Avatar user={applicant} size="md" linked={!photoHidden} mode={photoHidden ? "hidden" : "full"} />
-      <div className="min-w-0 flex-1">
-        <p className="flex min-w-0 items-center gap-1 text-body font-semibold text-ink">
-          <ProfileTrigger userId={applicant.id} className="truncate hover:underline">
-            {firstName}
-          </ProfileTrigger>
-          {applicant.verified && <VerifiedBadge />}
-        </p>
-        {group && (
-          <div data-group-request className="mt-1 flex flex-wrap items-center gap-2">
-            <span className="flex -space-x-2">
-              {group.map((m, i) => {
-                const user = m.userId ? store.users.find((u) => u.id === m.userId) : undefined;
-                return user ? (
-                  <ProfileTrigger key={user.id} userId={user.id} className="rounded-full ring-2 ring-(--surface)">
-                    <PersonPhoto src={user.photos[0]} alt="" name={user.name} size={28} className="size-7" />
-                  </ProfileTrigger>
-                ) : (
-                  <span key={m.inviteToken ?? i} className="grid size-7 place-items-center rounded-full bg-(--fill) text-small text-muted ring-2 ring-(--surface)">?</span>
-                );
-              })}
-            </span>
-            <span className="text-small text-ink">
-              {t("group", {
-                names: t("comesWith", { names: group.slice(1).map((m) => (m.userId ? (store.users.find((u) => u.id === m.userId)?.name.split(" ")[0] ?? "") : t("groupLink"))).join(" & ") }),
-                spots: groupSize,
-                confirmed: confirmedCount(request),
-                total: group.length,
-              })}
-            </span>
-          </div>
-        )}
-        <p className="text-small text-muted">
-          {f.ageAndCountry(applicant, true)} · {f.day(request.createdAt)}
-          {applicant.photos.length === 0 && ` · ${t("noPhoto")}`}
-        </p>
-        {/* The profile card the host decides from (CLAUDE.md "Join-Sheet ohne Nachricht"): interests, "Good to know", whom you both know – no note. */}
-        <RequestProfile applicant={applicant} hostId={stay.hostId} />
-        {known.length > 0 && (
-          <p data-request-track className="mt-2 flex items-center gap-1.5 text-small font-semibold text-ink">
-            <Avatar user={known[0]} size="xs" />
-            {t("track.livedWith", { name: known[0].name.split(" ")[0] })}
+    <li data-request-card={request.id} className="flex flex-col gap-3 rounded-2xl bg-(--raised-plain) p-4">
+      <div className="flex items-start gap-3">
+        <ProfileTrigger userId={applicant.id} className="shrink-0 rounded-full">
+          <PersonPhoto src={photoHidden ? undefined : applicant.photos[0]} alt="" name={applicant.name} size={48} className="size-12 rounded-full" />
+        </ProfileTrigger>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p className="flex flex-wrap items-center gap-x-1 text-body font-semibold text-ink">
+            <ProfileTrigger userId={applicant.id} className="break-words text-left hover:underline">
+              {firstName}
+            </ProfileTrigger>
+            {applicant.verified && <VerifiedBadge />}
           </p>
-        )}
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          {!isFull && (
-            <Button
-              onClick={() => {
-                acceptRequest(request.id);
-                showToast(t(waitlist ? "waitlistedToast" : "acceptedToast", { name: firstName }));
-              }}
-            >
-              {t("accept")}
-            </Button>
+          <p className="text-small text-muted">
+            {f.ageAndCountry(applicant, true)}
+            {applicant.photos.length === 0 && ` · ${t("noPhoto")}`}
+          </p>
+          {into.length > 0 && (
+            <ul aria-label={t("into")} className="mt-1 flex flex-wrap gap-1.5">
+              {into.map((k) => (
+                <li key={`${applicant.id}-${k}`} className="whitespace-nowrap rounded-full bg-(--fill) px-2.5 py-0.5 text-small text-ink">
+                  {intoName(k)}
+                </li>
+              ))}
+            </ul>
           )}
-          <Button
-            variant="tertiary"
-            onClick={() => {
-              declineRequest(request.id);
-              showToast(t("declinedToast"), "done", undefined, { ms: UNDO_MS, action: { label: t("undo"), onClick: () => undoDecline(request.id) } });
-            }}
-          >
-            {t("decline")}
-          </Button>
+          {context && <p className="text-small text-ink">{context}</p>}
         </div>
-        {left !== null && <p className={cn("mt-2 text-small", left < REQUEST_POLICY.urgentHours ? "text-ink" : "text-muted")}>{t("expiresIn", { hours: left })}</p>}
+        {left !== null && <span className={cn("shrink-0 text-small", left < REQUEST_POLICY.urgentHours ? "font-semibold text-ink" : "text-muted")}>{t("expiresShort", { hours: left })}</span>}
       </div>
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          disabled={isFull}
+          onClick={() => {
+            acceptRequest(request.id);
+            showToast(t(waitlist ? "waitlistedToast" : "acceptedToast", { name: firstName }));
+          }}
+          className={cn(button, "bg-(--action-bg) text-(--action-text) hover:bg-(--action-hover) disabled:cursor-not-allowed disabled:opacity-40")}
+        >
+          {waitlist ? t("moveUp") : t("accept")}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            declineRequest(request.id);
+            showToast(t("declinedToast"), "done", undefined, { ms: UNDO_MS, action: { label: t("undo"), onClick: () => undoDecline(request.id) } });
+          }}
+          className={cn(button, "border border-(--line) text-ink hover:bg-ink/5")}
+        >
+          {t("decline")}
+        </button>
+      </div>
+      {isFull && <p className="text-small text-muted">{t("full")}</p>}
     </li>
-  );
-}
-
-/** The requester as a short profile card: up to 4 interests, "Good to know" (the living rows), whom the host and they both know. */
-function RequestProfile({ applicant, hostId }: { applicant: User; hostId: string }) {
-  const t = useTranslations("houses.requests");
-  const store = useStore();
-  const intoName = useIntoName();
-  const rows = useLivingRows(applicant, "hostReviewingRequest");
-  const into = (applicant.into ?? []).filter(isInto).slice(0, 4);
-  const both = sharedPeople(store, hostId, applicant.id);
-  return (
-    <div data-request-profile className="mt-2 flex max-w-[640px] flex-col gap-2">
-      {into.length > 0 && (
-        <ul aria-label={t("into")} className="flex flex-wrap gap-1.5">
-          {into.map((k) => (
-            <li key={k} className="rounded-full bg-(--fill) px-3 py-1 text-small text-ink">
-              {intoName(k)}
-            </li>
-          ))}
-        </ul>
-      )}
-      {rows.length > 0 && (
-        <ul aria-label={t("goodToKnow")} className="grid grid-cols-2 gap-x-4 gap-y-1 md:grid-cols-3">
-          {rows.slice(0, 6).map((r) => (
-            <li key={r.key} className="flex min-w-0 items-center gap-1.5 text-small text-ink">
-              <span aria-hidden className="w-4 shrink-0 text-center text-caption">
-                {r.emoji}
-              </span>
-              <span className="truncate">{r.text}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {both.length > 0 && <p className="text-small text-muted">{t("bothKnow", { names: both.slice(0, 2).map((u) => u.name.split(" ")[0]).join(" & "), count: Math.max(0, both.length - 2) })}</p>}
-    </div>
   );
 }
 
 /** "Declined · Undo" stays this long. */
 const UNDO_MS = 5000;
-
-

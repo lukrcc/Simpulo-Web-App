@@ -37,7 +37,7 @@ export const TEST_ROUTES: readonly TestRoute[] = [
   { route: "/houses/[id]", key: "house-plan", label: "House-Bereich › Plan (Your stay)", example: "/houses/s22?tab=plan" },
   { route: "/house/[slug]/pay", key: "house-pay", label: "Bezahlen (Mock)", example: "/house/surf-coach-house-ericeira/pay" },
   { route: "/house/[slug]/pay/done", key: "house-pay-done", label: "Bezahlt (Mock)", example: "/house/surf-coach-house-ericeira/pay/done" },
-  { route: "/checkout/[stayId]", key: "checkout", label: "Checkout-Weiterleitung", skip: "leitet auf die House-Seite mit dem Move-in-Blatt (?movein=)" },
+  { route: "/checkout/[stayId]", key: "checkout", label: "Checkout-Weiterleitung", skip: "leitet auf den House-Bereich mit dem Move-in-Blatt (?movein=)" },
   { route: "/list-your-place", key: "ort-anbieten-info", label: "List your place (öffentlich)" },
   { route: "/owners", key: "owner-bewerbung", label: "Owner-Bewerbung (öffentlich)" },
   { route: "/admin/owners", key: "admin-owners", label: "Admin Owner" },

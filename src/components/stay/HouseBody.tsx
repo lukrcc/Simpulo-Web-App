@@ -3,13 +3,14 @@
 // The House page under the hero (CLAUDE.md "House-Detailseite – Inhalt in zwei Spalten"): left the content – "{Host} says" · Who fits ·
 // The place · House rules –, right the cost card (sticky from 1024px, phones directly after the crew). The capsule stays the ONE action:
 // the card has no button of its own.
-import { AirVent, Cake, Car, CigaretteOff, CircleCheck, Clock, House as HouseIcon, Info, Lock, Search, CookingPot, Images, Languages, Laptop, Moon, PartyPopper, PawPrint, Repeat, Sparkles, Users, Utensils, Video, WashingMachine, Waves, Wifi, type LucideIcon } from "lucide-react";
+import { AirVent, Cake, CalendarDays, MapPin, Car, CigaretteOff, CircleCheck, Clock, House as HouseIcon, Info, Lock, Search, CookingPot, Images, Languages, Laptop, Moon, PartyPopper, PawPrint, Sparkles, Users, Utensils, Video, WashingMachine, Waves, Wifi, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Img } from "@/components/ui/Img";
 import { PlatformIcon } from "@/components/ui/PlatformIcon";
 import { getPlatform } from "@/lib/platforms";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
+import { profilePhotoFor } from "@/lib/privacy";
 import { PhotoLightbox } from "./PhotoLightbox";
 import { HouseRooms } from "./HouseRooms";
 import { HostOffersCard } from "./HouseDesktop";
@@ -32,6 +33,8 @@ import { CrewMixIcon } from "@/components/ui/CrewMixIcon";
 import { crewInOf, getCrew, isCrewMember, useStore } from "@/lib/store";
 import { useFormatLocale } from "@/i18n/formatLocale";
 import { useFormatCredit } from "@/components/formats/useFormatCredit";
+import { extraHue, HOUSE_EXTRAS, isHouseExtra } from "@/config/houseExtras";
+import { lifestyleOf } from "@/lib/houseModel";
 import type { Stay, User } from "@/lib/types";
 import { useHydrated } from "@/lib/useHydrated";
 import { cn, firstName, housePhotos, languageCode, openSpots, stayNights } from "@/lib/utils";
@@ -391,10 +394,6 @@ export function CostCard({ stay }: { stay: Stay }) {
 
 /** The cover's colour (--house-accent, set on the House page) pulled toward the text colour – readable as an icon on light and dark. */
 const ACCENT_INK = "color-mix(in oklab, var(--house-accent, var(--text-muted)) 60%, var(--text))";
-/** A soft chip ground in the cover's colour, and a neutral warm one (languages, ages). */
-const ACCENT_SOFT = "color-mix(in oklab, var(--house-accent, var(--text-muted)) 20%, var(--bg))";
-const WARM_SOFT = "color-mix(in oklab, var(--signal) 6%, var(--fill))";
-const CHIP = "inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-nav text-ink";
 
 /**
  * The place under the title line (CLAUDE.md "House-Seite – Unterkunft und Eigenschaften"), from cardPlaceSourceOf: an outside listing – the
@@ -402,17 +401,19 @@ const CHIP = "inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-nav 
  * only, the page is never fetched); an own place without a link – the house icon + "Place set"; a Simpulo Place – the orange "o" + "Simpulo
  * Place"; none – a magnifier + "Still looking for a place".
  */
-export function PlaceStatusLine({ stay }: { stay: Stay }) {
+export function PlaceStatusLine({ stay, large = false }: { stay: Stay; /** In the facts panel: an 18px icon and body text */ large?: boolean }) {
   const t = useTranslations("house.page.placeStatus");
   const source = cardPlaceSourceOf(stay);
   const url = stay.listing?.url ?? stay.accommodationLink;
   // The platform from the link's domain (lib/platforms): its local icon, else the favicon service, else the house icon.
   const platform = getPlatform(url);
   const booked = placeStatusOf(stay) === "booked";
-  const icon = "size-4 shrink-0";
+  const icon = large ? "size-[18px] shrink-0" : "size-4 shrink-0";
+  // An unknown domain says "Own site", never the domain itself.
+  const platformName = platform ? (platform.id ? platform.name : t("ownSite")) : null;
   const house = <HouseIcon aria-hidden className={icon} strokeWidth={1.75} />;
   return (
-    <p data-place-status={source ?? "none"} className="flex items-center gap-2 text-small text-muted">
+    <p data-place-status={source ?? "none"} className={cn("flex items-center", large ? "gap-3 text-body text-muted" : "gap-2 text-small text-muted")}>
       {source === "simpulo" ? (
         <>
           <SimpuloO size={16} className={cn(icon, "text-signal")} />
@@ -420,10 +421,10 @@ export function PlaceStatusLine({ stay }: { stay: Stay }) {
         </>
       ) : source === "external" ? (
         <>
-          {url ? <PlatformIcon url={url} size={16} /> : house}
+          {url ? <PlatformIcon url={url} size={large ? 18 : 16} /> : house}
           <span>
             <span className="font-semibold text-ink">{booked ? t("booked") : t("set")}</span>
-            {platform && <> · {platform.name}</>}
+            {platformName && <> · {platformName}</>}
           </span>
         </>
       ) : (
@@ -473,8 +474,8 @@ export function PropertiesLine({ stay }: { stay: Stay }) {
 }
 
 /**
- * The host's quote (CLAUDE.md "House-Detailseite: Crew first"): the About text large and quiet (body-large), "– Jannik" under it. No heading,
- * no photo – the host's card leads the crew row above.
+ * The host's line (CLAUDE.md "House-Seite: Karten schlichter + Tiefe"): a small avatar (24px), the first name and the "Why this House?"
+ * sentence in body size – one line, at most two; no quote marks, no quote style. Optional (at most WHY_MAX characters); empty, no block.
  */
 export function HostQuote({ stay, host }: { stay: Stay; host?: User }) {
   const store = useStore();
@@ -482,129 +483,193 @@ export function HostQuote({ stay, host }: { stay: Stay; host?: User }) {
   const why = stay.whyText.trim();
   if (!why || !who) return null;
   return (
-    <figure data-house-host-says className="flex flex-col gap-3">
-      <span aria-hidden style={{ color: ACCENT_INK }} className="-mb-5 text-display leading-none">“</span>
-      <blockquote className="whitespace-pre-line text-body-lg leading-[1.6] text-ink [text-wrap:pretty]">{why}</blockquote>
-      <figcaption className="text-body text-muted">– {firstName(who)}</figcaption>
-    </figure>
+    <p data-house-host-says className="flex min-w-0 items-start gap-2.5 text-body text-ink">
+      <PersonPhoto src={profilePhotoFor(store, who, store.currentUserId)} alt="" name={who.name} size={24} className="mt-px size-6 shrink-0" />
+      <span className="line-clamp-2 min-w-0 [text-wrap:pretty]">
+        <span className="font-semibold">{firstName(who)}</span> <span className="text-muted">·</span> {why}
+      </span>
+    </p>
+  );
+}
+
+/** A section's small heading in the details' left column. */
+const DETAIL_HEAD = "text-body font-semibold text-ink";
+/** A capsule of the left column (extras, rules): a light tint of its own hue, the text ink – readable light and dark. */
+const TINT_CAP = "inline-flex min-h-9 items-center gap-2 rounded-full px-3.5 py-1.5 text-nav text-ink";
+/** A hue's soft ground (CLAUDE.md "House-Seite: freie Plätze als Einzelkarten"): its --card-icon-* token, 14 % over the page – not grey. */
+const hueSoft = (hue: string) => `color-mix(in oklab, var(--card-icon-${hue}) 14%, var(--bg))`;
+/** "For you, if …" folds after two lines when it's longer than this. */
+const FOR_YOU_FOLD = 120;
+
+/** A rule's hue from its words – the same keywords as its icon (quiet indigo, smoking pink, filming blue, guests teal, tidy and pets green). */
+function ruleHue(rule: string): string {
+  const r = rule.toLowerCase();
+  if (/quiet|noise|loud|sleep|night|22|23/.test(r)) return "indigo";
+  if (/smok|cigar|vap|party|parties/.test(r)) return "pink";
+  if (/film|camera|stream|record/.test(r)) return "blue";
+  if (/guest|friend|visitor|overnight|cook|food|kitchen|fridge|meal/.test(r)) return "teal";
+  if (/clean|tidy|dish|mess|pet|dog|cat/.test(r)) return "green";
+  return "indigo";
+}
+
+/**
+ * The details' left column (CLAUDE.md "House-Seite: freie Plätze als Einzelkarten"), under the host's quote: "For you, if …" (two lines,
+ * "More" opens the rest), "Extras" and "House rules" – capsules with a coloured icon on a light tint of its own hue. An empty block is left out.
+ */
+export function HouseDetailsLeft({ stay }: { stay: Stay }) {
+  const t = useTranslations("house.page.body.rows");
+  const tExtras = useTranslations("house.extras");
+  const taxon = useTaxonName();
+  const [open, setOpen] = useState(false);
+  const people = (stay.people ?? []).filter((k) => k !== "open");
+  const looking = stay.lookingForText.trim() || people.map(taxon).join(", ");
+  const folds = looking.length > FOR_YOU_FOLD;
+  const extras = (stay.houseExtras ?? []).filter(isHouseExtra);
+  const rules = (stay.houseRules ?? []).map((r) => r.trim()).filter(Boolean);
+  return (
+    <div data-house-details-left className="flex flex-col gap-8">
+      {looking && (
+        <section data-row="for-you" className="flex flex-col gap-2">
+          <h2 className={DETAIL_HEAD}>{t("forYou")}</h2>
+          <p className={cn("max-w-[60ch] text-body-lg text-ink [text-wrap:pretty]", folds && !open && "line-clamp-2")}>{looking}</p>
+          {folds && (
+            <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="w-fit text-small font-semibold text-ink underline-offset-4 hover:underline">
+              {open ? t("less") : t("more")}
+            </button>
+          )}
+        </section>
+      )}
+      {extras.length > 0 && (
+        <section data-row="extras" className="flex flex-col gap-3">
+          <h2 className={DETAIL_HEAD}>{t("extras")}</h2>
+          <ul className="flex flex-wrap gap-2">
+            {extras.map((k) => {
+              const Icon = HOUSE_EXTRAS[k].icon;
+              return (
+                <li key={`${stay.id}-${k}`} data-extra={k} style={{ backgroundColor: hueSoft(HOUSE_EXTRAS[k].hue) }} className={TINT_CAP}>
+                  <Icon aria-hidden style={{ color: extraHue(k) }} className="size-4 shrink-0" strokeWidth={1.75} />
+                  {tExtras(k)}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+      {rules.length > 0 && (
+        <section data-row="rules" className="flex flex-col gap-3">
+          <h2 className={DETAIL_HEAD}>{t("rules")}</h2>
+          <ul className="flex flex-wrap gap-2">
+            {rules.map((r, i) => {
+              const Icon = ruleIcon(r);
+              const hue = ruleHue(r);
+              return (
+                <li key={`${stay.id}-${i}`} style={{ backgroundColor: hueSoft(hue) }} className={TINT_CAP}>
+                  <Icon aria-hidden style={{ color: `var(--card-icon-${hue})` }} className="size-4 shrink-0" strokeWidth={1.75} />
+                  {r}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+
+/** One tile of the facts panel: a coloured icon on top, at most two short lines under it. */
+function FactTile({ id, icon, lines, extra }: { id: string; icon: ReactNode; lines: (string | ReactNode | null)[]; extra?: ReactNode }) {
+  const shown = lines.filter(Boolean).slice(0, 2);
+  return (
+    <li data-fact={id} className="flex min-w-0 flex-col gap-2 rounded-2xl bg-(--group-bg) p-4">
+      <span className="flex items-center justify-between gap-2">
+        {icon}
+        {extra}
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        {shown.map((l, i) => (
+          <span key={`${id}-${i}`} className={cn("min-w-0 [overflow-wrap:anywhere]", i === 0 ? "text-body font-semibold text-ink" : "text-small text-muted")}>
+            {l}
+          </span>
+        ))}
+      </span>
+    </li>
   );
 }
 
 /**
- * Three compact rows under the quote (CLAUDE.md "House-Detailseite: Crew first"), the label left in grey, the content right: "For you if …"
- * (who's looked for, languages, ages as chips) · "The place" (type · platform · status · the link or a lock line) · "House rules" (icon and
- * short text, inline). An empty row is left out.
+ * The facts panel (CLAUDE.md "House-Seite: freie Plätze als Einzelkarten"): a two-column grid of tiles (about 440px), each a coloured icon on
+ * top and at most two short lines – When · Where · the place (the platform's icon, type · spots, the status or the lock) · languages · ages ·
+ * the crew mix · Content house ⓘ · the vibe. A tile without anything to say is left out. Sticky from 1024px under the capsule.
  */
-export function HouseDetailRows({ stay }: { stay: Stay }) {
+export function HouseFactsPanel({ stay, className }: { stay: Stay; className?: string }) {
   const t = useTranslations("house.page.body.rows");
   const tBody = useTranslations("house.page.body");
   const tExt = useTranslations("house.page.body.external");
   const tPlace = useTranslations("house.page.detail.placeLine");
-  const taxon = useTaxonName();
+  const tStatus = useTranslations("house.page.placeStatus");
+  const tModel = useTranslations("house.model");
+  const tMix = useTranslations("house.crewMix");
   const format = useFormat();
+  const credit = useFormatCredit();
   const store = useStore();
   const hydrated = useHydrated();
-  // For you if …
-  const looking = stay.lookingForText.trim();
-  const people = (stay.people ?? []).filter((k) => k !== "open");
-  const langs = [...new Set([...(stay.languages ?? []), ...(stay.language ? [stay.language] : [])].map((l) => format.language(l)).filter(Boolean))];
-  // Who it's for in the cover's colour, languages and ages neutral warm (CLAUDE.md "House-Seite: Kopf mit Cover, Details in Farbe").
-  const chips: { key: string; icon?: LucideIcon; label: string; tone: "accent" | "warm" }[] = [
-    ...people.map((k) => ({ key: `p-${k}`, label: taxon(k), tone: "accent" as const })),
-    ...(stay.who === "women" ? [{ key: "women", label: tBody("womenOnly"), tone: "accent" as const }] : []),
-    ...(langs.length > 0 ? [{ key: "langs", icon: Languages, label: langs.join(", "), tone: "warm" as const }] : []),
-    ...(stay.ageRange ? [{ key: "ages", icon: Cake, label: tBody("ages", { min: stay.ageRange.min, max: stay.ageRange.max }), tone: "warm" as const }] : []),
-  ];
-  // The place: type · platform · status · link (the crew, or everyone when the host made it public) or the lock line.
+  const city = stay.location.city || stay.city || stay.region.split(",")[0];
+  const nights = stayNights(stay);
+  // The place: type · spots, then the status (Simpulo Place / set or booked · platform / still looking), the link or the lock.
   const place = store.places.find((p) => p.id === (stay.simpuloPlaceId ?? stay.placeId));
   const url = stay.listing?.url ?? stay.accommodationLink ?? stay.placeChoice?.url ?? null;
   const member = hydrated && canSeePlaceUrl(stay, store.currentUserId, store.joinRequests);
   const kind = accommodationOf(stay.accommodationType);
-  // The platform from the link's domain (lib/platforms): its icon before the line, its name in it.
-  const booked = placeStatusOf(stay) === "booked";
-  const placeParts = [
-    place ? place.name : kind ? kind.type.label.charAt(0).toUpperCase() + kind.type.label.slice(1) : tPlace("kindOpen"),
-    stay.spotsTotal > 0 ? tPlace("spots", { count: stay.spotsTotal }) : null,
-    url || place ? (booked ? tExt("booked") : tExt("notBooked")) : t("placeOpen"),
-  ].filter((x): x is string => Boolean(x));
-  const rules = (stay.houseRules ?? []).map((r) => r.trim()).filter(Boolean);
-  // When & where (moved from the head, CLAUDE.md "House-Seite: Kopf nur Chip + Titel"): area, city · dates · nights.
-  const city = stay.location.city || stay.city || stay.region.split(",")[0];
-  const nights = stayNights(stay);
-  const whenLine = [stay.location.area ? `${stay.location.area}, ${city}` : city, format.stayDates(stay), !stay.datesOpen && nights > 0 ? format.nights(nights) : null].filter(Boolean).join(" · ");
-  const credit = useFormatCredit();
-  const row = "grid gap-1.5 sm:grid-cols-[minmax(120px,160px)_minmax(0,1fr)] sm:gap-6";
-  const label = "text-body text-muted";
+  const source = cardPlaceSourceOf(stay);
+  const platform = getPlatform(url ?? undefined);
+  const platformName = platform ? (platform.id ? platform.name : tStatus("ownSite")) : null;
+  const status = source === "simpulo" ? tStatus("simpulo") : source === "external" ? [placeStatusOf(stay) === "booked" ? tStatus("booked") : tStatus("set"), platformName].filter(Boolean).join(" · ") : tStatus("looking");
+  const placeLine = [place ? place.name : kind ? kind.type.label.charAt(0).toUpperCase() + kind.type.label.slice(1) : tPlace("kindOpen"), stay.spotsTotal > 0 ? tPlace("spots", { count: stay.spotsTotal }) : null].filter(Boolean).join(" · ");
+  const lock =
+    url && !place ? (
+      member ? (
+        <a href={url} target="_blank" rel="noreferrer" className="font-semibold text-ink underline underline-offset-2">
+          {tExt("view")}
+        </a>
+      ) : (
+        <span data-listing-after className="inline-flex items-center gap-1">
+          <Lock aria-hidden className="size-3 shrink-0" strokeWidth={1.75} />
+          {tExt("locked")}
+        </span>
+      )
+    ) : null;
+  const placeIcon = source === "simpulo" ? <SimpuloO size={20} className="size-5 text-signal" /> : source === "external" && url ? <PlatformIcon url={url} size={20} /> : <Search aria-hidden style={{ color: "var(--card-icon-gray)" }} className="size-5" strokeWidth={1.75} />;
+  // The vibe: the theme and the lifestyle, each word once ("Social" + "Social" never).
+  const vibeWords = [stay.customVibe?.trim() || format.vibe(stay.vibe), tModel(`lifestyles.${lifestyleOf(stay)}.name`)].filter(Boolean);
+  const vibe = vibeWords.filter((w, i) => vibeWords.findIndex((x) => x.toLowerCase() === w.toLowerCase()) === i).join(" · ");
+  const langs = [...new Set([...(stay.languages ?? []), ...(stay.language ? [stay.language] : [])].map((l) => format.language(l)).filter(Boolean))];
+  const ages = stay.ageRange ? tBody("ages", { min: stay.ageRange.min, max: stay.ageRange.max }) : null;
+  const mix = crewMixOf(stay);
+  const sides = spotsBySide(stay, getCrew(store, stay).map((u) => u.gender));
+  const icon = (Icon: LucideIcon, hue: string) => <Icon aria-hidden style={{ color: `var(--card-icon-${hue})` }} className="size-5 shrink-0" strokeWidth={1.75} />;
   return (
-    <dl data-house-rows className="flex flex-col gap-6">
-      <div data-row="when" className={row}>
-        <dt className={label}>{t("when")}</dt>
-        <dd className="flex flex-col gap-1.5">
-          <p className="text-body text-ink">{whenLine}</p>
-          {stay.formatHostId && (
-            <p data-format-credit className="flex items-center gap-2 text-small text-muted">
-              <Repeat aria-hidden style={{ color: ACCENT_INK }} className="size-4 shrink-0" />
-              {credit(stay.formatHostId)}
-            </p>
-          )}
-        </dd>
-      </div>
-      {(looking || chips.length > 0) && (
-        <div data-row="for-you" className={row}>
-          <dt className={label}>{t("forYou")}</dt>
-          <dd className="flex flex-col gap-2">
-            {looking && <p className="text-body text-ink">{looking}</p>}
-            {chips.length > 0 && (
-              <ul className="flex flex-wrap gap-2">
-                {chips.map(({ key, icon: Icon, label: text, tone }) => (
-                  <li key={key} data-chip-tone={tone} style={{ backgroundColor: tone === "accent" ? ACCENT_SOFT : WARM_SOFT }} className={CHIP}>
-                    {Icon && <Icon aria-hidden style={{ color: ACCENT_INK }} className="size-4" strokeWidth={1.75} />}
-                    {text}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </dd>
-        </div>
-      )}
-      <div data-row="place" className={row}>
-        <dt className={label}>{t("place")}</dt>
-        <dd className="flex flex-col gap-1.5">
-          {/* First the platform and status (moved from the head), then type · spots · booked, the lock line, the House's properties. */}
-          <PlaceStatusLine stay={stay} />
-          <p data-place-booked className="text-body text-ink">{placeParts.join(" · ")}</p>
-          {url && !place && (member ? (
-            <a href={url} target="_blank" rel="noreferrer" className="inline-flex w-fit items-center gap-1.5 text-small font-semibold text-ink underline underline-offset-2">
-              <PlatformIcon url={url} size={16} />
-              {tExt("view")}
-            </a>
-          ) : (
-            <p data-listing-after className="inline-flex items-center gap-1.5 text-small text-muted">
-              <Lock aria-hidden className="size-4" strokeWidth={1.75} />
-              {tExt("locked")}
-            </p>
-          ))}
-          <PropertiesLine stay={stay} />
-        </dd>
-      </div>
-      {rules.length > 0 && (
-        <div data-row="rules" className={row}>
-          <dt className={label}>{t("rules")}</dt>
-          <dd>
-            <ul className="flex flex-wrap gap-x-5 gap-y-2">
-              {rules.map((r) => {
-                const Icon = ruleIcon(r);
-                return (
-                  <li key={r} className="inline-flex items-center gap-2 text-body text-ink">
-                    <Icon aria-hidden style={{ color: ACCENT_INK }} className="size-4 shrink-0" strokeWidth={1.75} />
-                    {r}
-                  </li>
-                );
-              })}
-            </ul>
-          </dd>
-        </div>
-      )}
-    </dl>
+    <aside aria-label={t("facts")} data-house-facts-panel className={cn("flex flex-col", className)}>
+      <ul className="grid grid-cols-2 gap-3">
+        <FactTile id="when" icon={icon(CalendarDays, "indigo")} lines={[format.stayDates(stay), !stay.datesOpen && nights > 0 ? format.nights(nights) : null]} />
+        <FactTile id="where" icon={icon(MapPin, "teal")} lines={[stay.location.area || city, stay.location.area ? city : null]} />
+        <FactTile id="place" icon={placeIcon} lines={[placeLine, lock ?? status]} />
+        {(langs.length > 0 || ages) && <FactTile id="people" icon={icon(Languages, "blue")} lines={[langs.join(", ") || ages, langs.length > 0 ? ages : null]} />}
+        {mix !== "open" && <FactTile id="mix" icon={<CrewMixIcon mix={mix} className="size-5 shrink-0 text-(--card-icon-pink)" />} lines={[tMix(`label.${mix}`), mix === "balanced" && sides.women + sides.men > 0 ? tMix("left", sides) : null]} />}
+        {stay.contentHouse && (
+          <FactTile
+            id="content"
+            icon={icon(Video, "green")}
+            lines={[tModel("contentHouse")]}
+            extra={
+              <button type="button" aria-label={tModel("contentHouseNote")} data-tooltip-info={tModel("contentHouseNote")} className="grid size-6 place-items-center rounded-full text-muted hover:text-ink">
+                <Info aria-hidden className="size-4" />
+              </button>
+            }
+          />
+        )}
+        {vibe && <FactTile id="vibe" icon={<Sparkles aria-hidden style={{ color: ACCENT_INK }} className="size-5 shrink-0" strokeWidth={1.75} />} lines={[vibe, stay.formatHostId ? credit(stay.formatHostId) : null]} />}
+      </ul>
+    </aside>
   );
 }

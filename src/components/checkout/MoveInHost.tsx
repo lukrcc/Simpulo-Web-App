@@ -1,7 +1,7 @@
 "use client";
 
-// Opens the move-in sheet from the address (CLAUDE.md "Move-in-Blatt"): ?movein={House id} on any page – every "Pay" link leads to the
-// House page with it (lib/checkout.ts checkoutHref); &rest=1 the rest, &pi= back from a redirecting payment method, &card= a Dev test card.
+// Opens the move-in sheet from the address (CLAUDE.md "Move-in-Blatt"): ?movein={House id} – every "Pay" link leads to the House area with
+// it (never the public House page: an old link there opens nothing, CLAUDE.md "Beitreten und Bezahlen getrennt") (lib/checkout.ts checkoutHref); &rest=1 the rest, &pi= back from a redirecting payment method, &card= a Dev test card.
 // Closing takes the parameters away again. Once, in AppShell.
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useStore } from "@/lib/store";
@@ -16,7 +16,7 @@ export function MoveInHost() {
   const store = useStore();
   const id = params.get("movein");
   const stay = id ? store.stays.find((s) => s.id === id || s.slug === id) : undefined;
-  if (!stay || !store.sessionRestored || !store.currentUserId) return null;
+  if (!stay || !store.sessionRestored || !store.currentUserId || pathname.startsWith("/house/")) return null;
   const close = () => {
     const next = new URLSearchParams(params.toString());
     for (const key of KEYS) next.delete(key);

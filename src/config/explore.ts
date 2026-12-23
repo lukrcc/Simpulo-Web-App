@@ -199,6 +199,11 @@ export const ROW_PEEK_PHONE = 0.15;
 /** Whole cards per row: ≥ 1440px · 1024–1439px · 640–1023px · < 640px */
 export const ROW_CARDS = { xl: 4, lg: 3, sm: 2, phone: 1 } as const;
 /** A House card's shape (Explore rows, the House page's cover – CLAUDE.md "House-Seite: Bild = Explore-Karte"). */
+/** The House page's crew cards (CLAUDE.md "House-Seite: linksbündig, Fakten-Panel, Extras"): portrait, a little narrower than a House card
+ *  (85 % of its width, 3:4 instead of 4:5) – people, not Houses. */
+export const CREW_CARD_ASPECT = "3 / 4";
+export const CREW_CARD_SCALE = 0.85;
+
 export const HOUSE_CARD_ASPECT = "4 / 5";
 /**
  * The inline vars that size a House card like an Explore row card (globals.css `--row-card-w`, the one formula): gap, peek and cards per row

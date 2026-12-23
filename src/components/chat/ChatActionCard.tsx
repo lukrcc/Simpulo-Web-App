@@ -3,7 +3,7 @@
 import { priceForMember } from "@/lib/pricing";
 import { PlacePreview } from "@/components/ui/PlacePreview";
 import { lifestyleOf } from "@/lib/houseModel";
-import { Check, ChevronRight, ClipboardList, CreditCard, Home, HousePlus, Receipt, ShieldCheck, Shuffle, Sparkles, Vote, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, ClipboardList, CreditCard, Home, HousePlus, Receipt, ShieldCheck, Shuffle, Sparkles, Users, Vote, type LucideIcon } from "lucide-react";
 import { hubHref, type HubTab } from "@/lib/houseTasks";
 import Link from "next/link";
 import { inviteHref } from "@/components/create/model";
@@ -46,6 +46,7 @@ export const KIND: Record<ChatCard["kind"], { icon: LucideIcon; tone: CardTone }
   joinRequest: { icon: Home, tone: "orange" },
   task: { icon: ClipboardList, tone: "gray" },
   lottery: { icon: Shuffle, tone: "blue" },
+  spots: { icon: Users, tone: "orange" },
 };
 
 /** The House page's tab a card belongs to (CLAUDE.md "Zentrale House-Seite"): "Open in House ›" under it in a House chat. */
@@ -117,6 +118,7 @@ function ActionCard({ thread, message, mine, nested = false }: { thread: Thread;
         {card.kind === "notice" && <NoticeBody card={card} />}
         {card.kind === "task" && stay && <TaskBody stay={stay} card={card} />}
         {card.kind === "lottery" && stay && <LotteryResult stay={stay} card={card} />}
+        {card.kind === "spots" && <SpotsBody card={card} />}
         {/* A House chat's payment, vote and task cards lead to their tab on the House page. */}
         {stay && thread.type === "house" && HUB_TAB[card.kind] && !nested && (
           <Link href={hubHref(stay, HUB_TAB[card.kind]!)} data-open-in-house className="inline-flex w-fit items-center gap-1 text-small font-semibold text-ink hover:underline">
@@ -129,6 +131,19 @@ function ActionCard({ thread, message, mine, nested = false }: { thread: Thread;
       {counters.map((m) => (
         <ChatActionCard key={m.id} thread={thread} message={m} mine={m.senderId === store.currentUserId} nested />
       ))}
+    </div>
+  );
+}
+
+/** The host added or removed a free spot: the new price per person (in the viewer's currency, "≈" when converted) and the count. */
+function SpotsBody({ card }: { card: Extract<ChatCard, { kind: "spots" }> }) {
+  const t = useTranslations("messages.thread.cards.spots");
+  const fm = useFormatMoney();
+  const price = card.price === null ? "–" : fm.money(card.price, card.currency);
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-body font-semibold text-ink">{t(card.change, { price: price.startsWith("≈") ? price : `≈ ${price}` })}</p>
+      <p className="text-small text-muted">{t("total", { count: card.total })}</p>
     </div>
   );
 }

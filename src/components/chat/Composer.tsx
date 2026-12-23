@@ -2,10 +2,10 @@
 
 import { useFormatLocale } from "@/i18n/formatLocale";
 import { DIRECT_MESSAGE_POLICY } from "@/config/policies";
-import { Receipt, ArrowUp, ShieldCheck, ClipboardList, CreditCard, FileText, Home, HousePlus, Paperclip, Plus, Reply, Smile, Vote, X, type LucideIcon, Sparkles, Shuffle } from "lucide-react";
+import { Receipt, ArrowUp, ShieldCheck, ClipboardList, CreditCard, FileText, Home, HousePlus, Paperclip, Plus, Reply, Smile, Vote, X, type LucideIcon, Sparkles, Shuffle, Users } from "lucide-react";
 import { ChatCardSheet, type ChatCardKind } from "./ChatCardSheet";
 
-const CARD_ICONS: Record<ChatCardKind, LucideIcon> = { place: Home, poll: Vote, payment: CreditCard, cost: Receipt, checkin: ClipboardList, deposit: ShieldCheck, plan: HousePlus, notice: Sparkles, joinRequest: Home, task: ClipboardList, lottery: Shuffle };
+const CARD_ICONS: Record<ChatCardKind, LucideIcon> = { place: Home, poll: Vote, payment: CreditCard, cost: Receipt, checkin: ClipboardList, deposit: ShieldCheck, plan: HousePlus, notice: Sparkles, joinRequest: Home, task: ClipboardList, lottery: Shuffle, spots: Users };
 import { useTranslations } from "next-intl";
 import { contactsUnlocked, hasContacts } from "@/lib/contactFilter";
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";

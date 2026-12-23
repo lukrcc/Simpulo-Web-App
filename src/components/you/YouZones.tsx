@@ -12,7 +12,7 @@ import { Clock, Lightbulb } from "lucide-react";
 import { readDrafts } from "@/components/create/model";
 import { DRAFT_EXPIRY_DAYS, DRAFT_EXPIRY_WARN_DAYS } from "@/config/policies";
 import { useHydrated } from "@/lib/useHydrated";
-import { CalendarDays, ChevronRight, Compass, CreditCard, House, MessageCircle, Plus, ShieldCheck, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChevronRight, Compass, CreditCard, Dices, House, MessageCircle, Plus, ShieldCheck, UserPlus, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -36,10 +36,11 @@ import { useToast } from "@/components/ui/Toast";
 import { useSearchStates } from "@/lib/searchLifecycle";
 import { areaHref, focusOfTask, hubHref, tabOfFocus } from "@/lib/houseTasks";
 import { useCardTask } from "@/lib/needsYou";
+import { allHouseNeeds } from "@/lib/houseNeeds";
 import { CAPSULE, CAPSULE_OFF, CAPSULE_ON } from "@/components/you/capsule";
 import { shortNameOf } from "@/lib/shortName";
-import { crewInOf, crewThreadId, findUser, getCrew, getCrewThread, isBlocked, isThreadUnread, settingsOf, useStore } from "@/lib/store";
-import type { JoinRequest, Stay, Thread } from "@/lib/types";
+import { crewInOf, crewThreadId, findUser, getCrew, getCrewThread, isThreadUnread, useStore } from "@/lib/store";
+import type { JoinRequest, Stay } from "@/lib/types";
 import { cn, housePhotos } from "@/lib/utils";
 
 /** How many lines "Needs you" shows (the rest lives in Messages and the Houses). */
@@ -63,27 +64,6 @@ export interface YouMoney {
 }
 
 type HousesTab = "all" | "going" | "hosting" | "searching" | "drafts";
-
-/** The chats with messages from others you haven't read – one line each (a House's crew chat, a crew in the making, a person). */
-function useUnreadChats(): { thread: Thread; count: number; title: string; photo?: string; at: string }[] {
-  const store = useStore();
-  const me = store.currentUserId;
-  if (!me) return [];
-  const muted = settingsOf(store.users.find((u) => u.id === me)).mutedThreads ?? [];
-  return store.threads
-    .filter((t) => (t.type === "house" || t.type === "crew" || t.type === "direct") && t.participantIds.includes(me) && !muted.includes(t.id) && isThreadUnread(store, t))
-    .filter((t) => !(t.type === "direct" && t.participantIds.some((id) => id !== me && isBlocked(store, id))))
-    .map((thread) => {
-      const readAt = [thread.lastReadAt?.[me], store.lastReadAt[thread.id]].filter((m): m is string => Boolean(m)).sort().at(-1);
-      const count = Math.max(1, thread.messages.filter((m) => m.senderId !== me && (!readAt || m.createdAt > readAt)).length);
-      const stay = thread.houseId ? store.stays.find((s) => s.id === thread.houseId) : undefined;
-      const other = thread.type === "direct" ? findUser(store, thread.participantIds.find((id) => id !== me) ?? "") : undefined;
-      const title = thread.type === "direct" && other ? other.name.split(" ")[0] : thread.type === "crew" && thread.title ? thread.title : stay ? shortNameOf(stay) : (thread.title ?? "");
-      const photo = thread.type === "direct" ? other?.photos[0] : stay ? housePhotos(stay, findUser(store, stay.hostId))[0] : undefined;
-      return { thread, count, title, photo, at: thread.messages.at(-1)?.createdAt ?? "" };
-    })
-    .toSorted((a, b) => b.at.localeCompare(a.at));
-}
 
 /** A House's crew chat and how many of its messages you haven't read (0 without a chat). */
 export function useChatOf() {
@@ -127,7 +107,7 @@ export function ChatButton({ label, unread = 0, onClick, href, tone = "image" }:
 
 type NeedLine = { key: string; title: string; house?: string; due?: string; href?: string; onClick?: () => void; icon: LucideIcon; photo?: string; badge?: number };
 
-/** Payments, join requests, unread chats, the ID check – at most five, the most urgent first. Overdue / due today red, due soon orange, else grey. */
+/** Payments, join requests, the draw, the ID check – at most five, the most urgent first. Overdue / due today red, due soon orange, else grey. */
 function NeedsYou({ lines, now }: { lines: NeedLine[]; now: string }) {
   const t = useTranslations("you.zones");
   const f = useFormat();
@@ -190,10 +170,6 @@ function NeedsYou({ lines, now }: { lines: NeedLine[]; now: string }) {
             })}
           </ul>
         )}
-        <Link href="/messages" className="mt-auto inline-flex items-center gap-1 self-start px-2 pt-3 text-body font-semibold text-ink hover:underline">
-          {t("allMessages")}
-          <ChevronRight aria-hidden className="size-4" />
-        </Link>
       </div>
     </section>
   );
@@ -550,13 +526,19 @@ export function YouZones({
   before?: ReactNode;
 }) {
   const t = useTranslations("you.zones");
-  const unread = useUnreadChats();
   const icons: Record<string, LucideIcon> = { money: CreditCard, decide: UserPlus, setup: ShieldCheck, date: CalendarDays };
   // Needs you: the tasks with a deadline first (overdue, today, soon), then the unread chats, then the rest – five at most.
   const tasks: NeedLine[] = lines.filter((l) => needKeys.has(l.key)).map((l) => ({ key: l.key, title: l.text, house: l.house, due: l.dueAt ?? l.date, href: l.href, onClick: l.onClick, icon: icons[l.kind] ?? House }));
-  const chats: NeedLine[] = unread.map((c) => ({ key: `chat-${c.thread.id}`, title: t("newMessages", { count: c.count }), house: c.title, href: `/messages/${c.thread.id}`, icon: MessageCircle, photo: c.photo, badge: c.count }));
-  // An idea of yours with enough people in (CLAUDE.md "Explore – Ideas for you", mock): "Your idea has 4 people – who hosts?" → host it.
+  // Messages are conversations only (CLAUDE.md "Nachrichten vs. Aufgaben vs. House-Seite"): no unread chats here. What a House needs from you
+  // and only stood as a card in its chat – "Who picks first?", your turn to pick a room – stands here too (lib/houseNeeds.ts).
   const store = useStore();
+  const nowMs = Date.parse(now);
+  const houseLines: NeedLine[] = allHouseNeeds(store, store.currentUserId, nowMs).flatMap(({ stay, needs }) =>
+    needs
+      .filter((n) => n.kind === "lottery" || n.kind === "roomPick")
+      .map((n) => ({ key: n.key, title: t(n.kind === "lottery" ? "needLottery" : "needRoomPick"), house: shortNameOf(stay), href: `/messages/${crewThreadId(stay.id)}`, icon: Dices, photo: housePhotos(stay, findUser(store, stay.hostId))[0] })),
+  );
+  // An idea of yours with enough people in (CLAUDE.md "Explore – Ideas for you", mock): "Your idea has 4 people – who hosts?" → host it.
   const tIdeas = useTranslations("houseIdeas");
   const ideaLines: NeedLine[] = store.currentUserId
     ? store.stays
@@ -590,7 +572,7 @@ export function YouZones({
     : [];
   const soon = (l: NeedLine) => Boolean(l.due) && Date.parse(l.due!) - Date.parse(now) < SOON_MS;
   const byDue = (a: NeedLine, b: NeedLine) => (a.due ?? "9999").localeCompare(b.due ?? "9999");
-  const needs = [...tasks.filter(soon).toSorted(byDue), ...draftLines, ...chats, ...searchLines, ...ideaLines, ...tasks.filter((l) => !soon(l)).toSorted(byDue)].slice(0, NEEDS_MAX);
+  const needs = [...tasks.filter(soon).toSorted(byDue), ...houseLines, ...draftLines, ...searchLines, ...ideaLines, ...tasks.filter((l) => !soon(l)).toSorted(byDue)].slice(0, NEEDS_MAX);
   // Next up: everything else, by date – nothing twice.
   const nextUp = lines.filter((l) => !needKeys.has(l.key));
   return (

@@ -122,6 +122,7 @@ export const CATALOG_IDS = Object.keys(NOTIFY_CATALOG) as CatalogId[];
  */
 export const EVENT_OF: Record<NotifyEventKey, CatalogId> = {
   newRequest: "requestReceived",
+  memberJoined: "requestReceived",
   waitlistRequest: "requestReceived",
   requestWithdrawn: "requestReceived",
   reminderPendingRequests: "hostReminder",

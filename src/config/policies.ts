@@ -8,9 +8,11 @@ import { DEMAND_FEES, FIRST_MONTH_FEE_PERCENT, SERVICE_FEE_LIMITS, SUPPLY_FEES }
 /** A claim link (a House built for a future host, Admin › Launch › Onboarding) works this many days, once. */
 export const CLAIM_LINK_DAYS = 14;
 
+/** Members pay their share within this many hours once the host booked the place or asked for shares (CLAUDE.md "Beitreten und Bezahlen getrennt"). */
+export const PAY_DEADLINE_H = 72;
 export const PAYMENT_POLICY = {
   /** The hours to pay once the crew is complete – DEADLINES.payment's lapse step reads it */
-  paymentWindowHours: 48,
+  paymentWindowHours: PAY_DEADLINE_H,
   hostBookingWindowHours: 48,
 } as const;
 
@@ -413,4 +415,13 @@ export const LIVED_WITH_MIN_DAYS = 7;
 export const LOTTERY_OPENS_DAYS_BEFORE = 3;
 /** Not everyone answered: the draw starts by itself this many hours after the first answer (CLAUDE.md "Zimmer-Logik vereinfacht"). */
 export const LOTTERY_TIMEOUT_H = 24;
+
+
+/** A House's spots, the host included (CLAUDE.md "House-Seite: freie Plätze als Einzelkarten"): Manage House adds or removes one free spot
+ *  at a time within these limits. */
+export const SPOTS_LIMITS = { min: 2, max: 30 } as const;
+
+/** The host's "Why this House?" line (CLAUDE.md "House-Seite: Karten schlichter + Tiefe"): optional, at most this many characters. */
+export const WHY_MAX = 140;
+
 

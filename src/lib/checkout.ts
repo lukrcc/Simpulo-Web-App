@@ -12,7 +12,8 @@ const DAY = 86_400_000;
 const HOUR = 3_600_000;
 
 /** Where every "Pay" leads: the House page with the move-in sheet open (CLAUDE.md "Move-in-Blatt"; the rest: &rest=1). */
-export const checkoutHref = (stay: Pick<Stay, "id" | "slug">, rest = false) => `/house/${stay.slug}?movein=${stay.id}${rest ? "&rest=1" : ""}`;
+// Paying lives in the House area only (CLAUDE.md "Beitreten und Bezahlen getrennt") – never on the public House page.
+export const checkoutHref = (stay: Pick<Stay, "id" | "slug">, rest = false) => `/houses/${stay.id}?movein=${stay.id}${rest ? "&rest=1" : ""}`;
 
 export interface CheckoutQuote {
   currency: string;

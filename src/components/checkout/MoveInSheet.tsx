@@ -10,6 +10,7 @@ import { ChevronDown, Info } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { PaymentFieldSlot, type PaidWith } from "@/components/payments/Slots";
 import { Button } from "@/components/ui/ActionButton";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
@@ -18,6 +19,7 @@ import { Switch } from "@/components/ui/Switch";
 import { CHECKOUT_POLICY } from "@/config/checkout";
 import { useFormat } from "@/i18n/format";
 import type { CheckoutQuote, RoomShare } from "@/lib/checkout";
+import { APP_MODE } from "@/lib/appMode";
 import { clockNow } from "@/lib/clock";
 import { readFeatureFlag } from "@/lib/featureFlags";
 import { houseTypeOf, includedOfferOf, offerOf, optionalExtrasOf } from "@/lib/houseModel";
@@ -74,9 +76,21 @@ function MoveInFlow({ stay, rest, onClose }: { stay: Stay; rest: boolean; onClos
   const [addOns, setAddOns] = useState<string[]>([]);
   const f = useFormat();
   const requireVerified = useRequireVerified();
+  // Who may pay here (CLAUDE.md "Beitreten und Bezahlen getrennt"): a member whose share was requested – the host booked the place or asked
+  // for shares, so a payment exists. Joining never pays; the dev checkout test (an accepted request) may still open it in dev.
+  const access = stay.hostId !== me && (payment || (APP_MODE === "dev" && myRequest)) ? "member" : "none";
   if (step === "done") return <Done stay={stay} rest={rest} onClose={onClose} />;
   if (!money) return null;
-  if (stay.hostId === me || (!payment && !myRequest)) return <p className="text-body text-muted">{t("notYours")}</p>;
+  // Only someone with no right at all (opened the sheet's link directly) – and then a way back to the House, never a dead end.
+  if (access === "none")
+    return (
+      <div data-move-in="not-yours" className="flex flex-col items-start gap-4">
+        <p className="text-body text-muted">{t("notYours")}</p>
+        <Link href={myRequest ? `/houses/${stay.id}` : `/house/${stay.slug}`} onClick={onClose} className="inline-flex h-11 items-center rounded-full bg-(--action-bg) px-5 text-body font-semibold text-(--action-text) hover:bg-(--action-hover)">
+          {t("toHouse")}
+        </Link>
+      </div>
+    );
   const plan = money.state.plan;
   const today = nowIso().slice(0, 10);
   const span = { from: myRequest?.from ?? stay.startDate, to: myRequest?.to ?? stay.endDate };

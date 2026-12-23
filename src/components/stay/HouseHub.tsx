@@ -1,11 +1,10 @@
 "use client";
 
-// The House page – ONE page per House for host and crew, no tabs (CLAUDE.md "House-Verwaltung als Kachel-Seite"): /houses/[id]. A compact
-// head (a 48px picture, the title with ⌄ to switch to another own House, "place · dates · N of M in", the badges, "Open chat" and ⋯ with
-// Settings · Mute · Leave/Close) and a grid of tiles – 3 columns from 1100px, 1 on phones –, everything at a glance: Needs you · Next up ·
-// Crew · Costs · Votes · Tasks · House rules · The place. Host and crew see the same page; the crew may start votes and add tasks, suggest a
-// rule change (it becomes a vote); asking for shares, taking requests, removing people and the settings are the host's. An empty tile says one
-// sentence and offers its action. ?focus=<tile> (or pay/requests/invite/booking) scrolls to a tile and lights it up; pay opens the pay sheet.
+// The House page – ONE page per House for host and crew (CLAUDE.md "Nachrichten vs. Aufgaben vs. House-Seite"): /houses/[id]; the role only
+// adds actions. The head (a small cover, the title ▾ to switch to another own House, date · place, the role; "Open chat" and ⋯) and two
+// columns from 1024px: left (~65 %) Needs you (only when something is open) · Costs · Plan (votes + tasks) · House rules, right (~35 %)
+// Crew · Next up · The place. An empty area is one short line with its action. The host's requests open as their own list (a sheet);
+// the crew sees only how many are open. ?focus=<area> (or pay/requests/invite/booking/settings) scrolls there or opens its sheet.
 import { CrewMixField } from "@/components/stay/CrewMixField";
 import { crewMixOf, diverseAllowed } from "@/lib/crewMix";
 import { ShareBreakdown } from "@/components/ui/ShareBreakdown";
@@ -13,7 +12,7 @@ import { isExternalHouse, priceForMember } from "@/lib/pricing";
 import { JOIN_MODES, joinModeOf } from "@/lib/houseModel";
 import { openContactSimpulo } from "@/lib/contactSimpulo";
 import { PLACES_OWNER } from "@/lib/placesOwner";
-import { Check, ChevronDown, MessageCircle, Plus, RotateCcw } from "lucide-react";
+import { BedDouble, Check, ChevronDown, CircleCheck, CreditCard, Dices, ListChecks, MessageCircle, Pencil, Plus, UserPlus, Vote, type LucideIcon } from "lucide-react";
 import { runAgainHref } from "@/components/create/model";
 import { ShareFormatSwitch } from "@/components/formats/ShareFormatSwitch";
 import Link from "next/link";
@@ -35,19 +34,24 @@ import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { Sheet } from "@/components/ui/Sheet";
 import { useFormat } from "@/i18n/format";
 import { hubHref } from "@/lib/houseTasks";
-import { useCanInvite } from "@/lib/invites";
+import { heldInvites, useCanInvite } from "@/lib/invites";
+import { PAY_DEADLINE_H, SPOTS_LIMITS } from "@/config/policies";
 import { crewInOf, crewThreadId, findUser, getCrew, getCrewThread, isCrewMember, settingsOf, useStore } from "@/lib/store";
 import type { ChatCard, Message, Stay } from "@/lib/types";
 import { cn, housePhotos } from "@/lib/utils";
 import { areaStatusOf, upcomingOf } from "./AreaPanels";
 import { ArcStepPanel } from "./ArcParts";
 import { CrewRows, HouseRequests, openRequestsOf, WaitlistRows } from "./HouseManageParts";
+import { PlaceStatusLine } from "./HouseBody";
+import { houseNeedsOf, type HouseNeed } from "@/lib/houseNeeds";
+import { useNow } from "@/lib/useNow";
+import { useToast } from "@/components/ui/Toast";
 import { PaySheet } from "./PaySheet";
 
 type Role = "host" | "member";
 type PollMessage = Message & { card: Extract<ChatCard, { kind: "poll" }> };
 /** The page's tiles, in order. */
-export const HUB_TILES = ["needs", "next", "crew", "costs", "votes", "tasks", "rules", "place"] as const;
+export const HUB_TILES = ["needs", "next", "crew", "costs", "votes", "rules", "place"] as const;
 type Tile = (typeof HUB_TILES)[number];
 
 /** Which tile a ?focus= answers: the tiles by name, the older foci too (pay/booking → Costs, requests/invite → Crew). */
@@ -56,7 +60,7 @@ function tileOf(focus: string | null): Tile | null {
   if ((HUB_TILES as readonly string[]).includes(focus)) return focus as Tile;
   if (focus === "pay" || focus === "booking" || focus === "money") return "costs";
   if (focus === "requests" || focus === "invite") return "crew";
-  if (focus === "plan") return "votes";
+  if (focus === "plan" || focus === "tasks") return "votes";
   return null;
 }
 
@@ -94,9 +98,10 @@ export function HouseHub({ stay, role }: { stay: Stay; role: Role }) {
   useEffect(() => {
     if (params.get("tab") === "chat") router.replace(chatHref);
   }, [params, chatHref, router]);
-  // ?focus=pay opens the pay sheet once; ?focus=settings the settings.
+  // ?focus=pay opens the pay sheet once, ?focus=settings the settings, ?focus=requests the host's requests.
   const [paying, setPaying] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const focusedOnce = useRef(false);
   useEffect(() => {
     if (focusedOnce.current) return;
@@ -104,10 +109,11 @@ export function HouseHub({ stay, role }: { stay: Stay; role: Role }) {
       focusedOnce.current = true;
       if (focus === "pay" && !isHost) setPaying(true);
       if (focus === "settings" && isHost) setSettingsOpen(true);
+      if (focus === "requests" && isHost) setReviewing(true);
     });
     return () => cancelAnimationFrame(id);
   }, [focus, isHost]);
-  // A focused tile scrolls into view and lights up for a moment.
+  // A focused section scrolls into view and lights up for a moment.
   const [lit, setLit] = useState<Tile | null>(null);
   useEffect(() => {
     if (!tile) return;
@@ -127,12 +133,14 @@ export function HouseHub({ stay, role }: { stay: Stay; role: Role }) {
   const [confirm, setConfirm] = useState(false);
   const cover = housePhotos(stay, findUser(store, stay.hostId))[0];
   const place = stay.location.area || stay.location.city || stay.city;
+  const status = areaStatusOf(stay, today);
   const ownerPlace = PLACES_OWNER ? store.places.find((p) => p.listing && (p.id === stay.simpuloPlaceId || p.id === stay.placeId)) : undefined;
   const menu: MoreMenuItem[] = grouped(
     isHost ? [{ label: t("menu.settings"), onSelect: () => setSettingsOpen(true) }, { label: t("menu.share"), onSelect: share.open }] : [],
+    // "Run it again" (CLAUDE.md "Houses als Serien"): the host, once the House has started or ended – the next season.
+    isHost && stay.startDate <= today ? [{ label: t("runAgain"), onSelect: () => router.push(runAgainHref(stay.id)) }] : [],
     thread ? [{ label: muted ? t("menu.unmute") : t("menu.mute"), onSelect: () => store.toggleMuteThread(thread.id) }] : [],
-    // "Report a problem" (CLAUDE.md "Eigentümer-Onboarding mit Identitätsprüfung"): the crew of a House on an owner's place tells Simpulo – it
-    // lands in Admin › Anfragen (crew › "A problem with the place"); the team can block the owner and all their places.
+    // "Report a problem" (CLAUDE.md "Eigentümer-Onboarding mit Identitätsprüfung"): the crew of a House on an owner's place tells Simpulo.
     !isHost && ownerPlace ? [{ label: t("menu.report"), onSelect: () => openContactSimpulo({ role: "crew", stayId: stay.id, placeId: ownerPlace.id, topic: "place" }) }] : [],
     [{ label: isHost ? t("menu.close") : t("menu.leave"), onSelect: () => setConfirm(true), danger: true }],
   );
@@ -141,27 +149,21 @@ export function HouseHub({ stay, role }: { stay: Stay; role: Role }) {
   return (
     <div data-house-hub className="house-area">
       {share.sheet}
-      <div className="page-grid flex flex-col gap-5 pb-16 pt-6">
-        {/* The compact head. */}
+      <div className="page-grid flex flex-col gap-6 pb-16 pt-6">
+        {/* The head (CLAUDE.md "Nachrichten vs. Aufgaben vs. House-Seite"): a small cover, the title ▾ (your other Houses), date · place and
+            the role; "Open chat" and ⋯ on the right. The status shows only when it says something ("Planning" says nothing). */}
         <header className="flex flex-wrap items-center gap-3">
           <span className="relative size-12 shrink-0 overflow-hidden rounded-2xl bg-(--fill)">{cover && <Img src={cover} alt="" fill sizes="48px" className="object-cover" />}</span>
           <div className="min-w-0 flex-1">
             <HouseSwitcher stay={stay} />
             <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted">
-              <span className="truncate">{[place, f.stayDates(stay), t("inOf", { in: crewInOf(store, stay), total: stay.spotsTotal })].filter(Boolean).join(" · ")}</span>
-              <span data-hub-role className="rounded-full bg-ink px-2 py-0.5 text-small font-semibold text-(--text-inverse)">{isHost ? t("roleHost") : t("roleGoing")}</span>
-              <span className="rounded-full border border-(--line) px-2 py-0.5 text-small text-ink">{tStatus(areaStatusOf(stay, today))}</span>
+              <span>{[f.stayDates(stay), place].filter(Boolean).join(" · ")}</span>
+              <span data-hub-role className="rounded-full bg-(--fill) px-2 py-0.5 text-small font-semibold text-ink">{isHost ? t("roleHost") : t("roleGoing")}</span>
+              {status !== "planning" && <span className="rounded-full border border-(--line) px-2 py-0.5 text-small text-ink">{tStatus(status)}</span>}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {/* "Run it again" (CLAUDE.md "Houses als Serien"): the host, once the House has started or ended – the next season. */}
-            {isHost && stay.startDate <= today && (
-              <Link href={runAgainHref(stay.id)} data-run-again title={t("runAgainHint")} className="press inline-flex h-10 items-center gap-2 rounded-full border border-(--line) px-4 text-nav font-semibold text-ink transition-colors hover:bg-ink/5">
-                <RotateCcw aria-hidden className="size-4" />
-                {t("runAgain")}
-              </Link>
-            )}
-            <Link href={chatHref} data-hub-chat className="press inline-flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-nav font-semibold text-(--text-inverse) transition-opacity hover:opacity-90">
+            <Link href={chatHref} data-hub-chat className="press inline-flex h-10 items-center gap-2 rounded-full bg-(--action-bg) px-4 text-nav font-semibold text-(--action-text) transition-colors hover:bg-(--action-hover)">
               <MessageCircle aria-hidden className="size-4" />
               {t("openChat")}
             </Link>
@@ -173,8 +175,7 @@ export function HouseHub({ stay, role }: { stay: Stay; role: Role }) {
             <ArcStepPanel key={arcStep} stay={stay} stepId={arcStep} />
           </div>
         )}
-        {/* The memory group photo (CLAUDE.md "Andenken-Gruppenfoto"): from the last evening on – take it, confirm it, then the Memory; the
-            share prompt once, and only when everyone tagged has confirmed. */}
+        {/* The memory group photo (CLAUDE.md "Andenken-Gruppenfoto"): from the last evening on. */}
         {(stay.groupPhoto || today >= stay.endDate) && (
           <section data-hub-memory className="flex max-w-[760px] flex-col gap-3">
             {stay.groupPhoto ? <MemoryCard stay={stay} /> : <p className="text-body text-ink">{tGroup("timeTitle")}</p>}
@@ -182,19 +183,23 @@ export function HouseHub({ stay, role }: { stay: Stay; role: Role }) {
             {stay.groupPhoto && memoryShareable(stay) && <SharePrompt kind="memory" id={stay.id} spec={shareCards.memory(stay)} />}
           </section>
         )}
-        {/* The tiles – everything at a glance. */}
-        <div data-hub-tiles className="grid items-start gap-(--card-gap) split:grid-cols-3">
-          <NeedsTile {...tileProps("needs")} stay={stay} isHost={isHost} onPay={() => setPaying(true)} />
-          <NextTile {...tileProps("next")} stay={stay} today={today} />
-          <CrewTile {...tileProps("crew")} stay={stay} isHost={isHost} />
-          <CostsTile {...tileProps("costs")} stay={stay} isHost={isHost} onPay={() => setPaying(true)} />
-          <VotesTile {...tileProps("votes")} stay={stay} isHost={isHost} />
-          <TasksTile {...tileProps("tasks")} stay={stay} />
-          <RulesTile {...tileProps("rules")} stay={stay} isHost={isHost} />
-          <PlaceTile {...tileProps("place")} stay={stay} isHost={isHost} />
+        {/* Two columns from 1024px: left the main column (Needs you · Costs · Plan · House rules), right the side (Crew · Next up · The place). */}
+        <div data-hub-columns className="grid items-start gap-(--card-gap) lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] lg:gap-6">
+          <div data-hub-main className="flex min-w-0 flex-col gap-(--card-gap)">
+            <NeedsTile {...tileProps("needs")} stay={stay} onPay={() => setPaying(true)} onReview={() => setReviewing(true)} />
+            <CostsTile {...tileProps("costs")} stay={stay} isHost={isHost} onPay={() => setPaying(true)} />
+            <PlanTile {...tileProps("votes")} stay={stay} isHost={isHost} />
+            <RulesTile {...tileProps("rules")} stay={stay} isHost={isHost} />
+          </div>
+          <div data-hub-side className="flex min-w-0 flex-col gap-(--card-gap)">
+            <CrewTile {...tileProps("crew")} stay={stay} isHost={isHost} onReview={() => setReviewing(true)} />
+            <NextTile {...tileProps("next")} stay={stay} today={today} />
+            <PlaceTile {...tileProps("place")} stay={stay} isHost={isHost} />
+          </div>
         </div>
       </div>
       <PaySheet stay={stay} open={paying} onClose={() => setPaying(false)} />
+      {isHost && <RequestsSheet stay={stay} open={reviewing} onClose={() => setReviewing(false)} />}
       {isHost && (
         <Sheet open={settingsOpen} onClose={() => setSettingsOpen(false)} title={t("menu.settings")}>
           <SettingsBody stay={stay} />
@@ -217,6 +222,21 @@ export function HouseHub({ stay, role }: { stay: Stay; role: Role }) {
   );
 }
 
+/** The host's requests as their own list (a sheet): compact cards, the waitlist below. */
+function RequestsSheet({ stay, open, onClose }: { stay: Stay; open: boolean; onClose: () => void }) {
+  const t = useTranslations("houseHub.crew");
+  const store = useStore();
+  const { requests, waitlistRequests } = openRequestsOf(store, stay);
+  return (
+    <Sheet open={open} onClose={onClose} title={t("requestsTitle", { count: requests.length + waitlistRequests.length })}>
+      <div data-hub-requests className="flex flex-col gap-6">
+        <HouseRequests stay={stay} />
+        <WaitlistRows stay={stay} />
+      </div>
+    </Sheet>
+  );
+}
+
 /** The title with ⌄: a small list of one's other Houses (host or in the crew) – a pick opens its page. */
 function HouseSwitcher({ stay }: { stay: Stay }) {
   const t = useTranslations("houseHub");
@@ -227,17 +247,17 @@ function HouseSwitcher({ stay }: { stay: Stay }) {
   const button = useRef<HTMLButtonElement>(null);
   useDismiss(open, () => setOpen(false), root, button);
   const mine = store.stays.filter((s) => s.id !== stay.id && !s.cancelledAt && s.status !== "draft" && !s.isExample && me && (s.hostId === me || isCrewMember(store, s, me)));
-  if (mine.length === 0) return <h1 className="truncate text-h3 text-ink">{stay.title}</h1>;
+  if (mine.length === 0) return <h1 className="text-h3 text-ink">{stay.title}</h1>;
   return (
     <div ref={root} className="relative w-fit max-w-full">
       <h1 className="min-w-0">
         <button ref={button} type="button" data-hub-switch aria-expanded={open} aria-haspopup="listbox" onClick={() => setOpen((o) => !o)} className="flex max-w-full items-center gap-1 text-left text-h3 text-ink">
-          <span className="truncate">{stay.title}</span>
+          <span className="min-w-0">{stay.title}</span>
           <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted transition-transform", open && "rotate-180")} />
         </button>
       </h1>
       {open && (
-        <ul role="listbox" aria-label={t("switchLabel")} className="absolute left-0 top-full z-30 mt-2 flex max-h-80 w-72 flex-col overflow-y-auto rounded-2xl bg-(--surface) p-1.5 shadow-(--shadow-md)">
+        <ul role="listbox" aria-label={t("switchLabel")} className="absolute left-0 top-full z-30 mt-2 flex max-h-80 w-72 flex-col overflow-y-auto rounded-2xl bg-(--surface-elevated) p-1.5 shadow-(--shadow-md)">
           {mine.map((s) => (
             <li key={s.id}>
               <Link href={hubHref(s)} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-xl px-2.5 py-2 text-body text-ink hover:bg-ink/5">
@@ -254,10 +274,10 @@ function HouseSwitcher({ stay }: { stay: Stay }) {
   );
 }
 
-/** One tile: white, no edge, the title and an optional action on the right; lit up when focused. */
+/** One section: the card tone, no edge, the title and an optional action on the right; lit up when focused. Height from its content. */
 function TileBox({ id, lit, title, action, children, className }: { id: Tile; lit: boolean; title: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section data-hub-tile={id} className={cn("flex min-w-0 flex-col gap-3 rounded-(--card-radius) bg-(--raised-plain) p-5 outline-2 outline-offset-2 outline-transparent transition-[outline-color] duration-500", lit && "outline-(--accent)", className)}>
+    <section data-hub-tile={id} className={cn("flex min-w-0 flex-col gap-3 rounded-(--card-radius) bg-(--group-bg) p-5 outline-2 outline-offset-2 outline-transparent transition-[outline-color] duration-500", lit && "outline-(--text)", className)}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-body font-semibold text-ink">{title}</h2>
         {action}
@@ -267,11 +287,11 @@ function TileBox({ id, lit, title, action, children, className }: { id: Tile; li
   );
 }
 
-/** An empty tile: one sentence and its action. */
+/** An empty area: one short line and its action – never a big empty box. */
 function Empty({ text, action }: { text: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-3">
-      <p className="text-body text-muted">{text}</p>
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <p className="min-w-0 flex-1 text-body text-muted">{text}</p>
       {action}
     </div>
   );
@@ -279,7 +299,7 @@ function Empty({ text, action }: { text: string; action?: ReactNode }) {
 
 function SmallAction({ onClick, children, on }: { onClick: () => void; children: ReactNode; on?: boolean }) {
   return (
-    <PanelCapsule on={on} onClick={onClick} className="h-8 px-3 text-small">
+    <PanelCapsule on={on} onClick={onClick} className="h-8 shrink-0 px-3 text-small">
       {children}
     </PanelCapsule>
   );
@@ -287,45 +307,52 @@ function SmallAction({ onClick, children, on }: { onClick: () => void; children:
 
 // ── Needs you ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-function NeedsTile({ id, lit, stay, isHost, onPay }: { id: Tile; lit: boolean; stay: Stay; isHost: boolean; onPay: () => void }) {
+/** What this House needs from you (lib/houseNeeds.ts, the same list as the Houses tab badge) – only when something is open. */
+function NeedsTile({ id, lit, stay, onPay, onReview }: { id: Tile; lit: boolean; stay: Stay; onPay: () => void; onReview: () => void }) {
   const t = useTranslations("houseHub.overview");
   const store = useStore();
-  const me = store.currentUserId;
-  const thread = getCrewThread(store, stay.id);
-  const nowIso = new Date().toISOString();
-  const myPayment = store.payments.find((p) => p.stayId === stay.id && p.userId === me && p.status === "pending" && !p.claimedPaidAt);
-  const openPolls = cardsOf(thread?.messages ?? [], "poll").filter((m) => (!m.card.deadline || m.card.deadline > nowIso) && !m.card.options.some((o) => me && o.votes.includes(me)));
-  const requests = isHost ? openRequestsOf(store, stay).requests.length : 0;
-  const toConfirm = isHost ? store.payments.filter((p) => p.stayId === stay.id && p.status === "pending" && p.claimedPaidAt).length : 0;
-  const myTasks = (stay.tasks ?? []).filter((x) => !x.done && x.assigneeId === me);
+  const router = useRouter();
+  const now = useNow();
+  const needs = now === null ? [] : houseNeedsOf(store, stay, store.currentUserId, now);
+  if (needs.length === 0) return null;
   const jump = (tile: Tile) => document.querySelector<HTMLElement>(`[data-hub-tile="${tile}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-  type Item = { key: string; text: string; action: string; onClick: () => void };
-  const items: Item[] = [
-    ...(myPayment ? [{ key: "pay", text: t("payDue", { amount: fmtMoney(myPayment.total, stay.currency) }), action: t("pay"), onClick: onPay }] : []),
-    ...(requests > 0 ? [{ key: "requests", text: t("requests", { count: requests }), action: t("review"), onClick: () => jump("crew") }] : []),
-    ...(toConfirm > 0 ? [{ key: "confirm", text: t("confirmPaid", { count: toConfirm }), action: t("review"), onClick: () => jump("costs") }] : []),
-    ...openPolls.map((m) => ({ key: m.id, text: t("vote", { question: m.card.question }), action: t("voteAction"), onClick: () => jump("votes") })),
-    ...myTasks.map((x) => ({ key: x.id, text: t("task", { title: x.title }), action: t("open"), onClick: () => jump("tasks") })),
-  ];
+  const chat = () => router.push(`/messages/${crewThreadId(stay.id)}`);
+  const row = (n: HouseNeed): { icon: LucideIcon; text: string; action: string; onClick: () => void } => {
+    switch (n.kind) {
+      case "pay":
+        return { icon: CreditCard, text: t("payDue", { amount: fmtMoney(n.amount, n.currency) }), action: t("pay"), onClick: onPay };
+      case "requests":
+        return { icon: UserPlus, text: t("requests", { count: n.count }), action: t("review"), onClick: onReview };
+      case "confirmPaid":
+        return { icon: CircleCheck, text: t("confirmPaid", { count: n.count }), action: t("review"), onClick: () => jump("costs") };
+      case "lottery":
+        return { icon: Dices, text: t("lottery"), action: t("draw"), onClick: chat };
+      case "roomPick":
+        return { icon: BedDouble, text: t("roomPick"), action: t("pick"), onClick: chat };
+      case "vote":
+        return { icon: Vote, text: t("vote", { question: n.question }), action: t("voteAction"), onClick: () => jump("votes") };
+      case "task":
+        return { icon: ListChecks, text: t("task", { title: n.title }), action: t("open"), onClick: () => jump("votes") };
+    }
+  };
   return (
     <TileBox id={id} lit={lit} title={t("openTitle")}>
-      {items.length === 0 ? (
-        <p className="flex items-center gap-2 text-body text-muted">
-          <Check aria-hidden className="size-4 text-ink" />
-          {t("allSet")}
-        </p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {items.slice(0, 5).map((item) => (
-            <li key={item.key} data-hub-open={item.key} className="flex items-center gap-3">
-              <span className="min-w-0 flex-1 text-body text-ink">{item.text}</span>
-              <SmallAction on onClick={item.onClick}>
-                {item.action}
+      <ul className="flex flex-col gap-2">
+        {needs.map((n) => {
+          const r = row(n);
+          return (
+            <li key={n.key} data-hub-open={n.kind} className="flex items-center gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-(--raised-plain) text-ink">
+                <r.icon aria-hidden className="size-4" strokeWidth={1.9} />
+              </span>
+              <span className="min-w-0 flex-1 text-body text-ink">{r.text}</span>
+              <SmallAction on onClick={r.onClick}>
+                {r.action}
               </SmallAction>
             </li>
-          ))}
-        </ul>
-      )}
+          );
+        })}
+      </ul>
     </TileBox>
   );
 }
@@ -346,7 +373,7 @@ function NextTile({ id, lit, stay, today }: { id: Tile; lit: boolean; stay: Stay
           {upcoming.map((e) => (
             <li key={e.key} className="flex items-baseline gap-3">
               <span className="w-24 shrink-0 text-small text-muted">{fmt.dateTime(new Date(`${e.date}T12:00:00Z`), { weekday: "short", day: "numeric", month: "short" })}</span>
-              <span className="min-w-0 truncate text-body text-ink">{e.kind === "in" ? tNext("in") : e.kind === "out" ? tNext("out") : e.title}{e.time ? ` · ${e.time}` : ""}</span>
+              <span className="min-w-0 text-body text-ink">{e.kind === "in" ? tNext("in") : e.kind === "out" ? tNext("out") : e.title}{e.time ? ` · ${e.time}` : ""}</span>
             </li>
           ))}
         </ul>
@@ -357,57 +384,72 @@ function NextTile({ id, lit, stay, today }: { id: Tile; lit: boolean; stay: Stay
 
 // ── Crew ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-function CrewTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: Stay; isHost: boolean }) {
+/** "Crew · x of y": the faces, free spots as +, Invite and Share; the host's requests open their own list, the crew sees how many are open. */
+function CrewTile({ id, lit, stay, isHost, onReview }: { id: Tile; lit: boolean; stay: Stay; isHost: boolean; onReview: () => void }) {
   const t = useTranslations("houseHub.crew");
   const store = useStore();
   const canInvite = useCanInvite(stay.id);
   const [inviting, setInviting] = useState(false);
   const [all, setAll] = useState(false);
   const crew = getCrew(store, stay);
-  const free = Math.max(0, stay.spotsTotal - crewInOf(store, stay));
-  const requests = isHost ? openRequestsOf(store, stay).requests.length : 0;
   const inCount = crewInOf(store, stay);
-  // "Fill your spots" (CLAUDE.md "Marketing-Maschine"): host and members, while spots are free – progress and the share sheet (every link
-  // carries ?ref={you}&src={channel}, later the creator code).
+  const free = Math.max(0, stay.spotsTotal - inCount);
+  const { requests, waitlistRequests } = openRequestsOf(store, stay);
+  const open = requests.length + waitlistRequests.length;
   const share = useHouseShareSheet(stay);
+  const showToast = useToast();
+  const now = useNow();
+  // Only before move-in; a removed spot is always a FREE one (never the crew's, never one held by an invite).
+  const editable = isHost && now !== null && stay.startDate > new Date(now).toISOString().slice(0, 10);
+  const taken = inCount + heldInvites(store.joinRequests, stay.id).length;
+  const canAdd = editable && stay.spotsTotal < SPOTS_LIMITS.max;
+  const canRemove = editable && stay.spotsTotal > Math.max(SPOTS_LIMITS.min, taken);
+  const changeSpots = (delta: 1 | -1) => {
+    store.changeSpots(stay.id, delta);
+    showToast(t("spotsChanged"));
+  };
   return (
-    <TileBox
-      id={id}
-      lit={lit}
-      title={t("members", { count: crew.length })}
-      action={canInvite ? <SmallAction onClick={() => setInviting(true)}>{t("invite")}</SmallAction> : undefined}
-    >
-      <button type="button" data-hub-crew-all onClick={() => setAll(true)} className="flex items-center gap-1.5 self-start" aria-label={t("seeAll")}>
-        {crew.slice(0, 8).map((u) => (
-          <PersonPhoto key={u.id} src={u.photos[0]} alt="" name={u.name} size={36} className="size-9 rounded-full" />
-        ))}
-        {Array.from({ length: Math.min(free, 4) }, (_, i) => (
-          <span key={`free-${i}`} aria-hidden className="grid size-9 place-items-center rounded-full border border-dashed border-ink/25 text-muted">
-            <Plus className="size-3.5" />
-          </span>
-        ))}
-      </button>
+    <TileBox id={id} lit={lit} title={t("crewOf", { in: inCount, total: stay.spotsTotal })}>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button type="button" data-hub-crew-all onClick={() => setAll(true)} className="flex flex-wrap items-center gap-1.5" aria-label={t("seeAll")}>
+          {crew.slice(0, 8).map((u) => (
+            <PersonPhoto key={u.id} src={u.photos[0]} alt="" name={u.name} size={36} className="size-9 shrink-0 rounded-full" />
+          ))}
+        </button>
+        {Array.from({ length: Math.min(free, 4) }, (_, i) =>
+          canInvite ? (
+            <button key={`free-${i}`} type="button" onClick={() => setInviting(true)} aria-label={t("invite")} className="grid size-9 shrink-0 place-items-center rounded-full border border-dashed border-ink/30 text-muted hover:border-ink/60 hover:text-ink">
+              <Plus aria-hidden className="size-3.5" />
+            </button>
+          ) : (
+            <span key={`free-${i}`} aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full border border-dashed border-ink/25 text-muted">
+              <Plus className="size-3.5" />
+            </span>
+          ),
+        )}
+      </div>
       <p className="text-small text-muted">{free > 0 ? t("spotsLeft", { count: free }) : t("full")}</p>
-      {free > 0 && canInvite && (
-        <div data-fill-spots className="flex flex-col gap-2 rounded-2xl bg-(--group-bg) p-3">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-body font-semibold text-ink">{t("fill")}</span>
-            <SmallAction onClick={share.open}>{t("fillShare")}</SmallAction>
-          </div>
-          <div role="progressbar" aria-valuemin={0} aria-valuemax={stay.spotsTotal} aria-valuenow={inCount} aria-label={t("fillProgress", { in: inCount, total: stay.spotsTotal })} className="h-1.5 overflow-hidden rounded-full bg-ink/10">
-            <div className="h-full rounded-full bg-ink" style={{ width: `${Math.round((inCount / Math.max(1, stay.spotsTotal)) * 100)}%` }} />
-          </div>
-          <span className="text-small text-muted">{t("fillProgress", { in: inCount, total: stay.spotsTotal })}</span>
-          {share.sheet}
+      {(canInvite || free > 0 || canAdd) && (
+        <div className="flex flex-wrap gap-2">
+          {canInvite && <SmallAction onClick={() => setInviting(true)}>{t("invite")}</SmallAction>}
+          {free > 0 && <SmallAction onClick={share.open}>{t("fillShare")}</SmallAction>}
+          {/* The host changes the spots one free spot at a time (CLAUDE.md "House-Seite: freie Plätze als Einzelkarten"): the price per
+              person follows (getHousePrice), the crew chat gets a card with it. */}
+          {canAdd && <SmallAction onClick={() => changeSpots(1)}>{t("addSpot")}</SmallAction>}
+          {canRemove && <SmallAction onClick={() => changeSpots(-1)}>{t("removeSpot")}</SmallAction>}
         </div>
       )}
-      {isHost && requests > 0 && (
-        <div data-hub-requests className="border-t border-(--line) pt-3">
-          <p className="mb-2 text-small font-semibold text-ink">{t("requestsCount", { count: requests })}</p>
-          <HouseRequests stay={stay} />
-        </div>
-      )}
-      <Sheet open={all} onClose={() => setAll(false)} title={t("members", { count: crew.length })}>
+      {open > 0 &&
+        (isHost ? (
+          <button type="button" data-hub-requests-open onClick={onReview} className="flex items-center justify-between gap-3 rounded-2xl bg-(--raised-plain) px-3 py-2.5 text-left hover:bg-ink/5">
+            <span className="text-body font-semibold text-ink">{t("requestsCount", { count: open })}</span>
+            <span className="text-small font-semibold text-ink">{t("review")} ›</span>
+          </button>
+        ) : (
+          <p data-hub-requests-info className="text-small text-muted">{t("requestsOpen", { count: open })}</p>
+        ))}
+      {share.sheet}
+      <Sheet open={all} onClose={() => setAll(false)} title={t("crewOf", { in: inCount, total: stay.spotsTotal })}>
         <CrewRows stay={stay} manage={isHost} />
         {isHost && <WaitlistRows stay={stay} />}
       </Sheet>
@@ -418,34 +460,28 @@ function CrewTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: Sta
 
 // ── Costs ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Costs (CLAUDE.md "Costs statt Money"): the place's total, your share as one end price ("What's included" folds the Simpulo service), who paid. Hosts earn nothing here. */
+/** Costs (CLAUDE.md "Costs statt Money"): your share and its status, "x of y paid" – opens to the people; the host asks for shares. */
 function CostsTile({ id, lit, stay, isHost, onPay }: { id: Tile; lit: boolean; stay: Stay; isHost: boolean; onPay: () => void }) {
   const t = useTranslations("houseHub.costs");
   const store = useStore();
   const me = store.currentUserId;
   const [asking, setAsking] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
   const payments = store.payments.filter((p) => p.stayId === stay.id && p.status !== "refunded");
   const paid = payments.filter((p) => p.status === "paid").length;
   const mine = payments.find((p) => p.userId === me);
   const total = stay.totalPrice ?? (stay.pricePerPerson ? stay.pricePerPerson * stay.spotsTotal : null);
   const share = mine?.share ?? (total ? Math.round(total / Math.max(1, stay.spotsTotal)) : null);
   const people = payments.map((p) => ({ p, u: findUser(store, p.userId) }));
+  const ask = isHost ? <SmallAction onClick={() => setAsking(true)}>{t("ask")}</SmallAction> : undefined;
   return (
-    <TileBox id={id} lit={lit} title={t("title")} action={isHost ? <SmallAction onClick={() => setAsking(true)}>{t("ask")}</SmallAction> : undefined}>
-      {total === null && payments.length === 0 ? (
-        <Empty text={t("none")} action={isHost ? <SmallAction on onClick={() => setAsking(true)}>{t("ask")}</SmallAction> : undefined} />
+    <TileBox id={id} lit={lit} title={t("title")} action={share !== null || payments.length > 0 ? ask : undefined}>
+      {share === null && payments.length === 0 ? (
+        <Empty text={t("none")} action={ask} />
       ) : (
         <>
-          <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-body">
-            {total !== null && (
-              <>
-                <dt className="text-muted">{t("placeTotal")}</dt>
-                <dd className="text-right text-ink">{fmtMoney(total, stay.currency)}</dd>
-              </>
-            )}
-          </dl>
           {share !== null && (
-            // Your share as one end price; rent share · Simpulo service folded under "What's included" (the host pays no service).
+            // Your share as one end price; the rent share · Simpulo service folded under "What's included" (the host pays no service).
             <ShareBreakdown rentShare={share} service={mine ? mine.fee : priceForMember(stay, isHost ? me : null, share).service} currency={stay.currency} inViewerCurrency />
           )}
           {mine && (
@@ -462,25 +498,30 @@ function CostsTile({ id, lit, stay, isHost, onPay }: { id: Tile; lit: boolean; s
             </div>
           )}
           {payments.length > 0 && (
-            <div className="border-t border-(--line) pt-3">
-              <p className="mb-2 text-small font-semibold text-ink">{t("paidOf", { paid, total: payments.length })}</p>
-              <ul className="flex flex-col gap-1.5">
-                {people.slice(0, 6).map(({ p, u }) => (
-                  <li key={p.id} className="flex items-center gap-2 text-small">
-                    <PersonPhoto src={u?.photos[0]} alt="" name={u?.name} size={24} className="size-6 rounded-full" />
-                    <span className="min-w-0 flex-1 truncate text-ink">{p.userId === me ? t("you") : (u?.name.split(" ")[0] ?? "")}</span>
-                    {p.status === "paid" ? (
-                      <span className="text-muted">{t("paidShort")}</span>
-                    ) : isHost && p.claimedPaidAt ? (
-                      <SmallAction on onClick={() => store.confirmSharePaid(p.id)}>
-                        {t("confirm")}
-                      </SmallAction>
-                    ) : (
-                      <span className="text-muted">{p.claimedPaidAt ? t("marked") : t("openShort")}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
+            <div className="flex flex-col gap-2">
+              <button type="button" aria-expanded={listOpen} onClick={() => setListOpen((o) => !o)} className="flex items-center justify-between gap-3 text-left text-small font-semibold text-ink">
+                {t("paidOf", { paid, total: payments.length })}
+                <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted transition-transform", listOpen && "rotate-180")} />
+              </button>
+              {listOpen && (
+                <ul className="flex flex-col gap-1.5">
+                  {people.map(({ p, u }) => (
+                    <li key={p.id} className="flex items-center gap-2 text-small">
+                      <PersonPhoto src={u?.photos[0]} alt="" name={u?.name} size={24} className="size-6 shrink-0 rounded-full" />
+                      <span className="min-w-0 flex-1 text-ink">{p.userId === me ? t("you") : (u?.name.split(" ")[0] ?? "")}</span>
+                      {p.status === "paid" ? (
+                        <span className="text-muted">{t("paidShort")}</span>
+                      ) : isHost && p.claimedPaidAt ? (
+                        <SmallAction on onClick={() => store.confirmSharePaid(p.id)}>
+                          {t("confirm")}
+                        </SmallAction>
+                      ) : (
+                        <span className="text-muted">{p.claimedPaidAt ? t("marked") : t("openShort")}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
         </>
@@ -494,9 +535,10 @@ function CostsTile({ id, lit, stay, isHost, onPay }: { id: Tile; lit: boolean; s
   );
 }
 
-// ── Votes ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Plan: votes and tasks ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-function VotesTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: Stay; isHost: boolean }) {
+/** Plan (CLAUDE.md "Nachrichten vs. Aufgaben vs. House-Seite"): the votes and the tasks in one place, each with its section; "+ Propose". */
+function PlanTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: Stay; isHost: boolean }) {
   const t = useTranslations("houseHub.plan");
   const store = useStore();
   const me = store.currentUserId ?? "";
@@ -506,7 +548,6 @@ function VotesTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: St
   const polls = (cardsOf(thread?.messages ?? [], "poll") as PollMessage[]).toSorted((a, b) => Number(Boolean(a.card.deadline && a.card.deadline < nowIso)) - Number(Boolean(b.card.deadline && b.card.deadline < nowIso)));
   // The crew may start votes too – unless the host keeps them (Settings).
   const canVote = Boolean(thread) && (isHost || (stay.votesBy ?? "all") === "all");
-  const propose = canVote ? <SmallAction onClick={() => setProposing(true)}>{t("propose")}</SmallAction> : undefined;
   const vote = (m: PollMessage, optionId: string) => {
     if (!thread) return;
     const options = m.card.options.map((o) => {
@@ -517,29 +558,36 @@ function VotesTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: St
     store.updateChatCard(thread.id, m.id, { ...m.card, options });
   };
   return (
-    <TileBox id={id} lit={lit} title={t("votes")} action={polls.length > 0 ? propose : undefined}>
-      {polls.length === 0 ? (
-        <Empty text={canVote ? t("noVotesYet") : t("hostStartsVotes")} action={propose} />
-      ) : (
-        <ul className="flex flex-col gap-4">
-          {polls.slice(0, 3).map((m) => {
-            const closed = Boolean(m.card.deadline && m.card.deadline < nowIso);
-            const top = Math.max(...m.card.options.map((o) => o.votes.length));
-            return (
-              <li key={m.id} data-hub-poll={m.id} className="flex flex-col gap-2">
-                <p className="text-body text-ink">{m.card.question}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {m.card.options.map((o) => (
-                    <PanelCapsule key={o.id} on={o.votes.includes(me)} disabled={closed} onClick={() => vote(m, o.id)} className={cn("h-8 px-3 text-small", top > 0 && o.votes.length === top && "font-semibold")}>
-                      {o.label} · {o.votes.length}
-                    </PanelCapsule>
-                  ))}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+    <TileBox id={id} lit={lit} title={t("plan")} action={canVote ? <SmallAction onClick={() => setProposing(true)}>{t("propose")}</SmallAction> : undefined}>
+      <section data-hub-votes className="flex flex-col gap-2">
+        <h3 className="text-small font-semibold text-muted">{t("votes")}</h3>
+        {polls.length === 0 ? (
+          <p className="text-body text-muted">{canVote ? t("noVotesYet") : t("hostStartsVotes")}</p>
+        ) : (
+          <ul className="flex flex-col gap-4">
+            {polls.slice(0, 3).map((m) => {
+              const closed = Boolean(m.card.deadline && m.card.deadline < nowIso);
+              const top = Math.max(...m.card.options.map((o) => o.votes.length));
+              return (
+                <li key={m.id} data-hub-poll={m.id} className="flex flex-col gap-2">
+                  <p className="text-body text-ink">{m.card.question}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {m.card.options.map((o) => (
+                      <PanelCapsule key={o.id} on={o.votes.includes(me)} disabled={closed} onClick={() => vote(m, o.id)} className={cn("h-8 px-3 text-small", top > 0 && o.votes.length === top && "font-semibold")}>
+                        {o.label} · {o.votes.length}
+                      </PanelCapsule>
+                    ))}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+      <section data-hub-tile-tasks className="flex flex-col gap-2 pt-2">
+        <h3 className="text-small font-semibold text-muted">{t("tasks")}</h3>
+        <TaskList stay={stay} />
+      </section>
       {thread && (
         <Sheet open={proposing} onClose={() => setProposing(false)} title={t("propose")}>
           <NewPollForm threadId={thread.id} onSent={() => setProposing(false)} />
@@ -549,32 +597,33 @@ function VotesTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: St
   );
 }
 
-// ── Tasks ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-
-function TasksTile({ id, lit, stay }: { id: Tile; lit: boolean; stay: Stay }) {
-  const t = useTranslations("houseHub.plan");
-  return (
-    <TileBox id={id} lit={lit} title={t("tasks")}>
-      <TaskList stay={stay} />
-    </TileBox>
-  );
-}
-
 // ── House rules ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** The host changes the rules directly; the crew suggests a change – it becomes a vote in the House chat. */
+/** The rules as capsules; the host edits them (✎), the crew suggests a change – it becomes a vote in the House chat. */
 function RulesTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: Stay; isHost: boolean }) {
   const t = useTranslations("houseHub.plan");
   const store = useStore();
   const thread = getCrewThread(store, stay.id);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
-  const rules = stay.houseRules ?? [];
+  const rules = (stay.houseRules ?? []).map((r) => r.trim()).filter(Boolean);
   const open = () => {
     setText(isHost ? rules.join("\n") : "");
     setEditing(true);
   };
-  const action = isHost || thread ? <SmallAction onClick={open}>{isHost ? t("editRules") : t("suggest")}</SmallAction> : undefined;
+  const action =
+    isHost || thread ? (
+      <SmallAction onClick={open}>
+        {isHost ? (
+          <span className="inline-flex items-center gap-1.5">
+            <Pencil aria-hidden className="size-3.5" />
+            {t("editRules")}
+          </span>
+        ) : (
+          t("suggest")
+        )}
+      </SmallAction>
+    ) : undefined;
   const save = () => {
     if (isHost) store.patchHouse(stay.id, { houseRules: text.split("\n").map((r) => r.trim()).filter(Boolean) });
     else if (thread && text.trim()) store.sendChatCard(thread.id, { kind: "poll", question: t("suggestQuestion", { rule: text.trim() }), options: [{ id: "o0", label: t("yes"), votes: [] }, { id: "o1", label: t("no"), votes: [] }], multi: false });
@@ -585,9 +634,11 @@ function RulesTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: St
       {rules.length === 0 ? (
         <Empty text={isHost ? t("noRulesHost") : t("noRules")} action={action} />
       ) : (
-        <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-ink">
-          {rules.slice(0, 6).map((r) => (
-            <li key={r}>{r}</li>
+        <ul className="flex flex-wrap gap-2">
+          {rules.map((r, i) => (
+            <li key={`${stay.id}-${i}`} className="rounded-full bg-(--raised-plain) px-3.5 py-1.5 text-nav text-ink">
+              {r}
+            </li>
           ))}
         </ul>
       )}
@@ -606,49 +657,53 @@ function RulesTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: St
 
 // ── The place ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** The place: its link (this page is the crew's only, never public) and the check-in; the host edits them. */
+/** The place: the platform's icon + status, the link ↗ (this page is the crew's only) and the check-in – or "none yet"; the host edits. */
 function PlaceTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: Stay; isHost: boolean }) {
   const t = useTranslations("houseHub.place");
   const store = useStore();
   const [editing, setEditing] = useState(false);
-  const link = stay.listing?.url ?? stay.accommodationLink;
-  let domain = "";
-  try {
-    domain = link ? new URL(link).hostname.replace(/^www\./, "") : "";
-  } catch {
-    domain = "";
-  }
+  const link = stay.listing?.url ?? stay.accommodationLink ?? stay.placeChoice?.url;
+  const placeObj = store.places.find((p) => p.id === (stay.simpuloPlaceId ?? stay.placeId));
   const practical = stay.practical ?? {};
   const [address, setAddress] = useState(practical.address ?? "");
   const [checkIn, setCheckIn] = useState(practical.checkIn ?? "");
   const [bring, setBring] = useState(practical.bring ?? "");
   const edit = isHost ? <SmallAction onClick={() => setEditing(true)}>{t("edit")}</SmallAction> : undefined;
-  const empty = !link && !practical.address && !practical.checkIn;
+  const none = !link && !placeObj;
   return (
-    <TileBox id={id} lit={lit} title={t("link")} action={empty ? undefined : edit}>
-      {empty ? (
+    <TileBox id={id} lit={lit} title={t("link")} action={none ? undefined : edit}>
+      {none ? (
         <Empty text={isHost ? t("noneHost") : t("noLink")} action={edit} />
       ) : (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-body">
-          {link && domain && (
-            <>
-              <dt className="text-muted">{t("listing")}</dt>
-              <dd className="min-w-0 truncate">
-                <a href={link} target="_blank" rel="noopener noreferrer" className="font-medium text-ink hover:underline">
-                  {domain} ↗
-                </a>
-              </dd>
-            </>
+        <div className="flex flex-col gap-2">
+          <PlaceStatusLine stay={stay} />
+          {link && (
+            <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit items-center gap-1 text-body font-semibold text-ink hover:underline">
+              {t("view")} ↗
+            </a>
           )}
-          {practical.address && (
-            <>
-              <dt className="text-muted">{t("address")}</dt>
-              <dd className="text-ink">{practical.address}</dd>
-            </>
+          {placeObj && !link && (
+            <Link href={`/places/${placeObj.id}`} className="inline-flex w-fit items-center gap-1 text-body font-semibold text-ink hover:underline">
+              {placeObj.name} ›
+            </Link>
           )}
-          <dt className="text-muted">{t("checkInShort")}</dt>
-          <dd className="text-ink">{practical.checkIn ?? t("noInfo")}</dd>
-        </dl>
+          {(practical.address || practical.checkIn) && (
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 pt-1 text-small">
+              {practical.address && (
+                <>
+                  <dt className="text-muted">{t("address")}</dt>
+                  <dd className="text-ink">{practical.address}</dd>
+                </>
+              )}
+              {practical.checkIn && (
+                <>
+                  <dt className="text-muted">{t("checkInShort")}</dt>
+                  <dd className="text-ink">{practical.checkIn}</dd>
+                </>
+              )}
+            </dl>
+          )}
+        </div>
       )}
       {isHost && (
         <Sheet open={editing} onClose={() => setEditing(false)} title={t("info")}>
@@ -744,18 +799,16 @@ function RequestMoneyForm({ stay }: { stay: Stay }) {
   const store = useStore();
   const [amount, setAmount] = useState("");
   const [per, setPer] = useState<"person" | "total">("person");
-  const [due, setDue] = useState("");
   const [sent, setSent] = useState(false);
-  const thread = getCrewThread(store, stay.id);
   const guests = Math.max(1, crewInOf(store, stay) - 1);
   const value = Number(amount.replace(",", "."));
   const perPerson = per === "person" ? value : value / guests;
-  const ok = Boolean(thread) && value > 0 && due !== "";
+  const ok = value > 0;
   const send = () => {
-    if (!ok || !thread) return;
-    store.sendChatCard(thread.id, { kind: "payment", amountPerPerson: Math.round(perPerson), currency: stay.currency, deadline: `${due}T23:59:00Z` });
+    if (!ok) return;
+    // "Request shares" (CLAUDE.md "Beitreten und Bezahlen getrennt"): every member owes theirs from now – PAY_DEADLINE_H hours, the rent card in the chat.
+    store.requestShares(stay.id, Math.round(perPerson));
     setAmount("");
-    setDue("");
     setSent(true);
   };
   return (
@@ -769,10 +822,7 @@ function RequestMoneyForm({ stay }: { stay: Stay }) {
           {t("total")}
         </PanelCapsule>
       </div>
-      <label className="flex flex-wrap items-center gap-2 text-small text-muted">
-        {t("due")}
-        <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} className="w-48" />
-      </label>
+      <p className="text-small text-muted">{t("deadlineNote", { hours: PAY_DEADLINE_H })}</p>
       {per === "total" && value > 0 && <p className="text-small text-muted">{t("eachPays", { amount: fmtMoney(Math.round(perPerson), stay.currency), count: guests })}</p>}
       <div className="flex items-center gap-3">
         <PanelCapsule on disabled={!ok} onClick={send}>

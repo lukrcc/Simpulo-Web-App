@@ -2,7 +2,9 @@
 
 import { getOpenSpotsFor } from "@/lib/crewMix";
 import { openRequestsOf } from "@/lib/invites/group";
-import { acceptedInviteStatus, canWithdrawInvite, inviteRoom } from "./invites/spots";
+import { acceptedInviteStatus, canWithdrawInvite, heldInvites, inviteRoom } from "./invites/spots";
+import { housePricePerPerson } from "./pricing";
+import { SPOTS_LIMITS } from "@/config/policies";
 import { joinModeOf } from "@/lib/houseModel";
 import type { OpenEntry } from "@/config/open-house-entries";
 import type { EmptyWay } from "@/config/search-empty";
@@ -311,6 +313,9 @@ type StoreAction =
   | { type: "claimSharePaid"; paymentId: string; at: string }
   | { type: "confirmSharePaid"; paymentId: string; at: string }
   | { type: "addHouseTask"; stayId: string; id: string; title: string; at: string }
+  | { type: "changeSpots"; stayId: string; delta: 1 | -1; id: string; at: string }
+  | { type: "joinInstant"; stayId: string; id: string; at: string }
+  | { type: "requestShares"; stayId: string; amountPerPerson: number; id: string; at: string }
   | { type: "updateHouseTask"; stayId: string; taskId: string; patch: { assigneeId?: string | null; done?: boolean } }
   | { type: "updateChatCard"; threadId: string; messageId: string; card: ChatCard }
   | { type: "nudgeCard"; threadId: string; messageId: string; at: string; amounts: Record<string, string> }
@@ -602,6 +607,10 @@ interface StoreActions {
   confirmSharePaid: (paymentId: string) => void;
   /** Plan › Tasks: anyone in adds a to-do (a card in the House chat too) */
   addHouseTask: (stayId: string, title: string) => void;
+  /** The host adds or removes one FREE spot (CLAUDE.md "House-Seite: freie Plätze als Einzelkarten") – the price per person follows, the House chat gets a card. */
+  changeSpots: (stayId: string, delta: 1 | -1) => void;
+  /** "Request shares" (host): every member owes their share from now – a pending payment each, PAY_DEADLINE_H to pay, the rent card in the chat */
+  requestShares: (stayId: string, amountPerPerson: number) => void;
   /** Plan › Tasks: take it on (assigneeId: me), give it back (null), tick it off */
   updateHouseTask: (stayId: string, taskId: string, patch: { assigneeId?: string | null; done?: boolean }) => void;
   /** A card changed in place (a vote, "Agree", "Got it") – no new message */
@@ -1157,7 +1166,7 @@ const GROWTH_KEY = "simpulo:growth";
  * The whole mock state, per data state, so a reload keeps requests, payments, messages (the login has its own key). Versioned: a new
  * MOCK_VERSION drops what an older build saved. Dev menu › "Reset mock data" clears it (resetMockData).
  */
-const MOCK_VERSION = 85;
+const MOCK_VERSION = 87;
 const MOCK_PREFIX = "simpulo:mock:";
 const mockKey = (phase: PlatformPhase) => `${MOCK_PREFIX}v${MOCK_VERSION}:${phase}`;
 /** Saved before the phases, under the data state's old name (launch → beta, full → live): moved over once. */
@@ -1480,19 +1489,21 @@ const REPORT_CONTEXT = 3;
 function settlePayments(state: StoreState, at: string, announce: boolean): StoreState {
   let next = state;
   for (const stay of state.stays) {
-    if (stay.accommodationStatus !== "locked" || !stay.pricePerPerson || (stay.status !== "published" && stay.status !== "booked")) continue;
+    // Shares are requested once the host booked the place (locked with a price) or asked for them ("Request shares", sharesRequestedAt) –
+    // only then is anything owed (CLAUDE.md "Beitreten und Bezahlen getrennt").
+    const requested = (stay.accommodationStatus === "locked" && stay.pricePerPerson) || stay.sharesRequestedAt;
+    if (!requested || (stay.status !== "published" && stay.status !== "booked")) continue;
     const payments = next.payments.filter((p) => p.stayId === stay.id && p.status !== "refunded");
     const open = payments.filter((p) => p.status === "pending");
-    const complete = stay.spotsFilled >= stay.spotsTotal;
     const patch = (fields: Partial<Stay>) => {
       next = { ...next, stays: next.stays.map((s) => (s.id === stay.id ? { ...s, ...fields } : s)) };
     };
 
-    if (open.length > 0 && complete && !stay.paymentDueAt) {
+    if (open.length > 0 && !stay.paymentDueAt) {
       const due = new Date(Date.parse(at) + PAYMENT_WINDOW_HOURS * HOUR_MS).toISOString();
       patch({ paymentDueAt: due });
       if (announce) next = { ...next, notifications: notifyInApp(next, open.map((p) => p.userId), "paymentDue", { title: stay.title }, `${stay.id}-due-${at}`, stay.id) };
-    } else if (stay.paymentDueAt && (open.length === 0 || !complete)) {
+    } else if (stay.paymentDueAt && open.length === 0) {
       patch({ paymentDueAt: undefined });
     } else if (stay.paymentDueAt && stay.paymentDueAt <= at) {
       const lapsed = open.filter((p) => p.userId !== stay.hostId);
@@ -2577,14 +2588,14 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
         const extraRequests: JoinRequest[] = confirmedOthers.map((u) => ({ id: `${request.id}-${u}`, stayId: stay.id, userId: u, message: "", status: "accepted", createdAt: groupMessage.createdAt, pairedWith: request.id }));
         return {
           ...state,
-          joinRequests: [...state.joinRequests.map((r) => (r.id === request.id ? { ...r, status: "accepted" as const } : r)), ...extraRequests],
+          joinRequests: [...state.joinRequests.map((r) => (r.id === request.id ? { ...r, status: "accepted" as const, acceptedAt: groupMessage.createdAt } : r)), ...extraRequests.map((r) => ({ ...r, acceptedAt: groupMessage.createdAt }))],
           payments:
             stay.accommodationStatus === "locked" && stay.pricePerPerson
               ? [...state.payments, ...joined.map((u) => ({ id: `pay-${stay.id}-${u}`, ...paymentFor(stay, u, stay.pricePerPerson!, request), status: "pending" as const }))]
               : state.payments,
           stays: state.stays.map((s) => (s.id === stay.id ? { ...s, spotsFilled: filled, spotsReserved: (s.spotsReserved ?? 0) + held } : s)),
           threads: joined.reduce((threads, u) => threadsAfterJoin({ ...state, threads }, stay, u, { ...groupMessage, id: `${groupMessage.id}-${u}` }, filled >= stay.spotsTotal), state.threads),
-          notifications: notifyInApp(state, joined, "accepted", { title: stay.title }, groupMessage.id, stay.id, undefined, stay.pricePerPerson || stay.budgetPerPerson || stay.rooms?.length ? { href: `/house/${stay.slug}?movein=${stay.id}` } : undefined),
+          notifications: notifyInApp(state, joined, "accepted", { title: stay.title }, groupMessage.id, stay.id, undefined, { href: `/houses/${stay.id}` }),
           events: [...state.events, event(groupMessage.id, "request_accepted", groupMessage.createdAt, { houseId: stay.id, userId: request.userId, ...attributionOf(request) })],
         };
       }
@@ -2592,7 +2603,7 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       const systemMessage = { ...action.systemMessage, threadId: crewThreadId(stay.id) };
       return {
         ...state,
-        joinRequests: state.joinRequests.map((r) => (r.id === request.id ? { ...r, status: "accepted" } : r)),
+        joinRequests: state.joinRequests.map((r) => (r.id === request.id ? { ...r, status: "accepted", acceptedAt: action.systemMessage.createdAt } : r)),
         // Joining a locked House means owing a share like everyone else.
         payments:
           stay.accommodationStatus === "locked" && stay.pricePerPerson
@@ -2621,7 +2632,7 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
           stay.id,
           undefined,
           // The host said yes: straight to the checkout (CLAUDE.md "Bezahlen im Stripe-Testmodus") when the House has a price.
-          stay.pricePerPerson || stay.budgetPerPerson || stay.rooms?.length ? { href: `/house/${stay.slug}?movein=${stay.id}` } : undefined,
+          { href: `/houses/${stay.id}` },
         ),
         events: [
           ...state.events,
@@ -2969,6 +2980,67 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       return { ...state, stays, threads: hasThread ? updateThread(state.threads, threadId, (t) => ({ ...t, messages: [...t.messages, message] })) : state.threads };
     }
 
+    // Instant join (CLAUDE.md "Beitreten und Bezahlen getrennt"): an open House makes you a member right away – no payment, no host
+    // decision. The same checks as a request; the House chat welcomes you ("… joined", the welcome line).
+    case "joinInstant": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (!stay || !me || stay.hostId === me || joinModeOf(stay) !== "open" || !stay.acceptingRequests || openSpots(stay) < 1) return state;
+      if (state.joinRequests.some((r) => r.stayId === stay.id && r.userId === me && r.status === "accepted")) return state;
+      const user = state.users.find((u) => u.id === me);
+      if (settingsOf(state.users.find((u) => u.id === stay.hostId)).blockedUserIds.includes(me)) return state;
+      if (audienceFit(stay, user) === "blocked") return state;
+      if (getOpenSpotsFor(stay, user?.gender, getCrew(state, stay).map((u) => u.gender)) === 0) return state;
+      const attribution = attributionFor(state, me, { ...firstTouch() } as JoinRequest);
+      const request: JoinRequest = { id: action.id, stayId: stay.id, userId: me, message: "", status: "accepted", createdAt: action.at, acceptedAt: action.at, ...attribution };
+      const filled = stay.spotsFilled + 1;
+      const nextStay = { ...stay, spotsFilled: filled };
+      const base = { ...state, joinRequests: [...state.joinRequests.filter((r) => !(r.stayId === stay.id && r.userId === me && r.status === "pending")), request] };
+      let threads = threadsAfterJoin(base, nextStay, me, { id: `${action.id}-joined`, createdAt: action.at }, filled >= stay.spotsTotal);
+      threads = postToHouse(threads, stay.id, [systemLine({ id: `${action.id}-welcome`, createdAt: action.at }, crewThreadId(stay.id), "welcome", { name: firstNameOf(state, me) })]);
+      // Shares already requested: the newcomer owes theirs too, within the same window.
+      const owes = stay.sharesRequestedAt && stay.sharePerPerson ? [{ id: `pay-${stay.id}-${me}`, ...paymentFor(stay, me, stay.sharePerPerson, request), status: "pending" as const }] : [];
+      return {
+        ...base,
+        stays: state.stays.map((s) => (s.id === stay.id ? nextStay : s)),
+        payments: [...state.payments, ...owes],
+        threads,
+        notifications: notifyInApp(state, [stay.hostId], "memberJoined", { name: firstNameOf(state, me), title: stay.title }, `${action.id}-host`, stay.id),
+        events: [...state.events, event(action.id, "request_sent", action.at, { houseId: stay.id, userId: me, ...attribution })],
+      };
+    }
+    // "Request shares" (host): from now every member owes their share – a pending payment each, PAY_DEADLINE_H hours to pay (the window
+    // in settlePayments), the rent card in the House chat, "Pay your share" in Needs you.
+    case "requestShares": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (!stay || !me || stay.hostId !== me || action.amountPerPerson <= 0) return state;
+      const members = crewIds(state, stay).filter((u) => u !== stay.hostId);
+      const owing = members.filter((u) => !state.payments.some((p) => p.stayId === stay.id && p.userId === u && p.status !== "refunded"));
+      const attribution = (u: string) => state.joinRequests.findLast((r) => r.stayId === stay.id && r.userId === u && r.status === "accepted") ?? ({} as JoinRequest);
+      const due = new Date(Date.parse(action.at) + PAYMENT_WINDOW_HOURS * HOUR_MS).toISOString();
+      const card: Message = { id: action.id, createdAt: action.at, threadId: crewThreadId(stay.id), senderId: "system", text: "", card: { kind: "payment", amountPerPerson: action.amountPerPerson, currency: stay.currency, deadline: due } };
+      return {
+        ...state,
+        stays: state.stays.map((s) => (s.id === stay.id ? { ...s, sharesRequestedAt: action.at, sharePerPerson: action.amountPerPerson, paymentDueAt: due } : s)),
+        payments: [...state.payments, ...owing.map((u) => ({ id: `pay-${stay.id}-${u}`, ...paymentFor(stay, u, action.amountPerPerson, attribution(u)), status: "pending" as const }))],
+        threads: postToHouse(state.threads, stay.id, [card]),
+        notifications: notifyInApp(state, owing, "paymentDue", { title: stay.title }, `${action.id}-due`, stay.id, undefined, { href: `/houses/${stay.id}?movein=${stay.id}` }),
+      };
+    }
+    case "changeSpots": {
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (!stay || !me || stay.hostId !== me || stay.startDate <= action.at.slice(0, 10)) return state;
+      const total = stay.spotsTotal + action.delta;
+      // Only a free spot goes (never one of the crew or one held by an invite); the limits from config/policies.ts.
+      const taken = crewInOf(state, stay) + heldInvites(state.joinRequests, stay.id).length;
+      if (total < Math.max(SPOTS_LIMITS.min, taken) || total > SPOTS_LIMITS.max) return state;
+      const next = { ...stay, spotsTotal: total };
+      const price = housePricePerPerson(next, next.currency);
+      const threadId = crewThreadId(stay.id);
+      const hasThread = state.threads.some((t) => t.id === threadId);
+      const message: Message = { id: `card-${action.id}`, threadId, senderId: "system", text: "", createdAt: action.at, card: { kind: "spots", change: action.delta > 0 ? "added" : "removed", total, price: price?.amount ?? null, currency: next.currency } };
+      return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? next : s)), threads: hasThread ? updateThread(state.threads, threadId, (t) => ({ ...t, messages: [...t.messages, message] })) : state.threads };
+    }
+
     case "updateHouseTask": {
       const stay = state.stays.find((s) => s.id === action.stayId);
       if (!stay || !me || !(stay.hostId === me || isCrewMember(state, stay, me))) return state;
@@ -3001,7 +3073,7 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
         const next = { ...state, notifications };
         notifications =
           card.kind === "payment"
-            ? notifyInApp(next, [id], "hostRemindedGuest", { host: name, title: stay.title }, `nudge-${message.id}-${id}-${action.at}`, stay.id, undefined, { href: `/house/${stay.slug}?movein=${stay.id}` })
+            ? notifyInApp(next, [id], "hostRemindedGuest", { host: name, title: stay.title }, `nudge-${message.id}-${id}-${action.at}`, stay.id, undefined, { href: `/houses/${stay.id}?movein=${stay.id}` })
             : notifyInApp(next, [id], "costNudge", { name, what: card.title, amount: action.amounts[id], title: stay.title }, `nudge-${message.id}-${id}-${action.at}`, stay.id, thread.id);
       }
       return { ...state, threads, notifications };
@@ -3030,10 +3102,10 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       const stay = state.stays.find((s) => s.id === action.stayId);
       if (!stay || !me || stay.hostId === me) return state;
       const existing = state.payments.find((p) => p.stayId === stay.id && p.userId === me && p.status !== "refunded");
+      const at = action.message.createdAt;
       const request = state.joinRequests.findLast((r) => r.stayId === stay.id && r.userId === me && r.status === "accepted");
       if (!existing && !request) return state;
       if (existing?.status === "paid" && existing.checkout) return state;
-      const at = action.message.createdAt;
       const share = action.record.total - action.record.fee - action.record.hostFee;
       const base: Payment = existing ?? { id: `pay-${stay.id}-${me}`, ...paymentFor(stay, me, share, request!), status: "pending" };
       const paid: Payment = { ...base, status: "paid", paidAt: at, checkout: action.record };
@@ -3058,7 +3130,7 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       const values = { title: stay.title, amount: action.amount ?? "" };
       const notifications =
         action.notice === "restFailed"
-          ? notifyInApp(state, [payment.userId], "restFailed", values, `rest-${payment.id}-${action.at}`, stay.id, undefined, { href: `/house/${stay.slug}?movein=${stay.id}&rest=1` })
+          ? notifyInApp(state, [payment.userId], "restFailed", values, `rest-${payment.id}-${action.at}`, stay.id, undefined, { href: `/houses/${stay.id}?movein=${stay.id}&rest=1` })
           : action.notice === "restPaid"
             ? notifyInApp(state, [payment.userId], "restPaid", values, `rest-${payment.id}-${action.at}`, stay.id)
             : action.notice === "refund"
@@ -3784,7 +3856,7 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       return {
         ...state,
         payments: state.payments.map((p) => (p.id === payment.id ? { ...p, remindedAt: action.at } : p)),
-        notifications: notifyInApp(state, [payment.userId], MANUAL_REMINDERS.hostToGuest.notice, { host: firstNameOf(state, stay.hostId), title: stay.title }, `remind-guest-${payment.id}`, stay.id, undefined, { href: `/house/${stay.slug}?movein=${stay.id}` }),
+        notifications: notifyInApp(state, [payment.userId], MANUAL_REMINDERS.hostToGuest.notice, { host: firstNameOf(state, stay.hostId), title: stay.title }, `remind-guest-${payment.id}`, stay.id, undefined, { href: `/houses/${stay.id}?movein=${stay.id}` }),
       };
     }
 
@@ -4411,16 +4483,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [],
   );
   const declineRequest = useCallback((requestId: string) => dispatch({ type: "declineRequest", requestId }), []);
-  const joinOpenHouse = useCallback(
-    (stayId: string) => {
-      const stay = state.stays.find((s) => s.id === stayId);
-      if (!stay || joinModeOf(stay) !== "open") return;
-      const id = requestToJoin(stayId, "");
-      // The reducer may have refused the request (full, blocked, wrong audience …) – then the acceptance finds nothing and does nothing.
-      dispatch({ type: "acceptRequest", requestId: id, systemMessage: { id: makeId("m"), createdAt: new Date().toISOString() } });
-    },
-    [state.stays, requestToJoin],
-  );
+  const joinOpenHouse = useCallback((stayId: string) => dispatch({ type: "joinInstant", stayId, id: makeId("r"), at: new Date(clockNow()).toISOString() }), []);
   const markThreadRead = useCallback(
     (threadId: string, at?: string) => {
       // `at`: a conversation that isn't a stored thread (Simpulo Support) says itself up to when it's read.
@@ -4448,6 +4511,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const claimSharePaid = useCallback((paymentId: string) => dispatch({ type: "claimSharePaid", paymentId, at: new Date().toISOString() }), []);
   const confirmSharePaid = useCallback((paymentId: string) => dispatch({ type: "confirmSharePaid", paymentId, at: new Date().toISOString() }), []);
   const addHouseTask = useCallback((stayId: string, title: string) => dispatch({ type: "addHouseTask", stayId, title, id: `tk-${Date.now().toString(36)}`, at: new Date().toISOString() }), []);
+  const requestShares = useCallback((stayId: string, amountPerPerson: number) => dispatch({ type: "requestShares", stayId, amountPerPerson, id: `rent-${Date.now().toString(36)}`, at: new Date(clockNow()).toISOString() }), []);
+  const changeSpots = useCallback((stayId: string, delta: 1 | -1) => dispatch({ type: "changeSpots", stayId, delta, id: `sp-${Date.now().toString(36)}`, at: new Date().toISOString() }), []);
   const updateHouseTask = useCallback((stayId: string, taskId: string, patch: { assigneeId?: string | null; done?: boolean }) => dispatch({ type: "updateHouseTask", stayId, taskId, patch }), []);
   const updateChatCard = useCallback((threadId: string, messageId: string, card: ChatCard) => dispatch({ type: "updateChatCard", threadId, messageId, card }), []);
   const pickPlace = useCallback((threadId: string, messageId: string) => dispatch({ type: "pickPlace", threadId, messageId }), []);
@@ -4769,6 +4834,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       claimSharePaid,
       confirmSharePaid,
       addHouseTask,
+      changeSpots,
+      requestShares,
       updateHouseTask,
       setArrived,
       startFirstNight,
@@ -4856,7 +4923,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       decideAppeal,
       decideReport,
     }),
-    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, withdrawInvite, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, answerGroupInvite, removeGroupMember, addGroupLink, continueGroupAlone, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, joinOpenHouse, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, patchHouse, autoStartHouse, openFormingHouse, claimSharePaid, confirmSharePaid, addHouseTask, updateHouseTask, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, spendCredit, recordReferral, setGroupPhoto, answerGroupPhoto, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, adminBlockOwner, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
+    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, withdrawInvite, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, answerGroupInvite, removeGroupMember, addGroupLink, continueGroupAlone, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, joinOpenHouse, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, patchHouse, autoStartHouse, openFormingHouse, claimSharePaid, confirmSharePaid, addHouseTask, changeSpots, requestShares, updateHouseTask, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, spendCredit, recordReferral, setGroupPhoto, answerGroupPhoto, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, adminBlockOwner, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
@@ -5038,10 +5105,11 @@ export function isThreadUnread(store: Pick<StoreState, "lastReadAt" | "currentUs
 export function unreadThreadCount(store: Pick<StoreState, "threads" | "lastReadAt" | "currentUserId" | "users">): number {
   const me = store.currentUserId;
   if (!me) return 0;
-  // Simpulo's own "updates" chat isn't a chat any more: what it says is in Messages › Updates (the notifications).
+  // Simpulo's own "updates" chat isn't a chat any more: what it says is in Messages › Updates (the notifications). The Simpulo thread
+  // (support, simpulo-{me}) is history only – it never counts into the badge (CLAUDE.md "Nachrichten vs. Aufgaben vs. House-Seite").
   const muted = settingsOf(store.users.find((u) => u.id === me)).mutedThreads ?? [];
   return store.threads.filter(
-    (t) => t.type !== "updates" && t.type !== "owner" && t.participantIds.includes(me) && !muted.includes(t.id) && isThreadUnread(store, t) && !(t.type === "direct" && t.participantIds.some((id) => id !== me && isBlocked(store, id))),
+    (t) => t.type !== "updates" && t.type !== "owner" && t.type !== "support" && t.participantIds.includes(me) && !muted.includes(t.id) && isThreadUnread(store, t) && !(t.type === "direct" && t.participantIds.some((id) => id !== me && isBlocked(store, id))),
   ).length;
 }
 
@@ -5051,7 +5119,7 @@ export function unreadMessageCount(store: Pick<StoreState, "threads" | "lastRead
   if (!me) return 0;
   const muted = settingsOf(store.users.find((u) => u.id === me)).mutedThreads ?? [];
   return store.threads
-    .filter((t) => t.type !== "updates" && t.type !== "owner" && t.participantIds.includes(me) && !muted.includes(t.id) && isThreadUnread(store, t) && !(t.type === "direct" && t.participantIds.some((id) => id !== me && isBlocked(store, id))))
+    .filter((t) => t.type !== "updates" && t.type !== "owner" && t.type !== "support" && t.participantIds.includes(me) && !muted.includes(t.id) && isThreadUnread(store, t) && !(t.type === "direct" && t.participantIds.some((id) => id !== me && isBlocked(store, id))))
     .reduce((sum, t) => {
       const readAt = t.lastReadAt?.[me];
       return sum + Math.max(1, t.messages.filter((m) => m.senderId !== me && (!readAt || m.createdAt > readAt)).length);

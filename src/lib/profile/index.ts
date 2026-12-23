@@ -81,7 +81,9 @@ export function getProfileActions(viewerId: string | null, personId: string, con
   const canInviteHere = invitableHouses(data, viewerId, personId, today).length > 0;
   if (context.kind === "house") {
     const stay = data.stays.find((s) => s.id === context.stayId);
-    if (stay && !(viewerId && inHouse(data, stay, viewerId)) && stay.acceptingRequests && live(stay) && stay.startDate > today) add("requestToJoin");
+    // Not when already in it, nor when already asked (a pending or waitlist request).
+    const asked = viewerId !== null && data.joinRequests.some((r) => r.stayId === context.stayId && r.userId === viewerId && (r.status === "pending" || r.status === "waitlist_requested"));
+    if (stay && !(viewerId && inHouse(data, stay, viewerId)) && !asked && stay.acceptingRequests && live(stay) && stay.startDate > today) add("requestToJoin");
     if (stay) add("askQuestion");
   }
   if (context.kind === "findPeople" && canInviteHere) add("inviteToHouse");

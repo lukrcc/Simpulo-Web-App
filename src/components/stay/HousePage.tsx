@@ -14,8 +14,6 @@
 import { useHydrated } from "@/lib/useHydrated";
 import { cardCoverOf, COVER_PHOTO_POOLS, coverCreditOf } from "@/lib/covers/getHouseCover";
 import { ChevronLeft, ChevronRight, Info, Lock, Share } from "lucide-react";
-import { useTaxonName } from "@/components/creator/TaxonomySteps";
-import { badgeTaxonOf } from "@/lib/data/taxonomy";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -40,11 +38,10 @@ import type { Stay, User } from "@/lib/types";
 import { cn, firstName, housePhotos, openSpots } from "@/lib/utils";
 import { LivedHere } from "./HouseDesktop";
 import { EarlierSeasons } from "./EarlierSeasons";
-import { HostQuote, HouseDetailRows } from "./HouseBody";
+import { HostQuote, HouseDetailsLeft, HouseFactsPanel } from "./HouseBody";
 import { CrewRow, type JoinOpts } from "./CrewRow";
 import { useToast } from "@/components/ui/Toast";
 import { JoinSheet } from "./JoinSheet";
-import { checkoutHref } from "@/lib/checkout";
 import { ManageRequestDialog, type RequestPanelSend } from "./RequestPanel";
 import { ProfileOriginProvider, type ProfileOrigin } from "@/components/profile/ProfileModal";
 
@@ -87,8 +84,9 @@ interface HousePageProps {
   after?: ReactNode;
 }
 
-/** The page's ONE width (CLAUDE.md "House-Detailseite neu"): the head row, the hero and the sections share it – centred, ~1200px. */
-const HOUSE_WIDTH = "mx-auto w-[min(calc(100%-2*var(--page-gutter)),1200px)]";
+/** The page's ONE width (CLAUDE.md "House-Seite: linksbündig, Fakten-Panel, Extras"): Explore's box – its left edge is the edge of
+ *  Explore's headings (--page-margin, at most --explore-max wide); the content in it is left-aligned, never centred. */
+const HOUSE_WIDTH = "mx-auto w-[min(calc(100%-2*var(--page-margin)),var(--explore-max))]";
 
 /** An auto-started House (CLAUDE.md "Find people – Auto-Start"): "Forming" – only its members see it; a member's "Open it" makes it request
  *  to join and lists it on Explore. */
@@ -149,30 +147,39 @@ export function HousePage({ archive = false, stay, host, crew, cta, onRequest, o
   return (
     <ProfileOriginProvider origin={profileOrigin}>
     {/* The cover's colour for the details (CLAUDE.md "House-Seite: Kopf mit Cover, Details in Farbe"): icons, quote marks, the "for you" chips. */}
-    <div data-house-page style={{ "--house-accent": stayAccentOf(stay, houseCoverSrc(stay)) ?? "var(--text-muted)" } as CSSProperties} className="relative flex flex-col">
+    <div data-house-page style={houseColours(stay)} className="relative flex flex-col">
       <HouseHeadBar stay={stay} capsule={capsule} onShare={onShare} moreMenu={moreMenu} />
       {/* Phones: the head row is fixed over the page (the mobile header steps aside) – this keeps its room; from 744px main keeps it (--header-h). */}
       <div aria-hidden className="h-[calc(var(--band-h)+72px)] md:hidden" />
       <HouseHead stay={stay} />
-      <div className={cn(HOUSE_WIDTH, "flex flex-col gap-(--section-gap) pt-6")}>
+      {/* ~20px from the title to the crew row – the crew stays fully in view at 1280×800. */}
+      <div className={cn(HOUSE_WIDTH, "flex flex-col gap-(--section-gap) pt-5")}>
         {stay.forming && <FormingBanner stay={stay} />}
         {/* The crew first (CLAUDE.md "House-Detailseite: Crew first"): a full-bleed row like Explore's, the host the first card. */}
         {archive ? <LivedHere count={crew.length} /> : <CrewRow stay={stay} crew={crew} onJoin={openJoin} />}
         {!archive && <HostRequestsCard stay={stay} />}
-        <div data-house-sections className="flex w-full max-w-[720px] min-w-0 flex-col gap-10">
-          {(notice || note || personal) && (
-            <div data-house-notes className="flex flex-col gap-3 text-body text-muted">
-              {notice && <p>{notice}</p>}
-              {note && <p>{note}</p>}
-              {personal}
-            </div>
-          )}
-          <HostQuote stay={stay} host={host} />
-          <HouseDetailRows stay={stay} />
-          {extras}
-          <EarlierSeasons stay={stay} />
-          {/* The pool picture's credit (CLAUDE.md "Titelbilder aus kuratierten Themen-Pools"): small at the foot, never on cards. */}
-          {COVER_PHOTO_POOLS && <PoolCredit src={housePhotos(stay, host ?? undefined)[0]} />}
+        {/* Two columns from 1024px (CLAUDE.md "House-Seite: linksbündig, Fakten-Panel, Extras"): left the quote and the details, right the
+            facts panel (not sticky – it stands level with the first detail block). Under 1024px one column – the panel right after the quote. */}
+        <div data-house-sections className="flex w-full min-w-0 flex-col gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(340px,440px)] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-0">
+          {/* Empty (no quote, no notes) it collapses, so the panel starts level with the first detail block on the left. */}
+          <div className="flex min-w-0 flex-col gap-10 empty:hidden lg:col-start-1 lg:row-start-1 lg:pb-10">
+            {(notice || note || personal) && (
+              <div data-house-notes className="flex flex-col gap-3 text-body text-muted">
+                {notice && <p>{notice}</p>}
+                {note && <p>{note}</p>}
+                {personal}
+              </div>
+            )}
+            <HostQuote stay={stay} host={host} />
+          </div>
+          <HouseFactsPanel stay={stay} className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start" />
+          <div className="flex min-w-0 flex-col gap-10 lg:col-start-1 lg:row-start-2">
+            <HouseDetailsLeft stay={stay} />
+            {extras}
+            <EarlierSeasons stay={stay} />
+            {/* The pool picture's credit (CLAUDE.md "Titelbilder aus kuratierten Themen-Pools"): small at the foot, never on cards. */}
+            {COVER_PHOTO_POOLS && <PoolCredit src={housePhotos(stay, host ?? undefined)[0]} />}
+          </div>
         </div>
         {after}
       </div>
@@ -184,10 +191,10 @@ export function HousePage({ archive = false, stay, host, crew, cta, onRequest, o
           open={mode === "open"}
           conflict={conflict}
           onSend={onSendRequest}
-          onJoinPay={() => {
-            // "Join & pay": in right away, then the move-in sheet (CLAUDE.md "Move-in-Blatt").
+          onJoin={() => {
+            // Instant join (CLAUDE.md "Beitreten und Bezahlen getrennt"): a member right away – no payment – then the House area.
             store.joinOpenHouse(stay.id);
-            router.push(checkoutHref(stay));
+            router.push(`/houses/${stay.id}`);
           }}
           onClose={() => setJoining(false)}
         />
@@ -236,7 +243,7 @@ function HouseHeadBar({ stay, capsule, onShare, moreMenu }: { stay: Stay; capsul
       data-house-head-bar
       data-scrolled={scrolled || undefined}
       className={cn(
-        "fixed inset-x-0 top-0 z-40 bg-[color-mix(in_srgb,var(--bg)_86%,transparent)] pb-3 pt-[calc(var(--band-h)+12px)] backdrop-blur-md transition-[border-color] duration-150 md:pb-4",
+        "fixed inset-x-0 top-0 z-40 bg-[color-mix(in_srgb,var(--house-tint,var(--bg))_90%,transparent)] pb-3 pt-[calc(var(--band-h)+12px)] backdrop-blur-md transition-[border-color] duration-150 md:pb-4",
         "border-b",
         scrolled ? "border-line" : "border-transparent",
       )}
@@ -306,7 +313,8 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
     isHost,
     isIn,
     asked,
-    paymentDue: stage === "payment_due" && Boolean(onPay),
+    // Never a payment on the public page (CLAUDE.md "Beitreten und Bezahlen getrennt"): a member's way in is the chat / the House area.
+    paymentDue: false,
     spotsLeft: left,
     joinMode: mode,
     invited: me !== null && isInvitedTo(store, stay.id),
@@ -342,25 +350,42 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
   const label = action.kind === "other" ? null : tCta(action.kind);
   const info = (
     <span className="flex min-w-0 items-center gap-2 pl-3 text-small text-muted md:pl-4">
+      {/* "≈ €990 pp · 3 free · 1 Feb – 3 Mar" (CLAUDE.md "House-Seite: freie Plätze als Einzelkarten"): "≈" for an estimate or a
+          conversion, no "est.", no "at 5 of 5" – that's in the ⓘ. */}
       <span className="whitespace-nowrap" data-tooltip-info={priceInfo}>
-        <span className="text-body font-semibold tabular-nums text-ink">{price.amount ?? price.label}</span>
-        {price.amount && <span>{` ${price.estimated ? `${tCommon("pp")} ${tCommon("estimated")}` : tCommon("pp")}`}</span>}
-        {price.atCrew && <span data-price-at-crew>{` ${tCommon("priceAtCrewShort", { count: price.atCrew })}`}</span>}
+        <span className="text-body font-semibold tabular-nums text-ink">{price.amount && price.estimated && !price.amount.startsWith("≈") ? `≈ ${price.amount}` : (price.amount ?? price.label)}</span>
+        {price.amount && <span>{` ${tCommon("pp")}`}</span>}
       </span>
       <span aria-hidden>·</span>
-      <span className="whitespace-nowrap">{left > 0 ? t("spotsLeft", { count: left }) : t("crewComplete")}</span>
+      <span className="whitespace-nowrap">{left > 0 ? t("spotsFree", { count: left }) : t("crewComplete")}</span>
       <span aria-hidden className="max-lg:hidden">·</span>
       <span className="whitespace-nowrap max-lg:hidden">{format.stayDates(stay)}</span>
     </span>
   );
-  const shell = "material flex h-12 max-w-full items-center gap-3 rounded-full p-1 shadow-(--float-shadow) md:h-(--float-top-h)";
+  // A light tint of the House's colour instead of plain white (CLAUDE.md "House-Seite: freie Plätze als Einzelkarten"), light and dark.
+  const shell = "flex h-12 max-w-full items-center gap-3 rounded-full bg-[color-mix(in_oklab,var(--house-accent,var(--text-muted))_14%,var(--surface-elevated))] p-1 shadow-(--material-shadow) md:h-(--float-top-h)";
 
   let capsule: ReactNode;
   if (action.kind === "other")
     capsule = (
-      <div data-house-capsule="other" role="region" aria-label={tCta("region")} className={cn(shell, "overflow-x-auto [scrollbar-width:none] md:overflow-visible")}>
+      // The WHOLE capsule is the button here too (CLAUDE.md "House-Seite: freie Plätze als Einzelkarten" – the regression of a black inner
+      // button): the page's own action shows as text after a dot; a click anywhere on the capsule runs it.
+      <div
+        data-house-capsule="other"
+        role="region"
+        aria-label={tCta("region")}
+        onClick={(e) => {
+          const inner = (e.currentTarget as HTMLElement).querySelector<HTMLElement>("[data-capsule-action] :is(button, a)");
+          if (inner && !inner.contains(e.target as Node)) inner.click();
+        }}
+        className={cn(shell, "group cursor-pointer overflow-x-auto pr-4 transition-[filter] duration-150 [scrollbar-width:none] hover:brightness-[0.97] md:overflow-visible dark:hover:brightness-110")}
+      >
         {info}
-        <span className="flex h-full shrink-0 items-center [&>*]:h-full [&>*]:whitespace-nowrap [&>*]:px-4 [&>*]:text-small [&_svg]:hidden">{cta}</span>
+        <span aria-hidden className="text-small text-muted">·</span>
+        <span data-capsule-action className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-small font-semibold text-ink [&_:is(button,a)]:h-auto! [&_:is(button,a)]:min-h-0! [&_:is(button,a)]:min-w-0! [&_:is(button,a)]:bg-transparent! [&_:is(button,a)]:p-0! [&_:is(button,a)]:text-small! [&_:is(button,a)]:font-semibold! [&_:is(button,a)]:text-ink! [&_:is(button,a)]:shadow-none! [&_svg]:hidden">
+          {cta}
+          <span aria-hidden className="text-signal">→</span>
+        </span>
       </div>
     );
   else if (tooMany && mode !== "open" && action.kind !== "chat" && action.kind !== "pay" && action.kind !== "notify")
@@ -407,7 +432,7 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
         <span aria-hidden className="text-small text-muted">·</span>
         <span data-capsule-action className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap pr-4 text-small text-ink", strong ? "font-semibold" : "font-medium")}>
           {label}
-          {strong && <span aria-hidden>→</span>}
+          {strong && <span aria-hidden className="text-signal">→</span>}
           {action.badge ? <CountBadge count={action.badge} inline label={tCta("badge", { count: action.badge })} className="ml-1.5" /> : null}
         </span>
       </button>
@@ -525,32 +550,34 @@ function HostRequestsCard({ stay }: { stay: Stay }) {
 }
 
 /**
- * The head (CLAUDE.md "House-Seite: Kopf nur Chip + Titel"): ONE chip (who it's for) and the title – nothing else; the crew row follows
- * about 24px below. Where and when, the place and the properties are details under the crew; the date clash is in the join sheet. Behind it,
- * full-bleed, the soft gradient from the cover's colour, fading into the page – light and dark the same mix over --bg.
+ * The head (CLAUDE.md "House-Seite: linksbündig, Fakten-Panel, Extras"): only the title, left on Explore's edge – the crew row follows. Behind
+ * it, full-bleed, the warm gradient from the cover's colour (--house-tint) fading into the page; the head row above carries the same tint.
  */
 function HouseHead({ stay }: { stay: Stay }) {
-  const tModel = useTranslations("house.model");
-  const taxonName = useTaxonName();
-  const accent = stayAccentOf(stay, houseCoverSrc(stay));
-  const tint = accent ? `color-mix(in oklab, color-mix(in oklab, ${accent} 90%, gray) 34%, var(--bg))` : "var(--bg)";
-  // ONE chip: who the House is for – the Explore card's word.
-  const audience = taxonName(badgeTaxonOf(stay) ?? "open");
   return (
     <div data-house-head className="relative">
-      <div aria-hidden data-house-head-tint style={{ backgroundImage: `linear-gradient(to bottom, ${tint}, var(--bg))` }} className="pointer-events-none absolute inset-x-[calc(50%-50vw)] -top-[calc(var(--header-h)+120px)] bottom-[-120px] -z-10" />
-      <div className={cn(HOUSE_WIDTH, "flex flex-col gap-3 pt-6 md:pt-10")}>
-        <p aria-label={tModel("tagsLabel")} className="flex">
-          <span data-house-audience className="panel-cap cursor-default">
-            {audience}
-          </span>
-        </p>
-        <h1 id="house-title" className="max-w-[24ch] pb-[0.1em] text-display text-ink [text-wrap:balance]">
+      <div aria-hidden data-house-head-tint className="pointer-events-none absolute inset-x-[calc(50%-50vw)] -top-[calc(var(--header-h)+120px)] bottom-[-160px] -z-10 bg-linear-to-b from-(--house-tint) to-(--bg)" />
+      <div className={cn(HOUSE_WIDTH, "pt-6")}>
+        {/* About a third smaller than the display size (text-hero: 32px phones → 44px desktop), at most two lines, no icon beside it. */}
+        <h1 id="house-title" className="line-clamp-2 max-w-[28ch] pb-[0.1em] text-hero text-ink [text-wrap:balance]">
           {stay.title}
         </h1>
       </div>
     </div>
   );
+}
+
+/**
+ * The page's colours (CLAUDE.md "House-Seite: linksbündig, Fakten-Panel, Extras"): --house-accent – the cover's colour (icons, quote marks,
+ * the capsules' tint); --house-tint – a warm, clear wash of it over the page (a touch of the brand's warmth), behind the head row and the head.
+ * Light and dark the same mix over --bg.
+ */
+function houseColours(stay: Stay): CSSProperties {
+  const accent = stayAccentOf(stay, houseCoverSrc(stay));
+  // Stronger and warm (CLAUDE.md "House-Seite: freie Plätze als Einzelkarten"): the cover's colour with more of the brand's warmth, 58 %
+  // over the page – in light mode visibly warm, never grey; without a cover colour the brand's warmth alone.
+  const tint = `color-mix(in oklab, color-mix(in oklab, ${accent ?? "var(--signal)"} 68%, var(--signal)) var(--house-tint-mix, 58%), var(--bg))`;
+  return { "--house-accent": accent ?? "var(--text-muted)", "--house-tint": tint } as CSSProperties;
 }
 
 /** The cover the head shows and its colour is read from – the card's picture (never a listing's), else the House's first photo. */

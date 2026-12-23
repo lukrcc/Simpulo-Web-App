@@ -11,7 +11,7 @@ import { FlowShell } from "@/components/flow/FlowShell";
 import { SimpuloPlacesStep } from "@/components/create/SimpuloPlacesStep";
 import { CreatorFilmingStep, CreatorFormatsStep, CreatorSizeStep } from "@/components/creator/CreatorSteps";
 import { hasCreatorTheme, sizeKey } from "@/lib/creator";
-import { type ReviewRow, BedroomsStep, HousePrefsStep, FindPlaceLinks, DateModeStep, FinishJoinStep, FinishOfferStep, FinishPhotoStep, FinishTitleStep, HouseVibeStep, PlaceLinkStep, PlacePickStep, LengthStep, MonthStep, PlaceChoiceStep, PriceRoomsStep, ReviewStep, StartStep, useAutoTitle, WherePickStep, YourCrewStep } from "@/components/create/NewFlowSteps";
+import { type ReviewRow, BedroomsStep, HouseExtrasStep, HousePrefsStep, FindPlaceLinks, DateModeStep, FinishJoinStep, FinishOfferStep, FinishPhotoStep, FinishTitleStep, HouseVibeStep, PlaceLinkStep, PlacePickStep, LengthStep, MonthStep, PlaceChoiceStep, PriceRoomsStep, ReviewStep, StartStep, useAutoTitle, WherePickStep, YourCrewStep } from "@/components/create/NewFlowSteps";
 import { confirmContact, patchOnboarding } from "@/lib/admin/store";
 import { cleanSpace } from "@/config/space";
 import { useDepthChoice } from "@/config/platform";
@@ -932,7 +932,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
           ? [{ key: "creator" as const, value: [(form.creator?.formats ?? []).map((f) => tCreator(`formats.${f}`)).join(", "), form.creator?.size ? tCreator(`sizes.${sizeKey(form.creator.size)}`) : "", form.filming ? tCreator(`filming.${form.filming}.name`) : ""].filter(Boolean).join(" · "), onOpen: jumpTo(["creatorFormats", "creatorSize", "creatorFilming"]) }]
           : []),
         { key: "vibe", value: tHouseVibe(`vibes.${form.houseVibe}.name`), onOpen: jumpTo(["houseVibe"]) },
-        { key: "crew", value: format.people(form.spotsTotal), onOpen: jumpTo(["crew", "bedrooms", "housePrefs"]) },
+        { key: "crew", value: format.people(form.spotsTotal), onOpen: jumpTo(["crew", "bedrooms", "housePrefs", "houseExtras"]) },
         {
           key: "place",
           value: form.placeSource === "simpulo" && simpuloPlace ? simpuloPlace.name : form.placeId && ownPlace ? ownPlace.name : form.placeSource === "link" ? tHouseVibe("crewPlace.picked") : tHouseVibe("crewPlace.crew"),
@@ -1010,6 +1010,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       {step === "crew" && !editing && <YourCrewStep {...stepProps} minSpots={minSpots} maxSpots={form.placeId && ownPlace ? maxCrewOf(ownPlace) : undefined} />}
       {step === "bedrooms" && !editing && <BedroomsStep {...stepProps} />}
       {step === "housePrefs" && !editing && <HousePrefsStep {...stepProps} hostGender={me?.gender} />}
+      {step === "houseExtras" && !editing && <HouseExtrasStep {...stepProps} />}
       {step === "placeChoice" && !editing && <PlaceChoiceStep {...stepProps} placeName={ownPlace?.name} onPicked={advanceSoon} />}
       {step === "placePick" && !editing && <PlacePickStep {...stepProps} onPicked={advanceSoon} />}
       {step === "placeLink" && !editing && <PlaceLinkStep {...stepProps} />}

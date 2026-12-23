@@ -94,10 +94,11 @@ export function LinkShare({ stay, token }: { stay: Stay; token: string }) {
   );
 }
 
-export function Shell({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/** The request dialogs' frame: a head, the content that scrolls, an optional footer that stays at the bottom (always visible). */
+export function Shell({ title, onClose, children, footer, maxHeight = "max-h-[90svh]" }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; maxHeight?: string }) {
   const t = useTranslations("house.page.requestPanel");
   return (
-    <ModalOverlay open onClose={onClose} labelledBy="request-dialog-title" panelClassName="flex max-h-[90svh] w-full flex-col overflow-hidden rounded-t-3xl bg-(--surface) text-ink shadow-(--panel-solid-shadow) md:w-[min(520px,calc(100vw-48px))] md:rounded-3xl">
+    <ModalOverlay open onClose={onClose} labelledBy="request-dialog-title" panelClassName={cn("flex w-full flex-col", maxHeight, " overflow-hidden rounded-t-3xl bg-(--surface) text-ink shadow-(--panel-solid-shadow) md:w-[min(520px,calc(100vw-48px))] md:rounded-3xl")}>
       <div data-request-panel className="flex items-start gap-3 px-6 pb-2 pt-5">
         <h2 id="request-dialog-title" className="min-w-0 flex-1 text-h3 text-ink">
           {title}
@@ -106,7 +107,8 @@ export function Shell({ title, onClose, children }: { title: string; onClose: ()
           <X aria-hidden className="size-4" />
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-2">{children}</div>
+      <div className={cn("min-h-0 flex-1 overflow-y-auto px-6 pt-2", footer ? "pb-4" : "pb-6")}>{children}</div>
+      {footer && <div data-sheet-footer className="shrink-0 border-t border-(--line) px-6 pb-[calc(16px+var(--safe-bottom))] pt-3 md:pb-4">{footer}</div>}
     </ModalOverlay>
   );
 }

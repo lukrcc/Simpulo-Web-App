@@ -828,7 +828,8 @@ const en = {
     "failed": "Something went wrong. Nothing was charged – try again.",
     "testMode": "Test mode – no real money moves.",
     "mockMode": "Simulation – no payment provider connected.",
-    "notYours": "Only the people in this House pay here.",
+    "notYours": "Nothing to pay here right now – members pay once the costs are set.",
+    "toHouse": "Go to the House",
     "nothingToPay": "There's nothing to pay for this House right now.",
     "alreadyPaid": "You've already paid for this House.",
     "final": "Final price is in – {amount}",
@@ -950,20 +951,20 @@ const en = {
     "whatIsColiving": {
       "title": "What is coliving?",
       "description": "Coliving explained in a minute: your own room, shared space, a crew for a few weeks – and what it costs on Simpulo.",
-      "answer": "Coliving means sharing a place with a few people for a while: your own room, a shared kitchen and living space, and people who want the same kind of stay. On Simpulo a host opens a House for a few weeks – a place, dates and a theme. You ask to join, and once the host says yes you pay your share of the place.",
+      "answer": "Coliving means sharing a place with a few people for a while: your own room, a shared kitchen and living space, and people who want the same kind of stay. On Simpulo a host opens a House for a few weeks – a place, dates and a theme. You ask to join, and once the host says yes you're in – you pay your share once the costs are set.",
       "faq": {
         "q1": "How long does coliving last?",
         "a1": "Each House sets its own dates – most last a few weeks, some a long weekend, some a few months.",
         "q2": "Is coliving the same as a hostel?",
         "a2": "No – you live with a small crew that chose each other, usually with your own room, for the whole stay.",
         "q3": "What does coliving cost?",
-        "a3": "An equal share of the place per person, plus the Simpulo service ({fee} %) on your share. You pay only once the host says yes."
+        "a3": "An equal share of the place per person, plus the Simpulo service ({fee} %) on your share. You pay only once the costs are set."
       }
     },
     "withoutApplication": {
       "title": "Coliving without application",
-      "description": "No application form, no interview: ask to join a House with one tap – free – and pay only once the host says yes.",
-      "answer": "On Simpulo there's no application form and no interview. You ask to join a House with one tap – the host sees your profile and says yes or not within {hours} hours. Asking is free – you pay once the host says yes.",
+      "description": "No application form, no interview: ask to join a House with one tap – free – and pay only once the costs are set.",
+      "answer": "On Simpulo there's no application form and no interview. You ask to join a House with one tap – the host sees your profile and says yes or not within {hours} hours. Asking is free – you pay once the costs are set.",
       "faq": {
         "q1": "Do I need to send a CV or a video?",
         "a1": "No. Your profile and an optional note are all a host sees.",
@@ -984,7 +985,7 @@ const en = {
         "q2": "What's included?",
         "a2": "Your share of the place for the House's dates. Some hosts offer more – a programme or classes – shown separately.",
         "q3": "When do I pay?",
-        "a3": "Only once the host says yes – then a deposit, the rest before the start."
+        "a3": "Only once the costs are set – then a deposit, the rest before the start."
       }
     }
   },
@@ -1024,6 +1025,10 @@ const en = {
       "voteAction": "Vote",
       "task": "Your task: {title}",
       "confirmPaid": "{count, plural, one {# share marked as paid – confirm it} other {# shares marked as paid – confirm them}}",
+      "lottery": "Who picks first? Draw or sort it out",
+      "draw": "Draw",
+      "roomPick": "Your turn to pick a room",
+      "pick": "Pick",
       "open": "Open"
     },
     "crew": {
@@ -1035,13 +1040,20 @@ const en = {
       "fill": "Fill your spots",
       "fillProgress": "{in} of {total} in",
       "fillShare": "Share",
+      "addSpot": "+ Add a spot",
+      "removeSpot": "Remove a spot",
+      "spotsChanged": "Spots updated – the crew chat says the new price",
       "full": "Full – everyone's in.",
-      "requestsCount": "{count, plural, one {# request} other {# requests}}"
+      "requestsCount": "{count, plural, one {# request} other {# requests}}",
+      "requestsTitle": "Requests · {count}",
+      "crewOf": "Crew · {in} of {total}",
+      "review": "Review",
+      "requestsOpen": "{count, plural, one {# request open} other {# requests open}}"
     },
     "costs": {
       "title": "Costs",
       "ask": "Ask for shares",
-      "none": "No costs yet – the shares follow once the place is picked.",
+      "none": "No costs yet – they follow once the place is set.",
       "placeTotal": "The place, total",
       "yourShare": "Your share",
       "fee": "Simpulo service",
@@ -1063,8 +1075,9 @@ const en = {
       "perPerson": "Per person",
       "total": "Total",
       "due": "Due",
+      "deadlineNote": "Everyone in the House has {hours} hours to pay – then an unpaid spot opens again.",
       "eachPays": "{count, plural, one {# person pays {amount}} other {# people pay {amount} each}}",
-      "send": "Send request",
+      "send": "Request shares",
       "sent": "Sent to the House chat.",
       "whoPaid": "Who paid",
       "yourShare": "Your share",
@@ -1077,6 +1090,7 @@ const en = {
       "status": { "pending": "Open", "paid": "Paid", "refunded": "Refunded" }
     },
     "plan": {
+      "plan": "Plan",
       "votes": "Votes",
       "noVotes": "No votes yet.",
       "noVotesYet": "Nothing to decide yet – propose the first vote.",
@@ -1124,7 +1138,8 @@ const en = {
       "edit": "Edit",
       "noneHost": "No place details yet – add the link and the check-in.",
       "listing": "Link",
-      "checkInShort": "Check-in"
+      "checkInShort": "Check-in",
+      "view": "View the place"
     },
     "settings": {
       "titleLabel": "Title",
@@ -1714,6 +1729,8 @@ const en = {
       "newHousesFor": "{count, plural, one {# new House} other {# new Houses}} for {summary}",
       "needsYou": "Needs you",
       "needsEmpty": "You're all caught up – nothing needs you right now.",
+      "needLottery": "Who picks first? Draw or sort it out",
+      "needRoomPick": "Your turn to pick a room",
       "draftExpires": "{count, plural, one {Your draft goes in # day} other {Your draft goes in # days}}",
       "allMessages": "All messages",
       "overdue": "Overdue",
@@ -2442,7 +2459,7 @@ const en = {
       "second": "Find your people.",
       "subline": "Open a House or join one – and live with people who get you.",
       "visitorSub": "Live together for a while with people who share your thing.",
-      "visitorNote": "Free to ask. Pay only after the host says yes."
+      "visitorNote": "Free to ask. You pay once the costs are set."
     },
     "ideasPage": {
       "title": "Ideas",
@@ -2600,6 +2617,23 @@ const en = {
       },
       "diverse": "Diverse people can ask too",
       "left": "{women, plural, one {# spot} other {# spots}} left for women, {men, plural, one {# spot} other {# spots}} for men"
+    },
+    "extras": {
+      "gym": "Gym",
+      "pool": "Pool",
+      "coworking": "Coworking",
+      "fastWifi": "Fast Wi-Fi",
+      "surfNearby": "Surf nearby",
+      "yoga": "Yoga space",
+      "garden": "Garden",
+      "kitchen": "Kitchen",
+      "washer": "Washing machine",
+      "bikes": "Bikes",
+      "sauna": "Sauna",
+      "rooftop": "Rooftop",
+      "beach": "Beach nearby",
+      "pickLabel": "What the House has",
+      "picked": "{count} of {max} picked"
     },
     "model": {
       "womenOnly": "Women only",
@@ -3357,6 +3391,7 @@ const en = {
         "set": "Place chosen",
         "booked": "Place booked",
         "simpulo": "Simpulo Place",
+        "ownSite": "Own site",
         "looking": "Still looking for a place"
       },
       "placeHero": {
@@ -3391,8 +3426,9 @@ const en = {
         "cancel": "Cancel",
         "titleJoin": "Join House",
         "instantLine": "{title} is open – you're in right away, no request needed.",
-        "instantPay": "Your share is charged when you join – the move-in sheet shows what's included.",
-        "joinPay": "Join & pay",
+        "instantJoin": "You're in right away. You pay later, once the costs are set.",
+        "showMore": "Show more ({count})",
+        "join": "Join House",
         "noteRequired": "Why do you want to join?",
         "noteRequiredHint": "{host} would like to know briefly why you want to join.",
         "bringFriend": "+ Bring a friend",
@@ -3414,7 +3450,7 @@ const en = {
         "busy": "Already has {count} open requests",
         "sendCount": "Send request for {count} spots",
         "sentGroup": "{host} decides on all of you at once – your friends confirm first.",
-        "groupPay": "Free to ask – once {host} says yes, everyone pays their own share. Friends who don't confirm within {hours} hours drop out, the rest stays.",
+        "groupPay": "Free to ask – everyone pays their own share once the costs are set. Friends who don't confirm within {hours} hours drop out, the rest stays.",
         "closed": "This House isn't taking requests right now.",
         "notNow": "You can't ask to join this House right now."
       },
@@ -3466,11 +3502,15 @@ const en = {
       "body": {
         "rows": {
           "when": "When & where",
+          "facts": "At a glance",
+          "extras": "Extras",
           "forYou": "For you, if …",
           "place": "The place",
           "rules": "House rules",
           "simpuloPlace": "Simpulo Place",
-          "placeOpen": "picked with the crew"
+          "placeOpen": "picked with the crew",
+          "more": "More",
+          "less": "Less"
         },
         "facts": {
           "when": "When",
@@ -3544,7 +3584,11 @@ const en = {
           "friendSpot": "A spot for a friend",
           "requested": "Requested · waiting for {host}",
           "bringFriend": "+ Bring a friend",
-          "noSpot": "No spot for you right now"
+          "noSpot": "No spot for you right now",
+          "free": "Free",
+          "freeSpot": "Free spot",
+          "withFriend": "With a friend",
+          "withFriendLine": "Bring someone along"
         },
         "steps": {
           "join": "Join",
@@ -3564,7 +3608,7 @@ const en = {
         "joinConfirm": {
           "title": "Join {house}?",
           "text": "You're in right away – no request needed.",
-          "payment": "Free to ask – you pay your share ({price} pp) once the host says yes.",
+          "payment": "Free to ask – you pay your share ({price} pp) once the costs are set.",
           "cancel": "Not yet",
           "confirm": "Join House"
         },
@@ -3676,9 +3720,10 @@ const en = {
         "priceLine": "{price} per person{est, select, yes { (estimate)} other {}}",
         "includesFee": "Your share of the place plus the Simpulo service",
         "max": "You never pay more than {price}",
-        "payAfter": "Free to ask – you pay once the host says yes.",
-        "payAfterHost": "Free to ask – you pay once {host} says yes.",
+        "payAfter": "Free to ask – you pay once the costs are set.",
+        "payAfterHost": "Free to ask – you pay once the costs are set.",
         "spotsLeft": "{count, plural, one {# spot left} other {# spots left}}",
+        "spotsFree": "{count} free",
         "hostedBy": "Hosted by {name}",
         "hostHouses": "{count, plural, one {# House} other {# Houses}}",
         "livesHere": "Lives here",
@@ -3750,7 +3795,7 @@ const en = {
         "people": "{count, plural, one {# person} other {# people}} lived with {name}"
       },
       "line": "<date>{dates}</date> · {nights} · {place}",
-      "payNote": "Free to ask – you pay once the host says yes",
+      "payNote": "Free to ask – you pay once the costs are set",
       "inviteFriends": "Invite friends",
       "message": "Message",
       "invite": "Invite",
@@ -3830,7 +3875,7 @@ const en = {
         "womenOnly": "Women only",
         "housesHosted": "{count, plural, one {# House} other {# Houses}} hosted",
         "viewProfile": "View profile",
-        "wayIn": "Free to request · Pay only after the host says yes",
+        "wayIn": "Free to request · Pay once the costs are set",
         "priceCap": "Final price depends on the crew. You never pay more than {price}.",
         "hostLabel": "Host",
         "fromYourPeople": "From your people",
@@ -3909,7 +3954,7 @@ const en = {
         "waitingHostLine": "They answer within {hours}h – you'll hear in Messages.",
         "waitingHostLineNoTime": "You'll hear in Messages.",
         "waitingMore": "Waiting for {count} more",
-        "waitingMoreLine": "Free to ask – you pay once the host says yes.",
+        "waitingMoreLine": "Free to ask – you pay once the costs are set.",
         "inviteFriend": "Invite friends",
         "pickingPlace": "Picking the place",
         "pickingPlaceLine": "The crew votes on the shortlist.",
@@ -3982,7 +4027,7 @@ const en = {
     "waitlistNote": "Optional · if {name} says yes, you're on the waitlist and move up automatically if someone drops out",
     "waitlistSentTo": "Waitlist request sent to {name} – you'll hear back in Messages",
     "loginSubtitle": "Log in to send your request to {name}.",
-    "optionalNote": "Free to ask – you pay once the host says yes.",
+    "optionalNote": "Free to ask – you pay once the costs are set.",
     "loginNote": "You'll log in before sending – your message is kept.",
     "placeholder": "Hi! I'm a designer from Berlin, love early mornings and cooking for the House…",
     "looksGood": "Looks good",
@@ -4457,6 +4502,7 @@ const en = {
       "howMany": "Including you.",
       "bedroomsNeeded": "Couples or friends can share.",
       "housePrefs": "Optional – who fits your crew. Change it any time.",
+      "houseExtras": "Optional – what the place has. Up to 6.",
       "thePlace": "Do you already have a place?",
       "findPlace": "Pick one on Simpulo or bring a link.",
       "placePick": "Places on Simpulo in your spot – or bring your own.",
@@ -4516,6 +4562,7 @@ const en = {
       "howMany": "How many people?",
       "bedroomsNeeded": "Anyone sharing a room?",
       "housePrefs": "House preferences",
+      "houseExtras": "What does the House have?",
       "priceRooms": "Price & rooms",
       "findPlace": "Find a place",
       "placePick": "Which place?",
@@ -4726,6 +4773,14 @@ const en = {
         "other": "{theme} House in {place}"
       },
       "review": {
+        "why": {
+          "label": "Why this House?",
+          "optional": "(optional)",
+          "placeholder": "One sentence – why you're opening it.",
+          "example1": "I want a gym routine with people who keep it.",
+          "example2": "Working alone got lonely – I'd rather share a table.",
+          "example3": "I'm here for a month and want company."
+        },
         "title": "Title",
         "join": "Join",
         "anyone": "Anyone can join",
@@ -6075,7 +6130,11 @@ const en = {
       "into": "Into",
       "goodToKnow": "Good to know",
       "bothKnow": "You both know {names}{count, plural, =0 {} other { +#}}",
-      "comesWith": "comes with {names}"
+      "comesWith": "comes with {names}",
+      "groupConfirmed": "{confirmed} of {total} confirmed",
+      "expiresShort": "{hours}h left",
+      "moveUp": "Let them move up",
+      "full": "No spot free right now – Accept opens once one is."
     },
     "crew": {
       "title": "In this House",
@@ -6304,10 +6363,12 @@ const en = {
       "searchHouseOpened": "A House just opened in {place} 🎉 {title} – you get {hours}h before everyone else.",
       "youWereRemoved": "{host} removed you from {title}. Anything you paid is refunded.",
       "yourPaymentLapsed": `The ${H.payment} hours to pay for {title} ran out, so your spot is open again.`,
-      "youWereRemovedModeration": "Simpulo removed you from {title} after a report. Anything you paid is refunded."
+      "youWereRemovedModeration": "Simpulo removed you from {title} after a report. Anything you paid is refunded.",
+      "welcome": "Welcome, {name} 👋 Say hi to your crew – you pay later, once the costs are set."
     },
     "notify": {
       "newRequest": "New request from {name} for {title}",
+      "memberJoined": "{name} joined {title}",
       "accepted": "You're in – {title}",
       "declined": "{title}: this one didn't work out – here are similar Houses",
       "requestExpired": "{title}: this one didn't work out – here are similar Houses",
@@ -6594,12 +6655,17 @@ const en = {
           "takenBy": "{name}",
           "yours": "Yours: {room}"
         },
-        "kind": { "place": "Place", "poll": "Poll", "payment": "Rent", "cost": "Shared cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House", "notice": "Your plans", "joinRequest": "Join request", "task": "Task", "lottery": "Who picks first" },
+        "kind": { "place": "Place", "poll": "Poll", "payment": "Rent", "cost": "Shared cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House", "notice": "Your plans", "joinRequest": "Join request", "task": "Task", "lottery": "Who picks first", "spots": "Spots" },
         "openInHouse": "Open in House",
+        "spots": {
+          "added": "New spot – price now {price} pp",
+          "removed": "One spot less – price now {price} pp",
+          "total": "{count, plural, one {# spot in this House} other {# spots in this House}}"
+        },
         "taskOpen": "Open – nobody took it yet",
         "taskTaken": "{name} takes it",
         "taskDone": "Done ✓",
-        "menu": { "place": "Place", "poll": "Poll", "payment": "Rent", "cost": "Split a cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House together", "notice": "Your plans", "joinRequest": "Join request", "task": "Task", "lottery": "Who picks first" },
+        "menu": { "place": "Place", "poll": "Poll", "payment": "Rent", "cost": "Split a cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House together", "notice": "Your plans", "joinRequest": "Join request", "task": "Task", "lottery": "Who picks first", "spots": "Spots" },
         "notice": {
           "group": "A crew is forming for {where} in {month} – {count} of {size} in.",
           "house": "A House matches your plan: {where} in {month}.",
@@ -6608,7 +6674,7 @@ const en = {
           "seeHouse": "See House",
           "updatePlan": "Update plan"
         },
-        "new": { "place": "Suggest a place", "poll": "New poll", "payment": "Rent", "cost": "Split a cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House together", "notice": "Your plans", "joinRequest": "Join request", "task": "Task", "lottery": "Who picks first" },
+        "new": { "place": "Suggest a place", "poll": "New poll", "payment": "Rent", "cost": "Split a cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House together", "notice": "Your plans", "joinRequest": "Join request", "task": "Task", "lottery": "Who picks first", "spots": "Spots" },
         "plan": {
           "formText": "Ask if they'd live with you somewhere – you'll open the House, they're invited.",
           "place": "Where (optional)",
@@ -6794,6 +6860,7 @@ const en = {
       "bothKnowMore": "{names} +{count}",
       "requestToJoin": "Request to join",
       "askQuestion": "Ask a question",
+      "moreActions": "More actions",
       "askDraft": "Hi {name}, a question about {house}: ",
       "inviteToMine": "Invite to my House",
       "invite": "Invite",
@@ -8891,7 +8958,7 @@ const en = {
       },
       "not-full": {
         "question": "What if my House doesn't fill up?",
-        "answer": "You pay once the host says yes. If the House doesn't fill by its deadline, it closes and everyone gets their money back."
+        "answer": "You pay once the costs are set – the host booked the place or asked for shares. If the House doesn't fill by its deadline, it closes and everyone gets their money back."
       },
       "who-joins": {
         "question": "Who decides who joins?",
@@ -8982,7 +9049,7 @@ const en = {
   "seo": {
     "placePage": {
       "title": "Houses in {place}",
-      "description": "Live together for a while in {place} – open Houses with a crew, a month or a few weeks. Free to ask, pay only after the host says yes."
+      "description": "Live together for a while in {place} – open Houses with a crew, a month or a few weeks. Free to ask, pay once the costs are set."
     },
     "breadcrumbs": {
       "home": "Home",
@@ -8999,7 +9066,7 @@ const en = {
     "city": {
       "h1": "Co-living in {city}",
       "description": "Find people to share a house with in {city}, {country}: {count, plural, =0 {open the first House} one {# open House} other {# open Houses}} with real hosts on Simpulo.",
-      "intro": "Share a house in {city} with people who want the same kind of trip – a few weeks, one crew, a host who knows the place. Ask to join an open House below, or open your own. Asking is free; you pay your share only once the host says yes.",
+      "intro": "Share a house in {city} with people who want the same kind of trip – a few weeks, one crew, a host who knows the place. Ask to join an open House below, or open your own. Asking is free; you pay your share only once the costs are set.",
       "introEmpty": "Share a house in {city} with people who want the same kind of trip – a few weeks, one crew, a host who knows the place. There's no House here yet: open the first one, or hear first when one opens.",
       "startingSoon": "Starting soon in {city}",
       "faqTitle": "Co-living in {city}: questions",
@@ -9015,7 +9082,7 @@ const en = {
     "joinWaitlist": "Join the waitlist",
     "guidesWhileWaiting": "Read while you wait",
     "cityFaq": {
-      "how": { "q": "How does co-living in {name} work?", "a": "A host opens a House in {name} – a place, a few weeks, a theme. You ask to join, the host says yes or not, and then you pay your equal share of the place." },
+      "how": { "q": "How does co-living in {name} work?", "a": "A host opens a House in {name} – a place, a few weeks, a theme. You ask to join, the host says yes or not, and once the costs are set you pay your equal share of the place." },
       "length": { "q": "How long do Houses in {name} last?", "a": "Each House sets its own dates – from a long weekend to a few months. The dates and nights are on every House card." },
       "cost": { "q": "What does it cost?", "a": "Every House shows its price per person: an equal share of the place, plus the Simpulo service ({percent} %) on your share. Asking is free; nothing is charged before the host says yes." },
       "open": { "q": "Can I open my own House in {name}?", "a": "Yes. Open a House with a theme and dates, bring a place or find one with your crew, and choose who joins." }
@@ -9026,7 +9093,7 @@ const en = {
       "cost": { "q": "What does it cost?", "a": "Every House shows its price per person: an equal share of the place, plus the Simpulo service ({percent} %) on your share. Asking is free." },
       "open": { "q": "Can I host one myself?", "a": "Yes – open a House with this theme, set the dates and the crew size, and choose who joins." }
     },
-    "collectionIntro": "Every House is a shared place for a few weeks, with a host who chooses the crew. Asking to join is free – you pay your share only once the host says yes.",
+    "collectionIntro": "Every House is a shared place for a few weeks, with a host who chooses the crew. Asking to join is free – you pay your share only once the costs are set.",
     "collectionStartingSoon": "Starting soon",
     "collectionFaqTitle": "Questions",
     "collectionEmptyTitle": "No House in this theme yet",
@@ -9569,7 +9636,7 @@ const en = {
         },
         "s3": {
           "q": "How do you split rent, bills and extras?",
-          "a": "Keep the place simple: an equal share for everyone, decided before anyone pays. Extras like groceries or a cleaner are easier in a small shared pot that one person keeps track of.\n\nOn Simpulo the place is shared equally, and every House shows its price per person with the Simpulo service ({fee} %) included. You pay once the host says yes, and the per-person price never goes above what the House shows."
+          "a": "Keep the place simple: an equal share for everyone, decided before anyone pays. Extras like groceries or a cleaner are easier in a small shared pot that one person keeps track of.\n\nOn Simpulo the place is shared equally, and every House shows its price per person with the Simpulo service ({fee} %) included. You pay once the costs are set, and the per-person price never goes above what the House shows."
         },
         "s4": {
           "q": "How do you keep work and home apart?",
@@ -9603,7 +9670,7 @@ const en = {
         },
         "s4": {
           "q": "Is it cheaper than travelling alone?",
-          "a": "Usually, yes. A shared house costs less per person than a hotel room of the same standard, and cooking together saves more.\n\nOn Simpulo everyone pays an equal share of the place, plus the Simpulo service ({fee} %) on their share. Nothing is charged before the host says yes, and if the House doesn't happen you get it back."
+          "a": "Usually, yes. A shared house costs less per person than a hotel room of the same standard, and cooking together saves more.\n\nOn Simpulo everyone pays an equal share of the place, plus the Simpulo service ({fee} %) on their share. Nothing is charged before the costs are set, and if the House doesn't happen you get it back."
         },
         "s5": {
           "q": "Who is it for – and who not?",
@@ -9678,7 +9745,7 @@ const en = {
         "open": { "title": "Open", "text": "Pick a theme and a place – one you have, or one you find with your crew." },
         "crew": { "title": "Set your crew size and dates", "text": "How many people, which month or exact dates, what each pays." },
         "accept": { "title": "Accept requests", "text": "People ask to join. Nobody is in without your yes." },
-        "live": { "title": "Live it", "text": "Everyone pays their share once the host says yes – then you live it together." }
+        "live": { "title": "Live it", "text": "Everyone pays their share once the costs are set – then you live it together." }
       }
     },
     "types": {
@@ -9803,7 +9870,7 @@ const en = {
       "title": "Living with new people, safely",
       "items": {
         "verified": { "title": "Verified hosts", "text": "Every host checks their ID before their first House – you see the check on their profile." },
-        "payAfterYes": { "title": "Pay only after the host says yes", "text": "Asking is free. Once the host accepts, you pay a 20 % deposit – free to cancel for 48 h." },
+        "payAfterYes": { "title": "Pay once the costs are set", "text": "Asking is free. Once the host books the place or asks for shares, you pay a 20 % deposit – free to cancel for 48 h." },
         "helpOnSite": { "title": "Help on site", "text": "Something wrong during your stay? Get help right from the House." },
         "report": { "title": "Report in one tap", "text": `Report a person, a message or a photo – we look at it within ${H.reportReview} hours.` }
       },
@@ -9844,7 +9911,7 @@ const en = {
       },
       "live": {
         "eyebrow": "Co-living for a few weeks",
-        "stageNote": "Free to ask. Pay only after the host says yes.",
+        "stageNote": "Free to ask. You pay once the costs are set.",
         "closingTitle": "Find your people",
         "closingText": "Houses are open around the world – pick yours."
       }
@@ -10169,12 +10236,12 @@ const en = {
     "newMessages": { "subject": "New messages in {house}", "text": "Your crew wrote while you were away." },
     "welcome": { "subject": "Welcome to Simpulo", "text": "Good to have you. Find a House that fits, or open your own and bring your people." },
     "finishProfile": { "subject": "Finish your profile", "text": "A face and one line about you – hosts say yes more often to people they can picture." },
-    "requestUnfinished": { "subject": "Still thinking about {house}?", "text": "You started a request for {house} yesterday. It's free to ask – you only pay once the host says yes." },
+    "requestUnfinished": { "subject": "Still thinking about {house}?", "text": "You started a request for {house} yesterday. It's free to ask – you only pay once the costs are set." },
     "stayEnding": { "subject": "{house} ends in 7 days", "text": "Open your next House – your crew is invited." },
     "keepGoing": { "subject": "Keep the House going?", "text": "{house} ends in four weeks. Extend it, pass the keys to someone in your crew, or let it end." },
     "newHouses": { "subject": "New Houses in {place}", "text": "New Houses opened in {place} – the ones you asked about." },
     "housesLive": { "subject": "Houses are live", "text": "Simpulo is open. Find your people – the first Houses are taking requests now." },
-    "viewedNotAsked": { "subject": "{house} still has room", "text": "You looked at {house} a few days ago. There's still a spot – asking is free, you only pay once {host} says yes." },
+    "viewedNotAsked": { "subject": "{house} still has room", "text": "You looked at {house} a few days ago. There's still a spot – asking is free, you only pay once the costs are set." },
     "waitlistNoAccount": { "subject": "Your House is waiting", "text": "Houses have been open for two weeks. Make an account in a minute and find the one that fits." },
     "formerGuests": { "subject": "Your next {lifestyle} House", "text": "It's been a few weeks since {house}. New {lifestyle} Houses opened – some in places you haven't been yet." },
     "formerHosts": { "subject": "Open your next House?", "text": "Your last House filled in {days} days. Your crew is one link away – open the next one in three minutes." },

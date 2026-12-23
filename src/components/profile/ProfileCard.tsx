@@ -6,12 +6,12 @@
 // message button; then the bio, the links, "🏠 X Houses · Y people lived with" (counted, never typed) and "Good to know". Your own: a pencil in
 // the band switches the SAME card into editing (the URL stays, the pop-up stays open, the card grows to 560px). What a viewer gets: canSee
 // per field (lib/privacy.ts).
-import { BadgeCheck, Camera, CirclePlus, HelpCircle, MessageCircle, Pencil, Plus, UserPlus, X } from "lucide-react";
+import { BadgeCheck, Camera, CirclePlus, HelpCircle, MessageCircle, MoreHorizontal, Pencil, Plus, UserPlus, X } from "lucide-react";
 import Link from "next/link";
 import { useFormat } from "@/i18n/format";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { use, useEffect, useRef, useState, type ReactNode } from "react";
+import { use, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { buttonStyles } from "@/components/ui/ActionButton";
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
@@ -41,6 +41,7 @@ import { shortNameOf } from "@/lib/shortName";
 import type { Living, SocialLink, SocialPlatform, User } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 import { cn, firstName, LANGUAGES, languageFlag } from "@/lib/utils";
+import { userAccentOf } from "@/lib/stageTint";
 
 /** The bio's limit in the editor; "more" on the card from about two lines. */
 export const BIO_MAX = 140;
@@ -270,7 +271,7 @@ export function ProfileCard({ user, isMe, editing = false, onEdit, onEditDone, o
     <article aria-labelledby="profile-card-name" data-profile-card-new className="flex max-h-[90vh] flex-col overflow-y-auto bg-surface">
       {/* The compact head on the pop-up's own surface (no dark band): avatar ~72px, name + verified (in the text colour), country · languages
           and the links as small chips; ✎ and × top right. */}
-      <header className="flex shrink-0 items-start gap-4 px-6 pb-4 pt-5">
+      <header data-profile-head style={headWash(userAccentOf(user))} className="flex shrink-0 items-start gap-4 px-6 pb-4 pt-5">
         <PersonPhoto src={photo} alt="" name={user.name} size={72} className="size-[72px] shrink-0" />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h2 id="profile-card-name" className="flex min-w-0 items-center gap-1.5 text-h3 text-ink">
@@ -314,8 +315,9 @@ export function ProfileCard({ user, isMe, editing = false, onEdit, onEditDone, o
       </header>
       <div className="flex flex-col gap-4 px-6 pb-6">
         {/* Two columns: About + the counts left, Into + Can share right. */}
-        <div className="grid gap-4 md:grid-cols-2 md:gap-6">
-          <div className="flex min-w-0 flex-col gap-3">
+        {/* Without About, Into and Can share take the left column – one column, no empty half (CLAUDE.md "Profil-Popup: Aktionen aufgeräumt"). */}
+        <div className={cn("grid gap-4", bio && "md:grid-cols-2 md:gap-6")}>
+          <div className={cn("flex min-w-0 flex-col gap-3", !bio && "hidden")}>
             {bio && (
               <section aria-labelledby="profile-card-about">
                 <h3 id="profile-card-about" className={EYEBROW}>
@@ -448,7 +450,20 @@ function ProfileHeadFacts({ user, today }: { user: User; today: string }) {
 const ACTION_BASE = "inline-flex h-11 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-body font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)";
 const SECONDARY = cn(ACTION_BASE, "bg-(--fill) text-ink hover:bg-[color-mix(in_oklab,var(--fill)_88%,var(--text))]");
 
-/** The card's actions, decided by getProfileActions (lib/profile) – the first one is the primary. None: no row. */
+/** The head's soft wash (CLAUDE.md "Profil-Popup: Aktionen aufgeräumt"): the profile photo's colour fading into the card – dezent, light and dark the same mix. */
+function headWash(accent: string | undefined): CSSProperties | undefined {
+  if (!accent) return undefined;
+  return { backgroundImage: `linear-gradient(to bottom, color-mix(in oklab, ${accent} 18%, var(--surface)), var(--surface))` };
+}
+
+/** How many actions show as buttons (CLAUDE.md "Profil-Popup: Aktionen aufgeräumt"); the rest go into the "⋯" menu. */
+const VISIBLE_ACTIONS = 2;
+
+/**
+ * The card's actions, decided by getProfileActions (lib/profile) – the first one is the primary (CLAUDE.md "Profil-Popup: Aktionen
+ * aufgeräumt"): at most two buttons in ONE row, the same height and width (half each; one left – full width); any further action in a small
+ * "⋯" menu at the row's end, opening upward inside the card (the pop-up sits over every page layer, a portal menu would be under it).
+ */
 function ProfileActions({ user, today }: { user: User; today: string }) {
   const t = useTranslations("profile.card");
   const store = useStore();
@@ -457,8 +472,11 @@ function ProfileActions({ user, today }: { user: User; today: string }) {
   const origin = useProfileOrigin();
   const { closeProfile } = useProfileModal();
   const month = useMonthShort();
+  const message = useMessagePerson(user);
   const anchor = useRef<HTMLButtonElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
   const [inviting, setInviting] = useState(false);
+  const [more, setMore] = useState(false);
   const me = store.currentUserId;
   const actions = getProfileActions(me, user.id, origin.context, store, today);
   if (actions.length === 0) return null;
@@ -485,47 +503,72 @@ function ProfileActions({ user, today }: { user: User; today: string }) {
       ),
     inviteToHouse: () => setInviting((o) => !o),
     startTogether: () => requireAuth(() => router.push(withEntry(inviteHref(user.id), "planWith")), { reason: "open" }),
-    message: () => undefined,
+    message,
   };
   const icon: Record<ProfileAction, ReactNode> = {
     requestToJoin: <CirclePlus aria-hidden className="size-4 shrink-0" />,
     askQuestion: <HelpCircle aria-hidden className="size-4 shrink-0" />,
     inviteToHouse: <UserPlus aria-hidden className="size-4 shrink-0" />,
     startTogether: <Plus aria-hidden className="size-4 shrink-0" />,
-    message: null,
+    message: <MessageCircle aria-hidden className="size-4 shrink-0" />,
   };
   // "Invite to my House" in Find people; next to "Start a House together" (crew mates, friends) just "Invite".
-  const label = (a: ProfileAction) => (a === "inviteToHouse" ? (origin.context.kind === "findPeople" ? t("inviteToMine") : t("invite")) : t(a));
+  const label = (a: ProfileAction) => (a === "inviteToHouse" ? (origin.context.kind === "findPeople" ? t("inviteToMine") : t("invite")) : a === "message" ? t("messageShort") : t(a));
+  const shown = actions.slice(0, VISIBLE_ACTIONS);
+  const rest = actions.slice(VISIBLE_ACTIONS);
+  // The invite panel hangs at its own button – or at "⋯" when the invite sits in the menu.
+  const inviteAnchor = rest.includes("inviteToHouse") ? moreRef : anchor;
   return (
-    <div data-profile-actions className="flex flex-wrap gap-2">
-      {actions.map((a, i) =>
-        a === "message" ? (
-          <MessageButton key={a} user={user} />
-        ) : (
-          <button
-            key={a}
-            ref={a === "inviteToHouse" ? anchor : undefined}
-            type="button"
-            onClick={run[a]}
-            aria-expanded={a === "inviteToHouse" ? inviting : undefined}
-            className={i === 0 ? cn(buttonStyles("primary", "md"), "min-w-0 flex-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)") : SECONDARY}
-          >
-            {icon[a]}
-            <span className="truncate">{label(a)}</span>
-          </button>
-        ),
+    <div data-profile-actions className={cn("relative grid gap-2", rest.length > 0 ? (shown.length > 1 ? "grid-cols-[1fr_1fr_auto]" : "grid-cols-[1fr_auto]") : shown.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
+      {shown.map((a, i) => (
+        <button
+          key={a}
+          ref={a === "inviteToHouse" ? anchor : undefined}
+          type="button"
+          onClick={run[a]}
+          aria-expanded={a === "inviteToHouse" ? inviting : undefined}
+          aria-label={a === "message" ? t("message", { name: firstName(user) }) : undefined}
+          className={i === 0 ? cn(ACTION_BASE, "bg-(--action-bg) text-(--action-text) hover:bg-(--action-hover)") : SECONDARY}
+        >
+          {icon[a]}
+          <span className="truncate">{label(a)}</span>
+        </button>
+      ))}
+      {rest.length > 0 && (
+        <button ref={moreRef} type="button" onClick={() => setMore((o) => !o)} aria-expanded={more} aria-haspopup="menu" aria-label={t("moreActions")} className={cn(SECONDARY, "w-11 px-0")}>
+          <MoreHorizontal aria-hidden className="size-5" />
+        </button>
       )}
-      {inviting && <InviteToHousePanel user={user} today={today} anchor={anchor} layer="z-[80]" fits={fits} onClose={() => setInviting(false)} />}
+      {more && (
+        <div role="menu" className="absolute bottom-full right-0 z-10 mb-2 flex min-w-56 flex-col rounded-2xl bg-(--surface-elevated) p-1.5 shadow-(--shadow-md)">
+          {rest.map((a) => (
+            <button
+              key={a}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMore(false);
+                run[a]();
+              }}
+              className="flex h-11 items-center gap-2.5 rounded-xl px-3 text-left text-body text-ink hover:bg-ink/6"
+            >
+              {icon[a]}
+              {label(a)}
+            </button>
+          ))}
+        </div>
+      )}
+      {inviting && <InviteToHousePanel user={user} today={today} anchor={inviteAnchor} layer="z-[80]" fits={fits} onClose={() => setInviting(false)} />}
     </div>
   );
 }
 
-function MessageButton({ user }: { user: User }) {
-  const t = useTranslations("profile.card");
+/** "Message": the crew chat of the last House you shared, else a direct chat (after sign-in). */
+function useMessagePerson(user: User) {
   const store = useStore();
   const router = useRouter();
   const requireAuth = useRequireAuth();
-  const message = () =>
+  return () =>
     requireAuth(
       () => {
         const me = store.currentUserId;
@@ -539,12 +582,6 @@ function MessageButton({ user }: { user: User }) {
       },
       { reason: "message" },
     );
-  return (
-    <button type="button" onClick={message} aria-label={t("message", { name: firstName(user) })} className={SECONDARY}>
-      <MessageCircle aria-hidden className="size-4 shrink-0" />
-      <span className="truncate">{t("messageShort")}</span>
-    </button>
-  );
 }
 
 /* ───────────────────────── Editing ───────────────────────── */

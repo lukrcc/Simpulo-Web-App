@@ -29,6 +29,8 @@ import { useFormatLocale } from "@/i18n/formatLocale";
 import type { Currency, Stay } from "@/lib/types";
 import { addDays, cn, housePhotos, VIBES } from "@/lib/utils";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
+import { WHY_MAX } from "@/config/policies";
+import { extraHue, HOUSE_EXTRA_KEYS, HOUSE_EXTRAS, HOUSE_EXTRAS_MAX, type HouseExtraKey } from "@/config/houseExtras";
 import { PlaceSearch } from "./PlaceSearch";
 import type { Vibe } from "@/lib/mock";
 import { ErrorLine, OfferFields, WhereStep, type StepProps } from "./HouseSteps";
@@ -477,6 +479,34 @@ export function HousePrefsStep({ form, patch, hostGender }: StepProps & { hostGe
 }
 
 /**
+ * "What does the House have?" (CLAUDE.md "House-Seite: linksbündig, Fakten-Panel, Extras"): the fixed list as capsules, several, at most 6 –
+ * each with its icon; optional (Next says "Skip" while none is picked, like the other optional steps).
+ */
+export function HouseExtrasStep({ form, patch }: StepProps) {
+  const t = useTranslations("house.extras");
+  const picked = form.houseExtras;
+  const full = picked.length >= HOUSE_EXTRAS_MAX;
+  const toggle = (k: HouseExtraKey) => patch({ houseExtras: picked.includes(k) ? picked.filter((x) => x !== k) : full ? picked : [...picked, k] });
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <div role="group" aria-label={t("pickLabel")} className="flex flex-wrap justify-center gap-3">
+        {HOUSE_EXTRA_KEYS.map((k) => {
+          const Icon = HOUSE_EXTRAS[k].icon;
+          const on = picked.includes(k);
+          return (
+            <PanelCapsule key={k} on={on} disabled={!on && full} onClick={() => toggle(k)}>
+              <Icon aria-hidden style={{ color: extraHue(k) }} className="size-4 shrink-0" strokeWidth={1.75} />
+              {t(k)}
+            </PanelCapsule>
+          );
+        })}
+      </div>
+      <p data-choice-extra className="text-small text-muted">{t("picked", { count: picked.length, max: HOUSE_EXTRAS_MAX })}</p>
+    </div>
+  );
+}
+
+/**
  * "Find a place" (CLAUDE.md "Start a House – vorgefilterte Unterkunfts-Links"): one card per platform (lib/placeLinks.ts) with its logo and
  * "Homes for 5 · ≥4 bedrooms · Feb", opening its prefiltered search in a new tab; each click logged (place_link_click, the platform only).
  * Under them "Already have a link? Paste it" – the existing paste step. Phones: the cards under each other, full width.
@@ -819,6 +849,42 @@ export function FinishTitleStep({ form, patch, errorOf, touch, autoTitle }: Step
       />
       <p className="mt-2 text-small tabular-nums text-muted">{(form.title || autoTitle).length} / {TITLE_MAX_NEW}</p>
       <ErrorLine text={errorOf("title")} />
+      <WhyField form={form} patch={patch} />
+    </div>
+  );
+}
+
+/**
+ * "Why this House? (optional)" (CLAUDE.md "House-Seite: Karten schlichter + Tiefe"): one everyday sentence, at most WHY_MAX characters – the
+ * House page shows it next to the host's face. Three example chips fill it with one tap; empty, the House page shows no line.
+ */
+function WhyField({ form, patch }: Pick<StepProps, "form" | "patch">) {
+  const t = useTranslations("create.newFlow.review.why");
+  const examples = [t("example1"), t("example2"), t("example3")];
+  return (
+    <div data-why-field className="mt-8 flex flex-col gap-3 text-left">
+      <label htmlFor="house-why" className="text-body font-semibold text-ink">
+        {t("label")} <span className="font-normal text-muted">{t("optional")}</span>
+      </label>
+      <textarea
+        id="house-why"
+        rows={2}
+        value={form.whyText}
+        maxLength={WHY_MAX}
+        onChange={(e) => patch({ whyText: e.target.value.slice(0, WHY_MAX) })}
+        placeholder={t("placeholder")}
+        className="w-full resize-none rounded-2xl border-0 bg-(--create-field) px-5 py-4 text-body text-ink outline-none placeholder:text-muted focus-visible:ring-[1.5px] focus-visible:ring-(--text)"
+      />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2">
+          {examples.map((ex, i) => (
+            <PanelCapsule key={`why-${i}`} on={form.whyText === ex} aria-pressed={form.whyText === ex} onClick={() => patch({ whyText: ex.slice(0, WHY_MAX) })}>
+              {ex}
+            </PanelCapsule>
+          ))}
+        </div>
+        <span className="text-small tabular-nums text-muted">{form.whyText.length} / {WHY_MAX}</span>
+      </div>
     </div>
   );
 }

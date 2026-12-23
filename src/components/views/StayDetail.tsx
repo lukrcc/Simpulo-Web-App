@@ -22,7 +22,7 @@ import { Suspense, use, useEffect, useRef, useState, useSyncExternalStore, type 
 import { useRequireAuth } from "@/components/auth/AuthProvider";
 import { ageOn, MIN_AGE } from "@/lib/birthDate";
 import { audienceFit, didntWorkOut } from "@/lib/requests";
-import { canApplyAsHost, canPay, canRequest, canReserve, launch, usePlatformPhase } from "@/config/platform";
+import { canApplyAsHost, canRequest, canReserve, launch, usePlatformPhase } from "@/config/platform";
 import { openWaitlist } from "@/lib/waitlistSignup";
 import { hasOffer, waitlistOpen, waitlistPosition, waitlistReason } from "@/lib/waitlist";
 import { AuthOptions } from "@/components/auth/AuthSheet";
@@ -51,7 +51,7 @@ import { useHouseRole } from "@/lib/useHouseRole";
 import { PastCrews } from "@/components/stay/ArcAfterwards";
 import { HouseMore, RequestSummary } from "@/components/stay/HouseSections";
 import { useSaveSearch } from "@/components/explore/NotifySheet";
-import { PaySheet } from "@/components/stay/PaySheet";
+import { checkoutHref } from "@/lib/checkout";
 import { InviteBanner, InviteJoinSheet } from "@/components/stay/HouseInvites";
 import { markRequestStarted } from "@/lib/email/requestStarted";
 import { Button } from "@/components/ui/ActionButton";
@@ -202,7 +202,6 @@ function StayDetailContent({ stay }: { stay: Stay }) {
   const [photoSheetOpen, setPhotoSheetOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const tInstall = useTranslations("install");
-  const [paying, setPaying] = useState(false);
   // ?invite=token – read in its own boundary, like ?preview.
   const [inviteToken, setInviteToken] = useState<string | null>(null);
   const [inviteSheetOpen, setInviteSheetOpen] = useState(false);
@@ -259,9 +258,9 @@ function StayDetailContent({ stay }: { stay: Stay }) {
     summaryRef.current?.scrollIntoView({ block: "start" });
     // The host: to the management page – except "invite", which opens the invite sheet right here.
     if (role === "host" && focusParam !== "invite") router.replace(`/houses/${stay.id}?tab=manage&focus=${focusParam}`);
-  }, [focusParam, role, router, stay.id]);
-  // A member's ?focus=pay opens the pay sheet once (closing it clears the focus).
-  const payOpen = paying || (role === "member" && focusParam === "pay");
+    // Paying lives in the House area only (CLAUDE.md "Beitreten und Bezahlen getrennt"): an old ?focus=pay link goes there.
+    if (role === "member" && focusParam === "pay") router.replace(checkoutHref(stay));
+  }, [focusParam, role, router, stay]);
   // ?focus=invite (host or crew, "Fill 3 spots"): the invite sheet; ?focus=request (a visitor, "Join them"): the request sheet.
   const clearFocus = () => setFocusParam(null);
 
@@ -368,7 +367,7 @@ function StayDetailContent({ stay }: { stay: Stay }) {
   const payToTake = stay.accommodationStatus === "locked" && Boolean(stay.pricePerPerson) && stay.spotsFilled + 1 >= stay.spotsTotal;
   function takeSpot() {
     store.takeWaitlistSpot(stay.id);
-    if (payToTake) setPaying(true);
+    if (payToTake) router.push(checkoutHref(stay));
   }
   // Only verified guests (the host's choice): no request without the check – and the way to it.
   const verifiedOnly = Boolean(stay.verifiedGuestsOnly) && !isHost && !isMember && !myRequest && !me?.verified;
@@ -416,8 +415,8 @@ function StayDetailContent({ stay }: { stay: Stay }) {
       stay={stay}
       isHost={isHost}
       request={myRequest}
-      paymentDue={stage === "payment_due" && !isHost && canPay(phase)}
-      onPay={() => setPaying(true)}
+      paymentDue={false}
+      onPay={() => router.push(checkoutHref(stay))}
       spotsLeft={spotsLeft}
       invited={invite !== undefined}
       onJoinInvite={joinWithInvite}
@@ -538,7 +537,6 @@ function StayDetailContent({ stay }: { stay: Stay }) {
       onOpenRequest={panelRequest ? openRequestPanel : undefined}
       onSendRequest={panelRequest ? sendPanelRequest : undefined}
       canRequest={panelRequest}
-      onPay={stage === "payment_due" && !isHost && canPay(phase) ? () => setPaying(true) : undefined}
       onNotify={canWaitlist ? startWaitlist : () => requireAuth(() => { notifySearch.save(); showToast(t("page.detail.cta.notifySaved")); }, { reason: "save" })}
       onShare={previewing ? undefined : houseShare.open}
       moreMenu={
@@ -629,14 +627,6 @@ function StayDetailContent({ stay }: { stay: Stay }) {
     <HouseMore stay={stay} />
     <Container className="explore-width">
 
-      <PaySheet
-        stay={stay}
-        open={payOpen}
-        onClose={() => {
-          setPaying(false);
-          setFocusParam(null);
-        }}
-      />
       {codeGate.sheet}
       {notifySearch.sheet}
       {houseShare.sheet}

@@ -127,7 +127,13 @@
   /* The chat's background pattern (CLAUDE.md "Messages – Sidebar-Fehler + Chat-Muster"): about half of the former 6 %, the messages lead. */
   --chat-pattern-opacity: 0.03;
   --surface-elevated-edge: rgba(0, 0, 0, 0.1);
-  --surface-elevated-shadow: 0 0 0 1px var(--surface-elevated-edge), 0 8px 24px rgba(0, 0, 0, 0.08);
+  /* ONE depth for raised cards and dialogs (CLAUDE.md "House-Seite: Karten schlichter + Tiefe"): a 1px edge + a soft shadow. --depth-drop is
+     the same shadow as a filter – for notched cards (a box-shadow would not follow the notch). */
+  --depth-edge: rgba(0, 0, 0, 0.06);
+  --depth-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 10px 28px rgba(0, 0, 0, 0.1);
+  --depth-drop: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.06)) drop-shadow(0 10px 28px rgba(0, 0, 0, 0.1));
+  --depth-drop-hover: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.07)) drop-shadow(0 14px 34px rgba(0, 0, 0, 0.12));
+  --surface-elevated-shadow: 0 0 0 1px var(--surface-elevated-edge), var(--depth-shadow);
   --light-surface: var(--surface-page);
   --light-surface-edge: rgba(0, 0, 0, 0.1);
   --light-surface-hover: #f3efea;
@@ -152,7 +158,11 @@
   --chat-pattern-opacity: 0.035;
   --surface-elevated: #1c1c1e;
   --surface-elevated-edge: rgba(244, 238, 231, 0.08);
-  --surface-elevated-shadow: 0 0 0 1px var(--surface-elevated-edge), 0 8px 24px rgba(0, 0, 0, 0.35);
+  --depth-edge: rgba(255, 255, 255, 0.08);
+  --depth-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px rgba(0, 0, 0, 0.45);
+  --depth-drop: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)) drop-shadow(0 10px 28px rgba(0, 0, 0, 0.45));
+  --depth-drop-hover: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45)) drop-shadow(0 14px 34px rgba(0, 0, 0, 0.5));
+  --surface-elevated-shadow: 0 0 0 1px var(--surface-elevated-edge), var(--depth-shadow);
   --light-surface-hover: color-mix(in srgb, var(--text) 6%, transparent);
   --plate: #ffffff;
   --dev-pick-bg: #ffffff;
@@ -1757,4 +1767,13 @@
   :root:has([data-settings-fixed]:not([style*="display: none"], [style*="display: none"] *)) body {
     overflow: hidden;
   }
+}
+
+/* The House page's head wash (CLAUDE.md "House-Seite: freie Plätze als Einzelkarten"): how much of the cover's warm colour lies over the
+   page – light mode clearly warm, dark mode calmer so the light words stay readable on it. */
+:root {
+  --house-tint-mix: 58%;
+}
+:root[data-theme="dark"] {
+  --house-tint-mix: 34%;
 }

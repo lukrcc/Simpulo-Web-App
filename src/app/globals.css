@@ -4576,11 +4576,22 @@ html:root:root :is(
 
 
 
-/* The House page's crew row (CLAUDE.md "House-Detailseite: Crew first"): Explore's row formula, its first card on the page's own column
-   (~1200px, --page-gutter – the title's edge), Explore's row gap; under 1024px one card and a fifth of the next. */
-[data-crew-shelf][data-house-card-size],
+/* The House page's crew row (CLAUDE.md "House-Seite: linksbündig, Fakten-Panel, Extras"): Explore's row formula, its first card on the
+   edge of Explore's headings (--page-margin, at most --explore-max – the title's edge), Explore's row gap; under 1024px one card and a fifth
+   of the next. */
+[data-crew-shelf][data-house-card-size] {
+  --row-gutter: max(var(--page-margin), calc((100vw - var(--scrollbar-w, 0px) - var(--explore-max)) / 2));
+}
+/* The row's first card exactly on the title's edge (CLAUDE.md "House-Seite: freie Plätze als Einzelkarten"): the scroller starts at the
+   page's box (the title's container) – no gutter computed from 100vw, which is off by the scrollbar where one takes room (--scrollbar-w is
+   never set) – and runs to the window's right edge; the last card ends a page margin before it. */
 [data-crew-shelf] .shelf-frame {
-  --row-gutter: max(var(--page-gutter), calc((100vw - var(--scrollbar-w, 0px) - 1200px) / 2));
+  --row-gutter: 0px;
+  margin-left: 0;
+  margin-right: calc(50% - 50vw);
+}
+[data-crew-shelf] .shelf-track {
+  padding-right: var(--page-margin);
 }
 [data-crew-shelf] .shelf-track {
   gap: var(--row-gap, 14px);
@@ -4590,4 +4601,27 @@ html:root:root :is(
     --row-n: 1;
     --row-peek-now: 0.2;
   }
+}
+
+/* House page, crew row (CLAUDE.md "House-Seite: Karten schlichter + Tiefe"): every card – people and free spots – the ONE depth of raised
+   cards and dialogs (--depth-*): a 1px edge along its own outline (the notch included, [data-card-edge]) and a soft drop-shadow that follows
+   the notch. Hover lifts it 3px, the shadow a touch larger, 200ms ease-out. A free spot's edge is dashed in --line, solid and darker on hover. */
+[data-crew-shelf] [data-crew-card] > * {
+  filter: var(--depth-drop) !important;
+  transition: transform 200ms ease-out, filter 200ms ease-out;
+}
+@media (hover: hover) {
+  [data-crew-shelf] [data-crew-card]:not([data-crew-card="hidden"]):not([data-free-kind="plain"]):hover > * {
+    transform: translateY(-3px);
+    filter: var(--depth-drop-hover) !important;
+  }
+}
+[data-crew-shelf] [data-card-edge][data-person-edge] path { stroke: var(--depth-edge); }
+[data-crew-shelf] [data-free-edge] path { stroke: var(--line); transition: stroke 200ms ease-out; }
+@media (hover: hover) {
+  [data-crew-shelf] [data-crew-card]:hover [data-free-edge] path { stroke: color-mix(in oklab, var(--text) 28%, transparent); stroke-dasharray: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-crew-shelf] [data-crew-card] > * { transition: filter 200ms ease-out; }
+  [data-crew-shelf] [data-crew-card]:hover > * { transform: none !important; }
 }
