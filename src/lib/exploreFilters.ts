@@ -1,6 +1,7 @@
 // Explore filters: OR within one filter, AND across filters – Lisbon AND Feb 2027 AND English AND (Fitness OR Surf). The whole state
 // lives in the URL (?place=lisbon&month=2027-02&lang=en&vibe=fitness,surf&budget=200-900&sort=newest), so a filtered Explore can be
 // shared and survives a reload.
+import { CREW_MIXES, crewMixOf, type CrewMix } from "@/lib/crewMix";
 import { SUB_THEMES } from "@/config/themes";
 import { FILMING, type Filming } from "@/lib/creator";
 import { isActivity, isPeople, taxaOf, type HouseVibeKey, type TaxonKey } from "@/lib/data/taxonomy";
@@ -120,6 +121,8 @@ export interface ExploreFilters {
   friendsInside: boolean;
   /** Only Content houses – Houses that film or stream (?content=1, CLAUDE.md "Content house") */
   contentOnly: boolean;
+  /** Crew mix (CLAUDE.md "Crew-Mix als Host-Einstellung", ?mix=women,men,balanced): OR within */
+  mixes: CrewMix[];
   /** Only the Houses you saved (?saved=1, the ♡ beside the header's search) – which ones comes from the caller (matchesFilters' `savedHouses`) */
   savedOnly: boolean;
   /** A row's "See all" (?shelf=, CLAUDE.md "Explore nur aus Reihen"): the results page under the row's name – "all" every House and idea,
@@ -128,7 +131,7 @@ export interface ExploreFilters {
   sort: SortKey;
 }
 
-export const EMPTY_FILTERS: ExploreFilters = { taxa: [], houseVibe: null, filming: [], vibes: [], place: null, month: null, months: [], languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, lifestyles: [], hostOffers: false, depth: null, sub: null, text: null, host: null, houseTypes: [], regions: [], when: null, durations: [], work: [], soon: null, free: [], friendsInside: false, contentOnly: false, savedOnly: false, shelf: null, sort: "forYou" };
+export const EMPTY_FILTERS: ExploreFilters = { taxa: [], houseVibe: null, filming: [], vibes: [], place: null, month: null, months: [], languages: [], budget: null, lengths: [], spots: null, crewSizes: [], who: null, age: null, accommodation: null, hostExperience: null, verifiedOnly: false, lifestyles: [], hostOffers: false, depth: null, sub: null, text: null, host: null, houseTypes: [], regions: [], when: null, durations: [], work: [], soon: null, free: [], friendsInside: false, contentOnly: false, mixes: [], savedOnly: false, shelf: null, sort: "forYou" };
 
 /** "Bali, Indonesia" → "Indonesia" */
 /** A House's country: its location's country (the region's last part only as a fallback – "Bali" alone named an island, not a country:
@@ -183,6 +186,7 @@ export function parseFilters(params: URLSearchParams, knownVibes: readonly strin
     })(),
     friendsInside: params.get("friends") === "1",
     contentOnly: params.get("content") === "1",
+    mixes: (params.get("mix") ?? "").split(",").filter((m): m is CrewMix => (CREW_MIXES as readonly string[]).includes(m) && m !== "open"),
     savedOnly: params.get("saved") === "1",
     shelf: params.get("shelf") || null,
     sort: SORT_KEYS.find((key) => key === params.get("sort")) ?? "forYou",
@@ -227,6 +231,7 @@ export function withFilters(params: URLSearchParams, filters: ExploreFilters): s
   set("free", filters.free);
   set("friends", filters.friendsInside ? ["1"] : []);
   set("content", filters.contentOnly ? ["1"] : []);
+  set("mix", filters.mixes);
   set("saved", filters.savedOnly ? ["1"] : []);
   set("shelf", filters.shelf ? [filters.shelf] : []);
   set("sort", filters.sort === "forYou" ? [] : [filters.sort]);
@@ -269,6 +274,7 @@ export function activeCount(filters: ExploreFilters): number {
     filters.free.length +
     (filters.friendsInside ? 1 : 0) +
     (filters.contentOnly ? 1 : 0) +
+    (filters.mixes.length > 0 ? 1 : 0) +
     (filters.savedOnly ? 1 : 0) +
     (filters.shelf ? 1 : 0)
   );
@@ -389,6 +395,7 @@ export function matchesFilters(stay: Stay, filters: ExploreFilters, except?: Fil
   if (except !== "host" && filters.host && stay.hostId !== filters.host) return false;
   if (except !== "friendsInside" && filters.friendsInside && friendHouses && !friendHouses.has(stay.id)) return false;
   if (filters.contentOnly && !stay.contentHouse) return false;
+  if (filters.mixes.length > 0 && !filters.mixes.includes(crewMixOf(stay))) return false;
   if (except !== "savedOnly" && filters.savedOnly && !savedHouses?.has(stay.id)) return false;
   if (except !== "houseTypes" && filters.houseTypes.length > 0 && !filters.houseTypes.includes(houseTypeOf(stay))) return false;
   if (except !== "regions" && filters.regions.length > 0 && !filters.regions.includes(regionOfStay(stay))) return false;

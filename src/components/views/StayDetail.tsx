@@ -20,7 +20,6 @@ import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, use, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { useRequireAuth } from "@/components/auth/AuthProvider";
-import { ConfirmPopover } from "@/components/ui/ConfirmPopover";
 import { ageOn, MIN_AGE } from "@/lib/birthDate";
 import { audienceFit, didntWorkOut } from "@/lib/requests";
 import { canApplyAsHost, canPay, canRequest, canReserve, launch, usePlatformPhase } from "@/config/platform";
@@ -187,7 +186,6 @@ function StayDetailContent({ stay }: { stay: Stay }) {
   // When the page opened: whether an offer is still running (the store's clock drops it when it runs out).
   const [openedAt] = useState(() => new Date().toISOString());
   const tVerify = useTranslations("verification");
-  const tWithdraw = useTranslations("withdraw");
   const format = useFormat();
   /** Bumped after a sent request – remounts the sheet so the next one starts empty. */
   const [requestKey, setRequestKey] = useState(0);
@@ -379,26 +377,11 @@ function StayDetailContent({ stay }: { stay: Stay }) {
   const audience = !isHost && !isMember && !myRequest ? audienceFit(stay, me) : "none";
   // Blocked by the host (DIRECT_MESSAGE_POLICY): no request to their House – the button stays, not pressable, with a neutral line.
   const blockedByHost = !isHost && !isMember && !myRequest && me !== undefined && settingsOf(findUser(store, stay.hostId)).blockedUserIds.includes(me.id);
-  // An open request (to join or for the waitlist) can be taken back: a link under the actions, confirmed in a small popover.
-  const withdrawNote =
-    myRequest && !previewing && (myRequest.status === "pending" || myRequest.status === "waitlist_requested") ? (
-      <ConfirmPopover
-        trigger={tWithdraw(myRequest.status === "pending" ? "action" : "waitlistAction")}
-        title={tWithdraw(myRequest.status === "pending" ? "title" : "waitlistTitle")}
-        text={tWithdraw("text")}
-        confirmLabel={tWithdraw("confirm")}
-        cancelLabel={tWithdraw("keep")}
-        onConfirm={() => {
-          store.withdrawRequest(stay.id);
-          showToast(tWithdraw("toast"));
-        }}
-        triggerClassName="text-small"
-      />
-    ) : null;
+  // An open request is taken back in the crew row's open card and the capsule's "Requested" menu (CLAUDE.md "Offene-Plätze-Karte").
   // Already in another House on these dates (paid): said calmly; the request still goes out (PARALLEL_POLICY).
   const paidClash = !isHost ? paidOverlapOf(store, stay) : null;
   const overlapNotice = paidClash ? tOverlap("alreadyIn", { name: shortNameOf(paidClash) }) : undefined;
-  const ctaNote = withdrawNote ?? (blockedByHost
+  const ctaNote = (blockedByHost
     ? t("page.notForYou")
     : verifiedOnly && spotsLeft > 0
     ? tVerify.rich("verifiedOnlyHint", { link: (chunks) => <Link href="/settings/verification" className="font-semibold text-ink underline-offset-4 hover:underline">{chunks}</Link> })
@@ -457,23 +440,22 @@ function StayDetailContent({ stay }: { stay: Stay }) {
       requireVerified(open, userId);
     }, { reason: "join", hostName: hostFirstName });
   };
-  const sendPanelRequest: RequestPanelSend = ({ message, friends, links }, done) => {
+  const sendPanelRequest: RequestPanelSend = ({ message, friends, links, roomId }, done) => {
     const userId = store.currentUserId;
     if (!userId) return;
     // The guidelines before the first request (CLAUDE.md "Zustimmungen").
     codeGate.gate(userId, () => {
       // Together = one group request (CLAUDE.md "Gemeinsam beitreten = Gruppen-Anfrage"): everyone asked along confirms with their own account.
-      store.requestToJoin(stay.id, message, { members: [...friends.map((userId) => ({ userId, status: "pending" as const })), ...links.map((inviteToken) => ({ inviteToken, status: "pending" as const }))] });
+      store.requestToJoin(stay.id, message, { members: [...friends.map((userId) => ({ userId, status: "pending" as const })), ...links.map((inviteToken) => ({ inviteToken, status: "pending" as const }))], ...(roomId ? { period: { roomId, from: stay.startDate, to: stay.endDate } } : {}) });
       markRequestStarted(null);
       done();
     });
   };
   // Waiting (CLAUDE.md "Klare Ziele für alle House-Karten"): Your houses' Waiting cards open this page at its top – the dark strip says where
   // things stand, the button beside it is the one that fits (the request's "Request sent", an invite's Accept · Decline).
+  // A pending request is said by the crew row's open card ("Requested · waiting for {host}") – not here.
   const waitingNotice =
-    myRequest?.status === "pending"
-      ? t("page.waitingForHost")
-      : myRequest?.status === "invited"
+    myRequest?.status === "invited"
         ? myRequest.reservedUntil
           ? t("page.invitedAnswerBy", { date: `${format.day(myRequest.reservedUntil)} ${format.time(myRequest.reservedUntil)}` })
           : t("page.invitedAnswer")

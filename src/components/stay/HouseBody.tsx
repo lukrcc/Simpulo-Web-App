@@ -3,10 +3,12 @@
 // The House page under the hero (CLAUDE.md "House-Detailseite – Inhalt in zwei Spalten"): left the content – "{Host} says" · Who fits ·
 // The place · House rules –, right the cost card (sticky from 1024px, phones directly after the crew). The capsule stays the ONE action:
 // the card has no button of its own.
-import { AirVent, Cake, Car, CigaretteOff, CircleCheck, Clock, Globe, Lock, CookingPot, Images, Languages, Laptop, Moon, PartyPopper, PawPrint, Sparkles, Users, Utensils, Video, WashingMachine, Waves, Wifi, type LucideIcon } from "lucide-react";
+import { AirVent, Cake, Car, CigaretteOff, CircleCheck, Clock, Lock, CookingPot, Images, Languages, Laptop, Moon, PartyPopper, PawPrint, Sparkles, Users, Utensils, Video, WashingMachine, Waves, Wifi, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Img } from "@/components/ui/Img";
+import { PlatformIcon } from "@/components/ui/PlatformIcon";
+import { getPlatform } from "@/lib/platforms";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { PhotoLightbox } from "./PhotoLightbox";
 import { HouseRooms } from "./HouseRooms";
@@ -22,7 +24,6 @@ import { interestsOf, isActivity } from "@/lib/data/taxonomy";
 import { joinModeOf } from "@/lib/houseModel";
 import { memberStage } from "@/lib/joinFlow";
 import { canSeePlaceUrl } from "@/lib/placeAccess";
-import { linkSourceOf, normalizeListing } from "@/lib/listings";
 import { isExternalHouse } from "@/lib/pricing";
 import { placeStatusOf } from "@/lib/placeStatus";
 import { crewInOf, isCrewMember, useStore } from "@/lib/store";
@@ -255,25 +256,27 @@ export function PlaceDetails({ stay }: { stay: Stay }) {
  */
 function ExternalPlaceCard({ stay, url, facts, member }: { stay: Stay; url: string; facts: string[]; member: boolean }) {
   const t = useTranslations("house.page.body.external");
-  const ref = normalizeListing(url);
-  const source = ref ? linkSourceOf(ref.domain) : "other";
+  // The platform from the link's domain only (lib/platforms) – the site is never fetched for its content.
+  const platform = getPlatform(url);
   const booked = placeStatusOf(stay) === "booked";
   return (
     <div data-external-place className="flex flex-col gap-3 rounded-(--card-radius) bg-(--group-bg) p-5">
-      <p className="text-body font-semibold text-ink">{facts.join(" · ")}</p>
+      <p className="flex items-center gap-2 text-body font-semibold text-ink">
+        <PlatformIcon url={url} size={16} />
+        <span className="min-w-0">{[...facts, ...(platform ? [platform.name] : [])].join(" · ")}</span>
+      </p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-small text-muted">
-        <span className="inline-flex items-center gap-1.5">
-          <Globe aria-hidden className="size-4" strokeWidth={1.75} />
-          {t("via", { platform: t(`platform.${source}`) })}
-          {ref && source === "other" && <span>· {ref.domain}</span>}
-        </span>
         <span className="inline-flex items-center gap-1.5">
           {booked ? <CircleCheck aria-hidden className="size-4" strokeWidth={1.75} /> : <Clock aria-hidden className="size-4" strokeWidth={1.75} />}
           {booked ? t("booked") : t("notBooked")}
         </span>
       </div>
       {member ? (
-        <a href={url} target="_blank" rel="noreferrer" className="inline-flex h-10 w-fit items-center rounded-full bg-ink px-4 text-small font-semibold text-inverse transition-colors hover:bg-ink/85">
+        // After the yes (or a public link): the site's favicon is fine here – only the group sees it (CLAUDE.md "Unterkunfts-Status auf Karten").
+        <a href={url} target="_blank" rel="noreferrer" className="inline-flex h-10 w-fit items-center gap-2 rounded-full bg-ink px-4 text-small font-semibold text-inverse transition-colors hover:bg-ink/85">
+          <span className="grid size-5 place-items-center rounded-full bg-plate">
+            <PlatformIcon url={url} size={14} />
+          </span>
           {t("view")}
         </a>
       ) : (
@@ -370,9 +373,10 @@ export function CostCard({ stay }: { stay: Stay }) {
           ))}
         </ol>
       </div>
-      {(!fixedRooms || freeToAsk) && (
+      {(!fixedRooms || stay.simpuloPlaceId || freeToAsk) && (
         <div className="flex flex-col gap-1 text-small text-muted">
-          {!fixedRooms && <p>{t("roomsNote")}</p>}
+          {/* CLAUDE.md "Zimmer-Logik vereinfacht": outside Houses – the same price, rooms drawn; a Simpulo Place – the room is picked when joining. */}
+          {stay.simpuloPlaceId ? <p>{t("roomsNotePlace")}</p> : !fixedRooms && <p>{t("roomsNote")}</p>}
           {freeToAsk && <p>{tDetail("payAfter")}</p>}
         </div>
       )}
@@ -426,14 +430,14 @@ export function HouseDetailRows({ stay }: { stay: Stay }) {
   const url = stay.listing?.url ?? stay.accommodationLink ?? stay.placeChoice?.url ?? null;
   const member = hydrated && canSeePlaceUrl(stay, store.currentUserId, store.joinRequests);
   const kind = accommodationOf(stay.accommodationType);
-  const ref = url ? normalizeListing(url) : null;
-  const source = ref ? linkSourceOf(ref.domain) : null;
+  // The platform from the link's domain (lib/platforms): its icon before the line, its name in it.
+  const platform = place ? null : getPlatform(url);
   const booked = placeStatusOf(stay) === "booked";
   const placeParts = [
     place ? place.name : kind ? kind.type.label.charAt(0).toUpperCase() + kind.type.label.slice(1) : tPlace("kindOpen"),
     stay.spotsTotal > 0 ? tPlace("spots", { count: stay.spotsTotal }) : null,
-    place ? t("simpuloPlace") : source ? tExt(`platform.${source}`) : null,
-    url || place ? (booked ? tExt("booked") : tExt("notBooked")) : t("placeOpen"),
+    place ? t("simpuloPlace") : platform ? platform.name : null,
+    url || place ? null : t("placeOpen"),
   ].filter((x): x is string => Boolean(x));
   const rules = (stay.houseRules ?? []).map((r) => r.trim()).filter(Boolean);
   const row = "grid gap-1.5 sm:grid-cols-[minmax(120px,160px)_minmax(0,1fr)] sm:gap-6";
@@ -461,9 +465,19 @@ export function HouseDetailRows({ stay }: { stay: Stay }) {
       <div data-row="place" className={row}>
         <dt className={label}>{t("place")}</dt>
         <dd className="flex flex-col gap-1.5">
-          <p className="text-body text-ink">{placeParts.join(" · ")}</p>
+          <p className="flex items-center gap-2 text-body text-ink">
+            {platform && <PlatformIcon url={url} size={16} />}
+            <span className="min-w-0">{placeParts.join(" · ")}</span>
+          </p>
+          {(url || place) && (
+            <p data-place-booked className="inline-flex items-center gap-1.5 text-small text-muted">
+              {booked ? <CircleCheck aria-hidden className="size-4" strokeWidth={1.75} /> : <Clock aria-hidden className="size-4" strokeWidth={1.75} />}
+              {booked ? tExt("booked") : tExt("notBooked")}
+            </p>
+          )}
           {url && !place && (member ? (
-            <a href={url} target="_blank" rel="noreferrer" className="w-fit text-small font-semibold text-ink underline underline-offset-2">
+            <a href={url} target="_blank" rel="noreferrer" className="inline-flex w-fit items-center gap-1.5 text-small font-semibold text-ink underline underline-offset-2">
+              <PlatformIcon url={url} size={16} />
               {tExt("view")}
             </a>
           ) : (

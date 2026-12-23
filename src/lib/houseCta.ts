@@ -4,7 +4,7 @@
 //   · in (accepted or paid) "Open chat" · host "Manage House" + a badge of open requests · full "Notify me"
 //   · everything the capsule can't say itself (an invite, a waitlist offer, an example, invite only …): "other" – the page's own action.
 
-export type HouseCtaKind = "request" | "join" | "requested" | "pay" | "chat" | "manage" | "notify" | "inviteOnly" | "other";
+export type HouseCtaKind = "request" | "join" | "requested" | "pay" | "chat" | "manage" | "notify" | "inviteOnly" | "noSpot" | "other";
 
 export interface HouseCtaFacts {
   isHost: boolean;
@@ -24,6 +24,8 @@ export interface HouseCtaFacts {
   canRequest: boolean;
   /** Open requests waiting for the host (the host's badge) */
   openRequests: number;
+  /** Spots are free, but none of them for this person (the crew mix, lib/crewMix) */
+  noSpotForMe?: boolean;
 }
 
 export interface HouseCta {
@@ -39,6 +41,8 @@ export function getHouseCta(f: HouseCtaFacts): HouseCta {
   if (f.invited) return { kind: "other" };
   if (f.spotsLeft === 0) return { kind: "notify" };
   if (f.joinMode === "private") return { kind: "inviteOnly" };
+  // The crew mix leaves no spot for this person (CLAUDE.md "Crew-Mix als Host-Einstellung"): disabled, with "Save" as the way to hear more.
+  if (f.noSpotForMe) return { kind: "noSpot" };
   if (f.canRequest) return { kind: f.joinMode === "open" ? "join" : "request" };
   return { kind: "other" };
 }

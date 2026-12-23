@@ -248,7 +248,8 @@ export function HouseCard({ stay, photos, onOpen, host, notch = "host", footer =
           {/* A Stream House (CLAUDE.md "Creator-Unterschritte"): said on the card, so nobody who wants quiet lands in one. */}
           {/* "What kind of crew?" (CLAUDE.md "Interessen, Skills, Crew-Art"): a small label, only when the host chose. */}
           {/* An idea (CLAUDE.md "Mock auf ~250 Karten"): "Idea" where a real House shows its kind of crew. */}
-          {example && !preview && !plain && <span data-idea-badge className="mb-2 inline-flex w-fit rounded-full bg-on-image/18 px-2 py-0.5 text-small font-semibold text-on-image [text-shadow:none]">{tIdeas("badge")}</span>}
+          {/* An idea says "Idea" in its chip row (SimpleLines) – no badge above the title. */}
+          {example && !preview && !plain && footer !== "explore" && <span data-idea-badge className="mb-2 inline-flex w-fit rounded-full bg-on-image/18 px-2 py-0.5 text-small font-semibold text-on-image [text-shadow:none]">{tIdeas("badge")}</span>}
           {plain ? (
             <div className={cn("flex min-h-[2lh] items-end", "text-card-title", cardTitle)}>
               <h3 className="line-clamp-2">{stay.title || t("untitledHouse")}</h3>
@@ -386,25 +387,23 @@ function SimpleLines({ stay, badge }: { stay: Stay; badge?: string }) {
   const formatter = useFormatter();
   const taxonName = useTaxonName();
   const credit = useFormatCredit();
-  // ONE theme badge, current taxonomy only (CLAUDE.md "Explore-Kopf aufgeräumt ohne Kapseln").
-  const taxon = badgeTaxonOf(stay);
-  const theme = badge ?? (taxon ? taxonName(taxon) : null);
+  // ONE chip: who the House is for (CLAUDE.md "House-Karten entschlackt") – the first people category, else an older theme's word, else Anyone.
+  const audience = badge ?? taxonName(badgeTaxonOf(stay) ?? "open");
   const nights = Math.round((Date.parse(stay.endDate) - Date.parse(stay.startDate)) / 86_400_000);
-  const month = stay.isExample && stay.datesOpen ? tIdeas("anyMonth") : /^\d{4}-\d{2}/.test(stay.startDate) ? formatter.dateTime(new Date(`${stay.startDate.slice(0, 7)}-01T00:00:00Z`), { month: "short", timeZone: "UTC" }) : "";
+  const month = /^\d{4}-\d{2}/.test(stay.startDate) ? formatter.dateTime(new Date(`${stay.startDate.slice(0, 7)}-01T00:00:00Z`), { month: "short", timeZone: "UTC" }) : "";
   const length = nights > 0 ? t(`length.${roundedLengthKey(nights)}`) : "";
+  // An idea: "Idea" where a House shows its month and length.
+  const when = stay.isExample ? tIdeas("badge") : [month, length].filter(Boolean).join(" · ");
   const place = placeShortOf(stay);
   return (
     <>
       {place && <p className="mt-0.5 truncate text-body text-on-image/90">{place}</p>}
       {/* A House run from someone's format (CLAUDE.md "Community-Formate"): the credit. */}
       {stay.formatHostId && <p data-format-credit className="mt-0.5 truncate text-small text-on-image/80">{credit(stay.formatHostId)}</p>}
+      {/* The chip may shrink, the date text never (no crew mix, place, content-house or other chips on cards – the House page says those). */}
       <p className="mt-2 flex min-w-0 items-center gap-2 text-small text-on-image/85">
-        {theme && <span className="shrink-0 rounded-full bg-on-image/18 px-2 py-0.5 font-semibold text-on-image [text-shadow:none]">{theme}</span>}
-        {/* Women only (CLAUDE.md "Find people – Budget, Sprache, Zeitzone, Women only"): a badge beside the theme. */}
-        {(stay.who === "women" || stay.audience === "women") && <span className="shrink-0 rounded-full bg-on-image/18 px-2 py-0.5 font-semibold text-on-image [text-shadow:none]">{t("womenOnly")}</span>}
-        {/* CLAUDE.md "Content house": the House films or streams. */}
-        {stay.contentHouse && <span data-content-house className="shrink-0 rounded-full bg-on-image/18 px-2 py-0.5 font-semibold text-on-image [text-shadow:none]">{t("contentHouse")}</span>}
-        <span className="truncate">{[month, length].filter(Boolean).join(" · ")}</span>
+        <span data-card-audience className="min-w-0 truncate rounded-full bg-on-image/18 px-2 py-0.5 font-semibold text-on-image [text-shadow:none]">{audience}</span>
+        {when && <span className="shrink-0 whitespace-nowrap">{when}</span>}
       </p>
     </>
   );

@@ -47,7 +47,7 @@ export async function GuideArticle({ guide }: { guide: Guide }) {
     datePublished: guide.published,
     dateModified: guide.published,
     author: { "@type": "Organization", name: SITE_NAME, url: absoluteUrl("/") },
-    publisher: { "@type": "Organization", name: SITE_NAME, logo: { "@type": "ImageObject", url: absoluteUrl("/icon-512.png") } },
+    publisher: { "@type": "Organization", name: SITE_NAME, logo: { "@type": "ImageObject", url: absoluteUrl("/icons/icon-512.png") } },
     mainEntityOfPage: absoluteUrl(`/guides/${guide.slug}`),
   };
   const faq = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: sections.map((s) => ({ "@type": "Question", name: s.q, acceptedAnswer: { "@type": "Answer", text: s.a } })) };

@@ -23,7 +23,7 @@ export default async function HomePage() {
     "@type": "Organization",
     name: SITE_NAME,
     url: absoluteUrl("/"),
-    logo: absoluteUrl("/icon-512.png"),
+    logo: absoluteUrl("/icons/icon-512.png"),
     email: CONTACT_EMAIL,
   };
   const website = {

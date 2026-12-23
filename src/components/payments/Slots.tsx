@@ -6,12 +6,14 @@
 // Payment Element (PaymentFieldSlot), Connect embedded onboarding (PayoutOnboardingSlot), Connect notification banner (NotificationBannerSlot).
 import { Camera, Check, IdCard, Landmark, Loader2, ScanFace, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useState } from "react";
-import { ApplePayButton } from "@/components/checkout/WalletButtons";
+import { type ReactNode, useEffect, useId, useState } from "react";
+import { ApplePayButton, GooglePayButton } from "@/components/checkout/WalletButtons";
 import { Button } from "@/components/ui/ActionButton";
 import { inputStyles } from "@/components/ui/Input";
-import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { APP_MODE } from "@/lib/appMode";
+import { useDevSetting } from "@/lib/devSettings";
+import { getWallet, type Wallet } from "@/lib/payments/wallet";
+import { useHydrated } from "@/lib/useHydrated";
 import { providerName } from "@/lib/payments/money/providerOf";
 import { cn } from "@/lib/utils";
 
@@ -22,26 +24,33 @@ function MockTag() {
   return <span className="w-fit rounded-full bg-(--fill) px-2 py-0.5 text-small text-muted">{t("mock")}</span>;
 }
 
-export type PaidWith = { kind: "card" | "sepa_debit" | "apple_pay"; last4?: string };
+export type PaidWith = { kind: "card" | "apple_pay" | "google_pay"; last4?: string };
+
+/** The wallet this device gets (CLAUDE.md "Bezahl-Sheet: Wallets dynamisch"): read after mount (the server has no user agent), Dev override. */
+function useWallet(): Wallet | null {
+  const override = useDevSetting("wallet");
+  const hydrated = useHydrated();
+  return hydrated ? getWallet(navigator.userAgent, override) : null;
+}
 
 /**
- * The payment field: Apple Pay, then card (number, MM/YY, CVC) or SEPA (IBAN, name). `onSubmit` runs the payment (HouseMoney) and returns an
- * error text or null. Nothing typed here is kept.
+ * The payment field (CLAUDE.md "Bezahl-Sheet: Wallets dynamisch"): the breakdown on top (optional), then ONE wallet button – Apple Pay on
+ * Apple devices in Safari, Google Pay in Chrome / Android, none elsewhere, never both – then the card (number, MM/YY, CVC). No SEPA (chargeback
+ * risk). Under the button "Securely paid through Stripe." `onSubmit` runs the payment (HouseMoney) and returns an error text or null. Nothing
+ * typed here is kept. TODO(stripe): the Express Checkout Element (wallets) + the Payment Element (card) in this slot.
  */
-export function PaymentFieldSlot({ cta, onSubmit }: { cta: string; onSubmit: (paidWith: PaidWith) => Promise<string | null> }) {
+export function PaymentFieldSlot({ cta, onSubmit, breakdown }: { cta: string; onSubmit: (paidWith: PaidWith) => Promise<string | null>; breakdown?: ReactNode }) {
   const t = useTranslations("money.slots");
   const id = useId();
-  const [tab, setTab] = useState<"card" | "sepa_debit">("card");
+  const wallet = useWallet();
   const [number, setNumber] = useState(APP_MODE === "dev" ? "4242 4242 4242 4242" : "");
   const [expiry, setExpiry] = useState(APP_MODE === "dev" ? "12/30" : "");
   const [cvc, setCvc] = useState(APP_MODE === "dev" ? "123" : "");
-  const [iban, setIban] = useState(APP_MODE === "dev" ? "DE89 3704 0044 0532 0130 00" : "");
-  const [holder, setHolder] = useState("");
   const [busy, setBusy] = useState<PaidWith["kind"] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  if (providerName() === "stripe") return <p className="text-small text-muted">{t("notConnected")}</p>; // TODO(stripe): <PaymentElement/>
+  if (providerName() === "stripe") return <p className="text-small text-muted">{t("notConnected")}</p>; // TODO(stripe): <ExpressCheckoutElement/> + <PaymentElement/>
   const digits = (s: string) => s.replace(/\D/g, "");
-  const valid = tab === "card" ? digits(number).length >= 12 && /^\d{2}\s*\/\s*\d{2}$/.test(expiry.trim()) && digits(cvc).length >= 3 : digits(iban).length >= 12 && holder.trim().length > 1;
+  const valid = digits(number).length >= 12 && /^\d{2}\s*\/\s*\d{2}$/.test(expiry.trim()) && digits(cvc).length >= 3;
   const run = async (paidWith: PaidWith) => {
     setBusy(paidWith.kind);
     setError(null);
@@ -49,59 +58,47 @@ export function PaymentFieldSlot({ cta, onSubmit }: { cta: string; onSubmit: (pa
     setBusy(null);
     setError(err);
   };
-  const last4 = (s: string) => digits(s).slice(-4);
   return (
-    <div className="flex flex-col gap-4" data-payment-slot>
+    <div className="flex flex-col gap-4" data-payment-slot data-wallet={wallet ?? "none"}>
       <MockTag />
-      <ApplePayButton label={t("applePay")} busy={busy === "apple_pay"} disabled={busy !== null} onClick={() => void run({ kind: "apple_pay" })} />
-      <div className="flex items-center gap-3 text-small text-muted">
-        <span className="h-px flex-1 bg-ink/10" />
-        {t("or")}
-        <span className="h-px flex-1 bg-ink/10" />
-      </div>
-      <div role="tablist" aria-label={t("method")} className="flex gap-2">
-        {(["card", "sepa_debit"] as const).map((k) => (
-          <PanelCapsule key={k} role="tab" aria-selected={tab === k} on={tab === k} onClick={() => setTab(k)}>
-            {t(`tab.${k}`)}
-          </PanelCapsule>
-        ))}
-      </div>
-      {tab === "card" ? (
-        <div className="grid grid-cols-2 gap-3">
-          <label className="col-span-2 flex flex-col gap-1.5" htmlFor={`${id}-n`}>
-            <span className="text-small text-muted">{t("cardNumber")}</span>
-            <input id={`${id}-n`} inputMode="numeric" autoComplete="cc-number" value={number} onChange={(e) => setNumber(e.target.value)} placeholder="1234 1234 1234 1234" className={inputStyles} />
-          </label>
-          <label className="flex flex-col gap-1.5" htmlFor={`${id}-e`}>
-            <span className="text-small text-muted">{t("expiry")}</span>
-            <input id={`${id}-e`} inputMode="numeric" autoComplete="cc-exp" value={expiry} onChange={(e) => setExpiry(e.target.value)} placeholder={t("expiryPlaceholder")} className={inputStyles} />
-          </label>
-          <label className="flex flex-col gap-1.5" htmlFor={`${id}-c`}>
-            <span className="text-small text-muted">{t("cvc")}</span>
-            <input id={`${id}-c`} inputMode="numeric" autoComplete="cc-csc" value={cvc} onChange={(e) => setCvc(e.target.value)} placeholder="123" className={inputStyles} />
-          </label>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1.5" htmlFor={`${id}-i`}>
-            <span className="text-small text-muted">{t("iban")}</span>
-            <input id={`${id}-i`} value={iban} onChange={(e) => setIban(e.target.value)} placeholder="DE00 0000 0000 0000 0000 00" className={inputStyles} />
-          </label>
-          <label className="flex flex-col gap-1.5" htmlFor={`${id}-h`}>
-            <span className="text-small text-muted">{t("holder")}</span>
-            <input id={`${id}-h`} autoComplete="name" value={holder} onChange={(e) => setHolder(e.target.value)} className={inputStyles} />
-          </label>
-          <p className="text-small text-muted">{t("sepaNote")}</p>
-        </div>
+      {breakdown}
+      {wallet && (
+        <>
+          {wallet === "apple_pay" ? (
+            <ApplePayButton label={t("applePay")} busy={busy === "apple_pay"} disabled={busy !== null} onClick={() => void run({ kind: "apple_pay" })} />
+          ) : (
+            <GooglePayButton label={t("googlePay")} busy={busy === "google_pay"} disabled={busy !== null} onClick={() => void run({ kind: "google_pay" })} />
+          )}
+          <div className="flex items-center gap-3 text-small text-muted">
+            <span className="h-px flex-1 bg-ink/10" />
+            {t("orCard")}
+            <span className="h-px flex-1 bg-ink/10" />
+          </div>
+        </>
       )}
+      <div className="grid grid-cols-2 gap-3">
+        <label className="col-span-2 flex flex-col gap-1.5" htmlFor={`${id}-n`}>
+          <span className="text-small text-muted">{t("cardNumber")}</span>
+          <input id={`${id}-n`} inputMode="numeric" autoComplete="cc-number" value={number} onChange={(e) => setNumber(e.target.value)} placeholder="1234 1234 1234 1234" className={inputStyles} />
+        </label>
+        <label className="flex flex-col gap-1.5" htmlFor={`${id}-e`}>
+          <span className="text-small text-muted">{t("expiry")}</span>
+          <input id={`${id}-e`} inputMode="numeric" autoComplete="cc-exp" value={expiry} onChange={(e) => setExpiry(e.target.value)} placeholder={t("expiryPlaceholder")} className={inputStyles} />
+        </label>
+        <label className="flex flex-col gap-1.5" htmlFor={`${id}-c`}>
+          <span className="text-small text-muted">{t("cvc")}</span>
+          <input id={`${id}-c`} inputMode="numeric" autoComplete="cc-csc" value={cvc} onChange={(e) => setCvc(e.target.value)} placeholder="123" className={inputStyles} />
+        </label>
+      </div>
       {error && (
         <p role="alert" className="text-small text-(--danger)">
           {error}
         </p>
       )}
-      <Button variant="brand" className="w-full" disabled={busy !== null || !valid} onClick={() => void run(tab === "card" ? { kind: "card", last4: last4(number) } : { kind: "sepa_debit", last4: last4(iban) })}>
-        {busy && busy !== "apple_pay" ? <Loader2 aria-hidden className="size-4 animate-spin" /> : cta}
+      <Button variant="brand" className="w-full" disabled={busy !== null || !valid} onClick={() => void run({ kind: "card", last4: digits(number).slice(-4) })}>
+        {busy === "card" ? <Loader2 aria-hidden className="size-4 animate-spin" /> : cta}
       </Button>
+      <p className="text-center text-small text-muted">{t("viaStripe")}</p>
     </div>
   );
 }

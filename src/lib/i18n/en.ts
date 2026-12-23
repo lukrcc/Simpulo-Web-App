@@ -545,6 +545,11 @@ const en = {
       "houseRole_visitor": "Visitor",
       "hasPlaces": "Has places",
       "hasApp": "Has app",
+      "wallet": "Wallet",
+      "wallet_auto": "Auto",
+      "wallet_apple_pay": "Apple Pay",
+      "wallet_google_pay": "Google Pay",
+      "wallet_none": "None",
       "hasPlaces_off": "No",
       "hasPlaces_on": "Yes",
       "identityVerified": "Identity verified",
@@ -630,6 +635,9 @@ const en = {
     "loginTitle": "Log in to set up your profile",
     "photo": "Face photo",
     "photoHint": "A clear photo of your face. It shows on your profile and your Houses.",
+    "gender": "Gender",
+    "genders": { "woman": "Woman", "man": "Man", "other": "Diverse" },
+    "genderHint": "Not shown on your profile – only used for the spots in Houses with a crew mix.",
     "name": "First name",
     "age": "Age",
     "country": "Country",
@@ -641,6 +649,7 @@ const en = {
       "name": "Add your first name.",
       "age": "Add your age (18–99).",
       "country": "Add the country you're from.",
+      "gender": "Pick what fits you – it only decides which spots you can take.",
       "adult": "Confirm that you're 18 or older."
     },
     "adult": "I'm 18 or older",
@@ -775,7 +784,7 @@ const en = {
     "makeItYours": "Make it yours",
     "plus": "+ {amount}",
     "included": "Included: {what}",
-    "title": "Move in",
+    "title": "Pay your share",
     "restTitle": "The rest",
     "you": "you",
     "with": "Move in with {names}",
@@ -796,9 +805,12 @@ const en = {
     "restOn": "Rest on {date}",
     "todayOnly": "Today only {amount} · rest on {date}",
     "todayAll": "Today: {amount}, all of it",
-    "moveIn": "Move in",
-    "agree": "By moving in you agree to the cancellation rules.",
-    "agreeRoomDiff": "If you get a pricier room, a small difference may be charged after move-in.",
+    "moveIn": "Pay your share · {amount}",
+    "rentShare": "Rent share",
+    "total": "Total",
+    "totalEst": "Total · est.",
+    "agree": "By paying you agree to the cancellation rules.",
+    "agreeRoomDiff": "Same price for everyone – rooms are drawn fairly.",
     "rules": "Cancellation rules",
     "rule48h": "Within {hours} hours of your deposit: everything back.",
     "ruleKept": "After that, your deposit stays and lowers everyone else's share.",
@@ -806,9 +818,8 @@ const en = {
     "ruleHost": "The host cancels: everything back.",
     "back": "‹ Back",
     "or": "or",
-    "method": { "card": "Card", "sepa_debit": "SEPA", "klarna": "More" },
+    "method": { "card": "Card", "klarna": "More" },
     "cardNumber": "Card number",
-    "iban": "IBAN",
     "notReusable": "We'll send you a link for the rest.",
     "pay": "Pay {amount}",
     "paying": "Paying…",
@@ -831,23 +842,20 @@ const en = {
     "cantWait": "{names} can't wait 👋",
     "safe": "🛡 Your money goes to the host and is paid out after you move in. If the host cancels, you get it all back.",
     "sayHi": "Say hi in chat",
-    "moveInPay": "Move in · {amount}"
+    "moveInPay": "Pay your share · {amount}"
   },
   "money": {
     "slots": {
       "mock": "Mock",
       "notConnected": "Payments aren't connected yet.",
       "applePay": "Pay with Apple Pay",
-      "or": "or",
-      "method": "Payment method",
-      "tab": { "card": "Card", "sepa_debit": "SEPA" },
+      "googlePay": "Pay with Google Pay",
+      "orCard": "or pay with card",
+      "viaStripe": "Securely paid through Stripe.",
       "cardNumber": "Card number",
       "expiry": "MM/YY",
       "expiryPlaceholder": "MM / YY",
       "cvc": "CVC",
-      "iban": "IBAN",
-      "holder": "Account holder",
-      "sepaNote": "Your bank pays the amount by SEPA Direct Debit.",
       "onboarding": {
         "notConnected": "Payouts aren't connected yet.",
         "step": "Step {n} of {of}",
@@ -1209,6 +1217,7 @@ const en = {
     "pending": "Room prices follow once the place is picked.",
     "pickTitle": "Your room",
     "pickHint": "The host picks first, then everyone in the order they're accepted. If your room is taken by then, you get the next free one.",
+    "pickHintPlace": "You pick your room when you join – only free rooms show, at the owner's fixed price.",
     "anyRoom": "Any free room",
     "addsUpRoom": "{room} · {tier} × {factor}",
     "addsUpRoomText": "Each room pays by its tier – together they add up to the whole rent.",
@@ -1667,6 +1676,7 @@ const en = {
   },
   "formats": {
     "by": "Format by {host}",
+    "ran": "✓ ran {count}×",
     "seasons": "{count, plural, one {# season} other {# seasons}}",
     "runThis": "Run this",
     "new": "New idea",
@@ -2579,9 +2589,23 @@ const en = {
       "crew": "{count, plural, one {# person} other {# people}}"
     },
     "forming": { "title": "Forming · only your crew sees this", "line": "Your searches matched, so this House started itself. Open it to take requests and show it on Explore.", "open": "Open it" },
+    "crewMix": {
+      "title": "Crew mix",
+      "label": { "open": "Open to everyone", "balanced": "Balanced mix", "women": "Women only", "men": "Men only" },
+      "hint": {
+        "open": "Anyone can ask.",
+        "balanced": "Half women, half men – with an odd crew, one more on either side.",
+        "women": "Only women can ask.",
+        "men": "Only men can ask."
+      },
+      "diverse": "Diverse people can ask too",
+      "left": "{women, plural, one {# spot} other {# spots}} left for women, {men, plural, one {# spot} other {# spots}} for men"
+    },
     "model": {
       "womenOnly": "Women only",
       "contentHouse": "Content house",
+      "placeSet": "Place chosen",
+      "placeSimpulo": "Simpulo Place",
       "contentHouseNote": "This House films or streams in shared spaces. Never in bedrooms, only with everyone's OK.",
       "type": { "crew": "Crew House", "hosted": "Hosted House" },
       "lifestyles": {
@@ -3329,6 +3353,12 @@ const en = {
     },
     "unlistedHint": "Your House is live via your link. It appears on Explore once Simpulo opens in your city.",
     "page": {
+      "placeStatus": {
+        "set": "Place chosen",
+        "booked": "Place booked",
+        "simpulo": "Simpulo Place",
+        "looking": "Still looking for a place"
+      },
       "placeHero": {
         "viewListing": "View listing ↗",
         "linkMembers": "Place: {place} · link shared with members",
@@ -3455,7 +3485,7 @@ const en = {
         },
         "external": {
           "platform": { "airbnb": "Airbnb", "booking": "Booking.com", "vrbo": "Vrbo", "flatio": "Flatio", "coliving": "Coliving.com", "facebook": "Facebook", "other": "Other site" },
-          "via": "Listed on {platform}",
+          "via": "via {platform}",
           "booked": "Booked",
           "notBooked": "Not booked yet",
           "view": "View the place ↗",
@@ -3490,7 +3520,8 @@ const en = {
             "pay": "Pay",
             "moveIn": "Move in"
           },
-          "roomsNote": "Rooms & prices are set by the crew together."
+          "roomsNote": "Same price for everyone – rooms are drawn fairly.",
+          "roomsNotePlace": "You pick your room when you join."
         }
       },
       "detail": {
@@ -3509,7 +3540,10 @@ const en = {
           "inviteSomeone": "+ Invite someone",
           "requestToJoin": "Request to join",
           "joinHouse": "Join House",
-          "friendSpot": "A spot for a friend"
+          "friendSpot": "A spot for a friend",
+          "requested": "Requested · waiting for {host}",
+          "bringFriend": "+ Bring a friend",
+          "noSpot": "No spot for you right now"
         },
         "steps": {
           "join": "Join",
@@ -3543,6 +3577,8 @@ const en = {
           "manage": "Manage House",
           "notify": "Notify me",
           "inviteOnly": "Invite only",
+          "noSpot": "No spot for you right now",
+          "noSpotHint": "Save it – you'll hear when a spot for you opens.",
           "badge": "{count, plural, one {# request to review} other {# requests to review}}",
           "requestsToReview": "{count, plural, one {# request to review} other {# requests to review}}",
           "requestedTitle": "Your request",
@@ -6452,6 +6488,7 @@ const en = {
         "crew": "Crew",
         "crewCount": "{in} of {total} in",
         "listing": "The place",
+        "viewPlace": "View the place · {platform}",
         "openHouse": "Open House",
         "openHousePage": "Open House page",
         "manageHouse": "Manage House →",
@@ -6532,7 +6569,7 @@ const en = {
         "deposit": { "you": "You paid the deposit · {amount}. The rest follows on {date}.", "other": "{name} secured their spot." },
         "lottery": {
           "title": "Who picks first?",
-          "text": "Draw who picks a room first on site – or sort it out yourselves, if everyone wants that. It starts once all have answered, or by itself after {hours} hours.",
+          "text": "Same price for everyone – rooms are drawn fairly. One “Draw” is enough; only if everyone picks “We'll sort it out ourselves” there's no draw. After {hours} hours it draws by itself.",
           "draw": "Draw",
           "self": "We'll sort it out ourselves",
           "answered": "{count} of {total} answered",
@@ -6546,26 +6583,7 @@ const en = {
           "redrawCount": "{count} of {total} want to draw again – only if everyone agrees"
         },
         "roomPrices": {
-          "title": "Rooms & prices",
-          "intro": "Optional: set room prices together. Nothing changes until everyone agrees – otherwise all pay the base price.",
-          "open": "Set room prices",
-          "close": "Close",
-          "rooms": "Rooms",
           "roomName": "Room {n}",
-          "rename": "Rename {name}",
-          "cheaper": "Cheaper",
-          "equal": "Equal",
-          "better": "Better",
-          "allEqual": "All equal",
-          "oneBetter": "1 better · 1 smaller",
-          "total": "Together {total} – exactly the House's price",
-          "propose": "Suggest to the group",
-          "agree": "Agree",
-          "decline": "Not this",
-          "agreedAll": "Everyone agreed – these prices hold.",
-          "status": "{agreed} of {total} agreed",
-          "declinedBy": "{name} said no – all pay the base price unless a new proposal works.",
-          "replaced": "Replaced by a newer proposal",
           "pickTitle": "Pick your room",
           "pickHint": "In the drawn order – every room once.",
           "pickFree": "Everyone picks freely – a room can only be taken once.",
@@ -6573,16 +6591,14 @@ const en = {
           "waitTurn": "{name} picks next",
           "take": "I take: {room}",
           "takenBy": "{name}",
-          "yours": "Yours: {room}",
-          "adjust": "Adjustment within 24 h of move-in: {amount}",
-          "adjustNone": "No adjustment – you pay the base price."
+          "yours": "Yours: {room}"
         },
-        "kind": { "place": "Place", "poll": "Poll", "payment": "Rent", "cost": "Shared cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House", "notice": "Your plans", "joinRequest": "Join request", "task": "Task", "lottery": "Who picks first", "roomPrices": "Rooms & prices" },
+        "kind": { "place": "Place", "poll": "Poll", "payment": "Rent", "cost": "Shared cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House", "notice": "Your plans", "joinRequest": "Join request", "task": "Task", "lottery": "Who picks first" },
         "openInHouse": "Open in House",
         "taskOpen": "Open – nobody took it yet",
         "taskTaken": "{name} takes it",
         "taskDone": "Done ✓",
-        "menu": { "place": "Place", "poll": "Poll", "payment": "Rent", "cost": "Split a cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House together", "notice": "Your plans", "joinRequest": "Join request", "task": "Task", "lottery": "Who picks first", "roomPrices": "Rooms & prices" },
+        "menu": { "place": "Place", "poll": "Poll", "payment": "Rent", "cost": "Split a cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House together", "notice": "Your plans", "joinRequest": "Join request", "task": "Task", "lottery": "Who picks first" },
         "notice": {
           "group": "A crew is forming for {where} in {month} – {count} of {size} in.",
           "house": "A House matches your plan: {where} in {month}.",
@@ -6591,7 +6607,7 @@ const en = {
           "seeHouse": "See House",
           "updatePlan": "Update plan"
         },
-        "new": { "place": "Suggest a place", "poll": "New poll", "payment": "Rent", "cost": "Split a cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House together", "notice": "Your plans", "joinRequest": "Join request", "task": "Task", "lottery": "Who picks first", "roomPrices": "Rooms & prices" },
+        "new": { "place": "Suggest a place", "poll": "New poll", "payment": "Rent", "cost": "Split a cost", "checkin": "Check-in info", "deposit": "Spot secured", "plan": "Plan a House together", "notice": "Your plans", "joinRequest": "Join request", "task": "Task", "lottery": "Who picks first" },
         "plan": {
           "formText": "Ask if they'd live with you somewhere – you'll open the House, they're invited.",
           "place": "Where (optional)",

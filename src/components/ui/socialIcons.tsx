@@ -1,6 +1,6 @@
 import { SiBehance, SiBehanceHex, SiDribbble, SiDribbbleHex, SiGithub, SiGithubHex, SiInstagram, SiKick, SiSoundcloud, SiSoundcloudHex, SiSpotify, SiSpotifyHex, SiStrava, SiStravaHex, SiSubstack, SiSubstackHex, SiThreads, SiThreadsHex, SiTiktok, SiTwitch, SiVimeo, SiVimeoHex, SiX, SiYoutube } from "@icons-pack/react-simple-icons";
 import { Footprints, Globe } from "lucide-react";
-import { useId, useState, type ComponentType } from "react";
+import { useId, useState, type ComponentType, type ReactNode } from "react";
 import type { SocialPlatform } from "@/lib/types";
 
 type IconProps = { className?: string; color?: string };
@@ -129,7 +129,7 @@ export function BrandApp({ platform, small = false, className }: { platform: Soc
  * load (onError) or comes back empty (no domain, or a blank 0–1px image), the globe in the plate's ink (--plate-ink) – the white circle
  * around it stays (`circle`: draws its own white circle when the caller has none). The one place every social row reads.
  */
-export function FaviconMark({ url, className, circle = false }: { url: string; className?: string; circle?: boolean }) {
+export function FaviconMark({ url, className, circle = false, fallback }: { url: string; className?: string; circle?: boolean; /** Shown when no domain or the icon fails (default: the globe) */ fallback?: ReactNode }) {
   const [failed, setFailed] = useState(false);
   let domain = "";
   try {
@@ -139,7 +139,7 @@ export function FaviconMark({ url, className, circle = false }: { url: string; c
   }
   const mark =
     !domain || failed ? (
-      <Globe aria-hidden className={["text-plate-ink", className].filter(Boolean).join(" ")} strokeWidth={2} />
+      fallback ?? <Globe aria-hidden className={["text-plate-ink", className].filter(Boolean).join(" ")} strokeWidth={2} />
     ) : (
       // eslint-disable-next-line @next/next/no-img-element -- a tiny proxied icon; next/image would need every domain configured
       <img

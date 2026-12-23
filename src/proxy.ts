@@ -18,7 +18,7 @@ const DOOR = "/preview";
 const NOINDEX = "noindex, nofollow";
 
 /** Open without a cookie: the web app manifest and every icon (fetched without cookies), robots.txt, Next's assets and the share images. */
-const PUBLIC_FILE = /^\/(manifest\.webmanifest|robots\.txt|favicon[^/]*|icon[^/]*|apple-touch-icon[^/]*)$/;
+const PUBLIC_FILE = /^\/(manifest\.webmanifest|robots\.txt|favicon[^/]*|icon[^/]*|apple-icon[^/]*|icons\/[^/]+)$/;
 const SHARE_IMAGE = /\/(opengraph|twitter)-image(-[^/]*)?$/;
 
 function isPublic(pathname: string): boolean {

@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useState, type FormEvent } from "react";
+import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { FormField, formInput } from "@/components/form/FormLayout";
 import { Button } from "@/components/ui/ActionButton";
 import { Combobox } from "@/components/ui/Combobox";
@@ -15,7 +16,7 @@ import { useStore } from "@/lib/store";
 import type { User } from "@/lib/types";
 import { countryNames } from "@/lib/utils";
 
-type FieldKey = "photo" | "name" | "age" | "country" | "adult";
+type FieldKey = "photo" | "name" | "age" | "country" | "gender" | "adult";
 type Errors = Partial<Record<FieldKey, true>>;
 
 interface FormState {
@@ -23,6 +24,8 @@ interface FormState {
   name: string;
   age: string;
   country: string;
+  /** The gender (CLAUDE.md "Crew-Mix als Host-Einstellung"): required, never shown – only for the spots in Houses with a crew mix */
+  gender: NonNullable<User["gender"]> | "";
   languages: string[];
   /** "I'm 18 or older" – its own tick at sign-up (config/consent.ts "age"), stored with the Terms */
   adult: boolean;
@@ -39,6 +42,7 @@ function validate(form: FormState, minimal = false): Errors {
   const age = Number(form.age);
   if (!(Number.isInteger(age) && age >= 18 && age <= 99)) errors.age = true;
   if (!form.country.trim()) errors.country = true;
+  if (!form.gender) errors.gender = true;
   if (!form.adult) errors.adult = true;
   return errors;
 }
@@ -67,6 +71,7 @@ export function CompleteProfileForm({ user, onDone, heading = false, minimal = f
     name: user.name,
     age: user.age > 0 ? String(user.age) : "",
     country: user.country,
+    gender: user.gender ?? "",
     languages: user.languages,
     // Already confirmed once (an account from before): no need to tick again.
     adult: consentState(user, "age", versions) === "ok",
@@ -90,7 +95,7 @@ export function CompleteProfileForm({ user, onDone, heading = false, minimal = f
     store.updateCurrentUser({
       photos,
       name: form.name.trim(),
-      ...(!minimal && { age: Number(form.age), country: form.country.trim(), languages: form.languages }),
+      ...(!minimal && { age: Number(form.age), country: form.country.trim(), languages: form.languages, ...(form.gender && { gender: form.gender }) }),
     });
     // Signing up: the Terms in their current version and "18 or older", with the time (config/consent.ts).
     const kinds = [...(consentState(user, "terms", versions) === "ok" ? [] : (["terms"] as const)), ...(consentState(user, "age", versions) === "ok" ? [] : (["age"] as const))];
@@ -156,6 +161,17 @@ export function CompleteProfileForm({ user, onDone, heading = false, minimal = f
           isSelected={(option) => option.value === form.country}
           invalid={errors.country}
         />
+      </FormField>
+
+      <FormField label={t("gender")} error={errors.gender && t("errors.gender")} group>
+        <div role="radiogroup" aria-label={t("gender")} className="flex flex-wrap gap-2">
+          {(["woman", "man", "other"] as const).map((g) => (
+            <PanelCapsule key={g} role="radio" aria-checked={form.gender === g} on={form.gender === g} onClick={() => update("gender", g, "gender")}>
+              {t(`genders.${g}`)}
+            </PanelCapsule>
+          ))}
+        </div>
+        <p className="text-small text-muted">{t("genderHint")}</p>
       </FormField>
 
       <FormField label={t("languages")} optional group>

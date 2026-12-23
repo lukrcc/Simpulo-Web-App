@@ -11,7 +11,7 @@ import { FlowShell } from "@/components/flow/FlowShell";
 import { SimpuloPlacesStep } from "@/components/create/SimpuloPlacesStep";
 import { CreatorFilmingStep, CreatorFormatsStep, CreatorSizeStep } from "@/components/creator/CreatorSteps";
 import { hasCreatorTheme, sizeKey } from "@/lib/creator";
-import { type ReviewRow, BedroomsStep, HousePrefsStep, FindPlaceLinks, DateModeStep, FinishJoinStep, FinishOfferStep, FinishPhotoStep, FinishTitleStep, HouseVibeStep, PlaceLinkStep, PlacePickStep, LengthStep, MonthStep, PlaceChoiceStep, PriceRoomsStep, ReviewStep, SourceLogo, StartStep, useAutoTitle, WherePickStep, YourCrewStep } from "@/components/create/NewFlowSteps";
+import { type ReviewRow, BedroomsStep, HousePrefsStep, FindPlaceLinks, DateModeStep, FinishJoinStep, FinishOfferStep, FinishPhotoStep, FinishTitleStep, HouseVibeStep, PlaceLinkStep, PlacePickStep, LengthStep, MonthStep, PlaceChoiceStep, PriceRoomsStep, ReviewStep, StartStep, useAutoTitle, WherePickStep, YourCrewStep } from "@/components/create/NewFlowSteps";
 import { confirmContact, patchOnboarding } from "@/lib/admin/store";
 import { cleanSpace } from "@/config/space";
 import { useDepthChoice } from "@/config/platform";
@@ -121,7 +121,6 @@ import { useSearchDemand } from "@/components/create/SearchDemandHint";
 import { OpenedInvite } from "@/components/InviteSheet";
 
 import { useHostShare } from "@/components/share/HostShareTools";
-import { checkPlaceLink } from "@/lib/data/placeSearchSources";
 import { BAR_PARTS, OPEN_HOUSE_STEPS, openHouseSteps } from "@/config/open-house-steps";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { HouseCard } from "@/components/HouseCard";
@@ -839,28 +838,13 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
   const tCreator = useTranslations("creator");
   const tReview = useTranslations("create.newFlow.review");
   const cardStay: Stay = editing ? previewStay : { ...previewStay, title: previewStay.title || titleIdeas[0] || themeName };
-  const placeLabelOf = () => {
-    const rooms = Number(form.linkRooms) > 0 ? ` · ${tHouseVibe("crewPlace.cardRooms", { count: Math.round(Number(form.linkRooms)) })}` : "";
-    if (form.placeSource === "simpulo" && simpuloPlace) return `${simpuloPlace.name}${rooms}`;
-    const linkCheck = form.placeSource === "link" && form.listingUrl.trim() ? checkPlaceLink(form.listingUrl) : null;
-    if (!linkCheck || linkCheck.kind === "invalid" || linkCheck.kind === "search") return undefined;
-    return (
-      <>
-        <SourceLogo logo={linkCheck.kind === "place" ? linkCheck.source.logo : null} />
-        <span className="truncate">{`${tHouseVibe("crewPlace.picked")}${rooms}`}</span>
-      </>
-    );
-  };
   const card = (
     <HouseCard
       stay={cardStay}
       host={me}
       crew={me ? [me] : []}
       preview
-      // The place (CLAUDE.md "Start a House – Schritt 3"): a picked Simpulo Place by its name (its photo is the card's), a pasted link only
-      // "Place picked" – nothing of the outside page is ever shown.
-      // Never the link itself – only the site's logo, "Place picked" and the bedrooms (CLAUDE.md "Start a House – Find a place").
-      placeLabel={editing ? undefined : placeLabelOf()}
+      // The place shows as the card's own chip (CLAUDE.md "Unterkunfts-Status auf Karten"): "Simpulo Place" or "Place set" – no site logo.
       // Exact dates as on every card; only a month: "July · dates with crew" (CLAUDE.md "Start a House – Dauer und Datum").
       dateLine={editing || form.datesMode === "exact" || !form.month ? undefined : `${monthName(form.month, "bare")} · ${tHouseVibe("datesWithCrew")}`}
       photos={previewImage ? [previewImage] : undefined}
@@ -1025,12 +1009,12 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
       {step === "cover" && editing && <CoverStep {...stepProps} suggestions={suggestions} />}
       {step === "crew" && !editing && <YourCrewStep {...stepProps} minSpots={minSpots} maxSpots={form.placeId && ownPlace ? maxCrewOf(ownPlace) : undefined} />}
       {step === "bedrooms" && !editing && <BedroomsStep {...stepProps} />}
-      {step === "housePrefs" && !editing && <HousePrefsStep {...stepProps} isWoman={me?.gender === "woman"} />}
+      {step === "housePrefs" && !editing && <HousePrefsStep {...stepProps} hostGender={me?.gender} />}
       {step === "placeChoice" && !editing && <PlaceChoiceStep {...stepProps} placeName={ownPlace?.name} onPicked={advanceSoon} />}
       {step === "placePick" && !editing && <PlacePickStep {...stepProps} onPicked={advanceSoon} />}
       {step === "placeLink" && !editing && <PlaceLinkStep {...stepProps} />}
       {step === "finishTitle" && !editing && <FinishTitleStep {...stepProps} autoTitle={autoTitle} />}
-      {step === "finishPhoto" && !editing && <FinishPhotoStep {...stepProps} card={card} />}
+      {step === "finishPhoto" && !editing && <FinishPhotoStep {...stepProps} />}
       {step === "finishJoin" && !editing && <FinishJoinStep {...stepProps} onPicked={advanceSoon} />}
       {step === "finishOffer" && !editing && <FinishOfferStep {...stepProps} currency={previewStay.currency} />}
       {step === "crew" && editing && <CrewStep {...stepProps} currency={previewStay.currency} locked={locked} minSpots={minSpots} editing={Boolean(editing)} rentNote={rentNote} maxSpots={form.placeId && ownPlace ? maxCrewOf(ownPlace) : undefined} />}

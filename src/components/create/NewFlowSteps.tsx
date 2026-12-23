@@ -1,4 +1,6 @@
 "use client";
+import { CrewMixField } from "@/components/stay/CrewMixField";
+import type { Gender } from "@/lib/crewMix";
 import { CardCover } from "@/components/HouseCard";
 import { coverChoicesOf } from "@/lib/covers/getHouseCover";
 import { ThemeIcon } from "@/components/creator/ThemeIcon";
@@ -12,7 +14,7 @@ import { houseTemplates } from "@/lib/data/houseTemplates";
 import { Img } from "@/components/ui/Img";
 import { autoHouseImage, houseImagesFor, photoChoicesFor } from "@/lib/data/houseImages";
 import { Shelf } from "@/components/ui/Shelf";
-import { BudgetField, LanguagesField, WomenOnlyField } from "@/components/find/PreferenceFields";
+import { BudgetField, LanguagesField } from "@/components/find/PreferenceFields";
 import { HouseCard } from "@/components/HouseCard";
 import { upcomingMonths } from "@/components/form/MonthChips";
 import { MonthCapsules } from "@/components/form/MonthCapsules";
@@ -463,12 +465,13 @@ export function BedroomsStep({ form, patch }: StepProps) {
  * "House preferences" (CLAUDE.md "Find people – Budget, Sprache, Zeitzone, Women only"): optional – the crew's budget a person a month,
  * the House's languages, "Women only House" (only when the host's profile says woman). The same fields as Find people.
  */
-export function HousePrefsStep({ form, patch, isWoman }: StepProps & { isWoman: boolean }) {
+export function HousePrefsStep({ form, patch, hostGender }: StepProps & { hostGender?: Gender }) {
   return (
     <div className="mx-auto flex w-full max-w-[36rem] flex-col gap-6">
       <BudgetField value={form.crewBudget} onChange={(crewBudget) => patch({ crewBudget })} />
       <LanguagesField value={form.languages.length ? form.languages : ["English"]} onChange={(languages) => patch({ languages })} />
-      {isWoman && <WomenOnlyField value={form.who === "women"} onChange={(on) => patch({ who: on ? "women" : "mixed" })} />}
+      {/* The crew mix (CLAUDE.md "Crew-Mix als Host-Einstellung") – replaces the women-only switch. */}
+      <CrewMixField value={form.genderMix} diverse={form.genderMixDiverse ?? false} hostGender={hostGender} onChange={(genderMix, genderMixDiverse) => patch({ genderMix, genderMixDiverse, who: genderMix === "women" ? "women" : "mixed" })} />
     </div>
   );
 }
@@ -828,7 +831,7 @@ export function FinishTitleStep({ form, patch, errorOf, touch, autoTitle }: Step
 const COVER_MAX_MB = 8;
 const COVER_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-export function FinishPhotoStep({ form, patch, card }: Pick<StepProps, "form" | "patch"> & { card: ReactNode }) {
+export function FinishPhotoStep({ form, patch }: Pick<StepProps, "form" | "patch">) {
   const t = useTranslations("create.newFlow.review.addPhoto");
   const [over, setOver] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -849,7 +852,8 @@ export function FinishPhotoStep({ form, patch, card }: Pick<StepProps, "form" | 
     reader.readAsDataURL(file);
   };
   return (
-    <div className="mx-auto grid w-full max-w-[44rem] items-center gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
+    <div className="mx-auto w-full max-w-[32rem]">
+      {/* Only the upload here – the one preview is the big live card on the right (CLAUDE.md "Unterkunfts-Status auf Karten"). */}
       <label
         onDragOver={(e) => {
           e.preventDefault();
@@ -874,10 +878,6 @@ export function FinishPhotoStep({ form, patch, card }: Pick<StepProps, "form" | 
         {(own || fromIdea) && <span className="text-small text-ink">{own ? t("yours") : t("fromIdea")}</span>}
         {problem && <span role="alert" className="text-small text-danger">{problem}</span>}
       </label>
-      {/* The preview in the card's format: exactly the live House card. */}
-      <div aria-label={t("preview")} className="mx-auto w-full max-w-64">
-        {card}
-      </div>
     </div>
   );
 }

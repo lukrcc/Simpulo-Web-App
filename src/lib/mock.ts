@@ -604,9 +604,7 @@ export interface Stay {
   /** "Wer wählt zuerst?" (lib/lottery.ts, CLAUDE.md "Preise, Zimmer & Los"): each member's answer (draw · sort it out ourselves), when the
    *  first answered, the drawn order (empty with mode "self"), who asked for a re-draw */
   lottery?: { choices: Record<string, "draw" | "self">; firstAt?: string; mode?: "draw" | "self"; order?: string[]; drawnAt?: string; redraw?: string[] };
-  /** "Zimmer & Preise": the proposal everyone agreed to (its chat message), when – until then all pay the base price */
-  roomDeal?: { messageId: string; agreedAt: string };
-  /** On arrival: who took which room (the index in the agreed rooms, else 0…spots−1) */
+  /** On arrival: who took which room (0…spots−1 – one room per spot, the same price for all) */
   roomPicks?: Record<string, number>;
   interests: string[];
   /** "What's the House into?" (CLAUDE.md "Find people – Schritt 1 quer, ein Interessen-Schritt") – tag keys or own words */
@@ -728,6 +726,10 @@ export interface Stay {
   allPaidAt?: string;
   /** Who the House is for; unset = mixed */
   who?: 'mixed' | 'women';
+  /** Crew mix by gender (CLAUDE.md "Crew-Mix als Host-Einstellung", lib/crewMix): open (unset) · balanced · women · men */
+  genderMix?: 'open' | 'balanced' | 'women' | 'men';
+  /** May diverse people ask in a women/men House? Unset = the default (lib/crewMix diverseAllowed) */
+  genderMixDiverse?: boolean;
   /** "House preferences" (CLAUDE.md "Find people – Budget, Sprache, Zeitzone, Women only"): the crew's budget a person a month in EUR (max null = open) */
   crewBudget?: { min: number; max: number | null };
   /** An audience House: only people whose profile fits can ask (women only); null/unset = everyone */
@@ -1076,10 +1078,7 @@ export type ChatCard =
   /** A crew to-do added in the House's Plan (CLAUDE.md "Zentrale House-Seite"): who took it on and done-or-not are read live from Stay.tasks. */
   | { kind: 'task'; taskId: string; title: string }
   /** The drawn order of who picks a room first on site (lib/lottery.ts) – from Simpulo */
-  | { kind: 'lottery'; order: string[] }
-  /** "Zimmer & Preise" (lib/rooms.ts): a proposal for the House's rooms – names, chips, prices (House currency, Σ = the total); it holds only
-   *  when everyone agreed. A newer proposal replaces it (`replaced`). */
-  | { kind: 'roomPrices'; names: string[]; adjust: (-1 | 0 | 1)[]; prices: number[]; agreed: string[]; declined: string[]; replaced?: boolean };
+  | { kind: 'lottery'; order: string[] };
 
 /**
  * App-generated line in a House thread: a translation key plus its values. Membership and the House's milestones only
@@ -2777,6 +2776,18 @@ for (const stay of stays) {
   const n = [...stay.id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
   if (n % 5 === 0) stay.crewMix = "mix";
   else if (n % 4 === 0) stay.crewMix = "focus";
+}
+/* Crew mix by gender (CLAUDE.md "Crew-Mix als Host-Einstellung"): women-only Houses are "women"; about one in seven real Houses "balanced";
+   a men-only House only where everyone in it is a man. Two people say "diverse". */
+for (const user of users) if (user.id === 'u20' || user.id === 'u26') user.gender = 'other';
+for (const stay of stays) {
+  if (stay.isExample) continue;
+  if (stay.audience === 'women') { stay.genderMix = 'women'; continue; }
+  const n = [...stay.id].reduce((sum, ch) => sum + ch.charCodeAt(0), 7);
+  const inIds = [stay.hostId, ...joinRequests.filter((r) => r.stayId === stay.id && r.status === 'accepted').map((r) => r.userId)];
+  const genders = inIds.map((id) => users.find((u) => u.id === id)?.gender);
+  if (n % 13 === 0 && genders.every((g) => g === 'man')) stay.genderMix = 'men';
+  else if (n % 7 === 0) stay.genderMix = 'balanced';
 }
 /** A rough time zone per country for the mock's work hours. */
 const MOCK_TZ: Record<string, string> = { Germany: "CET", Austria: "CET", Switzerland: "CET", Netherlands: "CET", France: "CET", Spain: "CET", Italy: "CET", Portugal: "WET", Ireland: "GMT", "United Kingdom": "GMT", "United States": "EST", Canada: "EST", Brazil: "BRT", Mexico: "CST", Indonesia: "WITA", Thailand: "ICT", Vietnam: "ICT", Australia: "AEST", Japan: "JST", "South Africa": "SAST", India: "IST" };

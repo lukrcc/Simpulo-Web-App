@@ -116,6 +116,11 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: "picsum.photos" },
       { protocol: "https", hostname: "i.pravatar.cc" },
+      // Platform favicons of unknown place links (lib/platforms): the service and where it redirects to. Fetched by the server only.
+      { protocol: "https", hostname: "www.google.com", pathname: "/s2/favicons/**" },
+      { protocol: "https", hostname: "www.google.com", pathname: "/s2/favicons" },
+      { protocol: "https", hostname: "*.gstatic.com", pathname: "/faviconV2/**" },
+      { protocol: "https", hostname: "*.gstatic.com", pathname: "/faviconV2" },
     ],
   },
   turbopack: {

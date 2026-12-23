@@ -62,6 +62,7 @@ function DevSwitcherInner() {
   const nowTileSim = useDevSetting("nowTile");
   const hasPlacesSim = useDevSetting("hasPlaces");
   const hasAppSim = useDevSetting("hasApp");
+  const walletSim = useDevSetting("wallet");
   const myPlaces = useMyPlaces();
   const ownerLive = useOwnerLive();
   const identityOk = isIdentityVerified(getCurrentUser(store));
@@ -146,6 +147,10 @@ function DevSwitcherInner() {
                 {/* CLAUDE.md "Settings › Get the app entfernt": the person has the app – hints hide, push works. */}
                 <DevRow label={t("hasApp")}>
                   <DevCapsules label={t("hasApp")} value={hasAppSim ? "on" : "off"} onChange={(value) => setDevSetting("hasApp", value === "on")} options={noYes} />
+                </DevRow>
+                {/* CLAUDE.md "Bezahl-Sheet: Wallets dynamisch": force the wallet button (auto = from the user agent). */}
+                <DevRow label={t("wallet")}>
+                  <DevCapsules label={t("wallet")} value={walletSim} onChange={(value) => setDevSetting("wallet", value)} options={(["auto", "apple_pay", "google_pay", "none"] as const).map((value) => ({ value, content: t(`wallet_${value}`) }))} />
                 </DevRow>
                 {/* CLAUDE.md "Eigentümer-Onboarding mit Identitätsprüfung": the owner's ID + bank check (mock). */}
                 <DevRow label={t("identityVerified")}>

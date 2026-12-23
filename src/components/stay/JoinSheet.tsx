@@ -21,6 +21,7 @@ import { useYourPeople } from "@/lib/useYourPeople";
 import { friendsOf, livedWithPeople } from "@/lib/yourPeople";
 import { cn, firstName, housePhotos } from "@/lib/utils";
 import { LinkShare, Shell, useBusyIn, type RequestPanelSend } from "./RequestPanel";
+import { WishRoom } from "./HouseRooms";
 import { RequestSummary } from "./HouseSections";
 
 const CONFIRM_MS = 2200;
@@ -56,6 +57,9 @@ export function JoinSheet({ stay, left, friendSlot = false, open: openMode, conf
   const [query, setQuery] = useState("");
   const [sent, setSent] = useState(false);
   const [filmOk, setFilmOk] = useState(false);
+  // A Simpulo Place (CLAUDE.md "Zimmer-Logik vereinfacht"): the room is picked here – only free rooms, fixed prices from the owner; no draw.
+  const placeRooms = Boolean(stay.simpuloPlaceId) && !openMode;
+  const [roomId, setRoomId] = useState<string | null>(null);
   const latestClose = useRef(onClose);
   useEffect(() => {
     latestClose.current = onClose;
@@ -98,7 +102,7 @@ export function JoinSheet({ stay, left, friendSlot = false, open: openMode, conf
     }
     const members = membersFromSlots(slots);
     onSend(
-      { message: "", friends: members.flatMap((m) => (m.userId ? [m.userId] : [])), links: members.flatMap((m) => (m.inviteToken ? [m.inviteToken] : [])) },
+      { message: "", friends: members.flatMap((m) => (m.userId ? [m.userId] : [])), links: members.flatMap((m) => (m.inviteToken ? [m.inviteToken] : [])), ...(placeRooms && roomId ? { roomId } : {}) },
       () => {
         setSent(true);
         window.setTimeout(askIntoOnce, 1800);
@@ -236,6 +240,7 @@ export function JoinSheet({ stay, left, friendSlot = false, open: openMode, conf
               </span>
             </label>
           )}
+          {placeRooms && <WishRoom stay={stay} value={roomId} onChange={setRoomId} />}
           {/* 3 · One line, the same everywhere: asking is free, paying comes with the host's yes. */}
           <p className="text-small text-muted">{instant ? t("instantPay") : tDetail("payAfterHost", { host: hostName })}</p>
           {/* 4 · Cancel · Send request. */}

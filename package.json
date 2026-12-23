@@ -16,7 +16,6 @@
     "test:breiten": "tsx scripts/breiten-test.mjs",
     "test:money": "tsx --test src/lib/payments/money/money.test.ts",
     "test:matching": "tsx --test src/lib/matching/score.test.ts",
-    "test:rooms": "tsx --test src/lib/rooms.test.ts",
     "test:shelves": "tsx --test src/lib/data/exploreShelves.test.ts"
   },
   "dependencies": {

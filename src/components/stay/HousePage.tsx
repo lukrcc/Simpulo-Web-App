@@ -13,12 +13,15 @@
 // Phones: the capsule is a fixed bar at the bottom.
 import { useHydrated } from "@/lib/useHydrated";
 import { cardCoverOf, COVER_PHOTO_POOLS, coverCreditOf } from "@/lib/covers/getHouseCover";
-import { ChevronLeft, ChevronRight, Info, Lock, Share, Repeat, TriangleAlert, Video } from "lucide-react";
+import { ChevronLeft, ChevronRight, House as HouseIcon, Info, Lock, Search, Share, Repeat, TriangleAlert, Video } from "lucide-react";
+import { SimpuloO } from "@/components/ui/SuggestedTab";
+import { PlatformIcon } from "@/components/ui/PlatformIcon";
+import { getPlatform } from "@/lib/platforms";
+import { cardPlaceSourceOf, placeStatusOf } from "@/lib/placeStatus";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { Sheet } from "@/components/ui/Sheet";
 import { MenuLayer } from "@/components/ui/MenuLayer";
 import { CountBadge } from "@/components/ui/CountBadge";
 import { getHouseCta, type HouseCta } from "@/lib/houseCta";
@@ -27,13 +30,15 @@ import { memberStage } from "@/lib/joinFlow";
 import { buttonStyles } from "@/components/ui/ActionButton";
 import { useViewerPrice, useViewerPriceParts } from "@/components/ui/PriceLine";
 import { SaveButton } from "@/components/ui/SaveButton";
+import { CrewMixIcon } from "@/components/ui/CrewMixIcon";
 import { MAX_OPEN_REQUESTS } from "@/config/policies";
 import { useFormat } from "@/i18n/format";
 import { joinModeOf, lifestyleOf } from "@/lib/houseModel";
 import { useHouseOrigin } from "@/lib/houseOrigin";
 import { crewThreadId } from "@/lib/links";
 import { stayAccentOf } from "@/lib/stageTint";
-import { crewInOf, isCrewMember, isInvitedTo, openRequestCount, useStore } from "@/lib/store";
+import { crewInOf, getCrew, isCrewMember, isInvitedTo, openRequestCount, useStore } from "@/lib/store";
+import { crewMixOf, getOpenSpotsFor, spotsBySide } from "@/lib/crewMix";
 import type { Stay, User } from "@/lib/types";
 import { cn, firstName, housePhotos, openSpots, stayNights } from "@/lib/utils";
 import { LivedHere } from "./HouseDesktop";
@@ -45,8 +50,6 @@ import { JoinSheet } from "./JoinSheet";
 import { checkoutHref } from "@/lib/checkout";
 import { useFormatCredit } from "@/components/formats/useFormatCredit";
 import { ManageRequestDialog, type RequestPanelSend } from "./RequestPanel";
-import { confirmedCount, isGroup, membersOf, missed } from "@/lib/groupRequest";
-import { useNow } from "@/lib/useNow";
 import { ProfileOriginProvider, type ProfileOrigin } from "@/components/profile/ProfileModal";
 
 /** The head row's round buttons (♡ ⤴ ⋯): the home page's Saved/Theme style – the floating material, one height with the bar. */
@@ -126,11 +129,14 @@ export function HousePage({ archive = false, stay, host, crew, cta, onRequest, o
   const tooMany = me !== null && mode !== "open" && openRequestCount(store.joinRequests, me) >= MAX_OPEN_REQUESTS;
   const canJoin = canRequest && Boolean(onRequest || onOpenRequest) && !tooMany;
   const left = Math.max(0, Math.min(openSpots(stay), stay.spotsTotal - crewInOf(store, stay)));
+  // The crew mix (lib/crewMix): free spots, but none for this person – the open card says why instead of opening the sheet.
+  const noSpotForMe = me !== null && stay.hostId !== me && left > 0 && !isCrewMember(store, stay, me) && getOpenSpotsFor(stay, store.users.find((u) => u.id === me)?.gender, getCrew(store, stay).map((u) => u.gender)) === 0;
   // ONE join sheet for the page (CLAUDE.md "House-Seite: Join als Gruppe"): the capsule's button, the crew row's open card and each of its empty
   // circles (with one friend slot) open it, through the same gates (sign-in, quick intro, ID check). One instance here – the capsule itself
   // renders twice (head row, phone bar). Where joining isn't possible, a click says why instead of doing nothing.
   const openJoin = useCallback(
     (opts?: JoinOpts) => {
+      if (noSpotForMe) return showToast(tCtaPage("noSpotHint"));
       if (!canJoin) {
         if (tooMany) return showToast(tCtaPage("tooManyLong", { count: MAX_OPEN_REQUESTS }));
         return showToast(stay.acceptingRequests === false ? tJoin("closed") : tJoin("notNow"));
@@ -139,7 +145,7 @@ export function HousePage({ archive = false, stay, host, crew, cta, onRequest, o
       if (onOpenRequest && onSendRequest) return onOpenRequest(() => setJoining(true));
       onRequest?.();
     },
-    [canJoin, tooMany, showToast, tCtaPage, tJoin, stay.acceptingRequests, onOpenRequest, onSendRequest, onRequest],
+    [noSpotForMe, canJoin, tooMany, showToast, tCtaPage, tJoin, stay.acceptingRequests, onOpenRequest, onSendRequest, onRequest],
   );
   // A card opened on this page knows its House (CLAUDE.md "Profil-Popup: Aktionen nach Kontext"): "Request to join" opens this sheet.
   const profileOrigin = useMemo<ProfileOrigin>(() => ({ context: { kind: "house", stayId: stay.id }, onJoin: () => openJoin() }), [stay.id, openJoin]);
@@ -273,13 +279,18 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
   const hydrated = useHydrated();
   const format = useFormat();
   const price = useViewerPrice(stay);
-  const [details, setDetails] = useState(false);
+  const [reqMenu, setReqMenu] = useState(false);
+  const [confirmWithdraw, setConfirmWithdraw] = useState(false);
   const [manage, setManage] = useState(false);
+  const capsuleRef = useRef<HTMLButtonElement>(null);
+  const reqPanel = useRef<HTMLDivElement>(null);
+  const tWithdraw = useTranslations("withdraw");
+  const tRow = useTranslations("house.page.detail.crewRow");
+  const showToast = useToast();
   const [infoOpen, setInfoOpen] = useState(false);
   const infoRef = useRef<HTMLButtonElement>(null);
   const infoPanel = useRef<HTMLDivElement>(null);
   const parts = useViewerPriceParts(stay);
-  const now = useNow();
 
   // The viewer is the browser's – the server and the first render see a visitor (CLAUDE.md "Hydration").
   const me = hydrated ? store.currentUserId : null;
@@ -304,6 +315,7 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
     invited: me !== null && isInvitedTo(store, stay.id),
     canRequest: canRequest && Boolean(onJoin) && !(tooMany && mode !== "open"),
     openRequests,
+    noSpotForMe: !isHost && !isIn && !asked && left > 0 && me !== null && getOpenSpotsFor(stay, store.users.find((u) => u.id === me)?.gender, getCrew(store, stay).map((u) => u.gender)) === 0,
   });
 
   // Request or join: the page's ONE join sheet (CLAUDE.md "House-Seite: offene Plätze + Join-Sheet") – the same as the crew row's open card.
@@ -314,7 +326,8 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
       case "join":
         return startRequest();
       case "requested":
-        return setDetails(true);
+        setConfirmWithdraw(false);
+        return setReqMenu((o) => !o);
       case "pay":
         return onPay?.();
       case "chat":
@@ -365,6 +378,18 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
         </span>
       </div>
     );
+  else if (action.kind === "noSpot")
+    capsule = (
+      <div data-house-capsule="noSpot" role="region" aria-label={tCta("region")} className={shell}>
+        {info}
+        <span aria-disabled className={cn(pill, buttonStyles("secondary", "sm"), "pointer-events-none opacity-60")}>
+          {label}
+        </span>
+        <span className="flex shrink-0 items-center gap-1 pr-2 text-small text-muted" data-tooltip-info={tCta("noSpotHint")}>
+          <SaveButton stay={stay} variant="surface" />
+        </span>
+      </div>
+    );
   else if (action.kind === "inviteOnly")
     capsule = (
       <div data-house-capsule="inviteOnly" role="region" aria-label={tCta("region")} className={shell}>
@@ -379,7 +404,7 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
     const strong = action.kind === "request" || action.kind === "join" || action.kind === "pay" || action.kind === "chat" || action.kind === "manage";
     capsule = (
       // The WHOLE capsule is the button – the price, the spots and the date say what it is about, the pill what it does.
-      <button type="button" onClick={run} data-house-capsule={action.kind} data-preview-action aria-haspopup={action.kind === "request" || action.kind === "requested" ? "dialog" : undefined} className={cn(shell, "float-press group cursor-pointer text-left")}>
+      <button ref={capsuleRef} type="button" onClick={run} aria-expanded={action.kind === "requested" ? reqMenu : undefined} data-house-capsule={action.kind} data-preview-action aria-haspopup={action.kind === "request" ? "dialog" : action.kind === "requested" ? "menu" : undefined} className={cn(shell, "float-press group cursor-pointer text-left")}>
         {info}
         <span className={cn(pill, strong ? buttonStyles("brand", "sm") : buttonStyles("secondary", "sm"), "pointer-events-none")}>
           {label}
@@ -389,9 +414,6 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
     );
   }
 
-  const group = mine && isGroup(mine) ? mine : undefined;
-  const out = group && now !== null ? membersOf(group).filter((m, i) => i > 0 && missed(m, group, now)) : [];
-  const outName = out[0]?.userId ? store.users.find((u) => u.id === out[0].userId) : undefined;
   const hostUser = store.users.find((u) => u.id === stay.hostId);
   const steps = mode === "open" ? [t("steps.join"), t("steps.pay"), t("steps.moveIn")] : [t("steps.request"), t("steps.yes"), t("steps.pay"), t("steps.moveIn")];
   // Outside the popover closes it (the sheet on phones closes itself).
@@ -439,24 +461,46 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
           </ol>
         </div>
       </MenuLayer>
-      {manage && group && <ManageRequestDialog stay={stay} request={group} onClose={() => setManage(false)} />}
-      {/* "Requested": what was sent and how it stands – cancel it, or manage the group. */}
-      <Sheet open={details} onClose={() => setDetails(false)} title={tCta("requestedTitle")} narrow>
-        <div data-request-details className="flex flex-col gap-4">
-          <p className="text-body text-ink">{group ? (out.length ? t("groupMissed", { name: outName ? firstName(outName) : "" }) : t("groupSent", { confirmed: confirmedCount(group), total: membersOf(group).length })) : tCta("requestedText", { host: hostUser ? firstName(hostUser) : "" })}</p>
-          {mine?.message?.trim() && <p className="rounded-2xl bg-(--fill) p-4 text-body text-ink">{mine.message}</p>}
-          <div className="flex flex-wrap gap-2">
-            {group && (
-              <button type="button" onClick={() => { setDetails(false); setManage(true); }} className={buttonStyles("secondary")}>
-                {t("manage")}
+      {manage && mine && <ManageRequestDialog stay={stay} request={mine} onClose={() => setManage(false)} />}
+      {/* "Requested" (CLAUDE.md "Offene-Plätze-Karte"): a small menu – bring a friend into the same request, or withdraw it (confirmed once). */}
+      <MenuLayer open={reqMenu} onClose={() => setReqMenu(false)} anchor={capsuleRef} panelRef={reqPanel} width={280} label={tCta("requestedTitle")} tone="light" panelClassName="glass-panel w-[280px] rounded-[20px] p-2 shadow-(--panel-solid-shadow)">
+        <div data-request-menu role="menu" className="flex flex-col">
+          {confirmWithdraw ? (
+            <div className="flex flex-col gap-3 p-3">
+              <p className="text-body font-semibold text-ink">{tWithdraw(mine?.status === "pending" ? "title" : "waitlistTitle")}</p>
+              <p className="text-small text-muted">{tWithdraw("text")}</p>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setConfirmWithdraw(false)} className={buttonStyles("secondary", "sm")}>
+                  {tWithdraw("keep")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    store.withdrawRequest(stay.id);
+                    setReqMenu(false);
+                    showToast(tWithdraw("toast"));
+                  }}
+                  className={buttonStyles("primary", "sm")}
+                >
+                  {tWithdraw("confirm")}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <p className="px-3 pb-1 pt-2 text-small text-muted">{tCta("requestedText", { host: hostUser ? firstName(hostUser) : "" })}</p>
+              {mine?.status === "pending" && (
+                <button type="button" role="menuitem" onClick={() => { setReqMenu(false); setManage(true); }} className="flex min-h-11 items-center rounded-xl px-3 text-left text-body text-ink transition-colors hover:bg-ink/5">
+                  {tRow("bringFriend")}
+                </button>
+              )}
+              <button type="button" role="menuitem" onClick={() => setConfirmWithdraw(true)} className="flex min-h-11 items-center rounded-xl px-3 text-left text-body text-ink transition-colors hover:bg-ink/5">
+                {tWithdraw(mine?.status === "pending" ? "action" : "waitlistAction")}
               </button>
-            )}
-            <button type="button" onClick={() => { store.withdrawRequest(stay.id); setDetails(false); }} className={buttonStyles("secondary")}>
-              {tCta("cancelRequest")}
-            </button>
-          </div>
+            </>
+          )}
         </div>
-      </Sheet>
+      </MenuLayer>
     </>
   );
 }
@@ -511,18 +555,12 @@ function HouseHead({ stay, conflict }: { stay: Stay; conflict?: ReactNode }) {
           {stay.title}
         </h1>
         <p data-house-line className="text-body-lg text-muted">{line}</p>
+        <PlaceStatusLine stay={stay} />
+        <PropertiesLine stay={stay} />
         {stay.formatHostId && (
           <p data-format-credit className="flex items-center gap-2 text-small text-muted">
             <Repeat aria-hidden className="size-4 shrink-0" />
             {credit(stay.formatHostId)}
-          </p>
-        )}
-        {stay.contentHouse && (
-          <p data-content-house className="flex items-start gap-2 text-small text-muted">
-            <Video aria-hidden className="mt-0.5 size-4 shrink-0" />
-            <span>
-              <span className="font-semibold text-ink">{tModel("contentHouse")}</span> · {tModel("contentHouseNote")}
-            </span>
           </p>
         )}
         {conflict && (
@@ -533,6 +571,82 @@ function HouseHead({ stay, conflict }: { stay: Stay; conflict?: ReactNode }) {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * The place under the title line (CLAUDE.md "House-Seite – Unterkunft und Eigenschaften"), from cardPlaceSourceOf: an outside listing – the
+ * link's favicon (16px, through our server's /api/favicon, a house icon if it fails) + "Place set · Airbnb" (the site's name from the domain
+ * only, the page is never fetched); an own place without a link – the house icon + "Place set"; a Simpulo Place – the orange "o" + "Simpulo
+ * Place"; none – a magnifier + "Still looking for a place".
+ */
+function PlaceStatusLine({ stay }: { stay: Stay }) {
+  const t = useTranslations("house.page.placeStatus");
+  const source = cardPlaceSourceOf(stay);
+  const url = stay.listing?.url ?? stay.accommodationLink;
+  // The platform from the link's domain (lib/platforms): its local icon, else the favicon service, else the house icon.
+  const platform = getPlatform(url);
+  const booked = placeStatusOf(stay) === "booked";
+  const icon = "size-4 shrink-0";
+  const house = <HouseIcon aria-hidden className={icon} strokeWidth={1.75} />;
+  return (
+    <p data-place-status={source ?? "none"} className="flex items-center gap-2 text-small text-muted">
+      {source === "simpulo" ? (
+        <>
+          <SimpuloO size={16} className={cn(icon, "text-signal")} />
+          <span className="font-semibold text-ink">{t("simpulo")}</span>
+        </>
+      ) : source === "external" ? (
+        <>
+          {url ? <PlatformIcon url={url} size={16} /> : house}
+          <span>
+            <span className="font-semibold text-ink">{booked ? t("booked") : t("set")}</span>
+            {platform && <> · {platform.name}</>}
+          </span>
+        </>
+      ) : (
+        <>
+          <Search aria-hidden className={icon} strokeWidth={1.75} />
+          <span>{t("looking")}</span>
+        </>
+      )}
+    </p>
+  );
+}
+
+/**
+ * ONE line of the House's properties with icons (CLAUDE.md "House-Seite – Unterkunft und Eigenschaften"): the crew mix ("Men only",
+ * "Balanced mix · 1 spot left for women, 1 for men") and "Content house" with an ⓘ holding its sentence. Nothing to say, no line.
+ * The genders of who's in only count, never show.
+ */
+function PropertiesLine({ stay }: { stay: Stay }) {
+  const t = useTranslations("house.crewMix");
+  const tModel = useTranslations("house.model");
+  const store = useStore();
+  const mix = crewMixOf(stay);
+  if (mix === "open" && !stay.contentHouse) return null;
+  const sides = spotsBySide(stay, getCrew(store, stay).map((u) => u.gender));
+  return (
+    <p data-house-properties className="flex flex-wrap items-center gap-x-5 gap-y-1 text-small text-muted">
+      {mix !== "open" && (
+        <span data-crew-mix={mix} className="inline-flex items-center gap-2">
+          <CrewMixIcon mix={mix} className="size-4 shrink-0" />
+          <span>
+            <span className="font-semibold text-ink">{t(`label.${mix}`)}</span>
+            {mix === "balanced" && sides.women + sides.men > 0 && <> · {t("left", sides)}</>}
+          </span>
+        </span>
+      )}
+      {stay.contentHouse && (
+        <span data-content-house className="inline-flex items-center gap-2">
+          <Video aria-hidden className="size-4 shrink-0" />
+          <span className="font-semibold text-ink">{tModel("contentHouse")}</span>
+          <button type="button" aria-label={tModel("contentHouseNote")} data-tooltip-info={tModel("contentHouseNote")} className="grid size-5 place-items-center rounded-full text-muted hover:text-ink">
+            <Info aria-hidden className="size-3.5" />
+          </button>
+        </span>
+      )}
+    </p>
   );
 }
 

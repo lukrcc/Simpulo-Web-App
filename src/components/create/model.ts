@@ -1,4 +1,5 @@
 import { hasCreatorTheme, type CreatorInfo, type Filming } from "@/lib/creator";
+import { crewMixOf, type CrewMix } from "@/lib/crewMix";
 import { legacyVibesOf, migrateThemes, normalizeLayers, taxonomyOf, isActivity, isPeople, ACTIVITIES_MAX, PEOPLE_MAX, type ActivityKey, type PeopleKey } from "@/lib/data/taxonomy";
 import { SUGGESTED_HOUSES } from "@/lib/data/suggestedHouses";
 import { checkPlaceLink, sourceIdOfUrl, type PlaceChoice } from "@/lib/data/placeSearchSources";
@@ -158,6 +159,9 @@ export interface FormState {
   monthEnd: string;
   /** "mixed" (everyone) or "women" (women only) */
   who: "mixed" | "women";
+  /** Crew mix by gender (CLAUDE.md "Crew-Mix als Host-Einstellung") and whether diverse people may ask in a women/men House (undefined = default) */
+  genderMix: CrewMix;
+  genderMixDiverse?: boolean;
   ageKey: AgeKey;
   /** The host's own vibe label – non-null means "+ Custom" is the pick (saved as vibe "social") */
   customVibe: string | null;
@@ -336,6 +340,7 @@ export const initialForm: FormState = {
   depth: null,
   monthEnd: "",
   who: "mixed",
+  genderMix: "open",
   ageKey: "",
   customVibe: null,
   moreVibes: [],
@@ -443,6 +448,8 @@ export function formFromStay(stay: Stay): FormState {
     accommodationCategory: accommodationOf(stay.accommodationType)?.category.id ?? "",
     depth: stay.depth ?? null,
     who: stay.who === "women" || stay.audience === "women" ? "women" : "mixed",
+    genderMix: crewMixOf(stay),
+    genderMixDiverse: stay.genderMixDiverse,
     ageKey,
     month: stay.startDate.slice(0, 7),
     monthEnd: stay.datesOpen && stay.endDate.slice(0, 7) !== stay.startDate.slice(0, 7) ? stay.endDate.slice(0, 7) : "",
@@ -910,8 +917,11 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
     // The social depth (data point create.depth): what was picked, else the topic's suggestion – only while the choice is on (otherwise nothing is
     // saved and the House counts as Balanced); fixed after the first booking (depthLocked).
     depth: depthOn ? (form.depth ?? editing?.depth ?? suggestedDepth(form.vibe || null)) : editing?.depth,
-    who: form.who,
-    audience: form.who === "women" ? "women" : null,
+    // The crew mix; "women" is also the older women-only audience (requests, Find people's matching read it).
+    who: form.genderMix === "women" || form.who === "women" ? "women" : "mixed",
+    audience: form.genderMix === "women" || form.who === "women" ? "women" : null,
+    genderMix: form.genderMix === "open" && form.who === "women" ? "women" : form.genderMix === "open" ? undefined : form.genderMix,
+    genderMixDiverse: form.genderMix === "women" || form.genderMix === "men" ? form.genderMixDiverse : undefined,
     ...(form.crewBudget && { crewBudget: form.crewBudget }),
     ageRange: form.ageKey ? AGE_RANGES[form.ageKey] : undefined,
     crewGroupUrl: normalizeGroupUrl(form.crewGroupUrl) || undefined,

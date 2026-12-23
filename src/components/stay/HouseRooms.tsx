@@ -78,8 +78,9 @@ export function WishRoom({ stay, value, onChange }: { stay: Stay; value: string 
     <div role="radiogroup" aria-label={t("pickTitle")} className="flex flex-col gap-2">
       <p className="text-small font-semibold text-ink">{t("pickTitle")}</p>
       {!place && option(null, t("anyRoom"))}
-      {(place ? prices.list : free).map((p) => option(p.room.id, p.room.label, p.label, [t(`tiers.${p.room.tier ?? "standard"}`), ...(p.room.features ?? []).map((f) => t(`features.${f}`))].join(" · "), p.free <= 0))}
-      <p className="text-small text-muted">{prices.estimate ? t("pending") : t("pickHint")}</p>
+      {/* Only the free rooms (CLAUDE.md "Zimmer-Logik vereinfacht") – a Place's prices are fixed by its owner. */}
+      {free.map((p) => option(p.room.id, p.room.label, p.label, [t(`tiers.${p.room.tier ?? "standard"}`), ...(p.room.features ?? []).map((f) => t(`features.${f}`))].join(" · ")))}
+      <p className="text-small text-muted">{place ? t("pickHintPlace") : prices.estimate ? t("pending") : t("pickHint")}</p>
     </div>
   );
 }

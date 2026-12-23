@@ -32,14 +32,14 @@ export type LotteryPhase = "closed" | "waiting" | "drawn";
 const startOf = (stay: Pick<Stay, "startDate">) => Date.parse(`${stay.startDate}T00:00:00`);
 
 /**
- * Where "Who picks first?" stands: open once the crew agreed on room prices, at the latest LOTTERY_OPENS_DAYS_BEFORE days before move-in;
- * "drawn" when it's settled (an order, or everyone sorts it out themselves); closed after move-in day without a result.
+ * Where "Who picks first?" stands: open LOTTERY_OPENS_DAYS_BEFORE days before move-in (CLAUDE.md "Zimmer-Logik vereinfacht" – no room-price
+ * vote first); "drawn" when it's settled (an order, or everyone sorts it out themselves); closed after move-in day without a result.
  */
-export function lotteryPhase(stay: Pick<Stay, "startDate" | "lottery" | "roomDeal">, now: number): LotteryPhase {
+export function lotteryPhase(stay: Pick<Stay, "startDate" | "lottery">, now: number): LotteryPhase {
   if (stay.lottery?.mode) return "drawn";
   const start = startOf(stay);
   if (now >= start + DAY) return "closed";
-  if (stay.roomDeal || now >= start - LOTTERY_OPENS_DAYS_BEFORE * DAY) return "waiting";
+  if (now >= start - LOTTERY_OPENS_DAYS_BEFORE * DAY) return "waiting";
   return "closed";
 }
 

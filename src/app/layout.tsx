@@ -47,17 +47,8 @@ export async function generateMetadata(): Promise<Metadata> {
     // Home-screen web app: draw edge-to-edge under the iOS status bar.
     appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Simpulo" },
     // The manifest is src/app/manifest.ts – Next links it itself.
-    // The orbit (public/). Browser tab: the transparent favicon.svg (it follows a light or dark browser by prefers-color-scheme), PNG
-    // fallbacks, the .ico for old browsers. Home screen: the app icon on black, square (iOS rounds it itself). icon-1024.png: a large master copy, not linked (a web app – no app stores).
-    icons: {
-      icon: [
-        { url: "/favicon.svg", type: "image/svg+xml" },
-        { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
-        { url: "/favicon-16.png", sizes: "16x16", type: "image/png" },
-      ],
-      shortcut: "/favicon.ico",
-      apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
-    },
+    // App icon (CLAUDE.md "App-Icon: nur der orange Ring"): Next's file conventions – src/app/favicon.ico, src/app/icon.svg (the ring on
+    // transparent, the browser tab) and src/app/apple-icon.png (home screen) – Next links them itself. The manifest icons live in public/icons/.
     // Next emits the standard "mobile-web-app-capable"; older iOS only reads the Apple-prefixed tag.
     other: { "apple-mobile-web-app-capable": "yes" },
     // Preview gate or demo: never indexed. (SITE_PASSWORD is runtime-only on App Hosting, so prerendered pages may

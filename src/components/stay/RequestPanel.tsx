@@ -26,7 +26,7 @@ import { useYourPeople } from "@/lib/useYourPeople";
 import { cn, firstName } from "@/lib/utils";
 
 /** What the pop-up sends: the note, the people asked along (ids) and the link invites' tokens; `done` once it went out. */
-export type RequestPanelSend = (input: { message: string; friends: string[]; links: string[] }, done: () => void) => void;
+export type RequestPanelSend = (input: { message: string; friends: string[]; links: string[]; /** A Simpulo Place: the room picked in the Join sheet */ roomId?: string }, done: () => void) => void;
 
 /** How long the confirmation stays before the pop-up closes. */
 const CONFIRM_MS = 2200;

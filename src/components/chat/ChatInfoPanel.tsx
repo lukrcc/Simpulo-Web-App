@@ -14,6 +14,8 @@ import { useEffect, useState } from "react";
 import { ConfirmSheet } from "@/components/ui/ConfirmSheet";
 import { useToast } from "@/components/ui/Toast";
 import Link from "next/link";
+import { PlatformIcon } from "@/components/ui/PlatformIcon";
+import { getPlatform } from "@/lib/platforms";
 import { useFormatter, useTranslations } from "next-intl";
 import { Img } from "@/components/ui/Img";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
@@ -213,8 +215,10 @@ function HouseInfo({ thread, stay }: { thread: Thread; stay: Stay; onMedia: () =
       {inCrew && link && domain && (
         <section className={SECTION}>
           <h3 className={LABEL}>{t("listing")}</h3>
-          <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-body font-medium text-ink hover:underline">
-            {domain}
+          {/* The platform's icon before the link (lib/platforms) – only the crew sees it. */}
+          <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-body font-medium text-ink hover:underline">
+            <PlatformIcon url={link} size={16} />
+            {t("viewPlace", { platform: getPlatform(link)?.name ?? domain })}
             <ArrowUpRight aria-hidden className="size-4 text-muted" />
           </a>
         </section>

@@ -6,6 +6,8 @@
 // Crew · Costs · Votes · Tasks · House rules · The place. Host and crew see the same page; the crew may start votes and add tasks, suggest a
 // rule change (it becomes a vote); asking for shares, taking requests, removing people and the settings are the host's. An empty tile says one
 // sentence and offers its action. ?focus=<tile> (or pay/requests/invite/booking) scrolls to a tile and lights it up; pay opens the pay sheet.
+import { CrewMixField } from "@/components/stay/CrewMixField";
+import { crewMixOf, diverseAllowed } from "@/lib/crewMix";
 import { ShareBreakdown } from "@/components/ui/ShareBreakdown";
 import { isExternalHouse, priceForMember } from "@/lib/pricing";
 import { JOIN_MODES, joinModeOf } from "@/lib/houseModel";
@@ -698,6 +700,13 @@ function SettingsBody({ stay }: { stay: Stay }) {
           ))}
         </div>
       </section>
+      {/* The crew mix (CLAUDE.md "Crew-Mix als Host-Einstellung"): the same field as Start a House. */}
+      <CrewMixField
+        value={crewMixOf(stay)}
+        diverse={diverseAllowed(stay)}
+        hostGender={store.users.find((u) => u.id === stay.hostId)?.gender}
+        onChange={(mix, diverse) => store.patchHouse(stay.id, { genderMix: mix, genderMixDiverse: diverse, who: mix === "women" ? "women" : "mixed", audience: mix === "women" ? "women" : null })}
+      />
       <section className="flex flex-col gap-2">
         <h3 className="text-small font-semibold text-ink">{t("votesBy")}</h3>
         <div className="flex flex-wrap gap-2">

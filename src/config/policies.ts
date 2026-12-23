@@ -411,12 +411,6 @@ export const LIVED_WITH_MIN_DAYS = 7;
  * draws who picks a room first on site. It opens this many days before move-in, for every member – the host has no extra rights.
  */
 export const LOTTERY_OPENS_DAYS_BEFORE = 3;
-/** Not everyone tapped "Ready": the draw starts by itself this many hours after the first did. */
+/** Not everyone answered: the draw starts by itself this many hours after the first answer (CLAUDE.md "Zimmer-Logik vereinfacht"). */
 export const LOTTERY_TIMEOUT_H = 24;
 
-/**
- * "Zimmer & Preise" (CLAUDE.md "Preise, Zimmer & Los"): the crew can set room prices before move-in – per room − / = / +, each step this share
- * of the base price; after balancing no room is more than ROOM_ADJUST_MAX away from it. The total stays exactly the House's price.
- */
-export const ROOM_ADJUST_PCT = 0.1;
-export const ROOM_ADJUST_MAX = 0.2;

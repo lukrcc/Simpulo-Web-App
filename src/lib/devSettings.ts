@@ -37,9 +37,11 @@ export interface DevSettings {
   searchLabel: "none" | "sans" | "script";
   /** "Has app" (CLAUDE.md "Settings › Get the app entfernt"): the person has the app – every get-the-app hint hides, the push column works */
   hasApp: boolean;
+  /** "Wallet" (CLAUDE.md "Bezahl-Sheet: Wallets dynamisch"): auto = from the user agent (lib/payments/wallet.ts), else force one or none */
+  wallet: "auto" | "apple_pay" | "google_pay" | "none";
 }
 
-const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, viewAs: null, nowTile: "auto", hasPlaces: false, findResult: "auto", dataMode: "test", notchSurface: "flat", searchLabel: "sans", hasApp: false };
+const DEFAULTS: DevSettings = { houseRole: "auto", installedApp: false, adminRole: true, arcDay: null, clockHours: 0, viewAs: null, nowTile: "auto", hasPlaces: false, findResult: "auto", dataMode: "test", notchSurface: "flat", searchLabel: "sans", hasApp: false, wallet: "auto" };
 export const DEV_SETTINGS_KEY = "simpulo:dev";
 const DEV = APP_MODE === "dev";
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { getOpenSpotsFor } from "@/lib/crewMix";
 import { openRequestsOf } from "@/lib/invites/group";
 import { acceptedInviteStatus, canWithdrawInvite, inviteRoom } from "./invites/spots";
 import { joinModeOf } from "@/lib/houseModel";
@@ -56,7 +57,6 @@ import { crewAtEnd, nextHostAsk } from "./houses/rounds";
 import { defaultUserId, getClaimableHouses, getData, getSavedSearches, growthEventsFor, paidUsersOf, previewForUrl, readPlatformPhase, withAttribution, withChatHistory, withPlaces, type AppData } from "./data";
 import { withLaunchVisibility } from "./launch";
 import { crewThreadId } from "./links";
-import { roomPricesFor, type RoomAdjust } from "./rooms";
 import { lotteryMode, nextPicker } from "./lottery";
 import type { AppNotification, NotifyEventKey } from "./data/notifications";
 import { LOCAL_SEARCH_PREFIX, openSearchesFor, sameSearch, type SavedSearch } from "./savedSearches";
@@ -320,8 +320,6 @@ type StoreAction =
   | { type: "updateCheckout"; paymentId: string; patch: Partial<CheckoutRecord>; notice?: "restFailed" | "restPaid" | "refund"; amount?: string; at: string }
   | { type: "pickPlace"; threadId: string; messageId: string }
   | { type: "lotteryChoose"; stayId: string; choice: "draw" | "self"; at: string }
-  | { type: "proposeRooms"; stayId: string; names: string[]; adjust: RoomAdjust[]; id: string; at: string }
-  | { type: "answerRooms"; stayId: string; messageId: string; agree: boolean; at: string }
   | { type: "pickRoom"; stayId: string; room: number; at: string }
   | { type: "lotteryRedraw"; stayId: string }
   | { type: "drawLottery"; stayId: string; order: string[]; id: string; at: string }
@@ -399,7 +397,7 @@ type StoreAction =
 
 /** The profile bits Edit profile, the Create flow's "About you" step and the photo sheet can change. */
 /** What the host changes on the House page (CLAUDE.md "Zentrale House-Seite"). */
-export type HousePatch = Partial<Pick<Stay, "title" | "joinMode" | "houseRules" | "votesBy" | "formatShared" | "linkVisibility" | "formatCover">>;
+export type HousePatch = Partial<Pick<Stay, "title" | "joinMode" | "houseRules" | "votesBy" | "formatShared" | "linkVisibility" | "formatCover" | "genderMix" | "genderMixDiverse" | "who" | "audience">>;
 
 export type ProfilePatch = Partial<
   Pick<
@@ -625,10 +623,6 @@ interface StoreActions {
   pickPlace: (threadId: string, messageId: string) => void;
   /** "Wer wählt zuerst?" (lib/lottery.ts): draw, or sort it out ourselves (only when everyone does) */
   lotteryChoose: (stayId: string, choice: "draw" | "self") => void;
-  /** "Zimmer & Preise" (lib/rooms.ts): propose room names and − / = / + to the crew – replaces the earlier proposal */
-  proposeRooms: (stayId: string, names: string[], adjust: RoomAdjust[]) => void;
-  /** Agree to (or turn down) the room proposal; it holds once everyone agreed */
-  answerRooms: (stayId: string, messageId: string, agree: boolean) => void;
   /** On arrival: "I take: <room>" – in the drawn order, every room once */
   pickRoom: (stayId: string, room: number) => void;
   /** I agree to draw again (only when everyone agrees) – tap again to take it back */
@@ -1163,7 +1157,7 @@ const GROWTH_KEY = "simpulo:growth";
  * The whole mock state, per data state, so a reload keeps requests, payments, messages (the login has its own key). Versioned: a new
  * MOCK_VERSION drops what an older build saved. Dev menu › "Reset mock data" clears it (resetMockData).
  */
-const MOCK_VERSION = 82;
+const MOCK_VERSION = 83;
 const MOCK_PREFIX = "simpulo:mock:";
 const mockKey = (phase: PlatformPhase) => `${MOCK_PREFIX}v${MOCK_VERSION}:${phase}`;
 /** Saved before the phases, under the data state's old name (launch → beta, full → live): moved over once. */
@@ -1329,21 +1323,9 @@ function withLock(state: StoreState, stay: Stay, lock: LockDetails, patch: Pick<
   };
 }
 
-/** The House's whole price (House currency): the total the host typed, else share × spots (CLAUDE.md "Preise, Zimmer & Los"). */
-export function houseTotalOf(stay: Pick<Stay, "totalPrice" | "pricePerPerson" | "spotsTotal">): number {
-  return Math.round(stay.totalPrice ?? (stay.pricePerPerson ?? 0) * stay.spotsTotal);
-}
-
-/** The rooms to pick from on arrival: the agreed proposal's, else one per spot. */
-export function roomCountOf(state: Pick<StoreState, "threads">, stay: Stay): number {
-  return agreedRoomsOf(state, stay)?.names.length ?? stay.spotsTotal;
-}
-
-/** The room proposal everyone agreed to (its card), or null – then all pay the base price. */
-export function agreedRoomsOf(state: Pick<StoreState, "threads">, stay: Pick<Stay, "id" | "roomDeal">): Extract<ChatCard, { kind: "roomPrices" }> | null {
-  if (!stay.roomDeal) return null;
-  const card = state.threads.find((t) => t.id === crewThreadId(stay.id))?.messages.find((m) => m.id === stay.roomDeal!.messageId)?.card;
-  return card?.kind === "roomPrices" ? card : null;
+/** The rooms to pick from on arrival: one per spot (CLAUDE.md "Zimmer-Logik vereinfacht" – no room-price vote, the same price for all). */
+export function roomCountOf(stay: Pick<Stay, "spotsTotal">): number {
+  return stay.spotsTotal;
 }
 
 function crewIds(state: Pick<StoreState, "joinRequests">, stay: Stay): string[] {
@@ -2457,11 +2439,13 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       const unverified = stay?.verifiedGuestsOnly && !state.users.find((u) => u.id === me)?.verified;
       // An audience House the profile doesn't fit (women only, profile says otherwise): no request. Not given: the host decides.
       const wrongAudience = stay ? audienceFit(stay, state.users.find((u) => u.id === me)) === "blocked" : false;
+      // The crew mix (CLAUDE.md "Crew-Mix als Host-Einstellung", lib/crewMix): no spot left for this person – no request.
+      const noSpotForMe = stay ? openSpots(stay) > 0 && getOpenSpotsFor(stay, state.users.find((u) => u.id === me)?.gender, getCrew(state, stay).map((u) => u.gender)) === 0 : false;
       // Blocked by the host (from a direct chat's "…"): no request to their House.
       const blockedByHost = stay ? settingsOf(state.users.find((u) => u.id === stay.hostId)).blockedUserIds.includes(me) : false;
       // At most MAX_OPEN_REQUESTS open requests per person across all Houses (CLAUDE.md "House-Detailseite: Crew first").
       const tooMany = openRequestCount(state.joinRequests, me) >= MAX_OPEN_REQUESTS;
-      if (!stay || stay.hostId === me || alreadyAsked || !stay.acceptingRequests || unverified || wrongAudience || blockedByHost || tooMany) return state;
+      if (!stay || stay.hostId === me || alreadyAsked || !stay.acceptingRequests || unverified || wrongAudience || noSpotForMe || blockedByHost || tooMany) return state;
       const { id, stayId, message, status, createdAt, withFriend, pairedWith, roomId, from, to, members } = action.request;
       const attribution = attributionFor(state, me, action.request);
       // A group request (CLAUDE.md "Gemeinsam beitreten = Gruppen-Anfrage"): the requester first and confirmed; never more than the free spots.
@@ -3093,37 +3077,11 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, lottery: { ...l, choices: { ...l.choices, [me]: action.choice }, firstAt: l.firstAt ?? action.at } } : s)) };
     }
 
-    case "proposeRooms": {
-      const stay = state.stays.find((s) => s.id === action.stayId);
-      if (!stay || !me || !crewIds(state, stay).includes(me) || action.names.length !== action.adjust.length || action.names.length < 1) return state;
-      const total = houseTotalOf(stay);
-      if (!total) return state;
-      const card: Message = { id: action.id, createdAt: action.at, threadId: crewThreadId(stay.id), senderId: me, text: "", card: { kind: "roomPrices", names: action.names.map((n, i) => n.trim().slice(0, 30) || `Room ${i + 1}`), adjust: action.adjust, prices: roomPricesFor(total, action.adjust), agreed: [me], declined: [] } };
-      // A new proposal replaces the old one – and any agreement on it.
-      const threads = updateThread(state.threads, crewThreadId(stay.id), (t) => ({ ...t, messages: t.messages.map((m) => (m.card?.kind === "roomPrices" && !m.card.replaced ? { ...m, card: { ...m.card, replaced: true } } : m)) }));
-      return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, roomDeal: undefined } : s)), threads: postToHouse(threads, stay.id, [card]) };
-    }
-
-    case "answerRooms": {
-      const stay = state.stays.find((s) => s.id === action.stayId);
-      const thread = state.threads.find((t) => t.id === crewThreadId(action.stayId));
-      const msg = thread?.messages.find((m) => m.id === action.messageId);
-      if (!stay || !me || !thread || msg?.card?.kind !== "roomPrices" || msg.card.replaced || !crewIds(state, stay).includes(me)) return state;
-      const agreed = action.agree ? [...new Set([...msg.card.agreed, me])] : msg.card.agreed.filter((id) => id !== me);
-      const declined = action.agree ? msg.card.declined.filter((id) => id !== me) : [...new Set([...msg.card.declined, me])];
-      const all = crewIds(state, stay).every((id) => agreed.includes(id));
-      return {
-        ...state,
-        stays: state.stays.map((s) => (s.id === stay.id ? { ...s, roomDeal: all ? { messageId: msg.id, agreedAt: action.at } : undefined } : s)),
-        threads: updateThread(state.threads, thread.id, (t) => ({ ...t, messages: t.messages.map((m) => (m.id === msg.id && m.card?.kind === "roomPrices" ? { ...m, card: { ...m.card, agreed, declined } } : m)) })),
-      };
-    }
-
     case "pickRoom": {
       const stay = state.stays.find((s) => s.id === action.stayId);
       if (!stay || !me) return state;
       const crew = crewIds(state, stay);
-      const rooms = roomCountOf(state, stay);
+      const rooms = roomCountOf(stay);
       const picks = stay.roomPicks ?? {};
       // In the drawn order; each room once; once you have one it's yours.
       if (!crew.includes(me) || picks[me] !== undefined || action.room < 0 || action.room >= rooms || Object.values(picks).includes(action.room)) return state;
@@ -4494,8 +4452,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const updateChatCard = useCallback((threadId: string, messageId: string, card: ChatCard) => dispatch({ type: "updateChatCard", threadId, messageId, card }), []);
   const pickPlace = useCallback((threadId: string, messageId: string) => dispatch({ type: "pickPlace", threadId, messageId }), []);
   const lotteryChoose = useCallback((stayId: string, choice: "draw" | "self") => dispatch({ type: "lotteryChoose", stayId, choice, at: new Date(clockNow()).toISOString() }), []);
-  const proposeRooms = useCallback((stayId: string, names: string[], adjust: RoomAdjust[]) => dispatch({ type: "proposeRooms", stayId, names, adjust, id: `rooms-${stayId}-${clockNow()}`, at: new Date(clockNow()).toISOString() }), []);
-  const answerRooms = useCallback((stayId: string, messageId: string, agree: boolean) => dispatch({ type: "answerRooms", stayId, messageId, agree, at: new Date(clockNow()).toISOString() }), []);
   const pickRoom = useCallback((stayId: string, room: number) => dispatch({ type: "pickRoom", stayId, room, at: new Date(clockNow()).toISOString() }), []);
   const lotteryRedraw = useCallback((stayId: string) => dispatch({ type: "lotteryRedraw", stayId }), []);
   const drawLottery = useCallback((stayId: string, order: string[]) => dispatch({ type: "drawLottery", stayId, order, id: `lot-${stayId}-${clockNow()}`, at: new Date(clockNow()).toISOString() }), []);
@@ -4801,8 +4757,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       updateChatCard,
       pickPlace,
       lotteryChoose,
-      proposeRooms,
-      answerRooms,
       pickRoom,
       lotteryRedraw,
       drawLottery,

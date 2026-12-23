@@ -3,7 +3,7 @@
 import { priceForMember } from "@/lib/pricing";
 import { PlacePreview } from "@/components/ui/PlacePreview";
 import { lifestyleOf } from "@/lib/houseModel";
-import { Check, ChevronRight, ClipboardList, CreditCard, Home, HousePlus, Receipt, ShieldCheck, BedDouble, Shuffle, Sparkles, Vote, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, ClipboardList, CreditCard, Home, HousePlus, Receipt, ShieldCheck, Shuffle, Sparkles, Vote, type LucideIcon } from "lucide-react";
 import { hubHref, type HubTab } from "@/lib/houseTasks";
 import Link from "next/link";
 import { inviteHref } from "@/components/create/model";
@@ -15,7 +15,7 @@ import { CardIcon, type CardTone } from "@/components/ui/CardIcon";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { SimpuloAvatar } from "./SimpuloAvatar";
-import { LotteryResult, RoomPricesBody } from "./Lottery";
+import { LotteryResult } from "./Lottery";
 import { useFormat } from "@/i18n/format";
 import { useFormatMoney } from "@/lib/formatMoney";
 import { findUser, useStore } from "@/lib/store";
@@ -46,7 +46,6 @@ export const KIND: Record<ChatCard["kind"], { icon: LucideIcon; tone: CardTone }
   joinRequest: { icon: Home, tone: "orange" },
   task: { icon: ClipboardList, tone: "gray" },
   lottery: { icon: Shuffle, tone: "blue" },
-  roomPrices: { icon: BedDouble, tone: "green" },
 };
 
 /** The House page's tab a card belongs to (CLAUDE.md "Zentrale House-Seite"): "Open in House ›" under it in a House chat. */
@@ -118,7 +117,6 @@ function ActionCard({ thread, message, mine, nested = false }: { thread: Thread;
         {card.kind === "notice" && <NoticeBody card={card} />}
         {card.kind === "task" && stay && <TaskBody stay={stay} card={card} />}
         {card.kind === "lottery" && stay && <LotteryResult stay={stay} card={card} />}
-        {card.kind === "roomPrices" && stay && <RoomPricesBody stay={stay} message={message} card={card} />}
         {/* A House chat's payment, vote and task cards lead to their tab on the House page. */}
         {stay && thread.type === "house" && HUB_TAB[card.kind] && !nested && (
           <Link href={hubHref(stay, HUB_TAB[card.kind]!)} data-open-in-house className="inline-flex w-fit items-center gap-1 text-small font-semibold text-ink hover:underline">

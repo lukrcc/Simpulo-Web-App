@@ -126,6 +126,7 @@ function MoveInFlow({ stay, rest, onClose }: { stay: Stay; rest: boolean; onClos
       <PayStep
         charged={{ amount: quote.deposit - credit, currency: quote.currency }}
         cta={t("moveInPay", { amount: f.price(quote.deposit - credit, quote.currency) })}
+        breakdown={<PayBreakdown stay={stay} quote={quote} />}
         onBack={() => setStep("intro")}
         onSubmit={async (paidWith) => {
           armFailure("createGuestPayment");
@@ -245,7 +246,7 @@ function Intro({ stay, quote, credit, rooms, extras, onNext }: { stay: Stay; quo
       )}
       <ChargedIn amount={quote.deposit - credit} currency={quote.currency} />
       <Button variant="brand" className="w-full" onClick={onNext} data-move-in-next>
-        {t("moveIn")}
+        {t("moveIn", { amount: money(quote.deposit - credit) })}
       </Button>
       <Rules restOn={quote.restOn} external={isExternalHouse(stay)} />
     </div>
@@ -367,6 +368,36 @@ function AddsUp({ stay, quote, host, extras = [] }: { stay: Stay; quote: Quote; 
   );
 }
 
+/**
+ * Above the wallet (CLAUDE.md "Bezahl-Sheet: Wallets dynamisch"): rent share · the host's offer (only with one) · Simpulo service as an amount
+ * (no %, ⓘ explains it) · total. The total is the price shown before (quote.total, aligned to the card and the capsule – lib/pricing alignToShown).
+ */
+function PayBreakdown({ stay, quote }: { stay: Stay; quote: Quote }) {
+  const t = useTranslations("moveIn");
+  const f = useFormat();
+  const money = (n: number) => f.price(n, quote.currency);
+  const offer = offerOf(stay);
+  return (
+    <div data-pay-breakdown className="flex flex-col gap-2.5 rounded-2xl bg-(--fill) px-4 py-3">
+      <Line label={t("rentShare")} value={money(quote.share)} />
+      {quote.hostFee > 0 && <Line label={`${offer?.emoji ?? "✨"} ${offer?.text ?? t("offerFallback")}`} value={money(quote.hostFee)} />}
+      <Line
+        label={
+          <span className="inline-flex items-center gap-1.5">
+            {t("simpulo")}
+            <button type="button" aria-label={t("simpuloWhy")} data-tooltip-info={t("simpuloWhy")} className="grid size-5 place-items-center rounded-full text-muted hover:text-ink">
+              <Info aria-hidden className="size-3.5" />
+            </button>
+          </span>
+        }
+        value={money(quote.fee)}
+      />
+      <span aria-hidden className="h-px bg-ink/8" />
+      <Line strong label={quote.estimated ? t("totalEst") : t("total")} value={money(quote.total)} />
+    </div>
+  );
+}
+
 /** "By moving in you agree to the cancellation rules." – the rules unfold under the small link; no tick box. */
 function Rules({ restOn, external }: { restOn: string; external: boolean }) {
   const t = useTranslations("moveIn");
@@ -461,7 +492,7 @@ function RestFlow({ money, payment, step, setStep }: { money: HouseMoney; paymen
 }
 
 /** Step 2: the payment – the slot (the mock's field now; TODO(stripe): the Payment Element in the slot). */
-function PayStep({ cta, charged, onBack, onSubmit }: { cta: string; charged: { amount: number; currency: string }; onBack: () => void; onSubmit: (paidWith: PaidWith) => Promise<string | null> }) {
+function PayStep({ cta, charged, onBack, onSubmit, breakdown }: { cta: string; charged: { amount: number; currency: string }; onBack: () => void; onSubmit: (paidWith: PaidWith) => Promise<string | null>; breakdown?: ReactNode }) {
   const t = useTranslations("moveIn");
   return (
     <div className="flex flex-col gap-4" data-move-in="pay">
@@ -469,7 +500,7 @@ function PayStep({ cta, charged, onBack, onSubmit }: { cta: string; charged: { a
         {t("back")}
       </button>
       <ChargedIn {...charged} />
-      <PaymentFieldSlot cta={cta} onSubmit={onSubmit} />
+      <PaymentFieldSlot cta={cta} onSubmit={onSubmit} breakdown={breakdown} />
     </div>
   );
 }

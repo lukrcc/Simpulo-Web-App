@@ -7,9 +7,9 @@
 // whole card opens the profile pop-up. The host always first. Then the invites still held (dashed) and the free spots as dashed cards: a
 // visitor's first "Your spot?" (their own photo at 40 %, logged out a silhouette – a tap starts the join), the others "+ Request with a
 // friend"; the host and the crew "+ Invite someone" (OpenSpotSheet).
-import { ArrowUpRight, BadgeCheck, Plus, User as UserIcon } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, Hourglass, Plus, User as UserIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { HOUSE_CARD_ASPECT, HOUSE_CARD_VARS } from "@/config/explore";
 import { livingOf as personLivingOf } from "@/config/living";
 import { ProfileTrigger } from "@/components/profile/ProfileModal";
@@ -26,7 +26,11 @@ import { useTodayIso } from "@/lib/birthDate";
 import { canWithdrawInvite, heldInvites, holdHoursLeft, inviteRoom, openSpotRows, spotRoleOf, spotsOpen } from "@/lib/invites";
 import { profilePhotoFor } from "@/lib/privacy";
 import type { CrewFaceMode } from "@/config/privacy";
-import { crewInOf, getCurrentUser, isCrewMember, useStore } from "@/lib/store";
+import { crewInOf, getCrew, getCurrentUser, isCrewMember, useStore } from "@/lib/store";
+import { getOpenSpotsFor } from "@/lib/crewMix";
+import { getOpenSpotCardState, type OpenSpotCardState } from "@/lib/openSpotCard";
+import { ConfirmPopover } from "@/components/ui/ConfirmPopover";
+import { ManageRequestDialog } from "./RequestPanel";
 import type { Stay, User } from "@/lib/types";
 import { useHydrated } from "@/lib/useHydrated";
 import { useNow } from "@/lib/useNow";
@@ -48,6 +52,8 @@ export function CrewRow({ stay, crew, onJoin }: { stay: Stay; crew: User[]; /** 
   const today = useTodayIso();
   const faceOf = useCrewFaceOf(stay);
   const [sheet, setSheet] = useState(false);
+  const [bring, setBring] = useState(false);
+  const tWithdraw = useTranslations("withdraw");
   const host = crew.find((u) => u.id === stay.hostId);
   const people = [...(host ? [host] : []), ...crew.filter((u) => u.id !== stay.hostId)];
   const inCrew = crewInOf(store, stay);
@@ -61,6 +67,11 @@ export function CrewRow({ stay, crew, onJoin }: { stay: Stay; crew: User[]; /** 
   const invites = open ? heldInvites(store.joinRequests, stay.id) : [];
   const free = open ? openSpotRows(stay, inCrew, invites.length) : 0;
   const canInviteMore = crewSide && inviteRoom(stay, store.joinRequests, stay.id) > 0;
+  // The card's state from ONE pure function (lib/openSpotCard, CLAUDE.md "Offene-Plätze-Karte: Zustände nach User-Status").
+  const requested = mine?.status === "pending" || mine?.status === "waitlist_requested";
+  const noSpotForMe = me !== null && !crewSide && free > 0 && getOpenSpotsFor(stay, meUser?.gender, getCrew(store, stay).map((u) => u.gender)) === 0;
+  const state = getOpenSpotCardState({ isHost: role === "host", isMember: role === "member", requested, invited: mine?.status === "invited", noSpotForMe }, { free, open });
+  const hostName = host ? firstName(host) : "";
   const vars = { ...HOUSE_CARD_VARS, "--row-peek-phone": 0.2 } as CSSProperties;
 
   return (
@@ -101,19 +112,43 @@ export function CrewRow({ stay, crew, onJoin }: { stay: Stay; crew: User[]; /** 
               </div>
             );
           })}
-          {/* All free spots as ONE card (CLAUDE.md "House-Seite: offene Plätze + Join-Sheet"); a full House has none. */}
-          {free > 0 && (
+          {/* All free spots as ONE card (CLAUDE.md "Offene-Plätze-Karte"); a full House has none. */}
+          {state !== "hidden" && (
             <OpenSpotsCard
               free={free}
-              mode={crewSide ? "invite" : role === "visitor" ? "join" : "info"}
+              state={state}
               me={meUser}
+              hostName={hostName}
               joinLabel={joinModeOf(stay) === "open" ? t("joinHouse") : t("requestToJoin")}
-              onClick={crewSide ? (canInviteMore ? () => setSheet(true) : null) : role === "visitor" && onJoin ? onJoin : null}
+              onClick={
+                state === "member" ? (canInviteMore ? () => setSheet(true) : null)
+                : state === "requested" ? (mine?.status === "pending" ? () => setBring(true) : null)
+                : state === "visitor" || state === "noSpot" ? (onJoin ?? null)
+                : null
+              }
+              withdraw={
+                state === "requested" ? (
+                  <ConfirmPopover
+                    trigger={tWithdraw(mine?.status === "pending" ? "action" : "waitlistAction")}
+                    title={tWithdraw(mine?.status === "pending" ? "title" : "waitlistTitle")}
+                    text={tWithdraw("text")}
+                    confirmLabel={tWithdraw("confirm")}
+                    cancelLabel={tWithdraw("keep")}
+                    onConfirm={() => {
+                      store.withdrawRequest(stay.id);
+                      showToast(tWithdraw("toast"));
+                    }}
+                    triggerClassName="text-small font-semibold text-muted hover:text-ink"
+                  />
+                ) : null
+              }
             />
           )}
         </Shelf>
       </div>
       {sheet && <OpenSpotSheet stay={stay} onClose={() => setSheet(false)} />}
+      {/* "+ Bring a friend": the request's own group – a friend added by link joins the same request (lib/invites, groupAddLink). */}
+      {bring && mine && <ManageRequestDialog stay={stay} request={mine} onClose={() => setBring(false)} />}
     </section>
   );
 }
@@ -189,13 +224,15 @@ const STACK_MAX = 4;
  * each further free spot (at most 4, then "+n") –, "x spots free" / "Your spot?" and a "Request to join" pill. The WHOLE card is the button
  * (role="button", Enter and Space) – it opens the same join sheet as the capsule. The crew: "+ Invite someone" (OpenSpotSheet).
  */
-function OpenSpotsCard({ free, mode, me, joinLabel, onClick }: { free: number; mode: "join" | "invite" | "info"; me: User | undefined; joinLabel: string; onClick: ((opts?: JoinOpts) => void) | null }) {
+function OpenSpotsCard({ free, state, me, hostName, joinLabel, onClick, withdraw }: { free: number; state: Exclude<OpenSpotCardState, "hidden">; me: User | undefined; hostName: string; joinLabel: string; onClick: ((opts?: JoinOpts) => void) | null; withdraw: ReactNode }) {
   const t = useTranslations("house.page.detail.crewRow");
+  // The own face leads the stack for a visitor, someone who asked (with ⏳) and someone without a spot.
+  const mode = state === "member" ? "invite" : state === "info" ? "info" : "join";
   const circles = Math.min(free, STACK_MAX);
   const more = free - circles;
   const active = onClick !== null;
   // Every empty circle is its own button (a friend's spot) – the sheet opens with one empty friend slot. Only when a friend fits (2+ spots).
-  const circleActive = active && mode === "join" && free >= 2;
+  const circleActive = active && state === "visitor" && free >= 2;
   const keys = (run: () => void) => (e: KeyboardEvent) => {
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
@@ -229,8 +266,16 @@ function OpenSpotsCard({ free, mode, me, joinLabel, onClick }: { free: number; m
       {Array.from({ length: circles }, (_, i) =>
         i === 0 && mode === "join" ? (
           me ? (
-            <span key="me" aria-hidden className={cn(face, "z-10 overflow-hidden")}>
-              <PersonPhoto src={me.photos[0]} alt="" name={me.name} size={56} className="size-14 opacity-40" />
+            <span key="me" aria-hidden className={cn(face, "z-10")}>
+              <span className="block size-14 overflow-hidden rounded-full">
+                <PersonPhoto src={me.photos[0]} alt="" name={me.name} size={56} className={cn("size-14", state === "requested" ? "opacity-70" : "opacity-40")} />
+              </span>
+              {/* Asked: a small ⏳ badge on the own face. */}
+              {state === "requested" && (
+                <span className="absolute -bottom-0.5 -right-0.5 grid size-6 place-items-center rounded-full bg-(--surface-elevated) text-ink ring-2 ring-(--bg)">
+                  <Hourglass className="size-3.5" strokeWidth={2} />
+                </span>
+              )}
             </span>
           ) : (
             <span key="me" aria-hidden className={cn(face, "z-10 grid place-items-center bg-ink/8 text-muted")}>
@@ -246,6 +291,9 @@ function OpenSpotsCard({ free, mode, me, joinLabel, onClick }: { free: number; m
   );
   const frame = cn(CARD, RADIUS, "group flex flex-col items-center justify-center gap-3 border-[1.5px] border-dashed border-line p-5 text-center");
   const run = () => onClick?.();
+  const title = state === "member" ? t("inviteSomeone") : state === "visitor" ? t("yourSpot") : state === "requested" ? t("requested", { host: hostName }) : state === "noSpot" ? t("noSpot") : t("spotsFree", { count: free });
+  const line = t("spotsFree", { count: free });
+  const action = state === "visitor" ? joinLabel : state === "requested" ? t("bringFriend") : state === "member" ? t("inviteSomeone") : "";
   return (
     <div
       data-crew-card="open"
@@ -254,7 +302,7 @@ function OpenSpotsCard({ free, mode, me, joinLabel, onClick }: { free: number; m
       onClick={active ? run : undefined}
       onKeyDown={active ? keys(run) : undefined}
       aria-haspopup={active ? "dialog" : undefined}
-      aria-label={active && mode === "join" ? `${t("yourSpot")} · ${t("spotsFree", { count: free })} · ${joinLabel}` : undefined}
+      aria-label={active ? `${title} · ${line} · ${action}` : undefined}
       data-preview-action={active || undefined}
       style={{ aspectRatio: HOUSE_CARD_ASPECT }}
       className={cn(frame, active && "cursor-pointer transition-colors duration-150 hover:border-solid hover:border-ink/25 hover:bg-ink/4 focus-visible:border-solid focus-visible:bg-ink/4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)")}
@@ -267,11 +315,17 @@ function OpenSpotsCard({ free, mode, me, joinLabel, onClick }: { free: number; m
         stack
       )}
       <span className="flex flex-col gap-0.5">
-        <span className="text-body-lg font-semibold text-ink">{mode === "invite" ? t("inviteSomeone") : mode === "join" ? t("yourSpot") : t("spotsFree", { count: free })}</span>
-        {mode !== "info" && <span className="text-small text-muted">{t("spotsFree", { count: free })}</span>}
+        <span className="text-body-lg font-semibold text-ink">{title}</span>
+        {state !== "info" && state !== "requested" && <span className="text-small text-muted">{line}</span>}
       </span>
-      {/* A small text button under "x spots free" – the card itself is the button, this only says what it does. */}
-      {mode === "join" && active && <span aria-hidden className="text-small font-semibold text-ink underline-offset-4 group-hover:underline">{joinLabel}</span>}
+      {/* A small text button – the card itself is the button, this only says what it does. */}
+      {active && state !== "member" && state !== "noSpot" && <span aria-hidden className="text-small font-semibold text-ink underline-offset-4 group-hover:underline">{action}</span>}
+      {/* The withdraw link stops the card's click (its popover too – portal events bubble through React). */}
+      {withdraw && (
+        <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          {withdraw}
+        </span>
+      )}
     </div>
   );
 }

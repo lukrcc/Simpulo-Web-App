@@ -9,7 +9,7 @@ import { shadeOf } from "@/components/HouseCard";
 import { buttonStyles } from "@/components/ui/ActionButton";
 import { Img } from "@/components/ui/Img";
 import { runFormatHref, type CommunityFormat } from "@/lib/formats";
-import { useFormatCredit } from "./useFormatCredit";
+import { useTaxonName } from "@/components/creator/TaxonomySteps";
 import { CardTab } from "@/components/ui/CardTab";
 import { NotchedCard } from "@/components/ui/NotchedCard";
 import { findUser, useStore } from "@/lib/store";
@@ -17,7 +17,8 @@ import { cn } from "@/lib/utils";
 
 export function FormatCard({ format }: { format: CommunityFormat }) {
   const t = useTranslations("formats");
-  const credit = useFormatCredit();
+  const tIdeas = useTranslations("houseIdeas");
+  const taxonName = useTaxonName();
   const store = useStore();
   const creator = findUser(store, format.hostId);
   const typed = format.image.kind === "type";
@@ -48,7 +49,11 @@ export function FormatCard({ format }: { format: CommunityFormat }) {
       )}
       <div className={cn("flex flex-col gap-1", !typed && "text-on-image")}>
         {!typed && <p className="line-clamp-2 text-card-title">{format.title}</p>}
-        <p className={cn("text-small", typed ? "text-muted" : "text-on-image/85")}>{format.seasons > 0 ? credit(format.hostId, format.seasons) : `${format.place} · ${t("new")}`}</p>
+        {/* Like every card (CLAUDE.md "House-Karten entschlackt"): ONE chip – who it's for – and plain text "Idea" / "✓ ran 3×" (the creator is in the tab). */}
+        <p className={cn("flex min-w-0 items-center gap-2 text-small", typed ? "text-muted" : "text-on-image/85")}>
+          <span data-card-audience className={cn("min-w-0 truncate rounded-full px-2 py-0.5 font-semibold [text-shadow:none]", typed ? "bg-(--fill) text-ink" : "bg-on-image/18 text-on-image")}>{taxonName(format.category)}</span>
+          <span className="shrink-0 whitespace-nowrap">{format.seasons > 0 ? t("ran", { count: format.seasons }) : tIdeas("badge")}</span>
+        </p>
         <Link href={runFormatHref(format.id)} data-run-format className={cn(buttonStyles(typed ? "cream" : "secondary", "sm"), "mt-3 self-start")}>
           {t("runThis")}
         </Link>
