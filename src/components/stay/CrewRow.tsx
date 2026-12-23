@@ -75,12 +75,10 @@ export function CrewRow({ stay, crew, onJoin }: { stay: Stay; crew: User[]; /** 
   const vars = { ...HOUSE_CARD_VARS, "--row-peek-phone": 0.2 } as CSSProperties;
 
   return (
-    <section data-house-crew aria-labelledby="house-crew" className="flex flex-col">
-      <h2 id="house-crew" className="text-h3 text-ink">
-        {tList("title", { in: inCrew, total: stay.spotsTotal })}
-      </h2>
+    // No heading (CLAUDE.md "House-Seite: Kopf nur Chip + Titel") – the row follows the title; its name stays for screen readers.
+    <section data-house-crew aria-label={tList("title", { in: inCrew, total: stay.spotsTotal })} className="flex flex-col">
       <div data-crew-shelf data-house-card-size style={vars}>
-        <Shelf variant="flat" top="mt-4">
+        <Shelf variant="flat" top="mt-0">
           {people.map((u) => (
             <PersonCard key={u.id} user={u} face={faceOf(u)} isHost={u.id === stay.hostId} />
           ))}

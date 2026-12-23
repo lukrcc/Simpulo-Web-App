@@ -13,15 +13,13 @@
 // Phones: the capsule is a fixed bar at the bottom.
 import { useHydrated } from "@/lib/useHydrated";
 import { cardCoverOf, COVER_PHOTO_POOLS, coverCreditOf } from "@/lib/covers/getHouseCover";
-import { ChevronLeft, ChevronRight, House as HouseIcon, Info, Lock, Search, Share, Repeat, TriangleAlert, Video } from "lucide-react";
-import { SimpuloO } from "@/components/ui/SuggestedTab";
-import { PlatformIcon } from "@/components/ui/PlatformIcon";
-import { getPlatform } from "@/lib/platforms";
-import { cardPlaceSourceOf, placeStatusOf } from "@/lib/placeStatus";
+import { ChevronLeft, ChevronRight, Info, Lock, Share } from "lucide-react";
+import { useTaxonName } from "@/components/creator/TaxonomySteps";
+import { badgeTaxonOf } from "@/lib/data/taxonomy";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { MenuLayer } from "@/components/ui/MenuLayer";
 import { CountBadge } from "@/components/ui/CountBadge";
 import { getHouseCta, type HouseCta } from "@/lib/houseCta";
@@ -30,17 +28,16 @@ import { memberStage } from "@/lib/joinFlow";
 import { buttonStyles } from "@/components/ui/ActionButton";
 import { useViewerPrice, useViewerPriceParts } from "@/components/ui/PriceLine";
 import { SaveButton } from "@/components/ui/SaveButton";
-import { CrewMixIcon } from "@/components/ui/CrewMixIcon";
 import { MAX_OPEN_REQUESTS } from "@/config/policies";
 import { useFormat } from "@/i18n/format";
-import { joinModeOf, lifestyleOf } from "@/lib/houseModel";
+import { joinModeOf } from "@/lib/houseModel";
 import { useHouseOrigin } from "@/lib/houseOrigin";
 import { crewThreadId } from "@/lib/links";
 import { stayAccentOf } from "@/lib/stageTint";
 import { crewInOf, getCrew, isCrewMember, isInvitedTo, openRequestCount, useStore } from "@/lib/store";
-import { crewMixOf, getOpenSpotsFor, spotsBySide } from "@/lib/crewMix";
+import { getOpenSpotsFor } from "@/lib/crewMix";
 import type { Stay, User } from "@/lib/types";
-import { cn, firstName, housePhotos, openSpots, stayNights } from "@/lib/utils";
+import { cn, firstName, housePhotos, openSpots } from "@/lib/utils";
 import { LivedHere } from "./HouseDesktop";
 import { EarlierSeasons } from "./EarlierSeasons";
 import { HostQuote, HouseDetailRows } from "./HouseBody";
@@ -48,7 +45,6 @@ import { CrewRow, type JoinOpts } from "./CrewRow";
 import { useToast } from "@/components/ui/Toast";
 import { JoinSheet } from "./JoinSheet";
 import { checkoutHref } from "@/lib/checkout";
-import { useFormatCredit } from "@/components/formats/useFormatCredit";
 import { ManageRequestDialog, type RequestPanelSend } from "./RequestPanel";
 import { ProfileOriginProvider, type ProfileOrigin } from "@/components/profile/ProfileModal";
 
@@ -152,12 +148,13 @@ export function HousePage({ archive = false, stay, host, crew, cta, onRequest, o
   const capsule = archive ? null : <ActionCapsule stay={stay} cta={cta} canRequest={canRequest} onJoin={canRequest && (onRequest || onOpenRequest) ? () => openJoin() : undefined} onPay={onPay} onNotify={onNotify} />;
   return (
     <ProfileOriginProvider origin={profileOrigin}>
-    <div data-house-page className="relative flex flex-col">
+    {/* The cover's colour for the details (CLAUDE.md "House-Seite: Kopf mit Cover, Details in Farbe"): icons, quote marks, the "for you" chips. */}
+    <div data-house-page style={{ "--house-accent": stayAccentOf(stay, houseCoverSrc(stay)) ?? "var(--text-muted)" } as CSSProperties} className="relative flex flex-col">
       <HouseHeadBar stay={stay} capsule={capsule} onShare={onShare} moreMenu={moreMenu} />
       {/* Phones: the head row is fixed over the page (the mobile header steps aside) – this keeps its room; from 744px main keeps it (--header-h). */}
       <div aria-hidden className="h-[calc(var(--band-h)+72px)] md:hidden" />
-      <HouseHead stay={stay} conflict={conflict} />
-      <div className={cn(HOUSE_WIDTH, "flex flex-col gap-(--section-gap) pt-2 md:pt-4")}>
+      <HouseHead stay={stay} />
+      <div className={cn(HOUSE_WIDTH, "flex flex-col gap-(--section-gap) pt-6")}>
         {stay.forming && <FormingBanner stay={stay} />}
         {/* The crew first (CLAUDE.md "House-Detailseite: Crew first"): a full-bleed row like Explore's, the host the first card. */}
         {archive ? <LivedHere count={crew.length} /> : <CrewRow stay={stay} crew={crew} onJoin={openJoin} />}
@@ -357,7 +354,6 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
     </span>
   );
   const shell = "material flex h-12 max-w-full items-center gap-3 rounded-full p-1 shadow-(--float-shadow) md:h-(--float-top-h)";
-  const pill = "relative inline-flex h-full shrink-0 items-center whitespace-nowrap rounded-full px-4 text-small font-semibold";
 
   let capsule: ReactNode;
   if (action.kind === "other")
@@ -382,7 +378,8 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
     capsule = (
       <div data-house-capsule="noSpot" role="region" aria-label={tCta("region")} className={shell}>
         {info}
-        <span aria-disabled className={cn(pill, buttonStyles("secondary", "sm"), "pointer-events-none opacity-60")}>
+        <span aria-hidden className="text-small text-muted">·</span>
+        <span aria-disabled className="whitespace-nowrap text-small font-medium text-muted">
           {label}
         </span>
         <span className="flex shrink-0 items-center gap-1 pr-2 text-small text-muted" data-tooltip-info={tCta("noSpotHint")}>
@@ -403,12 +400,15 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
   else {
     const strong = action.kind === "request" || action.kind === "join" || action.kind === "pay" || action.kind === "chat" || action.kind === "manage";
     capsule = (
-      // The WHOLE capsule is the button – the price, the spots and the date say what it is about, the pill what it does.
-      <button ref={capsuleRef} type="button" onClick={run} aria-expanded={action.kind === "requested" ? reqMenu : undefined} data-house-capsule={action.kind} data-preview-action aria-haspopup={action.kind === "request" ? "dialog" : action.kind === "requested" ? "menu" : undefined} className={cn(shell, "float-press group cursor-pointer text-left")}>
+      // The WHOLE capsule is the button – the price, the spots and the date say what it is about, the text after the dot what it does.
+      <button ref={capsuleRef} type="button" onClick={run} aria-expanded={action.kind === "requested" ? reqMenu : undefined} data-house-capsule={action.kind} data-preview-action aria-haspopup={action.kind === "request" ? "dialog" : action.kind === "requested" ? "menu" : undefined} className={cn(shell, "float-press group cursor-pointer text-left transition-[filter] duration-150 hover:brightness-[0.97] dark:hover:brightness-110")}>
         {info}
-        <span className={cn(pill, strong ? buttonStyles("brand", "sm") : buttonStyles("secondary", "sm"), "pointer-events-none")}>
+        {/* No inner button (CLAUDE.md "House-Seite: Kopf nur Chip + Titel"): the action as text, after a dot – the capsule is the button. */}
+        <span aria-hidden className="text-small text-muted">·</span>
+        <span data-capsule-action className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap pr-4 text-small text-ink", strong ? "font-semibold" : "font-medium")}>
           {label}
-          {action.badge ? <CountBadge count={action.badge} inline label={tCta("badge", { count: action.badge })} className="ml-2" /> : null}
+          {strong && <span aria-hidden>→</span>}
+          {action.badge ? <CountBadge count={action.badge} inline label={tCta("badge", { count: action.badge })} className="ml-1.5" /> : null}
         </span>
       </button>
     );
@@ -451,7 +451,7 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
           {freeToAsk && mode !== "open" && <p data-free-to-ask className="text-small font-semibold">{t("payAfter")}</p>}
           <ol className="flex flex-col gap-2">
             {steps.map((step, i) => (
-              <li key={step} className="flex items-center gap-3 text-small">
+              <li key={`${stay.id}-${i}`} className="flex items-center gap-3 text-small">
                 <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-(--fill) font-semibold tabular-nums">
                   {i + 1}
                 </span>
@@ -525,129 +525,37 @@ function HostRequestsCard({ stay }: { stay: Stay }) {
 }
 
 /**
- * The head (CLAUDE.md "House-Detailseite: Crew first"): no picture block and no fact tiles – the title large, one line "area, city · dates ·
- * nights", the tags and notes small. Behind it, full-bleed, a soft gradient from the cover's dominant colour (stay.accentColor, else the
- * picture's measured accent), strongly desaturated and fading into the page – light and dark the same mix over --bg.
+ * The head (CLAUDE.md "House-Seite: Kopf nur Chip + Titel"): ONE chip (who it's for) and the title – nothing else; the crew row follows
+ * about 24px below. Where and when, the place and the properties are details under the crew; the date clash is in the join sheet. Behind it,
+ * full-bleed, the soft gradient from the cover's colour, fading into the page – light and dark the same mix over --bg.
  */
-function HouseHead({ stay, conflict }: { stay: Stay; conflict?: ReactNode }) {
+function HouseHead({ stay }: { stay: Stay }) {
   const tModel = useTranslations("house.model");
-  const credit = useFormatCredit();
-  const format = useFormat();
-  const city = stay.location.city || stay.city || stay.region.split(",")[0];
-  const place = stay.location.area ? `${stay.location.area}, ${city}` : city;
-  const nights = stayNights(stay);
-  const line = [place, format.stayDates(stay), !stay.datesOpen && nights > 0 ? format.nights(nights) : null].filter(Boolean).join(" · ");
-  const accent = stayAccentOf(stay, cardCoverOf(stay)?.src);
-  const tint = accent ? `color-mix(in oklab, color-mix(in oklab, ${accent} 45%, gray) 22%, var(--bg))` : "var(--bg)";
-  const tags = [stay.customVibe?.trim() || format.vibe(stay.vibe), tModel(`lifestyles.${lifestyleOf(stay)}.name`)];
+  const taxonName = useTaxonName();
+  const accent = stayAccentOf(stay, houseCoverSrc(stay));
+  const tint = accent ? `color-mix(in oklab, color-mix(in oklab, ${accent} 90%, gray) 34%, var(--bg))` : "var(--bg)";
+  // ONE chip: who the House is for – the Explore card's word.
+  const audience = taxonName(badgeTaxonOf(stay) ?? "open");
   return (
     <div data-house-head className="relative">
       <div aria-hidden data-house-head-tint style={{ backgroundImage: `linear-gradient(to bottom, ${tint}, var(--bg))` }} className="pointer-events-none absolute inset-x-[calc(50%-50vw)] -top-[calc(var(--header-h)+120px)] bottom-[-120px] -z-10" />
-      <div className={cn(HOUSE_WIDTH, "flex flex-col gap-3 pb-2 pt-6 md:pt-10")}>
-        <ul aria-label={tModel("tagsLabel")} className="flex flex-wrap gap-2">
-          {tags.map((tag) => (
-            <li key={tag} className="panel-cap cursor-default">
-              {tag}
-            </li>
-          ))}
-        </ul>
+      <div className={cn(HOUSE_WIDTH, "flex flex-col gap-3 pt-6 md:pt-10")}>
+        <p aria-label={tModel("tagsLabel")} className="flex">
+          <span data-house-audience className="panel-cap cursor-default">
+            {audience}
+          </span>
+        </p>
         <h1 id="house-title" className="max-w-[24ch] pb-[0.1em] text-display text-ink [text-wrap:balance]">
           {stay.title}
         </h1>
-        <p data-house-line className="text-body-lg text-muted">{line}</p>
-        <PlaceStatusLine stay={stay} />
-        <PropertiesLine stay={stay} />
-        {stay.formatHostId && (
-          <p data-format-credit className="flex items-center gap-2 text-small text-muted">
-            <Repeat aria-hidden className="size-4 shrink-0" />
-            {credit(stay.formatHostId)}
-          </p>
-        )}
-        {conflict && (
-          <p data-house-conflict className="flex items-center gap-2 text-small text-muted">
-            <TriangleAlert aria-hidden className="size-4 shrink-0 text-(--warn-text)" />
-            {conflict}
-          </p>
-        )}
       </div>
     </div>
   );
 }
 
-/**
- * The place under the title line (CLAUDE.md "House-Seite – Unterkunft und Eigenschaften"), from cardPlaceSourceOf: an outside listing – the
- * link's favicon (16px, through our server's /api/favicon, a house icon if it fails) + "Place set · Airbnb" (the site's name from the domain
- * only, the page is never fetched); an own place without a link – the house icon + "Place set"; a Simpulo Place – the orange "o" + "Simpulo
- * Place"; none – a magnifier + "Still looking for a place".
- */
-function PlaceStatusLine({ stay }: { stay: Stay }) {
-  const t = useTranslations("house.page.placeStatus");
-  const source = cardPlaceSourceOf(stay);
-  const url = stay.listing?.url ?? stay.accommodationLink;
-  // The platform from the link's domain (lib/platforms): its local icon, else the favicon service, else the house icon.
-  const platform = getPlatform(url);
-  const booked = placeStatusOf(stay) === "booked";
-  const icon = "size-4 shrink-0";
-  const house = <HouseIcon aria-hidden className={icon} strokeWidth={1.75} />;
-  return (
-    <p data-place-status={source ?? "none"} className="flex items-center gap-2 text-small text-muted">
-      {source === "simpulo" ? (
-        <>
-          <SimpuloO size={16} className={cn(icon, "text-signal")} />
-          <span className="font-semibold text-ink">{t("simpulo")}</span>
-        </>
-      ) : source === "external" ? (
-        <>
-          {url ? <PlatformIcon url={url} size={16} /> : house}
-          <span>
-            <span className="font-semibold text-ink">{booked ? t("booked") : t("set")}</span>
-            {platform && <> · {platform.name}</>}
-          </span>
-        </>
-      ) : (
-        <>
-          <Search aria-hidden className={icon} strokeWidth={1.75} />
-          <span>{t("looking")}</span>
-        </>
-      )}
-    </p>
-  );
-}
-
-/**
- * ONE line of the House's properties with icons (CLAUDE.md "House-Seite – Unterkunft und Eigenschaften"): the crew mix ("Men only",
- * "Balanced mix · 1 spot left for women, 1 for men") and "Content house" with an ⓘ holding its sentence. Nothing to say, no line.
- * The genders of who's in only count, never show.
- */
-function PropertiesLine({ stay }: { stay: Stay }) {
-  const t = useTranslations("house.crewMix");
-  const tModel = useTranslations("house.model");
-  const store = useStore();
-  const mix = crewMixOf(stay);
-  if (mix === "open" && !stay.contentHouse) return null;
-  const sides = spotsBySide(stay, getCrew(store, stay).map((u) => u.gender));
-  return (
-    <p data-house-properties className="flex flex-wrap items-center gap-x-5 gap-y-1 text-small text-muted">
-      {mix !== "open" && (
-        <span data-crew-mix={mix} className="inline-flex items-center gap-2">
-          <CrewMixIcon mix={mix} className="size-4 shrink-0" />
-          <span>
-            <span className="font-semibold text-ink">{t(`label.${mix}`)}</span>
-            {mix === "balanced" && sides.women + sides.men > 0 && <> · {t("left", sides)}</>}
-          </span>
-        </span>
-      )}
-      {stay.contentHouse && (
-        <span data-content-house className="inline-flex items-center gap-2">
-          <Video aria-hidden className="size-4 shrink-0" />
-          <span className="font-semibold text-ink">{tModel("contentHouse")}</span>
-          <button type="button" aria-label={tModel("contentHouseNote")} data-tooltip-info={tModel("contentHouseNote")} className="grid size-5 place-items-center rounded-full text-muted hover:text-ink">
-            <Info aria-hidden className="size-3.5" />
-          </button>
-        </span>
-      )}
-    </p>
-  );
+/** The cover the head shows and its colour is read from – the card's picture (never a listing's), else the House's first photo. */
+function houseCoverSrc(stay: Stay): string | undefined {
+  return cardCoverOf(stay)?.src ?? housePhotos(stay)[0];
 }
 
 /** "Photo: <photographer> / <source>", both linked to the photo's page – Pixabay and Pexels ask for no more (credit welcome, link back). */

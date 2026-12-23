@@ -40,8 +40,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# screenshots (scripts/screenshots.mjs)
-screenshots/
+# screenshots (scripts/screenshots.mjs) and own check screenshots
+/screenshots/
+/.screenshots/
+/*.png
 
 # Breiten-Test (scripts/breiten-test.mjs)
 /test-results/

@@ -71,7 +71,8 @@ const hubOfCity = (city: string): string | undefined =>
   Object.entries(HUBS).find(([, h]) => [h.city, h.area, "Berawa", "Pererenan", "Srithanu", "Ari", "Thonglor", "Ekkamai", "Roma Norte", "Alfama", "Príncipe Real", "Bingin"].includes(city) && (h.city === city || h.area === city || (city === "Berawa" || city === "Pererenan" ? h.city === "Canggu" : city === "Srithanu" ? h.city === "Koh Phangan" : city === "Thonglor" || city === "Ekkamai" || city === "Ari" ? h.city === "Bangkok" : city === "Alfama" || city === "Príncipe Real" ? h.city === "Lisbon" : city === "Roma Norte" ? h.city === "Mexico City" : false)))?.[0];
 
 const LIFESTYLE_ROTATION: Lifestyle[] = ["focus", "social", "active", "build", "calm", "focus", "social", "build", "active", "calm", "focus", "social", "active", "build"];
-const VIBE_OF: Record<Lifestyle, Stay["vibe"]> = { focus: "remote-work", active: "adventure", social: "social", build: "remote-work", calm: "holiday" };
+// The theme never repeats the lifestyle word (no "Social" + "Social" chips on the House page): social lives get Culture.
+const VIBE_OF: Record<Lifestyle, Stay["vibe"]> = { focus: "remote-work", active: "adventure", social: "culture", build: "remote-work", calm: "holiday" };
 const TAG_OF: Record<Lifestyle, string> = { focus: "Deep work", active: "Outdoors", social: "Dinners", build: "Projects", calm: "Slow mornings" };
 const WORK: Record<Lifestyle, string[]> = {
   focus: ["Fast Wi-Fi · desk in every room", "Fibre Wi-Fi · quiet hours till noon", "Desk with a view in every room"],

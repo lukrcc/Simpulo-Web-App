@@ -683,8 +683,8 @@ function ProfileEditForm({ user, trust, onDone, onDirty, confirm, footerClass }:
           </h3>
           {draft.languages.length > 0 && (
             <ul className="mt-2.5 flex flex-wrap gap-2">
-              {draft.languages.map((l) => (
-                <li key={l}>
+              {draft.languages.map((l, i) => (
+                <li key={`${user.id}-${i}`}>
                   <PanelCapsule on onClick={() => update({ languages: draft.languages.filter((x) => x !== l) })} aria-label={te("remove", { name: l })}>
                     {languageFlag(l)} {l} <X aria-hidden className="size-3.5" />
                   </PanelCapsule>

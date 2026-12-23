@@ -252,8 +252,8 @@ export function HouseRules({ stay }: { stay: Stay }) {
     <section aria-labelledby="house-rules">
       <SectionHead id="house-rules" title={t("rules")} />
       <ul className={cn(ROW, "space-y-3")}>
-        {stay.houseRules.map((rule) => (
-          <li key={rule} className="flex gap-2 text-body-lg text-ink">
+        {stay.houseRules.map((rule, i) => (
+          <li key={`${stay.id}-${i}`} className="flex gap-2 text-body-lg text-ink">
             <Check className="mt-1 size-4 shrink-0 text-muted" aria-hidden />
             {rule}
           </li>
@@ -311,8 +311,8 @@ export function HouseSpaceFacts({ stay }: { stay: Stay }) {
     <section aria-labelledby="house-space" data-house-space>
       <SectionHead id="house-space" title={t("title")} />
       <ul className={cn(ROW, "space-y-3")}>
-        {facts.map((fact) => (
-          <li key={fact} className="flex gap-2 text-body-lg text-ink">
+        {facts.map((fact, i) => (
+          <li key={`${stay.id}-${i}`} className="flex gap-2 text-body-lg text-ink">
             <Check className="mt-1 size-4 shrink-0 text-muted" aria-hidden />
             {fact}
           </li>
@@ -333,8 +333,8 @@ export function HouseOffer({ stay }: { stay: Stay }) {
     <section aria-labelledby="house-offer">
       <SectionHead id="house-offer" title={t("offerTitle")} aside={<span className="text-small text-muted">{`${fee} ${t("perPerson")}`}</span>} />
       <ul className={cn(ROW, "space-y-3")}>
-        {stay.hostOffer.map((item) => (
-          <li key={item} className="flex gap-2 text-body-lg text-ink">
+        {stay.hostOffer.map((item, i) => (
+          <li key={`${stay.id}-${i}`} className="flex gap-2 text-body-lg text-ink">
             <Check className="mt-1 size-4 shrink-0 text-muted" aria-hidden />
             {item}
           </li>

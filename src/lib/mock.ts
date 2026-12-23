@@ -1249,7 +1249,7 @@ const coreUsers: Omit<User, 'isPro' | 'canChargeHostFee'>[] = [
   { id: 'u17', name: 'Noah', age: 26, country: 'Belgium', 
     languages: ['Dutch', 'English', 'French'],
     bio: 'Just signed up – looking for my first shared house.',
-    photos: [], verified: false, socials: [{ platform: 'instagram', value: 'noah.ghent' }],
+    photos: [userFace('u17')], verified: false, socials: [{ platform: 'instagram', value: 'noah.ghent' }],
   },
   // A brand-new account: nothing hosted, nothing joined (Dev menu › Your houses › New).
   { id: 'u90', name: 'Emma', age: 24, country: 'Ireland', 
@@ -2218,10 +2218,11 @@ const mockPrivacy = (user: User): User => {
   // members" off), everyone else keeps the default.
   const isHost = hostIds.has(user.id);
   const noPhoto = MOCK_NO_PHOTO.includes(user.id);
-  return { ...user, ...(noPhoto && { photos: [] }), ...(socials && { socials }), privacy: { ...(isHost && n % 4 === 2 && { photoSignedInOnly: false }), showAge: user.id !== "u1" && n % 3 !== 0, showOnProfiles: n % 4 !== 1, ...(user.id === "u4" && { showOnHousePages: false }), ...(MOCK_OPEN_PLANS.includes(user.id) && { openToNewCrews: { plans: true } }), ...(n % 5 === 0 && user.id !== "u1" && { showWhere: "city" as const }) }, ...(friends.length > 0 && { friendIds: friends }) };
+  return { ...user, ...(noPhoto && { photos: [] }), ...(socials && { socials }), privacy: { ...(isHost && n % 4 === 2 && { photoSignedInOnly: false }), showAge: user.id !== "u1" && n % 3 !== 0, showOnProfiles: n % 4 !== 1, ...(MOCK_OPEN_PLANS.includes(user.id) && { openToNewCrews: { plans: true } }), ...(n % 5 === 0 && user.id !== "u1" && { showWhere: "city" as const }) }, ...(friends.length > 0 && { friendIds: friends }) };
 };
 /** ⚠ MOCK: people without a photo yet – the mosaic's initials case (and the avatars' everywhere). */
-const MOCK_NO_PHOTO = ["u19", "u28", "u32", "u45"];
+// CLAUDE.md "House-Seite: Kopf mit Cover, Details in Farbe": every crew member is a full mock person – nobody without a photo any more.
+const MOCK_NO_PHOTO: string[] = [];
 /** ⚠ MOCK: people open to being suggested to others with the same plans (CLAUDE.md "Your people: vier Kreise" – default off). */
 const MOCK_OPEN_PLANS = ["u25", "u31", "u33", "u38"];
 /** ⚠ MOCK friends (both ways): people Lukas (u1) connected with through his invite link. */
@@ -2767,7 +2768,7 @@ for (const user of users) {
   const hosted = stays.find((s) => s.hostId === user.id);
   const joined = joinRequests.find((r) => r.userId === user.id && r.status === 'accepted');
   const house = hosted ?? stays.find((s) => s.id === joined?.stayId);
-  // Someone without any photo (u17, just signed up) stays that way – it's how the "no photo yet" states are tested.
+  // Someone without any photo (u90 Emma, a brand-new account) stays that way – it's how the "no photo yet" states are tested.
   if (user.photos.length > 0) user.photos = [userFace(user.id), ...(house?.photos ?? [])];
 }
 /* "What kind of crew?" on some real Houses (CLAUDE.md "Interessen, Skills, Crew-Art"): about one in four focused, one in five mixed. */
@@ -2792,6 +2793,7 @@ for (const stay of stays) {
 /** A rough time zone per country for the mock's work hours. */
 const MOCK_TZ: Record<string, string> = { Germany: "CET", Austria: "CET", Switzerland: "CET", Netherlands: "CET", France: "CET", Spain: "CET", Italy: "CET", Portugal: "WET", Ireland: "GMT", "United Kingdom": "GMT", "United States": "EST", Canada: "EST", Brazil: "BRT", Mexico: "CST", Indonesia: "WITA", Thailand: "ICT", Vietnam: "ICT", Australia: "AEST", Japan: "JST", "South Africa": "SAST", India: "IST" };
 /* Interests: the categories of their own Houses, and two more per person. Reply times: a person's own pace with some spread. Both fixed per id. */
+const IN_A_CREW = new Set([...stays.map((s) => s.hostId), ...joinRequests.filter((r) => r.status === "accepted").map((r) => r.userId)]);
 for (const user of users) {
   const seed = [...user.id].reduce((sum, ch, i) => sum + ch.charCodeAt(0) * (i + 7), 0);
   const own = stays.filter((s) => s.hostId === user.id).map((s) => s.vibe);
@@ -2800,7 +2802,8 @@ for (const user of users) {
   // two – fixed per id (the keys of lib/crewProfile INTO, the words of its suggestions).
   const INTO_KEYS = ["surf", "fitness", "wellness", "adventure", "culture", "nightlife", "food", "outdoor", "gym", "cooking", "music", "reading", "gaming"] as const;
   const SKILLS = ["Editing", "Photography", "Coding", "Design", "Languages", "Yoga", "Muay Thai", "Cooking", "Guitar", "Surf lessons"];
-  if (seed % 6 !== 0) user.into ??= [...new Set([0, 1, 2, 3].slice(0, 2 + (seed % 3)).map((i) => INTO_KEYS[(seed * (i + 3) + i * 5) % INTO_KEYS.length]))];
+  // Everyone in a crew has interests (CLAUDE.md "House-Seite: Kopf mit Cover, Details in Farbe" – the crew cards show 1–2 of them).
+  if (seed % 6 !== 0 || IN_A_CREW.has(user.id)) user.into ??= [...new Set([0, 1, 2, 3].slice(0, 2 + (seed % 3)).map((i) => INTO_KEYS[(seed * (i + 3) + i * 5) % INTO_KEYS.length]))];
   if (seed % 3 !== 0) user.canShare ??= [...new Set([SKILLS[seed % SKILLS.length], ...(seed % 2 === 0 ? [SKILLS[(seed * 7) % SKILLS.length]] : [])])];
   const pace = 20 + (seed % 12) * 15;
   user.replyMinutes ??= [1, 0.6, 1.4, 0.8, 2].map((factor) => Math.round(pace * factor));

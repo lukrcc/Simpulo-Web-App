@@ -3465,6 +3465,7 @@ const en = {
       },
       "body": {
         "rows": {
+          "when": "When & where",
           "forYou": "For you, if …",
           "place": "The place",
           "rules": "House rules",

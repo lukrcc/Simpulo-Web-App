@@ -146,12 +146,6 @@ export function JoinSheet({ stay, left, friendSlot = false, open: openMode, conf
           {/* 1 · The House: picture, title, dates · place · price per person. */}
           <RequestSummary stay={stay} photo={housePhotos(stay, host)[0]} />
           {instant && <p className="text-body text-muted">{t("instantLine", { title: stay.title })}</p>}
-          {conflict && (
-            <p data-join-conflict className="flex items-start gap-2 rounded-2xl bg-(--fill) p-3 text-small text-ink">
-              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-(--warn-text)" />
-              <span>{conflict}</span>
-            </p>
-          )}
           {/* Who's coming: you, then a slot per friend (only when a friend fits – two or more spots free). */}
           {max > 0 && (
             <section data-whos-coming className="flex flex-col gap-2">
@@ -243,6 +237,13 @@ export function JoinSheet({ stay, left, friendSlot = false, open: openMode, conf
           {placeRooms && <WishRoom stay={stay} value={roomId} onChange={setRoomId} />}
           {/* 3 · One line, the same everywhere: asking is free, paying comes with the host's yes. */}
           <p className="text-small text-muted">{instant ? t("instantPay") : tDetail("payAfterHost", { host: hostName })}</p>
+          {/* The date clash right above the button (CLAUDE.md "House-Seite: Kopf nur Chip + Titel") – no longer on the page. */}
+          {conflict && (
+            <p data-join-conflict className="flex items-start gap-2 rounded-2xl bg-(--fill) p-3 text-small text-ink">
+              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-(--warn-text)" />
+              <span>{conflict}</span>
+            </p>
+          )}
           {/* 4 · Cancel · Send request. */}
           <div className="flex items-center justify-between gap-3">
             <button type="button" onClick={onClose} className={buttonStyles("tertiary", "md")}>
