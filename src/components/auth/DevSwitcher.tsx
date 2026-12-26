@@ -4,6 +4,7 @@
 // wrench in the bottom-left corner opens a 600px graphite panel up and to the right – four groups Setup (blue) · User (violet) · Flows (green)
 // · Design (orange), each row in one line, no scrolling at 1469 × 776. Every label a fixed width left, its control
 // right-aligned. Everything is kept in this browser.
+import { fireTestNotice } from "@/components/notifications/NoticeToast";
 import { isIdentityVerified, useSetOwnerIdentity } from "@/lib/ownerIdentity";
 import { useMyPlaces, useOwnerLive } from "@/lib/viewMode";
 import Link from "next/link";
@@ -176,6 +177,10 @@ function DevSwitcherInner() {
                 <DevRow label={t("savedAlerts")}>
                   <SavedAlertButton />
                 </DevRow>
+                {/* In-app notifications (CLAUDE.md "In-App-Benachrichtigungen"): a test join request – the toast with Accept / Decline. */}
+                <DevRow label={t("testNotice")}>
+                  <TestNoticeButton />
+                </DevRow>
                 {/* The checkout in Stripe's test mode: scenarios and test cards. */}
                 <DevRow label={t("checkoutTest")}>
                   <Link href="/dev/checkout" className={ACTION}>
@@ -238,6 +243,20 @@ function FindAlertButtons() {
       </button>
       <button type="button" onClick={() => fire(alerts.autoStart())} className={ACTION}>
         {t("findAlertsAuto")}
+      </button>
+      {note && <span className="text-nav-group opacity-70">{note}</span>}
+    </span>
+  );
+}
+
+function TestNoticeButton() {
+  const t = useTranslations("auth.dev");
+  const store = useStore();
+  const [note, setNote] = useState<string | null>(null);
+  return (
+    <span className="flex flex-nowrap items-center gap-1.5">
+      <button type="button" onClick={() => setNote(fireTestNotice(store, new Date().toISOString()) ? null : t("testNoticeNone"))} className={ACTION}>
+        {t("testNoticeFire")}
       </button>
       {note && <span className="text-nav-group opacity-70">{note}</span>}
     </span>

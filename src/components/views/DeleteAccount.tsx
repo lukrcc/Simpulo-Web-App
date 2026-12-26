@@ -98,7 +98,7 @@ function Body({ t, tData, tDanger }: { t: ReturnType<typeof useTranslations<"set
           <ul className="mt-4 flex flex-col gap-3">
             {blockers.map((b) => (
               <li key={b.stay.id} className="flex flex-col gap-0.5">
-                <Link href={b.role === "host" ? `/h/${b.stay.id}?tab=manage` : `/h/${b.stay.id}?tab=me`} className="text-body font-semibold text-ink underline-offset-4 hover:underline">
+                <Link href={`/h/${b.stay.id}`} className="text-body font-semibold text-ink underline-offset-4 hover:underline">
                   {b.stay.title}
                 </Link>
                 <span className="text-small text-muted">{t(`blocked.${b.role}${b.running ? "Running" : ""}` as "blocked.host")}</span>

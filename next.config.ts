@@ -98,8 +98,8 @@ const nextConfig: NextConfig = {
       // /people is "Find my people"'s results page now (CLAUDE.md "Houses aufräumen") – Your people stays on the profile (/profile#spotlight).
       // Messages was "Chats · Updates": the updates are Your houses' Activity now.
       { source: "/messages", has: [{ type: "query", key: "tab", value: "updates" }], destination: "/manage", permanent: true },
-      // /houses/[id] is a House's private area now (members and the host); its old management path opens the Manage tab.
-      { source: "/houses/:id/manage", destination: "/houses/:id?tab=manage", permanent: true },
+      // There is no manage page any more (CLAUDE.md "Manage-Seite entfernt"): /houses/[id] forwards to the House page (/house/[slug]).
+      { source: "/houses/:id/manage", destination: "/houses/:id", permanent: true },
       { source: "/my-stays", has: [{ type: "query", key: "id", value: "(?<id>.+)" }], destination: "/manage/:id", permanent: true },
       { source: "/my-stays", destination: "/manage", permanent: true },
       { source: "/my-stays/:id/edit", destination: "/manage/:id/edit", permanent: true },

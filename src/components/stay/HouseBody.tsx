@@ -210,8 +210,8 @@ export function PlaceDetails({ stay }: { stay: Stay }) {
   const amenities = stay.amenities ?? [];
   const chosen = Boolean(place || url || stay.accommodationType);
   return (
-    <section data-house-place aria-labelledby="house-place" className="flex flex-col gap-4">
-      <h2 id="house-place" className="text-h3 text-ink">
+    <section data-house-place aria-labelledby="house-place-details" className="flex flex-col gap-4">
+      <h2 id="house-place-details" className="text-h3 text-ink">
         {tDetail("placeTitle")}
       </h2>
       <p className="text-body-lg text-ink">{place ? `${place.name} · ${facts.slice(1).join(" · ")}` : facts.join(" · ")}</p>

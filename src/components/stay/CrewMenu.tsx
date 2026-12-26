@@ -1,5 +1,6 @@
 "use client";
 
+import { houseHref } from "@/lib/houseTasks";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -64,7 +65,7 @@ export function CrewMenu({ stay, afterLeaveHref, minimal = false, hideView = fal
   // the one red entry at the very bottom (host: Cancel this House; member: Leave).
   const houseItems: MoreMenuItem[] = [...extraItems, ...(isHost
     ? [
-        ...(minimal ? [] : [{ label: t("crewMenu.manage"), href: `/h/${stay.id}?tab=manage` }]),
+        ...(minimal ? [] : [{ label: t("crewMenu.manage"), href: houseHref(stay) }]),
         ...(minimal ? [] : [{ label: t("crewMenu.edit"), href: `/manage/${stay.id}/edit` }]),
         // Taking requests is a setting, not a status to show – it lives here.
         ...(stay.status === "published" || stay.status === "booked"

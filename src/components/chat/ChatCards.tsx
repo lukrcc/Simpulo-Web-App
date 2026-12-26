@@ -76,7 +76,8 @@ export function ImageGrid({ images, onOpen }: { images: Attachment[]; onOpen: (i
     <div className={cn("grid max-w-full gap-1", single ? "w-[220px]" : "w-[444px] grid-cols-2")}>
       {shown.map((image, i) => (
         <button
-          key={image.url}
+          // The same photo can be attached twice – the position keeps the key unique (CLAUDE.md "Listen-Keys eindeutig").
+          key={`${i}-${image.url}`}
           type="button"
           onClick={() => onOpen(i)}
           aria-label={t("openPhoto", { index: i + 1, count: images.length })}

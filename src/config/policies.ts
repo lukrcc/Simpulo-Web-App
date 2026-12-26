@@ -425,3 +425,6 @@ export const SPOTS_LIMITS = { min: 2, max: 30 } as const;
 export const WHY_MAX = 140;
 
 
+
+/** Needs you (CLAUDE.md "Houses-Badge = neue Needs-you-Einträge"): this many entries, then "Show all x" opens the rest in place. */
+export const NEEDS_SHOWN = 5;

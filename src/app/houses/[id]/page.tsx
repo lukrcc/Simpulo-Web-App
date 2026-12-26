@@ -17,10 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("house"), robots: PRIVATE_ROBOTS };
 }
 
-/**
- * /houses/[id] – a House's private area (CLAUDE.md "Klare Ziele für alle House-Karten"): Chat · Plan · Crew · Moments (the host also Manage),
- * only for the host and the guests who are in; anyone else lands on the public House page (/house/[slug]).
- */
+/** /houses/[id] – old link (CLAUDE.md "Manage-Seite entfernt"): forwards to the House page (/house/[slug]), ?focus= / ?tab= as its anchor. */
 export default function HouseAreaRoute({ params }: PageProps<"/houses/[id]">) {
   return (
     <Suspense fallback={<HouseSkeleton />}>

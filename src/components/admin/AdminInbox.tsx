@@ -1,4 +1,5 @@
 "use client";
+import { houseHref } from "@/lib/houseTasks";
 import { pageInset } from "@/lib/admin/inset";
 import { AdminButton, adminButtonStyles } from "./AdminButton";
 
@@ -414,7 +415,7 @@ function InboxDetail({ task, sentence, isOpen, isLater, onBack, onDone, onLater,
         <DirectLink href={stripeUrl("payment", task.issue.stripePaymentIntentId)}>{t("action.openStripe")}</DirectLink>
       </span>
     );
-    details = `/h/${task.issue.stayId}?tab=manage`;
+    details = `/h/${task.issue.stayId}`;
   } else if (task.kind === "valueWarning") {
     facts = [
       { key: "month", label: tNew("field.month"), value: monthYear(task.month) },

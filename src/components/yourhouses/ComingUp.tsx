@@ -79,8 +79,10 @@ export interface UpLine {
   dueAt?: string | null;
   push?: boolean;
   houseId?: string | null;
-  /** Its own symbol instead of the kind's (Review requests: a person with "+") */
+  /** Its own symbol instead of the kind's – from config/needIcons.ts (a join request a person with "+", choosing the place a pin) */
   icon?: LucideIcon;
+  /** The task's kind (lib/upcoming.ts TodoKind) – Needs you takes the join requests from lib/houseNeeds.ts instead */
+  need?: string;
 }
 export type UpKind = "money" | "decide" | "setup" | "date" | "explore";
 export const UP_KIND: Record<UpKind, { icon: LucideIcon; tone: "green" | "blue" | "gray" | "orange" }> = {

@@ -1,8 +1,10 @@
-// What a House needs from you right now – Your houses ("NEEDS YOU", the dot on a House's card) and the manage page's next step.
+// What a House needs from you right now – Your houses ("NEEDS YOU", the dot on a House's card) – and the ways to a House's page.
 import { checkoutHref } from "./checkout";
+import { crewThreadId } from "./links";
 import { openVote } from "./crewVotes";
 import { requestExpiresAt } from "./requests";
-import { getMyPayment, paymentProgress, type StoreData } from "./store";
+import { houseStateOf } from "./housePhase";
+import { crewInOf, getMyPayment, paymentProgress, type StoreData } from "./store";
 import type { Payment, Stay } from "./types";
 import { openSpots } from "./utils";
 import { hasOffer } from "./waitlist";
@@ -35,30 +37,61 @@ export interface HouseTask {
 
 type TaskData = StoreData & { payments: Payment[] };
 
-/** Where a House's detail page opens (?focus=): pay opens the pay sheet, requests/invite/booking/chat scroll there and light it up. */
+/** What a link asks the House page for (?focus= in older links): pay opens the pay sheet, the others scroll to their section. */
 export type HouseFocus = "pay" | "requests" | "invite" | "booking" | "chat";
-/** The House page (CLAUDE.md "House-Verwaltung als Kachel-Seite"): one page, no tabs – the old tab names now pick the tile it scrolls to. */
+/** The former tab names (kept for the callers): they now pick the section the House page scrolls to. */
 export const HUB_TABS = ["overview", "crew", "money", "plan", "place", "settings"] as const;
 export type HubTab = (typeof HUB_TABS)[number];
-/** The tile a former tab means. */
-const TILE_OF_TAB: Record<HubTab, string | null> = { overview: null, crew: "crew", money: "costs", plan: "votes", place: "place", settings: "settings" };
-/** The House page, scrolled to a tile (?focus=): pay opens the pay sheet, requests/invite light up the crew, settings opens them. */
-export const hubHref = (stay: Pick<Stay, "id">, tab: HubTab = "overview", focus?: HouseFocus) => {
-  const f = focus ?? TILE_OF_TAB[tab];
-  return `/houses/${stay.id}${f ? `?focus=${f}` : ""}`;
+/** The House page's anchors (CLAUDE.md "Manage-Seite entfernt"): #house-requests, #house-crew, #house-place, #house-costs, #house-plan, #house-rules, #house-dates. */
+export type HouseSection = "requests" | "crew" | "place" | "costs" | "plan" | "rules" | "dates";
+
+/** The section a focus, an older tab name or a tile name means. */
+export function sectionOf(focus?: string | null): HouseSection | null {
+  if (!focus) return null;
+  if (focus === "requests") return "requests";
+  if (focus === "invite" || focus === "crew") return "crew";
+  if (focus === "place" || focus === "booking") return "place";
+  if (focus === "pay" || focus === "money" || focus === "costs") return "costs";
+  if (focus === "plan" || focus === "votes" || focus === "tasks" || focus === "voting") return "plan";
+  if (focus === "rules") return "rules";
+  if (focus === "next" || focus === "dates") return "dates";
+  return null;
+}
+
+/** THE way to a House (CLAUDE.md "Manage-Seite entfernt"): its public page, at a section – there is no other page of a House. */
+export const houseHref = (stay: Pick<Stay, "slug">, section?: HouseSection | null) => `/house/${stay.slug}${section ? `#house-${section}` : ""}`;
+
+/** The House page for a focus or a former tab: pay opens the pay sheet there, chat goes to the House chat in Messages. */
+export const hubHref = (stay: Pick<Stay, "id" | "slug">, tab: HubTab | "chat" = "overview", focus?: HouseFocus) => {
+  if (focus === "pay") return checkoutHref(stay);
+  if (focus === "chat" || tab === "chat") return `/messages/${crewThreadId(stay.id)}`;
+  return houseHref(stay, sectionOf(focus) ?? sectionOf(tab));
 };
 /** Which former tab answers a focus (kept for the callers): requests and invites the crew, paying and the booking the costs. */
 export const tabOfFocus = (focus?: HouseFocus | string | null): HubTab =>
   focus === "requests" || focus === "invite" ? "crew" : focus === "pay" || focus === "booking" ? "money" : "overview";
-/** The host's tasks: the House page at the tile that answers it. */
-export const hostManageHref = (stay: Pick<Stay, "id">, focus?: HouseFocus) => hubHref(stay, tabOfFocus(focus), focus);
-/** The House page (members and the host), by the older tab names too: chat → Messages. */
-export const areaHref = (stay: Pick<Stay, "id">, tab?: "chat" | "plan" | "crew" | "place" | "moments" | "manage", focus?: HouseFocus) =>
-  tab === "chat" ? `/houses/${stay.id}?tab=chat` : hubHref(stay, tab === "plan" || tab === "crew" || tab === "place" ? tab : tabOfFocus(focus), focus);
-/** A guest's tasks: the House page (/h/[id]), which shows their way through it. */
-export const manageHref = (stay: Pick<Stay, "id">, focus?: HouseFocus) => `/h/${stay.id}${focus ? `?focus=${focus}` : ""}`;
-/** Needs you: an entry leads to its House page with the step to show (?step=pay|requests|invite|booking|chat); the page scrolls its head into view. */
-export const stepHref = (stay: Pick<Stay, "id">, step?: HouseFocus) => `/h/${stay.id}${step ? `?step=${step}` : ""}`;
+/** The host's tasks: the House page at the section that answers it. */
+export const hostManageHref = (stay: Pick<Stay, "id" | "slug">, focus?: HouseFocus) => hubHref(stay, tabOfFocus(focus), focus);
+/** The House page by the older area names too: chat → Messages, plan → #house-plan. */
+export const areaHref = (stay: Pick<Stay, "id" | "slug">, tab?: "chat" | "plan" | "crew" | "place" | "moments" | "manage", focus?: HouseFocus) =>
+  hubHref(stay, tab === "chat" || tab === "plan" || tab === "crew" ? tab : tabOfFocus(focus), focus);
+/** Needs you: an entry leads to its House page at the section of its step. */
+export const stepHref = (stay: Pick<Stay, "id" | "slug">, step?: HouseFocus) => hubHref(stay, tabOfFocus(step), step);
+
+/** Old links (/houses/[id], /manage/[id], /h/[id], ?tab=, ?focus=, ?step=, ?movein=) → the House page: the same sheet, section, bow step. */
+export function legacyHouseHref(stay: Pick<Stay, "id" | "slug">, params: URLSearchParams): string {
+  const focus = params.get("focus") ?? params.get("step") ?? params.get("tab");
+  if (focus === "chat") return `/messages/${crewThreadId(stay.id)}`;
+  const keep = new URLSearchParams();
+  for (const key of ["movein", "rest", "pi", "payment_intent", "payment_intent_client_secret", "redirect_status", "card", "arc"]) {
+    const v = params.get(key);
+    if (v !== null) keep.set(key, v);
+  }
+  if (focus === "pay" && !keep.has("movein")) keep.set("movein", stay.id);
+  const query = keep.toString();
+  const section = sectionOf(focus);
+  return `/house/${stay.slug}${query ? `?${query}` : ""}${section ? `#house-${section}` : ""}`;
+}
 /** The focus that answers a task. */
 export const focusOfTask = (kind: string): HouseFocus | undefined =>
   kind === "pay" || kind === "offer" ? "pay" : kind === "requests" ? "requests" : kind === "invite" ? "invite" : kind === "book" || kind === "choosePlace" || kind === "paymentsOpen" ? "booking" : undefined;
@@ -80,7 +113,7 @@ export function hostTasks(data: TaskData, stay: Stay): HouseTask[] {
   } else {
     const progress = paymentProgress(data, stay.id);
     if (stay.allPaidAt && !stay.bookingConfirmedAt) tasks.push({ id: id("book"), kind: "book", stay, href: hostManageHref(stay, "booking") });
-    else if (stay.paymentDueAt && !progress.allPaid) tasks.push({ id: id("paymentsOpen"), kind: "paymentsOpen", stay, count: progress.count - progress.paidCount, date: stay.paymentDueAt, href: hostManageHref(stay, "booking") });
+    else if (stay.paymentDueAt && !progress.allPaid && houseStateOf(stay, data.payments, crewInOf(data, stay), data.currentUserId).phase === "pay") tasks.push({ id: id("paymentsOpen"), kind: "paymentsOpen", stay, count: progress.count - progress.paidCount, date: stay.paymentDueAt, href: hostManageHref(stay, "booking") });
   }
   return tasks;
 }
@@ -103,17 +136,18 @@ export function guestTasks(data: TaskData, stay: Stay, now: string): HouseTask[]
   const me = data.currentUserId;
   const request = data.joinRequests.findLast((r) => r.stayId === stay.id && r.userId === me);
   if (!request) return [];
-  if (request.status === "invited") return [{ id: `${stay.id}-invite`, kind: "invite", stay, href: manageHref(stay) }];
-  if (request.status === "waitlisted" && hasOffer(request, now)) return [{ id: `${stay.id}-offer`, kind: "offer", stay, date: request.offerExpiresAt, href: manageHref(stay) }];
+  if (request.status === "invited") return [{ id: `${stay.id}-invite`, kind: "invite", stay, href: houseHref(stay) }];
+  if (request.status === "waitlisted" && hasOffer(request, now)) return [{ id: `${stay.id}-offer`, kind: "offer", stay, date: request.offerExpiresAt, href: houseHref(stay) }];
   const payment = getMyPayment(data, stay.id);
   // The checkout (CLAUDE.md "Bezahlen im Stripe-Testmodus"): the deposit right after the host's yes, the rest when the start check couldn't
   // charge it (failed, or a method that can't be charged again – from the start check's day).
   const rec = payment?.checkout;
   if (request.status === "accepted" && rec && (rec.restStatus === "failed" || (rec.restStatus === "link" && now.slice(0, 10) >= rec.restOn)))
     return [{ id: `${stay.id}-rest`, kind: "pay", stay, date: `${rec.restOn}T23:59:00Z`, href: checkoutHref(stay, true), rest: true }];
-  // Needs you › Pay opens the House page's Money tab (CLAUDE.md "Zentrale House-Seite"), its "Pay" the checkout.
-  if (request.status === "accepted" && payment?.status === "pending" && stay.paymentDueAt) return [{ id: `${stay.id}-pay`, kind: "pay", stay, date: stay.paymentDueAt, href: hubHref(stay, "money") }];
-  if (request.status === "accepted" && !payment && stay.hostId !== me && (stay.pricePerPerson || stay.budgetPerPerson || stay.rooms?.length)) return [{ id: `${stay.id}-pay`, kind: "pay", stay, href: hubHref(stay, "money") }];
+  // Pay only in the House's phase "pay" (lib/housePhase.ts – place picked, costs fixed) and only with an open payment of your own: the same
+  // source as the House page's Needs you and Costs. Never an estimate from the budget.
+  const state = houseStateOf(stay, data.payments, crewInOf(data, stay), me);
+  if (request.status === "accepted" && state.payOpen) return [{ id: `${stay.id}-pay`, kind: "pay", stay, date: state.dueAt, href: hubHref(stay, "money") }];
   return [];
 }
 

@@ -4625,3 +4625,42 @@ html:root:root :is(
   [data-crew-shelf] [data-crew-card] > * { transition: filter 200ms ease-out; }
   [data-crew-shelf] [data-crew-card]:hover > * { transform: none !important; }
 }
+
+/* Manage page of a House (CLAUDE.md "Manage-Seite neu"): cards on the page background with a 1px edge and a light shadow –
+   the crew cards' depth; no grey-filled surfaces. */
+.hub-card {
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--depth-edge), 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 18px rgb(0 0 0 / 0.04);
+}
+:root[data-theme="dark"] .hub-card {
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--depth-edge);
+}
+
+/* Status card progress bar (CLAUDE.md "Status-Karte – Fortschrittsleiste"): fixed colours on the always-dark card. ONE track from the
+   centre of the first dot to the centre of the last, the bar over it up to the current dot, dots above. On mount (load, House switch
+   via the pills – the timeline is keyed on the House) the bar grows 600ms, the dots fill 80ms apart, the current one pulses once. */
+.status-steps { --span: calc(100% - 16px); }
+.status-track, .status-bar { position: absolute; left: 8px; top: 7px; height: 2px; border-radius: 9999px; }
+.status-track { width: var(--span); background: var(--status-track); }
+.status-bar { width: calc(var(--span) * var(--current) / var(--steps)); background: var(--status-done); transform-origin: left center; animation: status-grow 600ms ease-out both; }
+.status-dot { display: block; border-radius: 9999px; }
+[data-step-state="done"] > .status-dot { width: 12px; height: 12px; background: var(--status-done); animation: status-fill 240ms ease-out both; animation-delay: calc(var(--i) * 80ms); }
+[data-step-state="current"] > .status-dot { width: 16px; height: 16px; background: var(--status-current); animation: status-fill 240ms ease-out both; animation-delay: calc(var(--i) * 80ms); }
+/* The pulse on the step itself (a second transform on the dot would cancel its fill). */
+[data-hub-timeline] li[data-step-state="current"] { animation: status-pulse 420ms ease-in-out 700ms both; }
+[data-step-state="open"] > .status-dot { width: 12px; height: 12px; border: 2px solid var(--status-open-edge); }
+.status-label { position: absolute; top: 0; white-space: nowrap; left: calc(var(--span) * var(--i) / var(--steps) + 8px); transform: translateX(-50%); color: var(--status-done); }
+.status-label:first-child { left: 0; transform: none; }
+.status-label:last-child { left: auto; right: 0; transform: none; }
+.status-label[data-label-state="current"] { font-weight: 600; }
+.status-label[data-label-state="open"] { opacity: 0.5; }
+@keyframes status-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes status-fill { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes status-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) {
+  .status-bar, .status-dot, [data-hub-timeline] li { animation: none !important; }
+}
+
+/* The phase bar on the House page (CLAUDE.md "Hausseite je Nutzerstatus"): black on the light ground – the current dot stays orange. */
+.status-steps[data-tone="light"] { --status-track: var(--line); --status-done: var(--text); --status-open-edge: color-mix(in srgb, var(--text) 35%, transparent); }

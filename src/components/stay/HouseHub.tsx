@@ -1,10 +1,8 @@
 "use client";
 
-// The House page – ONE page per House for host and crew (CLAUDE.md "Nachrichten vs. Aufgaben vs. House-Seite"): /houses/[id]; the role only
-// adds actions. The head (a small cover, the title ▾ to switch to another own House, date · place, the role; "Open chat" and ⋯) and two
-// columns from 1024px: left (~65 %) Needs you (only when something is open) · Costs · Plan (votes + tasks) · House rules, right (~35 %)
-// Crew · Next up · The place. An empty area is one short line with its action. The host's requests open as their own list (a sheet);
-// the crew sees only how many are open. ?focus=<area> (or pay/requests/invite/booking/settings) scrolls there or opens its sheet.
+// The crew's part of the public House page (CLAUDE.md "Hausseite je Nutzerstatus", "Manage-Seite entfernt"): the phase bar, Plan, Costs,
+// House rules and the dates (each an anchor: #house-plan, #house-costs, #house-rules, #house-dates), the host's requests (#house-requests),
+// a bow step and the memory photo – and the crew's ⋯ items (useCrewMenu). There is no separate manage page any more.
 import { CrewMixField } from "@/components/stay/CrewMixField";
 import { crewMixOf, diverseAllowed } from "@/lib/crewMix";
 import { ShareBreakdown } from "@/components/ui/ShareBreakdown";
@@ -12,56 +10,64 @@ import { isExternalHouse, priceForMember } from "@/lib/pricing";
 import { JOIN_MODES, joinModeOf } from "@/lib/houseModel";
 import { openContactSimpulo } from "@/lib/contactSimpulo";
 import { PLACES_OWNER } from "@/lib/placesOwner";
-import { BedDouble, Check, ChevronDown, CircleCheck, CreditCard, Dices, ListChecks, MessageCircle, Pencil, Plus, UserPlus, Vote, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, Pencil } from "lucide-react";
 import { runAgainHref } from "@/components/create/model";
 import { ShareFormatSwitch } from "@/components/formats/ShareFormatSwitch";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useDismiss } from "@/components/explore/Filters";
-import { InviteSheet } from "@/components/InviteSheet";
+import { useState, type ReactNode } from "react";
 import { useHouseShareSheet } from "@/components/share/HouseShare";
 import { SharePrompt } from "@/components/share/SharePrompt";
+import { HostKit } from "@/components/share/HostKit";
 import { memoryShareable, useShareCards } from "@/components/share/shareCards";
 import { GroupPhotoForm, MemoryCard } from "./GroupPhoto";
 import { ConfirmSheet } from "@/components/ui/ConfirmSheet";
-import { Img } from "@/components/ui/Img";
 import { Input, Textarea } from "@/components/ui/Input";
-import { MoreMenu, grouped, type MoreMenuItem } from "@/components/ui/MoreMenu";
+import { grouped, type MoreMenuItem } from "@/components/ui/MoreMenu";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { Sheet } from "@/components/ui/Sheet";
-import { useFormat } from "@/i18n/format";
-import { hubHref } from "@/lib/houseTasks";
-import { heldInvites, useCanInvite } from "@/lib/invites";
+import { heldInvites } from "@/lib/invites";
 import { PAY_DEADLINE_H, SPOTS_LIMITS } from "@/config/policies";
-import { crewInOf, crewThreadId, findUser, getCrew, getCrewThread, isCrewMember, settingsOf, useStore } from "@/lib/store";
+import { HOUSE_PHASES, houseDatesOf, houseStateOf } from "@/lib/housePhase";
+import { waitlistRequestsOf } from "@/lib/waitlist";
+import { crewInOf, findUser, getCrewThread, settingsOf, useStore } from "@/lib/store";
 import type { ChatCard, Message, Stay } from "@/lib/types";
-import { cn, housePhotos } from "@/lib/utils";
-import { areaStatusOf, upcomingOf } from "./AreaPanels";
+import { PlaceStatusLine } from "@/components/stay/HouseBody";
+import { cn, openSpots } from "@/lib/utils";
 import { ArcStepPanel } from "./ArcParts";
-import { CrewRows, HouseRequests, openRequestsOf, WaitlistRows } from "./HouseManageParts";
-import { PlaceStatusLine } from "./HouseBody";
-import { houseNeedsOf, type HouseNeed } from "@/lib/houseNeeds";
 import { useNow } from "@/lib/useNow";
 import { useToast } from "@/components/ui/Toast";
-import { PaySheet } from "./PaySheet";
 
 type Role = "host" | "member";
 type PollMessage = Message & { card: Extract<ChatCard, { kind: "poll" }> };
-/** The page's tiles, in order. */
-export const HUB_TILES = ["needs", "next", "crew", "costs", "votes", "rules", "place"] as const;
-type Tile = (typeof HUB_TILES)[number];
+/** The crew's sections – each is an anchor on the House page (#house-plan, #house-costs, #house-rules, #house-dates). */
+type Tile = "next" | "costs" | "votes" | "rules";
+const TILE_ANCHOR: Record<Tile, string> = { votes: "house-plan", costs: "house-costs", rules: "house-rules", next: "house-dates" };
 
-/** Which tile a ?focus= answers: the tiles by name, the older foci too (pay/booking → Costs, requests/invite → Crew). */
-function tileOf(focus: string | null): Tile | null {
-  if (!focus) return null;
-  if ((HUB_TILES as readonly string[]).includes(focus)) return focus as Tile;
-  if (focus === "pay" || focus === "booking" || focus === "money") return "costs";
-  if (focus === "requests" || focus === "invite") return "crew";
-  if (focus === "plan" || focus === "tasks") return "votes";
-  return null;
+const DAY = 86_400_000;
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
+
+/** The dates ahead: moving in, the programme, the high point, moving out – from today on, the soonest first. */
+export function upcomingOf(stay: Stay, today: string): { key: string; date: string; time?: string; title: string; kind: "in" | "out" | "program" | "peak" }[] {
+  type Event = { key: string; date: string; time?: string; title: string; kind: "in" | "out" | "program" | "peak" };
+  const list: Event[] = [
+    // Moving in and out with the times the host set – the same source as Your houses (lib/housePhase.ts houseDatesOf).
+    { key: "in", date: stay.startDate, ...(houseDatesOf(stay)[0].time && { time: houseDatesOf(stay)[0].time }), title: "", kind: "in" as const },
+    ...(stay.program ?? []).map((p) => ({ key: p.id, date: addDays(stay.startDate, p.day - 1), time: p.time, title: p.title, kind: "program" as const })),
+    ...(stay.peak?.hostDate ? [{ key: "peak", date: stay.peak.hostDate, title: stay.peak.hostText ?? "", kind: "peak" as const }] : []),
+    { key: "out", date: stay.endDate, ...(houseDatesOf(stay)[1].time && { time: houseDatesOf(stay)[1].time }), title: "", kind: "out" as const },
+  ];
+  return list.filter((e) => e.date >= today).toSorted((a, b) => a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? ""));
+}
+
+/** A House's open requests: verified guests first (they put their ID behind it), then whichever expires first (the oldest); the waitlist's apart. */
+export function openRequestsOf(store: ReturnType<typeof useStore>, stay: Stay) {
+  const verified = (userId: string) => Boolean(findUser(store, userId)?.verified);
+  const requests = store.joinRequests
+    .filter((r) => r.stayId === stay.id && r.status === "pending")
+    .toSorted((a, b) => Number(verified(b.userId)) - Number(verified(a.userId)) || a.createdAt.localeCompare(b.createdAt));
+  return { requests, waitlistRequests: waitlistRequestsOf(store, stay.id) };
 }
 
 /** The House chat's messages carrying a card of one kind. */
@@ -78,131 +84,47 @@ function fmtMoney(amount: number, currency: string): string {
   }
 }
 
-export function HouseHub({ stay, role }: { stay: Stay; role: Role }) {
+/**
+ * The crew's ⋯ on the House page (CLAUDE.md "Manage-Seite entfernt"): what the former manage page held – Settings, Share and the host kit (host), Run it
+ * again (host, from the start), Mute the chat, Report a problem (crew on an owner's place), Close / Leave. Returns the items and the sheets.
+ */
+export function useCrewMenu(stay: Stay, role: Role | null): { items: MoreMenuItem[]; sheets: ReactNode } {
   const t = useTranslations("houseHub");
-  const tStatus = useTranslations("houseArea.status");
-  const f = useFormat();
   const store = useStore();
   const router = useRouter();
-  const params = useSearchParams();
+  const now = useNow();
   const isHost = role === "host";
-  const focus = params.get("focus") ?? params.get("tab");
-  const tile = tileOf(focus);
-  const arcStep = params.get("arc");
-  const today = new Date().toISOString().slice(0, 10);
-  const shareCards = useShareCards();
-  const tGroup = useTranslations("groupPhoto");
+  const today = now === null ? "" : new Date(now).toISOString().slice(0, 10);
   const thread = getCrewThread(store, stay.id);
-  const chatHref = thread ? `/messages/${crewThreadId(stay.id)}` : "/messages";
-  // Old ?tab=chat links go to the House chat in Messages.
-  useEffect(() => {
-    if (params.get("tab") === "chat") router.replace(chatHref);
-  }, [params, chatHref, router]);
-  // ?focus=pay opens the pay sheet once, ?focus=settings the settings, ?focus=requests the host's requests.
-  const [paying, setPaying] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [reviewing, setReviewing] = useState(false);
-  const focusedOnce = useRef(false);
-  useEffect(() => {
-    if (focusedOnce.current) return;
-    const id = requestAnimationFrame(() => {
-      focusedOnce.current = true;
-      if (focus === "pay" && !isHost) setPaying(true);
-      if (focus === "settings" && isHost) setSettingsOpen(true);
-      if (focus === "requests" && isHost) setReviewing(true);
-    });
-    return () => cancelAnimationFrame(id);
-  }, [focus, isHost]);
-  // A focused section scrolls into view and lights up for a moment.
-  const [lit, setLit] = useState<Tile | null>(null);
-  useEffect(() => {
-    if (!tile) return;
-    const el = document.querySelector<HTMLElement>(`[data-hub-tile="${tile}"]`);
-    el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    const on = requestAnimationFrame(() => setLit(tile));
-    const off = window.setTimeout(() => setLit(null), 1800);
-    return () => {
-      cancelAnimationFrame(on);
-      window.clearTimeout(off);
-    };
-  }, [tile]);
-
   const share = useHouseShareSheet(stay);
   const me = findUser(store, store.currentUserId ?? "");
   const muted = thread ? (settingsOf(me).mutedThreads ?? []).includes(thread.id) : false;
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [kitOpen, setKitOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const cover = housePhotos(stay, findUser(store, stay.hostId))[0];
-  const place = stay.location.area || stay.location.city || stay.city;
-  const status = areaStatusOf(stay, today);
   const ownerPlace = PLACES_OWNER ? store.places.find((p) => p.listing && (p.id === stay.simpuloPlaceId || p.id === stay.placeId)) : undefined;
-  const menu: MoreMenuItem[] = grouped(
-    isHost ? [{ label: t("menu.settings"), onSelect: () => setSettingsOpen(true) }, { label: t("menu.share"), onSelect: share.open }] : [],
+  if (!role) return { items: [], sheets: null };
+  const items: MoreMenuItem[] = grouped(
+    isHost ? [{ label: t("menu.settings"), onSelect: () => setSettingsOpen(true) }, { label: t("menu.share"), onSelect: share.open }, { label: t("menu.hostKit"), onSelect: () => setKitOpen(true) }] : [],
     // "Run it again" (CLAUDE.md "Houses als Serien"): the host, once the House has started or ended – the next season.
-    isHost && stay.startDate <= today ? [{ label: t("runAgain"), onSelect: () => router.push(runAgainHref(stay.id)) }] : [],
+    isHost && today && stay.startDate <= today ? [{ label: t("runAgain"), onSelect: () => router.push(runAgainHref(stay.id)) }] : [],
     thread ? [{ label: muted ? t("menu.unmute") : t("menu.mute"), onSelect: () => store.toggleMuteThread(thread.id) }] : [],
     // "Report a problem" (CLAUDE.md "Eigentümer-Onboarding mit Identitätsprüfung"): the crew of a House on an owner's place tells Simpulo.
     !isHost && ownerPlace ? [{ label: t("menu.report"), onSelect: () => openContactSimpulo({ role: "crew", stayId: stay.id, placeId: ownerPlace.id, topic: "place" }) }] : [],
     [{ label: isHost ? t("menu.close") : t("menu.leave"), onSelect: () => setConfirm(true), danger: true }],
   );
-
-  const tileProps = (id: Tile) => ({ id, lit: lit === id });
-  return (
-    <div data-house-hub className="house-area">
+  const sheets = (
+    <>
       {share.sheet}
-      <div className="page-grid flex flex-col gap-6 pb-16 pt-6">
-        {/* The head (CLAUDE.md "Nachrichten vs. Aufgaben vs. House-Seite"): a small cover, the title ▾ (your other Houses), date · place and
-            the role; "Open chat" and ⋯ on the right. The status shows only when it says something ("Planning" says nothing). */}
-        <header className="flex flex-wrap items-center gap-3">
-          <span className="relative size-12 shrink-0 overflow-hidden rounded-2xl bg-(--fill)">{cover && <Img src={cover} alt="" fill sizes="48px" className="object-cover" />}</span>
-          <div className="min-w-0 flex-1">
-            <HouseSwitcher stay={stay} />
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted">
-              <span>{[f.stayDates(stay), place].filter(Boolean).join(" · ")}</span>
-              <span data-hub-role className="rounded-full bg-(--fill) px-2 py-0.5 text-small font-semibold text-ink">{isHost ? t("roleHost") : t("roleGoing")}</span>
-              {status !== "planning" && <span className="rounded-full border border-(--line) px-2 py-0.5 text-small text-ink">{tStatus(status)}</span>}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Link href={chatHref} data-hub-chat className="press inline-flex h-10 items-center gap-2 rounded-full bg-(--action-bg) px-4 text-nav font-semibold text-(--action-text) transition-colors hover:bg-(--action-hover)">
-              <MessageCircle aria-hidden className="size-4" />
-              {t("openChat")}
-            </Link>
-            <MoreMenu items={menu} label={t("menu.label")} buttonClassName="grid size-10 place-items-center rounded-full border border-(--line) text-ink hover:bg-ink/5" />
-          </div>
-        </header>
-        {arcStep && (
-          <div className="max-w-[760px]">
-            <ArcStepPanel key={arcStep} stay={stay} stepId={arcStep} />
-          </div>
-        )}
-        {/* The memory group photo (CLAUDE.md "Andenken-Gruppenfoto"): from the last evening on. */}
-        {(stay.groupPhoto || today >= stay.endDate) && (
-          <section data-hub-memory className="flex max-w-[760px] flex-col gap-3">
-            {stay.groupPhoto ? <MemoryCard stay={stay} /> : <p className="text-body text-ink">{tGroup("timeTitle")}</p>}
-            <GroupPhotoForm stay={stay} />
-            {stay.groupPhoto && memoryShareable(stay) && <SharePrompt kind="memory" id={stay.id} spec={shareCards.memory(stay)} />}
-          </section>
-        )}
-        {/* Two columns from 1024px: left the main column (Needs you · Costs · Plan · House rules), right the side (Crew · Next up · The place). */}
-        <div data-hub-columns className="grid items-start gap-(--card-gap) lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] lg:gap-6">
-          <div data-hub-main className="flex min-w-0 flex-col gap-(--card-gap)">
-            <NeedsTile {...tileProps("needs")} stay={stay} onPay={() => setPaying(true)} onReview={() => setReviewing(true)} />
-            <CostsTile {...tileProps("costs")} stay={stay} isHost={isHost} onPay={() => setPaying(true)} />
-            <PlanTile {...tileProps("votes")} stay={stay} isHost={isHost} />
-            <RulesTile {...tileProps("rules")} stay={stay} isHost={isHost} />
-          </div>
-          <div data-hub-side className="flex min-w-0 flex-col gap-(--card-gap)">
-            <CrewTile {...tileProps("crew")} stay={stay} isHost={isHost} onReview={() => setReviewing(true)} />
-            <NextTile {...tileProps("next")} stay={stay} today={today} />
-            <PlaceTile {...tileProps("place")} stay={stay} isHost={isHost} />
-          </div>
-        </div>
-      </div>
-      <PaySheet stay={stay} open={paying} onClose={() => setPaying(false)} />
-      {isHost && <RequestsSheet stay={stay} open={reviewing} onClose={() => setReviewing(false)} />}
       {isHost && (
         <Sheet open={settingsOpen} onClose={() => setSettingsOpen(false)} title={t("menu.settings")}>
           <SettingsBody stay={stay} />
+        </Sheet>
+      )}
+      {/* The host kit (CLAUDE.md "Founding Host, Host-Kit"): story, bio link, community post – for this House. */}
+      {isHost && (
+        <Sheet open={kitOpen} onClose={() => setKitOpen(false)} title={t("menu.hostKit")}>
+          <HostKit stays={[stay]} />
         </Sheet>
       )}
       <ConfirmSheet
@@ -218,58 +140,67 @@ export function HouseHub({ stay, role }: { stay: Stay; role: Role }) {
           router.push("/you");
         }}
       />
-    </div>
+    </>
   );
+  return { items, sheets };
 }
 
-/** The host's requests as their own list (a sheet): compact cards, the waitlist below. */
-function RequestsSheet({ stay, open, onClose }: { stay: Stay; open: boolean; onClose: () => void }) {
-  const t = useTranslations("houseHub.crew");
-  const store = useStore();
-  const { requests, waitlistRequests } = openRequestsOf(store, stay);
+/** A bow step opened from the chat (?arc=) and, from the last evening on, the memory group photo – above the crew's sections. */
+function CrewMoments({ stay }: { stay: Stay }) {
+  const params = useSearchParams();
+  const now = useNow();
+  const shareCards = useShareCards();
+  const tGroup = useTranslations("groupPhoto");
+  const arcStep = params.get("arc");
+  const today = now === null ? "" : new Date(now).toISOString().slice(0, 10);
   return (
-    <Sheet open={open} onClose={onClose} title={t("requestsTitle", { count: requests.length + waitlistRequests.length })}>
-      <div data-hub-requests className="flex flex-col gap-6">
-        <HouseRequests stay={stay} />
-        <WaitlistRows stay={stay} />
-      </div>
-    </Sheet>
-  );
-}
-
-/** The title with ⌄: a small list of one's other Houses (host or in the crew) – a pick opens its page. */
-function HouseSwitcher({ stay }: { stay: Stay }) {
-  const t = useTranslations("houseHub");
-  const store = useStore();
-  const me = store.currentUserId;
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  useDismiss(open, () => setOpen(false), root, button);
-  const mine = store.stays.filter((s) => s.id !== stay.id && !s.cancelledAt && s.status !== "draft" && !s.isExample && me && (s.hostId === me || isCrewMember(store, s, me)));
-  if (mine.length === 0) return <h1 className="text-h3 text-ink">{stay.title}</h1>;
-  return (
-    <div ref={root} className="relative w-fit max-w-full">
-      <h1 className="min-w-0">
-        <button ref={button} type="button" data-hub-switch aria-expanded={open} aria-haspopup="listbox" onClick={() => setOpen((o) => !o)} className="flex max-w-full items-center gap-1 text-left text-h3 text-ink">
-          <span className="min-w-0">{stay.title}</span>
-          <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted transition-transform", open && "rotate-180")} />
-        </button>
-      </h1>
-      {open && (
-        <ul role="listbox" aria-label={t("switchLabel")} className="absolute left-0 top-full z-30 mt-2 flex max-h-80 w-72 flex-col overflow-y-auto rounded-2xl bg-(--surface-elevated) p-1.5 shadow-(--shadow-md)">
-          {mine.map((s) => (
-            <li key={s.id}>
-              <Link href={hubHref(s)} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-xl px-2.5 py-2 text-body text-ink hover:bg-ink/5">
-                <span className="relative size-8 shrink-0 overflow-hidden rounded-lg bg-(--fill)">
-                  {housePhotos(s, findUser(store, s.hostId))[0] && <Img src={housePhotos(s, findUser(store, s.hostId))[0]} alt="" fill sizes="32px" className="object-cover" />}
-                </span>
-                <span className="min-w-0 truncate">{s.title}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+    <>
+      {arcStep && <ArcStepPanel key={arcStep} stay={stay} stepId={arcStep} />}
+      {/* The memory group photo (CLAUDE.md "Andenken-Gruppenfoto"): from the last evening on. */}
+      {today && (stay.groupPhoto || today >= stay.endDate) && (
+        <section data-hub-memory className="flex flex-col gap-3">
+          {stay.groupPhoto ? <MemoryCard stay={stay} /> : <p className="text-body text-ink">{tGroup("timeTitle")}</p>}
+          <GroupPhotoForm stay={stay} />
+          {stay.groupPhoto && memoryShareable(stay) && <SharePrompt kind="memory" id={stay.id} spec={shareCards.memory(stay)} />}
+        </section>
       )}
+    </>
+  );
+}
+
+/**
+ * The five steps Crew → Place → Costs → Pay → Move in (CLAUDE.md "Status-Karte – Fortschrittsleiste"): dark in the status card; `light` on
+ * the House page (CLAUDE.md "Hausseite je Nutzerstatus") – black on the light ground, the current dot still --status-current (#F0633A).
+ */
+export function PhaseSteps({ stay, current, light = false }: { stay: Stay; current: number; light?: boolean }) {
+  const t = useTranslations("houseHub.status");
+  return (
+    <div key={stay.id} data-hub-timeline data-tone={light ? "light" : undefined} className="status-steps relative" style={{ ["--steps" as string]: HOUSE_PHASES.length - 1, ["--current" as string]: current }}>
+      <div className="relative h-4">
+        <span aria-hidden className="status-track" />
+        <span aria-hidden className="status-bar" />
+        <ol aria-label={t("label")} className="relative z-10 flex h-4 items-center justify-between">
+          {HOUSE_PHASES.map((phase, i) => {
+            const state = i < current ? "done" : i === current ? "current" : "open";
+            return (
+              <li key={phase} data-step-state={state} aria-current={state === "current" ? "step" : undefined} className="grid size-4 place-items-center">
+                <span aria-hidden className="status-dot" style={{ ["--i" as string]: i }} />
+                <span className="sr-only">{t(`steps.${phase}`)}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+      <div aria-hidden className="relative mt-2 h-5">
+        {HOUSE_PHASES.map((phase, i) => {
+          const state = i < current ? "done" : i === current ? "current" : "open";
+          return (
+            <span key={phase} data-label-state={state} className="status-label text-small" style={{ ["--i" as string]: i }}>
+              {t(`steps.${phase}`)}
+            </span>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -277,12 +208,25 @@ function HouseSwitcher({ stay }: { stay: Stay }) {
 /** One section: the card tone, no edge, the title and an optional action on the right; lit up when focused. Height from its content. */
 function TileBox({ id, lit, title, action, children, className }: { id: Tile; lit: boolean; title: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section data-hub-tile={id} className={cn("flex min-w-0 flex-col gap-3 rounded-(--card-radius) bg-(--group-bg) p-5 outline-2 outline-offset-2 outline-transparent transition-[outline-color] duration-500", lit && "outline-(--text)", className)}>
+    <section id={TILE_ANCHOR[id]} data-hub-tile={id} className={cn("hub-card flex min-w-0 scroll-mt-[calc(var(--header-total)+96px)] flex-col gap-3 rounded-(--card-radius) p-5 outline-2 outline-offset-2 outline-transparent transition-[outline-color] duration-500", lit && "outline-(--text)", className)}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-body font-semibold text-ink">{title}</h2>
         {action}
       </div>
       {children}
+    </section>
+  );
+}
+
+/** An empty area folded to ONE line (CLAUDE.md "Manage-Seite neu"): "Plan · nothing open   + Propose" – it opens only with content. */
+function FoldedTile({ id, lit, title, status, action }: { id: Tile; lit: boolean; title: string; status: string; action?: ReactNode }) {
+  return (
+    <section id={TILE_ANCHOR[id]} data-hub-tile={id} data-hub-folded className={cn("hub-card flex min-w-0 scroll-mt-[calc(var(--header-total)+96px)] flex-wrap items-center justify-between gap-3 rounded-(--card-radius) px-5 py-3.5 outline-2 outline-offset-2 outline-transparent transition-[outline-color] duration-500", lit && "outline-(--text)")}>
+      <p className="min-w-0 flex-1 text-body text-ink">
+        <span className="font-semibold">{title}</span>
+        <span className="text-muted"> · {status}</span>
+      </p>
+      {action}
     </section>
   );
 }
@@ -297,63 +241,12 @@ function Empty({ text, action }: { text: string; action?: ReactNode }) {
   );
 }
 
+/** A small action: outlined (no grey fill), `on` black – the page's one strong colour. */
 function SmallAction({ onClick, children, on }: { onClick: () => void; children: ReactNode; on?: boolean }) {
   return (
-    <PanelCapsule on={on} onClick={onClick} className="h-8 shrink-0 px-3 text-small">
+    <button type="button" onClick={onClick} className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-small font-semibold transition-colors", on ? "bg-(--action-bg) text-(--action-text) hover:bg-(--action-hover)" : "border border-(--line) text-ink hover:border-ink/40")}>
       {children}
-    </PanelCapsule>
-  );
-}
-
-// ── Needs you ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-
-/** What this House needs from you (lib/houseNeeds.ts, the same list as the Houses tab badge) – only when something is open. */
-function NeedsTile({ id, lit, stay, onPay, onReview }: { id: Tile; lit: boolean; stay: Stay; onPay: () => void; onReview: () => void }) {
-  const t = useTranslations("houseHub.overview");
-  const store = useStore();
-  const router = useRouter();
-  const now = useNow();
-  const needs = now === null ? [] : houseNeedsOf(store, stay, store.currentUserId, now);
-  if (needs.length === 0) return null;
-  const jump = (tile: Tile) => document.querySelector<HTMLElement>(`[data-hub-tile="${tile}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-  const chat = () => router.push(`/messages/${crewThreadId(stay.id)}`);
-  const row = (n: HouseNeed): { icon: LucideIcon; text: string; action: string; onClick: () => void } => {
-    switch (n.kind) {
-      case "pay":
-        return { icon: CreditCard, text: t("payDue", { amount: fmtMoney(n.amount, n.currency) }), action: t("pay"), onClick: onPay };
-      case "requests":
-        return { icon: UserPlus, text: t("requests", { count: n.count }), action: t("review"), onClick: onReview };
-      case "confirmPaid":
-        return { icon: CircleCheck, text: t("confirmPaid", { count: n.count }), action: t("review"), onClick: () => jump("costs") };
-      case "lottery":
-        return { icon: Dices, text: t("lottery"), action: t("draw"), onClick: chat };
-      case "roomPick":
-        return { icon: BedDouble, text: t("roomPick"), action: t("pick"), onClick: chat };
-      case "vote":
-        return { icon: Vote, text: t("vote", { question: n.question }), action: t("voteAction"), onClick: () => jump("votes") };
-      case "task":
-        return { icon: ListChecks, text: t("task", { title: n.title }), action: t("open"), onClick: () => jump("votes") };
-    }
-  };
-  return (
-    <TileBox id={id} lit={lit} title={t("openTitle")}>
-      <ul className="flex flex-col gap-2">
-        {needs.map((n) => {
-          const r = row(n);
-          return (
-            <li key={n.key} data-hub-open={n.kind} className="flex items-center gap-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-(--raised-plain) text-ink">
-                <r.icon aria-hidden className="size-4" strokeWidth={1.9} />
-              </span>
-              <span className="min-w-0 flex-1 text-body text-ink">{r.text}</span>
-              <SmallAction on onClick={r.onClick}>
-                {r.action}
-              </SmallAction>
-            </li>
-          );
-        })}
-      </ul>
-    </TileBox>
+    </button>
   );
 }
 
@@ -362,6 +255,7 @@ function NeedsTile({ id, lit, stay, onPay, onReview }: { id: Tile; lit: boolean;
 function NextTile({ id, lit, stay, today }: { id: Tile; lit: boolean; stay: Stay; today: string }) {
   const t = useTranslations("houseHub.overview");
   const tNext = useTranslations("houseArea.next");
+  const tDate = useTranslations("houses.home.dash.coming");
   const fmt = useFormatter();
   const upcoming = upcomingOf(stay, today).slice(0, 4);
   return (
@@ -373,7 +267,8 @@ function NextTile({ id, lit, stay, today }: { id: Tile; lit: boolean; stay: Stay
           {upcoming.map((e) => (
             <li key={e.key} className="flex items-baseline gap-3">
               <span className="w-24 shrink-0 text-small text-muted">{fmt.dateTime(new Date(`${e.date}T12:00:00Z`), { weekday: "short", day: "numeric", month: "short" })}</span>
-              <span className="min-w-0 text-body text-ink">{e.kind === "in" ? tNext("in") : e.kind === "out" ? tNext("out") : e.title}{e.time ? ` · ${e.time}` : ""}</span>
+              <span className="min-w-0 text-body text-ink">{/* Check-in and move out word for word as Your houses' Next up (lib/housePhase.ts houseDatesOf). */}
+                {e.kind === "in" ? (e.time ? tDate("checkInAt", { time: e.time }) : tDate("checkIn")) : e.kind === "out" ? (e.time ? tDate("moveOutAt", { time: e.time }) : tDate("moveOut")) : `${e.title}${e.time ? ` · ${e.time}` : ""}`}</span>
             </li>
           ))}
         </ul>
@@ -384,100 +279,25 @@ function NextTile({ id, lit, stay, today }: { id: Tile; lit: boolean; stay: Stay
 
 // ── Crew ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** "Crew · x of y": the faces, free spots as +, Invite and Share; the host's requests open their own list, the crew sees how many are open. */
-function CrewTile({ id, lit, stay, isHost, onReview }: { id: Tile; lit: boolean; stay: Stay; isHost: boolean; onReview: () => void }) {
-  const t = useTranslations("houseHub.crew");
-  const store = useStore();
-  const canInvite = useCanInvite(stay.id);
-  const [inviting, setInviting] = useState(false);
-  const [all, setAll] = useState(false);
-  const crew = getCrew(store, stay);
-  const inCount = crewInOf(store, stay);
-  const free = Math.max(0, stay.spotsTotal - inCount);
-  const { requests, waitlistRequests } = openRequestsOf(store, stay);
-  const open = requests.length + waitlistRequests.length;
-  const share = useHouseShareSheet(stay);
-  const showToast = useToast();
-  const now = useNow();
-  // Only before move-in; a removed spot is always a FREE one (never the crew's, never one held by an invite).
-  const editable = isHost && now !== null && stay.startDate > new Date(now).toISOString().slice(0, 10);
-  const taken = inCount + heldInvites(store.joinRequests, stay.id).length;
-  const canAdd = editable && stay.spotsTotal < SPOTS_LIMITS.max;
-  const canRemove = editable && stay.spotsTotal > Math.max(SPOTS_LIMITS.min, taken);
-  const changeSpots = (delta: 1 | -1) => {
-    store.changeSpots(stay.id, delta);
-    showToast(t("spotsChanged"));
-  };
-  return (
-    <TileBox id={id} lit={lit} title={t("crewOf", { in: inCount, total: stay.spotsTotal })}>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <button type="button" data-hub-crew-all onClick={() => setAll(true)} className="flex flex-wrap items-center gap-1.5" aria-label={t("seeAll")}>
-          {crew.slice(0, 8).map((u) => (
-            <PersonPhoto key={u.id} src={u.photos[0]} alt="" name={u.name} size={36} className="size-9 shrink-0 rounded-full" />
-          ))}
-        </button>
-        {Array.from({ length: Math.min(free, 4) }, (_, i) =>
-          canInvite ? (
-            <button key={`free-${i}`} type="button" onClick={() => setInviting(true)} aria-label={t("invite")} className="grid size-9 shrink-0 place-items-center rounded-full border border-dashed border-ink/30 text-muted hover:border-ink/60 hover:text-ink">
-              <Plus aria-hidden className="size-3.5" />
-            </button>
-          ) : (
-            <span key={`free-${i}`} aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full border border-dashed border-ink/25 text-muted">
-              <Plus className="size-3.5" />
-            </span>
-          ),
-        )}
-      </div>
-      <p className="text-small text-muted">{free > 0 ? t("spotsLeft", { count: free }) : t("full")}</p>
-      {(canInvite || free > 0 || canAdd) && (
-        <div className="flex flex-wrap gap-2">
-          {canInvite && <SmallAction onClick={() => setInviting(true)}>{t("invite")}</SmallAction>}
-          {free > 0 && <SmallAction onClick={share.open}>{t("fillShare")}</SmallAction>}
-          {/* The host changes the spots one free spot at a time (CLAUDE.md "House-Seite: freie Plätze als Einzelkarten"): the price per
-              person follows (getHousePrice), the crew chat gets a card with it. */}
-          {canAdd && <SmallAction onClick={() => changeSpots(1)}>{t("addSpot")}</SmallAction>}
-          {canRemove && <SmallAction onClick={() => changeSpots(-1)}>{t("removeSpot")}</SmallAction>}
-        </div>
-      )}
-      {open > 0 &&
-        (isHost ? (
-          <button type="button" data-hub-requests-open onClick={onReview} className="flex items-center justify-between gap-3 rounded-2xl bg-(--raised-plain) px-3 py-2.5 text-left hover:bg-ink/5">
-            <span className="text-body font-semibold text-ink">{t("requestsCount", { count: open })}</span>
-            <span className="text-small font-semibold text-ink">{t("review")} ›</span>
-          </button>
-        ) : (
-          <p data-hub-requests-info className="text-small text-muted">{t("requestsOpen", { count: open })}</p>
-        ))}
-      {share.sheet}
-      <Sheet open={all} onClose={() => setAll(false)} title={t("crewOf", { in: inCount, total: stay.spotsTotal })}>
-        <CrewRows stay={stay} manage={isHost} />
-        {isHost && <WaitlistRows stay={stay} />}
-      </Sheet>
-      {canInvite && <InviteSheet stay={stay} open={inviting} onClose={() => setInviting(false)} />}
-    </TileBox>
-  );
-}
-
-// ── Costs ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-
 /** Costs (CLAUDE.md "Costs statt Money"): your share and its status, "x of y paid" – opens to the people; the host asks for shares. */
-function CostsTile({ id, lit, stay, isHost, onPay }: { id: Tile; lit: boolean; stay: Stay; isHost: boolean; onPay: () => void }) {
+function CostsTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: Stay; isHost: boolean }) {
   const t = useTranslations("houseHub.costs");
   const store = useStore();
   const me = store.currentUserId;
-  const [asking, setAsking] = useState(false);
   const [listOpen, setListOpen] = useState(false);
-  const payments = store.payments.filter((p) => p.stayId === stay.id && p.status !== "refunded");
+  // Info only (CLAUDE.md "Manage-Seite – Timeline, Doppelungen"): your share, its status, "x of y paid" – paying lives in the status card.
+  // The same source as Your houses (lib/housePhase.ts): no costs before the phase "pay" – and then exactly the share that's owed.
+  const state = houseStateOf(stay, store.payments, crewInOf(store, stay), me);
+  const payments = state.costsSet ? store.payments.filter((p) => p.stayId === stay.id && p.status !== "refunded") : [];
   const paid = payments.filter((p) => p.status === "paid").length;
-  const mine = payments.find((p) => p.userId === me);
+  const mine = state.costsSet ? state.mine : undefined;
   const total = stay.totalPrice ?? (stay.pricePerPerson ? stay.pricePerPerson * stay.spotsTotal : null);
-  const share = mine?.share ?? (total ? Math.round(total / Math.max(1, stay.spotsTotal)) : null);
+  const share = !state.costsSet ? null : (mine?.share ?? (total ? Math.round(total / Math.max(1, stay.spotsTotal)) : null));
   const people = payments.map((p) => ({ p, u: findUser(store, p.userId) }));
-  const ask = isHost ? <SmallAction onClick={() => setAsking(true)}>{t("ask")}</SmallAction> : undefined;
   return (
-    <TileBox id={id} lit={lit} title={t("title")} action={share !== null || payments.length > 0 ? ask : undefined}>
+    <TileBox id={id} lit={lit} title={t("title")}>
       {share === null && payments.length === 0 ? (
-        <Empty text={t("none")} action={ask} />
+        <Empty text={t("none")} />
       ) : (
         <>
           {share !== null && (
@@ -485,17 +305,7 @@ function CostsTile({ id, lit, stay, isHost, onPay }: { id: Tile; lit: boolean; s
             <ShareBreakdown rentShare={share} service={mine ? mine.fee : priceForMember(stay, isHost ? me : null, share).service} currency={stay.currency} inViewerCurrency />
           )}
           {mine && (
-            <div data-hub-my-share className="flex flex-wrap items-center gap-2">
-              <span className="min-w-0 flex-1 text-small text-muted">{mine.status === "paid" ? t("paid") : mine.claimedPaidAt ? t("waitingHost") : t("open")}</span>
-              {mine.status === "pending" && !mine.claimedPaidAt && !isHost && (
-                <>
-                  <SmallAction on onClick={onPay}>
-                    {t("pay")}
-                  </SmallAction>
-                  <SmallAction onClick={() => store.claimSharePaid(mine.id)}>{t("markPaid")}</SmallAction>
-                </>
-              )}
-            </div>
+            <p data-hub-my-share className={cn("text-small", mine.status === "paid" ? "font-semibold text-ink" : "text-muted")}>{mine.status === "paid" ? t("paid") : t("open")}</p>
           )}
           {payments.length > 0 && (
             <div className="flex flex-col gap-2">
@@ -509,15 +319,7 @@ function CostsTile({ id, lit, stay, isHost, onPay }: { id: Tile; lit: boolean; s
                     <li key={p.id} className="flex items-center gap-2 text-small">
                       <PersonPhoto src={u?.photos[0]} alt="" name={u?.name} size={24} className="size-6 shrink-0 rounded-full" />
                       <span className="min-w-0 flex-1 text-ink">{p.userId === me ? t("you") : (u?.name.split(" ")[0] ?? "")}</span>
-                      {p.status === "paid" ? (
-                        <span className="text-muted">{t("paidShort")}</span>
-                      ) : isHost && p.claimedPaidAt ? (
-                        <SmallAction on onClick={() => store.confirmSharePaid(p.id)}>
-                          {t("confirm")}
-                        </SmallAction>
-                      ) : (
-                        <span className="text-muted">{p.claimedPaidAt ? t("marked") : t("openShort")}</span>
-                      )}
+                      <span className={p.status === "paid" ? "text-ink" : "text-muted"}>{p.status === "paid" ? `${t("paidShort")} ✓` : t("openShort")}</span>
                     </li>
                   ))}
                 </ul>
@@ -525,11 +327,6 @@ function CostsTile({ id, lit, stay, isHost, onPay }: { id: Tile; lit: boolean; s
             </div>
           )}
         </>
-      )}
-      {isHost && (
-        <Sheet open={asking} onClose={() => setAsking(false)} title={t("ask")}>
-          <RequestMoneyForm stay={stay} />
-        </Sheet>
       )}
     </TileBox>
   );
@@ -544,6 +341,7 @@ function PlanTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: Sta
   const me = store.currentUserId ?? "";
   const thread = getCrewThread(store, stay.id);
   const [proposing, setProposing] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const nowIso = new Date().toISOString();
   const polls = (cardsOf(thread?.messages ?? [], "poll") as PollMessage[]).toSorted((a, b) => Number(Boolean(a.card.deadline && a.card.deadline < nowIso)) - Number(Boolean(b.card.deadline && b.card.deadline < nowIso)));
   // The crew may start votes too – unless the host keeps them (Settings).
@@ -557,6 +355,30 @@ function PlanTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: Sta
     });
     store.updateChatCard(thread.id, m.id, { ...m.card, options });
   };
+  const proposeSheet = thread && (
+    <Sheet open={proposing} onClose={() => setProposing(false)} title={t("propose")}>
+      <NewPollForm threadId={thread.id} onSent={() => setProposing(false)} />
+    </Sheet>
+  );
+  // Nothing open (no vote, no task): one line with "+ Propose" – a tap on the line opens it to add a task.
+  if (polls.length === 0 && (stay.tasks ?? []).length === 0 && !expanded)
+    return (
+      <>
+        <FoldedTile
+          id={id}
+          lit={lit}
+          title={t("plan")}
+          status={t("nothingOpen")}
+          action={
+            <span className="flex gap-2">
+              <SmallAction onClick={() => setExpanded(true)}>{t("addTask")}</SmallAction>
+              {canVote && <SmallAction onClick={() => setProposing(true)}>{t("propose")}</SmallAction>}
+            </span>
+          }
+        />
+        {proposeSheet}
+      </>
+    );
   return (
     <TileBox id={id} lit={lit} title={t("plan")} action={canVote ? <SmallAction onClick={() => setProposing(true)}>{t("propose")}</SmallAction> : undefined}>
       <section data-hub-votes className="flex flex-col gap-2">
@@ -588,11 +410,7 @@ function PlanTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: Sta
         <h3 className="text-small font-semibold text-muted">{t("tasks")}</h3>
         <TaskList stay={stay} />
       </section>
-      {thread && (
-        <Sheet open={proposing} onClose={() => setProposing(false)} title={t("propose")}>
-          <NewPollForm threadId={thread.id} onSent={() => setProposing(false)} />
-        </Sheet>
-      )}
+      {proposeSheet}
     </TileBox>
   );
 }
@@ -629,106 +447,39 @@ function RulesTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: St
     else if (thread && text.trim()) store.sendChatCard(thread.id, { kind: "poll", question: t("suggestQuestion", { rule: text.trim() }), options: [{ id: "o0", label: t("yes"), votes: [] }, { id: "o1", label: t("no"), votes: [] }], multi: false });
     setEditing(false);
   };
+  const sheet = (
+    <Sheet open={editing} onClose={() => setEditing(false)} title={isHost ? t("editRules") : t("suggest")}>
+      <div data-hub-rules className="flex flex-col gap-3">
+        {!isHost && <p className="text-small text-muted">{t("suggestHint")}</p>}
+        <Textarea rows={isHost ? 6 : 3} value={text} onChange={(e) => setText(e.target.value)} placeholder={isHost ? t("rulesHint") : t("suggestPlaceholder")} aria-label={t("rules")} />
+        <PanelCapsule on disabled={!isHost && !text.trim()} onClick={save} className="w-fit">
+          {isHost ? t("save") : t("suggestSend")}
+        </PanelCapsule>
+      </div>
+    </Sheet>
+  );
+  if (rules.length === 0)
+    return (
+      <>
+        <FoldedTile id={id} lit={lit} title={t("rules")} status={t("noneYet")} action={action} />
+        {sheet}
+      </>
+    );
   return (
-    <TileBox id={id} lit={lit} title={t("rules")} action={rules.length > 0 ? action : undefined}>
-      {rules.length === 0 ? (
-        <Empty text={isHost ? t("noRulesHost") : t("noRules")} action={action} />
-      ) : (
-        <ul className="flex flex-wrap gap-2">
-          {rules.map((r, i) => (
-            <li key={`${stay.id}-${i}`} className="rounded-full bg-(--raised-plain) px-3.5 py-1.5 text-nav text-ink">
-              {r}
-            </li>
-          ))}
-        </ul>
-      )}
-      <Sheet open={editing} onClose={() => setEditing(false)} title={isHost ? t("editRules") : t("suggest")}>
-        <div data-hub-rules className="flex flex-col gap-3">
-          {!isHost && <p className="text-small text-muted">{t("suggestHint")}</p>}
-          <Textarea rows={isHost ? 6 : 3} value={text} onChange={(e) => setText(e.target.value)} placeholder={isHost ? t("rulesHint") : t("suggestPlaceholder")} aria-label={t("rules")} />
-          <PanelCapsule on disabled={!isHost && !text.trim()} onClick={save} className="w-fit">
-            {isHost ? t("save") : t("suggestSend")}
-          </PanelCapsule>
-        </div>
-      </Sheet>
+    <TileBox id={id} lit={lit} title={t("rules")} action={action}>
+      <ul className="flex flex-wrap gap-2">
+        {rules.map((r, i) => (
+          <li key={`${stay.id}-${i}`} className="rounded-full border border-(--line) px-3.5 py-1.5 text-nav text-ink">
+            {r}
+          </li>
+        ))}
+      </ul>
+      {sheet}
     </TileBox>
   );
 }
 
 // ── The place ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-
-/** The place: the platform's icon + status, the link ↗ (this page is the crew's only) and the check-in – or "none yet"; the host edits. */
-function PlaceTile({ id, lit, stay, isHost }: { id: Tile; lit: boolean; stay: Stay; isHost: boolean }) {
-  const t = useTranslations("houseHub.place");
-  const store = useStore();
-  const [editing, setEditing] = useState(false);
-  const link = stay.listing?.url ?? stay.accommodationLink ?? stay.placeChoice?.url;
-  const placeObj = store.places.find((p) => p.id === (stay.simpuloPlaceId ?? stay.placeId));
-  const practical = stay.practical ?? {};
-  const [address, setAddress] = useState(practical.address ?? "");
-  const [checkIn, setCheckIn] = useState(practical.checkIn ?? "");
-  const [bring, setBring] = useState(practical.bring ?? "");
-  const edit = isHost ? <SmallAction onClick={() => setEditing(true)}>{t("edit")}</SmallAction> : undefined;
-  const none = !link && !placeObj;
-  return (
-    <TileBox id={id} lit={lit} title={t("link")} action={none ? undefined : edit}>
-      {none ? (
-        <Empty text={isHost ? t("noneHost") : t("noLink")} action={edit} />
-      ) : (
-        <div className="flex flex-col gap-2">
-          <PlaceStatusLine stay={stay} />
-          {link && (
-            <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit items-center gap-1 text-body font-semibold text-ink hover:underline">
-              {t("view")} ↗
-            </a>
-          )}
-          {placeObj && !link && (
-            <Link href={`/places/${placeObj.id}`} className="inline-flex w-fit items-center gap-1 text-body font-semibold text-ink hover:underline">
-              {placeObj.name} ›
-            </Link>
-          )}
-          {(practical.address || practical.checkIn) && (
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 pt-1 text-small">
-              {practical.address && (
-                <>
-                  <dt className="text-muted">{t("address")}</dt>
-                  <dd className="text-ink">{practical.address}</dd>
-                </>
-              )}
-              {practical.checkIn && (
-                <>
-                  <dt className="text-muted">{t("checkInShort")}</dt>
-                  <dd className="text-ink">{practical.checkIn}</dd>
-                </>
-              )}
-            </dl>
-          )}
-        </div>
-      )}
-      {isHost && (
-        <Sheet open={editing} onClose={() => setEditing(false)} title={t("info")}>
-          <div data-hub-practical className="flex flex-col gap-3">
-            <Input value={address} onChange={(e) => setAddress(e.target.value)} placeholder={t("address")} aria-label={t("address")} />
-            <Input value={checkIn} onChange={(e) => setCheckIn(e.target.value)} placeholder={t("checkIn")} aria-label={t("checkIn")} />
-            <Textarea rows={3} value={bring} onChange={(e) => setBring(e.target.value)} placeholder={t("bring")} aria-label={t("bring")} />
-            <PanelCapsule
-              on
-              className="w-fit"
-              onClick={() => {
-                store.setPractical(stay.id, { address: address.trim() || undefined, checkIn: checkIn.trim() || undefined, bring: bring.trim() || undefined });
-                setEditing(false);
-              }}
-            >
-              {t("save")}
-            </PanelCapsule>
-          </div>
-        </Sheet>
-      )}
-    </TileBox>
-  );
-}
-
-// ── Settings (host, in a sheet from ⋯) ───────────────────────────────────────────────────────────────────────────────────────
 
 function SettingsBody({ stay }: { stay: Stay }) {
   const t = useTranslations("houseHub.settings");
@@ -917,3 +668,135 @@ function TaskList({ stay }: { stay: Stay }) {
   );
 }
 
+
+// ── The House page for its crew (CLAUDE.md "Hausseite je Nutzerstatus") ──────────────────────────────────────────────────────
+
+/**
+ * Under the crew row on the public House page, for a member or the host: the light phase bar, then Plan (votes + tasks), Costs (info only),
+ * House rules (the crew suggests a change, the host edits) and the dates – an empty area is one line. The host first gets "Requests" (equal
+ * Accept · Decline, "Spot + accept" when full) and the spots ± . The same tiles as the House area – one source.
+ */
+export function HouseRoleSections({ stay, role }: { stay: Stay; role: Role }) {
+  const t = useTranslations("houseHub");
+  const tNext = useTranslations("houseArea.next");
+  const store = useStore();
+  const now = useNow();
+  const isHost = role === "host";
+  const state = houseStateOf(stay, store.payments, crewInOf(store, stay), store.currentUserId);
+  const current = HOUSE_PHASES.indexOf(state.phase);
+  const today = now === null ? "" : new Date(now).toISOString().slice(0, 10);
+  const off = { lit: false };
+  // "Request shares" (CLAUDE.md "Beitreten und Bezahlen getrennt"): the host, once the place is picked – a sheet with the amount.
+  const [asking, setAsking] = useState(false);
+  return (
+    <div data-house-role-sections={role} className="flex max-w-[760px] flex-col gap-(--card-gap)">
+      <CrewMoments stay={stay} />
+      {isHost && <HostRequestsSection stay={stay} />}
+      <section data-house-phase className="flex flex-col gap-3 py-2">
+        <PhaseSteps stay={stay} current={current} light />
+      </section>
+      <PlaceRow stay={stay} />
+      <PlanTile id="votes" {...off} stay={stay} isHost={isHost} />
+      {state.costsSet ? (
+        <CostsTile id="costs" {...off} stay={stay} isHost={isHost} />
+      ) : (
+        <FoldedTile id="costs" {...off} title={t("costs.title")} status={t("costs.none")} action={isHost && state.phase === "costs" ? <SmallAction onClick={() => setAsking(true)}>{t("status.requestShares")}</SmallAction> : undefined} />
+      )}
+      <RulesTile id="rules" {...off} stay={stay} isHost={isHost} />
+      {today && upcomingOf(stay, today).length > 0 ? <NextTile id="next" {...off} stay={stay} today={today} /> : <FoldedTile id="next" {...off} title={t("overview.nextTitle")} status={tNext("none")} />}
+      {isHost && (
+        <Sheet open={asking} onClose={() => setAsking(false)} title={t("status.requestShares")}>
+          <RequestMoneyForm stay={stay} />
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The place (id "house-place" – Needs you "Choose the place" and "Confirm the booking" land here): its status (chosen · booked · still
+ * looking, `PlaceStatusLine`) and, while the crew votes on it, the deadline.
+ */
+function PlaceRow({ stay }: { stay: Stay }) {
+  const t = useTranslations("houseHub.roleSections");
+  const fmt = useFormatter();
+  const vote = stay.accommodationVote;
+  const due = vote && !vote.closedAt && !vote.decidedOptionId ? vote.deadline : undefined;
+  return (
+    <section id="house-place" data-house-place-row className="hub-card flex scroll-mt-[calc(var(--header-total)+96px)] flex-wrap items-center justify-between gap-3 rounded-(--card-radius) px-5 py-3.5">
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 className="text-body font-semibold text-ink">{t("placeTitle")}</h2>
+        <PlaceStatusLine stay={stay} />
+      </span>
+      {due && <span className="shrink-0 text-small text-muted">{t("chooseBy", { date: fmt.dateTime(new Date(`${due}T12:00:00Z`), { day: "numeric", month: "short" }) })}</span>}
+    </section>
+  );
+}
+
+/** The host's open requests on the House page (id "house-requests" – the capsule's "3 requests ↓" scrolls here), and the spots ± . */
+function HostRequestsSection({ stay }: { stay: Stay }) {
+  const t = useTranslations("houseHub");
+  const store = useStore();
+  const now = useNow();
+  const showToast = useToast();
+  const { requests } = openRequestsOf(store, stay);
+  const full = openSpots(stay) < 1;
+  const canAddSpot = stay.spotsTotal < SPOTS_LIMITS.max;
+  const inCount = crewInOf(store, stay);
+  // Only before move-in; a removed spot is always a FREE one (never the crew's, never one held by an invite).
+  const editable = now !== null && stay.startDate > new Date(now).toISOString().slice(0, 10);
+  const taken = inCount + heldInvites(store.joinRequests, stay.id).length;
+  const canAdd = editable && canAddSpot;
+  const canRemove = editable && stay.spotsTotal > Math.max(SPOTS_LIMITS.min, taken);
+  const changeSpots = (delta: 1 | -1) => {
+    store.changeSpots(stay.id, delta);
+    showToast(t("crew.spotsChanged"));
+  };
+  const pill = "h-9 min-w-28 rounded-full border border-(--line) px-4 text-nav font-semibold text-ink transition-colors hover:border-ink/40 disabled:opacity-40";
+  return (
+    <section id="house-requests" data-house-requests className="hub-card flex scroll-mt-[calc(var(--header-total)+96px)] flex-col gap-4 rounded-(--card-radius) p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-body font-semibold text-ink">{t("crew.requestsTitle", { count: requests.length })}</h2>
+        <span className="flex items-center gap-2">
+          <span className="text-small text-muted">{t("crew.crewOf", { in: inCount, total: stay.spotsTotal })}</span>
+          <button type="button" disabled={!canRemove} onClick={() => changeSpots(-1)} aria-label={t("crew.removeSpot")} className="grid size-8 place-items-center rounded-full border border-(--line) text-body font-semibold text-ink transition-colors hover:border-ink/40 disabled:opacity-40">
+            –
+          </button>
+          <button type="button" disabled={!canAdd} onClick={() => changeSpots(1)} aria-label={t("crew.addSpot")} className="grid size-8 place-items-center rounded-full border border-(--line) text-body font-semibold text-ink transition-colors hover:border-ink/40 disabled:opacity-40">
+            +
+          </button>
+        </span>
+      </div>
+      {requests.length === 0 ? (
+        <p className="text-body text-muted">{t("roleSections.noRequests")}</p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {full && <li className="text-small text-muted">{t("status.fullHint")}</li>}
+          {requests.map((r) => {
+            const u = findUser(store, r.userId);
+            return (
+              <li key={r.id} data-house-request={r.id} className="flex flex-wrap items-center gap-3">
+                <PersonPhoto src={u?.photos[0]} alt="" name={u?.name} size={40} className="size-10 shrink-0 rounded-full" />
+                <span className="min-w-0 flex-1 text-body font-semibold text-ink">{u?.name.split(" ")[0] ?? ""}</span>
+                <button
+                  type="button"
+                  disabled={full && !canAddSpot}
+                  onClick={() => {
+                    if (full) store.changeSpots(stay.id, 1);
+                    store.acceptRequest(r.id);
+                  }}
+                  className={pill}
+                >
+                  {full ? t("status.addSpotAccept") : t("status.accept")}
+                </button>
+                <button type="button" onClick={() => store.declineRequest(r.id)} className={pill}>
+                  {t("status.decline")}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

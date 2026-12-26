@@ -105,6 +105,7 @@ import type {
   User,
   UserSettings,
 } from "./types";
+import { costsSetOf, placePickedOf } from "./housePhase";
 import { findUrls, makeId, openSpots, slugify } from "./utils";
 import { groupExpiry, groupSpots, joinHref, makeInviteToken, memberIndex, membersOf, missed } from "./groupRequest";
 import { bindPaymentsMock } from "./payments/mock";
@@ -273,6 +274,7 @@ type StoreAction =
   | { type: "markThreadRead"; threadId: string; at: string }
   | { type: "setChatTheme"; threadId: string | null; theme: ChatThemeId | null }
   | { type: "markHintSeen"; hint: string }
+  | { type: "markNeedsSeen"; at: string; snapshot: Record<string, string> }
   | { type: "setSharePromptsOff"; off: boolean }
   | { type: "recordReferral"; otherId: string }
   | { type: "spendCredit"; amount: number }
@@ -571,6 +573,8 @@ interface StoreActions {
   setChatTheme: (threadId: string | null, theme: ChatThemeId | null) => void;
   /** A one-time hint seen – on the account, so it never comes back */
   markHintSeen: (hint: string) => void;
+  /** The Houses tab opened: its Needs-you entries are seen now (the badge counts only what's new after this). */
+  markNeedsSeen: (at: string, snapshot: Record<string, string>) => void;
   /** Friends (CLAUDE.md "Profil als Netzwerk-Seite"): connect the signed-in person with `otherId`, both ways – a sign-up through their invite link */
   addFriend: (otherId: string) => void;
   /** CLAUDE.md "Teilen aus der App": share prompts off / on again */
@@ -1026,6 +1030,64 @@ function mockCrewInbox(stays: Stay[], requests: JoinRequest[], users: User[], cr
   return [...again, ...invites];
 }
 
+/**
+ * ⚠ MOCK (CLAUDE.md "Eine Quelle pro House: Phase, Kosten, Unterkunft, Termine"): the default user's Houses in every phase of
+ * lib/housePhase.ts – Founder House Lisbon "pay" (the place picked, €900 + €90 service open, overdue), Fitness House Canggu "place" (the crew
+ * full, no place yet), the new "Slow Month Ubud" hosted by Lukas "crew" (2 of 4, no place), Ski Weekend Zillertal "movein" (booked, all
+ * paid); "costs" stays with Houses like Creator House Uluwatu (a listing, no shares yet). Runs after the mock passes (they add listings).
+ */
+function withPhaseDemo(stays: Stay[], requests: JoinRequest[]): { stays: Stay[]; joinRequests: JoinRequest[] } {
+  if (!USES_MOCK_DATA) return { stays, joinRequests: requests };
+  const day = (offset: number) => new Date(MOCK_NOW + offset * DAY_MS).toISOString();
+  const noPlace = { accommodationStatus: "open" as const, accommodationLink: undefined, listing: undefined, listingRef: undefined, linkPreview: undefined, placeChoice: undefined, placeId: undefined, simpuloPlaceId: undefined, placeSource: undefined, placeStatus: undefined, pricePerPerson: undefined, totalPrice: undefined, lockedAt: undefined, payByDate: undefined, bookingConfirmedAt: undefined, allPaidAt: undefined, paymentDueAt: undefined, sharesRequestedAt: undefined };
+  const next = stays.map((s): Stay => {
+    if (s.id === "s3") {
+      const pick = s.accommodationVote?.options.find((o) => o.id === "p2");
+      return { ...s, accommodationStatus: "locked", accommodationVote: undefined, accommodationLink: pick?.link ?? "https://www.booking.com/hotel/pt/example-carcavelos-villa.html", placeStatus: "chosen", pricePerPerson: 900, totalPrice: undefined, budgetPerPerson: undefined, lockedAt: day(-6), sharesRequestedAt: day(-4), sharePerPerson: 900, paymentDueAt: day(-1), demoOverdue: true };
+    }
+    if (s.id === "s1") return { ...s, ...noPlace, budgetPerPerson: s.budgetPerPerson ?? { min: 7_500_000, max: 9_500_000 }, status: "published" };
+    if (s.id === "s49") return { ...s, status: "booked", bookingConfirmedAt: day(-10), placeStatus: "booked" };
+    return s;
+  });
+  const base = stays.find((s) => s.id === "s13") ?? stays[0];
+  const crewHouse: Stay = {
+    ...base,
+    ...noPlace,
+    id: "s1u",
+    shortName: "Slow Ubud",
+    slug: "slow-month-ubud",
+    title: "Slow Month Ubud",
+    hostId: "u1",
+    vibe: "remote-work",
+    city: "Ubud",
+    region: "Bali, Indonesia",
+    location: { city: "Ubud", country: "Indonesia" },
+    lat: -8.51,
+    lng: 115.26,
+    startDate: "2027-04-05",
+    endDate: "2027-05-03",
+    spotsTotal: 4,
+    spotsFilled: 2,
+    budgetPerPerson: { min: 650, max: 850 },
+    currency: "EUR",
+    accommodationVote: undefined,
+    hostFeePerPerson: undefined,
+    status: "published",
+    acceptingRequests: true,
+    isExample: undefined,
+    kind: undefined,
+    seriesId: undefined,
+    seasonNumber: undefined,
+    practical: { checkInTime: "15:00", checkOutTime: "11:00" },
+    createdAt: day(-5),
+  };
+  const member: JoinRequest = { id: "r-s1u", stayId: "s1u", userId: "u12", message: "", status: "accepted", createdAt: day(-3), acceptedAt: day(-2) };
+  // "requested" on the House page (CLAUDE.md "Hausseite je Nutzerstatus"): Lukas has asked to join Teak House Chiang Mai.
+  const teak = next.find((s) => s.title === "Teak House Chiang Mai" && s.hostId !== "u1");
+  const asked: JoinRequest[] = teak && !requests.some((r) => r.stayId === teak.id && r.userId === "u1") ? [{ id: "r-teak-u1", stayId: teak.id, userId: "u1", message: "", status: "pending", createdAt: day(-1) }] : [];
+  return { stays: [...next, crewHouse], joinRequests: [...requests, member, ...asked] };
+}
+
 /** A completed House's housemate pairs, both ways: for each member, one entry per other member. */
 /** The mock's housemates: most pairs have both confirmed; in every fourth one only one side has, and the other still can. */
 function withMockConfirmations(entries: LivedWith[]): LivedWith[] {
@@ -1057,11 +1119,17 @@ const MOCK_PREVIEWS = ["Who's bringing the speaker?", "Landing at 14:20, anyone 
 /** The store's starting state for the data source's data (in dev: the Dev menu's data state). */
 function buildInitialState({ stays: unplaced, users, joinRequests: rawRequests, threads }: AppData, phase: PlatformPhase = "live"): StoreState {
   // "Host from your place": the saved places, and the Houses opened in them carry their placeId.
-  const { stays: rawStays, places } = withPlaces(unplaced);
-  const joinRequests = withAttribution(rawRequests, rawStays);
+  const { stays: placedStays, places } = withPlaces(unplaced);
+  const demo = withPhaseDemo(placedStays, rawRequests);
+  const rawStays = demo.stays;
+  const joinRequests = withAttribution(demo.joinRequests, rawStays);
   const stays = seedLockedStays(rawStays);
   const seeded = seedPayments(stays, joinRequests, users);
-  const payments = [...seeded, ...(USES_MOCK_DATA ? mockDeposits(stays, joinRequests, seeded) : [])];
+  // A payment only where the costs are set (lib/housePhase.ts: place picked AND costs fixed) – never a deposit on a budget.
+  const payments = [...seeded, ...(USES_MOCK_DATA ? mockDeposits(stays, joinRequests, seeded) : [])].filter((p) => {
+    const stay = stays.find((s) => s.id === p.stayId);
+    return !stay || (placePickedOf(stay) && costsSetOf(stay));
+  });
   // The payment cards in every House chat (mock only – CLAUDE.md "Payment-Karte als Status-Karte").
   const chat = withChatHistory(USES_MOCK_DATA ? withMoneyCards(withCrewThreads(stays, threads, joinRequests), stays) : withCrewThreads(stays, threads, joinRequests), { stays, users, joinRequests });
   const crews = stays.filter((s) => s.status === "completed").map((s) => crewRecord(s, joinRequests, s.endDate));
@@ -1163,32 +1231,81 @@ interface PersistedGrowth {
 
 const GROWTH_KEY = "simpulo:growth";
 /**
- * The whole mock state, per data state, so a reload keeps requests, payments, messages (the login has its own key). Versioned: a new
- * MOCK_VERSION drops what an older build saved. Dev menu › "Reset mock data" clears it (resetMockData).
+ * The whole mock state, per data state, so a reload keeps requests, payments, messages (the login has its own key).
+ * Versioned (CLAUDE.md "Gespeicherte Browserdaten absichern"): it's saved as { storeVersion, state }; MOCK_VERSION is the store version and
+ * goes up with every change to the data model. On load a different version, missing required fields or anything unreadable drops the saved
+ * state (logged, key removed) and the shipped mock data is used – never a crash. Dev menu › "Reset mock data" clears it (resetMockData).
  */
-const MOCK_VERSION = 87;
+const MOCK_VERSION = 90;
 const MOCK_PREFIX = "simpulo:mock:";
 const mockKey = (phase: PlatformPhase) => `${MOCK_PREFIX}v${MOCK_VERSION}:${phase}`;
+/** Any phase's state of any version (not the other mock stores under simpulo:mock:, e.g. admin). */
+const MOCK_STATE_KEY = /^simpulo:mock:v\d+:/;
 /** Saved before the phases, under the data state's old name (launch → beta, full → live): moved over once. */
 const LEGACY_MOCK_NAME: Partial<Record<PlatformPhase, string>> = { beta: "launch", live: "full" };
 
-function readPersistedMock(phase: PlatformPhase): StoreState | null {
+type SavedEnvelope<T> = { storeVersion: number; state: T };
+
+/** What every saved state must hold: each part that is a list in the shipped state is a list (users, stays, requests, payments, chats …). */
+function hasRequiredFields(saved: unknown): saved is StoreState {
+  if (!saved || typeof saved !== "object") return false;
+  const record = saved as Record<string, unknown>;
+  for (const [key, value] of Object.entries(initialState)) {
+    if (Array.isArray(value) && !Array.isArray(record[key])) return false;
+  }
+  return true;
+}
+
+/** Drops a saved store that can't be used: logged in development, its key removed. */
+function discardSaved(key: string, reason: string, error?: unknown) {
+  if (process.env.NODE_ENV !== "production") console.warn(`[store] saved data dropped (${reason}) – using the default test data`, error ?? "");
   try {
+    localStorage.removeItem(key);
+  } catch {
+    // storage unavailable – nothing to remove
+  }
+}
+
+/** Removes saved mock states of older versions once (they are never read again – this frees the space). */
+function clearOldMockVersions() {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (MOCK_STATE_KEY.test(key) && !key.startsWith(`${MOCK_PREFIX}v${MOCK_VERSION}:`)) localStorage.removeItem(key);
+    }
+  } catch {
+    // storage unavailable
+  }
+}
+
+function readPersistedMock(phase: PlatformPhase): StoreState | null {
+  const key = mockKey(phase);
+  try {
+    clearOldMockVersions();
     const legacyName = LEGACY_MOCK_NAME[phase];
     const legacyKey = legacyName && `${MOCK_PREFIX}v${MOCK_VERSION}:${legacyName}`;
     if (legacyKey && localStorage.getItem(legacyKey) !== null) {
-      if (localStorage.getItem(mockKey(phase)) === null) localStorage.setItem(mockKey(phase), localStorage.getItem(legacyKey)!);
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, localStorage.getItem(legacyKey)!);
       localStorage.removeItem(legacyKey);
     }
-    const raw = localStorage.getItem(mockKey(phase));
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
-    const saved = JSON.parse(raw) as StoreState;
+    const envelope = JSON.parse(raw) as Partial<SavedEnvelope<unknown>> | null;
+    if (!envelope || envelope.storeVersion !== MOCK_VERSION) {
+      discardSaved(key, `version ${envelope?.storeVersion ?? "none"}, expected ${MOCK_VERSION}`);
+      return null;
+    }
+    const saved = envelope.state;
+    if (!hasRequiredFields(saved)) {
+      discardSaved(key, "required fields missing");
+      return null;
+    }
     // A state saved before the audience guard may hold a request to an audience House the profile doesn't fit (a man in a women-only
     // House): it's dropped, like the request could never have been sent.
     const stayOf = (id: string) => saved.stays.find((s) => s.id === id);
     const userOf = (id: string) => saved.users.find((u) => u.id === id);
-    return { ...saved, places: Array.isArray(saved.places) ? saved.places : [], placeRequests: Array.isArray(saved.placeRequests) ? saved.placeRequests : [], foundPlaces: Array.isArray(saved.foundPlaces) ? saved.foundPlaces : [], memories: Array.isArray(saved.memories) ? saved.memories : [], joinRequests: saved.joinRequests.filter((r) => { const stay = stayOf(r.stayId); return !stay || audienceFit(stay, userOf(r.userId)) !== "blocked"; }) };
-  } catch {
+    return { ...saved, joinRequests: saved.joinRequests.filter((r) => { const stay = stayOf(r.stayId); return !stay || audienceFit(stay, userOf(r.userId)) !== "blocked"; }) };
+  } catch (error) {
+    discardSaved(key, "unreadable", error);
     return null;
   }
 }
@@ -1223,7 +1340,12 @@ function readPersistedGrowth(): PersistedGrowth | null {
   try {
     const raw = localStorage.getItem(GROWTH_KEY);
     if (!raw) return null;
-    const saved = JSON.parse(raw) as Partial<PersistedGrowth>;
+    const envelope = JSON.parse(raw) as Partial<SavedEnvelope<Partial<PersistedGrowth>>> | null;
+    if (!envelope || envelope.storeVersion !== MOCK_VERSION || !envelope.state || typeof envelope.state !== "object") {
+      discardSaved(GROWTH_KEY, `growth version ${envelope?.storeVersion ?? "none"}, expected ${MOCK_VERSION}`);
+      return null;
+    }
+    const saved = envelope.state;
     return {
       events: Array.isArray(saved.events) ? saved.events : [],
       alerts: Array.isArray(saved.alerts) ? saved.alerts : [],
@@ -1233,7 +1355,8 @@ function readPersistedGrowth(): PersistedGrowth | null {
       houseInvites: Array.isArray(saved.houseInvites) ? saved.houseInvites : [],
       savedSearches: Array.isArray(saved.savedSearches) ? saved.savedSearches : [],
     };
-  } catch {
+  } catch (error) {
+    discardSaved(GROWTH_KEY, "growth unreadable", error);
     return null;
   }
 }
@@ -1505,7 +1628,7 @@ function settlePayments(state: StoreState, at: string, announce: boolean): Store
       if (announce) next = { ...next, notifications: notifyInApp(next, open.map((p) => p.userId), "paymentDue", { title: stay.title }, `${stay.id}-due-${at}`, stay.id) };
     } else if (stay.paymentDueAt && open.length === 0) {
       patch({ paymentDueAt: undefined });
-    } else if (stay.paymentDueAt && stay.paymentDueAt <= at) {
+    } else if (stay.paymentDueAt && stay.paymentDueAt <= at && !stay.demoOverdue) {
       const lapsed = open.filter((p) => p.userId !== stay.hostId);
       if (lapsed.length > 0) {
         for (const payment of lapsed) {
@@ -1602,7 +1725,7 @@ function applyDeadlineEvents(state: StoreState, events: readonly DeadlineEvent[]
     const stay = next.stays.find((s) => s.id === g.event.stayId);
     const step = DEADLINES[g.event.flow].find((s) => s.id === g.event.step);
     const values = { count: g.count, title: stay?.title ?? "", name: firstNameOf(next, g.event.guestId), hours: Math.max(0, PAYMENT_WINDOW_HOURS - (step?.afterHours ?? 0)) };
-    const href = g.event.flow === "invite" ? `/h/${g.event.stayId}` : g.key === "deadlineRequestExpired" ? "/you?tab=past" : g.event.flow === "payment" ? `/checkout/${g.event.stayId}` : g.count > 1 ? "/you" : `/h/${g.event.stayId}?tab=manage&focus=requests`;
+    const href = g.event.flow === "invite" ? `/h/${g.event.stayId}` : g.key === "deadlineRequestExpired" ? "/you?tab=past" : g.event.flow === "payment" ? `/checkout/${g.event.stayId}` : g.count > 1 ? "/you" : `/h/${g.event.stayId}?focus=requests`;
     const same = next.notifications.find((n) => n.userId === g.to && n.key === g.key && n.createdAt.slice(0, 10) === day && n.eventId.startsWith("deadline-"));
     if (same) {
       // The same kind already went out today: it now counts these too – no second message.
@@ -2376,7 +2499,7 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       return {
         ...next,
         joinRequests: action.reason ? next.joinRequests.map((r) => (r.stayId === stay.id && r.userId === action.userId && r.endedReason === "removed" ? { ...r, endedNote: action.reason } : r)) : next.joinRequests,
-        notifications: notifyInApp(next, [action.userId], action.reason ? "removedByHostReason" : "removedByHost", { title: stay.title, host, ...(action.reason && { reason: action.reason }) }, `${action.systemMessage.id}-removed`, stay.id, undefined, { href: `/h/${stay.id}?tab=me` }),
+        notifications: notifyInApp(next, [action.userId], action.reason ? "removedByHostReason" : "removedByHost", { title: stay.title, host, ...(action.reason && { reason: action.reason }) }, `${action.systemMessage.id}-removed`, stay.id, undefined, { href: `/h/${stay.id}` }),
       };
     }
 
@@ -3272,6 +3395,11 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       return { ...state, users: state.users.map((u) => (u.id === me ? { ...u, settings: { ...settingsOf(u), creditUsed: Math.round(((settingsOf(u).creditUsed ?? 0) + action.amount) * 100) / 100 } } : u)) };
     }
 
+    case "markNeedsSeen": {
+      if (!me) return state;
+      return { ...state, users: state.users.map((u) => (u.id === me ? { ...u, settings: { ...settingsOf(u), lastSeenNeedsAt: action.at, seenNeeds: action.snapshot } } : u)) };
+    }
+
     case "markHintSeen": {
       if (!me) return state;
       return {
@@ -3399,11 +3527,12 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       if (!stay || !me || stay.accommodationStatus !== "locked" || !mine || paymentWaitsForCrew(stay)) return state;
       const payments = state.payments.map((p) => (p.id === mine.id ? { ...p, status: "paid" as const, paidAt: action.message.createdAt } : p));
       const name = firstNameOf(state, me);
-      // Who paid shows on the House page, not in the thread.
+      // Info only (CLAUDE.md "Houses-Badge mit Dropdown"): who paid is a system line in the House chat – never a Needs you entry.
       const { message } = action;
       return {
         ...state,
         payments,
+        threads: postToHouse(state.threads, stay.id, [systemLine(message, crewThreadId(stay.id), "paid", { name })]),
         notifications: notifyInApp(state, crewIds(state, stay).filter((id) => id !== me), "paid", { title: stay.title, name }, message.id, stay.id),
         events: [
           ...state.events,
@@ -3845,7 +3974,7 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       return {
         ...state,
         joinRequests: state.joinRequests.map((r) => (r.id === request.id ? { ...r, remindedAt: action.at } : r)),
-        notifications: notifyInApp(state, [stay.hostId], MANUAL_REMINDERS.guestToHost.notice, { name: firstNameOf(state, request.userId), title: stay.title }, `remind-host-${request.id}`, stay.id, undefined, { href: `/h/${stay.id}?tab=manage&focus=requests` }),
+        notifications: notifyInApp(state, [stay.hostId], MANUAL_REMINDERS.guestToHost.notice, { name: firstNameOf(state, request.userId), title: stay.title }, `remind-host-${request.id}`, stay.id, undefined, { href: `/h/${stay.id}?focus=requests` }),
       };
     }
 
@@ -3981,7 +4110,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!mockRestored.current || !USES_MOCK_DATA || launchData()) return;
     const timer = setTimeout(() => {
       try {
-        localStorage.setItem(mockKey(readPlatformPhase()), JSON.stringify({ ...state, currentUserId: null, sessionRestored: false, typing: {} }));
+        localStorage.setItem(mockKey(readPlatformPhase()), JSON.stringify({ storeVersion: MOCK_VERSION, state: { ...state, currentUserId: null, sessionRestored: false, typing: {} } } satisfies SavedEnvelope<StoreState>));
       } catch {
         // storage full or unavailable – it holds for this visit
       }
@@ -4014,7 +4143,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!growthRestored.current || !USES_MOCK_DATA) return;
     try {
-      localStorage.setItem(GROWTH_KEY, JSON.stringify(persistedGrowth(state)));
+      localStorage.setItem(GROWTH_KEY, JSON.stringify({ storeVersion: MOCK_VERSION, state: persistedGrowth(state) } satisfies SavedEnvelope<PersistedGrowth>));
     } catch {
       // storage full or unavailable – the data stays for this visit
     }
@@ -4493,6 +4622,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [threads],
   );
   const markHintSeen = useCallback((hint: string) => dispatch({ type: "markHintSeen", hint }), []);
+  const markNeedsSeen = useCallback((at: string, snapshot: Record<string, string>) => dispatch({ type: "markNeedsSeen", at, snapshot }), []);
   const addFriend = useCallback((otherId: string) => dispatch({ type: "addFriend", otherId }), []);
   const setSharePromptsOff = useCallback((off: boolean) => dispatch({ type: "setSharePromptsOff", off }), []);
   const recordReferral = useCallback((otherId: string) => dispatch({ type: "recordReferral", otherId }), []);
@@ -4806,6 +4936,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       markThreadRead,
       setChatTheme,
       markHintSeen,
+      markNeedsSeen,
       addFriend,
       setSharePromptsOff,
       recordReferral,
@@ -4923,7 +5054,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       decideAppeal,
       decideReport,
     }),
-    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, withdrawInvite, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, answerGroupInvite, removeGroupMember, addGroupLink, continueGroupAlone, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, joinOpenHouse, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, patchHouse, autoStartHouse, openFormingHouse, claimSharePaid, confirmSharePaid, addHouseTask, changeSpots, requestShares, updateHouseTask, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, spendCredit, recordReferral, setGroupPhoto, answerGroupPhoto, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, adminBlockOwner, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
+    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, withdrawInvite, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, answerGroupInvite, removeGroupMember, addGroupLink, continueGroupAlone, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, joinOpenHouse, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, markNeedsSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, patchHouse, autoStartHouse, openFormingHouse, claimSharePaid, confirmSharePaid, addHouseTask, changeSpots, requestShares, updateHouseTask, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, spendCredit, recordReferral, setGroupPhoto, answerGroupPhoto, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, adminBlockOwner, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
@@ -5101,6 +5232,21 @@ export function isThreadUnread(store: Pick<StoreState, "lastReadAt" | "currentUs
   return !readAt || lastMessageAt > readAt;
 }
 
+/**
+ * Unread as a CONVERSATION (the Messages badge, CLAUDE.md "Nachrichten vs. Aufgaben"): only what people wrote – Simpulo's system lines and cards
+ * (rent, "joined", lottery …) never count here; what they ask for is a task in the Houses badge. No event counts in both badges.
+ */
+function hasUnreadConversation(store: Pick<StoreState, "lastReadAt" | "currentUserId">, thread: Thread): boolean {
+  const me = store.currentUserId;
+  if (!me) return false;
+  let last: Message | undefined;
+  for (const m of thread.messages) if (m.senderId !== "system") last = m;
+  if (!last || last.senderId === me) return false;
+  const marks = [thread.lastReadAt?.[me], store.lastReadAt[thread.id]].filter((m): m is string => Boolean(m));
+  const readAt = marks.sort().at(-1);
+  return !readAt || last.createdAt > readAt;
+}
+
 /** How many of the current user's threads have unread messages (direct chats with people they blocked don't count). */
 export function unreadThreadCount(store: Pick<StoreState, "threads" | "lastReadAt" | "currentUserId" | "users">): number {
   const me = store.currentUserId;
@@ -5109,7 +5255,7 @@ export function unreadThreadCount(store: Pick<StoreState, "threads" | "lastReadA
   // (support, simpulo-{me}) is history only – it never counts into the badge (CLAUDE.md "Nachrichten vs. Aufgaben vs. House-Seite").
   const muted = settingsOf(store.users.find((u) => u.id === me)).mutedThreads ?? [];
   return store.threads.filter(
-    (t) => t.type !== "updates" && t.type !== "owner" && t.type !== "support" && t.participantIds.includes(me) && !muted.includes(t.id) && isThreadUnread(store, t) && !(t.type === "direct" && t.participantIds.some((id) => id !== me && isBlocked(store, id))),
+    (t) => t.type !== "updates" && t.type !== "owner" && t.type !== "support" && t.participantIds.includes(me) && !muted.includes(t.id) && hasUnreadConversation(store, t) && !(t.type === "direct" && t.participantIds.some((id) => id !== me && isBlocked(store, id))),
   ).length;
 }
 
@@ -5119,10 +5265,10 @@ export function unreadMessageCount(store: Pick<StoreState, "threads" | "lastRead
   if (!me) return 0;
   const muted = settingsOf(store.users.find((u) => u.id === me)).mutedThreads ?? [];
   return store.threads
-    .filter((t) => t.type !== "updates" && t.type !== "owner" && t.type !== "support" && t.participantIds.includes(me) && !muted.includes(t.id) && isThreadUnread(store, t) && !(t.type === "direct" && t.participantIds.some((id) => id !== me && isBlocked(store, id))))
+    .filter((t) => t.type !== "updates" && t.type !== "owner" && t.type !== "support" && t.participantIds.includes(me) && !muted.includes(t.id) && hasUnreadConversation(store, t) && !(t.type === "direct" && t.participantIds.some((id) => id !== me && isBlocked(store, id))))
     .reduce((sum, t) => {
       const readAt = t.lastReadAt?.[me];
-      return sum + Math.max(1, t.messages.filter((m) => m.senderId !== me && (!readAt || m.createdAt > readAt)).length);
+      return sum + Math.max(1, t.messages.filter((m) => m.senderId !== me && m.senderId !== "system" && (!readAt || m.createdAt > readAt)).length);
     }, 0);
 }
 

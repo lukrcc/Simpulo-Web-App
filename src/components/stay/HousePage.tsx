@@ -12,16 +12,15 @@
 //     Earlier seasons · the photo credit, right the sticky cost card (stay/HouseBody.tsx); "More houses like this" after it.
 // Phones: the capsule is a fixed bar at the bottom.
 import { useHydrated } from "@/lib/useHydrated";
-import { cardCoverOf, COVER_PHOTO_POOLS, coverCreditOf } from "@/lib/covers/getHouseCover";
-import { ChevronLeft, ChevronRight, Info, Lock, Share } from "lucide-react";
+import { COVER_PHOTO_POOLS, coverCreditOf } from "@/lib/covers/getHouseCover";
+import { ChevronLeft, ChevronDown, Info, Lock, MessageCircle, Share } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { MenuLayer } from "@/components/ui/MenuLayer";
 import { CountBadge } from "@/components/ui/CountBadge";
 import { getHouseCta, type HouseCta } from "@/lib/houseCta";
-import { hostManageHref } from "@/lib/houseTasks";
 import { memberStage } from "@/lib/joinFlow";
 import { buttonStyles } from "@/components/ui/ActionButton";
 import { useViewerPrice, useViewerPriceParts } from "@/components/ui/PriceLine";
@@ -31,7 +30,6 @@ import { useFormat } from "@/i18n/format";
 import { joinModeOf } from "@/lib/houseModel";
 import { useHouseOrigin } from "@/lib/houseOrigin";
 import { crewThreadId } from "@/lib/links";
-import { stayAccentOf } from "@/lib/stageTint";
 import { crewInOf, getCrew, isCrewMember, isInvitedTo, openRequestCount, useStore } from "@/lib/store";
 import { getOpenSpotsFor } from "@/lib/crewMix";
 import type { Stay, User } from "@/lib/types";
@@ -44,6 +42,12 @@ import { useToast } from "@/components/ui/Toast";
 import { JoinSheet } from "./JoinSheet";
 import { ManageRequestDialog, type RequestPanelSend } from "./RequestPanel";
 import { ProfileOriginProvider, type ProfileOrigin } from "@/components/profile/ProfileModal";
+import { getViewerState, type ViewerState } from "@/lib/viewerState";
+import { houseStateOf } from "@/lib/housePhase";
+import { HouseRoleSections } from "./HouseHub";
+import { CrewVotes } from "./CrewVotes";
+import { PaySheet } from "./PaySheet";
+import { useNow } from "@/lib/useNow";
 
 /** The head row's round buttons (♡ ⤴ ⋯): the home page's Saved/Theme style – the floating material, one height with the bar. */
 export const HEAD_ROUND = "material float-press grid size-11 shrink-0 place-items-center rounded-full text-ink md:size-(--float-top-h) [&_svg]:size-[18px]";
@@ -88,6 +92,14 @@ interface HousePageProps {
  *  Explore's headings (--page-margin, at most --explore-max wide); the content in it is left-aligned, never centred. */
 const HOUSE_WIDTH = "mx-auto w-[min(calc(100%-2*var(--page-margin)),var(--explore-max))]";
 
+/** Who looks at this House (lib/viewerState.ts) – the browser's: the server and the first render see a visitor (CLAUDE.md "Hydration"). */
+function useViewerState(stay: Stay): ViewerState {
+  const store = useStore();
+  const hydrated = useHydrated();
+  const me = hydrated ? store.currentUserId : null;
+  return getViewerState(stay, me, store, me !== null && me !== stay.hostId && isCrewMember(store, stay, me));
+}
+
 /** An auto-started House (CLAUDE.md "Find people – Auto-Start"): "Forming" – only its members see it; a member's "Open it" makes it request
  *  to join and lists it on Explore. */
 function FormingBanner({ stay }: { stay: Stay }) {
@@ -119,6 +131,25 @@ export function HousePage({ archive = false, stay, host, crew, cta, onRequest, o
   const tJoin = useTranslations("house.page.joinSheet");
   const tCtaPage = useTranslations("house.page.detail.cta");
   const me = hydrated ? store.currentUserId : null;
+  const viewer = useViewerState(stay);
+  const crewSide = viewer === "member" || viewer === "host";
+  // Paying (CLAUDE.md "Hausseite je Nutzerstatus"): the centred pay sheet is the ONE window this page opens.
+  const [paying, setPaying] = useState(false);
+  // Anchors (CLAUDE.md "Manage-Seite entfernt"): links land on #house-requests, #house-crew, #house-costs, #house-plan, #house-rules,
+  // #house-dates – the crew's sections only exist after the mount, so the page scrolls there itself once they're drawn.
+  useEffect(() => {
+    if (!crewSide) return;
+    const go = () => {
+      const id = window.location.hash.slice(1);
+      if (id.startsWith("house-")) document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    const frame = requestAnimationFrame(go);
+    window.addEventListener("hashchange", go);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", go);
+    };
+  }, [crewSide]);
   const mode = joinModeOf(stay);
   const tooMany = me !== null && mode !== "open" && openRequestCount(store.joinRequests, me) >= MAX_OPEN_REQUESTS;
   const canJoin = canRequest && Boolean(onRequest || onOpenRequest) && !tooMany;
@@ -143,11 +174,11 @@ export function HousePage({ archive = false, stay, host, crew, cta, onRequest, o
   );
   // A card opened on this page knows its House (CLAUDE.md "Profil-Popup: Aktionen nach Kontext"): "Request to join" opens this sheet.
   const profileOrigin = useMemo<ProfileOrigin>(() => ({ context: { kind: "house", stayId: stay.id }, onJoin: () => openJoin() }), [stay.id, openJoin]);
-  const capsule = archive ? null : <ActionCapsule stay={stay} cta={cta} canRequest={canRequest} onJoin={canRequest && (onRequest || onOpenRequest) ? () => openJoin() : undefined} onPay={onPay} onNotify={onNotify} />;
+  const capsule = archive ? null : <ActionCapsule stay={stay} viewer={viewer} cta={cta} canRequest={canRequest} onJoin={canRequest && (onRequest || onOpenRequest) ? () => openJoin() : undefined} onPay={() => (crewSide ? setPaying(true) : onPay?.())} onNotify={onNotify} />;
   return (
     <ProfileOriginProvider origin={profileOrigin}>
-    {/* The cover's colour for the details (CLAUDE.md "House-Seite: Kopf mit Cover, Details in Farbe"): icons, quote marks, the "for you" chips. */}
-    <div data-house-page style={houseColours(stay)} className="relative flex flex-col">
+    {/* No colour from the cover any more (CLAUDE.md "Hausseite je Nutzerstatus"): the page's ground, black text and buttons. */}
+    <div data-house-page data-viewer={viewer} className="relative flex flex-col">
       <HouseHeadBar stay={stay} capsule={capsule} onShare={onShare} moreMenu={moreMenu} />
       {/* Phones: the head row is fixed over the page (the mobile header steps aside) – this keeps its room; from 744px main keeps it (--header-h). */}
       <div aria-hidden className="h-[calc(var(--band-h)+72px)] md:hidden" />
@@ -157,7 +188,19 @@ export function HousePage({ archive = false, stay, host, crew, cta, onRequest, o
         {stay.forming && <FormingBanner stay={stay} />}
         {/* The crew first (CLAUDE.md "House-Detailseite: Crew first"): a full-bleed row like Explore's, the host the first card. */}
         {archive ? <LivedHere count={crew.length} /> : <CrewRow stay={stay} crew={crew} onJoin={openJoin} />}
-        {!archive && <HostRequestsCard stay={stay} />}
+        {/* The crew's page (CLAUDE.md "Hausseite je Nutzerstatus"): a member or the host sees the phase, Plan, Costs, Rules and the dates –
+            the host the requests first; the public details fold away at the bottom. A visitor (and who asked) sees the details as before. */}
+        {crewSide && !archive && (
+          <>
+            {stay.accommodationVote && !stay.accommodationVote.closedAt && !stay.accommodationVote.decidedOptionId && (
+              <div id="house-vote" className="max-w-[760px] scroll-mt-[calc(var(--header-total)+96px)] empty:hidden">
+                <CrewVotes stay={stay} />
+              </div>
+            )}
+            <HouseRoleSections stay={stay} role={viewer === "host" ? "host" : "member"} />
+          </>
+        )}
+        <HouseDetailsFold folded={crewSide && !archive}>
         {/* Two columns from 1024px (CLAUDE.md "House-Seite: linksbündig, Fakten-Panel, Extras"): left the quote and the details, right the
             facts panel (not sticky – it stands level with the first detail block). Under 1024px one column – the panel right after the quote. */}
         <div data-house-sections className="flex w-full min-w-0 flex-col gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(340px,440px)] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-0">
@@ -175,14 +218,16 @@ export function HousePage({ archive = false, stay, host, crew, cta, onRequest, o
           <HouseFactsPanel stay={stay} className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start" />
           <div className="flex min-w-0 flex-col gap-10 lg:col-start-1 lg:row-start-2">
             <HouseDetailsLeft stay={stay} />
-            {extras}
+            {!crewSide && extras}
             <EarlierSeasons stay={stay} />
             {/* The pool picture's credit (CLAUDE.md "Titelbilder aus kuratierten Themen-Pools"): small at the foot, never on cards. */}
             {COVER_PHOTO_POOLS && <PoolCredit src={housePhotos(stay, host ?? undefined)[0]} />}
           </div>
         </div>
+        </HouseDetailsFold>
         {after}
       </div>
+      {crewSide && <PaySheet stay={stay} open={paying} onClose={() => setPaying(false)} />}
       {joining && onSendRequest && (
         <JoinSheet
           stay={stay}
@@ -243,7 +288,7 @@ function HouseHeadBar({ stay, capsule, onShare, moreMenu }: { stay: Stay; capsul
       data-house-head-bar
       data-scrolled={scrolled || undefined}
       className={cn(
-        "fixed inset-x-0 top-0 z-40 bg-[color-mix(in_srgb,var(--house-tint,var(--bg))_90%,transparent)] pb-3 pt-[calc(var(--band-h)+12px)] backdrop-blur-md transition-[border-color] duration-150 md:pb-4",
+        "fixed inset-x-0 top-0 z-40 bg-[color-mix(in_srgb,var(--bg)_90%,transparent)] pb-3 pt-[calc(var(--band-h)+12px)] backdrop-blur-md transition-[border-color] duration-150 md:pb-4",
         "border-b",
         scrolled ? "border-line" : "border-transparent",
       )}
@@ -268,13 +313,93 @@ function HouseHeadBar({ stay, capsule, onShare, moreMenu }: { stay: Stay; capsul
   );
 }
 
+/** The capsule's shell: black with light text (--action-bg / --action-text), one height with the head row. */
+const CAPSULE_SHELL = "flex h-12 max-w-full items-center gap-3 rounded-full bg-(--action-bg) p-1 text-(--action-text) shadow-(--material-shadow) md:h-(--float-top-h)";
+
+/**
+ * The capsule of who asked, a member and the host (CLAUDE.md "Hausseite je Nutzerstatus") – always exactly ONE next step:
+ * requested "Requested · waiting for {host}" + "Withdraw" · member, from the House's phase (lib/housePhase.ts): "Your step: pay €990 →"
+ * (the pay sheet), "Vote on the place →", "All set · moving in in X days", else what the crew waits for · the host: "3 requests ↓" (to the
+ * requests), else like a member. Members and the host also get the chat as a round button in the capsule.
+ */
+function CrewCapsule({ stay, viewer, info, onPay, onWithdraw, withdrawRef }: { stay: Stay; viewer: Exclude<ViewerState, "visitor">; info: ReactNode; onPay?: () => void; onWithdraw: () => void; withdrawRef: React.RefObject<HTMLButtonElement | null> }) {
+  const t = useTranslations("house.page.detail.viewer");
+  const tStatus = useTranslations("houseHub.status");
+  const store = useStore();
+  const now = useNow();
+  const host = store.users.find((u) => u.id === stay.hostId);
+  const hostName = host ? firstName(host) : "";
+  const crewIn = crewInOf(store, stay);
+  const state = houseStateOf(stay, store.payments, crewIn, store.currentUserId);
+  const requests = store.joinRequests.filter((r) => r.stayId === stay.id && (r.status === "pending" || r.status === "waitlist_requested")).length;
+  const today = now === null ? null : new Date(now).toISOString().slice(0, 10);
+  const daysTo = today ? Math.round((Date.parse(`${stay.startDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : null;
+  const vote = stay.accommodationVote && !stay.accommodationVote.closedAt && !stay.accommodationVote.decidedOptionId;
+  const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const money = (amount: number) => {
+    try {
+      return new Intl.NumberFormat("en", { style: "currency", currency: stay.currency, maximumFractionDigits: 0 }).format(amount);
+    } catch {
+      return `${amount} ${stay.currency}`;
+    }
+  };
+
+  if (viewer === "requested")
+    return (
+      <div data-house-capsule="requested" className={CAPSULE_SHELL}>
+        {info}
+        <span aria-hidden className="text-small text-(--action-text)/60">·</span>
+        <span className="min-w-0 truncate text-small font-medium">{t("waiting", { host: hostName })}</span>
+        <button ref={withdrawRef} type="button" onClick={onWithdraw} aria-haspopup="menu" className="shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-small font-semibold underline-offset-4 hover:underline">
+          {t("withdraw")}
+        </button>
+      </div>
+    );
+
+  // The ONE step (an arrow when it does something): pay → the pay sheet, the vote, the host's requests; else a quiet line.
+  const step: { text: string; run?: () => void; down?: boolean } =
+    viewer === "host" && requests > 0 ? { text: t("requests", { count: requests }), run: () => scrollTo("house-requests"), down: true }
+    : state.payOpen && state.amount !== null ? { text: t("pay", { amount: money(state.amount) }), run: onPay }
+    : state.phase === "place" && vote ? { text: t("vote"), run: () => scrollTo("house-vote") }
+    : state.phase === "movein" ? { text: daysTo !== null && daysTo > 0 ? t("allSetIn", { count: daysTo }) : t("allSet") }
+    : state.phase === "crew" ? { text: tStatus("waitCrew", { count: Math.max(0, stay.spotsTotal - crewIn) }) }
+    : state.phase === "place" ? { text: viewer === "host" ? tStatus("hostPlace") : tStatus("waitPlace", { name: hostName }) }
+    : state.phase === "costs" ? { text: viewer === "host" ? tStatus("hostCosts") : tStatus("waitCosts", { name: hostName }) }
+    : { text: tStatus("waitPay", { count: Math.max(0, state.count - state.paid) }) };
+  const body = (
+    <>
+      {info}
+      <span aria-hidden className="text-small text-(--action-text)/60">·</span>
+      <span data-capsule-action className={cn("inline-flex min-w-0 items-center gap-1 whitespace-nowrap text-small", step.run ? "font-semibold" : "font-medium text-(--action-text)/80")}>
+        <span className="truncate">{step.text}</span>
+        {step.run && <span aria-hidden className="text-signal">{step.down ? "↓" : "→"}</span>}
+      </span>
+    </>
+  );
+  return (
+    <div data-house-capsule={viewer} className={cn(CAPSULE_SHELL, "pr-1")}>
+      {step.run ? (
+        <button type="button" onClick={step.run} className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-full pr-2 text-left transition-colors hover:bg-(--action-hover)">
+          {body}
+        </button>
+      ) : (
+        <span className="flex min-w-0 flex-1 items-center gap-3 pr-2">{body}</span>
+      )}
+      {/* The House chat, one tap (members and the host). */}
+      <Link href={`/messages/${crewThreadId(stay.id)}`} aria-label={t("chat")} className="grid size-10 shrink-0 place-items-center rounded-full bg-(--action-text)/12 transition-colors hover:bg-(--action-text)/20">
+        <MessageCircle aria-hidden className="size-[18px]" />
+      </Link>
+    </div>
+  );
+}
+
 /**
  * The action capsule (CLAUDE.md "House-Detailseite neu"): "€X pp · N spots left · date | Action" – the WHOLE capsule is one button, its
  * action from getHouseCta: Request to join / Join · Requested (a tap shows the request – details, cancel) · Pay your share · Open chat ·
  * Manage House (+ a badge of open requests) · Notify me (full). Invite only: the same line, no button. Every other state (an invite, a
  * waitlist offer, an example …): the line and StayDetail's own action.
  */
-function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { stay: Stay; cta: ReactNode; canRequest: boolean; /** Opens the page's join sheet (after sign-in, quick intro and ID check) */ onJoin?: () => void; onPay?: () => void; onNotify?: () => void }) {
+function ActionCapsule({ stay, viewer, cta, canRequest, onJoin, onPay, onNotify }: { stay: Stay; viewer: ViewerState; cta: ReactNode; canRequest: boolean; /** Opens the page's join sheet (after sign-in, quick intro and ID check) */ onJoin?: () => void; onPay?: () => void; onNotify?: () => void }) {
   const t = useTranslations("house.page.detail");
   const tCta = useTranslations("house.page.detail.cta");
   const tCommon = useTranslations("common");
@@ -286,7 +411,7 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
   const [reqMenu, setReqMenu] = useState(false);
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
   const [manage, setManage] = useState(false);
-  const capsuleRef = useRef<HTMLButtonElement>(null);
+  const capsuleRef = useRef<HTMLButtonElement | null>(null);
   const reqPanel = useRef<HTMLDivElement>(null);
   const tWithdraw = useTranslations("withdraw");
   const tRow = useTranslations("house.page.detail.crewRow");
@@ -313,7 +438,7 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
     isHost,
     isIn,
     asked,
-    // Never a payment on the public page (CLAUDE.md "Beitreten und Bezahlen getrennt"): a member's way in is the chat / the House area.
+    // A member's or the host's capsule is CrewCapsule (CLAUDE.md "Hausseite je Nutzerstatus") – this one is a visitor's.
     paymentDue: false,
     spotsLeft: left,
     joinMode: mode,
@@ -338,7 +463,7 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
       case "chat":
         return router.push(`/messages/${crewThreadId(stay.id)}`);
       case "manage":
-        return router.push(hostManageHref(stay, action.badge ? "requests" : undefined));
+        return document.getElementById("house-requests")?.scrollIntoView({ behavior: "smooth", block: "start" });
       case "notify":
         return onNotify?.();
     }
@@ -349,11 +474,11 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
   const priceInfo = [t("priceLine", { price: price.amount ?? price.label, est: price.estimated ? "yes" : "no" }), t("includesFee"), ...(price.cap ? [t("max", { price: price.cap })] : []), ...(price.atCrew ? [tCommon("priceAtCrew", { count: price.atCrew })] : []), ...(freeToAsk ? [t("payAfter")] : [])].join(" · ");
   const label = action.kind === "other" ? null : tCta(action.kind);
   const info = (
-    <span className="flex min-w-0 items-center gap-2 pl-3 text-small text-muted md:pl-4">
+    <span className="flex min-w-0 items-center gap-2 pl-3 text-small text-(--action-text)/70 md:pl-4">
       {/* "≈ €990 pp · 3 free · 1 Feb – 3 Mar" (CLAUDE.md "House-Seite: freie Plätze als Einzelkarten"): "≈" for an estimate or a
           conversion, no "est.", no "at 5 of 5" – that's in the ⓘ. */}
       <span className="whitespace-nowrap" data-tooltip-info={priceInfo}>
-        <span className="text-body font-semibold tabular-nums text-ink">{price.amount && price.estimated && !price.amount.startsWith("≈") ? `≈ ${price.amount}` : (price.amount ?? price.label)}</span>
+        <span className="text-body font-semibold tabular-nums text-(--action-text)">{price.amount && price.estimated && !price.amount.startsWith("≈") ? `≈ ${price.amount}` : (price.amount ?? price.label)}</span>
         {price.amount && <span>{` ${tCommon("pp")}`}</span>}
       </span>
       <span aria-hidden>·</span>
@@ -362,11 +487,12 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
       <span className="whitespace-nowrap max-lg:hidden">{format.stayDates(stay)}</span>
     </span>
   );
-  // A light tint of the House's colour instead of plain white (CLAUDE.md "House-Seite: freie Plätze als Einzelkarten"), light and dark.
-  const shell = "flex h-12 max-w-full items-center gap-3 rounded-full bg-[color-mix(in_oklab,var(--house-accent,var(--text-muted))_14%,var(--surface-elevated))] p-1 shadow-(--material-shadow) md:h-(--float-top-h)";
+  // Black, the text light (CLAUDE.md "Hausseite je Nutzerstatus"): --action-bg / --action-text – in dark mode the other way round.
+  const shell = CAPSULE_SHELL;
 
   let capsule: ReactNode;
-  if (action.kind === "other")
+  if (viewer !== "visitor") capsule = <CrewCapsule stay={stay} viewer={viewer} info={info} onPay={onPay} onWithdraw={() => { setConfirmWithdraw(true); setReqMenu(true); }} withdrawRef={capsuleRef} />;
+  else if (action.kind === "other")
     capsule = (
       // The WHOLE capsule is the button here too (CLAUDE.md "House-Seite: freie Plätze als Einzelkarten" – the regression of a black inner
       // button): the page's own action shows as text after a dot; a click anywhere on the capsule runs it.
@@ -378,11 +504,11 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
           const inner = (e.currentTarget as HTMLElement).querySelector<HTMLElement>("[data-capsule-action] :is(button, a)");
           if (inner && !inner.contains(e.target as Node)) inner.click();
         }}
-        className={cn(shell, "group cursor-pointer overflow-x-auto pr-4 transition-[filter] duration-150 [scrollbar-width:none] hover:brightness-[0.97] md:overflow-visible dark:hover:brightness-110")}
+        className={cn(shell, "group cursor-pointer overflow-x-auto pr-4 transition-colors duration-150 [scrollbar-width:none] hover:bg-(--action-hover) md:overflow-visible")}
       >
         {info}
-        <span aria-hidden className="text-small text-muted">·</span>
-        <span data-capsule-action className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-small font-semibold text-ink [&_:is(button,a)]:h-auto! [&_:is(button,a)]:min-h-0! [&_:is(button,a)]:min-w-0! [&_:is(button,a)]:bg-transparent! [&_:is(button,a)]:p-0! [&_:is(button,a)]:text-small! [&_:is(button,a)]:font-semibold! [&_:is(button,a)]:text-ink! [&_:is(button,a)]:shadow-none! [&_svg]:hidden">
+        <span aria-hidden className="text-small text-(--action-text)/60">·</span>
+        <span data-capsule-action className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-small font-semibold text-(--action-text) [&_:is(button,a)]:h-auto! [&_:is(button,a)]:min-h-0! [&_:is(button,a)]:min-w-0! [&_:is(button,a)]:bg-transparent! [&_:is(button,a)]:p-0! [&_:is(button,a)]:text-small! [&_:is(button,a)]:font-semibold! [&_:is(button,a)]:text-(--action-text)! [&_:is(button,a)]:shadow-none! [&_svg]:hidden">
           {cta}
           <span aria-hidden className="text-signal">→</span>
         </span>
@@ -392,7 +518,7 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
     capsule = (
       <div data-house-capsule="tooMany" role="region" aria-label={tCta("region")} className={shell}>
         {info}
-        <span className="flex min-w-0 items-center gap-1.5 pr-4 text-small text-muted">
+        <span className="flex min-w-0 items-center gap-1.5 pr-4 text-small text-(--action-text)/70">
           <span className="truncate" data-tooltip-info={tCta("tooManyLong", { count: MAX_OPEN_REQUESTS })}>
             {tCta("tooMany", { count: MAX_OPEN_REQUESTS })}
           </span>
@@ -403,11 +529,11 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
     capsule = (
       <div data-house-capsule="noSpot" role="region" aria-label={tCta("region")} className={shell}>
         {info}
-        <span aria-hidden className="text-small text-muted">·</span>
-        <span aria-disabled className="whitespace-nowrap text-small font-medium text-muted">
+        <span aria-hidden className="text-small text-(--action-text)/60">·</span>
+        <span aria-disabled className="whitespace-nowrap text-small font-medium text-(--action-text)/60">
           {label}
         </span>
-        <span className="flex shrink-0 items-center gap-1 pr-2 text-small text-muted" data-tooltip-info={tCta("noSpotHint")}>
+        <span className="flex shrink-0 items-center gap-1 pr-2 text-small text-(--action-text)/70" data-tooltip-info={tCta("noSpotHint")}>
           <SaveButton stay={stay} variant="surface" />
         </span>
       </div>
@@ -416,7 +542,7 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
     capsule = (
       <div data-house-capsule="inviteOnly" role="region" aria-label={tCta("region")} className={shell}>
         {info}
-        <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap pr-4 text-small text-muted">
+        <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap pr-4 text-small text-(--action-text)/70">
           <Lock aria-hidden className="size-3.5" strokeWidth={2} />
           {label}
         </span>
@@ -426,11 +552,11 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
     const strong = action.kind === "request" || action.kind === "join" || action.kind === "pay" || action.kind === "chat" || action.kind === "manage";
     capsule = (
       // The WHOLE capsule is the button – the price, the spots and the date say what it is about, the text after the dot what it does.
-      <button ref={capsuleRef} type="button" onClick={run} aria-expanded={action.kind === "requested" ? reqMenu : undefined} data-house-capsule={action.kind} data-preview-action aria-haspopup={action.kind === "request" ? "dialog" : action.kind === "requested" ? "menu" : undefined} className={cn(shell, "float-press group cursor-pointer text-left transition-[filter] duration-150 hover:brightness-[0.97] dark:hover:brightness-110")}>
+      <button ref={capsuleRef} type="button" onClick={run} aria-expanded={action.kind === "requested" ? reqMenu : undefined} data-house-capsule={action.kind} data-preview-action aria-haspopup={action.kind === "request" ? "dialog" : action.kind === "requested" ? "menu" : undefined} className={cn(shell, "float-press group cursor-pointer text-left transition-colors duration-150 hover:bg-(--action-hover)")}>
         {info}
         {/* No inner button (CLAUDE.md "House-Seite: Kopf nur Chip + Titel"): the action as text, after a dot – the capsule is the button. */}
-        <span aria-hidden className="text-small text-muted">·</span>
-        <span data-capsule-action className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap pr-4 text-small text-ink", strong ? "font-semibold" : "font-medium")}>
+        <span aria-hidden className="text-small text-(--action-text)/60">·</span>
+        <span data-capsule-action className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap pr-4 text-small text-(--action-text)", strong ? "font-semibold" : "font-medium")}>
           {label}
           {strong && <span aria-hidden className="text-signal">→</span>}
           {action.badge ? <CountBadge count={action.badge} inline label={tCta("badge", { count: action.badge })} className="ml-1.5" /> : null}
@@ -530,33 +656,13 @@ function ActionCapsule({ stay, cta, canRequest, onJoin, onPay, onNotify }: { sta
   );
 }
 
-/** The host's open requests as a narrow card under the hero (CLAUDE.md "House-Detailseite neu") – none, no card. */
-function HostRequestsCard({ stay }: { stay: Stay }) {
-  const t = useTranslations("house.page.detail.cta");
-  const store = useStore();
-  const hydrated = useHydrated();
-  if (!hydrated || store.currentUserId !== stay.hostId) return null;
-  const open = store.joinRequests.filter((r) => r.stayId === stay.id && (r.status === "pending" || r.status === "waitlist_requested")).length;
-  if (open === 0) return null;
-  return (
-    <Link href={hostManageHref(stay, "requests")} data-host-requests className="flex max-w-[720px] items-center justify-between gap-3 rounded-(--card-radius) bg-(--surface) px-5 py-4 shadow-(--shadow-sm) transition-transform duration-150 hover:scale-[0.99]">
-      <span className="flex items-center gap-3 text-body font-semibold text-ink">
-        <span aria-hidden className="size-2 rounded-full bg-(--badge-red)" />
-        {t("requestsToReview", { count: open })}
-      </span>
-      <ChevronRight aria-hidden className="size-5 text-muted" />
-    </Link>
-  );
-}
-
 /**
  * The head (CLAUDE.md "House-Seite: linksbündig, Fakten-Panel, Extras"): only the title, left on Explore's edge – the crew row follows. Behind
- * it, full-bleed, the warm gradient from the cover's colour (--house-tint) fading into the page; the head row above carries the same tint.
+ * it the page's ground – no tint from the cover any more (CLAUDE.md "Hausseite je Nutzerstatus").
  */
 function HouseHead({ stay }: { stay: Stay }) {
   return (
     <div data-house-head className="relative">
-      <div aria-hidden data-house-head-tint className="pointer-events-none absolute inset-x-[calc(50%-50vw)] -top-[calc(var(--header-h)+120px)] bottom-[-160px] -z-10 bg-linear-to-b from-(--house-tint) to-(--bg)" />
       <div className={cn(HOUSE_WIDTH, "pt-6")}>
         {/* About a third smaller than the display size (text-hero: 32px phones → 44px desktop), at most two lines, no icon beside it. */}
         <h1 id="house-title" className="line-clamp-2 max-w-[28ch] pb-[0.1em] text-hero text-ink [text-wrap:balance]">
@@ -567,22 +673,19 @@ function HouseHead({ stay }: { stay: Stay }) {
   );
 }
 
-/**
- * The page's colours (CLAUDE.md "House-Seite: linksbündig, Fakten-Panel, Extras"): --house-accent – the cover's colour (icons, quote marks,
- * the capsules' tint); --house-tint – a warm, clear wash of it over the page (a touch of the brand's warmth), behind the head row and the head.
- * Light and dark the same mix over --bg.
- */
-function houseColours(stay: Stay): CSSProperties {
-  const accent = stayAccentOf(stay, houseCoverSrc(stay));
-  // Stronger and warm (CLAUDE.md "House-Seite: freie Plätze als Einzelkarten"): the cover's colour with more of the brand's warmth, 58 %
-  // over the page – in light mode visibly warm, never grey; without a cover colour the brand's warmth alone.
-  const tint = `color-mix(in oklab, color-mix(in oklab, ${accent ?? "var(--signal)"} 68%, var(--signal)) var(--house-tint-mix, 58%), var(--bg))`;
-  return { "--house-accent": accent ?? "var(--text-muted)", "--house-tint": tint } as CSSProperties;
-}
-
-/** The cover the head shows and its colour is read from – the card's picture (never a listing's), else the House's first photo. */
-function houseCoverSrc(stay: Stay): string | undefined {
-  return cardCoverOf(stay)?.src ?? housePhotos(stay)[0];
+/** The public details for the crew (CLAUDE.md "Hausseite je Nutzerstatus"): folded at the very bottom – "About this House ▾". */
+function HouseDetailsFold({ folded, children }: { folded: boolean; children: ReactNode }) {
+  const t = useTranslations("house.page.detail.viewer");
+  if (!folded) return <>{children}</>;
+  return (
+    <details data-house-details-fold className="group order-last flex flex-col">
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-2 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
+        {t("aboutHouse")}
+        <ChevronDown aria-hidden className="size-4 text-muted transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="pt-6">{children}</div>
+    </details>
+  );
 }
 
 /** "Photo: <photographer> / <source>", both linked to the photo's page – Pixabay and Pexels ask for no more (credit welcome, link back). */

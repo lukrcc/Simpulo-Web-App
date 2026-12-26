@@ -320,6 +320,9 @@ export interface UserSettings {
   consents?: ConsentRecord[];
   /** One-time hints this person has seen ("chatTheme": "New: pick your chat background") – never shown again, on any device */
   seenHints?: string[];
+  /** CLAUDE.md "Houses-Badge = neue Needs-you-Einträge": when the Houses tab was last opened, and its entries then (key → signature, lib/needsSeen.ts) */
+  lastSeenNeedsAt?: string;
+  seenNeeds?: Record<string, string>;
   /** CLAUDE.md "Teilen aus der App": "Don't suggest sharing" – no share prompts any more (Settings › General too) */
   sharePromptsOff?: boolean;
   /** "Invite a friend": credit from friends who signed up through the personal link (EUR, mock – config/referral.ts) */
@@ -756,6 +759,8 @@ export interface Stay {
   sharesRequestedAt?: string;
   /** The share per person the host asked for (a newcomer after the request owes the same) */
   sharePerPerson?: number;
+  /** ⚠ MOCK: an overdue share that stays open for the demo – settlePayments doesn't release the spot (Founder House Lisbon) */
+  demoOverdue?: true;
   /** Only ID-verified guests can request (the host's choice; voluntary verification, see CLAUDE.md "Verifizierung") */
   verifiedGuestsOnly?: boolean;
   /** The host's own photo of the place – the accommodation tile uses it when the link has no picture */
@@ -1098,7 +1103,7 @@ export type ChatCard =
  * – payments and booking status stay on the House page, never in the chat.
  */
 export type SystemEventKey =
-  | 'joined' | 'left' | 'removed' | 'closed' | 'crewComplete' | 'bookingConfirmed' | 'addressShared' | 'refund'
+  | 'joined' | 'paid' | 'left' | 'removed' | 'closed' | 'crewComplete' | 'bookingConfirmed' | 'addressShared' | 'refund'
   | 'searchHouseOpened' | 'accommodationDecided' | 'datesDecided' | 'paymentLapsed'
   /** To the guest alone, in the direct chat with the host: they were removed / their 48 hours to pay ran out */
   | 'youWereRemoved' | 'yourPaymentLapsed' | 'youWereRemovedModeration'

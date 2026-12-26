@@ -41,7 +41,7 @@ export function NotificationItem({ notification, onOpen, onRead }: { notificatio
   const type = typeOf(notification);
   const Icon = ICONS[type] ?? Bell;
   const unread = !notification.readAt;
-  const href = hrefOf(notification, store.stays, store.currentUserId);
+  const href = hrefOf(notification, store.stays);
 
   // A ListRow: type icon, title (semibold while unread), text, then the relative time and the unread dot on the right.
   const body = (

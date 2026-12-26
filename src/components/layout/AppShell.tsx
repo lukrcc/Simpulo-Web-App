@@ -1,3 +1,4 @@
+import { NoticeToast } from "@/components/notifications/NoticeToast";
 import { CoverReviewBridge } from "@/components/CoverReviewBridge";
 import { MoveInHost } from "@/components/checkout/MoveInHost";
 import { SearchShortcut } from "@/components/explore/SearchShortcut";
@@ -37,6 +38,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       <CoverReviewBridge />
       <Suspense fallback={null}>
         <HelpFeedbackSheet />
+      </Suspense>
+      {/* In-app notifications as a toast (CLAUDE.md "In-App-Benachrichtigungen") – reads the path, so its own boundary. */}
+      <Suspense fallback={null}>
+        <NoticeToast />
       </Suspense>
       {/* ⌘K / "/" → Explore's search, on every page (CLAUDE.md "Logo-Pille überall gleich"). */}
       <Suspense fallback={null}>

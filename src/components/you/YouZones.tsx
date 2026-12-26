@@ -6,27 +6,20 @@
 //   Zone 2 "Your Houses" – Going · Hosting · Searching · Drafts as capsules with their number, one row of Explore-sized cards running to the
 //   right edge, a last "+ New" card; "€ Money →" with a short line beside the tabs. Payments stand only under Needs you, never on a card.
 import { CountBadge } from "@/components/ui/CountBadge";
-import { IDEA_HOST_THRESHOLD, interestedOf } from "@/lib/ideas";
-import { startHref } from "@/lib/startSuggested";
-import { Clock, Lightbulb } from "lucide-react";
-import { readDrafts } from "@/components/create/model";
-import { DRAFT_EXPIRY_DAYS, DRAFT_EXPIRY_WARN_DAYS } from "@/config/policies";
-import { useHydrated } from "@/lib/useHydrated";
-import { CalendarDays, ChevronRight, Compass, CreditCard, Dices, House, MessageCircle, Plus, ShieldCheck, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { ArrowRight, ChevronRight, Compass, MessageCircle, Plus, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { MAX_ACTIVE_SEARCHES } from "@/config/go";
+import { NEEDS_SHOWN } from "@/config/policies";
+import { useNow } from "@/lib/useNow";
 import { useEffect, useState, type ReactNode } from "react";
-import { GetAppBanner } from "@/components/GetAppBanner";
-import { CardStatusAction, CardStatusChip, HouseCard } from "@/components/HouseCard";
+import { CardStatusChip, HouseCard } from "@/components/HouseCard";
 import { useMonthName } from "@/components/explore/SearchFields";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
-import { ComingRow, type UpLine } from "@/components/yourhouses/ComingUp";
-import { useStatusText, useTaskLabel } from "@/components/yourhouses/houseStatus";
+import { useStatusText } from "@/components/yourhouses/houseStatus";
 import { NextStepCard } from "@/components/yourhouses/NextStepCard";
 import { Img } from "@/components/ui/Img";
-import { Sheet } from "@/components/ui/Sheet";
 import { Shelf } from "@/components/ui/Shelf";
 import { useFormat } from "@/i18n/format";
 import { getPlaceImage } from "@/lib/data/placeImage";
@@ -34,21 +27,17 @@ import { deleteFindSearch, saveFindSearch, type FindSearch, type SearchStatus } 
 import { MoreMenu } from "@/components/ui/MoreMenu";
 import { useToast } from "@/components/ui/Toast";
 import { useSearchStates } from "@/lib/searchLifecycle";
-import { areaHref, focusOfTask, hubHref, tabOfFocus } from "@/lib/houseTasks";
 import { useCardTask } from "@/lib/needsYou";
-import { allHouseNeeds } from "@/lib/houseNeeds";
+import { houseHref } from "@/lib/houseTasks";
+import { useNeedRows, type NeedRow } from "@/components/layout/header/NeedsDropdown";
+import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { CAPSULE, CAPSULE_OFF, CAPSULE_ON } from "@/components/you/capsule";
 import { shortNameOf } from "@/lib/shortName";
-import { crewInOf, crewThreadId, findUser, getCrew, getCrewThread, isThreadUnread, useStore } from "@/lib/store";
+import { crewThreadId, findUser, getCrew, getCrewThread, isThreadUnread, settingsOf, useStore } from "@/lib/store";
+import { isNewNeed, needsSnapshot } from "@/lib/needsSeen";
+import { useNeedEntries } from "@/lib/useNeedEntries";
 import type { JoinRequest, Stay } from "@/lib/types";
-import { cn, housePhotos } from "@/lib/utils";
-
-/** How many lines "Needs you" shows (the rest lives in Messages and the Houses). */
-const NEEDS_MAX = 5;
-/** How many dates the "Next up" timeline shows before "See all N →". */
-const NEXT_MAX = 3;
-/** "Due soon" for the orange: within two days. */
-const SOON_MS = 2 * 86_400_000;
+import { cn, openSpots } from "@/lib/utils";
 
 export interface YouHouseItem {
   key: string;
@@ -105,198 +94,176 @@ export function ChatButton({ label, unread = 0, onClick, href, tone = "image" }:
 
 // ─── Zone 1 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-type NeedLine = { key: string; title: string; house?: string; due?: string; href?: string; onClick?: () => void; icon: LucideIcon; photo?: string; badge?: number };
+/** Who asks to join: at most 3 faces stacked, a 2px ring in the card's colour, "+n" for more. */
+function FaceStack({ people }: { people: NonNullable<NeedRow["people"]> }) {
+  const shown = people.slice(0, 3);
+  const more = people.length - shown.length;
+  return (
+    <span data-need-faces className="flex shrink-0 items-center -space-x-2">
+      {shown.map((p) => (
+        <PersonPhoto key={p.id} src={p.src} alt="" name={p.name} size={32} className="size-8 rounded-full ring-2 ring-(--group-bg)" />
+      ))}
+      {more > 0 && <span className="grid size-8 place-items-center rounded-full bg-(--fill) text-nav-group font-semibold text-ink ring-2 ring-(--group-bg)">+{more}</span>}
+    </span>
+  );
+}
 
-/** Payments, join requests, the draw, the ID check – at most five, the most urgent first. Overdue / due today red, due soon orange, else grey. */
-function NeedsYou({ lines, now }: { lines: NeedLine[]; now: string }) {
+/**
+ * Needs you, the full width (CLAUDE.md "Houses-Tab auf zwei Bereiche"): the SAME rows as the Houses badge and its dropdown (useNeedRows) –
+ * all of them, so the badge's number is this list's length. The action right in the line: one request → Accept · Decline; more → the
+ * faces + "3 want to join" → the House page's requests; pay → "Pay" opens the pay sheet here; the rest → an arrow to the House page.
+ * Overdue → due today → the rest. Empty: one line "You're all caught up".
+ */
+function NeedsYou({ rows, now, fresh }: { rows: NeedRow[]; now: string; fresh: ReadonlySet<string> }) {
   const t = useTranslations("you.zones");
+  // More than NEEDS_SHOWN: the first ones and "Show all x" (opens in place).
+  const [all, setAll] = useState(false);
+  const shown = all ? rows : rows.slice(0, NEEDS_SHOWN);
+  const store = useStore();
+  const router = useRouter();
   const f = useFormat();
   const today = now.slice(0, 10);
-  const dueOf = (due?: string): { label: string; tone: "red" | "orange" | "grey" } | null => {
+  const dueOf = (due?: string): { label: string; red: boolean } | null => {
     if (!due) return null;
-    if (due.slice(0, 10) < today) return { label: t("overdue"), tone: "red" };
-    if (due.slice(0, 10) === today) return { label: t("dueToday"), tone: "grey" };
-    return { label: t("dueOn", { date: f.day(due) }), tone: "grey" };
+    if (due.slice(0, 10) < today) return { label: t("overdue"), red: true };
+    if (due.slice(0, 10) === today) return { label: t("dueToday"), red: false };
+    return { label: t("dueOn", { date: f.day(due) }), red: false };
   };
+  const pill = "h-9 shrink-0 rounded-full border border-(--line) px-4 text-nav font-semibold text-ink transition-colors hover:border-ink/40 disabled:opacity-40";
   return (
-    <section aria-labelledby="needs-you-title" data-needs-you className="flex min-w-0 flex-col gap-3">
+    <section aria-labelledby="needs-you-title" data-needs-you className="page-grid flex flex-col gap-3">
       <h2 id="needs-you-title" className="text-row text-ink">
         {t("needsYou")}
       </h2>
-      <div className="flex flex-1 flex-col rounded-(--card-radius) bg-(--group-bg) p-3">
-        {lines.length === 0 ? (
-          <p data-needs-empty className="px-2 py-4 text-body text-muted">
+      <div className="rounded-(--card-radius) bg-(--group-bg) p-3">
+        {rows.length === 0 ? (
+          <p data-needs-empty className="px-2 py-3 text-body text-muted">
             {t("needsEmpty")}
           </p>
         ) : (
           <ul className="flex flex-col">
-            {lines.map((l) => {
-              const due = dueOf(l.due);
-              const body = (
+            {shown.map((r) => {
+              const due = dueOf(r.due);
+              const Icon = r.icon;
+              const head = (
                 <>
-                  <span className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-(--fill) text-muted">
-                    {l.photo ? <Img src={l.photo} alt="" fill sizes="40px" className="object-cover" /> : <l.icon aria-hidden className="size-[18px]" strokeWidth={1.9} />}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body font-medium text-ink">{l.title}</span>
-                    {l.house && <span className="block truncate text-small text-muted">{l.house}</span>}
-                  </span>
-                  {l.badge ? (
-                    <CountBadge count={l.badge} inline />
+                  {/* New since the last visit: a dot left of the icon – stays while the tab is open, gone on the next visit. */}
+                  <span aria-hidden data-need-new={fresh.has(r.key) || undefined} className={cn("size-2 shrink-0 rounded-full", fresh.has(r.key) ? "bg-(--status-current)" : "bg-transparent")} />
+                  {fresh.has(r.key) && <span className="sr-only">{t("newNeed")}</span>}
+                  {r.people && r.people.length > 0 ? (
+                    <FaceStack people={r.people} />
                   ) : (
-                    due && (
-                      <span data-due-tone={due.tone} className={cn("shrink-0 text-small font-semibold", due.tone === "red" ? "text-(--danger)" : "text-muted")}>
-                        {due.label}
-                      </span>
-                    )
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-(--fill) text-muted">
+                      <Icon aria-hidden className="size-[18px]" strokeWidth={1.9} />
+                    </span>
                   )}
-                  <ChevronRight aria-hidden className="size-4 shrink-0 text-muted" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-body font-medium text-ink">{r.text}</span>
+                    {r.stay && <span className="block truncate text-small text-muted">{shortNameOf(r.stay)}</span>}
+                  </span>
+                  {due && (
+                    <span data-due-tone={due.red ? "red" : "grey"} className={cn("shrink-0 text-small font-semibold", due.red ? "text-(--danger)" : "text-muted")}>
+                      {due.label}
+                    </span>
+                  )}
                 </>
               );
-              const cls = "flex min-h-14 w-full items-center gap-3 rounded-2xl px-2 py-2 text-left transition-colors duration-150 hover:bg-ink/5";
-              return (
-                <li key={l.key} data-need={l.key}>
-                  {l.href ? (
-                    <Link href={l.href} className={cls}>
-                      {body}
-                    </Link>
-                  ) : (
-                    <button type="button" onClick={l.onClick} className={cls}>
-                      {body}
+              const row = "flex min-h-14 w-full items-center gap-3 rounded-2xl px-2 py-2 text-left";
+              if (r.kind === "request" && r.requestId) {
+                const id = r.requestId;
+                return (
+                  <li key={r.key} data-need={r.key} className={cn(row, "flex-wrap")}>
+                    <span className="flex min-w-0 flex-1 items-center gap-3">{head}</span>
+                    <span className="flex gap-2">
+                      <button type="button" disabled={!r.stay || openSpots(r.stay) < 1} onClick={() => store.acceptRequest(id)} className={pill}>
+                        {t("accept")}
+                      </button>
+                      <button type="button" onClick={() => store.declineRequest(id)} className={pill}>
+                        {t("decline")}
+                      </button>
+                    </span>
+                  </li>
+                );
+              }
+              if (r.kind === "pay" && r.stay) {
+                const stay = r.stay;
+                return (
+                  <li key={r.key} data-need={r.key} className={row}>
+                    {head}
+                    {/* The pay sheet opens over this page (components/checkout/MoveInHost reads ?movein=). */}
+                    {/* Its own classes, not `pill`: pill's text-ink won over the light text – dark on black, the button looked empty. */}
+                    <button type="button" data-need-pay onClick={() => router.push(`/you?movein=${encodeURIComponent(stay.id)}`)} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-(--action-bg) px-4 text-nav font-semibold text-(color:--action-text) transition-colors hover:bg-(--action-hover)">
+                      {t("payNow")}
+                      <ArrowRight aria-hidden className="size-4 text-(color:--status-current)" strokeWidth={2.25} />
                     </button>
-                  )}
+                  </li>
+                );
+              }
+              return (
+                <li key={r.key} data-need={r.key}>
+                  <Link href={r.href} className={cn(row, "transition-colors duration-150 hover:bg-ink/5")}>
+                    {head}
+                    <ChevronRight aria-hidden className="size-4 shrink-0 text-muted" />
+                  </Link>
                 </li>
               );
             })}
           </ul>
         )}
+        {!all && rows.length > NEEDS_SHOWN && (
+          <button type="button" data-needs-show-all onClick={() => setAll(true)} className="mt-1 flex h-10 w-full items-center justify-center rounded-full text-nav font-semibold text-ink transition-colors hover:bg-ink/5">
+            {t("showAllNeeds", { count: rows.length })}
+          </button>
+        )}
       </div>
     </section>
   );
 }
 
-/** ONE card: the House you're in (or the next one) – picture, title, dates, "Open chat" – and under it the next 3 dates as a timeline. */
-function NowNext({ stay, isNow, lines, now }: { stay?: Stay; isNow: boolean; lines: UpLine[]; now: string }) {
-  const t = useTranslations("you.zones");
-  const f = useFormat();
+/**
+ * Opening the Houses tab marks Needs you as seen (CLAUDE.md "Houses-Badge = neue Needs-you-Einträge"): the entries new since the last visit
+ * (lib/needsSeen.ts, read with the OLD mark) keep a dot for this visit, then the mark moves to now – the badge goes to 0. What comes in while
+ * the tab is open is marked seen too (and gets its dot).
+ */
+function useFreshNeeds(): ReadonlySet<string> {
   const store = useStore();
-  const chatOf = useChatOf();
-  const [all, setAll] = useState(false);
-  const shown = lines.slice(0, NEXT_MAX);
-  const chat = stay ? chatOf(stay) : null;
-  const cover = stay ? housePhotos(stay, findUser(store, stay.hostId))[0] : undefined;
-  return (
-    <section aria-labelledby="now-next-title" data-now-next className="flex min-w-0 flex-col gap-3">
-      <h2 id="now-next-title" className="text-row text-ink">
-        {stay ? (isNow ? t("now") : t("next")) : t("nextUp")}
-      </h2>
-      <div className="flex flex-1 flex-col gap-4 rounded-(--card-radius) bg-(--group-bg) p-4">
-        {stay && (
-          <div data-now-house className="relative flex items-center gap-4">
-            <Link href={`/houses/${stay.id}`} aria-label={stay.title} className="absolute inset-0 rounded-2xl" />
-            <span className="relative size-20 shrink-0 overflow-hidden rounded-2xl bg-(--fill)">{cover && <Img src={cover} alt="" fill sizes="80px" className="object-cover" />}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-body-lg font-semibold text-ink">{stay.title}</span>
-              <span className="block truncate text-small text-muted">{f.stayDates(stay)}</span>
-            </span>
-            <Link href={chat?.href ?? areaHref(stay, "chat")} className={cn(CAPSULE, CAPSULE_OFF, "relative gap-1.5")}>
-              <MessageCircle aria-hidden className="size-4" strokeWidth={1.9} />
-              {t("openChat")}
-              {chat && chat.unread > 0 && <span className="tabular-nums text-muted">{chat.unread}</span>}
-            </Link>
-          </div>
-        )}
-        <div className="flex min-w-0 flex-col gap-2">
-          {stay && <h3 className="text-nav font-semibold text-muted">{t("nextUp")}</h3>}
-          {shown.length === 0 ? (
-            <p data-next-empty className="text-body text-muted">
-              {t("nextEmpty")}{" "}
-              <Link href="/go" className="font-semibold text-ink hover:underline">
-                {t("nextEmptyAction")}
-              </Link>
-            </p>
-          ) : (
-            // The timeline: a dot per date on a thin line, the date small, what and where.
-            <ol data-next-timeline className="relative flex flex-col gap-3 pl-5 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-(--line)">
-              {shown.map((l) => {
-                const inner = (
-                  <>
-                    <span aria-hidden className="absolute -left-5 top-1.5 size-[11px] rounded-full border-2 border-(--surface) bg-ink/30" />
-                    <span className="block text-small text-muted">{l.date ? f.day(l.date) : t("anytime")}</span>
-                    <span className="block truncate text-body text-ink">
-                      {l.text}
-                      {l.house && <span className="text-muted"> · {l.house}</span>}
-                    </span>
-                  </>
-                );
-                return (
-                  <li key={l.key} className="relative">
-                    {l.href ? (
-                      <Link href={l.href} className="block rounded-lg hover:opacity-80">
-                        {inner}
-                      </Link>
-                    ) : l.onClick ? (
-                      <button type="button" onClick={l.onClick} className="block w-full text-left hover:opacity-80">
-                        {inner}
-                      </button>
-                    ) : (
-                      inner
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-          {lines.length > NEXT_MAX && (
-            <button type="button" onClick={() => setAll(true)} className="mt-1 inline-flex items-center gap-1 self-start text-body font-semibold text-ink hover:underline">
-              {t("seeAll", { count: lines.length })}
-              <ChevronRight aria-hidden className="size-4" />
-            </button>
-          )}
-        </div>
-      </div>
-      <Sheet open={all} onClose={() => setAll(false)} title={t("nextUp")}>
-        <ul className="flex flex-col gap-1">
-          {lines.map((l) => (
-            <li key={l.key}>
-              <ComingRow line={l} now={now} dense />
-            </li>
-          ))}
-        </ul>
-      </Sheet>
-    </section>
-  );
+  const entries = useNeedEntries();
+  const now = useNow();
+  const me = store.currentUserId;
+  const settings = settingsOf(store.users.find((u) => u.id === me));
+  const ready = Boolean(me) && now !== null && store.sessionRestored;
+  // The mark as it was when the tab opened – kept for this visit (set once, during render, React's "previous render" pattern).
+  const [baseline, setBaseline] = useState<{ at?: string; seen?: Record<string, string> } | null>(null);
+  if (ready && baseline === null) setBaseline({ at: settings.lastSeenNeedsAt, seen: settings.seenNeeds });
+  const snapshot = needsSnapshot(entries);
+  const signature = JSON.stringify(snapshot);
+  const markNeedsSeen = store.markNeedsSeen;
+  useEffect(() => {
+    if (!ready || now === null) return;
+    if (settings.lastSeenNeedsAt === undefined || signature !== JSON.stringify(settings.seenNeeds ?? {})) markNeedsSeen(new Date(now).toISOString(), snapshot);
+    // Only when the entries (their signature) or the login change – not on every clock tick.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, me, signature, settings.lastSeenNeedsAt === undefined]);
+  if (!baseline || now === null) return EMPTY_KEYS;
+  return new Set(entries.filter((e) => isNewNeed(e, baseline.at, baseline.seen, now)).map((e) => e.key));
 }
+
+const EMPTY_KEYS: ReadonlySet<string> = new Set();
 
 // ─── Zone 2 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** One of your Houses (Going · Hosting) as Explore's card: its status (never a payment), a chat button with the unread number. */
+/** One of your Houses (Going · Hosting) as Explore's card (CLAUDE.md "Houses-Tab auf zwei Bereiche"): when it starts – "In 12 days",
+ *  "Today", "Happening now" – as its status (no Next box any more), a request still waiting says so; a click opens the House page. */
 function YouHouseCard({ item, now }: { item: YouHouseItem; now: string }) {
   const t = useTranslations("you.zones");
-  const th = useTranslations("houses.home");
   const store = useStore();
-  const router = useRouter();
-  const f = useFormat();
   const statusText = useStatusText();
-  const taskLabel = useTaskLabel();
-  const taskOf = useCardTask();
   const { stay, request } = item;
   const today = now.slice(0, 10);
   const hosting = stay.hostId === store.currentUserId;
-  const going = request?.status === "accepted";
-  // Money is only in Needs you (CLAUDE.md "You-Tab – drei Zonen"): a pay task never shows on a card.
-  const raw = taskOf(stay, now);
-  const task = raw && raw.kind !== "pay" && raw.kind !== "offer" ? raw : null;
-  const status = task
-    ? null
-    : hosting
-      ? th("tileCrewIn", { filled: crewInOf(store, stay), total: stay.spotsTotal })
-      : going && stay.startDate > today
-        ? t("checkIn", { date: f.day(stay.startDate) })
-        : statusText(stay, now, request);
-  // Hosting and Going open the House page directly (CLAUDE.md "Zentrale House-Seite"), on the tab of a task when there is one.
-  const focus = task ? focusOfTask(task.kind) : undefined;
-  const href = hosting || going ? hubHref(stay, tabOfFocus(focus), focus) : `/house/${stay.slug}`;
+  const inside = hosting || request?.status === "accepted";
+  const days = Math.round((Date.parse(stay.startDate) - Date.parse(today)) / 86_400_000);
+  const status = !inside ? statusText(stay, now, request) : stay.startDate > today ? t("inDays", { count: days }) : stay.endDate >= today ? t("happeningNow") : t("ended");
   return (
     <HouseCard
       variant="shelf"
@@ -305,8 +272,8 @@ function YouHouseCard({ item, now }: { item: YouHouseItem; now: string }) {
       host={findUser(store, stay.hostId)}
       crew={getCrew(store, stay)}
       notch={hosting ? "you" : "host"}
-      href={href}
-      status={task ? <CardStatusAction onClick={() => router.push(href)}>{taskLabel(task, now)}</CardStatusAction> : hosting || going ? <CardStatusChip>{t("manage")}</CardStatusChip> : <CardStatusChip>{status}</CardStatusChip>}
+      href={houseHref(stay)}
+      status={<CardStatusChip>{status}</CardStatusChip>}
     />
   );
 }
@@ -500,10 +467,6 @@ function YourHousesZone({ going, hosting, drafts, money, now }: { going: YouHous
 
 export function YouZones({
   now,
-  stay,
-  isNow,
-  lines,
-  needKeys,
   going,
   hosting,
   drafts,
@@ -511,79 +474,20 @@ export function YouZones({
   before,
 }: {
   now: string;
-  /** The House you're in, else the next one */
-  stay?: Stay;
-  isNow: boolean;
-  /** Every task and date (lib/upcoming.ts), sorted by date */
-  lines: UpLine[];
-  /** Which of the lines are Needs you (payments, join requests, the ID check) */
-  needKeys: ReadonlySet<string>;
   going: YouHouseItem[];
   hosting: YouHouseItem[];
   drafts: { key: string; node: ReactNode }[];
   money: YouMoney;
-  /** Above zone 1 (asked along on a group request) */
+  /** Above Needs you (asked along on a group request) */
   before?: ReactNode;
 }) {
-  const t = useTranslations("you.zones");
-  const icons: Record<string, LucideIcon> = { money: CreditCard, decide: UserPlus, setup: ShieldCheck, date: CalendarDays };
-  // Needs you: the tasks with a deadline first (overdue, today, soon), then the unread chats, then the rest – five at most.
-  const tasks: NeedLine[] = lines.filter((l) => needKeys.has(l.key)).map((l) => ({ key: l.key, title: l.text, house: l.house, due: l.dueAt ?? l.date, href: l.href, onClick: l.onClick, icon: icons[l.kind] ?? House }));
-  // Messages are conversations only (CLAUDE.md "Nachrichten vs. Aufgaben vs. House-Seite"): no unread chats here. What a House needs from you
-  // and only stood as a card in its chat – "Who picks first?", your turn to pick a room – stands here too (lib/houseNeeds.ts).
-  const store = useStore();
-  const nowMs = Date.parse(now);
-  const houseLines: NeedLine[] = allHouseNeeds(store, store.currentUserId, nowMs).flatMap(({ stay, needs }) =>
-    needs
-      .filter((n) => n.kind === "lottery" || n.kind === "roomPick")
-      .map((n) => ({ key: n.key, title: t(n.kind === "lottery" ? "needLottery" : "needRoomPick"), house: shortNameOf(stay), href: `/messages/${crewThreadId(stay.id)}`, icon: Dices, photo: housePhotos(stay, findUser(store, stay.hostId))[0] })),
-  );
-  // An idea of yours with enough people in (CLAUDE.md "Explore – Ideas for you", mock): "Your idea has 4 people – who hosts?" → host it.
-  const tIdeas = useTranslations("houseIdeas");
-  const ideaLines: NeedLine[] = store.currentUserId
-    ? store.stays
-        .filter((s) => s.isExample && interestedOf(s).includes(store.currentUserId!) && interestedOf(s).length >= IDEA_HOST_THRESHOLD)
-        .map((s) => ({ key: `idea-${s.id}`, title: tIdeas("needsYou", { count: interestedOf(s).length }), house: s.title, href: startHref(s), icon: Lightbulb, photo: housePhotos(s)[0] }))
-    : [];
-  // New Houses for a search since it was last opened (mock): "2 new Houses for Bali · Feb" → that search's result.
-  const searchStates = useSearchStates(now.slice(0, 10));
-  const monthName = useMonthName();
-  const searchLines: NeedLine[] = searchStates
-    .filter((x) => x.fresh.length > 0)
-    .map(({ search: s, fresh }) => ({
-      key: `search-${s.id}`,
-      title: t("newHousesFor", { count: fresh.length, summary: [s.location.labels.length ? s.location.labels.map((l) => l.split(",")[0]).join(", ") : t("anywhere"), s.months.length ? monthName([...s.months].sort()[0], "bare") : null].filter(Boolean).join(" · ") }),
-      href: `/go?search=${encodeURIComponent(s.id)}`,
-      icon: Compass,
-      photo: housePhotos(fresh[0])[0],
-    }));
-  // A draft about to go (CLAUDE.md "Start a House – Einstieg aufgeräumt"): DRAFT_EXPIRY_WARN_DAYS before it's removed after
-  // DRAFT_EXPIRY_DAYS untouched – "Your draft goes in 3 days" → continue it. Read after the mount (the drafts live in this browser).
-  const hydrated = useHydrated();
-  const draftLines: NeedLine[] = hydrated
-    ? readDrafts()
-        .filter((d) => !d.ownerId || d.ownerId === store.currentUserId)
-        .flatMap((d) => {
-          const goes = Date.parse(d.savedAt) + DRAFT_EXPIRY_DAYS * 86_400_000;
-          const left = Math.ceil((goes - Date.parse(now)) / 86_400_000);
-          if (!Number.isFinite(left) || left < 0 || left > DRAFT_EXPIRY_WARN_DAYS) return [];
-          return [{ key: `draft-${d.id}`, title: t("draftExpires", { count: left }), house: d.form.title || d.form.city || d.form.region.split(",")[0] || undefined, due: new Date(goes).toISOString(), href: `/create?draft=${encodeURIComponent(d.id)}`, icon: Clock }];
-        })
-    : [];
-  const soon = (l: NeedLine) => Boolean(l.due) && Date.parse(l.due!) - Date.parse(now) < SOON_MS;
-  const byDue = (a: NeedLine, b: NeedLine) => (a.due ?? "9999").localeCompare(b.due ?? "9999");
-  const needs = [...tasks.filter(soon).toSorted(byDue), ...houseLines, ...draftLines, ...searchLines, ...ideaLines, ...tasks.filter((l) => !soon(l)).toSorted(byDue)].slice(0, NEEDS_MAX);
-  // Next up: everything else, by date – nothing twice.
-  const nextUp = lines.filter((l) => !needKeys.has(l.key));
+  // Needs you = the badge's entries (lib/useNeedEntries.ts via useNeedRows): ALL open ones, until they're done.
+  const rows = useNeedRows();
+  const fresh = useFreshNeeds();
   return (
     <div data-you-zones className="flex flex-col gap-(--section-gap)">
       {before}
-      <div data-zone="now" className="page-grid grid gap-(--section-gap) md:grid-cols-2 md:gap-(--card-gap) split:gap-6">
-        <NeedsYou lines={needs} now={now} />
-        <NowNext stay={stay} isNow={isNow} lines={nextUp} now={now} />
-      </div>
-      {/* Once, dismissable: "Get the app" (never in the installed app) – above Your Houses. */}
-      <GetAppBanner className="page-grid" />
+      <NeedsYou rows={rows} now={now} fresh={fresh} />
       <YourHousesZone going={going} hosting={hosting} drafts={drafts} money={money} now={now} />
     </div>
   );

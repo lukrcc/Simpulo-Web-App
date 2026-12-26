@@ -15,13 +15,14 @@ import { clockNow } from "@/lib/clock";
 import { useReloadOnReturn } from "@/lib/useReloadOnReturn";
 import { BackLink } from "@/components/ui/BackButton";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
-import { CalendarClock, Camera, ChevronLeft, ChevronRight, House, Luggage, Plus, X, type LucideIcon, ShieldCheck, Sparkles, UserPlus, UserRound, UsersRound, Wallet } from "lucide-react";
+import { CalendarClock, Camera, ChevronLeft, ChevronRight, House, Luggage, Plus, X, type LucideIcon, ShieldCheck, Sparkles, UserRound, UsersRound, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useFormatLocale } from "@/i18n/formatLocale";
 import { useTranslations } from "next-intl";
-import { checkoutHref, checkoutQuote, startCheckDate } from "@/lib/checkout";
+import { checkoutHref, startCheckDate } from "@/lib/checkout";
+import { houseDatesOf, houseStateOf } from "@/lib/housePhase";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { Fragment, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useDevSetting } from "@/lib/devSettings";
@@ -43,6 +44,7 @@ import { ACTION_OF, ComingRow, type UpLine } from "@/components/yourhouses/Comin
 import { useStatusText, useTaskLabel } from "@/components/yourhouses/houseStatus";
 import { YouZones } from "@/components/you/YouZones";
 import { getUpcoming } from "@/lib/upcoming";
+import { needIconOf } from "@/config/needIcons";
 import { Sheet } from "@/components/ui/Sheet";
 import { canPay, usePlatformPhase } from "@/config/platform";
 import { getVisibleHouses } from "@/lib/data/visibleHouses";
@@ -277,7 +279,7 @@ function YourHousesContent({ group, embedded = false }: { group?: YourRowKey; em
         // Pay: the own share as an exact value in EUR ("Pay €315" – no "≈", CLAUDE.md "Overview-Liste: Aufgabe vs. Termin").
         // The start check's rest (CLAUDE.md "Bezahlen im Stripe-Testmodus"): what's still open, on the checkout's ?rest=1.
         const mine = getMyPayment(store, stay.id);
-        const share = task.kind === "pay" ? (task.rest && mine?.checkout ? (mine.checkout.rest ?? mine.checkout.total - mine.checkout.deposit) : (mine?.total ?? checkoutQuote(stay, null, (now ?? "").slice(0, 10)).total)) : 0;
+        const share = task.kind === "pay" ? (task.rest && mine?.checkout ? (mine.checkout.rest ?? mine.checkout.total - mine.checkout.deposit) : (houseStateOf(stay, store.payments, crewInOf(store, stay), store.currentUserId).amount ?? 0)) : 0;
         const amount = f.price(Math.round(convertApprox(share, stay.currency, "EUR")), "EUR");
         return {
           key: entry.key,
@@ -448,22 +450,13 @@ function YourHousesContent({ group, embedded = false }: { group?: YourRowKey; em
     );
   }
 
-  // You (CLAUDE.md "You-Tab – drei Zonen"): Now (Needs you · Now + Next up) and Your Houses (Going · Hosting · Searching · Drafts) – nothing
-  // twice. Needs you takes the payments, the join requests and the ID check; everything else with a date stands in Next up.
+  // The Houses tab (CLAUDE.md "Houses-Tab auf zwei Bereiche"): Needs you (the badge's list, lib/useNeedEntries.ts) and Your Houses – no Next box.
   if (embedded) {
-    // Needs you is THE to-do list (CLAUDE.md "Nachrichten vs. Aufgaben vs. House-Seite"): pay, requests, invites, picking, the season's
-    // questions, votes with a deadline, the ID check – everything you have to do; only the optional nudges (fill spots, profile) stay out.
-    const NEED_KINDS: readonly TodoKind[] = ["pay", "offer", "requests", "invite", "overlap", "book", "choosePlace", "payouts", "verify", "startCheck", "handover", "nextHost", "poll"];
-    const needKeys = new Set(tasks.filter((e) => NEED_KINDS.includes(e.kind)).map((e) => e.key));
     const toItem = (item: Item) => ({ key: item.key, stay: item.stay, request: requestOf(item.stay) });
     return (
       <>
         <YouZones
           now={now}
-          stay={stayNow[0] ?? stayNext}
-          isNow={stayNow.length > 0}
-          lines={coming.toSorted((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"))}
-          needKeys={needKeys}
           going={[...groups.find((g) => g.key === "going")!.items, ...groups.find((g) => g.key === "waiting")!.items].map(toItem)}
           hosting={groups.find((g) => g.key === "hosting")!.items.filter((i) => i.kind !== "draft").map(toItem)}
           drafts={items.filter((i) => i.kind === "draft").map((i) => ({ key: i.key, node: i.node }))}
@@ -684,7 +677,7 @@ function useComingUp(todo: TodoEntry[], houses: Stay[], now: string, store: Retu
     const base = { key: item.key, date: item.dueAt ? (dayOf(item.dueAt) < today ? today : item.dueAt) : undefined, dueAt: item.dueAt, type: item.type, push: item.push, houseId: item.houseId };
     if (item.kind === "checkIn" || item.kind === "moveOut") {
       // With the time from the House ("Check-in 15:00 · IRL Bangkok").
-      const time = item.kind === "checkIn" ? stay?.practical?.checkInTime : stay?.practical?.checkOutTime;
+      const time = stay ? houseDatesOf(stay)[item.kind === "checkIn" ? 0 : 1].time : undefined;
       const text = time ? tC(item.kind === "checkIn" ? "coming.checkInAt" : "coming.moveOutAt", { time }) : tC(item.kind === "checkIn" ? "coming.checkIn" : "coming.moveOut");
       return { ...base, text, house: item.house, kind: "date", href: `/houses/${item.houseId}` };
     }
@@ -695,7 +688,8 @@ function useComingUp(todo: TodoEntry[], houses: Stay[], now: string, store: Retu
       house: item.house || e?.short || "",
       action: td(`action.${ACTION_OF[item.kind]}`),
       kind: TODO_GROUP[item.kind] === "pay" ? "money" : TODO_GROUP[item.kind] === "decide" ? "decide" : "setup",
-      icon: item.kind === "requests" ? UserPlus : undefined,
+      icon: needIconOf(item.kind),
+      need: item.kind,
       href: e?.href,
       onClick: e?.onClick,
     };

@@ -38,7 +38,11 @@ import { useHydrated } from "@/lib/useHydrated";
 import { useNow } from "@/lib/useNow";
 import { isVerified } from "@/lib/verification";
 import { cn, firstName } from "@/lib/utils";
-import { OpenSpotSheet } from "./OpenSpotSheet";
+import { useFriendLink } from "@/components/InviteSheet";
+import { SimpuloQR } from "@/components/SimpuloQR";
+import { INVITE_HOLD_H, INVITE_POLICY } from "@/config/policies";
+import { inviteSuggestions } from "@/lib/invites";
+import { Check, Link2, QrCode, Share, X } from "lucide-react";
 
 /** One card's frame (CLAUDE.md "House-Seite: linksbündig, Fakten-Panel, Extras"): 85 % of a House card's width, 3:4, a rounder corner –
  *  people, not Houses. */
@@ -54,7 +58,8 @@ export function CrewRow({ stay, crew, onJoin }: { stay: Stay; crew: User[]; /** 
   const now = useNow();
   const today = useTodayIso();
   const faceOf = useCrewFaceOf(stay);
-  const [sheet, setSheet] = useState(false);
+  // The invite opens AT the card (CLAUDE.md "Hausseite je Nutzerstatus") – inline, never a side panel: which free card is open.
+  const [inviteAt, setInviteAt] = useState<number | null>(null);
   const [bring, setBring] = useState(false);
   const tWithdraw = useTranslations("withdraw");
   const host = crew.find((u) => u.id === stay.hostId);
@@ -79,7 +84,7 @@ export function CrewRow({ stay, crew, onJoin }: { stay: Stay; crew: User[]; /** 
 
   return (
     // No heading (CLAUDE.md "House-Seite: Kopf nur Chip + Titel") – the row follows the title; its name stays for screen readers.
-    <section data-house-crew aria-label={tList("title", { in: inCrew, total: stay.spotsTotal })} className="flex flex-col">
+    <section id="house-crew" data-house-crew aria-label={tList("title", { in: inCrew, total: stay.spotsTotal })} className="flex scroll-mt-[calc(var(--header-total)+96px)] flex-col">
       <div data-crew-shelf data-house-card-size style={vars}>
         <Shelf variant="flat" top="mt-0">
           {people.map((u) => (
@@ -117,11 +122,12 @@ export function CrewRow({ stay, crew, onJoin }: { stay: Stay; crew: User[]; /** 
           {state !== "hidden" &&
             Array.from({ length: free }, (_, i) => {
               const kind = freeKindOf(state, i, mine?.status === "pending", canInviteMore);
+              if (kind === "invite" && inviteAt === i) return <InlineInvite key={`free-${i}`} stay={stay} onClose={() => setInviteAt(null)} />;
               const click =
                 kind === "you" || kind === "noSpot" ? (onJoin ? () => onJoin() : null)
                 : kind === "friend" ? (state === "requested" ? () => setBring(true) : onJoin ? () => onJoin({ friendSlot: true }) : null)
                 : kind === "requested" ? (mine?.status === "pending" ? () => setBring(true) : null)
-                : kind === "invite" ? () => setSheet(true)
+                : kind === "invite" ? () => setInviteAt(i)
                 : null;
               return (
                 <FreeSpotCard
@@ -152,7 +158,6 @@ export function CrewRow({ stay, crew, onJoin }: { stay: Stay; crew: User[]; /** 
             })}
         </Shelf>
       </div>
-      {sheet && <OpenSpotSheet stay={stay} onClose={() => setSheet(false)} />}
       {/* "+ Bring a friend": the request's own group – a friend added by link joins the same request (lib/invites, groupAddLink). */}
       {bring && mine && <ManageRequestDialog stay={stay} request={mine} onClose={() => setBring(false)} />}
     </section>
@@ -240,7 +245,8 @@ type FreeKind = "you" | "friend" | "requested" | "invite" | "noSpot" | "plain";
 function freeKindOf(state: Exclude<OpenSpotCardState, "hidden">, i: number, canBring: boolean, canInvite: boolean): FreeKind {
   if (state === "member") return canInvite ? "invite" : "plain";
   if (state === "visitor") return i === 0 ? "you" : "friend";
-  if (state === "requested") return i === 0 ? "requested" : canBring ? "friend" : "plain";
+  // Asked (CLAUDE.md "Hausseite je Nutzerstatus"): every free card "+ With a friend" – the waiting and the withdraw are the capsule's.
+  if (state === "requested") return canBring ? "friend" : "plain";
   if (state === "noSpot") return i === 0 ? "noSpot" : "plain";
   return "plain";
 }
@@ -321,6 +327,92 @@ function FreeSpotCard({ kind, me, hostName, joinLabel, onClick, withdraw }: { ki
           )}
         </div>
       </NotchedCard>
+    </div>
+  );
+}
+
+/**
+ * The invite AT the free card (CLAUDE.md "Hausseite je Nutzerstatus"): the card turns into the invite – copy the link, share, a QR code, and
+ * "Your people" to tick and send (each invite holds the spot INVITE_HOLD_H hours). No side panel; × folds it back into the card.
+ */
+function InlineInvite({ stay, onClose }: { stay: Stay; onClose: () => void }) {
+  const t = useTranslations("house.page.detail.crewRow.invitePanel");
+  const tSheet = useTranslations("house.page.detail.openSpotSheet");
+  const store = useStore();
+  const showToast = useToast();
+  const today = useTodayIso();
+  const link = useFriendLink(stay);
+  const [qr, setQr] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const me = store.currentUserId;
+  const people = me && today ? inviteSuggestions(store, me, stay, today).people : [];
+  const room = inviteRoom(stay, store.joinRequests, stay.id);
+  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < room ? [...p, id] : p));
+  const send = () => {
+    let sent = 0;
+    for (const id of picked) {
+      const result = store.inviteToStay(stay.id, id);
+      if (result === "sent") sent += 1;
+      else if (result === "limit") showToast(tSheet("limit", { count: INVITE_POLICY.inviteNonConnectionsPerDay }));
+    }
+    if (sent > 0) showToast(tSheet("invited", { hours: INVITE_HOLD_H }));
+    setPicked([]);
+    if (sent > 0) onClose();
+  };
+  const pill = "inline-flex h-8 items-center gap-1.5 rounded-full border border-(--line) px-3 text-small font-semibold text-ink transition-colors hover:border-ink/40";
+  return (
+    <div data-crew-card="invite-open" className={cn(CARD, RADIUS, "flex flex-col gap-3 overflow-y-auto bg-(--surface) p-4 shadow-(--depth-shadow)")} style={{ aspectRatio: CREW_CARD_ASPECT }}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-body font-semibold text-ink">{t("title")}</p>
+        <button type="button" onClick={onClose} aria-label={t("close")} className="grid size-8 shrink-0 place-items-center rounded-full text-ink hover:bg-ink/6">
+          <X aria-hidden className="size-4" />
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => void link.copy()} className={pill}>
+          <Link2 aria-hidden className="size-3.5" />
+          {t("copy")}
+        </button>
+        {link.canShare && (
+          <button type="button" onClick={() => void link.share()} className={pill}>
+            <Share aria-hidden className="size-3.5" />
+            {t("share")}
+          </button>
+        )}
+        <button type="button" aria-expanded={qr !== null} onClick={() => setQr((q) => (q ? null : link.ensure()))} className={pill}>
+          <QrCode aria-hidden className="size-3.5" />
+          {t("qr")}
+        </button>
+      </div>
+      {qr && (
+        <div className="self-center">
+          <SimpuloQR url={qr} size={132} refParam="house-invite" />
+        </div>
+      )}
+      <p className="pt-1 text-small font-semibold text-muted">{t("yourPeople")}</p>
+      {people.length === 0 ? (
+        <p className="text-small text-muted">{t("noPeople")}</p>
+      ) : (
+        <ul className="flex flex-col">
+          {people.map((u) => {
+            const on = picked.includes(u.id);
+            return (
+              <li key={u.id}>
+                <button type="button" aria-pressed={on} onClick={() => toggle(u.id)} className="flex w-full items-center gap-2.5 rounded-xl px-1 py-1.5 text-left hover:bg-ink/4">
+                  <PersonPhoto src={u.photos[0]} alt="" name={u.name} size={32} className="size-8 shrink-0 rounded-full" />
+                  <span className="min-w-0 flex-1 truncate text-body text-ink">{firstName(u)}</span>
+                  <span aria-hidden className={cn("grid size-5 shrink-0 place-items-center rounded-full border", on ? "border-(--action-bg) bg-(--action-bg) text-(--action-text)" : "border-(--line)")}>
+                    {on && <Check className="size-3" strokeWidth={3} />}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <button type="button" disabled={picked.length === 0} onClick={send} className="mt-auto h-10 shrink-0 rounded-full bg-(--action-bg) text-nav font-semibold text-(--action-text) transition-colors hover:bg-(--action-hover) disabled:opacity-40">
+        {t("send", { count: picked.length })}
+      </button>
     </div>
   );
 }

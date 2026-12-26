@@ -43,10 +43,9 @@ import { Container } from "@/components/layout/Container";
 import { CrewVotes } from "@/components/stay/CrewVotes";
 import { startHref } from "@/lib/startSuggested";
 import { HEAD_ROUND, HousePage } from "@/components/stay/HousePage";
-import { HouseHub } from "@/components/stay/HouseHub";
+import { useCrewMenu } from "@/components/stay/HouseHub";
+import { legacyHouseHref } from "@/lib/houseTasks";
 import { HouseSkeleton } from "@/components/skeletons/HouseSkeleton";
-import { InviteSheet } from "@/components/InviteSheet";
-import { useCanInvite } from "@/lib/invites";
 import { useHouseRole } from "@/lib/useHouseRole";
 import { PastCrews } from "@/components/stay/ArcAfterwards";
 import { HouseMore, RequestSummary } from "@/components/stay/HouseSections";
@@ -96,24 +95,20 @@ export function StayDetail({ params }: { params: Promise<{ slug: string }> }) {
 }
 
 /**
- * /houses/[id] – a House's private area (CLAUDE.md "Klare Ziele für alle House-Karten"): the host and the guests who are in (or whose time in
- * it ended) see the area with its tabs; anyone else is sent to the public House page (/house/[slug]). Waits for the restored session.
+ * Old private-area links (/houses/[id], /manage/[id], /h/[id]/manage – CLAUDE.md "Manage-Seite entfernt"): there is no manage page any
+ * more; every one lands on the public House page with the same id, at the section (or sheet) its ?focus= / ?tab= meant.
  */
 export function HouseAreaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const store = useStore();
   const router = useRouter();
   const stay = store.stays.find((s) => s.id === id || s.slug === id);
-  const { role, area } = useHouseRole(stay?.id ?? id);
   const ready = store.sessionRestored;
   useEffect(() => {
-    if (ready && stay && !area) router.replace(`/house/${stay.slug}`);
-  }, [ready, stay, area, router]);
-  if (!stay) return ready ? <StayUnavailable reason="notFound" /> : <HouseSkeleton />;
-  if (isBlocked(store, stay.hostId)) return <StayUnavailable reason="blocked" exceptId={stay.id} />;
-  if (!ready || !area) return <HouseSkeleton />;
-  // The House page (CLAUDE.md "Zentrale House-Seite"): Overview · Crew · Money · Plan · Place · Settings, by role.
-  return <HouseHub stay={stay} role={role === "host" ? "host" : "member"} />;
+    if (stay) router.replace(legacyHouseHref(stay, new URLSearchParams(window.location.search)));
+  }, [stay, router]);
+  if (!stay && ready) return <StayUnavailable reason="notFound" />;
+  return <HouseSkeleton />;
 }
 
 const UNAVAILABLE_ICONS = { notFound: SearchX, closed: DoorClosed, blocked: UserX, removed: ShieldX } as const;
@@ -177,8 +172,6 @@ function StayDetailContent({ stay }: { stay: Stay }) {
   const [withFriend, setWithFriend] = useState(false);
   // The flowing House: a free window picked on the room timeline (its room and dates prefill the request).
   const [period, setPeriod] = useState<{ roomId: string; from: string; to: string } | null>(null);
-  /** The invite sheet (components/InviteSheet) – the one way to bring people in */
-  const [inviting, setInviting] = useState(false);
   /** ?with=<request id>: a friend's link – confirm to request together */
   const [friendParam, setFriendParam] = useState<string | null>(null);
   /** The request sheet asks for a place on the waitlist instead of a spot */
@@ -209,8 +202,6 @@ function StayDetailContent({ stay }: { stay: Stay }) {
   const houseShare = useHouseShareSheet(stay);
   const tInvite = useTranslations("invite");
   const tShare = useTranslations("growth.share");
-  // Host or crew, a free spot, not started: the invite sheet (lib/invites.ts).
-  const canBring = useCanInvite(stay.id);
   // A friend's link (?with=): their open "with a friend" request in this House.
   const friendRequest = friendParam ? store.joinRequests.find((r) => r.id === friendParam && r.stayId === stay.id && r.withFriend && (r.status === "pending" || r.status === "accepted")) : undefined;
   const friendOwner = friendRequest ? findUser(store, friendRequest.userId) : undefined;
@@ -240,29 +231,28 @@ function StayDetailContent({ stay }: { stay: Stay }) {
       : undefined;
   const photos = housePhotos(stay, host);
   const summaryRef = useRef<HTMLElement>(null);
+  // The crew's ⋯ (CLAUDE.md "Manage-Seite entfernt"): settings, share, run it again, mute, close / leave – what the manage page held.
+  const crewMenu = useCrewMenu(stay, isHost ? "host" : isMember ? "member" : null);
   const stage = previewing ? null : memberStage(store, stay, store.currentUserId);
   // Who's looking (lib/useHouseRole.ts): a member (requested, accepted, paying, paid) gets their way through the House instead of "Request to join".
   const { role: liveRole, area } = useHouseRole(stay.id);
   const role = previewing ? "visitor" : liveRole;
-  // The short link /h/[id]: who may enter the House's private area goes there (/houses/[id], with the query); everyone else stays on the
-  // public page – also someone who asked or was invited (CLAUDE.md "Klare Ziele für alle House-Karten"). /house/[slug] is always public.
-  const toArea = !previewing && area && pathname.startsWith("/h/");
+  // The short link /h/[id] (CLAUDE.md "Manage-Seite entfernt"): the crew lands on the ONE House page, at the section its ?focus= meant.
+  const toPage = !previewing && area && pathname.startsWith("/h/");
   useEffect(() => {
-    if (toArea && store.sessionRestored) router.replace(`/houses/${stay.id}${window.location.search}`);
-  }, [toArea, store.sessionRestored, router, stay.id]);
+    if (toPage && store.sessionRestored) router.replace(legacyHouseHref(stay, new URLSearchParams(window.location.search)));
+  }, [toPage, store.sessionRestored, router, stay]);
   // ?focus= (Needs you, notifications): a member's "pay" opens the pay sheet; the host is sent on to the management page with it.
   const [focusParam, setFocusParam] = useState<string | null>(null);
   useEffect(() => {
     if (!focusParam) return;
     // The step in view: the head (the member's Ember step, the host's status) scrolls up under the header.
     summaryRef.current?.scrollIntoView({ block: "start" });
-    // The host: to the management page – except "invite", which opens the invite sheet right here.
-    if (role === "host" && focusParam !== "invite") router.replace(`/houses/${stay.id}?tab=manage&focus=${focusParam}`);
-    // Paying lives in the House area only (CLAUDE.md "Beitreten und Bezahlen getrennt"): an old ?focus=pay link goes there.
-    if (role === "member" && focusParam === "pay") router.replace(checkoutHref(stay));
+    // Host and crew (CLAUDE.md "Manage-Seite entfernt"): the same page at the section the focus means – pay opens the pay sheet,
+    // invite scrolls to the crew row with its inline invite.
+    if ((role === "host" || role === "member") && focusParam !== "request") router.replace(legacyHouseHref(stay, new URLSearchParams(window.location.search)));
   }, [focusParam, role, router, stay]);
-  // ?focus=invite (host or crew, "Fill 3 spots"): the invite sheet; ?focus=request (a visitor, "Join them"): the request sheet.
-  const clearFocus = () => setFocusParam(null);
+  // ?focus=request (a visitor, "Join them"): the request sheet.
 
   const { track } = store;
   const viewedByHost = stay.hostId === store.currentUserId;
@@ -330,7 +320,7 @@ function StayDetailContent({ stay }: { stay: Stay }) {
     if (previewing) return showToast(tPreview("noChanges"));
     requireAuth((userId) => {
       if (userId === stay.hostId) {
-        router.push(`/h/${stay.id}?tab=manage`);
+        router.push(`/h/${stay.id}?focus=requests`);
         return;
       }
       // userId is passed explicitly: right after an inline login the store doesn't know the new user yet.
@@ -351,7 +341,7 @@ function StayDetailContent({ stay }: { stay: Stay }) {
     store.respondToInvite(stay.id, accept);
     // In: "Bring someone?" right away – the toast's action opens the invite sheet (it shows once there's a free spot).
     // (The invite's spot was held already: accepting leaves the open spots as they are.)
-    if (accept && openSpots(stay) > 0) showToast(t("invite.acceptedToast", { title: stay.title }), undefined, undefined, { ms: 8000, action: { label: tInvite("bringSomeone", { count: openSpots(stay) }), onClick: () => setInviting(true) } });
+    if (accept && openSpots(stay) > 0) showToast(t("invite.acceptedToast", { title: stay.title }), undefined, undefined, { ms: 8000, action: { label: tInvite("bringSomeone", { count: openSpots(stay) }), onClick: () => document.getElementById("house-crew")?.scrollIntoView({ behavior: "smooth", block: "start" }) } });
     else showToast(accept ? t("invite.acceptedToast", { title: stay.title }) : t("invite.declinedToast"));
   }
 
@@ -488,8 +478,8 @@ function StayDetailContent({ stay }: { stay: Stay }) {
     </>
   );
 
-  // On its way to the private area (/h/[id] → /houses/[id]).
-  if (toArea) return <HouseSkeleton />;
+  // On its way to the House page (/h/[id] → /house/[slug]).
+  if (toPage) return <HouseSkeleton />;
 
   return (
     <PreviewProvider active={previewing}>
@@ -541,9 +531,9 @@ function StayDetailContent({ stay }: { stay: Stay }) {
       onShare={previewing ? undefined : houseShare.open}
       moreMenu={
         previewing ? undefined : isHost ? (
-          <MoreMenu items={[{ label: tInstall("qrMenu"), onSelect: () => setQrOpen(true) }]} label={tCommon("ui.moreMenu.moreOptions")} buttonClassName={HEAD_ROUND} />
+          <MoreMenu items={[...crewMenu.items, { separator: true }, { label: tInstall("qrMenu"), onSelect: () => setQrOpen(true) }]} label={tCommon("ui.moreMenu.moreOptions")} buttonClassName={HEAD_ROUND} />
         ) : (
-          <SafetyMenu target={{ kind: "stay", id: stay.id }} extraItems={[{ label: tInstall("qrMenu"), onSelect: () => setQrOpen(true) }]} buttonClassName={HEAD_ROUND} />
+          <SafetyMenu target={{ kind: "stay", id: stay.id }} extraItems={[...crewMenu.items, ...(crewMenu.items.length > 0 ? [{ separator: true as const }] : []), { label: tInstall("qrMenu"), onSelect: () => setQrOpen(true) }]} buttonClassName={HEAD_ROUND} />
         )
       }
       onMessageHost={askHost ? messageHost : undefined}
@@ -630,17 +620,8 @@ function StayDetailContent({ stay }: { stay: Stay }) {
       {codeGate.sheet}
       {notifySearch.sheet}
       {houseShare.sheet}
+      {crewMenu.sheets}
       <PhotoSheet open={photoSheetOpen} onClose={() => setPhotoSheetOpen(false)} />
-      {canBring && (
-        <InviteSheet
-          stay={stay}
-          open={inviting || focusParam === "invite"}
-          onClose={() => {
-            setInviting(false);
-            clearFocus();
-          }}
-        />
-      )}
       <HouseQrSheet stay={stay} open={qrOpen} onClose={() => setQrOpen(false)} />
       {invite && <InviteJoinSheet stay={stay} invite={invite} open={inviteSheetOpen} onClose={() => setInviteSheetOpen(false)} />}
       <RequestSheet
@@ -823,7 +804,7 @@ function StayCta({ stay, isHost, request, paymentDue, onPay, spotsLeft, invited,
   }
   if (isHost) {
     return (
-      <Button variant={variant} size={size} href={`/h/${stay.id}?tab=manage`}>
+      <Button variant={variant} size={size} href={`/h/${stay.id}?focus=requests`}>
         {t("manage")}
       </Button>
     );

@@ -1,6 +1,7 @@
 "use client";
 
 
+import { houseHref } from "@/lib/houseTasks";
 import { newSeriesId, nextSeasonNumber, seasonBaseTitle, seriesOf } from "@/lib/data/series";
 import { formatsOf, ideasOf } from "@/lib/formats";
 import { MOCK_IDEAS } from "@/lib/data/provenIdeas";
@@ -594,7 +595,7 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
     if (!editing || (!isDraft && !validateAll())) return;
     store.updateStay(editing.id, input());
     showToast(isDraft ? tDraft("savedToast") : t("saved"));
-    router.push(`/h/${editing.id}?tab=manage`);
+    router.push(houseHref(editing));
   }
 
   // The hosts' community guidelines before the first House goes live (and after a new version).
@@ -1416,7 +1417,7 @@ function OpenedScreen({ stay, notified, host, form, linkToken, preselect }: { st
           }
           links={
             <>
-              <Button variant="tertiary" href={`/h/${stay.id}?tab=manage`}>
+              <Button variant="tertiary" href={houseHref(stay)}>
                 {t("yourHouses")}
               </Button>
               <Button

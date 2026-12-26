@@ -14,6 +14,7 @@ import { SavedZone } from "@/components/you/SavedZone";
 import { BackText } from "@/components/ui/BackButton";
 import { FindPeople } from "@/components/views/FindPeople";
 import { YourHouses } from "@/components/views/YourHouses";
+import { GetAppBanner } from "@/components/GetAppBanner";
 import { useStore } from "@/lib/store";
 import { useNow } from "@/lib/useNow";
 
@@ -43,6 +44,8 @@ function YouContent() {
       {today && <SavedZone today={today} />}
       <YourSeries me={me} />
       {today && <YouPeople me={me} today={today} />}
+      {/* Once, dismissable: "Get the app" (never in the installed app) – at the very bottom (CLAUDE.md "Houses-Tab auf zwei Bereiche"). */}
+      <GetAppBanner className="page-grid" />
     </div>
   );
 }

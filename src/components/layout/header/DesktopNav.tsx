@@ -12,7 +12,7 @@ import { useThemeToggle } from "@/components/settings/ThemeSwitch";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useRequireAuth } from "@/components/auth/AuthProvider";
 import { CompassTab, HousePlusAccent, PeopleAccent } from "@/components/ui/AccentIcons";
 import { useOpenHouseEntry } from "@/components/platform/useOpenHouseEntry";
@@ -55,6 +55,16 @@ export function NavItem({ href, label, icon, active, accent = false, badge = 0, 
   );
 }
 
+/** Houses: one link to the Houses tab – the badge too (CLAUDE.md "Houses-Badge = neue Needs-you-Einträge": no dropdown). The badge counts
+ *  Needs-you entries new since the tab was last opened (lib/useNavBadges.ts). */
+function HousesNavItem({ label, active, badge }: { label: string; active: boolean; badge: number }) {
+  return (
+    <span data-houses-nav className="relative flex h-full shrink-0">
+      <NavItem href="/you" label={label} icon={<KeyRound aria-hidden strokeWidth={1.75} />} active={active} badge={badge} />
+    </span>
+  );
+}
+
 const EXPLORE_RE = /^\/(houses|places|collections(\/.*)?|co-living\/.*)?$/;
 
 /** The capsule's entries (TopBar) – the same for everyone. Render inside Suspense (usePathname). */
@@ -74,7 +84,7 @@ export function DesktopNav() {
     <nav data-desktop-nav aria-label={t("label")} className="flex h-full shrink-0 items-center gap-1 max-lg:hidden">
       <NavItem href="/" label={t("explore")} icon={<CompassTab aria-hidden active={false} strokeWidth={1.75} />} active={EXPLORE_RE.test(pathname)} />
       {/* You (CLAUDE.md "You-Tab"): Manage and Network in one; its badge the open tasks (the round Manage button is gone). */}
-      <NavItem href="/you" label={t("you")} icon={<KeyRound aria-hidden strokeWidth={1.75} />} active={on("/you") || on("/manage") || /^\/houses\/[^/]+/.test(pathname)} badge={signedIn ? badges.manage : 0} />
+      <HousesNavItem label={t("you")} active={on("/you") || on("/manage") || /^\/houses\/[^/]+/.test(pathname)} badge={signedIn ? badges.manage : 0} />
       <NavItem href="/go" label={tc("findPeople")} icon={<PeopleAccent aria-hidden />} active={on("/go")} accent />
       <NavItem href={openEntry.href} label={tc("openHouse")} icon={<HousePlusAccent aria-hidden />} active={on("/create")} accent />
     </nav>

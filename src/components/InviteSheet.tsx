@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronRight, Image as ImageIcon, Link2, QrCode, Share } from "lucide-react";
+import { Check, Image as ImageIcon, Link2, QrCode, Share } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import { useMonthName } from "@/components/explore/SearchFields";
@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/ActionButton";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { Avatar } from "@/components/ui/Avatar";
 import { Img } from "@/components/ui/Img";
-import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { INVITE_POLICY } from "@/config/policies";
 import { useTodayIso } from "@/lib/birthDate";
@@ -29,48 +28,10 @@ import { useShareCards } from "@/components/share/shareCards";
 const isTouchDevice = () => "ontouchstart" in window || navigator.maxTouchPoints > 0;
 
 /**
- * "Invite friends" – the one way to invite into a House, from every entry (House page, crew circles, chat, Open a House › Fill your House,
- * Your houses, a profile). Head: the House (photo, title, "{n} spots open"). Then "Share" (ShareLink: spots for friends 1–3, the system's
- * share or Copy link, the QR code on a computer), and the people to pick: Your people · Saved · "In for {place} · {month}" (lib/inFor.ts).
- * No search for people – nobody can be looked up by name (lib/privacy.ts); anyone else gets the link. Pick several → "Invite {n}" (in-app + email through lib/notify). Mouse: the side panel; touch: a bottom sheet.
- * `page`: the same content on a page of its own (Open a House › "Fill your House").
+ * Inviting after publishing (CLAUDE.md "Manage-Seite entfernt"): there is no invite side panel any more – on a House, inviting happens inline
+ * at a free card (stay/CrewRow.tsx InlineInvite, which shares useFriendLink). What stays here: Open a House's last page "Fill your House"
+ * (OpenedInvite: share row, spots for friends, Your people · Saved · "In for …").
  */
-export function InviteSheet({ stay, houses, open, onClose, preselect = [], title }: { stay?: Stay; /** No `stay`: pick one of these first (a profile's "Invite to your House") */ houses?: Stay[]; open: boolean; onClose: () => void; preselect?: string[]; title?: string }) {
-  const t = useTranslations("invite");
-  const [picked, setPicked] = useState<Stay | null>(null);
-  const house = stay ?? picked ?? (houses?.length === 1 ? houses[0] : null);
-  const [selected, setSelected] = useState<string[]>(preselect);
-  const close = () => {
-    onClose();
-    setPicked(null);
-  };
-  const send = useSendInvites(house, () => {
-    setSelected([]);
-    close();
-  });
-  return (
-    <Sheet
-      variant="panel"
-      open={open}
-      onClose={close}
-      title={title ?? t("title")}
-      footer={
-        house ? (
-          <div className="flex w-full items-center justify-end">
-            <Button variant={selected.length > 0 ? "primary" : "secondary"} onClick={() => send(selected)} disabled={selected.length === 0}>
-              {selected.length > 0 ? t("inviteCount", { count: selected.length }) : t("invite")}
-            </Button>
-          </div>
-        ) : undefined
-      }
-    >
-      {/* The panel's body has no padding of its own: 24px, like its head and foot. */}
-      <div className="px-6 pb-6 pt-2">
-        {house ? <InvitePanel stay={house} selected={selected} onSelect={setSelected} /> : <HousePicker houses={houses ?? []} onPick={setPicked} />}
-      </div>
-    </Sheet>
-  );
-}
 
 /** Sends to everyone picked; one toast says how it went (sent, the daily limit, said no to invites). */
 function useSendInvites(stay: Stay | null, done: () => void) {
@@ -86,31 +47,6 @@ function useSendInvites(stay: Stay | null, done: () => void) {
     else showToast(t("notSent"));
     if (sent > 0) done();
   };
-}
-
-/** No House given (a profile): which of yours? */
-function HousePicker({ houses, onPick }: { houses: Stay[]; onPick: (stay: Stay) => void }) {
-  const t = useTranslations("invite");
-  const store = useStore();
-  return (
-    <div>
-      <p className="mb-3 text-body text-muted">{t("pickHouse")}</p>
-      <ul className="space-y-1">
-        {houses.map((stay) => (
-          <li key={stay.id}>
-            <button type="button" onClick={() => onPick(stay)} className="group flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left transition-colors duration-150 hover:bg-ink/5">
-              <HousePhoto stay={stay} photo={housePhotos(stay, findUser(store, stay.hostId))[0]} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-body font-semibold text-ink">{stay.title}</span>
-                <span className="block truncate text-small text-muted">{t("spotsOpen", { count: openSpots(stay) })}</span>
-              </span>
-              <ChevronRight aria-hidden className="size-4 text-muted" />
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }
 
 function HousePhoto({ stay, photo }: { stay: Stay; photo?: string }) {
@@ -405,23 +341,6 @@ export function OpenedInvite({ stay, preselect = [], head, onStory, storyBusy = 
         </>
       )}
       <div className="-ml-4 flex flex-wrap items-center gap-2">{links}</div>
-    </div>
-  );
-}
-
-/** After joining or paying: "Bring someone? 2 spots left" + "Invite" (the invite sheet) – only while there's a spot and the House hasn't started. */
-export function BringSomeone({ stay, className }: { stay: Stay; className?: string }) {
-  const t = useTranslations("invite");
-  const can = useCanInvite(stay.id);
-  const [open, setOpen] = useState(false);
-  if (!can) return null;
-  return (
-    <div className={cn("flex flex-wrap items-center justify-center gap-3", className)}>
-      <span className="text-body text-ink">{t("bringSomeone", { count: openSpots(stay) })}</span>
-      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-        {t("inviteFriends")}
-      </Button>
-      <InviteSheet stay={stay} open={open} onClose={() => setOpen(false)} />
     </div>
   );
 }

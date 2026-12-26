@@ -1,5 +1,6 @@
 "use client";
 
+import { houseHref } from "@/lib/houseTasks";
 import { referralCreditOf } from "@/lib/referral";
 import { openInviteFriends } from "@/lib/inviteFriends";
 import { useProfileModal } from "@/components/profile/ProfileModal";
@@ -1133,7 +1134,7 @@ function GeneralArea({ me }: { me: User }) {
             <ul className="mt-2 flex flex-col gap-1">
               {blockers.map((b) => (
                 <li key={b.stay.id}>
-                  <Link href={b.role === "host" ? `/h/${b.stay.id}?tab=manage` : `/h/${b.stay.id}?tab=me`} className="text-body font-semibold text-ink underline-offset-4 hover:underline">{b.stay.title}</Link>
+                  <Link href={houseHref(b.stay)} className="text-body font-semibold text-ink underline-offset-4 hover:underline">{b.stay.title}</Link>
                 </li>
               ))}
             </ul>

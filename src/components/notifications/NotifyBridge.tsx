@@ -62,7 +62,7 @@ export function NotifyBridge() {
     for (const n of store.notifications) {
       if (n.mock || n.sent || n.createdAt < from || done.current.has(n.id)) continue;
       done.current.add(n.id);
-      const href = hrefOf(n, store.stays, n.userId);
+      const href = hrefOf(n, store.stays);
       const stay = n.stayId ? store.stays.find((s) => s.id === n.stayId) : undefined;
       // "Didn't work out" and "taken out by the host": three similar Houses go into the email too (the Activity list shows them already).
       const similar = stay && typeOf(n) === "request_declined" ? similarHouses(store.stays, stay, n.userId) : [];

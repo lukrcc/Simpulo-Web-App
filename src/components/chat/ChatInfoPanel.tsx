@@ -6,9 +6,8 @@
 // shared; below Mute and Block. Closes with ✕, Esc or a second click on the capsule.
 import { ProfileTrigger } from "@/components/profile/ProfileModal";
 import { ArrowUpRight, Ban, Bell, BellOff, ChevronLeft, ChevronRight, LogOut, UserPlus, X } from "lucide-react";
-import { InviteSheet } from "@/components/InviteSheet";
 import { useCanInvite } from "@/lib/invites";
-import { hubHref } from "@/lib/houseTasks";
+import { houseHref, hubHref } from "@/lib/houseTasks";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ConfirmSheet } from "@/components/ui/ConfirmSheet";
@@ -119,7 +118,6 @@ function HouseInfo({ thread, stay }: { thread: Thread; stay: Stay; onMedia: () =
   const me = store.currentUserId;
   const fmt = useFormatter();
   const canInvite = useCanInvite(stay.id);
-  const [inviteOpen, setInviteOpen] = useState(false);
   // ⚠ MOCK: Yes / No on the chat's open polls, kept on this page only (the real vote is the card in the chat).
   const [votes, setVotes] = useState<Record<string, "yes" | "no">>({});
   const inCount = crewInOf(store, stay);
@@ -158,10 +156,10 @@ function HouseInfo({ thread, stay }: { thread: Thread; stay: Stay; onMedia: () =
           ))}
         </ul>
         {canInvite && (
-          <button type="button" data-info-invite onClick={() => setInviteOpen(true)} className="inline-flex h-9 w-fit items-center gap-1.5 rounded-full bg-(--fill) px-4 text-nav font-medium text-ink transition-colors hover:bg-ink/10">
+          <Link href={houseHref(stay, "crew")} data-info-invite className="inline-flex h-9 w-fit items-center gap-1.5 rounded-full bg-(--fill) px-4 text-nav font-medium text-ink transition-colors hover:bg-ink/10">
             <UserPlus aria-hidden className="size-4" />
             {t("invite")}
-          </button>
+          </Link>
         )}
       </section>
       <section className={SECTION}>
@@ -230,7 +228,6 @@ function HouseInfo({ thread, stay }: { thread: Thread; stay: Stay; onMedia: () =
           <ChevronRight aria-hidden className="size-4 text-muted" />
         </Link>
       </section>
-      {canInvite && <InviteSheet stay={stay} open={inviteOpen} onClose={() => setInviteOpen(false)} />}
     </>
   );
 }

@@ -41,6 +41,11 @@
      Picked = a 1.5px edge in the text colour (light black, dark white), no fill (+ a small tick on tiles). Main buttons = black with light words
      (dark: light with dark words, --action-bg / --action-text). Red count badges (--badge-red #FF3B30) are not orange and stay. */
   --signal: #f0633a;
+  /* Status card progress bar – the card is always dark, so these are fixed in light AND dark (CLAUDE.md "Status-Karte – Fortschrittsleiste"). */
+  --status-track: rgb(255 255 255 / 0.18);
+  --status-done: #ffffff;
+  --status-open-edge: rgb(255 255 255 / 0.35);
+  --status-current: #f0633a;
   /* The liked heart (CLAUDE.md "Herz in Simpulo-Orange"): filled in exactly the logo's "o" – the one other place orange may stand. Same in dark. */
   --brand-accent: var(--signal);
   --brand: var(--signal);
