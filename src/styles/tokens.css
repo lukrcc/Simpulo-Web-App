@@ -46,6 +46,10 @@
   --status-done: #ffffff;
   --status-open-edge: rgb(255 255 255 / 0.35);
   --status-current: #f0633a;
+  /* Needs you's icon circles (CLAUDE.md "Houses-Tab auf zwei Bereiche"): one look for every kind – light a near-black circle with a white icon,
+     dark a white circle with a black icon. No colour per kind. */
+  --need-icon-bg: #1a1a1a;
+  --need-icon-fg: #ffffff;
   /* The liked heart (CLAUDE.md "Herz in Simpulo-Orange"): filled in exactly the logo's "o" – the one other place orange may stand. Same in dark. */
   --brand-accent: var(--signal);
   --brand: var(--signal);
@@ -160,6 +164,8 @@
   --tile-shadow: var(--surface-raised-shadow);
 }
 :root[data-theme="dark"] {
+  --need-icon-bg: #ffffff;
+  --need-icon-fg: #1a1a1a;
   --chat-pattern-opacity: 0.035;
   --surface-elevated: #1c1c1e;
   --surface-elevated-edge: rgba(244, 238, 231, 0.08);

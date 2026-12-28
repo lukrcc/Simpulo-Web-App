@@ -33,6 +33,7 @@ import { CLAIM_LINK_DAYS, DEADLINES, INVITE_POLICY, LIVED_WITH_MIN_DAYS, MANUAL_
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import { MOCK_USER_KEY, OPEN_AS_PARAM, TAB_USER_KEY } from "./authHint";
 import { APP_MODE, USES_MOCK_DATA } from "./appMode";
+import { IDEA_CONSENT_VERSION } from "@/config/ideas";
 import { DEFAULT_FLAGS, useFeatureFlag } from "./featureFlags";
 import { useHydrated } from "./useHydrated";
 import { guestFee, paymentSplit, stayMonths } from "./fees";
@@ -309,6 +310,9 @@ type StoreAction =
   | { type: "answerMessageRequest"; threadId: string; accept: boolean; at: string }
   | { type: "sendChatCard"; threadId: string; id: string; card: ChatCard; at: string }
   | { type: "patchHouse"; stayId: string; patch: HousePatch }
+  | { type: "shareIdea"; stayId: string; at: string; textVersion: string }
+  | { type: "withdrawIdea"; stayId: string }
+  | { type: "reviewIdea"; stayId: string; approve: boolean; at: string }
   /** Auto-start (CLAUDE.md "Find people – Auto-Start"): a "Forming" House from matching searches – everyone a member, the host the earliest */
   | { type: "autoStartHouse"; stay: Stay; memberIds: string[]; at: string }
   | { type: "openFormingHouse"; stayId: string; at: string }
@@ -404,7 +408,7 @@ type StoreAction =
 
 /** The profile bits Edit profile, the Create flow's "About you" step and the photo sheet can change. */
 /** What the host changes on the House page (CLAUDE.md "Zentrale House-Seite"). */
-export type HousePatch = Partial<Pick<Stay, "title" | "joinMode" | "houseRules" | "votesBy" | "formatShared" | "linkVisibility" | "formatCover" | "genderMix" | "genderMixDiverse" | "who" | "audience">>;
+export type HousePatch = Partial<Pick<Stay, "title" | "joinMode" | "houseRules" | "votesBy" | "linkVisibility" | "formatCover" | "genderMix" | "genderMixDiverse" | "who" | "audience">>;
 
 export type ProfilePatch = Partial<
   Pick<
@@ -603,6 +607,12 @@ interface StoreActions {
   sendChatCard: (threadId: string, card: ChatCard) => void;
   /** The House page's Settings and Plan (CLAUDE.md "Zentrale House-Seite"): title, join mode, house rules, who may start votes – the host only */
   patchHouse: (stayId: string, patch: HousePatch) => void;
+  /** "Share as an idea" with the host's OK (CLAUDE.md "Ideen aus Houses – Einwilligung und Freigabe"): pending until approved. */
+  shareIdea: (stayId: string) => void;
+  /** "Withdraw idea": hidden everywhere at once; Houses started from it keep their copy without the author. */
+  withdrawIdea: (stayId: string) => void;
+  /** Admin › Ideen prüfen: approve (public) or reject (withdrawn, rejectedAt). */
+  reviewIdea: (stayId: string, approve: boolean) => void;
   autoStartHouse: (stay: Stay, memberIds: string[]) => void;
   openFormingHouse: (stayId: string) => void;
   /** Costs: the guest marks their own open share as paid (outside Simpulo) – it waits for the host */
@@ -1236,7 +1246,7 @@ const GROWTH_KEY = "simpulo:growth";
  * goes up with every change to the data model. On load a different version, missing required fields or anything unreadable drops the saved
  * state (logged, key removed) and the shipped mock data is used – never a crash. Dev menu › "Reset mock data" clears it (resetMockData).
  */
-const MOCK_VERSION = 90;
+const MOCK_VERSION = 91;
 const MOCK_PREFIX = "simpulo:mock:";
 const mockKey = (phase: PlatformPhase) => `${MOCK_PREFIX}v${MOCK_VERSION}:${phase}`;
 /** Any phase's state of any version (not the other mock stores under simpulo:mock:, e.g. admin). */
@@ -1895,7 +1905,12 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       return {
         ...state,
         // "Run it again" (CLAUDE.md "Houses als Serien"): a House that had no series becomes Season 1 of the new one.
-        stays: withReservedSpots([{ ...opened, ...(invited.length > 0 && { spotsInvited: invited.length }) }, ...state.stays.map((s) => (created.seriesId && s.id === created.duplicatedFrom && s.hostId === me && !s.seriesId ? { ...s, seriesId: created.seriesId, seasonNumber: 1 } : s))], [...announced.houseInvites, ...link]),
+        // Shared as an idea while opening it (Start a House's last step): always pending first. Started from an idea: its runs go up by one
+        // (CLAUDE.md "Ideen aus Houses – Einwilligung und Freigabe").
+        stays: withReservedSpots([{ ...opened, ...(invited.length > 0 && { spotsInvited: invited.length }), ...(opened.idea && { idea: { ...opened.idea, status: "pending" as const, runs: 0, rejectedAt: undefined } }) }, ...state.stays.map((s) => {
+          const seeded = created.seriesId && s.id === created.duplicatedFrom && s.hostId === me && !s.seriesId ? { ...s, seriesId: created.seriesId, seasonNumber: 1 } : s;
+          return created.formatFrom && seeded.idea?.status === "approved" && (seeded.seriesId ?? seeded.id) === created.formatFrom ? { ...seeded, idea: { ...seeded.idea, runs: seeded.idea.runs + 1 } } : seeded;
+        })], [...announced.houseInvites, ...link]),
         joinRequests: [...state.joinRequests, ...invites, ...opener],
         // Links put on the shortlist while opening the House (stayId null) belong to it now.
         foundPlaces: state.foundPlaces.map((f) => (f.stayId === null && f.addedBy === me ? { ...f, stayId: created.id } : f)),
@@ -3072,9 +3087,27 @@ function applyAction(state: StoreState, action: StoreAction): StoreState {
       const stay = state.stays.find((s) => s.id === action.stayId);
       if (!stay || !me || stay.hostId !== me) return state;
       const patch = { ...action.patch, ...(action.patch.title !== undefined && { title: action.patch.title.trim() || stay.title }) };
-      // "Let others run this format" (CLAUDE.md "Community-Formate") is the series' – every season of it, the host's own only.
-      const sameFormat = (s: Stay) => action.patch.formatShared !== undefined && Boolean(stay.seriesId) && s.seriesId === stay.seriesId && s.hostId === me;
-      return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, ...patch } : sameFormat(s) ? { ...s, formatShared: action.patch.formatShared } : s)) };
+      return { ...state, stays: state.stays.map((s) => (s.id === stay.id ? { ...s, ...patch } : s)) };
+    }
+
+    case "shareIdea":
+    case "withdrawIdea":
+    case "reviewIdea": {
+      // Sharing as an idea (CLAUDE.md "Ideen aus Houses – Einwilligung und Freigabe"): the series' – every season of the host's own. Share and
+      // withdraw only the host; the review the admin (Admin › Explore-Kuration › Ideen prüfen).
+      const stay = state.stays.find((s) => s.id === action.stayId);
+      if (!stay || !me) return state;
+      if (action.type !== "reviewIdea" && stay.hostId !== me) return state;
+      const id = stay.seriesId ?? stay.id;
+      const same = (s: Stay) => (s.seriesId ?? s.id) === id && s.hostId === stay.hostId;
+      const next = (s: Stay): Stay | null => {
+        if (action.type === "shareIdea") return { ...s, idea: { status: "pending", consent: { at: action.at, textVersion: action.textVersion }, runs: s.idea?.runs ?? 0, sharedAt: action.at } };
+        if (!s.idea) return null;
+        if (action.type === "withdrawIdea") return { ...s, idea: { ...s.idea, status: "withdrawn", rejectedAt: undefined } };
+        if (s.idea.status !== "pending") return null;
+        return { ...s, idea: action.approve ? { ...s.idea, status: "approved" } : { ...s.idea, status: "withdrawn", rejectedAt: action.at } };
+      };
+      return { ...state, stays: state.stays.map((s) => (same(s) ? (next(s) ?? s) : s)) };
     }
 
     case "claimSharePaid": {
@@ -4176,15 +4209,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // A tab-scoped user ("" = logged out in this tab) wins over the shared one.
       const tabUser = sessionStorage.getItem(TAB_USER_KEY);
       const saved = tabUser !== null ? tabUser : localStorage.getItem(MOCK_USER_KEY);
-      if (saved) dispatch({ type: "login", userId: saved });
+      if (saved) {
+        dispatch({ type: "login", userId: saved });
+        restoreNeedsSeen(saved, dispatch);
+      }
     } catch {
       // storage unavailable – stay logged out
     }
     dispatch({ type: "sessionRestored" });
   }, []);
 
+  // The Houses badge's mark on its own (the whole mock state is too big for localStorage): kept per user over reloads.
+  const seenMe = state.users.find((u) => u.id === state.currentUserId);
+  const seenAt = seenMe?.settings?.lastSeenNeedsAt;
+  useEffect(() => {
+    if (!USES_MOCK_DATA || !seenMe || !seenAt) return;
+    try {
+      localStorage.setItem(needsSeenKey(seenMe.id), JSON.stringify({ at: seenAt, seen: seenMe.settings?.seenNeeds ?? {} }));
+    } catch {
+      // storage unavailable – the mark holds for this visit
+    }
+    // Only when the mark changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seenMe?.id, seenAt]);
+
   const login = useCallback((userId: string) => {
     dispatch({ type: "login", userId });
+    restoreNeedsSeen(userId, dispatch);
     // Mock signup: the first login in this browser attaches its first touch to the account (an existing one wins).
     const attribution = firstTouch();
     dispatch({ type: "attributeUser", userId, attribution });
@@ -4636,6 +4687,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const toggleMuteThread = useCallback((threadId: string) => dispatch({ type: "toggleMuteThread", threadId }), []);
   const sendChatCard = useCallback((threadId: string, card: ChatCard) => dispatch({ type: "sendChatCard", threadId, card, id: `card-${Date.now().toString(36)}`, at: new Date().toISOString() }), []);
   const patchHouse = useCallback((stayId: string, patch: HousePatch) => dispatch({ type: "patchHouse", stayId, patch }), []);
+  const shareIdea = useCallback((stayId: string) => dispatch({ type: "shareIdea", stayId, at: new Date().toISOString(), textVersion: IDEA_CONSENT_VERSION }), []);
+  const withdrawIdea = useCallback((stayId: string) => dispatch({ type: "withdrawIdea", stayId }), []);
+  const reviewIdea = useCallback((stayId: string, approve: boolean) => dispatch({ type: "reviewIdea", stayId, approve, at: new Date().toISOString() }), []);
   const autoStartHouse = useCallback((stay: Stay, memberIds: string[]) => dispatch({ type: "autoStartHouse", stay, memberIds, at: new Date().toISOString() }), []);
   const openFormingHouse = useCallback((stayId: string) => dispatch({ type: "openFormingHouse", stayId, at: new Date().toISOString() }), []);
   const claimSharePaid = useCallback((paymentId: string) => dispatch({ type: "claimSharePaid", paymentId, at: new Date().toISOString() }), []);
@@ -4959,7 +5013,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setIntention,
       setArrival,
       setPractical,
-      patchHouse,
+      patchHouse, shareIdea, withdrawIdea, reviewIdea,
       autoStartHouse,
       openFormingHouse,
       claimSharePaid,
@@ -5054,12 +5108,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       decideAppeal,
       decideReport,
     }),
-    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, withdrawInvite, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, answerGroupInvite, removeGroupMember, addGroupLink, continueGroupAlone, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, joinOpenHouse, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, markNeedsSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, patchHouse, autoStartHouse, openFormingHouse, claimSharePaid, confirmSharePaid, addHouseTask, changeSpots, requestShares, updateHouseTask, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, spendCredit, recordReferral, setGroupPhoto, answerGroupPhoto, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, adminBlockOwner, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
+    [state, premiumView, login, logout, updateCurrentUser, createStay, updateStay, publishStay, createClaimableStay, claimStay, respondToInvite, completeStay, inviteToStay, withdrawInvite, createHouseInvite, resendHouseInvite, cancelHouseInvite, redeemHouseInvite, track, addAlert, saveSearch, markNotificationRead, markAllNotificationsRead, addNotifications, addApplication, leaveStay, withdrawRequest, answerGroupInvite, removeGroupMember, addGroupLink, continueGroupAlone, deleteDraft, undoDecline, addSupportCase, requestWaitlist, removeFromWaitlist, takeWaitlistSpot, closeStay, removeMember, castVote, closeVote, decideVote, unlockAccommodation, requestToJoin, joinOpenHouse, reserveSpot, acceptRequest, declineRequest, sendMessage, openDirectThread, openPersonThread, openCrewThread, addSimpuloNotice, setIntentAlerts, markThreadRead, setChatTheme, markHintSeen, markNeedsSeen, agree, resetConsents, setArcStep, giveNods, setWhoLived, setArcMuted, setIntention, setArrival, setPractical, patchHouse, shareIdea, withdrawIdea, reviewIdea, autoStartHouse, openFormingHouse, claimSharePaid, confirmSharePaid, addHouseTask, changeSpots, requestShares, updateHouseTask, setArrived, startFirstNight, voteAgreement, confirmAgreement, voteMoment, votePeak, setHostPeak, setHalftime, setAfter, setClosingLed, setCrewWords, spendCredit, recordReferral, setGroupPhoto, answerGroupPhoto, addMemories, removeMemory, setThirty, revealChosen, setAppearance, toggleReaction, lockAccommodation, payShare, markSharePaid, confirmBooking, resetPayments, reloadData, setAcceptingRequests, setFoundingHost, setHostTier, toggleSaved, confirmLivedWith, toggleHostAlert, setNotification, unblockUser, blockUser, removePerson, addInFor, removeInFor, addPlace, updatePlace, approvePlaces, answerPlaceRequest, reviewPlace, adminUpdateListing, adminBlockOwner, toggleSavedPerson, toggleSavedPlace, toggleWantToGo, interestSuggested, addFoundPlace, voteFoundPlace, chooseFoundPlace, stopInvitesFrom, report, reportContent, setOnboarding, announceTerms, setQuietHours, setEmailConsent, nudgeCard, payDeposit, devAccept, confirmSavedSearch, updateCheckout, setProgram, boostHouse, setCoHost, decideStart, decideHandover, declineHandover, startNextRound, setCover, setCrewCanSetCover, setHostHelp, toggleHostHelp, setHostReferredBy, noteInviteOpened, appeal, decideAppeal, deleteAccount, fireReminder, lapsePaymentWindow, remindHost, remindGuest, decideReport],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 
+
+const needsSeenKey = (userId: string) => `simpulo:mock:needs-seen:${userId}`;
+
+/** Bring back the Houses badge's mark saved for this user (mock; later on the account). Right after the login, before the session counts as restored. */
+function restoreNeedsSeen(userId: string, dispatch: (action: StoreAction) => void) {
+  if (!USES_MOCK_DATA) return;
+  try {
+    const raw = localStorage.getItem(needsSeenKey(userId));
+    if (!raw) return;
+    const saved = JSON.parse(raw) as { at?: unknown; seen?: unknown };
+    if (typeof saved.at === "string" && saved.seen && typeof saved.seen === "object") dispatch({ type: "markNeedsSeen", at: saved.at, snapshot: saved.seen as Record<string, string> });
+  } catch {
+    // unreadable – the first visit to the tab sets it again
+  }
+}
 
 export function useStore(): StoreValue {
   const store = useContext(StoreContext);
@@ -5128,6 +5197,9 @@ export function settingsOf(user: Pick<User, "settings"> | undefined): UserSettin
     consents: user?.settings?.consents ?? [],
     quietHours: user?.settings?.quietHours,
     onboarding: user?.settings?.onboarding,
+    // The Houses badge's mark (CLAUDE.md "Houses-Badge = neue Needs-you-Einträge") – without these two the badge never cleared.
+    lastSeenNeedsAt: user?.settings?.lastSeenNeedsAt,
+    seenNeeds: user?.settings?.seenNeeds,
   };
 }
 

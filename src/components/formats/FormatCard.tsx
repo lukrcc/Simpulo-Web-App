@@ -52,10 +52,12 @@ export function FormatCard({ format }: { format: CommunityFormat }) {
         {/* Like every card (CLAUDE.md "House-Karten entschlackt"): ONE chip – who it's for – and plain text "Idea" / "✓ ran 3×" (the creator is in the tab). */}
         <p className={cn("flex min-w-0 items-center gap-2 text-small", typed ? "text-muted" : "text-on-image/85")}>
           <span data-card-audience className={cn("min-w-0 truncate rounded-full px-2 py-0.5 font-semibold [text-shadow:none]", typed ? "bg-(--fill) text-ink" : "bg-on-image/18 text-on-image")}>{taxonName(format.category)}</span>
-          <span className="shrink-0 whitespace-nowrap">{format.seasons > 0 ? t("ran", { count: format.seasons }) : tIdeas("badge")}</span>
+          <span className="shrink-0 whitespace-nowrap">{format.runs > 0 ? t("ran", { count: format.runs }) : tIdeas("badge")}</span>
         </p>
+        {/* Who it comes from (CLAUDE.md "Ideen aus Houses – Einwilligung und Freigabe"): the original host's first name. */}
+        {creator && <p data-idea-author className={cn("truncate text-small", typed ? "text-muted" : "text-on-image/80")}>{t("ideaBy", { name: creator.name.split(" ")[0] })}</p>}
         <Link href={runFormatHref(format.id)} data-run-format className={cn(buttonStyles(typed ? "cream" : "secondary", "sm"), "mt-3 self-start")}>
-          {t("runThis")}
+          {t("startFrom")}
         </Link>
       </div>
     </article>

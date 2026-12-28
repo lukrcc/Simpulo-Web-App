@@ -1,7 +1,8 @@
 // Houses as series (CLAUDE.md "Houses als Serien"): a host runs the same House again – a series holds its title, host, theme, rules and kind of
 // place, and its seasons (Houses with `seriesId` + `seasonNumber`). The seasons are read from the stays (one source); MOCK_SERIES only seeds
 // the mock. Later Firestore `series/{id}`.
-import type { Stay } from "@/lib/types";
+import { IDEA_CONSENT_VERSION } from "@/config/ideas";
+import type { Stay, StayIdea } from "@/lib/mock";
 
 export interface Series {
   id: string;
@@ -21,12 +22,27 @@ export const MOCK_SERIES: readonly { id: string; title: string; seasons: readonl
   { id: "sr-surf-ericeira", title: "Surf House Ericeira", seasons: ["s24", "s55"] },
 ];
 
-/** Mock (CLAUDE.md "Community-Formate"): Houses whose host lets others run the format – Lukas' Fitness House, Tom's Surf House Ericeira. */
-export const MOCK_SHARED_FORMATS: readonly string[] = ["s54", "s1", "s24", "s55"];
+/**
+ * Mock ideas from Houses (CLAUDE.md "Ideen aus Houses – Einwilligung und Freigabe"): two approved (Lukas' Fitness House – a series –, Tom's Surf
+ * House Ericeira), one waiting for review (Muay Thai House Phuket), one withdrawn (Rooftop Flat Bangkok). Consent v1 with its time.
+ */
+const MOCK_IDEA_SHARES: Readonly<Record<string, StayIdea>> = (() => {
+  const consent = (at: string) => ({ at, textVersion: IDEA_CONSENT_VERSION });
+  const fitness: StayIdea = { status: "approved", consent: consent("2026-10-28T09:00:00Z"), runs: 2, sharedAt: "2026-10-28T09:00:00Z" };
+  const surf: StayIdea = { status: "approved", consent: consent("2026-09-24T18:30:00Z"), runs: 3, sharedAt: "2026-09-24T18:30:00Z" };
+  return {
+    s54: fitness,
+    s1: fitness,
+    s24: surf,
+    s55: surf,
+    s4: { status: "pending", consent: consent("2026-12-20T11:15:00Z"), runs: 0, sharedAt: "2026-12-20T11:15:00Z" },
+    s6: { status: "withdrawn", consent: consent("2026-11-30T20:00:00Z"), runs: 1, sharedAt: "2026-11-30T20:00:00Z" },
+  };
+})();
 
-/** The mock pass: each listed House gets its series and season (and its shared format). */
+/** The mock pass: each listed House gets its series and season (and its idea, if shared). */
 export function withSeries(stay: Stay): Stay {
-  const shared = MOCK_SHARED_FORMATS.includes(stay.id) ? { formatShared: true } : {};
+  const shared = MOCK_IDEA_SHARES[stay.id] ? { idea: MOCK_IDEA_SHARES[stay.id] } : {};
   for (const s of MOCK_SERIES) {
     const i = s.seasons.indexOf(stay.id);
     if (i >= 0) return { ...stay, ...shared, seriesId: s.id, seasonNumber: i + 1 };

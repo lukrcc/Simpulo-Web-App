@@ -1,5 +1,6 @@
 import { hasCreatorTheme, type CreatorInfo, type Filming } from "@/lib/creator";
 import { HOUSE_EXTRAS_MAX, isHouseExtra, type HouseExtraKey } from "@/config/houseExtras";
+import { IDEA_CONSENT_VERSION } from "@/config/ideas";
 import { crewMixOf, type CrewMix } from "@/lib/crewMix";
 import { legacyVibesOf, migrateThemes, normalizeLayers, taxonomyOf, isActivity, isPeople, ACTIVITIES_MAX, PEOPLE_MAX, type ActivityKey, type PeopleKey } from "@/lib/data/taxonomy";
 import { SUGGESTED_HOUSES } from "@/lib/data/suggestedHouses";
@@ -240,6 +241,10 @@ export interface FormState {
   /** CLAUDE.md "Community-Formate": "Run this" – the format and its original host ("" = none) */
   formatFrom: string;
   formatHostId: string;
+  /** "Share as an idea" in the last step (CLAUDE.md "Ideen aus Houses – Einwilligung und Freigabe"): off by default; on only with the ticked
+   *  OK – `ideaConsentAt` is when it was ticked ("" = not given). The House then goes out with Stay.idea pending. */
+  shareIdea: boolean;
+  ideaConsentAt: string;
   /** "Host from your place": the first step's answer – "own" a saved place, "new" a new one; "" = not asked (no saved places) or not answered */
   source: "" | "own" | "new";
   /** The saved place this House is a window of ("" = none) – Stay.placeId */
@@ -391,6 +396,8 @@ export const initialForm: FormState = {
   contentHouse: false,
   formatFrom: "",
   formatHostId: "",
+  shareIdea: false,
+  ideaConsentAt: "",
   source: "",
   placeId: "",
   simpuloPlaceId: "",
@@ -580,9 +587,20 @@ export function formatForm(source: Stay, format: { id: string; title: string; ho
     datesMode: "flexible",
     durationStep: step,
     durationDays: DURATION_STEPS[step].days,
-    // The price only as a guide: the rounded range, to change.
-    budgetMin: format.priceGuide ? String(format.priceGuide.min) : "",
-    budgetMax: format.priceGuide ? String(format.priceGuide.max) : "",
+    // Never taken over (CLAUDE.md "Ideen aus Houses – Einwilligung und Freigabe"): the price, the link to the place, its photos and preview,
+    // the crew's group link, the dates – only title, category, length, group size, rules, extras and cover.
+    budgetMin: "",
+    budgetMax: "",
+    budgetTbd: true,
+    hostFee: "",
+    hostExperience: "rent",
+    offerExtras: [],
+    listingUrl: "",
+    listingTitle: "",
+    linkPreview: null,
+    photoSources: {},
+    accommodationPhoto: "",
+    crewGroupUrl: "",
     inviteIds: [],
     againFrom: "",
     seriesId: "",
@@ -600,7 +618,7 @@ export function formatForm(source: Stay, format: { id: string; title: string; ho
  * "Run this" for an idea without a source House (the mock ideas of "Proven ideas", lib/data/provenIdeas): the same takeover as formatForm,
  * read from the idea itself – title, concept, theme and who it's for, city, house rules, kind of place, spots, the length and a price guide.
  */
-export function ideaForm(idea: { id: string; title: string; hostId: string; theme: string; people: string[]; place: string; rules: string[]; accommodationType?: string; spots: number; concept: string; image: { kind: string; src?: string }; nights?: number; priceGuide?: { min: number; max: number; currency: string } | null }): FormState {
+export function ideaForm(idea: { id: string; title: string; hostId: string; theme: string; people: string[]; place: string; rules: string[]; extras?: string[]; accommodationType?: string; spots: number; concept: string; image: { kind: string; src?: string }; nights?: number; priceGuide?: { min: number; max: number; currency: string } | null }): FormState {
   const kind = accommodationOf(idea.accommodationType);
   const src = idea.image.kind !== "type" ? idea.image.src : undefined;
   const step = nearestDurationStep(idea.nights ?? 30);
@@ -613,6 +631,7 @@ export function ideaForm(idea: { id: string; title: string; hostId: string; them
     people: idea.people as FormState["people"],
     city: idea.place,
     rulesText: idea.rules.join("\n"),
+    houseExtras: (idea.extras ?? []).filter(isHouseExtra).slice(0, HOUSE_EXTRAS_MAX),
     accommodationType: kind?.type.id ?? "",
     accommodationCategory: kind?.category.id ?? "",
     spotsTotal: idea.spots,
@@ -620,10 +639,8 @@ export function ideaForm(idea: { id: string; title: string; hostId: string; them
     datesMode: "flexible",
     durationStep: step,
     durationDays: DURATION_STEPS[step].days,
-    currency: (idea.priceGuide?.currency ?? initialForm.currency) as FormState["currency"],
-    budgetMin: idea.priceGuide ? String(idea.priceGuide.min) : "",
-    budgetMax: idea.priceGuide ? String(idea.priceGuide.max) : "",
-    budgetTbd: !idea.priceGuide,
+    // No price taken over (CLAUDE.md "Ideen aus Houses – Einwilligung und Freigabe").
+    budgetTbd: true,
     photos: src ? [src] : [],
     coverImage: src ? { src } : null,
     photoPicked: Boolean(src),
@@ -962,6 +979,8 @@ export function toInput(form: FormState, { me, editing, today = "", fallbackTitl
     ...(form.seriesId && form.seasonNumber > 0 && { seriesId: form.seriesId, seasonNumber: form.seasonNumber }),
     contentHouse: form.contentHouse || undefined,
     ...(form.formatFrom && form.formatHostId && { formatFrom: form.formatFrom, formatHostId: form.formatHostId }),
+    // Shared as an idea – only with the OK (time + text version); the store sets it pending whatever comes in.
+    ...(!editing && form.shareIdea && form.ideaConsentAt && { idea: { status: "pending" as const, consent: { at: form.ideaConsentAt, textVersion: IDEA_CONSENT_VERSION }, runs: 0, sharedAt: form.ideaConsentAt } }),
     joinMode: form.joinMode,
     placeSource: form.placeSource || editing?.placeSource || (form.simpuloPlaceId ? "simpulo" : form.placeId ? "own" : form.placeMode === "together" ? "crew" : form.placeMode === "set" ? "link" : undefined),
     placeStatus: editing?.placeStatus ?? (form.placeMode === "together" || form.placeSource === "crew" ? "crew_decides" : form.placeMode === "set" ? "chosen" : undefined),

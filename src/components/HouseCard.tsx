@@ -1,5 +1,5 @@
 "use client";
-import { useFormatCredit } from "@/components/formats/useFormatCredit";
+import { useHouseIdeaCredit } from "@/components/formats/useFormatCredit";
 import { Img } from "@/components/ui/Img";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { useCrewFaceOf } from "@/components/ui/useCrewFaces";
@@ -386,7 +386,8 @@ function SimpleLines({ stay, badge }: { stay: Stay; badge?: string }) {
   const tIdeas = useTranslations("houseIdeas");
   const formatter = useFormatter();
   const taxonName = useTaxonName();
-  const credit = useFormatCredit();
+  const ideaCredit = useHouseIdeaCredit();
+  const creditLine = ideaCredit(stay);
   // ONE chip: who the House is for (CLAUDE.md "House-Karten entschlackt") – the first people category, else an older theme's word, else Anyone.
   const audience = badge ?? taxonName(badgeTaxonOf(stay) ?? "open");
   const nights = Math.round((Date.parse(stay.endDate) - Date.parse(stay.startDate)) / 86_400_000);
@@ -399,7 +400,7 @@ function SimpleLines({ stay, badge }: { stay: Stay; badge?: string }) {
     <>
       {place && <p className="mt-0.5 truncate text-body text-on-image/90">{place}</p>}
       {/* A House run from someone's format (CLAUDE.md "Community-Formate"): the credit. */}
-      {stay.formatHostId && <p data-format-credit className="mt-0.5 truncate text-small text-on-image/80">{credit(stay.formatHostId)}</p>}
+      {creditLine && <p data-format-credit className="mt-0.5 truncate text-small text-on-image/80">{creditLine}</p>}
       {/* The chip may shrink, the date text never (no crew mix, place, content-house or other chips on cards – the House page says those). */}
       <p className="mt-2 flex min-w-0 items-center gap-2 text-small text-on-image/85">
         <span data-card-audience className="min-w-0 truncate rounded-full bg-on-image/18 px-2 py-0.5 font-semibold text-on-image [text-shadow:none]">{audience}</span>

@@ -16,7 +16,8 @@ import { buildRow, CURATION_THEMES, ROW_RULE_TYPES, ROW_SORTS, SPOTLIGHT_PIN_MAX
 import { getVisibleHouses } from "@/lib/data/visibleHouses";
 import { SUGGESTED_HOUSES } from "@/lib/data/suggestedHouses";
 import { IDEA_IMAGE_DIR, pendingIdeaImages } from "@/lib/data/ideas";
-import { findUser, useStore } from "@/lib/store";
+import { findUser, getCurrentUser, useStore } from "@/lib/store";
+import { appendAdminLog } from "@/lib/admin/store";
 import { formatsOf } from "@/lib/formats";
 import { useNow } from "@/lib/useNow";
 import type { Stay } from "@/lib/types";
@@ -205,6 +206,7 @@ export function AdminExploreCuration() {
           </ol>
         </section>
         <IdeaCovers />
+        <IdeaReview />
         <CommunityFormats />
         <PendingIdeaImages />
       </div>
@@ -379,6 +381,62 @@ function Preview({ stays, empty, label }: { stays: Stay[]; empty: string; label:
  * Admin › Explore › Ideas ohne Bild (CLAUDE.md "Explore – Reihen nach Themen"): every idea whose picture is still a placeholder (not yet a
  * local file under public/ideas/) – title, category, place, month; the final picture goes to public/ideas/<id>.jpg and into ideaCovers.json.
  */
+/** "Ideen prüfen" (CLAUDE.md "Ideen aus Houses – Einwilligung und Freigabe"): every idea a host shared and nobody reviewed yet – cover,
+ *  title, category, author → Freigeben (approved, public) or Ablehnen (withdrawn, with rejectedAt). Every decision into the log. */
+function IdeaReview() {
+  const t = useTranslations("admin.curation.ideaReview");
+  const store = useStore();
+  const now = useNow();
+  if (now === null) return null;
+  const today = new Date(now).toISOString().slice(0, 10);
+  const pending = formatsOf(store, today, now, [], ["pending"]);
+  const by = getCurrentUser(store)?.id ?? "unknown";
+  const decide = (id: string, title: string, sourceId: string, approve: boolean) => {
+    store.reviewIdea(sourceId, approve);
+    appendAdminLog("idea_review", `${title} · ${approve ? t("approved") : t("rejected")}`, by, id);
+  };
+  return (
+    <section aria-labelledby="idea-review" className="flex flex-col gap-3">
+      <div>
+        <h2 id="idea-review" className="adm-page-title text-body-lg font-semibold">
+          {t("title")} · {pending.length}
+        </h2>
+        <p className="text-small text-muted">{t("hint")}</p>
+      </div>
+      {pending.length === 0 ? (
+        <p className="text-body text-muted">{t("none")}</p>
+      ) : (
+        <ul className="flex flex-col">
+          {pending.map((f) => {
+            const source = store.stays.find((s) => s.id === f.sourceId);
+            const consent = source?.idea?.consent;
+            return (
+              <li key={f.id} data-admin-idea-review={f.id} className="flex min-w-0 items-center gap-3 border-b border-line py-2">
+                <span className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-(--fill)">
+                  {f.image.kind !== "type" && <Img src={f.image.src} alt="" fill sizes="56px" className="object-cover" />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-body text-ink">{f.title}</span>
+                  <span className="block truncate text-small text-muted">
+                    {f.theme.charAt(0).toUpperCase() + f.theme.slice(1)} · {t("by", { host: findUser(store, f.hostId)?.name.split(" ")[0] ?? "" })}
+                    {consent ? ` · ${t("consent", { date: consent.at.slice(0, 10), version: consent.textVersion })}` : ""}
+                  </span>
+                </span>
+                <AdminButton variant="secondary" onClick={() => decide(f.id, f.title, f.sourceId, false)}>
+                  {t("reject")}
+                </AdminButton>
+                <AdminButton variant="primary" onClick={() => decide(f.id, f.title, f.sourceId, true)}>
+                  {t("approve")}
+                </AdminButton>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /** Community formats (CLAUDE.md "Community-Formate"): every shared format, with "Ausblenden" (ExploreCuration.hiddenFormats). */
 function CommunityFormats() {
   const t = useTranslations("admin.curation.formats");

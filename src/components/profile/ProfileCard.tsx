@@ -6,28 +6,25 @@
 // message button; then the bio, the links, "🏠 X Houses · Y people lived with" (counted, never typed) and "Good to know". Your own: a pencil in
 // the band switches the SAME card into editing (the URL stays, the pop-up stays open, the card grows to 560px). What a viewer gets: canSee
 // per field (lib/privacy.ts).
-import { BadgeCheck, Camera, CirclePlus, HelpCircle, MessageCircle, MoreHorizontal, Pencil, Plus, UserPlus, X } from "lucide-react";
+import { Camera, CirclePlus, HelpCircle, MessageCircle, MoreHorizontal, Pencil, Plus, UserPlus, X } from "lucide-react";
 import Link from "next/link";
 import { useFormat } from "@/i18n/format";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { use, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { use, useEffect, useRef, useState, type ReactNode } from "react";
 import { buttonStyles } from "@/components/ui/ActionButton";
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { PanelCapsule } from "@/components/ui/PanelCapsule";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
-import { SocialLinks } from "@/components/SocialLinks";
 import { useToast } from "@/components/ui/Toast";
 import { useRequireAuth } from "@/components/auth/AuthProvider";
-import { useLivingRows } from "@/components/profile/livingRows";
-import { IntoChips, IntoSkillsView, SkillsField } from "@/components/profile/IntoSkills";
+import { IntoChips, SkillsField } from "@/components/profile/IntoSkills";
 import type { IntoKey } from "@/lib/crewProfile";
 import { LIVING_EMOJI, livingOf, livingToVibe } from "@/config/living";
-import { publicName } from "@/config/privacy";
 import { useDevSetting } from "@/lib/devSettings";
 import { crewThreadId } from "@/lib/links";
 import { profileMetrics } from "@/lib/metrics/profile";
-import { canSee, profilePhotoFor, userByProfileId, viewAsContext, viewContextOf, type ViewContext } from "@/lib/privacy";
+import { canSee, userByProfileId, viewAsContext, viewContextOf, type ViewContext } from "@/lib/privacy";
 import { isValidHandle, isValidWebsite, normalizeSocialValue } from "@/lib/socialLinks";
 import { isBlocked, isCrewMember, useStore } from "@/lib/store";
 import { InviteToHousePanel } from "@/components/people/InviteToHousePanel";
@@ -36,16 +33,15 @@ import { sayHiDraft } from "@/components/stay/ArcBefore";
 import { inviteHref } from "@/components/create/model";
 import { withEntry } from "@/config/open-house-entries";
 import { useFormatLocale } from "@/i18n/formatLocale";
-import { getProfileActions, invitableHouses, personPlans, relationOf, sharedPeople, type ProfileAction } from "@/lib/profile";
+import { getProfileActions, invitableHouses, type ProfileAction } from "@/lib/profile";
 import { shortNameOf } from "@/lib/shortName";
 import type { Living, SocialLink, SocialPlatform, User } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 import { cn, firstName, LANGUAGES, languageFlag } from "@/lib/utils";
-import { userAccentOf } from "@/lib/stageTint";
+import { ProfileCard as ProfileVisitCard } from "@/components/profile/ProfileVisitCard";
 
 /** The bio's limit in the editor; "more" on the card from about two lines. */
 export const BIO_MAX = 140;
-const LONG_BIO = 110;
 const LOOKING_MAX = 80;
 const WORK_MAX = 60;
 /** The languages offered first (the editor's suggestions). */
@@ -201,11 +197,8 @@ export function ProfileCard({ user, isMe, editing = false, onEdit, onEditDone, o
   const store = useStore();
   const viewAs = useDevSetting("viewAs");
   const now = useNow();
-  const [bioOpen, setBioOpen] = useState(false);
   const viewerId = store.currentUserId;
   const ctx: ViewContext = !user ? "anonymous" : isMe ? "self" : (viewAsContext(viewAs) ?? viewContextOf(store, user.id, viewerId));
-  // Hooks first, always (CLAUDE.md "Hydration"): the rows even when nothing of them is shown. The languages stand under the name.
-  const rows = useLivingRows(user ?? PLACEHOLDER, ctx, { languages: false });
 
   const band = (name?: ReactNode) => (
     <div className="relative h-14 shrink-0 bg-surface">
@@ -258,49 +251,11 @@ export function ProfileCard({ user, isMe, editing = false, onEdit, onEditDone, o
       </article>
     );
 
-  const see = (field: Parameters<typeof canSee>[2]) => canSee(store, user, field, ctx);
-  const photo = profilePhotoFor(store, user, viewerId, ctx);
-  const bio = see("bio") ? user.bio : "";
-  const longBio = Boolean(bio && (bio.length > LONG_BIO || bio.includes("\n")));
-  const socials = see("socials") && (user.socials ?? []).length > 0;
-  const languages = see("living") ? user.languages : [];
-
-  const country = see("location") || see("living") ? user.country : "";
   return (
-    // All at a glance (CLAUDE.md "House-Seite + Profil-Popup"): fits 1280×800 without scrolling; only windows under 700px high scroll.
-    <article aria-labelledby="profile-card-name" data-profile-card-new className="flex max-h-[90vh] flex-col overflow-y-auto bg-surface">
-      {/* The compact head on the pop-up's own surface (no dark band): avatar ~72px, name + verified (in the text colour), country · languages
-          and the links as small chips; ✎ and × top right. */}
-      <header data-profile-head style={headWash(userAccentOf(user))} className="flex shrink-0 items-start gap-4 px-6 pb-4 pt-5">
-        <PersonPhoto src={photo} alt="" name={user.name} size={72} className="size-[72px] shrink-0" />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 id="profile-card-name" className="flex min-w-0 items-center gap-1.5 text-h3 text-ink">
-            <span className="truncate">{publicName(user, viewerId)}</span>
-            {user.idVerified === true && see("verified") && (
-              <span tabIndex={0} role="img" aria-label={t("idVerified")} data-tooltip-info={t("idVerified")} className="inline-flex shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)">
-                <BadgeCheck aria-hidden className="size-5 text-ink" />
-              </span>
-            )}
-          </h2>
-          {(country || languages.length > 0) && (
-            <p className="text-small text-muted">
-              {country}
-              {country && languages.length > 0 && " · "}
-              {languages.map((l, i) => (
-                <span key={l} className="whitespace-nowrap">
-                  {i > 0 && ", "}
-                  <span aria-hidden>{languageFlag(l)} </span>
-                  {l}
-                </span>
-              ))}
-            </p>
-          )}
-          {/* Who they are on Simpulo (CLAUDE.md "Profil-Popup: Aktionen nach Kontext"): their coming Houses, the experience, whom you both know. */}
-          {today && <ProfileHeadFacts user={user} today={today} />}
-          {trust}
-          {socials && <SocialLinks user={user} variant="full" tone="light" className="mt-1 [&_a]:h-7 [&_a]:text-caption" />}
-        </div>
-        <div className="-mr-2 -mt-1 flex shrink-0 items-center gap-1">
+    // The visiting card (CLAUDE.md "Profil-Popup als Visitenkarte"): ✎ and × above, the card, the actions UNDER it, then the memories.
+    <article aria-labelledby="profile-card-name" data-profile-card-new className="flex max-h-[90vh] flex-col gap-4 overflow-y-auto bg-(--bg) p-4 md:p-6">
+      {(onClose || (isMe && onEdit)) && (
+        <div className="-mb-2 -mr-2 -mt-2 flex shrink-0 items-center justify-end gap-1">
           {isMe && onEdit && (
             <button type="button" onClick={onEdit} aria-label={t("edit")} className={BAND_ROUND}>
               <Pencil aria-hidden className="size-5" />
@@ -312,64 +267,16 @@ export function ProfileCard({ user, isMe, editing = false, onEdit, onEditDone, o
             </button>
           )}
         </div>
-      </header>
-      <div className="flex flex-col gap-4 px-6 pb-6">
-        {/* Two columns: About + the counts left, Into + Can share right. */}
-        {/* Without About, Into and Can share take the left column – one column, no empty half (CLAUDE.md "Profil-Popup: Aktionen aufgeräumt"). */}
-        <div className={cn("grid gap-4", bio && "md:grid-cols-2 md:gap-6")}>
-          <div className={cn("flex min-w-0 flex-col gap-3", !bio && "hidden")}>
-            {bio && (
-              <section aria-labelledby="profile-card-about">
-                <h3 id="profile-card-about" className={EYEBROW}>
-                  {t("sections.about")}
-                </h3>
-                <p className="mt-1.5 text-body text-ink">
-                  <span className={cn("whitespace-pre-line", !bioOpen && "line-clamp-3")}>{bio}</span>
-                  {longBio && (
-                    <button type="button" onClick={() => setBioOpen((o) => !o)} aria-expanded={bioOpen} className="font-semibold text-ink underline-offset-4 hover:underline">
-                      {bioOpen ? t("less") : t("more")}
-                    </button>
-                  )}
-                </p>
-              </section>
-            )}
-          </div>
-          <div className="flex min-w-0 flex-col gap-3 [&_ul]:mt-1.5 [&_li]:h-7">
-            {/* Interests and skills (CLAUDE.md "Interessen, Skills, Crew-Art"): only what is filled in. */}
-            {canSee(store, user, "bio", ctx) && <IntoSkillsView into={user.into} skills={user.canShare} eyebrow={EYEBROW} />}
-          </div>
-        </div>
-        {rows.length > 0 && (
-          <section aria-labelledby="profile-card-gtk">
-            <h3 id="profile-card-gtk" className={EYEBROW}>
-              {t("sections.goodToKnow")}
-            </h3>
-            <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 md:grid-cols-3">
-              {rows.map((r) => (
-                <li key={r.key} className="flex min-w-0 items-center gap-1.5 text-small text-ink">
-                  <span aria-hidden className="w-4 shrink-0 text-center text-caption">
-                    {r.emoji}
-                  </span>
-                  <span className="truncate" title={r.text}>
-                    {r.text}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {/* Memories (CLAUDE.md "Andenken-Gruppenfoto"): the group photos this person confirmed – only those of Houses the viewer lived in too. */}
-        <ProfileMemories user={user} />
-        {/* Someone else's card: the actions follow where it opened and what you are to each other (CLAUDE.md "Profil-Popup: Aktionen nach
-            Kontext") – no saving people, no "Open a new House with …" for strangers. */}
-        {!isMe && today && <ProfileActions user={user} today={today} />}
-      </div>
+      )}
+      <ProfileVisitCard user={user} ctx={ctx} today={today} />
+      {/* Someone else's card: the actions follow where it opened and what you are to each other (CLAUDE.md "Profil-Popup: Aktionen nach
+          Kontext") – at most two, the same width, under the card. */}
+      {!isMe && today && <ProfileActions user={user} today={today} />}
+      {/* Memories (CLAUDE.md "Andenken-Gruppenfoto"): the group photos this person confirmed – only those of Houses the viewer lived in too. */}
+      <ProfileMemories user={user} />
     </article>
   );
 }
-
-/** The person to lay the hooks on while there's none (the hooks run before the early returns). */
-const PLACEHOLDER = { id: "", name: "", photos: [], languages: [] } as unknown as User;
 
 /**
  * "Message" (the action row's left third): the crew chat of the latest House you both were in, else a direct chat (Lived with and Friends straight away, anyone
@@ -407,54 +314,8 @@ function useMonthShort(): (iso: string) => string {
   return (iso) => new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(new Date(`${iso.slice(0, 7)}-15T00:00:00Z`));
 }
 
-/**
- * The head's facts: the person's current and coming Houses ("Hosting Surf Bali · Mar", "In IRL Bangkok · Feb" – at most 2, then "+n", each
- * to the House page; a House they host is public, one they're a guest in only for its own crew, their crew mates and friends) and whom you
- * both know ("You both know Lena +1" – only when there's someone).
- */
-function ProfileHeadFacts({ user, today }: { user: User; today: string }) {
-  const t = useTranslations("profile.card");
-  const store = useStore();
-  const month = useMonthShort();
-  const me = store.currentUserId;
-  const close = useProfileModal().closeProfile;
-  const relation = relationOf(store, me, user.id);
-  const plans = personPlans(store, user.id, today).filter(({ stay, role }) => role === "host" || me === user.id || relation !== "stranger" || (me && (stay.hostId === me || isCrewMember(store, stay, me))));
-  const shared = sharedPeople(store, me, user.id);
-  return (
-    <>
-      {plans.length > 0 && (
-        <p data-profile-plans className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-small text-ink">
-          {plans.slice(0, 2).map(({ stay, role }, i) => (
-            <span key={stay.id} className="inline-flex min-w-0 items-center gap-1.5">
-              {i > 0 && <span aria-hidden className="text-muted">·</span>}
-              <Link href={`/house/${stay.slug}`} onClick={close} className="truncate font-semibold underline-offset-4 hover:underline">
-                {t(role === "host" ? "planHost" : "planMember", { house: shortNameOf(stay), month: month(stay.startDate) })}
-              </Link>
-            </span>
-          ))}
-          {plans.length > 2 && <span className="text-muted">{t("plansMore", { count: plans.length - 2 })}</span>}
-        </p>
-      )}
-      {shared.length > 0 && (
-        <p data-profile-shared className="text-small text-muted">
-          {t("bothKnow", {
-            names: shared.length > 2 ? t("bothKnowMore", { names: shared.slice(0, 2).map(firstName).join(", "), count: shared.length - 2 }) : shared.map(firstName).join(" & "),
-          })}
-        </p>
-      )}
-    </>
-  );
-}
-
 const ACTION_BASE = "inline-flex h-11 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-body font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)";
 const SECONDARY = cn(ACTION_BASE, "bg-(--fill) text-ink hover:bg-[color-mix(in_oklab,var(--fill)_88%,var(--text))]");
-
-/** The head's soft wash (CLAUDE.md "Profil-Popup: Aktionen aufgeräumt"): the profile photo's colour fading into the card – dezent, light and dark the same mix. */
-function headWash(accent: string | undefined): CSSProperties | undefined {
-  if (!accent) return undefined;
-  return { backgroundImage: `linear-gradient(to bottom, color-mix(in oklab, ${accent} 18%, var(--surface)), var(--surface))` };
-}
 
 /** How many actions show as buttons (CLAUDE.md "Profil-Popup: Aktionen aufgeräumt"); the rest go into the "⋯" menu. */
 const VISIBLE_ACTIONS = 2;

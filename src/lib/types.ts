@@ -52,6 +52,7 @@ export type {
   SystemEventKey,
   RequestStatus as JoinRequestStatus,
   Stay,
+  StayIdea,
   StayExtra,
   Living,
   StayClaim,
@@ -93,7 +94,7 @@ export type NewStayInput = Pick<
   | "interests"
   | "houseRules"
   | "hostNote"
-> & Partial<Pick<Stay, "crewBudget" | "waitlistMax" | "friendSpotsMax" | "verifiedGuestsOnly" | "accommodationPhoto" | "currency" | "customVibe" | "hostFeePerPerson" | "accommodationVote" | "datesVote" | "datesOpen" | "languages" | "photos" | "totalPrice" | "who" | "audience" | "genderMix" | "genderMixDiverse" | "ageRange" | "accommodationType" | "space" | "depth" | "placeId" | "simpuloPlaceId" | "placeChoice" | "moreVibes" | "houseType" | "offer" | "extras" | "lifestyle" | "tags" | "livingForm" | "photoInfo" | "listing" | "linkPreview" | "roomPlan" | "listingRef" | "houseVibe" | "crewMix" | "placeSource" | "placeStatus" | "roomPrices" | "kind" | "templateId" | "joinMode" | "cover" | "coverImage" | "seriesId" | "seasonNumber" | "contentHouse" | "formatFrom" | "formatHostId">>;
+> & Partial<Pick<Stay, "crewBudget" | "waitlistMax" | "friendSpotsMax" | "verifiedGuestsOnly" | "accommodationPhoto" | "currency" | "customVibe" | "hostFeePerPerson" | "accommodationVote" | "datesVote" | "datesOpen" | "languages" | "photos" | "totalPrice" | "who" | "audience" | "genderMix" | "genderMixDiverse" | "ageRange" | "accommodationType" | "space" | "depth" | "placeId" | "simpuloPlaceId" | "placeChoice" | "moreVibes" | "houseType" | "offer" | "extras" | "lifestyle" | "tags" | "livingForm" | "photoInfo" | "listing" | "linkPreview" | "roomPlan" | "listingRef" | "houseVibe" | "crewMix" | "placeSource" | "placeStatus" | "roomPrices" | "kind" | "templateId" | "joinMode" | "cover" | "coverImage" | "seriesId" | "seasonNumber" | "contentHouse" | "formatFrom" | "formatHostId" | "idea">>;
 
 /**
  * "Host from your place": a place the host lives in and saved (Your houses › Your places). Each House opened from it is a "window" in
@@ -395,6 +396,7 @@ export type AdminAction =
   | "launch_check"
   | "lab_status"
   | "place_review"
+  | "idea_review"
   | "inquiry_reply"
   | "inquiry_note"
   | "inquiry_done"

@@ -1817,12 +1817,14 @@ html[data-dialog-open] :is([data-tab-bar], [data-page-actions]) {
 [data-suggestions] .shelf-frame /* Your people's suggestion rows (CLAUDE.md "Your people: vier Kreise") */,
 [data-spotlight] .shelf-frame /* the profile's Spotlight: its first circle exactly on --page-gutter, flush with its heading */,
 [data-lived-in] .shelf-frame /* the profile's Lived in (CLAUDE.md "Profil – Lived in als Hauskarten") – without --yh-w its cards were 0 wide */,
+[data-your-people-row] .shelf-frame /* Find people's Your people (CLAUDE.md "Your people im Find-people-Tab") */,
 [data-find-result] .shelf-frame /* Find people's result: the first card on the page's left edge, the row to the window's right edge */ {
   --row-gutter: max(var(--page-gutter), calc((100vw - var(--scrollbar-w, 0px) - 1600px) / 2));
   --yh-w: min(100vw - var(--scrollbar-w, 0px) - 2 * var(--page-gutter), 1600px);
 }
 [data-yh-rows] .shelf-track,
-[data-lived-in] .shelf-track {
+[data-lived-in] .shelf-track,
+[data-your-people-row] .shelf-track {
   gap: var(--card-gap);
 }
 /* The profile's Lived in: about 70 % of a Houses card (a quarter of the grid from 1100px, 2.4 on a tablet, 85 % on a phone). */

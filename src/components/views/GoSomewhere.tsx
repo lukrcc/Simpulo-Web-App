@@ -66,6 +66,7 @@ import type { IntentWhere } from "@/lib/intents/types";
 import { getCrew, useStore } from "@/lib/store";
 import { useHydrated } from "@/lib/useHydrated";
 import { useNow } from "@/lib/useNow";
+import { YourPeopleRow } from "@/components/you/YouPeople";
 import { SharePrompt } from "@/components/share/SharePrompt";
 import { HUB_LOCATIONS } from "@/config/hubs";
 import { useShareCards } from "@/components/share/shareCards";
@@ -779,6 +780,8 @@ export function GoSomewhere() {
 
   return (
     <>
+      {/* Your people (CLAUDE.md "Your people im Find-people-Tab"): above the first question only – not inside an opened search. */}
+      {step === "people" && me && today && !params.get("search") && <YourPeopleRow me={me} today={today} />}
       <FlowShell
         data-go
         variant="steps"

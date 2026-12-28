@@ -520,6 +520,19 @@ export interface GroupPhoto {
   declined: string[];
 }
 
+/** A House shared as an idea (lib/formats.ts reads the idea from the House – no second source). Never taken over: the address or listing
+ *  link, the crew's names, the price, the dates. */
+export interface StayIdea {
+  status: "pending" | "approved" | "withdrawn";
+  /** The host's OK – when and which consent text (config/ideas.ts IDEA_CONSENT_VERSION) */
+  consent: { at: string; textVersion: string };
+  /** How many Houses were started from it */
+  runs: number;
+  sharedAt: string;
+  /** "Ablehnen" in Admin › Explore-Kuration – withdrawn by Simpulo, not by the host */
+  rejectedAt?: string;
+}
+
 export interface Stay {
   id: string;
   /** Stripe: the transfer of the crew's money to the host (tr_…) – set by the backend; Admin › Geld › Auszahlungen links to it (config/tools.ts) */
@@ -628,8 +641,9 @@ export interface Stay {
   /** CLAUDE.md "Houses als Serien": the series this House is a season of (lib/data/series.ts) and its number (1 = the first). Unset: a single House. */
   seriesId?: string;
   seasonNumber?: number;
-  /** CLAUDE.md "Community-Formate": the host lets others run this format (a House, or every season of its series). Unset: off. */
-  formatShared?: boolean;
+  /** Shared as an idea (CLAUDE.md "Ideen aus Houses – Einwilligung und Freigabe"): the host's consent and the review. Unset: never shared.
+   *  Pending until the admin approves – only "approved" is public. On a series every season of the host carries the same. */
+  idea?: StayIdea;
   /** A House run from someone's format ("Run this"): the format's id and its original host – "Format by <Host>" on card and page. */
   formatFrom?: string;
   formatHostId?: string;

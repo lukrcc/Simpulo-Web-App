@@ -32,7 +32,7 @@ import { SimpuloO } from "@/components/ui/SuggestedTab";
 import { CrewMixIcon } from "@/components/ui/CrewMixIcon";
 import { crewInOf, getCrew, isCrewMember, useStore } from "@/lib/store";
 import { useFormatLocale } from "@/i18n/formatLocale";
-import { useFormatCredit } from "@/components/formats/useFormatCredit";
+import { useHouseIdeaCredit } from "@/components/formats/useFormatCredit";
 import { extraHue, HOUSE_EXTRAS, isHouseExtra } from "@/config/houseExtras";
 import { lifestyleOf } from "@/lib/houseModel";
 import type { Stay, User } from "@/lib/types";
@@ -611,7 +611,7 @@ export function HouseFactsPanel({ stay, className }: { stay: Stay; className?: s
   const tModel = useTranslations("house.model");
   const tMix = useTranslations("house.crewMix");
   const format = useFormat();
-  const credit = useFormatCredit();
+  const ideaCredit = useHouseIdeaCredit();
   const store = useStore();
   const hydrated = useHydrated();
   const city = stay.location.city || stay.city || stay.region.split(",")[0];
@@ -668,7 +668,7 @@ export function HouseFactsPanel({ stay, className }: { stay: Stay; className?: s
             }
           />
         )}
-        {vibe && <FactTile id="vibe" icon={<Sparkles aria-hidden style={{ color: ACCENT_INK }} className="size-5 shrink-0" strokeWidth={1.75} />} lines={[vibe, stay.formatHostId ? credit(stay.formatHostId) : null]} />}
+        {vibe && <FactTile id="vibe" icon={<Sparkles aria-hidden style={{ color: ACCENT_INK }} className="size-5 shrink-0" strokeWidth={1.75} />} lines={[vibe, ideaCredit(stay)]} />}
       </ul>
     </aside>
   );

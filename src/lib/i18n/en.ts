@@ -1770,7 +1770,25 @@ const en = {
     "shareLocked": "Available once your House has ended.",
     "takesOver": "The idea takes over the title, concept, place, who it's for, the length, house rules, kind of place and spots (as a suggestion) and a price range as a guide. Never your dates, crew, link or exact price.",
     "useCover": "Use this House's cover for the idea",
-    "useCoverNote": "Off: the crew's memory photo (only if everyone on it agreed), else a picture from Simpulo's library."
+    "useCoverNote": "Off: the crew's memory photo (only if everyone on it agreed), else a picture from Simpulo's library.",
+    "ideaBy": "Idea by {name}",
+    "startFrom": "Start a House from this"
+  },
+  "ideaShare": {
+    "share": "Share as an idea",
+    "withdraw": "Withdraw idea",
+    "note": "Others can start their own House from it. Taken over: title, category, length, group size, rules, extras and the cover. Never the address or link, your crew's names, the price or the dates.",
+    "consent": "Format and cover photo will be used as a suggestion for others. I confirm: the photo is mine, and recognisable people agree.",
+    "confirm": "Share",
+    "cancel": "Cancel",
+    "needsConsent": "Tick the box to share – otherwise your House opens without being shared.",
+    "pending": "Your idea is waiting for review – it's public once Simpulo approves it.",
+    "approved": "Your idea is live – others can start a House from it.",
+    "withdrawn": "Withdrawn – it's no longer shown anywhere.",
+    "shared": "Idea sent for review",
+    "withdrawnToast": "Idea withdrawn",
+    "status": "Idea: {status}",
+    "statusName": { "pending": "in review", "approved": "live", "withdrawn": "withdrawn" }
   },
   "you": {
     "saved": {
@@ -1855,7 +1873,7 @@ const en = {
     },
     "people": {
       "title": "Your people",
-      "tabs": { "heading": "Heading your way", "again": "Do it again", "all": "All" },
+      "tabs": { "heading": "Heading your way", "again": "Together again", "all": "All" },
       "search": "Search people",
       "trip": "{place} · {month}",
       "livedWithYou": "Lived with you",
@@ -1868,13 +1886,15 @@ const en = {
       "sameInterests": "Same interests",
       "together": "{count, plural, one {# person goes} other {# people go}} to {place} in {month} – start together?",
       "startTogether": "Start a House",
+      "hint": "{count, plural, one {# person} other {# people}} → {place} in {month}",
+      "startTogetherShort": "Start together",
       "chatWith": "Message {name}",
       "showAll": "Show all {count}",
       "noMatch": "Nobody called “{query}”.",
       "empty": {
         "heading": "No one is heading your way yet.",
         "headingAction": "Find people",
-        "again": "Your past Houses show up here.",
+        "again": "The people you lived with show up here.",
         "againAction": "Explore Houses",
         "all": "Your people show up after your first House."
       }
@@ -6947,6 +6967,17 @@ const en = {
     "card": {
       "trust": "{houses, plural, one {# House} other {# Houses}} · {people, plural, one {# crew mate} other {# crew mates}}",
       "newHere": "New to Simpulo",
+      "visit": {
+        "facts": "{houses, plural, one {# House} other {# Houses}} · {crew} crew",
+        "knows": "knows {names}",
+        "knowsMore": "{names} +{count}",
+        "showBack": "Turn {name}'s card – living together",
+        "showFront": "Turn {name}'s card back",
+        "livingWith": "Living with {name}",
+        "labels": { "rhythm": "Rhythm", "order": "Tidiness", "work": "Work hours", "cooking": "Cooking", "social": "Mood", "shares": "Shares" },
+        "nothingYet": "Not filled in yet.",
+        "noNext": "No House planned yet"
+      },
       "planHost": "Hosting {house} · {month}",
       "planMember": "In {house} · {month}",
       "plansMore": "+{count}",

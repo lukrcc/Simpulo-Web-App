@@ -38,6 +38,7 @@ import { isNewNeed, needsSnapshot } from "@/lib/needsSeen";
 import { useNeedEntries } from "@/lib/useNeedEntries";
 import type { JoinRequest, Stay } from "@/lib/types";
 import { cn, openSpots } from "@/lib/utils";
+import { TogetherHint } from "@/components/you/YouPeople";
 
 export interface YouHouseItem {
   key: string;
@@ -153,7 +154,7 @@ function NeedsYou({ rows, now, fresh }: { rows: NeedRow[]; now: string; fresh: R
                   {r.people && r.people.length > 0 ? (
                     <FaceStack people={r.people} />
                   ) : (
-                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-(--fill) text-muted">
+                    <span data-need-icon className="grid size-10 shrink-0 place-items-center rounded-full bg-(--need-icon-bg) text-(color:--need-icon-fg)">
                       <Icon aria-hidden className="size-[18px]" strokeWidth={1.9} />
                     </span>
                   )}
@@ -240,10 +241,11 @@ function useFreshNeeds(): ReadonlySet<string> {
   const markNeedsSeen = store.markNeedsSeen;
   useEffect(() => {
     if (!ready || now === null) return;
-    if (settings.lastSeenNeedsAt === undefined || signature !== JSON.stringify(settings.seenNeeds ?? {})) markNeedsSeen(new Date(now).toISOString(), snapshot);
-    // Only when the entries (their signature) or the login change – not on every clock tick.
+    // Opening the tab: seen now (CLAUDE.md "Houses-Badge = neue Needs-you-Einträge") – once per visit, and again when an entry comes in or changes
+    // while it's open, so the badge stays 0. Not on every clock tick.
+    markNeedsSeen(new Date(now).toISOString(), snapshot);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, me, signature, settings.lastSeenNeedsAt === undefined]);
+  }, [ready, me, signature]);
   if (!baseline || now === null) return EMPTY_KEYS;
   return new Set(entries.filter((e) => isNewNeed(e, baseline.at, baseline.seen, now)).map((e) => e.key));
 }
@@ -488,6 +490,8 @@ export function YouZones({
     <div data-you-zones className="flex flex-col gap-(--section-gap)">
       {before}
       <NeedsYou rows={rows} now={now} fresh={fresh} />
+      {/* Your people moved to Find people (CLAUDE.md "Your people im Find-people-Tab"): here only the one line, when there is one. */}
+      <TogetherHint className="page-grid -mb-(--section-gap) pb-4" />
       <YourHousesZone going={going} hosting={hosting} drafts={drafts} money={money} now={now} />
     </div>
   );

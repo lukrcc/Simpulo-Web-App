@@ -4,6 +4,7 @@
 import { houseHref } from "@/lib/houseTasks";
 import { newSeriesId, nextSeasonNumber, seasonBaseTitle, seriesOf } from "@/lib/data/series";
 import { formatsOf, ideasOf } from "@/lib/formats";
+import { ShareIdeaToggle } from "@/components/formats/ShareFormatSwitch";
 import { MOCK_IDEAS } from "@/lib/data/provenIdeas";
 import { USES_MOCK_DATA } from "@/lib/appMode";
 import { TemplatePublished } from "@/components/create/TemplatePublished";
@@ -1049,6 +1050,18 @@ function CreateWizard({ restore, editing, claimFor, founding }: { restore: boole
           rows={reviewRows}
           after={
             <div className="space-y-2">
+              {/* "Share as an idea" (CLAUDE.md "Ideen aus Houses – Einwilligung und Freigabe"): off by default; on asks for the OK – without the
+                  tick the House opens without being shared. Not for a House built for someone else. */}
+              {!editing && !claimFor && (
+                <div data-review-share-idea className="pb-(--flow-gap)">
+                  <ShareIdeaToggle
+                    on={form.shareIdea}
+                    consented={Boolean(form.ideaConsentAt)}
+                    onToggle={(on) => patch({ shareIdea: on, ...(!on && { ideaConsentAt: "" }) })}
+                    onConsent={(ok) => patch({ ideaConsentAt: ok ? new Date().toISOString() : "" })}
+                  />
+                </div>
+              )}
               {/* "Find a place" (CLAUDE.md "vorgefilterte Unterkunfts-Links"): only while no place is set – no Simpulo Place, own place or link. */}
               {!editing && !form.simpuloPlaceId && !form.placeId && !form.listingUrl.trim() && (
                 <div className="pb-(--flow-gap)">

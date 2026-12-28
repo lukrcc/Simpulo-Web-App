@@ -1,5 +1,6 @@
-// Community formats (CLAUDE.md "Community-Formate"): a host lets others run a House – or a whole series – as a template ("Let others run this
-// format", Stay.formatShared, only after at least one finished season). A format is read from the Houses (no second source): title, theme,
+// Community formats (CLAUDE.md "Community-Formate", "Ideen aus Houses – Einwilligung und Freigabe"): a host shares a House – or a whole series –
+// as an idea (Stay.idea: consent with time and text version, status pending → approved → withdrawn, runs). Only "approved" is public; the admin
+// approves in Explore-Kuration. A format is read from the Houses (no second source): title, theme,
 // rules, flow notes, kind of place, the original host (credit), how many seasons, a picture. Later Firestore `formats/{id}` with a moderation
 // flag; the admin's hide list lives in the Explore curation (ExploreCuration.hiddenFormats).
 import { stockImageFor } from "@/lib/data/stockImages";
@@ -45,7 +46,16 @@ export interface CommunityFormat {
   priceGuide: { min: number; max: number; currency: string } | null;
   /** When it was shared – "Newest" on /explore/ideas */
   createdAt?: string;
+  /** The House's extras (config/houseExtras) – taken over by "Start a House from this" */
+  extras?: string[];
+  /** How many Houses were started from it – "✓ ran x×" from 1 */
+  runs: number;
+  /** pending · approved · withdrawn (Stay.idea); the mock ideas are approved */
+  status: "pending" | "approved" | "withdrawn";
 }
+
+/** The idea's author – "Idea by <first name>" (the original host). */
+export const authorIdOf = (f: Pick<CommunityFormat, "hostId">) => f.hostId;
 
 type AlbumData = Parameters<typeof albumOf>[0];
 
@@ -83,9 +93,10 @@ function priceGuideOf(stay: Stay): CommunityFormat["priceGuide"] {
   return { min: Math.max(50, r(base.min, false)), max: Math.max(50, r(base.max, true)), currency: stay.currency };
 }
 
-/** Every shared format (finished season, not hidden), newest season first. `today` YYYY-MM-DD, `now` ms. */
-export function formatsOf(data: AlbumData, today: string, now: number, hidden: readonly string[] = []): CommunityFormat[] {
-  const shared = data.stays.filter((s) => s.formatShared && !s.isExample && s.status !== "draft");
+/** Every shared idea (not hidden), the most runs first. Only "approved" unless `statuses` asks for more (Admin › Ideen prüfen: "pending").
+ *  `today` YYYY-MM-DD, `now` ms. */
+export function formatsOf(data: AlbumData, today: string, now: number, hidden: readonly string[] = [], statuses: readonly CommunityFormat["status"][] = ["approved"]): CommunityFormat[] {
+  const shared = data.stays.filter((s) => s.idea && statuses.includes(s.idea.status) && !s.isExample);
   const groups = new Map<string, Stay[]>();
   for (const s of shared) {
     const id = s.seriesId ?? s.id;
@@ -93,14 +104,14 @@ export function formatsOf(data: AlbumData, today: string, now: number, hidden: r
   }
   return [...groups.entries()].flatMap(([id, houses]) => {
     if (hidden.includes(id)) return [];
+    // Shared before it ran (Start a House's last step) is fine: seasons = the finished ones, maybe 0.
     const finished = houses.filter((s) => s.endDate < today).toSorted((a, b) => a.startDate.localeCompare(b.startDate));
-    if (finished.length === 0) return [];
-    const first = finished[0];
+    const first = finished[0] ?? houses.toSorted((a, b) => a.startDate.localeCompare(b.startDate))[0];
     const newest = houses.toSorted((a, b) => b.startDate.localeCompare(a.startDate))[0];
     const category = mainCategoryOf(newest);
     const notes = typicalDayOf(newest).slice(0, 5).map((d) => `${d.time} ${d.label}`);
-    return [{ id, title: seasonBaseTitle(first.title), theme: newest.vibe, category, rules: newest.houseRules, notes, accommodationType: newest.accommodationType, hostId: newest.hostId, seasons: finished.length, sourceId: newest.id, place: newest.location?.city || newest.city, image: imageOf(data, first, newest, category, now), concept: newest.whyText ?? "", people: newest.people ?? [], nights: Math.max(1, Math.round((Date.parse(newest.endDate) - Date.parse(newest.startDate)) / 86_400_000)), spots: newest.spotsTotal, priceGuide: priceGuideOf(newest), createdAt: newest.endDate }];
-  }).toSorted((a, b) => b.seasons - a.seasons || a.title.localeCompare(b.title));
+    return [{ id, title: seasonBaseTitle(first.title), theme: newest.vibe, category, rules: newest.houseRules, notes, accommodationType: newest.accommodationType, hostId: newest.hostId, seasons: finished.length, sourceId: newest.id, place: newest.location?.city || newest.city, image: imageOf(data, first, newest, category, now), concept: newest.whyText ?? "", people: newest.people ?? [], nights: Math.max(1, Math.round((Date.parse(newest.endDate) - Date.parse(newest.startDate)) / 86_400_000)), spots: newest.spotsTotal, priceGuide: priceGuideOf(newest), createdAt: newest.idea?.sharedAt ?? newest.endDate, extras: newest.houseExtras ?? [], runs: Math.max(0, ...houses.map((s) => s.idea?.runs ?? 0)), status: newest.idea!.status }];
+  }).toSorted((a, b) => b.runs - a.runs || b.seasons - a.seasons || a.title.localeCompare(b.title));
 }
 
 /** A format's id from a House (a series shares one). */
@@ -109,14 +120,24 @@ export const formatIdOf = (stay: Stay) => stay.seriesId ?? stay.id;
 /** "Run this" → Start a House filled from the format. */
 export const runFormatHref = (formatId: string) => `/create?format=${encodeURIComponent(formatId)}`;
 
-/** May a host share this House's format? Only after at least one finished season. */
-export function canShareFormat(stays: readonly Stay[], stay: Stay, today: string): boolean {
+/** The idea's status for a House (its series' newest season decides) – undefined: never shared. */
+export function ideaStatusOf(stays: readonly Stay[], stay: Stay): CommunityFormat["status"] | undefined {
   const id = formatIdOf(stay);
-  return stays.some((s) => (s.seriesId ?? s.id) === id && s.hostId === stay.hostId && s.endDate < today);
+  return stays.filter((s) => formatIdOf(s) === id && s.hostId === stay.hostId && s.idea).toSorted((a, b) => b.startDate.localeCompare(a.startDate))[0]?.idea?.status;
+}
+
+/**
+ * A House started from an idea shows "Idea by <Host>" only while that idea is public (CLAUDE.md "Ideen aus Houses – Einwilligung und
+ * Freigabe"): withdrawn, the House keeps its copy but names no author. Ideas without a source House (the mock ideas) keep their credit.
+ */
+export function ideaAuthorShown(stays: readonly Stay[], formatFrom: string | undefined): boolean {
+  if (!formatFrom) return false;
+  const source = stays.filter((s) => formatIdOf(s) === formatFrom && s.idea);
+  return source.length === 0 || source.every((s) => s.idea!.status === "approved");
 }
 
 /** Proven = ran at least once; new = not yet. */
-export const isProven = (f: Pick<CommunityFormat, "seasons">) => f.seasons > 0;
+export const isProven = (f: Pick<CommunityFormat, "runs">) => f.runs > 0;
 
 /** The length steps of /explore/ideas' chips. */
 export const IDEA_LENGTHS = ["weekend", "week", "twoWeeks", "month"] as const;
@@ -131,5 +152,5 @@ export function ideasOf(formats: readonly CommunityFormat[], extra: readonly Com
   const seen = new Set<string>();
   return [...formats, ...extra]
     .filter((f) => !seen.has(f.title.toLowerCase()) && (seen.add(f.title.toLowerCase()), true))
-    .toSorted((a, b) => b.seasons - a.seasons || (b.createdAt ?? "").localeCompare(a.createdAt ?? "") || a.title.localeCompare(b.title));
+    .toSorted((a, b) => b.runs - a.runs || (b.createdAt ?? "").localeCompare(a.createdAt ?? "") || a.title.localeCompare(b.title));
 }

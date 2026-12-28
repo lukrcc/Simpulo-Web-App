@@ -12,7 +12,7 @@ import { openContactSimpulo } from "@/lib/contactSimpulo";
 import { PLACES_OWNER } from "@/lib/placesOwner";
 import { Check, ChevronDown, Pencil } from "lucide-react";
 import { runAgainHref } from "@/components/create/model";
-import { ShareFormatSwitch } from "@/components/formats/ShareFormatSwitch";
+import { ShareFormatSwitch, useIdeaShareMenu } from "@/components/formats/ShareFormatSwitch";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
@@ -103,11 +103,14 @@ export function useCrewMenu(stay: Stay, role: Role | null): { items: MoreMenuIte
   const [kitOpen, setKitOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const ownerPlace = PLACES_OWNER ? store.places.find((p) => p.listing && (p.id === stay.simpuloPlaceId || p.id === stay.placeId)) : undefined;
+  // "Share as an idea" / "Withdraw idea" (CLAUDE.md "Ideen aus Houses – Einwilligung und Freigabe") – the host only.
+  const idea = useIdeaShareMenu(stay);
   if (!role) return { items: [], sheets: null };
   const items: MoreMenuItem[] = grouped(
     isHost ? [{ label: t("menu.settings"), onSelect: () => setSettingsOpen(true) }, { label: t("menu.share"), onSelect: share.open }, { label: t("menu.hostKit"), onSelect: () => setKitOpen(true) }] : [],
     // "Run it again" (CLAUDE.md "Houses als Serien"): the host, once the House has started or ended – the next season.
     isHost && today && stay.startDate <= today ? [{ label: t("runAgain"), onSelect: () => router.push(runAgainHref(stay.id)) }] : [],
+    isHost && idea.item ? [idea.item] : [],
     thread ? [{ label: muted ? t("menu.unmute") : t("menu.mute"), onSelect: () => store.toggleMuteThread(thread.id) }] : [],
     // "Report a problem" (CLAUDE.md "Eigentümer-Onboarding mit Identitätsprüfung"): the crew of a House on an owner's place tells Simpulo.
     !isHost && ownerPlace ? [{ label: t("menu.report"), onSelect: () => openContactSimpulo({ role: "crew", stayId: stay.id, placeId: ownerPlace.id, topic: "place" }) }] : [],
@@ -116,6 +119,7 @@ export function useCrewMenu(stay: Stay, role: Role | null): { items: MoreMenuIte
   const sheets = (
     <>
       {share.sheet}
+      {isHost && idea.sheet}
       {isHost && (
         <Sheet open={settingsOpen} onClose={() => setSettingsOpen(false)} title={t("menu.settings")}>
           <SettingsBody stay={stay} />

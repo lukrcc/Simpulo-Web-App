@@ -8,7 +8,7 @@
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { RequireLogin } from "@/components/auth/RequireLogin";
-import { YouPeople, YouPeopleAll } from "@/components/you/YouPeople";
+import { YouPeopleAll } from "@/components/you/YouPeople";
 import { YourSeries } from "@/components/you/YourSeries";
 import { SavedZone } from "@/components/you/SavedZone";
 import { BackText } from "@/components/ui/BackButton";
@@ -43,7 +43,6 @@ function YouContent() {
       {/* Saved = watching (CLAUDE.md "Merken als Beobachten"): the heart's list lives here, not in the navigation. */}
       {today && <SavedZone today={today} />}
       <YourSeries me={me} />
-      {today && <YouPeople me={me} today={today} />}
       {/* Once, dismissable: "Get the app" (never in the installed app) – at the very bottom (CLAUDE.md "Houses-Tab auf zwei Bereiche"). */}
       <GetAppBanner className="page-grid" />
     </div>
